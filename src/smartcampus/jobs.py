@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
 import queue
+from statistics import median
 import shutil
 import threading
 import time
@@ -64,6 +65,26 @@ class EnrollmentSessionRecord:
     min_face_size: int = 70
     min_det_score: float = 0.6
     min_blur_score: float = 20.0
+    pose_enabled: bool = True
+    pose_frontal_yaw_max_deg: float = 12.0
+    pose_frontal_pitch_max_deg: float = 10.0
+    pose_frontal_roll_max_deg: float = 12.0
+    pose_side_yaw_min_deg: float = 18.0
+    pose_side_pitch_max_deg: float = 14.0
+    pose_side_roll_max_deg: float = 15.0
+    pose_vertical_pitch_min_deg: float = 12.0
+    pose_vertical_roll_max_deg: float = 16.0
+    pose_depth_face_size_delta_ratio: float = 0.12
+    pose_stability_frames: int = 2
+    pose_target_bucket: str | None = None
+    pose_streak_count: int = 0
+    pose_bucket: str | None = None
+    pose_verified: bool = False
+    pose_yaw_deg: float | None = None
+    pose_pitch_deg: float | None = None
+    pose_roll_deg: float | None = None
+    pose_face_size: int | None = None
+    pose_reason: str | None = None
     started_at_monotonic: float = field(default_factory=time.monotonic)
     updated_at_monotonic: float = field(default_factory=time.monotonic)
     last_sample_at_monotonic: float | None = None
@@ -105,10 +126,12 @@ class JobRecord:
     error: str | None = None
     output_video_name: str | None = None
     events_path: Path | None = None
+    frame_log_path: Path | None = None
     latest_frame_bytes: bytes | None = None
     latest_tracks: list[TrackSnapshot] = field(default_factory=list)
     track_observations: dict[int, list[dict]] = field(default_factory=dict)
     last_observed_face_hits: dict[int, int] = field(default_factory=dict)
+    frame_count: int = 0
     analysis: dict | None = None
     enrollment_sessions: dict[int, EnrollmentSessionRecord] = field(default_factory=dict)
     stop_event: threading.Event = field(default_factory=threading.Event)
@@ -234,20 +257,22 @@ class JobManager:
             record.status = "running"
 
         events_path = record.job_dir / "output" / "events.jsonl"
+        frame_log_path = record.job_dir / "output" / "frames.jsonl"
         output_video_path = record.job_dir / "output" / "annotated.mp4"
         record.events_path = events_path
+        record.frame_log_path = frame_log_path
 
         try:
             pipeline = DoorwayPipeline(config, enrollment_store)
-            pipeline.process_source(
-                source=source,
-                output_video=str(output_video_path) if save_video else None,
-                events_path=str(events_path),
-                display=False,
-                should_stop=record.stop_event.is_set,
-                on_rendered_frame=self._make_frame_writer(record),
-                on_tracks=self._update_tracks(record)
-            )
+            with events_path.open("w", encoding="utf-8") as event_file, frame_log_path.open("w", encoding="utf-8") as frame_log_file:
+                pipeline.process_source(
+                    source=source,
+                    output_video=str(output_video_path) if save_video else None,
+                    events_path=None,
+                    display=False,
+                    should_stop=record.stop_event.is_set,
+                    on_frame_processed=self._make_frame_bundle_writer(record, event_file, frame_log_file)
+                )
 
             with self._lock:
                 record.analysis = self._build_analysis_locked(record)
@@ -275,52 +300,50 @@ class JobManager:
             return
 
         events_path = record.job_dir / "output" / "events.jsonl"
+        frame_log_path = record.job_dir / "output" / "frames.jsonl"
         record.events_path = events_path
-        event_file = events_path.open("w", encoding="utf-8")
+        record.frame_log_path = frame_log_path
 
         try:
             pipeline = DoorwayPipeline(config, enrollment_store)
-            on_rendered_frame = self._make_frame_writer(record)
-            on_tracks = self._update_tracks(record)
-            frame_index = 0
-            first_frame_deadline = time.monotonic() + 10.0
-            first_source_timestamp_ms: float | None = None
-            last_timestamp_ms: float | None = None
+            with events_path.open("w", encoding="utf-8") as event_file, frame_log_path.open("w", encoding="utf-8") as frame_log_file:
+                on_frame_processed = self._make_frame_bundle_writer(record, event_file, frame_log_file)
+                frame_index = 0
+                first_frame_deadline = time.monotonic() + 10.0
+                first_source_timestamp_ms: float | None = None
+                last_timestamp_ms: float | None = None
 
-            while True:
-                if record.stop_event.is_set() and preview_queue.empty():
-                    break
-
-                try:
-                    item = preview_queue.get(timeout=0.5)
-                except queue.Empty:
-                    if frame_index == 0 and time.monotonic() > first_frame_deadline:
-                        raise RuntimeError("No preview frames were received from the browser")
-                    continue
-
-                if item is None:
-                    if record.stop_event.is_set():
+                while True:
+                    if record.stop_event.is_set() and preview_queue.empty():
                         break
-                    continue
 
-                frame, timestamp_ms = item
-                if frame.size == 0:
-                    continue
+                    try:
+                        item = preview_queue.get(timeout=0.5)
+                    except queue.Empty:
+                        if frame_index == 0 and time.monotonic() > first_frame_deadline:
+                            raise RuntimeError("No preview frames were received from the browser")
+                        continue
 
-                if first_source_timestamp_ms is None:
-                    first_source_timestamp_ms = timestamp_ms
+                    if item is None:
+                        if record.stop_event.is_set():
+                            break
+                        continue
 
-                normalized_timestamp_ms = max(0.0, timestamp_ms - first_source_timestamp_ms)
-                if last_timestamp_ms is not None and normalized_timestamp_ms <= last_timestamp_ms:
-                    normalized_timestamp_ms = last_timestamp_ms + (1000.0 / 12.0)
-                last_timestamp_ms = normalized_timestamp_ms
+                    frame, timestamp_ms = item
+                    if frame.size == 0:
+                        continue
 
-                rendered, snapshots, events = pipeline.process_frame(frame, frame_index, normalized_timestamp_ms)
-                for event in events:
-                    event_file.write(json.dumps(asdict(event)) + "\n")
-                on_rendered_frame(rendered, frame_index, normalized_timestamp_ms)
-                on_tracks(snapshots)
-                frame_index += 1
+                    if first_source_timestamp_ms is None:
+                        first_source_timestamp_ms = timestamp_ms
+
+                    normalized_timestamp_ms = max(0.0, timestamp_ms - first_source_timestamp_ms)
+                    if last_timestamp_ms is not None and normalized_timestamp_ms <= last_timestamp_ms:
+                        normalized_timestamp_ms = last_timestamp_ms + (1000.0 / 12.0)
+                    last_timestamp_ms = normalized_timestamp_ms
+
+                    rendered, snapshots, events = pipeline.process_frame(frame, frame_index, normalized_timestamp_ms)
+                    on_frame_processed(rendered, snapshots, events, frame_index, normalized_timestamp_ms)
+                    frame_index += 1
 
             with self._lock:
                 record.analysis = self._build_analysis_locked(record)
@@ -330,8 +353,6 @@ class JobManager:
             with self._lock:
                 record.status = "failed"
                 record.error = str(exc)
-        finally:
-            event_file.close()
 
     def get(self, job_id: str) -> JobRecord | None:
         with self._lock:
@@ -392,45 +413,89 @@ class JobManager:
         with self._lock:
             return record.latest_frame_bytes
 
+    def _track_snapshot_payload(self, track: TrackSnapshot, *, include_session: bool = False, record: JobRecord | None = None) -> dict:
+        payload = {
+            "track_id": track.track_id,
+            "frame_index": track.frame_index,
+            "timestamp_ms": track.timestamp_ms,
+            "bbox": track.bbox,
+            "confidence": track.confidence,
+            "label": track.label,
+            "is_known": track.is_known,
+            "candidate_label": track.candidate_label,
+            "candidate_score": track.candidate_score,
+            "second_candidate_label": track.second_candidate_label,
+            "second_candidate_score": track.second_candidate_score,
+            "candidate_margin": track.candidate_margin,
+            "decision_status": track.decision_status,
+            "decision_label": track.decision_label,
+            "decision_score": track.decision_score,
+            "decision_reason": track.decision_reason,
+            "face_confidence": track.face_confidence,
+            "face_blur_score": track.face_blur_score,
+            "face_brightness_score": track.face_brightness_score,
+            "face_match_score": track.face_match_score,
+            "face_match_status": track.face_match_status,
+            "face_rejection_reason": track.face_rejection_reason,
+            "pose_bucket": track.pose_bucket,
+            "pose_verified": track.pose_verified,
+            "pose_yaw_deg": track.pose_yaw_deg,
+            "pose_pitch_deg": track.pose_pitch_deg,
+            "pose_roll_deg": track.pose_roll_deg,
+            "pose_face_size": track.pose_face_size,
+            "pose_reason": track.pose_reason,
+            "face_hits": track.face_hits,
+            "face_checks": track.face_checks,
+            "face_checks_limit": track.face_checks_limit,
+            "face_checks_exhausted": track.face_checks_exhausted,
+            "registerable": track.registerable,
+            "sample_state": track.sample_state,
+            "sample_age_frames": track.sample_age_frames,
+            "face_bbox": track.face_bbox,
+            "embedding_backend": track.embedding_backend
+        }
+        if include_session and record is not None:
+            payload["enrollment_session"] = self._serialize_enrollment_session(record.enrollment_sessions.get(track.track_id))
+        return payload
+
+    def _frame_bundle_payload(
+        self,
+        frame_index: int,
+        timestamp_ms: float,
+        tracks: list[TrackSnapshot],
+        events: list[dict]
+    ) -> dict:
+        return {
+            "frame_index": frame_index,
+            "timestamp_ms": round(timestamp_ms, 1),
+            "track_count": len(tracks),
+            "event_count": len(events),
+            "tracks": [self._track_snapshot_payload(track) for track in tracks],
+            "events": events
+        }
+
+    def get_frame_history(self, record: JobRecord, start: int = 0, limit: int = 1000) -> list[dict]:
+        if limit <= 0:
+            return []
+        frame_log_path = record.frame_log_path or (record.job_dir / "output" / "frames.jsonl")
+        if not frame_log_path.exists():
+            return []
+
+        frames: list[dict] = []
+        with frame_log_path.open("r", encoding="utf-8") as frame_file:
+            for index, line in enumerate(frame_file):
+                if index < start:
+                    continue
+                if len(frames) >= limit:
+                    break
+                stripped = line.strip()
+                if stripped:
+                    frames.append(json.loads(stripped))
+        return frames
+
     def get_tracks(self, record: JobRecord) -> list[dict]:
         with self._lock:
-            return [
-                {
-                    "track_id": track.track_id,
-                    "frame_index": track.frame_index,
-                    "timestamp_ms": track.timestamp_ms,
-                    "bbox": track.bbox,
-                    "confidence": track.confidence,
-                    "label": track.label,
-                    "is_known": track.is_known,
-                    "candidate_label": track.candidate_label,
-                    "candidate_score": track.candidate_score,
-                    "second_candidate_label": track.second_candidate_label,
-                    "second_candidate_score": track.second_candidate_score,
-                    "candidate_margin": track.candidate_margin,
-                    "decision_status": track.decision_status,
-                    "decision_label": track.decision_label,
-                    "decision_score": track.decision_score,
-                    "decision_reason": track.decision_reason,
-                    "face_confidence": track.face_confidence,
-                    "face_blur_score": track.face_blur_score,
-                    "face_brightness_score": track.face_brightness_score,
-                    "face_match_score": track.face_match_score,
-                    "face_match_status": track.face_match_status,
-                    "face_rejection_reason": track.face_rejection_reason,
-                    "face_hits": track.face_hits,
-                    "face_checks": track.face_checks,
-                    "face_checks_limit": track.face_checks_limit,
-                    "face_checks_exhausted": track.face_checks_exhausted,
-                    "registerable": track.registerable,
-                    "sample_state": track.sample_state,
-                    "sample_age_frames": track.sample_age_frames,
-                    "face_bbox": track.face_bbox,
-                    "embedding_backend": track.embedding_backend,
-                    "enrollment_session": self._serialize_enrollment_session(record.enrollment_sessions.get(track.track_id))
-                }
-                for track in record.latest_tracks
-            ]
+            return [self._track_snapshot_payload(track, include_session=True, record=record) for track in record.latest_tracks]
 
     def get_analysis(self, record: JobRecord) -> dict | None:
         with self._lock:
@@ -469,7 +534,8 @@ class JobManager:
                 embedding_backend=embedding_backend,
                 min_face_size=int(record.config.get("face", {}).get("min_face_size", 70)),
                 min_det_score=float(record.config.get("face", {}).get("min_det_score", 0.6)),
-                min_blur_score=float(record.config.get("face", {}).get("min_blur_score", 20.0))
+                min_blur_score=float(record.config.get("face", {}).get("min_blur_score", 20.0)),
+                **self._pose_session_kwargs(record)
             )
             record.enrollment_sessions[track_id] = session
             self._advance_enrollment_session_locked(session, track, time.monotonic())
@@ -542,6 +608,119 @@ class JobManager:
             )
         return coverage
 
+    def _pose_session_kwargs(self, record: JobRecord) -> dict[str, object]:
+        face_config = record.config.get("face", {})
+        pose_config = face_config.get("enrollment_pose") if isinstance(face_config, dict) else {}
+        if not isinstance(pose_config, dict):
+            pose_config = {}
+        return {
+            "pose_enabled": bool(pose_config.get("enabled", True)),
+            "pose_frontal_yaw_max_deg": float(pose_config.get("frontal_yaw_max_deg", 12.0)),
+            "pose_frontal_pitch_max_deg": float(pose_config.get("frontal_pitch_max_deg", 10.0)),
+            "pose_frontal_roll_max_deg": float(pose_config.get("frontal_roll_max_deg", 12.0)),
+            "pose_side_yaw_min_deg": float(pose_config.get("side_yaw_min_deg", 18.0)),
+            "pose_side_pitch_max_deg": float(pose_config.get("side_pitch_max_deg", 14.0)),
+            "pose_side_roll_max_deg": float(pose_config.get("side_roll_max_deg", 15.0)),
+            "pose_vertical_pitch_min_deg": float(pose_config.get("vertical_pitch_min_deg", 12.0)),
+            "pose_vertical_roll_max_deg": float(pose_config.get("vertical_roll_max_deg", 16.0)),
+            "pose_depth_face_size_delta_ratio": float(pose_config.get("depth_face_size_delta_ratio", 0.12)),
+            "pose_stability_frames": max(1, int(pose_config.get("pose_stability_frames", 2)))
+        }
+
+    def _frontal_baseline_face_size(self, session: EnrollmentSessionRecord) -> int | None:
+        frontal_sizes = [sample.face_size for sample in session.accepted_samples if sample.bucket == "frontal" and sample.face_size > 0]
+        if not frontal_sizes:
+            return None
+        return int(round(float(median(frontal_sizes))))
+
+    def _pose_hint_for_target(self, target_bucket: str, track: TrackSnapshot) -> str:
+        pose_bucket = track.pose_bucket
+        if pose_bucket is None:
+            if target_bucket == "depth":
+                return "Move a little closer or farther"
+            if target_bucket == "frontal":
+                return "Look straight at the camera"
+            if target_bucket == "left":
+                return "Turn slightly left"
+            if target_bucket == "right":
+                return "Turn slightly right"
+            if target_bucket == "vertical":
+                return "Tilt your head up or down a bit more"
+            return "Move a little closer or farther"
+
+        if target_bucket == "frontal":
+            if pose_bucket == "frontal":
+                return "Hold steady in a frontal pose"
+            return "Turn back toward the camera"
+        if target_bucket == "left":
+            if pose_bucket == "left":
+                return "Hold steady in a left pose"
+            if pose_bucket == "right":
+                return "Turn back left"
+            if pose_bucket == "vertical":
+                return "Level your face, then turn left"
+            return "Turn slightly left"
+        if target_bucket == "right":
+            if pose_bucket == "right":
+                return "Hold steady in a right pose"
+            if pose_bucket == "left":
+                return "Turn back right"
+            if pose_bucket == "vertical":
+                return "Level your face, then turn right"
+            return "Turn slightly right"
+        if target_bucket == "vertical":
+            if pose_bucket == "vertical":
+                return "Hold steady in a tilted pose"
+            return "Tilt your head up or down a bit more"
+        return "Move a little closer or farther"
+
+    def _pose_verified_for_target(
+        self,
+        session: EnrollmentSessionRecord,
+        track: TrackSnapshot,
+        target_bucket: str
+    ) -> bool:
+        session.pose_target_bucket = target_bucket
+        session.pose_bucket = track.pose_bucket
+        session.pose_verified = False
+        session.pose_yaw_deg = track.pose_yaw_deg
+        session.pose_pitch_deg = track.pose_pitch_deg
+        session.pose_roll_deg = track.pose_roll_deg
+        session.pose_face_size = track.pose_face_size
+
+        if not session.pose_enabled:
+            session.pose_verified = True
+            session.pose_reason = "Pose verification disabled"
+            return True
+
+        if target_bucket == "depth":
+            baseline_size = self._frontal_baseline_face_size(session)
+            if baseline_size is None:
+                session.pose_reason = "Collect frontal samples first"
+                return False
+            if track.pose_face_size is None or track.pose_face_size <= 0:
+                session.pose_reason = "No usable face size for depth check"
+                return False
+            size_delta = abs(track.pose_face_size - baseline_size) / max(float(baseline_size), 1.0)
+            verified = size_delta >= session.pose_depth_face_size_delta_ratio
+            session.pose_verified = verified
+            if verified:
+                direction = "closer" if track.pose_face_size > baseline_size else "farther"
+                session.pose_reason = f"Depth verified ({direction}, {size_delta * 100.0:.0f}% size change)"
+            else:
+                remaining = max(0.0, session.pose_depth_face_size_delta_ratio - size_delta)
+                session.pose_reason = f"Move a little closer or farther ({remaining * 100.0:.0f}% more size change needed)"
+            return verified
+
+        if target_bucket == "vertical":
+            verified = track.pose_bucket == "vertical" and bool(track.pose_verified)
+        else:
+            verified = track.pose_bucket == target_bucket and bool(track.pose_verified)
+
+        session.pose_verified = verified
+        session.pose_reason = track.pose_reason if verified else self._pose_hint_for_target(target_bucket, track)
+        return verified
+
     def _sample_quality_score(self, session: EnrollmentSessionRecord, track: TrackSnapshot) -> tuple[float, int]:
         face_size = 0
         if track.face_bbox is not None:
@@ -583,6 +762,34 @@ class JobManager:
             curated_embeddings.append(np.asarray(centroid, dtype=np.float32))
             template_count = 1
         return curated_embeddings, template_count
+
+    def _make_frame_bundle_writer(self, record: JobRecord, event_file, frame_log_file):
+        preview_counter = {"value": 0}
+
+        def writer(rendered_frame: np.ndarray, snapshots: list[TrackSnapshot], events: list[DoorEvent], frame_index: int, timestamp_ms: float) -> None:
+            if events:
+                for event in events:
+                    event_file.write(json.dumps(asdict(event)) + "\n")
+                event_file.flush()
+
+            frame_log_file.write(
+                json.dumps(self._frame_bundle_payload(frame_index, timestamp_ms, snapshots, [asdict(event) for event in events]))
+                + "\n"
+            )
+            frame_log_file.flush()
+
+            with self._lock:
+                record.latest_tracks = snapshots
+                record.frame_count = frame_index + 1
+                self._record_track_observations_locked(record, snapshots)
+                self._advance_enrollment_sessions_locked(record, snapshots)
+                preview_counter["value"] += 1
+                if preview_counter["value"] % 3 == 0:
+                    ok, encoded = cv2.imencode(".jpg", rendered_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+                    if ok:
+                        record.latest_frame_bytes = encoded.tobytes()
+
+        return writer
 
     def _make_frame_writer(self, record: JobRecord):
         counter = {"value": 0}
@@ -634,11 +841,18 @@ class JobManager:
                     "decision_reason": track.decision_reason,
                     "face_confidence": round(track.face_confidence, 4),
                     "face_blur_score": round(track.face_blur_score, 2),
-                    "face_brightness_score": round(track.face_brightness_score, 1),
-                    "face_rejection_reason": track.face_rejection_reason,
-                    "emitted_label": track.label,
-                    "is_known": track.is_known
-                }
+                      "face_brightness_score": round(track.face_brightness_score, 1),
+                      "face_rejection_reason": track.face_rejection_reason,
+                      "pose_bucket": track.pose_bucket,
+                      "pose_verified": track.pose_verified,
+                      "pose_yaw_deg": track.pose_yaw_deg,
+                      "pose_pitch_deg": track.pose_pitch_deg,
+                      "pose_roll_deg": track.pose_roll_deg,
+                      "pose_face_size": track.pose_face_size,
+                      "pose_reason": track.pose_reason,
+                      "emitted_label": track.label,
+                      "is_known": track.is_known
+                  }
             )
 
     def _build_analysis_locked(self, record: JobRecord) -> dict:
@@ -712,6 +926,7 @@ class JobManager:
             "threshold": threshold,
             "hold_threshold": hold_threshold,
             "match_margin": match_margin,
+            "frame_count": record.frame_count,
             "tracks": track_summaries,
             "event_count": len(event_directions),
             "event_directions": event_directions
@@ -752,8 +967,13 @@ class JobManager:
             session.updated_at_monotonic = now
             return
 
+        current_bucket, _bucket_target, bucket_instruction = self._current_bucket(session.accepted_count)
+        if session.pose_target_bucket != current_bucket:
+            session.pose_target_bucket = current_bucket
+            session.pose_streak_count = 0
+
         if track.embedding is None or track.embedding_backend is None:
-            session.instruction = "Keep face visible"
+            session.instruction = bucket_instruction
             session.latest_rejection_reason = "No usable face embedding yet"
             session.updated_at_monotonic = now
             return
@@ -766,7 +986,7 @@ class JobManager:
             return
 
         if track.sample_state != "live":
-            session.instruction = self._instruction_for_count(session.accepted_count)
+            session.instruction = bucket_instruction
             session.latest_rejection_reason = "Waiting for a fresh face sample"
             session.updated_at_monotonic = now
             return
@@ -777,19 +997,33 @@ class JobManager:
             session.updated_at_monotonic = now
             return
 
-        current_bucket, _bucket_target, _bucket_instruction = self._current_bucket(session.accepted_count)
+        if not self._pose_verified_for_target(session, track, current_bucket):
+            session.pose_streak_count = 0
+            session.instruction = self._pose_hint_for_target(current_bucket, track)
+            session.latest_rejection_reason = session.pose_reason or "Pose not verified"
+            session.updated_at_monotonic = now
+            return
+
+        session.pose_streak_count += 1
+        if session.pose_streak_count < session.pose_stability_frames:
+            remaining = session.pose_stability_frames - session.pose_streak_count
+            session.instruction = "Hold steady for the next sample"
+            session.latest_rejection_reason = f"Need {remaining} more stable {current_bucket} pose frame{'s' if remaining != 1 else ''}"
+            session.updated_at_monotonic = now
+            return
+
         max_similarity = max(
             (cosine_similarity(track.embedding, accepted_embedding) for accepted_embedding in session.accepted_embeddings),
             default=None
         )
         if max_similarity is not None and max_similarity >= ENROLLMENT_DUPLICATE_SIMILARITY:
-            session.instruction = self._movement_prompt(session.accepted_count)
+            session.instruction = bucket_instruction
             session.latest_rejection_reason = "Need a different angle before saving another sample"
             session.updated_at_monotonic = now
             return
 
         if current_bucket != "frontal" and max_similarity is not None and max_similarity >= ENROLLMENT_BUCKET_DIVERSITY_SIMILARITY:
-            session.instruction = self._movement_prompt(session.accepted_count)
+            session.instruction = bucket_instruction
             session.latest_rejection_reason = f"Need a clearer {current_bucket} angle before saving another sample"
             session.updated_at_monotonic = now
             return
@@ -818,6 +1052,7 @@ class JobManager:
             session.instruction = "Review and save enrollment"
             return
 
+        session.pose_streak_count = 0
         session.instruction = self._movement_prompt(session.accepted_count)
 
     def _find_track_locked(self, record: JobRecord, track_id: int) -> TrackSnapshot | None:
@@ -855,6 +1090,15 @@ class JobManager:
             "coverage": self._serialize_coverage(session),
             "latest_rejection_reason": session.latest_rejection_reason,
             "instruction": session.instruction,
+            "pose_target_bucket": session.pose_target_bucket,
+            "pose_bucket": session.pose_bucket,
+            "pose_verified": session.pose_verified,
+            "pose_yaw_deg": None if session.pose_yaw_deg is None else round(float(session.pose_yaw_deg), 2),
+            "pose_pitch_deg": None if session.pose_pitch_deg is None else round(float(session.pose_pitch_deg), 2),
+            "pose_roll_deg": None if session.pose_roll_deg is None else round(float(session.pose_roll_deg), 2),
+            "pose_face_size": session.pose_face_size,
+            "pose_reason": session.pose_reason,
+            "pose_streak_count": session.pose_streak_count,
             "persisted": session.persisted,
             "time_remaining_seconds": round(time_remaining, 1)
         }

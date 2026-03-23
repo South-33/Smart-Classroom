@@ -171,7 +171,8 @@ class DoorwayPipeline:
                         ),
                         blur_score=observation.blur_score,
                         brightness_score=observation.brightness_score,
-                        crop=observation.crop
+                        crop=observation.crop,
+                        pose=observation.pose
                     ),
                     rejection_reason=None
                 )
@@ -326,6 +327,7 @@ class DoorwayPipeline:
 
         face_x1, face_y1, face_x2, face_y2 = observation.bbox
         state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
+        state.last_face_pose = observation.pose
         state.last_face_confidence = observation.confidence
         state.last_face_blur_score = observation.blur_score
         state.last_face_brightness_score = observation.brightness_score
@@ -408,6 +410,13 @@ class DoorwayPipeline:
                     face_match_score=state.last_match_score,
                     face_match_status=state.last_match_status,
                     face_rejection_reason=state.last_face_rejection_reason,
+                    pose_bucket=None if state.last_face_pose is None else state.last_face_pose.bucket,
+                    pose_verified=False if state.last_face_pose is None else state.last_face_pose.verified,
+                    pose_yaw_deg=None if state.last_face_pose is None else state.last_face_pose.yaw_deg,
+                    pose_pitch_deg=None if state.last_face_pose is None else state.last_face_pose.pitch_deg,
+                    pose_roll_deg=None if state.last_face_pose is None else state.last_face_pose.roll_deg,
+                    pose_face_size=None if state.last_face_pose is None else state.last_face_pose.face_size,
+                    pose_reason=None if state.last_face_pose is None else state.last_face_pose.reason,
                     face_hits=state.face_hits,
                     face_checks=state.face_checks,
                     face_checks_limit=self.config.face.max_face_checks_per_track,
@@ -435,6 +444,7 @@ class DoorwayPipeline:
         events_path: str | None = None,
         display: bool = False,
         should_stop: Callable[[], bool] | None = None,
+        on_frame_processed: Callable[[np.ndarray, list[TrackSnapshot], list[DoorEvent], int, float], None] | None = None,
         on_rendered_frame: Callable[[np.ndarray, int, float], None] | None = None,
         on_tracks: Callable[[list[TrackSnapshot]], None] | None = None
     ) -> None:
@@ -489,10 +499,13 @@ class DoorwayPipeline:
                 if event_file is not None:
                     for event in frame_events:
                         event_file.write(json.dumps(asdict(event)) + "\n")
-                if on_rendered_frame is not None:
-                    on_rendered_frame(rendered, frame_index, timestamp_ms)
-                if on_tracks is not None:
-                    on_tracks(snapshots)
+                if on_frame_processed is not None:
+                    on_frame_processed(rendered, snapshots, frame_events, frame_index, timestamp_ms)
+                else:
+                    if on_rendered_frame is not None:
+                        on_rendered_frame(rendered, frame_index, timestamp_ms)
+                    if on_tracks is not None:
+                        on_tracks(snapshots)
 
                 if writer is not None:
                     writer.write(rendered)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 
@@ -38,6 +38,22 @@ class FaceConfig:
     min_track_face_hits: int = 2
     max_face_checks_per_track: int | None = None
     face_check_interval: int = 3
+    enrollment_pose: "EnrollmentPoseConfig" = field(default_factory=lambda: EnrollmentPoseConfig())
+
+
+@dataclass(slots=True)
+class EnrollmentPoseConfig:
+    enabled: bool = True
+    frontal_yaw_max_deg: float = 12.0
+    frontal_pitch_max_deg: float = 10.0
+    frontal_roll_max_deg: float = 12.0
+    side_yaw_min_deg: float = 18.0
+    side_pitch_max_deg: float = 14.0
+    side_roll_max_deg: float = 15.0
+    vertical_pitch_min_deg: float = 12.0
+    vertical_roll_max_deg: float = 16.0
+    depth_face_size_delta_ratio: float = 0.12
+    pose_stability_frames: int = 2
 
 
 @dataclass(slots=True)
@@ -93,6 +109,28 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("face.max_face_checks_per_track must be null or >= 1")
     if config.face.face_check_interval < 1:
         raise ValueError("face.face_check_interval must be >= 1")
+    if not isinstance(config.face.enrollment_pose, EnrollmentPoseConfig):
+        raise ValueError("face.enrollment_pose must be an EnrollmentPoseConfig")
+    if not 0.0 <= config.face.enrollment_pose.frontal_yaw_max_deg <= 90.0:
+        raise ValueError("face.enrollment_pose.frontal_yaw_max_deg must be between 0 and 90")
+    if not 0.0 <= config.face.enrollment_pose.frontal_pitch_max_deg <= 90.0:
+        raise ValueError("face.enrollment_pose.frontal_pitch_max_deg must be between 0 and 90")
+    if not 0.0 <= config.face.enrollment_pose.frontal_roll_max_deg <= 90.0:
+        raise ValueError("face.enrollment_pose.frontal_roll_max_deg must be between 0 and 90")
+    if not 0.0 <= config.face.enrollment_pose.side_yaw_min_deg <= 90.0:
+        raise ValueError("face.enrollment_pose.side_yaw_min_deg must be between 0 and 90")
+    if not 0.0 <= config.face.enrollment_pose.side_pitch_max_deg <= 90.0:
+        raise ValueError("face.enrollment_pose.side_pitch_max_deg must be between 0 and 90")
+    if not 0.0 <= config.face.enrollment_pose.side_roll_max_deg <= 90.0:
+        raise ValueError("face.enrollment_pose.side_roll_max_deg must be between 0 and 90")
+    if not 0.0 <= config.face.enrollment_pose.vertical_pitch_min_deg <= 90.0:
+        raise ValueError("face.enrollment_pose.vertical_pitch_min_deg must be between 0 and 90")
+    if not 0.0 <= config.face.enrollment_pose.vertical_roll_max_deg <= 90.0:
+        raise ValueError("face.enrollment_pose.vertical_roll_max_deg must be between 0 and 90")
+    if not 0.0 <= config.face.enrollment_pose.depth_face_size_delta_ratio <= 1.0:
+        raise ValueError("face.enrollment_pose.depth_face_size_delta_ratio must be between 0 and 1")
+    if config.face.enrollment_pose.pose_stability_frames < 1:
+        raise ValueError("face.enrollment_pose.pose_stability_frames must be >= 1")
     if config.camera.camera_role not in {"standalone", "inside_cam", "outside_cam"}:
         raise ValueError("camera.camera_role must be standalone, inside_cam, or outside_cam")
     if len(config.model.face_det_size) != 2 or any(value < 32 for value in config.model.face_det_size):
@@ -108,6 +146,9 @@ def load_config_payload(payload: dict | None) -> AppConfig:
     doorway = payload.get("doorway", {})
     face = payload.get("face", {})
     camera = payload.get("camera", {})
+    face_enrollment_pose = face.get("enrollment_pose") or {}
+    if not isinstance(face_enrollment_pose, dict):
+        face_enrollment_pose = {}
 
     config = AppConfig(
         model=ModelConfig(
@@ -137,7 +178,20 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             match_margin=float(face.get("match_margin", 0.06)),
             min_track_face_hits=int(face.get("min_track_face_hits", 2)),
             max_face_checks_per_track=_parse_optional_int(face.get("max_face_checks_per_track")),
-            face_check_interval=max(1, int(face.get("face_check_interval", 3)))
+            face_check_interval=max(1, int(face.get("face_check_interval", 3))),
+            enrollment_pose=EnrollmentPoseConfig(
+                enabled=bool(face_enrollment_pose.get("enabled", True)),
+                frontal_yaw_max_deg=float(face_enrollment_pose.get("frontal_yaw_max_deg", 12.0)),
+                frontal_pitch_max_deg=float(face_enrollment_pose.get("frontal_pitch_max_deg", 10.0)),
+                frontal_roll_max_deg=float(face_enrollment_pose.get("frontal_roll_max_deg", 12.0)),
+                side_yaw_min_deg=float(face_enrollment_pose.get("side_yaw_min_deg", 18.0)),
+                side_pitch_max_deg=float(face_enrollment_pose.get("side_pitch_max_deg", 14.0)),
+                side_roll_max_deg=float(face_enrollment_pose.get("side_roll_max_deg", 15.0)),
+                vertical_pitch_min_deg=float(face_enrollment_pose.get("vertical_pitch_min_deg", 12.0)),
+                vertical_roll_max_deg=float(face_enrollment_pose.get("vertical_roll_max_deg", 16.0)),
+                depth_face_size_delta_ratio=float(face_enrollment_pose.get("depth_face_size_delta_ratio", 0.12)),
+                pose_stability_frames=max(1, int(face_enrollment_pose.get("pose_stability_frames", 2)))
+            )
         ),
         camera=CameraConfig(
             room_id=str(camera.get("room_id", "")),

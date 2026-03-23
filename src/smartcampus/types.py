@@ -18,6 +18,17 @@ class PersonTrack:
 
 
 @dataclass(slots=True)
+class FacePose:
+    yaw_deg: float | None
+    pitch_deg: float | None
+    roll_deg: float | None
+    face_size: int
+    bucket: str
+    verified: bool
+    reason: str
+
+
+@dataclass(slots=True)
 class FaceObservation:
     embedding: np.ndarray
     confidence: float
@@ -25,6 +36,7 @@ class FaceObservation:
     blur_score: float
     brightness_score: float
     crop: np.ndarray
+    pose: FacePose | None = None
 
 
 @dataclass(slots=True)
@@ -53,6 +65,7 @@ class IdentityState:
     best_seen_label: str | None = None
     best_seen_score: float | None = None
     last_face_embedding: np.ndarray | None = None
+    last_face_pose: FacePose | None = None
     last_face_bbox: tuple[int, int, int, int] | None = None
     last_face_confidence: float = 0.0
     last_face_blur_score: float = 0.0
@@ -102,6 +115,13 @@ class TrackSnapshot:
     face_match_score: float | None
     face_match_status: str
     face_rejection_reason: str | None
+    pose_bucket: str | None
+    pose_verified: bool
+    pose_yaw_deg: float | None
+    pose_pitch_deg: float | None
+    pose_roll_deg: float | None
+    pose_face_size: int | None
+    pose_reason: str | None
     face_hits: int
     face_checks: int
     face_checks_limit: int | None

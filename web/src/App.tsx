@@ -44,11 +44,20 @@ type EnrollmentSession = {
   coverage: EnrollmentCoverageBucket[];
   latest_rejection_reason: string | null;
   instruction: string;
+  pose_target_bucket: string | null;
+  pose_bucket: string | null;
+  pose_verified: boolean;
+  pose_yaw_deg: number | null;
+  pose_pitch_deg: number | null;
+  pose_roll_deg: number | null;
+  pose_face_size: number | null;
+  pose_reason: string | null;
+  pose_streak_count: number;
   persisted: boolean;
   time_remaining_seconds: number;
 };
 
-type TrackSnapshot = {
+type TrackDisplaySnapshot = {
   track_id: number;
   confidence: number;
   label: string;
@@ -67,6 +76,13 @@ type TrackSnapshot = {
   face_brightness_score: number;
   face_match_status: MatchStatus;
   face_rejection_reason: string | null;
+  pose_bucket: string | null;
+  pose_verified: boolean;
+  pose_yaw_deg: number | null;
+  pose_pitch_deg: number | null;
+  pose_roll_deg: number | null;
+  pose_face_size: number | null;
+  pose_reason: string | null;
   face_hits: number;
   face_checks: number;
   face_checks_limit: number | null;
@@ -76,7 +92,21 @@ type TrackSnapshot = {
   sample_age_frames: number | null;
   face_bbox: [number, number, number, number] | null;
   embedding_backend: string | null;
+};
+
+type TrackSnapshot = TrackDisplaySnapshot & {
   enrollment_session: EnrollmentSession | null;
+};
+
+type FrameTrackSnapshot = TrackDisplaySnapshot;
+
+type FrameRecord = {
+  frame_index: number;
+  timestamp_ms: number;
+  track_count: number;
+  event_count: number;
+  tracks: FrameTrackSnapshot[];
+  events: SessionEvent[];
 };
 
 type RunConfig = {
@@ -103,6 +133,19 @@ type RunConfig = {
     min_track_face_hits: number;
     max_face_checks_per_track: number | null;
     face_check_interval: number;
+    enrollment_pose: {
+      enabled: boolean;
+      frontal_yaw_max_deg: number;
+      frontal_pitch_max_deg: number;
+      frontal_roll_max_deg: number;
+      side_yaw_min_deg: number;
+      side_pitch_max_deg: number;
+      side_roll_max_deg: number;
+      vertical_pitch_min_deg: number;
+      vertical_roll_max_deg: number;
+      depth_face_size_delta_ratio: number;
+      pose_stability_frames: number;
+    };
   };
   camera: {
     room_id: string;
@@ -117,9 +160,11 @@ type JobResponse = {
   status: JobStatus;
   error: string | null;
   input_video_name: string;
+  frame_count: number;
   events: SessionEvent[];
   output_video_url: string | null;
   frame_url: string | null;
+  frame_history_url: string | null;
   tracks: TrackSnapshot[];
   config?: RunConfig;
   source_kind: SourceMode;
@@ -209,7 +254,7 @@ function parseEnrollmentJson(text: string): { identities: RegisteredIdentity[]; 
   };
 }
 
-function getMatchValue(track: TrackSnapshot): string {
+function getMatchValue(track: TrackDisplaySnapshot): string {
   if (track.face_match_status === "no_enrollment") return "No enroll";
   if (track.face_match_status === "incompatible_backend") return "Wrong set";
   if (track.face_match_status === "no_sample" || !track.registerable) return "--";
@@ -219,19 +264,19 @@ function getMatchValue(track: TrackSnapshot): string {
   return formatScore(track.face_match_score);
 }
 
-function getDecisionTone(track: TrackSnapshot): "known" | "hold" | "guest" {
+function getDecisionTone(track: TrackDisplaySnapshot): "known" | "hold" | "guest" {
   if (track.decision_status === "accepted" || track.is_known) return "known";
   if (track.decision_status === "hold") return "hold";
   return "guest";
 }
 
-function getDecisionBadge(track: TrackSnapshot): string {
+function getDecisionBadge(track: TrackDisplaySnapshot): string {
   if (track.decision_status === "accepted" || track.is_known) return "accepted";
   if (track.decision_status === "hold") return "hold";
   return "unknown";
 }
 
-function getFreshFaceValue(track: TrackSnapshot, faceCheckInterval: number): string {
+function getFreshFaceValue(track: TrackDisplaySnapshot, faceCheckInterval: number): string {
   if (!track.registerable) return "none";
   if (track.sample_state === "live") return "live";
   if (track.sample_age_frames !== null && track.sample_age_frames < faceCheckInterval) return "recent";
@@ -239,7 +284,7 @@ function getFreshFaceValue(track: TrackSnapshot, faceCheckInterval: number): str
   return "stale";
 }
 
-function formatSampleState(track: TrackSnapshot, faceCheckInterval: number): string {
+function formatSampleState(track: TrackDisplaySnapshot, faceCheckInterval: number): string {
   if (!track.registerable) return "No usable face sample yet";
   if (track.sample_state === "live") return "Live usable face sample";
   if (track.sample_age_frames === null) return "Usable face sample available";
@@ -248,7 +293,7 @@ function formatSampleState(track: TrackSnapshot, faceCheckInterval: number): str
   return `${freshness} from ${ageLabel} ago`;
 }
 
-function formatTrackReadiness(track: TrackSnapshot, faceCheckInterval: number): string {
+function formatTrackReadiness(track: TrackDisplaySnapshot, faceCheckInterval: number): string {
   const freshFace = getFreshFaceValue(track, faceCheckInterval);
   if (track.embedding_backend === null) return "No embedding backend on this track yet";
   if (!track.registerable) return "Waiting for the first usable face sample";
@@ -257,7 +302,7 @@ function formatTrackReadiness(track: TrackSnapshot, faceCheckInterval: number): 
   return "Waiting for a fresh face sample";
 }
 
-function formatDecisionHeadline(track: TrackSnapshot): string {
+function formatDecisionHeadline(track: TrackDisplaySnapshot): string {
   const label = track.decision_label ?? (track.is_known ? track.label : null);
   if (track.decision_status === "accepted" || track.is_known) {
     return label ? `${label} accepted` : "Accepted";
@@ -302,6 +347,60 @@ function formatCoverageLabel(bucket: string): string {
   if (bucket === "vertical") return "Tilt";
   if (bucket === "depth") return "Depth";
   return bucket;
+}
+
+function formatPoseBucket(bucket: string | null | undefined): string {
+  if (!bucket) return "--";
+  if (bucket === "frontal") return "Frontal";
+  if (bucket === "left") return "Left";
+  if (bucket === "right") return "Right";
+  if (bucket === "vertical") return "Tilt";
+  if (bucket === "depth") return "Depth";
+  if (bucket === "unknown") return "Unknown";
+  return bucket;
+}
+
+function formatPoseSummary(track: TrackDisplaySnapshot): string {
+  const bucket = formatPoseBucket(track.pose_bucket);
+  if (!track.pose_bucket && track.pose_yaw_deg === null && track.pose_pitch_deg === null && track.pose_roll_deg === null) {
+    return "--";
+  }
+  if (track.pose_verified) {
+    return `${bucket} ok`;
+  }
+  return `${bucket} hold`;
+}
+
+function formatEnrollmentPoseSummary(session: EnrollmentSession): string {
+  const target = formatPoseBucket(session.pose_target_bucket);
+  const current = formatPoseBucket(session.pose_bucket);
+  if (!session.pose_target_bucket && !session.pose_bucket && !session.pose_reason) {
+    return "Pose waiting";
+  }
+  return `target ${target} · current ${current} · ${session.pose_verified ? "verified" : "not verified"}`;
+}
+
+function findClosestFrameIndex(frames: FrameRecord[], timestampMs: number): number {
+  if (!frames.length) return 0;
+  let low = 0;
+  let high = frames.length - 1;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (frames[mid].timestamp_ms < timestampMs) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+  if (low === 0) return 0;
+  const previous = frames[low - 1];
+  const current = frames[low];
+  return Math.abs(current.timestamp_ms - timestampMs) < Math.abs(previous.timestamp_ms - timestampMs) ? low : low - 1;
+}
+
+function formatFrameSummary(frame: FrameRecord | null): string {
+  if (!frame) return "No frame selected";
+  return `Frame ${frame.frame_index} · ${formatMs(frame.timestamp_ms)} · ${frame.track_count} tracks`;
 }
 
 function getEnrollmentQualityLabel(score: number | null): string {
@@ -384,8 +483,13 @@ export default function App() {
   const [recentRuns, setRecentRuns] = useState<RecentRun[]>([]);
   const [activeRunConfig, setActiveRunConfig] = useState<RunConfig | null>(null);
   const [openTooltipId, setOpenTooltipId] = useState<string | null>(null);
+  const [frameHistory, setFrameHistory] = useState<FrameRecord[]>([]);
+  const [frameHistoryLoading, setFrameHistoryLoading] = useState(false);
+  const [frameHistoryError, setFrameHistoryError] = useState<string | null>(null);
+  const [selectedFrameIndex, setSelectedFrameIndex] = useState(0);
   const [isPending, startUiTransition] = useTransition();
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
+  const reviewVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewUploadVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewStreamRef = useRef<MediaStream | null>(null);
   const previewUploadIntervalRef = useRef<number | null>(null);
@@ -401,6 +505,7 @@ export default function App() {
   const activePreview = outputVideoUrl ?? videoUrl;
   const activeLivePreview = sourceMode === "camera" ? liveFrameUrl : null;
   const activeFaceInterval = activeRunConfig?.face.face_check_interval ?? faceCheckInterval;
+  const selectedFrame = frameHistory[selectedFrameIndex] ?? null;
   const loadedEnrollmentMismatch = Boolean(loadedEnrollmentBackend && selectedBackendId && loadedEnrollmentBackend !== selectedBackendId);
   const runBlockReason = !backendReady
     ? "Backend is not reachable."
@@ -569,17 +674,30 @@ export default function App() {
           opencv_face_recognizer: null
         },
         doorway: { axis, outside_max: outsideMax, inside_min: insideMin, stable_frames: stableFrames },
-        face: {
-          min_face_size: minFaceSize,
-          min_det_score: 0.6,
-          min_blur_score: 20,
-          hold_threshold: holdThreshold,
-          match_threshold: matchThreshold,
-          match_margin: matchMargin,
-          min_track_face_hits: 2,
-          max_face_checks_per_track: null,
-          face_check_interval: faceCheckInterval
-        },
+          face: {
+            min_face_size: minFaceSize,
+            min_det_score: 0.6,
+            min_blur_score: 20,
+            hold_threshold: holdThreshold,
+            match_threshold: matchThreshold,
+            match_margin: matchMargin,
+            min_track_face_hits: 2,
+            max_face_checks_per_track: null,
+            face_check_interval: faceCheckInterval,
+            enrollment_pose: {
+              enabled: true,
+              frontal_yaw_max_deg: 12,
+              frontal_pitch_max_deg: 10,
+              frontal_roll_max_deg: 12,
+              side_yaw_min_deg: 18,
+              side_pitch_max_deg: 14,
+              side_roll_max_deg: 15,
+              vertical_pitch_min_deg: 12,
+              vertical_roll_max_deg: 16,
+              depth_face_size_delta_ratio: 0.12,
+              pose_stability_frames: 2
+            }
+          },
         camera: {
           room_id: roomId,
           camera_role: cameraRole,
@@ -768,6 +886,43 @@ export default function App() {
   }, [jobId, isRunning]);
 
   useEffect(() => {
+    if (sourceMode !== "video" || !jobId || !outputVideoUrl) {
+      return;
+    }
+
+    const controller = new AbortController();
+    setFrameHistoryLoading(true);
+    setFrameHistoryError(null);
+
+    fetch(`${API_BASE}/api/jobs/${jobId}/frames?start=0&limit=5000`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Unable to load frame history (${response.status}).`);
+        }
+        return response.json() as Promise<{ frames?: FrameRecord[]; frame_count?: number }>;
+      })
+      .then((payload) => {
+        const frames = (payload.frames ?? []).slice().sort((left, right) => left.frame_index - right.frame_index);
+        const currentTimeMs = reviewVideoRef.current ? reviewVideoRef.current.currentTime * 1000 : 0;
+        const initialIndex = frames.length ? findClosestFrameIndex(frames, currentTimeMs) : 0;
+        startTransition(() => {
+          setFrameHistory(frames);
+          setSelectedFrameIndex(initialIndex);
+          setFrameHistoryLoading(false);
+        });
+      })
+      .catch((error) => {
+        if ((error as { name?: string }).name === "AbortError") {
+          return;
+        }
+        setFrameHistoryLoading(false);
+        setFrameHistoryError(error instanceof Error ? error.message : "Unable to load frame history.");
+      });
+
+    return () => controller.abort();
+  }, [jobId, outputVideoUrl, sourceMode]);
+
+  useEffect(() => {
     if (!jobId || sourceMode !== "camera" || !isRunning) return;
     const interval = window.setInterval(() => {
       setLiveFrameUrl(`${API_BASE}/api/jobs/${jobId}/frame?t=${Date.now()}`);
@@ -828,6 +983,23 @@ export default function App() {
     setStageAspectRatio(`${width} / ${height}`);
   }
 
+  function syncFrameSelectionFromVideoTime(videoElement: HTMLVideoElement) {
+    if (!frameHistory.length) return;
+    const nextIndex = findClosestFrameIndex(frameHistory, videoElement.currentTime * 1000);
+    setSelectedFrameIndex((previous) => (previous === nextIndex ? previous : nextIndex));
+  }
+
+  function seekToFrameIndex(nextIndex: number) {
+    if (!frameHistory.length) return;
+    const clampedIndex = Math.min(frameHistory.length - 1, Math.max(0, nextIndex));
+    setSelectedFrameIndex(clampedIndex);
+    const frame = frameHistory[clampedIndex];
+    const videoElement = reviewVideoRef.current;
+    if (videoElement && frame) {
+      videoElement.currentTime = Math.max(0, frame.timestamp_ms / 1000);
+    }
+  }
+
   function loadVideo(file: File) {
     startTransition(() => {
       setSourceMode("video");
@@ -840,6 +1012,10 @@ export default function App() {
       setErrorMessage(null);
       setEvents([]);
       setTracks([]);
+      setFrameHistory([]);
+      setFrameHistoryLoading(false);
+      setFrameHistoryError(null);
+      setSelectedFrameIndex(0);
       setVideoUrl((previous) => {
         if (previous) URL.revokeObjectURL(previous);
         return URL.createObjectURL(file);
@@ -1082,6 +1258,10 @@ export default function App() {
     setLiveFrameReady(false);
     setEvents([]);
     setTracks([]);
+    setFrameHistory([]);
+    setFrameHistoryLoading(false);
+    setFrameHistoryError(null);
+    setSelectedFrameIndex(0);
     setActiveRunConfig(configObject);
     setTrackLabels({});
 
@@ -1143,6 +1323,10 @@ export default function App() {
     resetLiveRunView();
     setJobStatus("completed");
     setTracks([]);
+    setFrameHistory([]);
+    setFrameHistoryLoading(false);
+    setFrameHistoryError(null);
+    setSelectedFrameIndex(0);
     await fetch(`${API_BASE}/api/jobs/${jobId}/stop`, { method: "POST" });
   }
 
@@ -1313,11 +1497,22 @@ export default function App() {
                 />
               ) : activePreview ? (
                 <video
+                  ref={sourceMode === "video" ? reviewVideoRef : undefined}
                   className="preview-video"
                   src={activePreview}
                   controls
                   autoPlay={sourceMode === "camera"}
                   muted={sourceMode === "camera"}
+                  onTimeUpdate={(event) => {
+                    if (sourceMode === "video") {
+                      syncFrameSelectionFromVideoTime(event.currentTarget);
+                    }
+                  }}
+                  onSeeked={(event) => {
+                    if (sourceMode === "video") {
+                      syncFrameSelectionFromVideoTime(event.currentTarget);
+                    }
+                  }}
                   onLoadedMetadata={(event) => updateStageAspectRatio(event.currentTarget.videoWidth, event.currentTarget.videoHeight)}
                 />
               ) : sourceMode === "camera" && isRunning ? (
@@ -1340,6 +1535,107 @@ export default function App() {
                 </div>
               )}
             </div>
+
+            {sourceMode === "video" ? (
+              <div className="frame-review panel-surface">
+                <div className="frame-review-head">
+                  <div>
+                    <p className="panel-kicker">Frame Review</p>
+                    <strong>{formatFrameSummary(selectedFrame)}</strong>
+                  </div>
+                  <span className="badge">
+                    {frameHistory.length ? `${selectedFrameIndex + 1}/${frameHistory.length}` : frameHistoryLoading ? "loading" : "empty"}
+                  </span>
+                </div>
+                {frameHistoryError ? <div className="error-box">{frameHistoryError}</div> : null}
+                {frameHistoryLoading ? <div className="empty-state">Loading processed frame timeline...</div> : null}
+                {frameHistory.length ? (
+                  <>
+                    <input
+                      className="frame-scrub"
+                      type="range"
+                      min={0}
+                      max={Math.max(0, frameHistory.length - 1)}
+                      step={1}
+                      value={selectedFrameIndex}
+                      onChange={(event) => seekToFrameIndex(Number(event.target.value))}
+                    />
+                    <div className="frame-review-meta">
+                      <div className="frame-summary-chip">
+                        <span>time</span>
+                        <strong>{selectedFrame ? formatMs(selectedFrame.timestamp_ms) : "--"}</strong>
+                      </div>
+                      <div className="frame-summary-chip">
+                        <span>tracks</span>
+                        <strong>{selectedFrame?.track_count ?? 0}</strong>
+                      </div>
+                      <div className="frame-summary-chip">
+                        <span>events</span>
+                        <strong>{selectedFrame?.event_count ?? 0}</strong>
+                      </div>
+                      <div className="frame-summary-chip">
+                        <span>frame</span>
+                        <strong>{selectedFrame?.frame_index ?? 0}</strong>
+                      </div>
+                    </div>
+                    {selectedFrame ? (
+                      <>
+                        {selectedFrame.events.length ? (
+                          <div className="frame-event-strip">
+                            {selectedFrame.events.map((event) => (
+                              <span key={`${event.track_id}-${event.frame_index}-${event.direction}`} className={`event-pill ${event.direction}`}>
+                                {event.direction} {event.label} · occ {event.occupancy}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                        <div className="frame-track-list">
+                          {selectedFrame.tracks.map((track) => (
+                            <article key={`${selectedFrame.frame_index}-${track.track_id}`} className="frame-track-card">
+                              <div className="frame-track-head">
+                                <div>
+                                  <strong>Track #{track.track_id}</strong>
+                                  <span>{track.label} · {track.decision_status}</span>
+                                </div>
+                                <span className="track-state">{formatPoseSummary(track)}</span>
+                              </div>
+                              <div className="frame-track-grid">
+                                <div className="frame-track-metric">
+                                  <span>identity</span>
+                                  <strong>{track.decision_label ?? track.candidate_label ?? track.label}</strong>
+                                </div>
+                                <div className="frame-track-metric">
+                                  <span>best match</span>
+                                  <strong>{track.candidate_label ? `${track.candidate_label} ${formatScore(track.candidate_score)}` : "--"}</strong>
+                                </div>
+                                <div className="frame-track-metric">
+                                  <span>fresh face</span>
+                                  <strong>{getFreshFaceValue(track, activeFaceInterval)}</strong>
+                                </div>
+                                <div className="frame-track-metric">
+                                  <span>usable / checks</span>
+                                  <strong>{track.face_checks_limit === null ? `${track.face_hits}/${track.face_checks}` : `${track.face_hits}/${track.face_checks_limit}`}</strong>
+                                </div>
+                              </div>
+                              <div className="frame-track-copy">
+                                <span>{track.pose_reason ?? "pose waiting"}</span>
+                                <strong>{track.face_rejection_reason ?? track.decision_reason}</strong>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  <div className="empty-state">
+                    {frameHistoryLoading
+                      ? "Waiting for processed frame history."
+                      : "Run a clip to generate a frame-by-frame review timeline."}
+                  </div>
+                )}
+              </div>
+            ) : null}
 
             <div className="ingest-row">
               <label className="ingest-tile">
@@ -1464,19 +1760,27 @@ export default function App() {
                             openTooltipId={openTooltipId}
                             setOpenTooltipId={setOpenTooltipId}
                           />
-                          <Metric
-                            id={`track-${track.track_id}-light`}
-                            label="face light"
-                            value={track.registerable ? formatScore(track.face_brightness_score) : "--"}
-                            helpText="Approximate brightness of the latest usable face crop. Mid-range values are usually easier to enroll and match than very dark or blown-out samples."
-                            openTooltipId={openTooltipId}
-                            setOpenTooltipId={setOpenTooltipId}
-                          />
-                          <Metric
-                            id={`track-${track.track_id}-hits`}
-                            label="usable/attempted"
-                            value={track.face_checks_limit === null ? `${track.face_hits}/${track.face_checks}` : `${track.face_hits}/${track.face_checks_limit}`}
-                            helpText="Usable face samples that passed quality gates over total face-check attempts. This is not a match count."
+                            <Metric
+                              id={`track-${track.track_id}-light`}
+                              label="face light"
+                              value={track.registerable ? formatScore(track.face_brightness_score) : "--"}
+                              helpText="Approximate brightness of the latest usable face crop. Mid-range values are usually easier to enroll and match than very dark or blown-out samples."
+                              openTooltipId={openTooltipId}
+                              setOpenTooltipId={setOpenTooltipId}
+                            />
+                            <Metric
+                              id={`track-${track.track_id}-pose`}
+                              label="pose"
+                              value={formatPoseSummary(track)}
+                              helpText="Head-pose estimate from face landmarks. Verified means the face matches the current enrollment bucket."
+                              openTooltipId={openTooltipId}
+                              setOpenTooltipId={setOpenTooltipId}
+                            />
+                            <Metric
+                              id={`track-${track.track_id}-hits`}
+                              label="usable/attempted"
+                              value={track.face_checks_limit === null ? `${track.face_hits}/${track.face_checks}` : `${track.face_hits}/${track.face_checks_limit}`}
+                              helpText="Usable face samples that passed quality gates over total face-check attempts. This is not a match count."
                             openTooltipId={openTooltipId}
                             setOpenTooltipId={setOpenTooltipId}
                           />
@@ -1549,7 +1853,7 @@ export default function App() {
                                 <span className="enrollment-summary">
                                   {session.persisted
                                     ? `${session.saved_embedding_count} vectors saved${session.template_embedding_count ? ` incl ${session.template_embedding_count} template` : ""}`
-                                    : "Curated save will prune duplicates and add a template"}
+                                    : `${formatEnrollmentPoseSummary(session)} · Curated save will prune duplicates and add a template`}
                                 </span>
                               </div>
                               <div className="enrollment-coverage-grid">
@@ -1599,14 +1903,18 @@ export default function App() {
                           <span>{track.face_rejection_reason ?? "Last usable face sample passed quality gates"}</span>
                           <span>{track.decision_reason}</span>
                         </div>
-                        <div className="track-footnote">
-                          <span>{track.face_bbox ? `face box ${track.face_bbox.join(", ")}` : "no face box"}</span>
-                          <span>{track.embedding_backend ?? (enrollmentTargetBackendId ? `${enrollmentTargetBackendId} pending first sample` : "no embedding backend")}</span>
-                        </div>
-                        <div className="track-footnote">
-                          <span>
-                            {backendPending
-                              ? "run backend is ready; waiting for first usable face sample"
+                          <div className="track-footnote">
+                            <span>{track.face_bbox ? `face box ${track.face_bbox.join(", ")}` : "no face box"}</span>
+                            <span>{track.embedding_backend ?? (enrollmentTargetBackendId ? `${enrollmentTargetBackendId} pending first sample` : "no embedding backend")}</span>
+                          </div>
+                          <div className="track-footnote">
+                            <span>{track.pose_reason ?? "pose waiting"}</span>
+                            <span>{track.pose_bucket ? `${formatPoseBucket(track.pose_bucket)}${track.pose_verified ? " verified" : ""}` : "no pose"}</span>
+                          </div>
+                          <div className="track-footnote">
+                            <span>
+                              {backendPending
+                                ? "run backend is ready; waiting for first usable face sample"
                               : backendCompatible
                                 ? "compatible with active enrollment memory"
                                 : "backend mismatch with current run"}

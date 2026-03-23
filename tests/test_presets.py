@@ -17,3 +17,4 @@ def test_get_model_preset_returns_full_config() -> None:
 
     assert preset is not None
     assert preset.config["model"]["face_backend"] == "insightface"
+    assert preset.config["face"]["enrollment_pose"]["enabled"] is True

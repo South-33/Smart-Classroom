@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import json
 import time
 
 import numpy as np
 
 from smartcampus.identity import EnrollmentStore
-from smartcampus.jobs import JobManager, JobRecord
+from smartcampus.jobs import EnrollmentAcceptedSample, JobManager, JobRecord
 from smartcampus.types import TrackSnapshot
 
 
@@ -13,7 +14,14 @@ def make_track(
     embedding: np.ndarray | None,
     *,
     sample_state: str = "live",
-    embedding_backend: str = "insightface-buffalo_l"
+    embedding_backend: str = "insightface-buffalo_l",
+    pose_bucket: str | None = "frontal",
+    pose_verified: bool = True,
+    pose_yaw_deg: float | None = 0.0,
+    pose_pitch_deg: float | None = 0.0,
+    pose_roll_deg: float | None = 0.0,
+    pose_face_size: int | None = 78,
+    pose_reason: str | None = "Frontal pose verified"
 ) -> TrackSnapshot:
     return TrackSnapshot(
         track_id=1,
@@ -38,6 +46,13 @@ def make_track(
         face_match_score=None,
         face_match_status="no_sample",
         face_rejection_reason=None,
+        pose_bucket=pose_bucket,
+        pose_verified=pose_verified,
+        pose_yaw_deg=pose_yaw_deg,
+        pose_pitch_deg=pose_pitch_deg,
+        pose_roll_deg=pose_roll_deg,
+        pose_face_size=pose_face_size if embedding is not None else None,
+        pose_reason=pose_reason if embedding is not None else None,
         face_hits=1,
         face_checks=1,
         face_checks_limit=None,
@@ -70,21 +85,43 @@ def test_start_enrollment_session_creates_collecting_state(tmp_path) -> None:
     tracks = manager.get_tracks(record)
 
     assert session["status"] == "collecting"
-    assert session["accepted_count"] == 1
+    assert session["accepted_count"] == 0
     assert session["target_count"] == 8
     assert session["coverage"][0]["bucket"] == "frontal"
+    assert session["pose_target_bucket"] == "frontal"
+    assert session["pose_streak_count"] == 1
     assert tracks[0]["enrollment_session"]["label"] == "ASouth"
 
 
 def test_duplicate_samples_do_not_count_twice(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     record = make_record(tmp_path)
-    track = make_track(np.array([1.0, 0.0], dtype=np.float32))
+    track = make_track(
+        np.array([1.0, 0.0], dtype=np.float32),
+        pose_bucket="left",
+        pose_verified=True,
+        pose_reason="Left pose verified"
+    )
     record.latest_tracks = [track]
 
     manager.start_enrollment_session(record, track_id=1, label="ASouth", embedding_backend="insightface-buffalo_l")
     session = record.enrollment_sessions[1]
+    session.accepted_samples = [
+        EnrollmentAcceptedSample(
+            embedding=np.array([1.0, 0.0], dtype=np.float32),
+            bucket="left",
+            quality_score=0.9,
+            diversity_score=0.0,
+            face_confidence=0.9,
+            blur_score=100.0,
+            brightness_score=128.0,
+            face_size=78,
+            frame_index=11
+        )
+    ]
     session.last_sample_at_monotonic = time.monotonic() - 1.0
+    session.pose_enabled = False
+    session.pose_stability_frames = 1
 
     manager._advance_enrollment_session_locked(session, track, time.monotonic())
 
@@ -134,3 +171,34 @@ def test_commit_completed_session_persists_all_embeddings(tmp_path) -> None:
     assert payload["saved_embedding_count"] == 9
     assert payload["template_embedding_count"] == 1
     assert store.summaries() == [{"label": "ASouth", "embedding_count": 9}]
+
+
+def test_frame_history_round_trips_frame_bundles(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    track = make_track(np.array([1.0, 0.0], dtype=np.float32))
+    record.frame_log_path = tmp_path / "frames.jsonl"
+
+    payload = manager._frame_bundle_payload(
+        frame_index=7,
+        timestamp_ms=233.4,
+        tracks=[track],
+        events=[
+            {
+                "track_id": 1,
+                "label": "South",
+                "direction": "entry",
+                "occupancy": 1,
+                "frame_index": 7,
+                "timestamp_ms": 233.4
+            }
+        ]
+    )
+    record.frame_log_path.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+
+    frames = manager.get_frame_history(record)
+
+    assert frames[0]["frame_index"] == 7
+    assert frames[0]["timestamp_ms"] == 233.4
+    assert frames[0]["tracks"][0]["track_id"] == 1
+    assert frames[0]["events"][0]["direction"] == "entry"

@@ -10,6 +10,19 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 MODEL_DIR = ROOT_DIR / "data" / "models"
 YUNET_MODEL = MODEL_DIR / "face_detection_yunet_2023mar.onnx"
 SFACE_MODEL = MODEL_DIR / "face_recognition_sface_2021dec.onnx"
+DEFAULT_ENROLLMENT_POSE = {
+    "enabled": True,
+    "frontal_yaw_max_deg": 12.0,
+    "frontal_pitch_max_deg": 10.0,
+    "frontal_roll_max_deg": 12.0,
+    "side_yaw_min_deg": 18.0,
+    "side_pitch_max_deg": 14.0,
+    "side_roll_max_deg": 15.0,
+    "vertical_pitch_min_deg": 12.0,
+    "vertical_roll_max_deg": 16.0,
+    "depth_face_size_delta_ratio": 0.12,
+    "pose_stability_frames": 2
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +60,8 @@ PRESETS: tuple[ModelPreset, ...] = (
                 "match_margin": 0.06,
                 "min_track_face_hits": 2,
                 "max_face_checks_per_track": None,
-                "face_check_interval": 3
+                "face_check_interval": 3,
+                "enrollment_pose": dict(DEFAULT_ENROLLMENT_POSE)
             },
             "camera": {
                 "room_id": "",
@@ -83,7 +97,8 @@ PRESETS: tuple[ModelPreset, ...] = (
                 "match_margin": 0.06,
                 "min_track_face_hits": 2,
                 "max_face_checks_per_track": None,
-                "face_check_interval": 3
+                "face_check_interval": 3,
+                "enrollment_pose": dict(DEFAULT_ENROLLMENT_POSE)
             },
             "camera": {
                 "room_id": "",
@@ -119,7 +134,8 @@ PRESETS: tuple[ModelPreset, ...] = (
                 "match_margin": 0.04,
                 "min_track_face_hits": 2,
                 "max_face_checks_per_track": None,
-                "face_check_interval": 3
+                "face_check_interval": 3,
+                "enrollment_pose": dict(DEFAULT_ENROLLMENT_POSE)
             },
             "camera": {
                 "room_id": "",

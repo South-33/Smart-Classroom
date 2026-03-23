@@ -215,6 +215,133 @@ select {
     #0f1011;
 }
 
+.panel-surface,
+.frame-review {
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 244, 219, 0.1);
+  background: rgba(255, 244, 219, 0.03);
+}
+
+.frame-review {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+}
+
+.frame-review-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.frame-review-head strong {
+  display: block;
+  margin-top: 0.35rem;
+  font-family: "Oswald", sans-serif;
+  letter-spacing: 0.04em;
+  font-size: 1.05rem;
+}
+
+.frame-scrub {
+  width: 100%;
+  accent-color: var(--cyan);
+}
+
+.frame-review-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.frame-summary-chip,
+.frame-track-metric {
+  padding: 0.78rem 0.86rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(255, 244, 219, 0.1);
+  background: rgba(255, 244, 219, 0.03);
+}
+
+.frame-summary-chip span,
+.frame-track-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  margin-bottom: 0.32rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-family: "Oswald", sans-serif;
+}
+
+.frame-summary-chip strong,
+.frame-track-metric strong {
+  display: block;
+  font-family: "Oswald", sans-serif;
+  letter-spacing: 0.03em;
+  font-size: 1rem;
+}
+
+.frame-event-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.frame-track-list {
+  display: grid;
+  gap: 0.7rem;
+  max-height: 340px;
+  overflow: auto;
+  padding-right: 0.15rem;
+}
+
+.frame-track-card {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 244, 219, 0.08);
+  background: rgba(15, 14, 14, 0.62);
+}
+
+.frame-track-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  align-items: flex-start;
+}
+
+.frame-track-head strong {
+  display: block;
+  font-family: "Oswald", sans-serif;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+
+.frame-track-head span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.frame-track-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.frame-track-copy {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.frame-track-copy strong {
+  color: var(--text);
+}
+
 .preview-video,
 .overlay,
 .placeholder {
@@ -1292,7 +1419,9 @@ input[type="range"] {
   .source-strip,
   .runtime-grid,
   .track-metrics,
-  .identity-actions {
+  .identity-actions,
+  .frame-review-meta,
+  .frame-track-grid {
     grid-template-columns: 1fr;
   }
 }
