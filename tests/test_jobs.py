@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+import time
+
+import numpy as np
+
+from smartcampus.identity import EnrollmentStore
+from smartcampus.jobs import JobManager, JobRecord
+from smartcampus.types import TrackSnapshot
+
+
+def make_track(
+    embedding: np.ndarray | None,
+    *,
+    sample_state: str = "live",
+    embedding_backend: str = "insightface-buffalo_l"
+) -> TrackSnapshot:
+    return TrackSnapshot(
+        track_id=1,
+        frame_index=12,
+        timestamp_ms=400.0,
+        bbox=(10, 10, 120, 140),
+        confidence=0.91,
+        label="guest",
+        is_known=False,
+        candidate_label=None,
+        candidate_score=None,
+        second_candidate_label=None,
+        second_candidate_score=None,
+        candidate_margin=None,
+        decision_status="unknown",
+        decision_label=None,
+        decision_score=None,
+        decision_reason="Waiting for face evidence",
+        face_confidence=0.88,
+        face_blur_score=120.0,
+        face_brightness_score=130.0,
+        face_match_score=None,
+        face_match_status="no_sample",
+        face_rejection_reason=None,
+        face_hits=1,
+        face_checks=1,
+        face_checks_limit=None,
+        face_checks_exhausted=False,
+        registerable=embedding is not None,
+        sample_state=sample_state,
+        sample_age_frames=0 if sample_state == "live" else 6,
+        face_bbox=(12, 14, 90, 102) if embedding is not None else None,
+        embedding_backend=embedding_backend,
+        embedding=embedding
+    )
+
+
+def make_record(tmp_path) -> JobRecord:
+    return JobRecord(
+        job_id="job-1",
+        input_source_name="camera:0",
+        config={},
+        job_dir=tmp_path,
+        source_kind="camera"
+    )
+
+
+def test_start_enrollment_session_creates_collecting_state(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    record.latest_tracks = [make_track(np.array([1.0, 0.0], dtype=np.float32))]
+
+    session = manager.start_enrollment_session(record, track_id=1, label="ASouth", embedding_backend="insightface-buffalo_l")
+    tracks = manager.get_tracks(record)
+
+    assert session["status"] == "collecting"
+    assert session["accepted_count"] == 1
+    assert session["target_count"] == 8
+    assert session["coverage"][0]["bucket"] == "frontal"
+    assert tracks[0]["enrollment_session"]["label"] == "ASouth"
+
+
+def test_duplicate_samples_do_not_count_twice(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    track = make_track(np.array([1.0, 0.0], dtype=np.float32))
+    record.latest_tracks = [track]
+
+    manager.start_enrollment_session(record, track_id=1, label="ASouth", embedding_backend="insightface-buffalo_l")
+    session = record.enrollment_sessions[1]
+    session.last_sample_at_monotonic = time.monotonic() - 1.0
+
+    manager._advance_enrollment_session_locked(session, track, time.monotonic())
+
+    assert session.accepted_count == 1
+    assert session.latest_rejection_reason == "Need a different angle before saving another sample"
+
+
+def test_session_times_out_when_not_enough_samples(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    track = make_track(None, sample_state="stale")
+    record.latest_tracks = [track]
+
+    manager.start_enrollment_session(record, track_id=1, label="ASouth", embedding_backend="insightface-buffalo_l")
+    session = record.enrollment_sessions[1]
+    session.started_at_monotonic -= session.duration_seconds + 0.5
+
+    manager._advance_enrollment_session_locked(session, track, time.monotonic())
+
+    assert session.status == "failed"
+    assert session.latest_rejection_reason == "Timed out before collecting enough diverse face samples"
+
+
+def test_commit_completed_session_persists_all_embeddings(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    record.latest_tracks = [make_track(np.array([1.0, 0.0], dtype=np.float32))]
+    store = EnrollmentStore([], embedding_backend="insightface-buffalo_l")
+
+    manager.start_enrollment_session(record, track_id=1, label="ASouth", embedding_backend="insightface-buffalo_l")
+    session = record.enrollment_sessions[1]
+    session.accepted_embeddings = [
+        np.array([1.0, 0.0], dtype=np.float32),
+        np.array([0.998, 0.012], dtype=np.float32),
+        np.array([0.996, -0.018], dtype=np.float32),
+        np.array([0.994, 0.026], dtype=np.float32),
+        np.array([0.993, -0.031], dtype=np.float32),
+        np.array([0.991, 0.038], dtype=np.float32),
+        np.array([0.989, -0.044], dtype=np.float32),
+        np.array([0.988, 0.049], dtype=np.float32)
+    ]
+    session.status = "completed"
+
+    payload = manager.commit_enrollment_session(record, track_id=1, store=store)
+
+    assert payload["persisted"] is True
+    assert payload["saved_embedding_count"] == 9
+    assert payload["template_embedding_count"] == 1
+    assert store.summaries() == [{"label": "ASouth", "embedding_count": 9}]

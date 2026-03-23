@@ -1,0 +1,1 @@
+"""SmartCampus doorway prototype package."""

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smartcampus-doorway"
+version = "0.1.0"
+description = "Doorway access and attendance prototype with swappable ML backends."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+prototype = [
+  "numpy>=1.26",
+  "opencv-python>=4.10",
+  "ultralytics>=8.3",
+  "lap>=0.5.12",
+  "insightface>=0.7.3",
+  "onnxruntime-gpu>=1.18",
+  "fastapi>=0.115",
+  "uvicorn>=0.32",
+  "python-multipart>=0.0.12"
+]
+test = [
+  "pytest>=8.3"
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

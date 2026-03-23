@@ -1,0 +1,860 @@
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+import json
+from pathlib import Path
+import queue
+import shutil
+import threading
+import time
+import uuid
+
+import cv2
+import numpy as np
+
+from .config import AppConfig
+from .identity import EnrollmentStore
+from .pipeline import DoorwayPipeline
+from .types import TrackSnapshot
+from .utils import cosine_similarity, l2_normalize
+
+
+ENROLLMENT_CAPTURE_PLAN = (
+    ("frontal", 2, "Look forward and hold steady"),
+    ("left", 2, "Turn slightly left"),
+    ("right", 2, "Turn slightly right"),
+    ("vertical", 1, "Tilt slightly up or down"),
+    ("depth", 1, "Move a little closer or farther")
+)
+ENROLLMENT_TARGET_SAMPLES = sum(target for _bucket, target, _instruction in ENROLLMENT_CAPTURE_PLAN)
+ENROLLMENT_DURATION_SECONDS = 10.0
+ENROLLMENT_MIN_SAMPLE_GAP_SECONDS = 0.45
+ENROLLMENT_DUPLICATE_SIMILARITY = 0.985
+ENROLLMENT_BUCKET_DIVERSITY_SIMILARITY = 0.975
+ENROLLMENT_OUTLIER_SIMILARITY = 0.85
+
+
+@dataclass(slots=True)
+class EnrollmentAcceptedSample:
+    embedding: np.ndarray
+    bucket: str
+    quality_score: float
+    diversity_score: float
+    face_confidence: float
+    blur_score: float
+    brightness_score: float
+    face_size: int
+    frame_index: int
+
+
+@dataclass(slots=True)
+class EnrollmentSessionRecord:
+    track_id: int
+    label: str
+    embedding_backend: str
+    status: str = "collecting"
+    target_samples: int = ENROLLMENT_TARGET_SAMPLES
+    duration_seconds: float = ENROLLMENT_DURATION_SECONDS
+    accepted_samples: list[EnrollmentAcceptedSample] = field(default_factory=list)
+    latest_rejection_reason: str | None = None
+    instruction: str = "Look forward"
+    persisted: bool = False
+    saved_embedding_count: int = 0
+    template_embedding_count: int = 0
+    min_face_size: int = 70
+    min_det_score: float = 0.6
+    min_blur_score: float = 20.0
+    started_at_monotonic: float = field(default_factory=time.monotonic)
+    updated_at_monotonic: float = field(default_factory=time.monotonic)
+    last_sample_at_monotonic: float | None = None
+
+    @property
+    def accepted_count(self) -> int:
+        return len(self.accepted_samples)
+
+    @property
+    def accepted_embeddings(self) -> list[np.ndarray]:
+        return [sample.embedding for sample in self.accepted_samples]
+
+    @accepted_embeddings.setter
+    def accepted_embeddings(self, embeddings: list[np.ndarray]) -> None:
+        self.accepted_samples = [
+            EnrollmentAcceptedSample(
+                embedding=np.asarray(embedding, dtype=np.float32),
+                bucket="legacy",
+                quality_score=0.0,
+                diversity_score=0.0,
+                face_confidence=0.0,
+                blur_score=0.0,
+                brightness_score=0.0,
+                face_size=0,
+                frame_index=0
+            )
+            for embedding in embeddings
+        ]
+
+
+@dataclass(slots=True)
+class JobRecord:
+    job_id: str
+    input_source_name: str
+    config: dict
+    job_dir: Path
+    source_kind: str
+    status: str = "queued"
+    error: str | None = None
+    output_video_name: str | None = None
+    events_path: Path | None = None
+    latest_frame_bytes: bytes | None = None
+    latest_tracks: list[TrackSnapshot] = field(default_factory=list)
+    track_observations: dict[int, list[dict]] = field(default_factory=dict)
+    last_observed_face_hits: dict[int, int] = field(default_factory=dict)
+    analysis: dict | None = None
+    enrollment_sessions: dict[int, EnrollmentSessionRecord] = field(default_factory=dict)
+    stop_event: threading.Event = field(default_factory=threading.Event)
+    preview_frame_queue: queue.Queue[tuple[np.ndarray, float] | None] | None = None
+
+
+class JobManager:
+    def __init__(self, root_dir: Path) -> None:
+        self.root_dir = root_dir
+        self.root_dir.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._jobs: dict[str, JobRecord] = {}
+
+    def create_video_job(
+        self,
+        video_path: Path,
+        config: AppConfig,
+        config_payload: dict,
+        enrollment_store: EnrollmentStore
+    ) -> JobRecord:
+        job_id = uuid.uuid4().hex[:12]
+        job_dir = self.root_dir / job_id
+        input_dir = job_dir / "input"
+        output_dir = job_dir / "output"
+        input_dir.mkdir(parents=True, exist_ok=True)
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        video_copy = input_dir / video_path.name
+        shutil.copy2(video_path, video_copy)
+
+        record = JobRecord(
+            job_id=job_id,
+            input_source_name=video_path.name,
+            config=config_payload,
+            job_dir=job_dir,
+            source_kind="video"
+        )
+        with self._lock:
+            self._jobs[job_id] = record
+
+        thread = threading.Thread(
+            target=self._run_job,
+            args=(record, config, str(video_copy), enrollment_store, True),
+            daemon=True
+        )
+        thread.start()
+        return record
+
+    def create_camera_job(
+        self,
+        camera_index: int,
+        config: AppConfig,
+        config_payload: dict,
+        enrollment_store: EnrollmentStore
+    ) -> JobRecord:
+        job_id = uuid.uuid4().hex[:12]
+        job_dir = self.root_dir / job_id
+        input_dir = job_dir / "input"
+        output_dir = job_dir / "output"
+        input_dir.mkdir(parents=True, exist_ok=True)
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        record = JobRecord(
+            job_id=job_id,
+            input_source_name=f"camera:{camera_index}",
+            config=config_payload,
+            job_dir=job_dir,
+            source_kind="camera"
+        )
+        with self._lock:
+            self._jobs[job_id] = record
+
+        thread = threading.Thread(
+            target=self._run_job,
+            args=(record, config, str(camera_index), enrollment_store, False),
+            daemon=True
+        )
+        thread.start()
+        return record
+
+    def create_preview_stream_job(
+        self,
+        source_name: str,
+        config: AppConfig,
+        config_payload: dict,
+        enrollment_store: EnrollmentStore
+    ) -> JobRecord:
+        job_id = uuid.uuid4().hex[:12]
+        job_dir = self.root_dir / job_id
+        input_dir = job_dir / "input"
+        output_dir = job_dir / "output"
+        input_dir.mkdir(parents=True, exist_ok=True)
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        record = JobRecord(
+            job_id=job_id,
+            input_source_name=source_name,
+            config=config_payload,
+            job_dir=job_dir,
+            source_kind="camera",
+            preview_frame_queue=queue.Queue(maxsize=2)
+        )
+        with self._lock:
+            self._jobs[job_id] = record
+
+        thread = threading.Thread(
+            target=self._run_preview_stream_job,
+            args=(record, config, enrollment_store),
+            daemon=True
+        )
+        thread.start()
+        return record
+
+    def _run_job(
+        self,
+        record: JobRecord,
+        config: AppConfig,
+        source: str,
+        enrollment_store: EnrollmentStore,
+        save_video: bool
+    ) -> None:
+        with self._lock:
+            record.status = "running"
+
+        events_path = record.job_dir / "output" / "events.jsonl"
+        output_video_path = record.job_dir / "output" / "annotated.mp4"
+        record.events_path = events_path
+
+        try:
+            pipeline = DoorwayPipeline(config, enrollment_store)
+            pipeline.process_source(
+                source=source,
+                output_video=str(output_video_path) if save_video else None,
+                events_path=str(events_path),
+                display=False,
+                should_stop=record.stop_event.is_set,
+                on_rendered_frame=self._make_frame_writer(record),
+                on_tracks=self._update_tracks(record)
+            )
+
+            with self._lock:
+                record.analysis = self._build_analysis_locked(record)
+                record.status = "completed"
+                record.output_video_name = output_video_path.name if output_video_path.exists() else None
+        except Exception as exc:  # pragma: no cover - runtime surface
+            with self._lock:
+                record.status = "failed"
+                record.error = str(exc)
+
+    def _run_preview_stream_job(
+        self,
+        record: JobRecord,
+        config: AppConfig,
+        enrollment_store: EnrollmentStore
+    ) -> None:
+        with self._lock:
+            record.status = "running"
+
+        preview_queue = record.preview_frame_queue
+        if preview_queue is None:
+            with self._lock:
+                record.status = "failed"
+                record.error = "Preview frame queue was not initialized"
+            return
+
+        events_path = record.job_dir / "output" / "events.jsonl"
+        record.events_path = events_path
+        event_file = events_path.open("w", encoding="utf-8")
+
+        try:
+            pipeline = DoorwayPipeline(config, enrollment_store)
+            on_rendered_frame = self._make_frame_writer(record)
+            on_tracks = self._update_tracks(record)
+            frame_index = 0
+            first_frame_deadline = time.monotonic() + 10.0
+            first_source_timestamp_ms: float | None = None
+            last_timestamp_ms: float | None = None
+
+            while True:
+                if record.stop_event.is_set() and preview_queue.empty():
+                    break
+
+                try:
+                    item = preview_queue.get(timeout=0.5)
+                except queue.Empty:
+                    if frame_index == 0 and time.monotonic() > first_frame_deadline:
+                        raise RuntimeError("No preview frames were received from the browser")
+                    continue
+
+                if item is None:
+                    if record.stop_event.is_set():
+                        break
+                    continue
+
+                frame, timestamp_ms = item
+                if frame.size == 0:
+                    continue
+
+                if first_source_timestamp_ms is None:
+                    first_source_timestamp_ms = timestamp_ms
+
+                normalized_timestamp_ms = max(0.0, timestamp_ms - first_source_timestamp_ms)
+                if last_timestamp_ms is not None and normalized_timestamp_ms <= last_timestamp_ms:
+                    normalized_timestamp_ms = last_timestamp_ms + (1000.0 / 12.0)
+                last_timestamp_ms = normalized_timestamp_ms
+
+                rendered, snapshots, events = pipeline.process_frame(frame, frame_index, normalized_timestamp_ms)
+                for event in events:
+                    event_file.write(json.dumps(asdict(event)) + "\n")
+                on_rendered_frame(rendered, frame_index, normalized_timestamp_ms)
+                on_tracks(snapshots)
+                frame_index += 1
+
+            with self._lock:
+                record.analysis = self._build_analysis_locked(record)
+                record.status = "completed"
+                record.output_video_name = None
+        except Exception as exc:  # pragma: no cover - runtime surface
+            with self._lock:
+                record.status = "failed"
+                record.error = str(exc)
+        finally:
+            event_file.close()
+
+    def get(self, job_id: str) -> JobRecord | None:
+        with self._lock:
+            return self._jobs.get(job_id)
+
+    def stop(self, job_id: str) -> JobRecord | None:
+        with self._lock:
+            record = self._jobs.get(job_id)
+            if record is None:
+                return None
+            record.stop_event.set()
+            if record.preview_frame_queue is not None:
+                try:
+                    record.preview_frame_queue.put_nowait(None)
+                except queue.Full:
+                    try:
+                        record.preview_frame_queue.get_nowait()
+                    except queue.Empty:
+                        pass
+                    try:
+                        record.preview_frame_queue.put_nowait(None)
+                    except queue.Full:
+                        pass
+            return record
+
+    def push_preview_frame(self, record: JobRecord, frame: np.ndarray, timestamp_ms: float) -> None:
+        preview_queue = record.preview_frame_queue
+        if preview_queue is None:
+            raise ValueError("Job does not accept preview-stream frames")
+
+        item = (frame, timestamp_ms)
+        while True:
+            try:
+                preview_queue.put_nowait(item)
+                return
+            except queue.Full:
+                try:
+                    preview_queue.get_nowait()
+                except queue.Empty:
+                    return
+
+    def read_events(self, record: JobRecord) -> list[dict]:
+        if record.events_path is None or not record.events_path.exists():
+            return []
+
+        events: list[dict] = []
+        for line in record.events_path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if stripped:
+                events.append(json.loads(stripped))
+        return events
+
+    def has_latest_frame(self, record: JobRecord) -> bool:
+        with self._lock:
+            return record.latest_frame_bytes is not None
+
+    def get_latest_frame(self, record: JobRecord) -> bytes | None:
+        with self._lock:
+            return record.latest_frame_bytes
+
+    def get_tracks(self, record: JobRecord) -> list[dict]:
+        with self._lock:
+            return [
+                {
+                    "track_id": track.track_id,
+                    "frame_index": track.frame_index,
+                    "timestamp_ms": track.timestamp_ms,
+                    "bbox": track.bbox,
+                    "confidence": track.confidence,
+                    "label": track.label,
+                    "is_known": track.is_known,
+                    "candidate_label": track.candidate_label,
+                    "candidate_score": track.candidate_score,
+                    "second_candidate_label": track.second_candidate_label,
+                    "second_candidate_score": track.second_candidate_score,
+                    "candidate_margin": track.candidate_margin,
+                    "decision_status": track.decision_status,
+                    "decision_label": track.decision_label,
+                    "decision_score": track.decision_score,
+                    "decision_reason": track.decision_reason,
+                    "face_confidence": track.face_confidence,
+                    "face_blur_score": track.face_blur_score,
+                    "face_brightness_score": track.face_brightness_score,
+                    "face_match_score": track.face_match_score,
+                    "face_match_status": track.face_match_status,
+                    "face_rejection_reason": track.face_rejection_reason,
+                    "face_hits": track.face_hits,
+                    "face_checks": track.face_checks,
+                    "face_checks_limit": track.face_checks_limit,
+                    "face_checks_exhausted": track.face_checks_exhausted,
+                    "registerable": track.registerable,
+                    "sample_state": track.sample_state,
+                    "sample_age_frames": track.sample_age_frames,
+                    "face_bbox": track.face_bbox,
+                    "embedding_backend": track.embedding_backend,
+                    "enrollment_session": self._serialize_enrollment_session(record.enrollment_sessions.get(track.track_id))
+                }
+                for track in record.latest_tracks
+            ]
+
+    def get_analysis(self, record: JobRecord) -> dict | None:
+        with self._lock:
+            if record.analysis is not None:
+                return json.loads(json.dumps(record.analysis))
+            return self._build_analysis_locked(record)
+
+    def get_track_snapshot(self, record: JobRecord, track_id: int) -> TrackSnapshot | None:
+        with self._lock:
+            for track in record.latest_tracks:
+                if track.track_id == track_id:
+                    return track
+        return None
+
+    def start_enrollment_session(
+        self,
+        record: JobRecord,
+        track_id: int,
+        label: str,
+        embedding_backend: str
+    ) -> dict:
+        label = label.strip()
+        if not label:
+            raise ValueError("Enrollment label cannot be empty")
+
+        with self._lock:
+            track = self._find_track_locked(record, track_id)
+            if track is None:
+                raise KeyError("Track not found")
+            if track.embedding_backend is not None and track.embedding_backend != embedding_backend:
+                raise ValueError("Track embedding backend does not match the selected enrollment backend")
+
+            session = EnrollmentSessionRecord(
+                track_id=track_id,
+                label=label,
+                embedding_backend=embedding_backend,
+                min_face_size=int(record.config.get("face", {}).get("min_face_size", 70)),
+                min_det_score=float(record.config.get("face", {}).get("min_det_score", 0.6)),
+                min_blur_score=float(record.config.get("face", {}).get("min_blur_score", 20.0))
+            )
+            record.enrollment_sessions[track_id] = session
+            self._advance_enrollment_session_locked(session, track, time.monotonic())
+            return self._serialize_enrollment_session(session)
+
+    def cancel_enrollment_session(self, record: JobRecord, track_id: int) -> dict:
+        with self._lock:
+            session = record.enrollment_sessions.get(track_id)
+            if session is None:
+                raise KeyError("Enrollment session not found")
+            session.status = "canceled"
+            session.instruction = "Enrollment canceled"
+            session.latest_rejection_reason = "Enrollment canceled before saving"
+            session.updated_at_monotonic = time.monotonic()
+            return self._serialize_enrollment_session(session)
+
+    def commit_enrollment_session(self, record: JobRecord, track_id: int, store: EnrollmentStore) -> dict:
+        with self._lock:
+            session = record.enrollment_sessions.get(track_id)
+            if session is None:
+                raise KeyError("Enrollment session not found")
+            if session.status != "completed":
+                raise ValueError("Enrollment session is not ready to save")
+            if session.persisted:
+                return self._serialize_enrollment_session(session)
+
+            curated_embeddings, template_count = self._build_curated_enrollment_embeddings(session)
+            store.upsert_embeddings(session.label, curated_embeddings, session.embedding_backend)
+            session.persisted = True
+            session.saved_embedding_count = len(curated_embeddings)
+            session.template_embedding_count = template_count
+            session.instruction = "Enrollment saved"
+            session.latest_rejection_reason = None
+            session.updated_at_monotonic = time.monotonic()
+            return self._serialize_enrollment_session(session)
+
+    def get_enrollment_session(self, record: JobRecord, track_id: int) -> dict | None:
+        with self._lock:
+            return self._serialize_enrollment_session(record.enrollment_sessions.get(track_id))
+
+    def _bucket_counts(self, session: EnrollmentSessionRecord) -> dict[str, int]:
+        counts = {bucket: 0 for bucket, _target, _instruction in ENROLLMENT_CAPTURE_PLAN}
+        for sample in session.accepted_samples:
+            counts[sample.bucket] = counts.get(sample.bucket, 0) + 1
+        return counts
+
+    def _current_bucket(self, accepted_count: int) -> tuple[str, int, str]:
+        remaining = accepted_count
+        for bucket, target, instruction in ENROLLMENT_CAPTURE_PLAN:
+            if remaining < target:
+                return bucket, target, instruction
+            remaining -= target
+        return ENROLLMENT_CAPTURE_PLAN[-1]
+
+    def _serialize_coverage(self, session: EnrollmentSessionRecord) -> list[dict]:
+        counts = self._bucket_counts(session)
+        current_bucket, _target, _instruction = self._current_bucket(session.accepted_count)
+        coverage: list[dict] = []
+        for bucket, target, instruction in ENROLLMENT_CAPTURE_PLAN:
+            accepted = counts.get(bucket, 0)
+            coverage.append(
+                {
+                    "bucket": bucket,
+                    "accepted": accepted,
+                    "target": target,
+                    "completed": accepted >= target,
+                    "active": session.status == "collecting" and bucket == current_bucket and accepted < target,
+                    "instruction": instruction
+                }
+            )
+        return coverage
+
+    def _sample_quality_score(self, session: EnrollmentSessionRecord, track: TrackSnapshot) -> tuple[float, int]:
+        face_size = 0
+        if track.face_bbox is not None:
+            x1, y1, x2, y2 = track.face_bbox
+            face_size = max(0, min(x2 - x1, y2 - y1))
+
+        size_score = min(1.0, face_size / max(float(session.min_face_size * 2), 1.0))
+        conf_floor = session.min_det_score
+        confidence_score = max(0.0, min(1.0, (track.face_confidence - conf_floor) / max(1e-6, 1.0 - conf_floor)))
+        blur_floor = session.min_blur_score
+        blur_score = max(0.0, min(1.0, (track.face_blur_score - blur_floor) / max(1.0, blur_floor * 2.0)))
+        brightness_score = max(0.0, 1.0 - (abs(track.face_brightness_score - 135.0) / 135.0))
+        total = (
+            confidence_score * 0.3
+            + blur_score * 0.25
+            + size_score * 0.25
+            + brightness_score * 0.2
+        )
+        return total, face_size
+
+    def _build_curated_enrollment_embeddings(self, session: EnrollmentSessionRecord) -> tuple[list[np.ndarray], int]:
+        if not session.accepted_samples:
+            return [], 0
+
+        selected_samples = sorted(session.accepted_samples, key=lambda sample: sample.quality_score, reverse=True)
+        if len(selected_samples) > 1:
+            centroid = l2_normalize(np.mean(np.stack([sample.embedding for sample in selected_samples]), axis=0))
+            pruned_samples = [
+                sample
+                for sample in selected_samples
+                if cosine_similarity(sample.embedding, centroid) >= ENROLLMENT_OUTLIER_SIMILARITY
+            ]
+            if len(pruned_samples) >= max(4, len(selected_samples) - 1):
+                selected_samples = pruned_samples
+        curated_embeddings = [np.array(sample.embedding, dtype=np.float32, copy=True) for sample in selected_samples]
+        template_count = 0
+        if len(curated_embeddings) > 1:
+            centroid = l2_normalize(np.mean(np.stack(curated_embeddings), axis=0))
+            curated_embeddings.append(np.asarray(centroid, dtype=np.float32))
+            template_count = 1
+        return curated_embeddings, template_count
+
+    def _make_frame_writer(self, record: JobRecord):
+        counter = {"value": 0}
+
+        def writer(frame, frame_index: int, timestamp_ms: float) -> None:
+            counter["value"] += 1
+            if counter["value"] % 3 != 0:
+                return
+
+            ok, encoded = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+            if not ok:
+                return
+            with self._lock:
+                record.latest_frame_bytes = encoded.tobytes()
+
+        return writer
+
+    def _update_tracks(self, record: JobRecord):
+        def updater(tracks: list[TrackSnapshot]) -> None:
+            with self._lock:
+                record.latest_tracks = tracks
+                self._record_track_observations_locked(record, tracks)
+                self._advance_enrollment_sessions_locked(record, tracks)
+
+        return updater
+
+    def _record_track_observations_locked(self, record: JobRecord, tracks: list[TrackSnapshot]) -> None:
+        for track in tracks:
+            previous_hits = record.last_observed_face_hits.get(track.track_id, 0)
+            current_hits = track.face_hits
+            if current_hits <= previous_hits:
+                continue
+
+            record.last_observed_face_hits[track.track_id] = current_hits
+            observations = record.track_observations.setdefault(track.track_id, [])
+            observations.append(
+                {
+                    "frame_index": track.frame_index,
+                    "timestamp_ms": round(track.timestamp_ms, 1),
+                    "candidate_label": track.candidate_label,
+                    "candidate_score": track.candidate_score,
+                    "second_candidate_label": track.second_candidate_label,
+                    "second_candidate_score": track.second_candidate_score,
+                    "candidate_margin": track.candidate_margin,
+                    "face_match_status": track.face_match_status,
+                    "decision_status": track.decision_status,
+                    "decision_label": track.decision_label,
+                    "decision_score": track.decision_score,
+                    "decision_reason": track.decision_reason,
+                    "face_confidence": round(track.face_confidence, 4),
+                    "face_blur_score": round(track.face_blur_score, 2),
+                    "face_brightness_score": round(track.face_brightness_score, 1),
+                    "face_rejection_reason": track.face_rejection_reason,
+                    "emitted_label": track.label,
+                    "is_known": track.is_known
+                }
+            )
+
+    def _build_analysis_locked(self, record: JobRecord) -> dict:
+        threshold = None
+        hold_threshold = None
+        match_margin = None
+        face_config = record.config.get("face") if isinstance(record.config, dict) else None
+        if isinstance(face_config, dict):
+            threshold = face_config.get("match_threshold")
+            hold_threshold = face_config.get("hold_threshold")
+            match_margin = face_config.get("match_margin")
+
+        final_track_map = {track.track_id: track for track in record.latest_tracks}
+        track_summaries: list[dict] = []
+        for track_id in sorted(set(record.track_observations) | set(final_track_map)):
+            observations = record.track_observations.get(track_id, [])
+            final_track = final_track_map.get(track_id)
+            best_observation = None
+            accepted_observation = None
+            first_threshold_observation = None
+
+            for observation in observations:
+                score = observation.get("candidate_score")
+                if score is not None and (best_observation is None or score > best_observation["candidate_score"]):
+                    best_observation = observation
+                if observation.get("face_match_status") == "accepted":
+                    if accepted_observation is None or (
+                        observation.get("candidate_score") is not None
+                        and observation["candidate_score"] > accepted_observation["candidate_score"]
+                    ):
+                        accepted_observation = observation
+                if (
+                    threshold is not None
+                    and observation.get("candidate_score") is not None
+                    and observation["candidate_score"] >= threshold
+                    and first_threshold_observation is None
+                ):
+                    first_threshold_observation = observation
+
+            track_summaries.append(
+                {
+                    "track_id": track_id,
+                    "final_label": final_track.label if final_track is not None else None,
+                    "final_is_known": final_track.is_known if final_track is not None else False,
+                    "decision_status": final_track.decision_status if final_track is not None else "unknown",
+                    "decision_label": final_track.decision_label if final_track is not None else None,
+                    "decision_score": final_track.decision_score if final_track is not None else None,
+                    "decision_reason": final_track.decision_reason if final_track is not None else "No decision yet",
+                    "usable_samples": final_track.face_hits if final_track is not None else len(observations),
+                    "face_checks": final_track.face_checks if final_track is not None else None,
+                    "best_candidate_label": None if best_observation is None else best_observation["candidate_label"],
+                    "best_candidate_score": None if best_observation is None else best_observation["candidate_score"],
+                    "second_candidate_label": None if best_observation is None else best_observation["second_candidate_label"],
+                    "second_candidate_score": None if best_observation is None else best_observation["second_candidate_score"],
+                    "candidate_margin": None if best_observation is None else best_observation["candidate_margin"],
+                    "first_threshold_frame": None if first_threshold_observation is None else first_threshold_observation["frame_index"],
+                    "first_threshold_timestamp_ms": None if first_threshold_observation is None else first_threshold_observation["timestamp_ms"],
+                    "accepted_candidate_score": None if accepted_observation is None else accepted_observation["candidate_score"],
+                    "observations": observations
+                }
+            )
+
+        event_directions: list[str] = []
+        if record.events_path is not None and record.events_path.exists():
+            for event in self.read_events(record):
+                direction = event.get("direction")
+                if direction:
+                    event_directions.append(direction)
+
+        return {
+            "threshold": threshold,
+            "hold_threshold": hold_threshold,
+            "match_margin": match_margin,
+            "tracks": track_summaries,
+            "event_count": len(event_directions),
+            "event_directions": event_directions
+        }
+
+    def _advance_enrollment_sessions_locked(self, record: JobRecord, tracks: list[TrackSnapshot]) -> None:
+        track_map = {track.track_id: track for track in tracks}
+        now = time.monotonic()
+        for session in record.enrollment_sessions.values():
+            if session.status in {"completed", "failed", "canceled"}:
+                continue
+            track = track_map.get(session.track_id)
+            if track is None:
+                if now - session.started_at_monotonic >= session.duration_seconds:
+                    session.status = "failed"
+                    session.instruction = "Restart enrollment"
+                    session.latest_rejection_reason = "Track left the frame before enrollment completed"
+                else:
+                    session.instruction = "Return face to frame"
+                    session.latest_rejection_reason = "Track not visible"
+                session.updated_at_monotonic = now
+                continue
+            self._advance_enrollment_session_locked(session, track, now)
+
+    def _advance_enrollment_session_locked(
+        self,
+        session: EnrollmentSessionRecord,
+        track: TrackSnapshot,
+        now: float
+    ) -> None:
+        if session.status in {"completed", "failed", "canceled"}:
+            return
+
+        if now - session.started_at_monotonic >= session.duration_seconds and session.accepted_count < session.target_samples:
+            session.status = "failed"
+            session.instruction = "Restart enrollment"
+            session.latest_rejection_reason = "Timed out before collecting enough diverse face samples"
+            session.updated_at_monotonic = now
+            return
+
+        if track.embedding is None or track.embedding_backend is None:
+            session.instruction = "Keep face visible"
+            session.latest_rejection_reason = "No usable face embedding yet"
+            session.updated_at_monotonic = now
+            return
+
+        if track.embedding_backend != session.embedding_backend:
+            session.status = "failed"
+            session.instruction = "Restart enrollment"
+            session.latest_rejection_reason = "Track backend changed during enrollment"
+            session.updated_at_monotonic = now
+            return
+
+        if track.sample_state != "live":
+            session.instruction = self._instruction_for_count(session.accepted_count)
+            session.latest_rejection_reason = "Waiting for a fresh face sample"
+            session.updated_at_monotonic = now
+            return
+
+        if session.last_sample_at_monotonic is not None and now - session.last_sample_at_monotonic < ENROLLMENT_MIN_SAMPLE_GAP_SECONDS:
+            session.instruction = "Hold steady for the next sample"
+            session.latest_rejection_reason = "Sample arrived too soon after the previous one"
+            session.updated_at_monotonic = now
+            return
+
+        current_bucket, _bucket_target, _bucket_instruction = self._current_bucket(session.accepted_count)
+        max_similarity = max(
+            (cosine_similarity(track.embedding, accepted_embedding) for accepted_embedding in session.accepted_embeddings),
+            default=None
+        )
+        if max_similarity is not None and max_similarity >= ENROLLMENT_DUPLICATE_SIMILARITY:
+            session.instruction = self._movement_prompt(session.accepted_count)
+            session.latest_rejection_reason = "Need a different angle before saving another sample"
+            session.updated_at_monotonic = now
+            return
+
+        if current_bucket != "frontal" and max_similarity is not None and max_similarity >= ENROLLMENT_BUCKET_DIVERSITY_SIMILARITY:
+            session.instruction = self._movement_prompt(session.accepted_count)
+            session.latest_rejection_reason = f"Need a clearer {current_bucket} angle before saving another sample"
+            session.updated_at_monotonic = now
+            return
+
+        quality_score, face_size = self._sample_quality_score(session, track)
+        diversity_score = 0.0 if max_similarity is None else max(0.0, 1.0 - max_similarity)
+        session.accepted_samples.append(
+            EnrollmentAcceptedSample(
+                embedding=np.array(track.embedding, dtype=np.float32, copy=True),
+                bucket=current_bucket,
+                quality_score=quality_score,
+                diversity_score=diversity_score,
+                face_confidence=track.face_confidence,
+                blur_score=track.face_blur_score,
+                brightness_score=track.face_brightness_score,
+                face_size=face_size,
+                frame_index=track.frame_index
+            )
+        )
+        session.last_sample_at_monotonic = now
+        session.updated_at_monotonic = now
+        session.latest_rejection_reason = None
+
+        if session.accepted_count >= session.target_samples:
+            session.status = "completed"
+            session.instruction = "Review and save enrollment"
+            return
+
+        session.instruction = self._movement_prompt(session.accepted_count)
+
+    def _find_track_locked(self, record: JobRecord, track_id: int) -> TrackSnapshot | None:
+        for track in record.latest_tracks:
+            if track.track_id == track_id:
+                return track
+        return None
+
+    def _movement_prompt(self, accepted_count: int) -> str:
+        _bucket, _target, instruction = self._current_bucket(accepted_count)
+        return instruction
+
+    def _instruction_for_count(self, accepted_count: int) -> str:
+        if accepted_count == 0:
+            return "Look forward until the face sample turns live"
+        return self._movement_prompt(accepted_count)
+
+    def _serialize_enrollment_session(self, session: EnrollmentSessionRecord | None) -> dict | None:
+        if session is None:
+            return None
+        elapsed = max(0.0, time.monotonic() - session.started_at_monotonic)
+        time_remaining = max(0.0, session.duration_seconds - elapsed)
+        return {
+            "track_id": session.track_id,
+            "label": session.label,
+            "embedding_backend": session.embedding_backend,
+            "status": session.status,
+            "accepted_count": session.accepted_count,
+            "target_count": session.target_samples,
+            "quality_score": round(float(sum(sample.quality_score for sample in session.accepted_samples) / len(session.accepted_samples)), 3)
+            if session.accepted_samples
+            else None,
+            "saved_embedding_count": session.saved_embedding_count,
+            "template_embedding_count": session.template_embedding_count,
+            "coverage": self._serialize_coverage(session),
+            "latest_rejection_reason": session.latest_rejection_reason,
+            "instruction": session.instruction,
+            "persisted": session.persisted,
+            "time_remaining_seconds": round(time_remaining, 1)
+        }

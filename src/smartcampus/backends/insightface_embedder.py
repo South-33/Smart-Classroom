@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import ctypes
+import os
+import numpy as np
+
+from . import INSIGHTFACE_BACKEND_ID
+from ..config import FaceConfig
+from ..types import FaceObservation, FaceSearchResult
+from ..utils import blur_score, brightness_score
+
+
+class InsightFaceEmbedder:
+    backend_name = "insightface"
+    backend_id = INSIGHTFACE_BACKEND_ID
+
+    def __init__(
+        self,
+        det_size: tuple[int, int],
+        providers: tuple[str, ...],
+        face_config: FaceConfig
+    ) -> None:
+        try:
+            from insightface.app import FaceAnalysis
+        except ImportError as exc:
+            raise RuntimeError("InsightFace is not installed. Run: pip install -e .[prototype]") from exc
+
+        self.face_config = face_config
+        resolved_providers = self._resolve_providers(providers)
+        self.app = FaceAnalysis(name="buffalo_l", providers=resolved_providers)
+        self.app.prepare(ctx_id=0, det_size=det_size)
+
+    def _resolve_providers(self, providers: tuple[str, ...]) -> list[str]:
+        resolved = list(providers)
+        if "CUDAExecutionProvider" not in resolved:
+            return resolved
+
+        try:
+            import torch  # noqa: F401
+            import onnxruntime as ort
+
+            ort.preload_dlls()
+        except Exception:
+            pass
+
+        if os.name == "nt":
+            try:
+                ctypes.WinDLL("cublasLt64_12.dll")
+            except OSError:
+                return ["CPUExecutionProvider"]
+
+        return resolved
+
+    def best_face(self, frame: np.ndarray) -> FaceSearchResult:
+        faces = self.app.get(frame)
+        if not faces:
+            if brightness_score(frame) < 45.0:
+                return FaceSearchResult(observation=None, rejection_reason="Track crop too dark for a usable face")
+            return FaceSearchResult(observation=None, rejection_reason="No face detected in track crop")
+
+        candidates: list[FaceObservation] = []
+        saw_large_face = False
+        saw_confident_face = False
+        for face in faces:
+            x1, y1, x2, y2 = [int(value) for value in face.bbox]
+            width = max(0, x2 - x1)
+            height = max(0, y2 - y1)
+            det_score = float(getattr(face, "det_score", 0.0))
+            if width < self.face_config.min_face_size or height < self.face_config.min_face_size:
+                continue
+            saw_large_face = True
+            if det_score < self.face_config.min_det_score:
+                continue
+            saw_confident_face = True
+
+            crop = frame[y1:y2, x1:x2]
+            if crop.size == 0:
+                continue
+
+            crop_blur = blur_score(crop)
+            if crop_blur < self.face_config.min_blur_score:
+                continue
+            crop_brightness = brightness_score(crop)
+
+            candidates.append(
+                FaceObservation(
+                    embedding=np.asarray(face.embedding, dtype=np.float32),
+                    confidence=det_score,
+                    bbox=(x1, y1, x2, y2),
+                    blur_score=crop_blur,
+                    brightness_score=crop_brightness,
+                    crop=crop
+                )
+            )
+
+        if not candidates:
+            if not saw_large_face:
+                return FaceSearchResult(observation=None, rejection_reason="Face too small")
+            if not saw_confident_face:
+                if brightness_score(frame) < 55.0:
+                    return FaceSearchResult(observation=None, rejection_reason="Track crop too dark for a usable face")
+                return FaceSearchResult(observation=None, rejection_reason="Face confidence below minimum")
+            return FaceSearchResult(observation=None, rejection_reason="Face too blurry")
+
+        return FaceSearchResult(
+            observation=max(candidates, key=lambda item: (item.confidence, item.blur_score)),
+            rejection_reason=None
+        )

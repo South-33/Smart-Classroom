@@ -1,0 +1,37 @@
+{
+  "model": {
+    "preset_id": "yolo-bytetrack-insightface",
+    "preset_label": "YOLO11n + ByteTrack + InsightFace",
+    "yolo_model": "yolo11n.pt",
+    "tracker": "bytetrack.yaml",
+    "person_confidence": 0.3,
+    "face_backend": "insightface",
+    "face_det_size": [640, 640],
+    "face_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+    "opencv_face_detector": null,
+    "opencv_face_recognizer": null
+  },
+  "doorway": {
+    "axis": "x",
+    "outside_max": 0.4,
+    "inside_min": 0.6,
+    "stable_frames": 3
+  },
+  "face": {
+    "min_face_size": 70,
+    "min_det_score": 0.6,
+    "min_blur_score": 60.0,
+    "hold_threshold": 0.42,
+    "match_threshold": 0.5,
+    "match_margin": 0.06,
+    "min_track_face_hits": 2,
+    "max_face_checks_per_track": null,
+    "face_check_interval": 3
+  },
+  "camera": {
+    "room_id": "",
+    "camera_role": "standalone",
+    "camera_name": "",
+    "calibration_profile": ""
+  }
+}

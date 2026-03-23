@@ -1,0 +1,16 @@
+# Notes
+- Harness track snapshots must keep face boxes in full-frame coordinates and expose cached-vs-live face sample age; otherwise registration/debug UI becomes misleading and regressions are hard to spot.
+- Identity decisions now use a 3-state policy (`accepted` / `hold` / `unknown`) with top-two score margin checks and aggregated strong samples -> do not collapse this back to one raw threshold or the harness will overstate confidence.
+- Match margins must compare distinct identity labels, not two embeddings from the same label -> otherwise `second-best` and margin become misleading as soon as one person has multiple curated samples.
+- Benchmark mode is event-bundle driven -> keep paired real doorway views as the source of truth and mark synthetic degradations as stress-only variants -> otherwise future comparisons blur real-camera evidence with artificial robustness checks.
+- Enrollment JSON is face-backend specific -> never reuse InsightFace embeddings for SFace runs or vice versa -> matches become invalid while looking superficially correct.
+- Guided enrollment sessions must persist into backend registry memory for the active embedding backend, not a transient upload-only store -> otherwise live registration appears to work but the running harness cannot reliably reuse or remember identities.
+- Guided enrollment now saves a curated embedding set plus a template vector -> preserve coverage buckets, duplicate rejection, and curated save behavior or enrollment quality will silently regress.
+- Live enrollment should be allowed to start before the first usable face embedding arrives -> use the run's configured face backend and let the session wait for face evidence -> otherwise OBS/browser-preview runs look broken even when the backend is functioning.
+- Browser-preview live runs soften face crops more than direct backend capture -> keep the preview uploader high-quality and the default blur gate lower (20, not 60) or enrollment/recognition can reject obviously visible faces as unusable.
+- Face search should try a head-focused crop before the full person box on live tracks -> wide OBS/browser framing can keep torso tracking stable while full-box face detection still misses obvious faces.
+- Browser preview ingest should use explicit 1280x720/30-ish `getUserMedia` constraints and upload from the video element instead of `ImageCapture` -> virtual cameras can negotiate inconsistent modes or diverge from what the operator sees.
+- README.md is the pipeline ledger -> keep trusted candidate stacks, licensing caveats, and benchmark outcomes current there -> otherwise future model discussions drift away from the last measured baseline.
+- OBS Virtual Camera is unreliable through OpenCV camera indices on this Windows stack -> live runs should ingest the browser preview stream for the selected preview device -> otherwise virtual-cam runs can silently map wrong or produce corrupted frames.
+- Backend camera probing can wake virtual cameras and spam driver errors on Windows -> do not auto-probe indices on app load or live-tab switch; only probe when the user explicitly requests backend camera refresh.
+- Live camera selection now syncs preview-device and backend index by device order -> preserve that linkage unless backend naming/probing becomes authoritative, or OBS/testing flows become confusing again.
