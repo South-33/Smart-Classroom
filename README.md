@@ -314,50 +314,82 @@ Why this is not the final answer:
 
 This is the current trusted ranking of where future improvement effort should go.
 
-### Best Current Baseline
+### Current Stack
 
 - detector: `YOLO11n`
 - tracker: `ByteTrack`
 - face detector / embedding: `InsightFace` (`SCRFD` + `ArcFace` family path)
 - identity decision: aggregated per-track evidence with `accepted / hold / unknown`
+- live input path: browser preview stream for camera runs, direct uploaded clip for offline runs
+- enrollment: guided, pose-verified, curated samples with duplicate rejection and backend-specific embedding storage
 
 Why this stays the baseline:
 
 - already integrated
 - already fast enough for prototype work
 - benchmark harness is now built around comparing alternatives against it
+- it is the right control stack for measuring whether better face recognition actually moves the result
 
-### Most Likely Next Improvement Areas
+### Next Stack To Test
 
-In current priority order:
+This is the single most important next benchmark, especially on the current `RTX 4060 8GB` machine:
 
-1. face recognition / face embedding robustness
-2. tracker comparison on real doorway clips
-3. detector swap only if throughput or recall becomes a real issue
-4. broader infra changes only after the above are measured
+- detector: keep `YOLO11n`
+- tracker: keep `ByteTrack`
+- face detector: keep `SCRFD`
+- face encoder: replace the current `ArcFace / InsightFace` path with `AdaFace ResNet100`
+- decision logic: keep the current strict `accepted / hold / unknown` track-level aggregation
 
-### Candidate Stacks Worth Evaluating Next
+Why this is next:
 
-Keep the benchmark matrix small and practical.
+- the biggest likely headroom is in face embedding robustness, not the person tracker
+- `SCRFD` is already a strong face detector and should stay fixed for the first serious comparison
+- `ByteTrack` is probably good enough for a doorway with low person count, so changing it now adds noise
+- an `RTX 4060 8GB` is strong enough to test `AdaFace ResNet100` before prematurely falling back to smaller models
 
-Detector / tracker:
+Fallback if that stack is too slow or too painful to integrate:
 
-1. `YOLO11n + ByteTrack` (baseline)
-2. `YOLO11n + BoT-SORT`
-3. `YOLO11n + OC-SORT`
-4. `YOLOv8n + ByteTrack` only if detector comparison is still needed after the tracker pass
+- same stack, but `AdaFace ResNet50`
 
-Face backend:
+### Ceiling Stack
 
-1. `InsightFace / ArcFace` (baseline)
-2. `OpenCV YuNet + SFace` (clean-license fallback)
-3. `AdaFace` only if a production-grade inference path is available
-4. `MagFace` only if a production-grade inference path is available
+This is the stack to test if the goal is "how good can this technology get on our doorway clips?" rather than "what should we deploy first?"
 
-Important:
+- detector: strongest stable YOLO-family detector that the machine can run offline without live-ingest compromises
+- tracker: `BoT-SORT`
+- face detector: `SCRFD`
+- face encoder: `AdaFace ResNet100`
+- A/B against: `MagFace ResNet100`
+- input path: offline full-quality clips only, not browser live preview
+- sampling: dense face sampling, quality-filtered crops, final decision only after full-track aggregation
+- decision logic: strict `UNKNOWN` first, repeated agreement before accept
 
-- `AdaFace` and `MagFace` are promising research directions, but not yet assumed to be easy drop-in replacements here
-- benchmark on real doorway footage before expanding this matrix further
+Why this is the ceiling stack:
+
+- it pushes face quality and identity stability harder than the current prototype path
+- it removes most of the "is the live ingest path hurting us?" ambiguity
+- it tests the real technology limit before later tradeoffs for licensing, simplicity, or live FPS
+
+This is not the default implementation target yet. It is the upper-bound benchmark.
+
+### Practical Benchmark Order
+
+Keep the matrix small and answer one question at a time.
+
+1. `Current stack`
+   `YOLO11n + ByteTrack + SCRFD + ArcFace / InsightFace`
+2. `Next stack`
+   `YOLO11n + ByteTrack + SCRFD + AdaFace ResNet100`
+3. `Ceiling stack`
+   `stronger YOLO + BoT-SORT + SCRFD + AdaFace ResNet100`
+4. `Ceiling A/B`
+   same as above, but `MagFace ResNet100`
+
+Only after those should the repo spend time on:
+
+1. `ByteTrack` vs `BoT-SORT` in crowded doorway clips
+2. `YOLO11` vs `YOLOX` for licensing-safe deployment
+3. `YuNet + SFace` as the lightweight clean-license fallback
 
 ### What To Measure
 
@@ -491,12 +523,17 @@ The `OpenCV YuNet + SFace` preset is availability-checked at runtime. It stays d
 
 ## Next Benchmark Variants
 
-Once this baseline runs, the next comparisons should be:
+Once the current baseline is stable, the next comparisons should be:
 
-1. compare `ByteTrack` vs `BoT-SORT` on the same doorway clips
-2. compare `InsightFace` vs `OpenCV YuNet + SFace` with backend-matched enrollments
-3. compare thresholds and quality gates on the same clips
-4. add a dedicated `OC-SORT` backend if the Ultralytics tracker variants are not enough
-5. only after the above, evaluate whether `AdaFace` or `MagFace` is worth integration effort
+1. compare the current `InsightFace / ArcFace` baseline against `AdaFace ResNet100` with `YOLO11n + ByteTrack + SCRFD` held fixed
+2. run the offline ceiling test with `stronger YOLO + BoT-SORT + SCRFD + AdaFace ResNet100`
+3. A/B the same ceiling stack against `MagFace ResNet100`
+4. compare `ByteTrack` vs `BoT-SORT` only if multi-person doorway clips show real track-switch problems
+5. compare `YOLO11` vs `YOLOX` when product licensing becomes a real decision
+6. compare `OpenCV YuNet + SFace` only as the lightweight clean-license fallback
 
-That is where the real decision will come from.
+That is the shortest path to answering three different questions cleanly:
+
+- what the repo does today
+- what the next likely accuracy win is
+- what the real ceiling looks like on this hardware

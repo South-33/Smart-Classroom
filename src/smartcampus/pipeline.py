@@ -108,6 +108,8 @@ class DoorwayPipeline:
         sample_age_frames = frame_index - state.last_face_frame_index
         if sample_age_frames <= 0:
             return "live", 0
+        if sample_age_frames <= self.config.face.face_check_interval * 2:
+            return "recent", sample_age_frames
         return "stale", sample_age_frames
 
     def _face_search_regions(

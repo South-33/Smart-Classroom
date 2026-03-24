@@ -1758,10 +1758,16 @@ export default function App() {
                         ) : null}
 
                         <div className="track-register">
+                          <datalist id={`enroll-names-${track.track_id}`}>
+                            {registeredIdentities.map((identity) => (
+                              <option key={identity.label} value={identity.label} />
+                            ))}
+                          </datalist>
                           <input
                             className="track-input"
                             type="text"
-                            value={trackDrafts[track.track_id] ?? ""}
+                            list={`enroll-names-${track.track_id}`}
+                            value={trackDrafts[track.track_id] ?? (track.decision_label ?? track.label)}
                             placeholder="Name for registration"
                             onChange={(event) =>
                               setTrackDrafts((previous) => ({ ...previous, [track.track_id]: event.target.value }))

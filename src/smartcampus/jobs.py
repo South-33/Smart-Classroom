@@ -693,6 +693,15 @@ class JobManager:
             session.pose_reason = "Pose verification disabled"
             return True
 
+        # If InsightFace couldn't extract landmarks for this face crop, pose_bucket will
+        # be None or 'unknown'. Accept the sample without pose guidance rather than
+        # blocking enrollment forever — the user still moves through the bucket plan
+        # by count, just without verified orientation.
+        if track.pose_bucket is None or track.pose_bucket == "unknown":
+            session.pose_verified = True
+            session.pose_reason = "Pose estimation unavailable; accepting without orientation guidance"
+            return True
+
         if target_bucket == "depth":
             baseline_size = self._frontal_baseline_face_size(session)
             if baseline_size is None:
@@ -991,7 +1000,7 @@ class JobManager:
             session.updated_at_monotonic = now
             return
 
-        if track.sample_state != "live":
+        if track.sample_state not in {"live", "recent"}:
             session.instruction = bucket_instruction
             session.latest_rejection_reason = "Waiting for a fresh face sample"
             session.updated_at_monotonic = now
