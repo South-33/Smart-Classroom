@@ -1418,43 +1418,7 @@ export default function App() {
                     Live runs now use the preview device stream exactly. Backend probe entries are only for OpenCV diagnostics and fallback debugging.
                   </span>
                 </div>
-                <div className="camera-bar secondary">
-                  <label className="camera-label">
-                    Preview device
-                    <select className="camera-input" value={previewDeviceId} onChange={(event) => applyPreviewDevice(event.target.value)}>
-                      {cameraDevices.length ? null : <option value="">No cameras found</option>}
-                      {cameraDevices.map((device) => (
-                        <option key={device.deviceId} value={device.deviceId}>
-                          {device.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="camera-label">
-                    Manual index
-                    <input
-                      className="camera-input"
-                      type="number"
-                      min={0}
-                      value={cameraIndex}
-                      onChange={(event) => applyBackendIndex(Number(event.target.value))}
-                    />
-                  </label>
-                  <button className="button subtle" onClick={() => refreshCameraDevices().catch(() => undefined)}>
-                    Refresh preview
-                  </button>
-                  <button
-                    className="button subtle"
-                    onClick={() =>
-                      refreshBackendCameraDevices().catch((error) => {
-                        setBackendCameraDevices([]);
-                        setErrorMessage(error instanceof Error ? error.message : "Unable to probe backend cameras.");
-                      })
-                    }
-                  >
-                    Probe backend
-                  </button>
-                </div>
+
                 <video
                   ref={previewUploadVideoRef}
                   autoPlay
@@ -1665,12 +1629,7 @@ export default function App() {
               </div>
               <div className="runtime-grid">
                 <KeyValue label="CUDA" value={runtime?.torch_cuda_available ? "enabled" : "off"} />
-                <KeyValue label="Device" value={runtime?.torch_cuda_device ?? "CPU"} />
                 <KeyValue label="Preset" value={selectedPreset?.label ?? "--"} />
-                <KeyValue label="Enrollment" value={enrollmentBackend ?? selectedBackendId ?? "none"} />
-                <KeyValue label="Source" value={sourceMode} />
-                <KeyValue label="Room" value={roomId || "--"} />
-                <KeyValue label="Camera role" value={cameraRole} />
               </div>
               {runtime?.error ? <div className="runtime-error">{runtime.error}</div> : null}
             </section>
@@ -1753,14 +1712,7 @@ export default function App() {
                             openTooltipId={openTooltipId}
                             setOpenTooltipId={setOpenTooltipId}
                           />
-                            <Metric
-                              id={`track-${track.track_id}-light`}
-                              label="face light"
-                              value={track.registerable ? formatScore(track.face_brightness_score) : "--"}
-                              helpText="Approximate brightness of the latest usable face crop. Mid-range values are usually easier to enroll and match than very dark or blown-out samples."
-                              openTooltipId={openTooltipId}
-                              setOpenTooltipId={setOpenTooltipId}
-                            />
+
                             <Metric
                               id={`track-${track.track_id}-pose`}
                               label="pose"
@@ -1951,53 +1903,11 @@ export default function App() {
                   <p className="panel-kicker">Run Config</p>
                 </div>
               </div>
-              <div className="toggle-row">
-                <button className={axis === "x" ? "toggle active" : "toggle"} onClick={() => setAxis("x")}>
-                  Horizontal
-                </button>
-                <button className={axis === "y" ? "toggle active" : "toggle"} onClick={() => setAxis("y")}>
-                  Vertical
-                </button>
-              </div>
               <Slider label="Person confidence" value={personConfidence} min={0.1} max={0.9} step={0.01} onChange={setPersonConfidence} />
               <Slider label="Face hold threshold" value={holdThreshold} min={0.2} max={0.8} step={0.01} onChange={setHoldThreshold} />
               <Slider label="Face match threshold" value={matchThreshold} min={0.2} max={0.9} step={0.01} onChange={setMatchThreshold} />
-              <Slider label="Minimum face size" value={minFaceSize} min={32} max={160} step={2} onChange={setMinFaceSize} integer />
+              <Slider label="Min face size" value={minFaceSize} min={32} max={160} step={2} onChange={setMinFaceSize} integer />
               <Slider label="Face check interval" value={faceCheckInterval} min={1} max={6} step={1} onChange={setFaceCheckInterval} integer />
-              <div className="camera-metadata-grid">
-                <input
-                  className="track-input"
-                  type="text"
-                  value={roomId}
-                  placeholder="Room ID"
-                  onChange={(event) => setRoomId(event.target.value)}
-                />
-                <input
-                  className="track-input"
-                  type="text"
-                  value={cameraName}
-                  placeholder="Camera name"
-                  onChange={(event) => setCameraName(event.target.value)}
-                />
-                <input
-                  className="track-input"
-                  type="text"
-                  value={calibrationProfile}
-                  placeholder="Calibration profile"
-                  onChange={(event) => setCalibrationProfile(event.target.value)}
-                />
-              </div>
-              <div className="toggle-row">
-                <button className={cameraRole === "standalone" ? "toggle active" : "toggle"} onClick={() => setCameraRole("standalone")}>
-                  Standalone
-                </button>
-                <button className={cameraRole === "inside_cam" ? "toggle active" : "toggle"} onClick={() => setCameraRole("inside_cam")}>
-                  Inside cam
-                </button>
-                <button className={cameraRole === "outside_cam" ? "toggle active" : "toggle"} onClick={() => setCameraRole("outside_cam")}>
-                  Outside cam
-                </button>
-              </div>
             </section>
           </aside>
         </section>
@@ -2064,7 +1974,6 @@ export default function App() {
                     </div>
                     <div className="event-right">
                       <span>{formatMs(event.timestamp_ms)}</span>
-                      <strong>occ {event.occupancy}</strong>
                     </div>
                   </article>
                 ))
