@@ -16,3 +16,4 @@
 - Backend camera probing can wake virtual cameras and spam driver errors on Windows -> do not auto-probe indices on app load or live-tab switch; only probe when the user explicitly requests backend camera refresh.
 - Live camera selection now syncs preview-device and backend index by device order -> preserve that linkage unless backend naming/probing becomes authoritative, or OBS/testing flows become confusing again.
 - Processed runs now persist a per-frame JSONL timeline at `output/frames.jsonl` -> use it for scrub/review UIs instead of relying on the annotated MP4 alone, or per-frame face/decision state will be unavailable after the run finishes.
+- Browser clip review should keep the source video as the main player and fetch annotated stills by frame index -> OpenCV `mp4v` exports are not reliably HTML5-playable on this Windows stack, so swapping the player to the processed MP4 breaks review UX.

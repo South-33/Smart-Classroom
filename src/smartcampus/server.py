@@ -696,3 +696,41 @@ def get_job_frames(job_id: str, start: int = 0, limit: int = 1000) -> dict:
         "frame_count": record.frame_count,
         "has_more": len(frames) >= limit
     }
+
+
+@app.get("/api/jobs/{job_id}/frames/{frame_index}/image")
+def get_job_frame_image(job_id: str, frame_index: int) -> Response:
+    record = job_manager.get(job_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if frame_index < 0:
+        raise HTTPException(status_code=400, detail="frame_index must be >= 0")
+    if record.output_video_name is None:
+        raise HTTPException(status_code=404, detail="Output video not ready")
+
+    video_path = record.job_dir / "output" / record.output_video_name
+    if not video_path.exists():
+        raise HTTPException(status_code=404, detail="Output video missing")
+
+    capture = cv2.VideoCapture(str(video_path))
+    try:
+        if not capture.isOpened():
+            raise HTTPException(status_code=500, detail="Unable to open output video")
+        capture.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
+        ok, frame = capture.read()
+        if not ok or frame is None or frame.size == 0:
+            raise HTTPException(status_code=404, detail="Frame not found in output video")
+        encoded_ok, encoded = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+        if not encoded_ok:
+            raise HTTPException(status_code=500, detail="Unable to encode output frame")
+        return Response(
+            content=encoded.tobytes(),
+            media_type="image/jpeg",
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+                "Expires": "0"
+            }
+        )
+    finally:
+        capture.release()

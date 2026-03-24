@@ -228,6 +228,19 @@ select {
   padding: 1rem;
 }
 
+.frame-review-copy {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.frame-review-copy strong {
+  color: var(--text);
+}
+
 .frame-review-head {
   display: flex;
   justify-content: space-between;
@@ -285,6 +298,53 @@ select {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
+}
+
+.processed-frame-stage {
+  position: relative;
+  min-height: 260px;
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 244, 219, 0.08);
+  background:
+    linear-gradient(135deg, rgba(243, 111, 61, 0.08), transparent 45%),
+    rgba(10, 10, 10, 0.9);
+}
+
+.processed-frame-image {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+  max-height: 520px;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  background: #090808;
+}
+
+.processed-frame-image.ready {
+  opacity: 1;
+}
+
+.processed-frame-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 1.4rem;
+}
+
+.processed-frame-placeholder p {
+  margin: 0 0 0.45rem;
+  font-family: "Oswald", sans-serif;
+  font-size: 1.2rem;
+  letter-spacing: 0.04em;
+}
+
+.processed-frame-placeholder span {
+  color: var(--muted);
+  max-width: 32ch;
 }
 
 .frame-track-list {
@@ -547,6 +607,18 @@ select {
   font-size: 1rem;
 }
 
+.chip-link {
+  color: var(--cyan);
+  text-decoration: none;
+  font-family: "Oswald", sans-serif;
+  letter-spacing: 0.03em;
+  font-size: 1rem;
+}
+
+.chip-link:hover {
+  text-decoration: underline;
+}
+
 .buttonlike {
   text-align: left;
 }
@@ -742,7 +814,7 @@ input[type="range"] {
 
 .source-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 0.8rem;
 }
 

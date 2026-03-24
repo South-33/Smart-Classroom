@@ -487,6 +487,7 @@ export default function App() {
   const [frameHistoryLoading, setFrameHistoryLoading] = useState(false);
   const [frameHistoryError, setFrameHistoryError] = useState<string | null>(null);
   const [selectedFrameIndex, setSelectedFrameIndex] = useState(0);
+  const [processedFrameReady, setProcessedFrameReady] = useState(false);
   const [isPending, startUiTransition] = useTransition();
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const reviewVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -502,10 +503,14 @@ export default function App() {
   const activeRunBackendId = activeRunConfig ? backendIdForFaceBackend(activeRunConfig.model.face_backend) : null;
   const enrollmentTargetBackendId = activeRunBackendId ?? selectedBackendId;
   const isRunning = jobStatus === "running" || jobStatus === "queued";
-  const activePreview = outputVideoUrl ?? videoUrl;
+  const activePreview = sourceMode === "video" ? videoUrl : outputVideoUrl ?? videoUrl;
   const activeLivePreview = sourceMode === "camera" ? liveFrameUrl : null;
   const activeFaceInterval = activeRunConfig?.face.face_check_interval ?? faceCheckInterval;
   const selectedFrame = frameHistory[selectedFrameIndex] ?? null;
+  const selectedProcessedFrameUrl =
+    sourceMode === "video" && jobId && selectedFrame
+      ? `${API_BASE}/api/jobs/${jobId}/frames/${selectedFrame.frame_index}/image?t=${selectedFrame.frame_index}`
+      : null;
   const loadedEnrollmentMismatch = Boolean(loadedEnrollmentBackend && selectedBackendId && loadedEnrollmentBackend !== selectedBackendId);
   const runBlockReason = !backendReady
     ? "Backend is not reachable."
@@ -886,7 +891,7 @@ export default function App() {
   }, [jobId, isRunning]);
 
   useEffect(() => {
-    if (sourceMode !== "video" || !jobId || !outputVideoUrl) {
+    if (sourceMode !== "video" || !jobId || jobStatus !== "completed") {
       return;
     }
 
@@ -920,7 +925,11 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [jobId, outputVideoUrl, sourceMode]);
+  }, [jobId, jobStatus, sourceMode]);
+
+  useEffect(() => {
+    setProcessedFrameReady(false);
+  }, [selectedProcessedFrameUrl]);
 
   useEffect(() => {
     if (!jobId || sourceMode !== "camera" || !isRunning) return;
@@ -1016,6 +1025,7 @@ export default function App() {
       setFrameHistoryLoading(false);
       setFrameHistoryError(null);
       setSelectedFrameIndex(0);
+      setProcessedFrameReady(false);
       setVideoUrl((previous) => {
         if (previous) URL.revokeObjectURL(previous);
         return URL.createObjectURL(file);
@@ -1262,6 +1272,7 @@ export default function App() {
     setFrameHistoryLoading(false);
     setFrameHistoryError(null);
     setSelectedFrameIndex(0);
+    setProcessedFrameReady(false);
     setActiveRunConfig(configObject);
     setTrackLabels({});
 
@@ -1327,6 +1338,7 @@ export default function App() {
     setFrameHistoryLoading(false);
     setFrameHistoryError(null);
     setSelectedFrameIndex(0);
+    setProcessedFrameReady(false);
     await fetch(`${API_BASE}/api/jobs/${jobId}/stop`, { method: "POST" });
   }
 
@@ -1468,6 +1480,16 @@ export default function App() {
                   <span>Active job</span>
                   <strong>{jobId ?? "none"}</strong>
                 </div>
+                <div className="source-chip">
+                  <span>Processed export</span>
+                  {outputVideoUrl ? (
+                    <a className="chip-link" href={outputVideoUrl} target="_blank" rel="noreferrer">
+                      Open annotated MP4
+                    </a>
+                  ) : (
+                    <strong>Pending</strong>
+                  )}
+                </div>
               </div>
             )}
 
@@ -1551,6 +1573,10 @@ export default function App() {
                 {frameHistoryLoading ? <div className="empty-state">Loading processed frame timeline...</div> : null}
                 {frameHistory.length ? (
                   <>
+                    <div className="frame-review-copy">
+                      <span>The player above stays on the original clip so browser scrubbing remains reliable.</span>
+                      <strong>The backend-rendered annotated frame for the selected timestamp is shown here.</strong>
+                    </div>
                     <input
                       className="frame-scrub"
                       type="range"
@@ -1580,6 +1606,29 @@ export default function App() {
                     </div>
                     {selectedFrame ? (
                       <>
+                        <div className="processed-frame-stage">
+                          {selectedProcessedFrameUrl ? (
+                            <>
+                              <img
+                                className={`processed-frame-image${processedFrameReady ? " ready" : ""}`}
+                                src={selectedProcessedFrameUrl}
+                                alt={`Annotated frame ${selectedFrame.frame_index}`}
+                                onLoad={() => setProcessedFrameReady(true)}
+                                onError={() => setProcessedFrameReady(false)}
+                              />
+                              {!processedFrameReady ? (
+                                <div className="processed-frame-placeholder">
+                                  <p>Loading annotated frame.</p>
+                                  <span>The backend is extracting the selected frame from the processed clip.</span>
+                                </div>
+                              ) : null}
+                            </>
+                          ) : (
+                            <div className="processed-frame-placeholder">
+                              <p>No processed frame selected.</p>
+                            </div>
+                          )}
+                        </div>
                         {selectedFrame.events.length ? (
                           <div className="frame-event-strip">
                             {selectedFrame.events.map((event) => (
