@@ -271,7 +271,7 @@ class JobManager:
                     events_path=None,
                     display=False,
                     should_stop=record.stop_event.is_set,
-                    on_frame_processed=self._make_frame_bundle_writer(record, event_file, frame_log_file)
+                    on_frame_processed=self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline)
                 )
 
             with self._lock:
@@ -307,7 +307,7 @@ class JobManager:
         try:
             pipeline = DoorwayPipeline(config, enrollment_store)
             with events_path.open("w", encoding="utf-8") as event_file, frame_log_path.open("w", encoding="utf-8") as frame_log_file:
-                on_frame_processed = self._make_frame_bundle_writer(record, event_file, frame_log_file)
+                on_frame_processed = self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline)
                 frame_index = 0
                 first_frame_deadline = time.monotonic() + 10.0
                 first_source_timestamp_ms: float | None = None
@@ -763,7 +763,7 @@ class JobManager:
             template_count = 1
         return curated_embeddings, template_count
 
-    def _make_frame_bundle_writer(self, record: JobRecord, event_file, frame_log_file):
+    def _make_frame_bundle_writer(self, record: JobRecord, event_file, frame_log_file, pipeline: DoorwayPipeline | None = None):
         preview_counter = {"value": 0}
 
         def writer(rendered_frame: np.ndarray, snapshots: list[TrackSnapshot], events: list[DoorEvent], frame_index: int, timestamp_ms: float) -> None:
@@ -783,6 +783,12 @@ class JobManager:
                 record.frame_count = frame_index + 1
                 self._record_track_observations_locked(record, snapshots)
                 self._advance_enrollment_sessions_locked(record, snapshots)
+                # Keep pipeline cap-bypass set in sync with actively collecting sessions
+                if pipeline is not None:
+                    pipeline.active_enrollment_track_ids = {
+                        tid for tid, session in record.enrollment_sessions.items()
+                        if session.status == "collecting"
+                    }
                 preview_counter["value"] += 1
                 if preview_counter["value"] % 3 == 0:
                     ok, encoded = cv2.imencode(".jpg", rendered_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])

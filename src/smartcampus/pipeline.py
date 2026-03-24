@@ -78,6 +78,9 @@ class DoorwayPipeline:
         self.doorway = DoorwayStateMachine(config.doorway)
         self.identity_states: dict[int, IdentityState] = {}
         self.next_guest_number = 1
+        # Track IDs with an active (collecting) enrollment session — face-check cap is
+        # bypassed for these so the session can always get a fresh live embedding.
+        self.active_enrollment_track_ids: set[int] = set()
 
     def _build_face_embedder(self, config: AppConfig):
         if config.model.face_backend == "opencv_sface":
@@ -313,6 +316,7 @@ class DoorwayPipeline:
         if (
             self.config.face.max_face_checks_per_track is not None
             and state.face_checks >= self.config.face.max_face_checks_per_track
+            and track.track_id not in self.active_enrollment_track_ids
         ):
             return state.guest_label
         if frame_index % self.config.face.face_check_interval != 0:
