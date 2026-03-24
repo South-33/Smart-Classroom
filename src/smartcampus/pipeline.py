@@ -544,28 +544,10 @@ class DoorwayPipeline:
         cv2.rectangle(frame, (x1, y1), (x2, y2), (255, 80, 80), 2)
 
     def _draw_zones(self, frame: np.ndarray) -> None:
-        height, width = frame.shape[:2]
-        if self.config.doorway.axis == "y":
-            outside_y = int(self.config.doorway.outside_max * height)
-            inside_y = int(self.config.doorway.inside_min * height)
-            cv2.line(frame, (0, outside_y), (width, outside_y), (255, 255, 0), 2)
-            cv2.line(frame, (0, inside_y), (width, inside_y), (0, 255, 0), 2)
-        else:
-            outside_x = int(self.config.doorway.outside_max * width)
-            inside_x = int(self.config.doorway.inside_min * width)
-            cv2.line(frame, (outside_x, 0), (outside_x, height), (255, 255, 0), 2)
-            cv2.line(frame, (inside_x, 0), (inside_x, height), (0, 255, 0), 2)
+        pass  # zone boundary lines removed — not needed for benchmark review
 
     def _draw_status(self, frame: np.ndarray) -> None:
-        cv2.putText(
-            frame,
-            f"Occupancy: {self.doorway.occupancy}",
-            (20, 30),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.8,
-            (0, 255, 0),
-            2
-        )
+        pass  # occupancy overlay removed — shown in the UI event stream instead
 
     def _draw_event(self, frame: np.ndarray, event: DoorEvent) -> None:
         cv2.putText(

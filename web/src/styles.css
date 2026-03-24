@@ -261,6 +261,51 @@ select {
   accent-color: var(--cyan);
 }
 
+/* Stage view bar — Source / Processed toggle above the main stage */
+.stage-view-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(115, 239, 241, 0.16);
+  background: rgba(115, 239, 241, 0.04);
+}
+
+.stage-view-bar .toggle {
+  padding: 0.55rem 1rem;
+  font-family: "Oswald", sans-serif;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 999px;
+}
+
+.stage-view-label {
+  color: var(--muted);
+  font-size: 0.86rem;
+  margin-left: 0.25rem;
+}
+
+/* Compact scrubber strip attached below the stage in processed view */
+.clip-scrub-strip {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 244, 219, 0.1);
+  background: rgba(255, 244, 219, 0.03);
+}
+
+.clip-scrub-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  min-height: 1.6rem;
+}
+
 .frame-review-meta {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

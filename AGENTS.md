@@ -16,4 +16,5 @@
 - Backend camera probing can wake virtual cameras and spam driver errors on Windows -> do not auto-probe indices on app load or live-tab switch; only probe when the user explicitly requests backend camera refresh.
 - Live camera selection now syncs preview-device and backend index by device order -> preserve that linkage unless backend naming/probing becomes authoritative, or OBS/testing flows become confusing again.
 - Processed runs now persist a per-frame JSONL timeline at `output/frames.jsonl` -> use it for scrub/review UIs instead of relying on the annotated MP4 alone, or per-frame face/decision state will be unavailable after the run finishes.
-- Browser clip review should keep the source video as the main player and fetch annotated stills by frame index -> OpenCV `mp4v` exports are not reliably HTML5-playable on this Windows stack, so swapping the player to the processed MP4 breaks review UX.
+- Clip review uses a `stageView` toggle (`"source" | "processed"`) on the main stage; never add a second preview surface below the main video -> breaks UX and confuses benchmarking.
+- `_draw_zones` and `_draw_status` in `pipeline.py` are intentionally stubbed out -> zone lines and occupancy text are removed from annotated frames; the UI event stream is the source of truth for that info.

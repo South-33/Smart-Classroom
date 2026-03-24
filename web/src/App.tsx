@@ -488,6 +488,7 @@ export default function App() {
   const [frameHistoryError, setFrameHistoryError] = useState<string | null>(null);
   const [selectedFrameIndex, setSelectedFrameIndex] = useState(0);
   const [processedFrameReady, setProcessedFrameReady] = useState(false);
+  const [stageView, setStageView] = useState<"source" | "processed">("source");
   const [isPending, startUiTransition] = useTransition();
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const reviewVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -1026,6 +1027,7 @@ export default function App() {
       setFrameHistoryError(null);
       setSelectedFrameIndex(0);
       setProcessedFrameReady(false);
+      setStageView("source");
       setVideoUrl((previous) => {
         if (previous) URL.revokeObjectURL(previous);
         return URL.createObjectURL(file);
@@ -1273,6 +1275,7 @@ export default function App() {
     setFrameHistoryError(null);
     setSelectedFrameIndex(0);
     setProcessedFrameReady(false);
+    setStageView("source");
     setActiveRunConfig(configObject);
     setTrackLabels({});
 
@@ -1339,6 +1342,7 @@ export default function App() {
     setFrameHistoryError(null);
     setSelectedFrameIndex(0);
     setProcessedFrameReady(false);
+    setStageView("source");
     await fetch(`${API_BASE}/api/jobs/${jobId}/stop`, { method: "POST" });
   }
 
@@ -1493,8 +1497,49 @@ export default function App() {
               </div>
             )}
 
+            {/* Stage toggle — only shown after a video job completes */}
+            {sourceMode === "video" && frameHistory.length > 0 ? (
+              <div className="stage-view-bar">
+                <button
+                  className={stageView === "source" ? "toggle active" : "toggle"}
+                  onClick={() => setStageView("source")}
+                >
+                  Source
+                </button>
+                <button
+                  className={stageView === "processed" ? "toggle active" : "toggle"}
+                  onClick={() => { setStageView("processed"); setProcessedFrameReady(false); }}
+                >
+                  Processed
+                </button>
+                <span className="stage-view-label">
+                  {stageView === "processed"
+                    ? `Frame ${selectedFrame?.frame_index ?? 0} · ${selectedFrame ? formatMs(selectedFrame.timestamp_ms) : "--"} · ${selectedFrame?.track_count ?? 0} tracks`
+                    : "Original source clip"}
+                </span>
+                {frameHistoryLoading ? <span className="stage-view-label">loading timeline…</span> : null}
+              </div>
+            ) : null}
+
             <div className="video-stage plain" style={{ aspectRatio: stageAspectRatio }}>
-              {activeLivePreview && liveFrameReady ? (
+              {/* Processed frame view — replaces source video in main stage */}
+              {sourceMode === "video" && stageView === "processed" && selectedProcessedFrameUrl ? (
+                <>
+                  <img
+                    className={`preview-video${processedFrameReady ? "" : " preview-probe"}`}
+                    src={selectedProcessedFrameUrl}
+                    alt={`Annotated frame ${selectedFrame?.frame_index ?? 0}`}
+                    onLoad={() => setProcessedFrameReady(true)}
+                    onError={() => setProcessedFrameReady(false)}
+                    style={{ objectFit: "contain" }}
+                  />
+                  {!processedFrameReady ? (
+                    <div className="placeholder simple">
+                      <p>Loading frame.</p>
+                    </div>
+                  ) : null}
+                </>
+              ) : activeLivePreview && liveFrameReady ? (
                 <img
                   className="preview-video"
                   src={activeLivePreview}
@@ -1558,131 +1603,30 @@ export default function App() {
               )}
             </div>
 
-            {sourceMode === "video" ? (
-              <div className="frame-review panel-surface">
-                <div className="frame-review-head">
-                  <div>
-                    <p className="panel-kicker">Frame Review</p>
-                    <strong>{formatFrameSummary(selectedFrame)}</strong>
-                  </div>
-                  <span className="badge">
-                    {frameHistory.length ? `${selectedFrameIndex + 1}/${frameHistory.length}` : frameHistoryLoading ? "loading" : "empty"}
-                  </span>
+            {/* Compact scrubber strip — only shown in processed view with frame history */}
+            {sourceMode === "video" && stageView === "processed" && frameHistory.length > 0 ? (
+              <div className="clip-scrub-strip">
+                <input
+                  className="frame-scrub"
+                  type="range"
+                  min={0}
+                  max={Math.max(0, frameHistory.length - 1)}
+                  step={1}
+                  value={selectedFrameIndex}
+                  onChange={(event) => { setProcessedFrameReady(false); seekToFrameIndex(Number(event.target.value)); }}
+                />
+                <div className="clip-scrub-meta">
+                  {selectedFrame?.events.map((event) => (
+                    <span key={`${event.track_id}-${event.frame_index}-${event.direction}`} className={`event-pill ${event.direction}`}>
+                      {event.direction} {event.label}
+                    </span>
+                  ))}
+                  {selectedFrame?.tracks.map((track) => (
+                    <span key={track.track_id} className={`track-state ${getDecisionTone(track)}`}>
+                      #{track.track_id} {track.decision_label ?? track.candidate_label ?? track.label} {track.face_match_score !== null ? formatScore(track.face_match_score) : ""}
+                    </span>
+                  ))}
                 </div>
-                {frameHistoryError ? <div className="error-box">{frameHistoryError}</div> : null}
-                {frameHistoryLoading ? <div className="empty-state">Loading processed frame timeline...</div> : null}
-                {frameHistory.length ? (
-                  <>
-                    <div className="frame-review-copy">
-                      <span>The player above stays on the original clip so browser scrubbing remains reliable.</span>
-                      <strong>The backend-rendered annotated frame for the selected timestamp is shown here.</strong>
-                    </div>
-                    <input
-                      className="frame-scrub"
-                      type="range"
-                      min={0}
-                      max={Math.max(0, frameHistory.length - 1)}
-                      step={1}
-                      value={selectedFrameIndex}
-                      onChange={(event) => seekToFrameIndex(Number(event.target.value))}
-                    />
-                    <div className="frame-review-meta">
-                      <div className="frame-summary-chip">
-                        <span>time</span>
-                        <strong>{selectedFrame ? formatMs(selectedFrame.timestamp_ms) : "--"}</strong>
-                      </div>
-                      <div className="frame-summary-chip">
-                        <span>tracks</span>
-                        <strong>{selectedFrame?.track_count ?? 0}</strong>
-                      </div>
-                      <div className="frame-summary-chip">
-                        <span>events</span>
-                        <strong>{selectedFrame?.event_count ?? 0}</strong>
-                      </div>
-                      <div className="frame-summary-chip">
-                        <span>frame</span>
-                        <strong>{selectedFrame?.frame_index ?? 0}</strong>
-                      </div>
-                    </div>
-                    {selectedFrame ? (
-                      <>
-                        <div className="processed-frame-stage">
-                          {selectedProcessedFrameUrl ? (
-                            <>
-                              <img
-                                className={`processed-frame-image${processedFrameReady ? " ready" : ""}`}
-                                src={selectedProcessedFrameUrl}
-                                alt={`Annotated frame ${selectedFrame.frame_index}`}
-                                onLoad={() => setProcessedFrameReady(true)}
-                                onError={() => setProcessedFrameReady(false)}
-                              />
-                              {!processedFrameReady ? (
-                                <div className="processed-frame-placeholder">
-                                  <p>Loading annotated frame.</p>
-                                  <span>The backend is extracting the selected frame from the processed clip.</span>
-                                </div>
-                              ) : null}
-                            </>
-                          ) : (
-                            <div className="processed-frame-placeholder">
-                              <p>No processed frame selected.</p>
-                            </div>
-                          )}
-                        </div>
-                        {selectedFrame.events.length ? (
-                          <div className="frame-event-strip">
-                            {selectedFrame.events.map((event) => (
-                              <span key={`${event.track_id}-${event.frame_index}-${event.direction}`} className={`event-pill ${event.direction}`}>
-                                {event.direction} {event.label} · occ {event.occupancy}
-                              </span>
-                            ))}
-                          </div>
-                        ) : null}
-                        <div className="frame-track-list">
-                          {selectedFrame.tracks.map((track) => (
-                            <article key={`${selectedFrame.frame_index}-${track.track_id}`} className="frame-track-card">
-                              <div className="frame-track-head">
-                                <div>
-                                  <strong>Track #{track.track_id}</strong>
-                                  <span>{track.label} · {track.decision_status}</span>
-                                </div>
-                                <span className="track-state">{formatPoseSummary(track)}</span>
-                              </div>
-                              <div className="frame-track-grid">
-                                <div className="frame-track-metric">
-                                  <span>identity</span>
-                                  <strong>{track.decision_label ?? track.candidate_label ?? track.label}</strong>
-                                </div>
-                                <div className="frame-track-metric">
-                                  <span>best match</span>
-                                  <strong>{track.candidate_label ? `${track.candidate_label} ${formatScore(track.candidate_score)}` : "--"}</strong>
-                                </div>
-                                <div className="frame-track-metric">
-                                  <span>fresh face</span>
-                                  <strong>{getFreshFaceValue(track, activeFaceInterval)}</strong>
-                                </div>
-                                <div className="frame-track-metric">
-                                  <span>usable / checks</span>
-                                  <strong>{track.face_checks_limit === null ? `${track.face_hits}/${track.face_checks}` : `${track.face_hits}/${track.face_checks_limit}`}</strong>
-                                </div>
-                              </div>
-                              <div className="frame-track-copy">
-                                <span>{track.pose_reason ?? "pose waiting"}</span>
-                                <strong>{track.face_rejection_reason ?? track.decision_reason}</strong>
-                              </div>
-                            </article>
-                          ))}
-                        </div>
-                      </>
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="empty-state">
-                    {frameHistoryLoading
-                      ? "Waiting for processed frame history."
-                      : "Run a clip to generate a frame-by-frame review timeline."}
-                  </div>
-                )}
               </div>
             ) : null}
 
@@ -2015,13 +1959,9 @@ export default function App() {
                   Vertical
                 </button>
               </div>
-              <Slider label="Outside boundary" value={outsideMax} min={0.1} max={0.49} step={0.01} onChange={setOutsideMax} />
-              <Slider label="Inside boundary" value={insideMin} min={0.51} max={0.9} step={0.01} onChange={setInsideMin} />
-              <Slider label="Stable frames" value={stableFrames} min={1} max={10} step={1} onChange={setStableFrames} integer />
               <Slider label="Person confidence" value={personConfidence} min={0.1} max={0.9} step={0.01} onChange={setPersonConfidence} />
               <Slider label="Face hold threshold" value={holdThreshold} min={0.2} max={0.8} step={0.01} onChange={setHoldThreshold} />
               <Slider label="Face match threshold" value={matchThreshold} min={0.2} max={0.9} step={0.01} onChange={setMatchThreshold} />
-              <Slider label="Match margin" value={matchMargin} min={0.01} max={0.2} step={0.01} onChange={setMatchMargin} />
               <Slider label="Minimum face size" value={minFaceSize} min={32} max={160} step={2} onChange={setMinFaceSize} integer />
               <Slider label="Face check interval" value={faceCheckInterval} min={1} max={6} step={1} onChange={setFaceCheckInterval} integer />
               <div className="camera-metadata-grid">
