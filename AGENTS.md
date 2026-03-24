@@ -18,3 +18,6 @@
 - Processed runs now persist a per-frame JSONL timeline at `output/frames.jsonl` -> use it for scrub/review UIs instead of relying on the annotated MP4 alone, or per-frame face/decision state will be unavailable after the run finishes.
 - Clip review uses a `stageView` toggle (`"source" | "processed"`) on the main stage; never add a second preview surface below the main video -> breaks UX and confuses benchmarking.
 - `_draw_zones` and `_draw_status` in `pipeline.py` are intentionally stubbed out -> zone lines and occupancy text are removed from annotated frames; the UI event stream is the source of truth for that info.
+- Enrollment cap-bypass: active enrollment sessions must be in `pipeline.active_enrollment_track_ids` or the face-check cap silently blocks all fresh samples -> the set is rebuilt each frame in `_make_frame_bundle_writer` after advancing sessions.
+- Enrollment `sample_state` gate accepts `'live'` or `'recent'` (within `face_check_interval*2` frames) -> strict `'live'`-only blocked every between-check frame and the rejection reason overwrote the real cause.
+- If InsightFace returns `kps=None` the pose estimator produces `bucket='unknown'` -> `_pose_verified_for_target` now bypasses pose guidance in that case; enrollment still progresses through the bucket plan by count, but orientation is unverified.

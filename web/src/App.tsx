@@ -456,6 +456,7 @@ export default function App() {
   const [backendCameraDevices, setBackendCameraDevices] = useState<BackendCameraDevice[]>([]);
   const [previewDeviceId, setPreviewDeviceId] = useState("");
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [fileType, setFileType] = useState<"video" | "image">("video");
   const [videoName, setVideoName] = useState("No source loaded");
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
   const [outputVideoUrl, setOutputVideoUrl] = useState<string | null>(null);
@@ -1013,6 +1014,33 @@ export default function App() {
   function loadVideo(file: File) {
     startTransition(() => {
       setSourceMode("video");
+      setFileType("video");
+      setVideoFile(file);
+      setVideoName(file.name);
+      setOutputVideoUrl(null);
+      setLiveFrameUrl(null);
+      setJobStatus("idle");
+      setStageAspectRatio("16 / 9");
+      setErrorMessage(null);
+      setEvents([]);
+      setTracks([]);
+      setFrameHistory([]);
+      setFrameHistoryLoading(false);
+      setFrameHistoryError(null);
+      setSelectedFrameIndex(0);
+      setProcessedFrameReady(false);
+      setStageView("source");
+      setVideoUrl((previous) => {
+        if (previous) URL.revokeObjectURL(previous);
+        return URL.createObjectURL(file);
+      });
+    });
+  }
+
+  function loadImage(file: File) {
+    startTransition(() => {
+      setSourceMode("video");
+      setFileType("image");
       setVideoFile(file);
       setVideoName(file.name);
       setOutputVideoUrl(null);
@@ -1038,6 +1066,11 @@ export default function App() {
   function handleVideoChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (file) loadVideo(file);
+  }
+
+  function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) loadImage(file);
   }
 
   function handleEnrollmentChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -1365,10 +1398,16 @@ export default function App() {
               </div>
               <div className="head-actions">
                 {sourceMode === "video" ? (
-                  <label className="button subtle">
-                    Load clip
-                    <input type="file" accept="video/*" hidden onChange={handleVideoChange} />
-                  </label>
+                  <>
+                    <label className="button subtle">
+                      Load clip
+                      <input type="file" accept="video/*" hidden onChange={handleVideoChange} />
+                    </label>
+                    <label className="button subtle">
+                      Load image
+                      <input type="file" accept="image/jpeg,image/png,image/webp,image/bmp" hidden onChange={handleImageChange} />
+                    </label>
+                  </>
                 ) : null}
                 <button className={sourceMode === "video" ? "toggle active" : "toggle"} onClick={() => setSourceMode("video")}>
                   Saved video
@@ -1437,7 +1476,7 @@ export default function App() {
             ) : (
               <div className="source-strip">
                 <div className="source-chip">
-                  <span>Loaded clip</span>
+                  <span>{fileType === "image" ? "Loaded image" : "Loaded clip"}</span>
                   <strong>{videoName}</strong>
                 </div>
                 <div className="source-chip">
@@ -1525,6 +1564,14 @@ export default function App() {
                     updateStageAspectRatio(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
                   }}
                   onError={() => setLiveFrameReady(false)}
+                />
+              ) : activePreview && fileType === "image" ? (
+                <img
+                  className="preview-video"
+                  src={activePreview}
+                  alt={videoName}
+                  style={{ objectFit: "contain", width: "100%", height: "100%" }}
+                  onLoad={(event) => updateStageAspectRatio(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)}
                 />
               ) : activePreview ? (
                 <video
