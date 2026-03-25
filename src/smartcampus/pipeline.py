@@ -549,7 +549,12 @@ class DoorwayPipeline:
                 events.append(event)
 
             if state.last_face_bbox is not None and sample_age_frames == 0:
-                self._draw_face_box(rendered, state.last_face_bbox)
+                self._draw_face_box(
+                    rendered,
+                    state.last_face_bbox,
+                    liveness_status=state.last_liveness_status,
+                    liveness_score=state.last_liveness_score,
+                )
 
             snapshots.append(
                 TrackSnapshot(
@@ -738,9 +743,38 @@ class DoorwayPipeline:
             thickness=2
         )
 
-    def _draw_face_box(self, frame: np.ndarray, face_bbox: tuple[int, int, int, int]) -> None:
+    def _draw_face_box(
+        self,
+        frame: np.ndarray,
+        face_bbox: tuple[int, int, int, int],
+        *,
+        liveness_status: str = "disabled",
+        liveness_score: float | None = None,
+    ) -> None:
         x1, y1, x2, y2 = face_bbox
-        cv2.rectangle(frame, (x1, y1), (x2, y2), (255, 80, 80), 2)
+        # Box color: green = live, red = spoof, teal = not enough data yet
+        if liveness_status == "live":
+            box_color = (30, 200, 60)    # green (BGR)
+        elif liveness_status == "spoof":
+            box_color = (30, 30, 220)    # red (BGR)
+        else:
+            box_color = (255, 80, 80)    # teal — disabled / warming up
+        cv2.rectangle(frame, (x1, y1), (x2, y2), box_color, 2)
+
+        # Label: "live: 99.8%"  or  "spoof: 99.0%"
+        if liveness_score is not None and liveness_status in {"live", "spoof"}:
+            if liveness_status == "live":
+                label = f"live: {liveness_score * 100:.1f}%"
+            else:
+                # show spoof confidence = 1 - live_score
+                label = f"spoof: {(1.0 - liveness_score) * 100:.1f}%"
+            self._put_text_outlined(
+                frame,
+                label,
+                (x1, max(16, y1 - 4)),
+                font_scale=0.55,
+                thickness=1,
+            )
 
     def _draw_zones(self, frame: np.ndarray) -> None:
         pass  # zone boundary lines removed — not needed for benchmark review
