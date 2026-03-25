@@ -136,6 +136,17 @@ class JobRecord:
     enrollment_sessions: dict[int, EnrollmentSessionRecord] = field(default_factory=dict)
     stop_event: threading.Event = field(default_factory=threading.Event)
     preview_frame_queue: queue.Queue[tuple[np.ndarray, float] | None] | None = None
+    metrics: dict = field(default_factory=lambda: {
+        "source_fps": None,
+        "source_width": None,
+        "source_height": None,
+        "processed_fps": None,
+        "last_processing_ms": None,
+        "average_processing_ms": None,
+        "dropped_frames": 0,
+        "processed_frames": 0,
+        "latest_frame_strategy": "latest-available"
+    })
 
 
 class JobManager:
@@ -261,6 +272,10 @@ class JobManager:
         output_video_path = record.job_dir / "output" / "annotated.mp4"
         record.events_path = events_path
         record.frame_log_path = frame_log_path
+        record.metrics["processed_frames"] = 0
+        record.metrics["processed_fps"] = None
+        record.metrics["last_processing_ms"] = None
+        record.metrics["average_processing_ms"] = None
 
         try:
             pipeline = DoorwayPipeline(config, enrollment_store)
@@ -271,7 +286,9 @@ class JobManager:
                     events_path=None,
                     display=False,
                     should_stop=record.stop_event.is_set,
-                    on_frame_processed=self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline)
+                    on_frame_processed=self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline),
+                    on_source_opened=lambda fps, width, height: self._record_source_info(record, fps, width, height),
+                    on_frame_timing=lambda _frame_index, _timestamp_ms, processing_ms: self._record_processing_timing(record, processing_ms)
                 )
 
             with self._lock:
@@ -303,6 +320,10 @@ class JobManager:
         frame_log_path = record.job_dir / "output" / "frames.jsonl"
         record.events_path = events_path
         record.frame_log_path = frame_log_path
+        record.metrics["processed_frames"] = 0
+        record.metrics["processed_fps"] = None
+        record.metrics["last_processing_ms"] = None
+        record.metrics["average_processing_ms"] = None
 
         try:
             pipeline = DoorwayPipeline(config, enrollment_store)
@@ -312,6 +333,7 @@ class JobManager:
                 first_frame_deadline = time.monotonic() + 10.0
                 first_source_timestamp_ms: float | None = None
                 last_timestamp_ms: float | None = None
+                first_processed_monotonic: float | None = None
 
                 while True:
                     if record.stop_event.is_set() and preview_queue.empty():
@@ -341,8 +363,18 @@ class JobManager:
                         normalized_timestamp_ms = last_timestamp_ms + (1000.0 / 12.0)
                     last_timestamp_ms = normalized_timestamp_ms
 
+                    frame_started_monotonic = time.monotonic()
                     rendered, snapshots, events = pipeline.process_frame(frame, frame_index, normalized_timestamp_ms)
                     on_frame_processed(rendered, snapshots, events, frame_index, normalized_timestamp_ms)
+                    if first_processed_monotonic is None:
+                        first_processed_monotonic = frame_started_monotonic
+                    self._record_source_info(
+                        record,
+                        self._fps_from_timestamps(frame_index + 1, first_source_timestamp_ms, timestamp_ms),
+                        frame.shape[1],
+                        frame.shape[0]
+                    )
+                    self._record_processing_timing(record, (time.monotonic() - frame_started_monotonic) * 1000.0)
                     frame_index += 1
 
             with self._lock:
@@ -389,10 +421,44 @@ class JobManager:
                 preview_queue.put_nowait(item)
                 return
             except queue.Full:
+                with self._lock:
+                    record.metrics["dropped_frames"] = int(record.metrics.get("dropped_frames", 0)) + 1
                 try:
                     preview_queue.get_nowait()
                 except queue.Empty:
                     return
+
+    def get_metrics(self, record: JobRecord) -> dict:
+        with self._lock:
+            return json.loads(json.dumps(record.metrics))
+
+    def _record_source_info(self, record: JobRecord, fps: float | None, width: int, height: int) -> None:
+        with self._lock:
+            record.metrics["source_fps"] = None if fps is None or fps <= 0 else round(float(fps), 2)
+            record.metrics["source_width"] = int(width)
+            record.metrics["source_height"] = int(height)
+
+    def _record_processing_timing(self, record: JobRecord, processing_ms: float) -> None:
+        with self._lock:
+            processed_frames = int(record.metrics.get("processed_frames", 0)) + 1
+            record.metrics["processed_frames"] = processed_frames
+            record.metrics["last_processing_ms"] = round(float(processing_ms), 2)
+            previous_average = record.metrics.get("average_processing_ms")
+            if previous_average is None:
+                average = float(processing_ms)
+            else:
+                average = ((float(previous_average) * (processed_frames - 1)) + float(processing_ms)) / processed_frames
+            record.metrics["average_processing_ms"] = round(average, 2)
+            if average > 0:
+                record.metrics["processed_fps"] = round(1000.0 / average, 2)
+
+    def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
+        if first_timestamp_ms is None or frame_count <= 1:
+            return None
+        elapsed_ms = current_timestamp_ms - first_timestamp_ms
+        if elapsed_ms <= 0:
+            return None
+        return ((frame_count - 1) * 1000.0) / elapsed_ms
 
     def read_events(self, record: JobRecord) -> list[dict]:
         if record.events_path is None or not record.events_path.exists():
@@ -452,7 +518,10 @@ class JobManager:
             "sample_state": track.sample_state,
             "sample_age_frames": track.sample_age_frames,
             "face_bbox": track.face_bbox,
-            "embedding_backend": track.embedding_backend
+            "embedding_backend": track.embedding_backend,
+            "liveness_status": track.liveness_status,
+            "liveness_score": track.liveness_score,
+            "liveness_variance": track.liveness_variance
         }
         if include_session and record is not None:
             payload["enrollment_session"] = self._serialize_enrollment_session(record.enrollment_sessions.get(track.track_id))
@@ -693,10 +762,10 @@ class JobManager:
             session.pose_reason = "Pose verification disabled"
             return True
 
-        # If InsightFace couldn't extract landmarks for this face crop, pose_bucket will
-        # be None or 'unknown'. Accept the sample without pose guidance rather than
-        # blocking enrollment forever — the user still moves through the bucket plan
-        # by count, just without verified orientation.
+        # If the active face backend couldn't extract landmarks for this face crop,
+        # pose_bucket will be None or 'unknown'. Accept the sample without pose
+        # guidance rather than blocking enrollment forever — the user still moves
+        # through the bucket plan by count, just without verified orientation.
         if track.pose_bucket is None or track.pose_bucket == "unknown":
             session.pose_verified = True
             session.pose_reason = "Pose estimation unavailable; accepting without orientation guidance"
