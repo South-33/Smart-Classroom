@@ -60,8 +60,8 @@ Two complementary passive gates run on every face observation, **before** the id
 - **Model**: MiniFASNetV2-SE INT8 quantized ONNX (facenox/face-antispoof-onnx)
 - **Format**: ONNX at `data/models/antispoof.onnx` (600KB; auto-downloaded if missing)
 - **Input**: 128×128 RGB, square-expand crop with reflect-pad, normalised `/255` only
-- **Output**: `[real_logit, spoof_logit]` — class 0 = real/live, class 1 = spoof
-- **Live index**: `0` (real is index 0 — confirmed from facenox inference.py)
+- **Output**: `[spoof_logit, real_logit]` — class 0 = spoof, class 1 = real/live
+- **Live index**: `1` (empirically confirmed — real face scores high at index 1; note: facenox repo's `process_with_logits` names index 0 as "real" which contradicts the actual ONNX behaviour; standard MiniFASNet/CelebA-Spoof convention is class 0 = spoof, class 1 = live)
 - **Threshold**: `live_prob >= 0.50` passes (configurable)
 - **Smoothing**: median-vote over 5 frames to suppress single-frame noise
 - **Covers**: print attacks, screen replay attacks, partial video loops
@@ -128,7 +128,7 @@ Crops are saved to `output/antispoof_debug/`.
 ### Active
 | Model | Notes | Docs |
 |---|---|---|
-| **MiniFASNetV2-SE** (facenox) | 600KB INT8 ONNX; auto-downloaded; ~3ms CPU; live_index=0 (class 0 = real) | [Repo](https://github.com/facenox/face-antispoof-onnx) · [Release](https://github.com/facenox/face-antispoof-onnx/releases/tag/v1.0.0) |
+| **MiniFASNetV2-SE** (facenox) | 600KB INT8 ONNX; auto-downloaded; ~3ms CPU; live_index=1 (index 1 = real — empirically confirmed; repo inference.py naming is inverted vs actual ONNX) | [Repo](https://github.com/facenox/face-antispoof-onnx) · [Release](https://github.com/facenox/face-antispoof-onnx/releases/tag/v1.0.0) |
 
 ### Evaluated / Available
 | Model | Notes | Docs |
