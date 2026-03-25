@@ -59,10 +59,31 @@ class EnrollmentPoseConfig:
 
 @dataclass(slots=True)
 class CameraConfig:
+    # --- Identity / deployment metadata ---
     room_id: str = ""
     camera_role: str = "standalone"
     camera_name: str = ""
     calibration_profile: str = ""
+
+    # --- Capture / format negotiation ---
+    # Resolutions tried in order; first one the driver actually delivers wins.
+    # Override in config to lock a specific resolution or add custom modes.
+    preferred_resolutions: tuple[tuple[int, int], ...] = (
+        (1920, 1080),
+        (1280, 720),
+        (960, 540),
+        (640, 480),
+    )
+    # Request MJPEG fourcc before setting resolution.
+    # Enables 1920x1080 on most UVC/laptop webcams (which cap at 720p in YUY2).
+    # Set to false for industrial cameras, IP streams, or cameras that don't
+    # support MJPEG (the driver will still fall back gracefully).
+    prefer_mjpeg: bool = True
+    # Force a specific FPS value instead of auto-measuring from the live stream.
+    # Useful when the camera is an IP stream or when the burst measurement is
+    # unreliable (e.g. a camera with a very slow startup handshake).
+    # None = measure actual FPS automatically for live sources.
+    forced_fps: float | None = None
 
 
 @dataclass(slots=True)
@@ -264,7 +285,15 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             room_id=str(camera.get("room_id", "")),
             camera_role=str(camera.get("camera_role", "standalone")),
             camera_name=str(camera.get("camera_name", "")),
-            calibration_profile=str(camera.get("calibration_profile", ""))
+            calibration_profile=str(camera.get("calibration_profile", "")),
+            preferred_resolutions=tuple(
+                tuple(r) for r in camera.get(
+                    "preferred_resolutions",
+                    [[1920, 1080], [1280, 720], [960, 540], [640, 480]]
+                )
+            ),
+            prefer_mjpeg=bool(camera.get("prefer_mjpeg", True)),
+            forced_fps=float(camera["forced_fps"]) if camera.get("forced_fps") is not None else None,
         ),
         liveness=LivenessConfig(
             enabled=bool(lv.get("enabled", True)),

@@ -18,12 +18,7 @@ from .liveness import LivenessGate
 from .types import DoorEvent, FaceObservation, FaceSearchResult, IdentityState, PersonTrack, TrackSnapshot
 from .utils import clamp_box
 
-PREFERRED_CAMERA_MODES: tuple[tuple[int, int], ...] = (
-    (1920, 1080),
-    (1280, 720),
-    (960, 540),
-    (640, 480)
-)
+
 RECENT_GUEST_REUSE_MAX_GAP_FRAMES = 8
 RECENT_GUEST_REUSE_MAX_DISTANCE_RATIO = 0.55
 RECENT_GUEST_REUSE_MIN_IOU = 0.08
@@ -63,14 +58,27 @@ def _frame_has_signal(frame: np.ndarray | None) -> bool:
     return bool(frame.max() > 4 or frame.mean() > 1.0)
 
 
-def configure_camera_capture(capture: cv2.VideoCapture) -> cv2.VideoCapture:
-    # Request MJPEG first. UVC cameras (including most laptop integrated cameras)
-    # expose two format profiles: YUY2 (uncompressed, max ~1280x720) and MJPEG
-    # (compressed, unlocks 1920x1080 and above). Without setting FOURCC to MJPEG,
-    # the driver silently picks YUY2 and ignores the high-resolution SET request.
-    capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+def configure_camera_capture(
+    capture: cv2.VideoCapture,
+    camera_cfg: "CameraConfig",
+) -> cv2.VideoCapture:
+    """Negotiate format and resolution with the capture device.
 
-    for width, height in PREFERRED_CAMERA_MODES:
+    Behaviour is driven entirely by ``camera_cfg`` so changing cameras
+    (laptop webcam, USB industrial cam, IP stream) only requires a config
+    change, not a code change:
+
+    * ``prefer_mjpeg``           — set MJPEG fourcc before negotiating
+                                   resolution (unlocks 1920x1080 on UVC cams).
+    * ``preferred_resolutions``  — tried in order; first one the driver
+                                   actually delivers wins.
+    """
+    from .config import CameraConfig  # local import avoids circular at module level
+
+    if camera_cfg.prefer_mjpeg:
+        capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+
+    for width, height in camera_cfg.preferred_resolutions:
         capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         for _ in range(4):
@@ -84,28 +92,43 @@ def configure_camera_capture(capture: cv2.VideoCapture) -> cv2.VideoCapture:
                 capture.set(cv2.CAP_PROP_FRAME_WIDTH, actual_w)
                 capture.set(cv2.CAP_PROP_FRAME_HEIGHT, actual_h)
                 return capture
-    capture.set(cv2.CAP_PROP_FRAME_WIDTH, PREFERRED_CAMERA_MODES[-1][0])
-    capture.set(cv2.CAP_PROP_FRAME_HEIGHT, PREFERRED_CAMERA_MODES[-1][1])
+
+    # Fallback: lock to the last (lowest) preferred resolution.
+    last_w, last_h = camera_cfg.preferred_resolutions[-1]
+    capture.set(cv2.CAP_PROP_FRAME_WIDTH, last_w)
+    capture.set(cv2.CAP_PROP_FRAME_HEIGHT, last_h)
     return capture
 
 
-def open_video_capture(source: int | str) -> cv2.VideoCapture:
+def open_video_capture(
+    source: int | str,
+    camera_cfg: "CameraConfig | None" = None,
+) -> cv2.VideoCapture:
+    """Open a video capture and configure it.
+
+    For camera (integer) sources the format/resolution negotiation in
+    ``configure_camera_capture`` is applied.  For file/RTSP string sources
+    the capture is returned as-is (the driver manages format).
+    """
+    from .config import CameraConfig as _CC
+    cfg = camera_cfg if camera_cfg is not None else _CC()
+
     if isinstance(source, str):
         return cv2.VideoCapture(source)
 
     if hasattr(cv2, "CAP_MSMF"):
         capture = cv2.VideoCapture(source, cv2.CAP_MSMF)
         if capture.isOpened():
-            return configure_camera_capture(capture)
+            return configure_camera_capture(capture, cfg)
         capture.release()
 
     if hasattr(cv2, "CAP_DSHOW"):
         capture = cv2.VideoCapture(source, cv2.CAP_DSHOW)
         if capture.isOpened():
-            return configure_camera_capture(capture)
+            return configure_camera_capture(capture, cfg)
         capture.release()
 
-    return configure_camera_capture(cv2.VideoCapture(source))
+    return configure_camera_capture(cv2.VideoCapture(source), cfg)
 
 
 class DoorwayPipeline:
@@ -927,10 +950,14 @@ class DoorwayPipeline:
         reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
         width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
         height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
-        fps = reported_fps
 
-        if is_camera:
+        # forced_fps in camera config bypasses all probing (useful for IP streams
+        # or cameras with slow handshakes where burst measurement is unreliable).
+        if self.config.camera.forced_fps is not None:
+            fps = self.config.camera.forced_fps
+        elif is_camera:
             import time as _time
+            fps = reported_fps
             # Read one frame to get actual frame dimensions.
             _ok, _probe = capture.read()
             if _ok and _probe is not None:
@@ -948,6 +975,8 @@ class DoorwayPipeline:
                 # Only override if meaningfully different from driver value.
                 if abs(_measured - reported_fps) / max(reported_fps, 1.0) > 0.25:
                     fps = round(_measured, 1)
+        else:
+            fps = reported_fps
 
         if on_source_opened is not None:
             on_source_opened(float(fps), width, height)
@@ -1022,7 +1051,7 @@ class DoorwayPipeline:
                 cv2.destroyAllWindows()
 
     def _open_capture(self, source: int | str) -> cv2.VideoCapture:
-        return open_video_capture(source)
+        return open_video_capture(source, self.config.camera)
 
     @staticmethod
     def _put_text_outlined(
