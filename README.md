@@ -12,7 +12,7 @@ A real-time camera-based doorway tracking system for campus environments. Detect
 | **Tracker** | ByteTrack | Built into Ultralytics; strong MOT baseline |
 | **Face detector** | SCRFD (InsightFace) | Part of AdaFace backend; aligned 112×112 crop |
 | **Face recognizer** | AdaFace IR101 (ResNet100) | Quality-adaptive ArcFace; auto-downloads `adaface_ir101_ms1mv2.pt` |
-| **Anti-spoofing (PAD)** | MN3 (kprokofi MobileNetV3) | ONNX; `data/models/antispoof.onnx`; CPU ~12ms/face |
+| **Anti-spoofing (PAD)** | MiniFASNetV2-SE (facenox) | ONNX; `data/models/antispoof.onnx`; auto-downloaded; CPU ~3ms/face |
 | **Embedding variance** | Built-in passive gate | Catches static-photo attacks without a model call |
 | **Identity store** | Brute-force cosine matching | Per-backend embedding isolation |
 | **Doorway logic** | 3-zone state machine | outside → door → inside; per-track history |
@@ -56,12 +56,13 @@ The MN3 anti-spoof check runs **before** AdaFace so that confirmed spoof frames 
 
 Two complementary passive gates run on every face observation, **before** the identity match. MN3 runs first — **before** AdaFace — so spoof frames skip the GPU embedding cost entirely.
 
-### 1. Anti-Spoof Model (MN3)
-- **Model**: kprokofi MobileNetV3-Large, trained on CelebA-Spoof (625k images)
-- **Format**: ONNX at `data/models/antispoof.onnx` (11.7MB FP32)
-- **Input**: 128×128 RGB crop (expanded 1.5× from face bbox for context)
-- **Output**: `[spoof_prob, live_prob]` — softmax already in graph
-- **Threshold**: `live_prob >= 0.55` passes (configurable)
+### 1. Anti-Spoof Model (FaceNox MiniFASNetV2-SE)
+- **Model**: MiniFASNetV2-SE INT8 quantized ONNX (facenox/face-antispoof-onnx)
+- **Format**: ONNX at `data/models/antispoof.onnx` (600KB; auto-downloaded if missing)
+- **Input**: 128×128 RGB, square-expand crop with reflect-pad, normalised `/255` only
+- **Output**: `[real_logit, spoof_logit]` — class 0 = real/live, class 1 = spoof
+- **Live index**: `0` (real is index 0 — confirmed from facenox inference.py)
+- **Threshold**: `live_prob >= 0.50` passes (configurable)
 - **Smoothing**: median-vote over 5 frames to suppress single-frame noise
 - **Covers**: print attacks, screen replay attacks, partial video loops
 
@@ -85,11 +86,19 @@ The gate is model-agnostic. Any ONNX with input `(1,3,H,W) float32 RGB` and outp
   "liveness": {
     "antispoof_model_path": "data/models/your_model.onnx",
     "antispoof_input_size": 128,
-    "antispoof_threshold": 0.55,
-    "antispoof_live_index": 1
+    "antispoof_threshold": 0.50,
+    "antispoof_debug": false
   }
 }
 ```
+
+Model family is auto-detected from the filename:
+- Files containing `mn3`, `mobilenetv3`, `kprokofi` → `MN3Adapter`
+- `antispoof.onnx` (default) or filenames with `facenox`, `minifas`, `quantized` → `FaceNoxAdapter`
+- Anything else → `GenericAdapter` (uses `antispoof_live_index` from config)
+
+Enable crop/output debug logging: `"antispoof_debug": true` or env `ANTISPOOF_DEBUG=1`.
+Crops are saved to `output/antispoof_debug/`.
 
 ---
 
@@ -119,12 +128,12 @@ The gate is model-agnostic. Any ONNX with input `(1,3,H,W) float32 RGB` and outp
 ### Active
 | Model | Notes | Docs |
 |---|---|---|
-| **MN3** (kprokofi MobileNetV3) | CelebA-Spoof trained, 11.7MB ONNX, good cross-domain | [Repo](https://github.com/kprokofi/light-weight-face-anti-spoofing) |
+| **MiniFASNetV2-SE** (facenox) | 600KB INT8 ONNX; auto-downloaded; ~3ms CPU; live_index=0 (class 0 = real) | [Repo](https://github.com/facenox/face-antispoof-onnx) · [Release](https://github.com/facenox/face-antispoof-onnx/releases/tag/v1.0.0) |
 
-### Evaluated / Fallback
+### Evaluated / Available
 | Model | Notes | Docs |
 |---|---|---|
-| **MiniFASNetV2-SE** (facenox) | 600KB INT8 ONNX; easier to fetch; slightly weaker cross-domain | [Repo](https://github.com/facenox/face-antispoof-onnx) · [Release](https://github.com/facenox/face-antispoof-onnx/releases/tag/v1.0.0) |
+| **MN3** (kprokofi MobileNetV3) | CelebA-Spoof trained; live_index=0 (class 0 = real); ⚠️ current ONNX export uses torchvision architecture (untrusted) — re-export using kprokofi repo | [Repo](https://github.com/kprokofi/light-weight-face-anti-spoofing) |
 
 ### Will revisit when weights are available
 | Model | Why it looks good | Status |
@@ -208,7 +217,8 @@ data/models/
   antispoof.onnx             — MN3 anti-spoof (place here; falls back to auto-download)
 
 tools/
-  export_antispoof_mn3.py   — export kprokofi PyTorch weights → ONNX (if needed)
+  export_antispoof_mn3.py   — export kprokofi PyTorch weights → ONNX; includes validation step
+  test_antispoof.py         — debug harness: run exact crop/preprocess/infer on a saved frame
 
 web/                         — browser debug console (frozen; not the active harness)
 ```
@@ -277,9 +287,10 @@ Key settings in `config.example.json` (or override per-run JSON):
   },
   "liveness": {
     "enabled": true,
-    "antispoof_threshold": 0.55,
+    "antispoof_threshold": 0.50,
     "antispoof_bbox_expand": 1.5,
     "antispoof_smoothing_window": 5,
+    "antispoof_debug": false,
     "variance_enabled": true,
     "variance_window": 10,
     "variance_spoof_threshold": 0.003

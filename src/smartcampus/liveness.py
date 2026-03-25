@@ -4,11 +4,12 @@ Liveness / Presentation Attack Detection (PAD) for the SmartCampus pipeline.
 Two complementary, independently configurable gates:
 
   AntiSpoofModel        — lightweight ONNX classifier on an expanded face crop.
-                          Default model: MiniFASNetV2-SE (facenox/face-antispoof-onnx).
-                          Model-agnostic: swap ONNX + adjust normalization in LivenessConfig.
-                          For the higher-accuracy MobileNetV3 model (kprokofi) run:
-                              python tools/export_antispoof_mn3.py
-                          then set liveness.antispoof_model_path in your config.
+                          Model-agnostic adapter system:
+                            - FaceNoxAdapter  (MiniFASNetV2-SE, default auto-download)
+                            - MN3Adapter      (kprokofi MobileNetV3)
+                            - GenericAdapter  (any user-supplied ONNX, fully configurable)
+                          Each adapter owns its own crop, preprocessing, and output
+                          interpretation so that bugs in one model do not affect another.
 
   EmbeddingVarianceGate — tracks cosine-dissimilarity variance of AdaFace embeddings.
                           A held photo → near-identical embeddings each frame (variance ≈ 0).
@@ -17,12 +18,46 @@ Two complementary, independently configurable gates:
 LivenessGate combines both: both enabled gates must pass for a face to be considered live.
 Scores are median-smoothed over a configurable window to suppress single-frame noise.
 Per-track state is managed internally; call evict() when a track disappears.
+
+──────────────────────────────────────────────────────────────────────────────
+class-order AUDIT (2026-03-26)
+──────────────────────────────────────────────────────────────────────────────
+FaceNox (MiniFASNetV2-SE) — CONFIRMED from facenox/face-antispoof-onnx:
+  src/inference/inference.py  process_with_logits():
+      real_logit  = raw_logits[0]   ← index 0 = REAL / LIVE
+      spoof_logit = raw_logits[1]   ← index 1 = SPOOF
+  → live_index = 0  (raw logit comparison, not softmax probability)
+  PREVIOUS CODE WAS WRONG: it used live_index=1 for this model.
+
+kprokofi MN3 (MobileNetV3) — CONFIRMED from demo/demo.py:
+  draw_detections():  if confidence[i][1] > thresh → labelled 'spoof'
+                      else                          → labelled 'real' (class 0)
+  → live_index = 0  (class 0 = real)
+  PREVIOUS CODE WAS WRONG: it used live_index=1 for this model too.
+
+FaceNox preprocessing — CONFIRMED from src/inference/preprocess.py:
+  preprocess(): img / 255.0  only — NO mean/std subtraction.
+  PREVIOUS CODE WAS WRONG: it applied CelebA-Spoof mean/std to this model.
+
+FaceNox crop — CONFIRMED from src/inference/preprocess.py  crop():
+  1. Expand bbox by factor around center, using max(w,h) as base → square crop.
+  2. Clamp to image, reflect-pad the outside-of-frame portion.
+  PREVIOUS CODE WAS WRONG: _expanded_crop() was rectangular + clamp-only (no reflect-pad).
+
+MN3 export — HYPOTHESIS (not fully confirmed):
+  tools/export_antispoof_mn3.py uses torchvision.models.mobilenet_v3_large.
+  kprokofi repo uses its OWN mobilenetv3 implementation with CD-conv and custom
+  dropout layers (models/ in the repo). Architecture mismatch is likely → exported
+  weights will not load correctly. MN3 ONNX is marked UNTRUSTED until validated.
+──────────────────────────────────────────────────────────────────────────────
 """
 from __future__ import annotations
 
 import logging
+import os
 import tempfile
 import urllib.request
+from abc import ABC, abstractmethod
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -38,8 +73,6 @@ _log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Default model — MiniFASNetV2-SE INT8 quantized ONNX
 # (facenox/face-antispoof-onnx, GitHub releases)
-# Override with liveness.antispoof_model_path in config to use MN3 or any
-# other compatible ONNX (input: (1,3,H,W) float32 RGB; output: (1,2) scores).
 # ---------------------------------------------------------------------------
 _DEFAULT_MODEL_URL = (
     "https://github.com/facenox/face-antispoof-onnx"
@@ -48,6 +81,9 @@ _DEFAULT_MODEL_URL = (
 _DEFAULT_MODEL_PATH = (
     Path(__file__).resolve().parents[2] / "data" / "models" / "antispoof.onnx"
 )
+
+# Directory where per-frame debug crops are saved (when debug mode is on).
+_DEBUG_CROP_DIR = Path(__file__).resolve().parents[2] / "output" / "antispoof_debug"
 
 
 # ---------------------------------------------------------------------------
@@ -75,19 +111,437 @@ class _TrackState:
 
 
 # ---------------------------------------------------------------------------
+# Model adapters — one per model family
+# ---------------------------------------------------------------------------
+
+class _BaseAdapter(ABC):
+    """
+    Abstract adapter. Each concrete subclass owns:
+      - crop()          → extract the right region from the frame
+      - preprocess()    → normalise the crop to a CHW float32 tensor
+      - interpret()     → map raw ONNX output to a live probability in [0, 1]
+
+    The score() method is a thin wrapper that composes these three steps and
+    optionally saves a debug crop to disk.
+    """
+
+    @abstractmethod
+    def crop(
+        self,
+        frame: np.ndarray,
+        face_bbox: tuple[int, int, int, int],
+        expand: float,
+    ) -> np.ndarray | None:
+        ...
+
+    @abstractmethod
+    def preprocess(self, crop_bgr: np.ndarray, size: int) -> np.ndarray:
+        """Return a (1, 3, H, W) float32 batch tensor ready for ONNX."""
+        ...
+
+    @abstractmethod
+    def interpret(self, raw_output: np.ndarray) -> float:
+        """Map raw ONNX output to a live probability in [0, 1]."""
+        ...
+
+    def score(
+        self,
+        session: "ort.InferenceSession",  # type: ignore[name-defined]
+        input_name: str,
+        frame: np.ndarray,
+        face_bbox: tuple[int, int, int, int],
+        expand: float,
+        size: int,
+        debug: bool = False,
+        track_id: int | None = None,
+        frame_counter: list[int] | None = None,
+        model_name: str = "antispoof",
+    ) -> float | None:
+        """
+        Full forward pass: crop → preprocess → infer → interpret.
+
+        Returns live probability in [0,1] or None if the crop failed.
+        When debug=True, saves the pre-resize crop to disk and logs the
+        raw output vector, live score, and crop shape.
+        """
+        crop_bgr = self.crop(frame, face_bbox, expand)
+        if crop_bgr is None or crop_bgr.size == 0:
+            if debug:
+                _log.warning(
+                    "[PAD-DEBUG] model=%s track=%s — crop returned None/empty",
+                    model_name, track_id,
+                )
+            return None
+
+        crop_shape = crop_bgr.shape  # (H, W, 3) before resize
+
+        if debug:
+            _save_debug_crop(crop_bgr, model_name, track_id, frame_counter)
+
+        tensor = self.preprocess(crop_bgr, size)
+        raw_out = session.run(None, {input_name: tensor})
+        raw_vec = np.asarray(raw_out[0]).flatten()
+        live_prob = self.interpret(raw_vec)
+
+        if debug:
+            _log.info(
+                "[PAD-DEBUG] model=%s track=%s crop_shape=%s "
+                "raw_output=%s live_prob=%.4f",
+                model_name, track_id, crop_shape,
+                np.round(raw_vec, 4).tolist(), live_prob,
+            )
+
+        return live_prob
+
+
+class FaceNoxAdapter(_BaseAdapter):
+    """
+    Adapter for MiniFASNetV2-SE (facenox/face-antispoof-onnx).
+
+    CONFIRMED class order (facenox src/inference/inference.py):
+      raw_logits[0] = real/live score
+      raw_logits[1] = spoof score
+    → We use raw_logits[0] - raw_logits[1] as the "liveness score",
+      then apply a sigmoid so the threshold remains in 0-1 space.
+      (FaceNox uses logit difference comparison; we normalise to [0,1]
+       to remain consistent with the smoothed-median pipeline.)
+
+    CONFIRMED preprocessing (facenox src/inference/preprocess.py):
+      pixel / 255.0 only — NO mean/std subtraction.
+
+    CONFIRMED crop (facenox src/inference/preprocess.py crop()):
+      1. Compute max(w, h) as the square base dimension.
+      2. Expand by bbox_expansion_factor centred on bbox centre.
+      3. Clamp the visible portion to the image, reflect-pad the rest.
+      4. The ONNX preprocess step then letterboxes/pads the square crop
+         to model input size with BORDER_REFLECT_101.
+    """
+
+    def crop(
+        self,
+        frame: np.ndarray,
+        face_bbox: tuple[int, int, int, int],
+        expand: float,
+    ) -> np.ndarray | None:
+        """
+        Square-expand crop matching facenox crop() exactly.
+        Reflect-pads any portion that falls outside the frame.
+        """
+        original_height, original_width = frame.shape[:2]
+        x1, y1, x2, y2 = face_bbox
+        w = x2 - x1
+        h = y2 - y1
+        if w <= 0 or h <= 0:
+            return None
+
+        max_dim = max(w, h)
+        center_x = x1 + w / 2.0
+        center_y = y1 + h / 2.0
+
+        crop_size = int(max_dim * expand)
+        cx = int(center_x - crop_size / 2.0)
+        cy = int(center_y - crop_size / 2.0)
+
+        # Clamp visible portion
+        crop_x1 = max(0, cx)
+        crop_y1 = max(0, cy)
+        crop_x2 = min(original_width,  cx + crop_size)
+        crop_y2 = min(original_height, cy + crop_size)
+
+        # Reflect-pad amounts for out-of-frame regions
+        top_pad    = max(0, -cy)
+        left_pad   = max(0, -cx)
+        bottom_pad = max(0, (cy + crop_size) - original_height)
+        right_pad  = max(0, (cx + crop_size) - original_width)
+
+        if crop_x2 <= crop_x1 or crop_y2 <= crop_y1:
+            return None
+
+        img = frame[crop_y1:crop_y2, crop_x1:crop_x2]
+        if top_pad or bottom_pad or left_pad or right_pad:
+            img = cv2.copyMakeBorder(
+                img, top_pad, bottom_pad, left_pad, right_pad,
+                cv2.BORDER_REFLECT_101,
+            )
+        return img
+
+    def preprocess(self, crop_bgr: np.ndarray, size: int) -> np.ndarray:
+        """
+        FaceNox preprocess pipeline (confirmed from src/inference/preprocess.py):
+          1. Letterbox-resize to (size, size) with BORDER_REFLECT_101.
+          2. Divide by 255.0  — NO mean/std.
+          3. HWC → CHW, add batch dimension.
+
+        Note: the crop() method above already produces a square
+        image of the correct proportions, so letterboxing is minimal.
+        """
+        old_h, old_w = crop_bgr.shape[:2]
+        ratio = float(size) / max(old_h, old_w)
+        new_h = int(old_h * ratio)
+        new_w = int(old_w * ratio)
+
+        interp = cv2.INTER_LANCZOS4 if ratio > 1.0 else cv2.INTER_AREA
+        # FaceNox preprocess() works on RGB; convert here
+        rgb = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)
+        rgb = cv2.resize(rgb, (new_w, new_h), interpolation=interp)
+
+        delta_w = size - new_w
+        delta_h = size - new_h
+        top    = delta_h // 2
+        bottom = delta_h - top
+        left   = delta_w // 2
+        right  = delta_w - left
+        rgb = cv2.copyMakeBorder(rgb, top, bottom, left, right, cv2.BORDER_REFLECT_101)
+
+        tensor = rgb.transpose(2, 0, 1).astype(np.float32) / 255.0
+        return tensor[np.newaxis]  # (1, 3, H, W)
+
+    def interpret(self, raw_output: np.ndarray) -> float:
+        """
+        FaceNox confirmed: raw_output[0] = real logit, raw_output[1] = spoof logit.
+        We compute a live probability via softmax on [real_logit, spoof_logit].
+        This maps naturally to [0, 1] with 0.5 threshold matching logit_diff > 0.
+        """
+        # CONFIRMED: index 0 = real, index 1 = spoof
+        # Using softmax to stay in [0, 1] probability space.
+        logits = raw_output[:2].astype(np.float64)
+        exp = np.exp(logits - logits.max())
+        probs = exp / exp.sum()
+        return float(probs[0])  # index 0 = real/live probability
+
+
+class MN3Adapter(_BaseAdapter):
+    """
+    Adapter for kprokofi MobileNetV3 (light-weight-face-anti-spoofing).
+
+    CONFIRMED class order (demo/demo.py draw_detections()):
+      confidence[i][1] > thresh → labelled 'spoof'
+      else                       → labelled 'real' (class 0)
+    → live_index = 0  (class 0 = real).
+    PREVIOUS CODE WAS WRONG: it used live_index=1.
+
+    ⚠️  MN3 ONNX TRUST STATUS: UNTRUSTED / UNVALIDATED
+    tools/export_antispoof_mn3.py uses torchvision.models.mobilenet_v3_large
+    which is a standard ImageNet architecture. The kprokofi repo uses its own
+    custom MobileNetV3 with CD-conv and custom dropout that does NOT match
+    torchvision's. The exported ONNX has not been validated against the original
+    PyTorch model on held-out samples. DO NOT treat MN3 results as meaningful
+    until the export script is fixed or the ONNX is validated.
+
+    Preprocessing (kprokofi OpenVINO conversion command):
+      --mean_values [151.2405, 119.595, 107.8395]  (byte-range)
+      --scale_values [63.0105, 56.457, 55.0035]    (byte-range)
+      --reverse_input_channels
+    Which translates to:
+      mean_rgb = [0.5931, 0.4690, 0.4229]  (in [0,1] range)
+      std_rgb  = [0.2471, 0.2214, 0.2157]
+    These ARE the CelebA-Spoof stats. So MN3 preprocessing IS (x/255 - mean) / std.
+    Unlike FaceNox, MN3 was trained with these statistics.
+    """
+
+    def crop(
+        self,
+        frame: np.ndarray,
+        face_bbox: tuple[int, int, int, int],
+        expand: float,
+    ) -> np.ndarray | None:
+        """
+        Rectangular expand + clamp (original behaviour, matches kprokofi demo which
+        uses a simple face bbox without special square-crop logic for ONNX inference).
+        """
+        h, w = frame.shape[:2]
+        x1, y1, x2, y2 = face_bbox
+        fw, fh = x2 - x1, y2 - y1
+        if fw <= 0 or fh <= 0:
+            return None
+        pad_x = int(fw * (expand - 1.0) / 2)
+        pad_y = int(fh * (expand - 1.0) / 2)
+        ex1, ey1, ex2, ey2 = clamp_box(
+            (x1 - pad_x, y1 - pad_y, x2 + pad_x, y2 + pad_y), w, h
+        )
+        if ex2 <= ex1 or ey2 <= ey1:
+            return None
+        return frame[ey1:ey2, ex1:ex2]
+
+    def preprocess(self, crop_bgr: np.ndarray, size: int) -> np.ndarray:
+        """
+        MN3 preprocessing (confirmed from kprokofi OpenVINO conversion flags):
+          (pixel / 255 - mean) / std  per-channel in RGB order.
+        """
+        # CelebA-Spoof stats (byte-range values / 255)
+        mean = np.array([0.5931, 0.4690, 0.4229], dtype=np.float32).reshape(3, 1, 1)
+        std  = np.array([0.2471, 0.2214, 0.2157], dtype=np.float32).reshape(3, 1, 1)
+        rgb = cv2.cvtColor(
+            cv2.resize(crop_bgr, (size, size), interpolation=cv2.INTER_LINEAR),
+            cv2.COLOR_BGR2RGB,
+        )
+        tensor = (rgb.transpose(2, 0, 1).astype(np.float32) / 255.0 - mean) / std
+        return tensor[np.newaxis]  # (1, 3, H, W)
+
+    def interpret(self, raw_output: np.ndarray) -> float:
+        """
+        MN3 confirmed: class 0 = real (live), class 1 = spoof.
+        Apply softmax if not already probabilities, return prob[0].
+        """
+        probs = raw_output[:2].astype(np.float32)
+        if abs(probs.sum() - 1.0) > 0.01:
+            exp = np.exp(probs - probs.max())
+            probs = exp / exp.sum()
+        return float(probs[0])  # index 0 = real/live
+
+
+class GenericAdapter(_BaseAdapter):
+    """
+    Fallback for user-supplied ONNX models with full config control.
+    Uses the original rectangular-crop + (x/255 - mean)/std pipeline.
+    live_index is read from LivenessConfig.antispoof_live_index.
+    """
+
+    def __init__(self, live_index: int, mean: tuple, std: tuple) -> None:
+        self._live_index = live_index
+        self._mean = np.array(mean, dtype=np.float32).reshape(3, 1, 1)
+        self._std  = np.array(std,  dtype=np.float32).reshape(3, 1, 1)
+
+    def crop(
+        self,
+        frame: np.ndarray,
+        face_bbox: tuple[int, int, int, int],
+        expand: float,
+    ) -> np.ndarray | None:
+        h, w = frame.shape[:2]
+        x1, y1, x2, y2 = face_bbox
+        fw, fh = x2 - x1, y2 - y1
+        if fw <= 0 or fh <= 0:
+            return None
+        pad_x = int(fw * (expand - 1.0) / 2)
+        pad_y = int(fh * (expand - 1.0) / 2)
+        ex1, ey1, ex2, ey2 = clamp_box(
+            (x1 - pad_x, y1 - pad_y, x2 + pad_x, y2 + pad_y), w, h
+        )
+        if ex2 <= ex1 or ey2 <= ey1:
+            return None
+        return frame[ey1:ey2, ex1:ex2]
+
+    def preprocess(self, crop_bgr: np.ndarray, size: int) -> np.ndarray:
+        rgb = cv2.cvtColor(
+            cv2.resize(crop_bgr, (size, size), interpolation=cv2.INTER_LINEAR),
+            cv2.COLOR_BGR2RGB,
+        )
+        tensor = (rgb.transpose(2, 0, 1).astype(np.float32) / 255.0 - self._mean) / self._std
+        return tensor[np.newaxis]
+
+    def interpret(self, raw_output: np.ndarray) -> float:
+        probs = raw_output.flatten().astype(np.float32)
+        if abs(probs.sum() - 1.0) > 0.01:
+            exp = np.exp(probs - probs.max())
+            probs = exp / exp.sum()
+        return float(probs[self._live_index])
+
+
+# ---------------------------------------------------------------------------
+# Debug helpers
+# ---------------------------------------------------------------------------
+
+_debug_frame_counter: list[int] = [0]
+
+
+def _save_debug_crop(
+    crop_bgr: np.ndarray,
+    model_name: str,
+    track_id: int | None,
+    frame_counter: list[int] | None,
+) -> None:
+    """Save a debug crop to output/antispoof_debug/."""
+    try:
+        _DEBUG_CROP_DIR.mkdir(parents=True, exist_ok=True)
+        fc = frame_counter[0] if frame_counter else _debug_frame_counter[0]
+        _debug_frame_counter[0] += 1
+        fname = _DEBUG_CROP_DIR / f"{model_name}_track{track_id}_f{fc:06d}.jpg"
+        cv2.imwrite(str(fname), crop_bgr)
+    except Exception as exc:
+        _log.debug("PAD debug crop save failed: %s", exc)
+
+
+# ---------------------------------------------------------------------------
+# Model-adapter factory
+# ---------------------------------------------------------------------------
+
+def _detect_model_family(model_path: Path) -> str:
+    """
+    Heuristically determine which model family an ONNX belongs to.
+    Returns 'facenox', 'mn3', or 'generic'.
+
+    Logic:
+      - If the path contains 'mn3', 'mobilenetv3', 'kprokofi' → mn3
+      - If the path matches the default download path → facenox
+      - If the path contains 'facenox', 'minifas', 'minifasnet' → facenox
+      - Otherwise → generic (user is responsible for setting live_index correctly)
+    """
+    name_lower = model_path.name.lower()
+    path_lower = str(model_path).lower()
+
+    if any(kw in name_lower for kw in ("mn3", "mobilenetv3", "mobilenet_v3", "kprokofi")):
+        return "mn3"
+    if model_path == _DEFAULT_MODEL_PATH:
+        return "facenox"
+    if any(kw in path_lower for kw in ("facenox", "minifas", "minifasnet", "quantized")):
+        return "facenox"
+    return "generic"
+
+
+def _build_adapter(model_path: Path, config: LivenessConfig) -> _BaseAdapter:
+    """
+    Build the right adapter for the given model path.
+    Logs which family was detected so the operator can verify.
+    """
+    family = _detect_model_family(model_path)
+    if family == "facenox":
+        _log.info(
+            "[PAD] Model detected as FaceNox (MiniFASNetV2-SE). "
+            "Using: square-expand+reflect-pad crop, /255 normalisation, "
+            "live_index=0 (confirmed from facenox repo)."
+        )
+        return FaceNoxAdapter()
+    if family == "mn3":
+        _log.warning(
+            "[PAD] Model detected as kprokofi MN3. "
+            "Using: rectangular crop, CelebA-Spoof mean/std, live_index=0. "
+            "⚠️  ONNX EXPORT IS UNVALIDATED — architecture may not match "
+            "kprokofi's custom MobileNetV3. Results are UNTRUSTED until "
+            "validated against the original PyTorch model on held-out samples."
+        )
+        return MN3Adapter()
+    _log.warning(
+        "[PAD] Model family unknown for '%s'. Falling back to GenericAdapter "
+        "(live_index=%d, mean=%s, std=%s). "
+        "Set the correct live_index in your config if this model's class order differs.",
+        model_path.name,
+        config.antispoof_live_index,
+        config.antispoof_mean,
+        config.antispoof_std,
+    )
+    return GenericAdapter(
+        live_index=config.antispoof_live_index,
+        mean=config.antispoof_mean,
+        std=config.antispoof_std,
+    )
+
+
+# ---------------------------------------------------------------------------
 # ONNX anti-spoof inference wrapper
 # ---------------------------------------------------------------------------
 
 class AntiSpoofModel:
     """
-    Thin ONNX Runtime wrapper for a 2-class face anti-spoofing model.
+    Thin ONNX Runtime wrapper backed by a model-specific adapter.
 
-    Expected I/O (all configurable via LivenessConfig):
-      Input  : (1, 3, H, W)  float32  RGB  normalised via (x/255 - mean) / std
-      Output : (1, 2)        float32  [spoof_prob, live_prob]  (softmax or pre-softmax)
+    The adapter handles crop extraction, preprocessing, and output interpretation
+    so that switching models does not require touching the inference loop.
 
-    Default normalization matches MiniFASNetV2-SE trained on CelebA-Spoof
-    and also the kprokofi MobileNetV3 model (same training dataset statistics).
+    Debug mode:
+      Set antispoof_debug=True in LivenessConfig (or env var ANTISPOOF_DEBUG=1)
+      to save per-frame crops and log raw ONNX output vectors. This makes it easy
+      to verify that the model is receiving the correct input.
     """
 
     def __init__(self, config: LivenessConfig) -> None:
@@ -100,7 +554,7 @@ class AntiSpoofModel:
             ) from exc
 
         model_path = self._resolve_model(config)
-        _log.info("Loading anti-spoof model from %s", model_path)
+        _log.info("[PAD] Loading anti-spoof model from %s", model_path)
 
         opts = ort.SessionOptions()
         opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
@@ -111,28 +565,46 @@ class AntiSpoofModel:
         )
         self._input_name = self._session.get_inputs()[0].name
         self._size = config.antispoof_input_size
-        self._mean = np.array(config.antispoof_mean, dtype=np.float32).reshape(3, 1, 1)
-        self._std  = np.array(config.antispoof_std,  dtype=np.float32).reshape(3, 1, 1)
-        self._live_idx = config.antispoof_live_index
+        self._expand = config.antispoof_bbox_expand
+        self._model_path = model_path
+        self._model_name = model_path.stem
 
-    def score(self, face_bgr: np.ndarray) -> float:
-        """Return live-class probability in [0, 1]. Higher = more likely real."""
-        s = self._size
-        rgb = cv2.cvtColor(
-            cv2.resize(face_bgr, (s, s), interpolation=cv2.INTER_LINEAR),
-            cv2.COLOR_BGR2RGB,
+        # Build the correct adapter for this model family
+        self._adapter = _build_adapter(model_path, config)
+
+        # Debug mode: save crops + log raw outputs
+        self._debug = getattr(config, "antispoof_debug", False) or (
+            os.environ.get("ANTISPOOF_DEBUG", "0").strip() == "1"
         )
-        # HWC → CHW, float32, normalise to the training distribution
-        tensor = (rgb.transpose(2, 0, 1).astype(np.float32) / 255.0 - self._mean) / self._std
-        outputs = self._session.run(None, {self._input_name: tensor[np.newaxis]})
-        probs = np.asarray(outputs[0]).flatten()
-        # If the model already ships with softmax (outputs sum to ~1.0), use
-        # them directly — re-applying softmax would distort borderline scores.
-        # Fall back to softmax only for raw-logit models.
-        if abs(probs.sum() - 1.0) > 0.01:
-            exp = np.exp(probs - probs.max())
-            probs = exp / exp.sum()
-        return float(probs[self._live_idx])
+        if self._debug:
+            _log.info(
+                "[PAD-DEBUG] Debug mode ON — crops will be saved to %s",
+                _DEBUG_CROP_DIR,
+            )
+
+    def score(
+        self,
+        frame: np.ndarray,
+        face_bbox: tuple[int, int, int, int],
+        track_id: int | None = None,
+        frame_counter: list[int] | None = None,
+    ) -> float | None:
+        """
+        Return live-class probability in [0, 1]. Higher = more likely real.
+        Returns None if the crop failed (caller should treat as inconclusive).
+        """
+        return self._adapter.score(
+            session=self._session,
+            input_name=self._input_name,
+            frame=frame,
+            face_bbox=face_bbox,
+            expand=self._expand,
+            size=self._size,
+            debug=self._debug,
+            track_id=track_id,
+            frame_counter=frame_counter,
+            model_name=self._model_name,
+        )
 
     @staticmethod
     def _resolve_model(config: LivenessConfig) -> Path:
@@ -152,7 +624,7 @@ class AntiSpoofModel:
             return _DEFAULT_MODEL_PATH
 
         _log.info(
-            "Anti-spoof ONNX not found at %s — attempting download (MiniFASNetV2-SE)...",
+            "[PAD] Anti-spoof ONNX not found at %s — attempting download (MiniFASNetV2-SE)...",
             _DEFAULT_MODEL_PATH,
         )
         _DEFAULT_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -163,7 +635,7 @@ class AntiSpoofModel:
         try:
             urllib.request.urlretrieve(_DEFAULT_MODEL_URL, tmp)
             tmp.replace(_DEFAULT_MODEL_PATH)
-            _log.info("Anti-spoof model saved to %s", _DEFAULT_MODEL_PATH)
+            _log.info("[PAD] Anti-spoof model saved to %s", _DEFAULT_MODEL_PATH)
         except Exception as exc:
             tmp.unlink(missing_ok=True)
             raise RuntimeError(
@@ -253,6 +725,7 @@ class LivenessGate:
     def __init__(self, config: LivenessConfig) -> None:
         self._config = config
         self._states: dict[int, _TrackState] = {}
+        self._frame_counter: list[int] = [0]
 
         self._model: AntiSpoofModel | None = None
         if config.antispoof_enabled:
@@ -279,6 +752,8 @@ class LivenessGate:
         the compute saving: no AdaFace GPU inference on confirmed spoof frames.
         Follow with check_variance() after embedding if this passes.
         """
+        self._frame_counter[0] += 1
+
         if not self._config.enabled or self._model is None:
             return LivenessResult(
                 is_live=True, status="disabled",
@@ -289,12 +764,16 @@ class LivenessGate:
         antispoof_score: float | None = None
         antispoof_ok = True
 
-        crop = _expanded_crop(frame, face_bbox, self._config.antispoof_bbox_expand)
-        if crop is not None and crop.size > 0:
-            raw = self._model.score(crop)
+        raw = self._model.score(
+            frame, face_bbox,
+            track_id=track_id,
+            frame_counter=self._frame_counter,
+        )
+        if raw is not None:
             q = state.antispoof_scores
+            window = self._config.antispoof_smoothing_window
             q.append(raw)
-            while len(q) > self._config.antispoof_smoothing_window:
+            while len(q) > window:
                 q.popleft()
             antispoof_score = float(np.median(list(q)))
             antispoof_ok = antispoof_score >= self._config.antispoof_threshold
@@ -379,9 +858,9 @@ class LivenessGate:
         if pre.is_live and final.is_live:
             return final
         parts: list[str] = []
-        if not pre.is_live and pre.reason:
+        if not pre.is_live and pre.reason is not None:
             parts.append(pre.reason)
-        if not final.is_live and final.reason:
+        if not final.is_live and final.reason is not None:
             parts.append(final.reason)
         return LivenessResult(
             is_live=False, status="spoof",
@@ -393,30 +872,3 @@ class LivenessGate:
     def evict(self, track_id: int) -> None:
         """Release per-track state when a track disappears."""
         self._states.pop(track_id, None)
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-def _expanded_crop(
-    frame: np.ndarray,
-    face_bbox: tuple[int, int, int, int],
-    expand: float,
-) -> np.ndarray | None:
-    """
-    Return a spatially expanded crop around the face bbox.
-    Expansion gives the anti-spoof model context (hairline, screen edges, paper borders)
-    that significantly improves detection accuracy.
-    """
-    h, w = frame.shape[:2]
-    x1, y1, x2, y2 = face_bbox
-    fw, fh = x2 - x1, y2 - y1
-    if fw <= 0 or fh <= 0:
-        return None
-    pad_x = int(fw * (expand - 1.0) / 2)
-    pad_y = int(fh * (expand - 1.0) / 2)
-    ex1, ey1, ex2, ey2 = clamp_box((x1 - pad_x, y1 - pad_y, x2 + pad_x, y2 + pad_y), w, h)
-    if ex2 <= ex1 or ey2 <= ey1:
-        return None
-    return frame[ey1:ey2, ex1:ex2]

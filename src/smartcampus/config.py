@@ -112,9 +112,14 @@ class LivenessConfig:
     # MiniFASNetV2-SE and kprokofi-mn3 both use index 1 = real/live.
     antispoof_live_index: int = 1
     antispoof_threshold: float = 0.55      # live-score >= this → passes
-    antispoof_bbox_expand: float = 1.5     # wide context crop multiplier (averaged with 1.0)
+    antispoof_bbox_expand: float = 1.5     # wide context crop multiplier
     antispoof_smoothing_window: int = 5    # median-vote over N frames
     antispoof_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
+    # Debug mode: save per-frame crops + log raw ONNX output vectors.
+    # Enable via config JSON { "liveness": { "antispoof_debug": true } }
+    # or environment variable ANTISPOOF_DEBUG=1.
+    # Crops are saved to output/antispoof_debug/. Disable for production.
+    antispoof_debug: bool = False
     # Embedding variance gate
     variance_enabled: bool = True
     variance_window: int = 10          # rolling window size (frames)
@@ -314,6 +319,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
                 lv.get("antispoof_providers",
                         ["CUDAExecutionProvider", "CPUExecutionProvider"])
             ),
+            antispoof_debug=bool(lv.get("antispoof_debug", False)),
             variance_enabled=bool(lv.get("variance_enabled", True)),
             variance_window=max(1, int(lv.get("variance_window", 10))),
             variance_min_samples=max(2, int(lv.get("variance_min_samples", 5))),
