@@ -64,6 +64,12 @@ def _frame_has_signal(frame: np.ndarray | None) -> bool:
 
 
 def configure_camera_capture(capture: cv2.VideoCapture) -> cv2.VideoCapture:
+    # Request MJPEG first. UVC cameras (including most laptop integrated cameras)
+    # expose two format profiles: YUY2 (uncompressed, max ~1280x720) and MJPEG
+    # (compressed, unlocks 1920x1080 and above). Without setting FOURCC to MJPEG,
+    # the driver silently picks YUY2 and ignores the high-resolution SET request.
+    capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+
     for width, height in PREFERRED_CAMERA_MODES:
         capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
@@ -73,7 +79,7 @@ def configure_camera_capture(capture: cv2.VideoCapture) -> cv2.VideoCapture:
                 continue
             if _frame_has_signal(frame):
                 # Sync properties to what the driver actually delivered.
-                # Drivers often accept a SET but silently deliver a different size.
+                # Even with MJPEG, the driver may cap at a supported size.
                 actual_h, actual_w = frame.shape[:2]
                 capture.set(cv2.CAP_PROP_FRAME_WIDTH, actual_w)
                 capture.set(cv2.CAP_PROP_FRAME_HEIGHT, actual_h)
