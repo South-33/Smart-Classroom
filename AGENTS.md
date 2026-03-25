@@ -1,3 +1,5 @@
+This is the project's AGENTS.md
+
 # Notes
 - Harness track snapshots must keep face boxes in full-frame coordinates and expose cached-vs-live face sample age; otherwise registration/debug UI becomes misleading and regressions are hard to spot.
 - Identity decisions now use a 3-state policy (`accepted` / `hold` / `unknown`) with top-two score margin checks and aggregated strong samples -> do not collapse this back to one raw threshold or the harness will overstate confidence.
@@ -21,3 +23,10 @@
 - Enrollment cap-bypass: active enrollment sessions must be in `pipeline.active_enrollment_track_ids` or the face-check cap silently blocks all fresh samples -> the set is rebuilt each frame in `_make_frame_bundle_writer` after advancing sessions.
 - Enrollment `sample_state` gate accepts `'live'` or `'recent'` (within `face_check_interval*2` frames) -> strict `'live'`-only blocked every between-check frame and the rejection reason overwrote the real cause.
 - If InsightFace returns `kps=None` the pose estimator produces `bucket='unknown'` -> `_pose_verified_for_target` now bypasses pose guidance in that case; enrollment still progresses through the bucket plan by count, but orientation is unverified.
+- AdaFace uses SCRFD 5-point landmarks to align a `112x112` crop before the official IR101 encoder -> keep that alignment step and its backend-specific enrollment store intact or match scores drift while looking valid.
+- Preset availability should treat official Ultralytics weight names like `yolo11s.pt` as runnable first-use downloads, not missing files -> reintroducing strict local-file checks hides valid detector A/B presets from the web app.
+- `SmartCampusRuntime` is now the shared app layer for desktop and FastAPI -> keep job/enrollment/benchmark orchestration there or the two harnesses will drift in behavior and metrics.
+- YOLO26s AdaFace is the public main preset catalog and desktop is the primary harness -> keep YOLO11 presets legacy-only and do not auto-probe cameras on desktop startup or Windows virtual-camera testing regresses.
+- Windows desktop camera names now come from DirectShow enumeration via `pygrabber` when available -> keep that mapping best-effort and fall back to neutral indices if the DSHOW list cannot be trusted, or the picker will show fake device names.
+- Web app (FastAPI + browser UI) is frozen; active development is Python desktop harness only -> do not add new features to the web layer or sync UI-only changes back.
+- Liveness/PAD gate is model-agnostic (ONNX, configured via `liveness.*` in config) -> default model auto-downloads MiniFASNetV2-SE on first run; upgrade to MobileNetV3 (better cross-domain) by running `tools/export_antispoof_mn3.py` and setting `liveness.antispoof_model_path` -> do not hardcode model-specific normalization in pipeline code.

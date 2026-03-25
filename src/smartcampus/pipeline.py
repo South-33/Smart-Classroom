@@ -14,6 +14,7 @@ from .backends.ultralytics_tracker import UltralyticsTrackerBackend
 from .config import AppConfig
 from .doorway import DoorwayStateMachine
 from .identity import EnrollmentStore
+from .liveness import LivenessGate
 from .types import DoorEvent, FaceObservation, FaceSearchResult, IdentityState, PersonTrack, TrackSnapshot
 from .utils import clamp_box
 
@@ -95,6 +96,15 @@ class DoorwayPipeline:
         self.last_active_track_ids: set[int] = set()
         self.last_track_boxes: dict[int, tuple[int, int, int, int]] = {}
         self.recent_guest_tracks: dict[int, RecentGuestTrack] = {}
+        self.liveness_gate: LivenessGate | None = None
+        if config.liveness.enabled:
+            try:
+                self.liveness_gate = LivenessGate(config.liveness)
+            except Exception as exc:  # noqa: BLE001
+                import logging
+                logging.getLogger(__name__).error(
+                    "Liveness gate disabled — failed to initialise: %s", exc
+                )
 
     def _ensure_runtime_state(self) -> None:
         if not hasattr(self, "active_enrollment_track_ids"):
@@ -117,6 +127,9 @@ class DoorwayPipeline:
                 bbox=bbox,
                 frame_index=frame_index
             )
+        if self.liveness_gate is not None:
+            for track_id in disappeared_track_ids:
+                self.liveness_gate.evict(track_id)
 
     def _prune_recent_guest_tracks(self, frame_index: int) -> None:
         stale_track_ids = [
@@ -463,6 +476,22 @@ class DoorwayPipeline:
             )
             return state.locked_label
 
+        # Liveness / PAD check — runs before the identity match so that spoof
+        # frames never contribute hits toward an identity lock.
+        if self.liveness_gate is not None:
+            liveness = self.liveness_gate.check(
+                frame=frame,
+                face_bbox=(face_x1, face_y1, face_x2, face_y2),
+                embedding=observation.embedding,
+                track_id=track.track_id,
+            )
+            state.last_liveness_status = liveness.status
+            state.last_liveness_score = liveness.antispoof_score
+            state.last_liveness_variance = liveness.variance
+            if not liveness.is_live:
+                state.last_face_rejection_reason = f"Spoof detected: {liveness.reason}"
+                return state.guest_label
+
         match = self.enrollment_store.match(
             observation.embedding,
             self.config.face.match_threshold,
@@ -565,7 +594,10 @@ class DoorwayPipeline:
                     sample_age_frames=sample_age_frames,
                     face_bbox=state.last_face_bbox,
                     embedding_backend=None if state.last_face_embedding is None else self.face_embedder.backend_id,
-                    embedding=None if state.last_face_embedding is None else np.array(state.last_face_embedding, copy=True)
+                    embedding=None if state.last_face_embedding is None else np.array(state.last_face_embedding, copy=True),
+                    liveness_status=state.last_liveness_status,
+                    liveness_score=state.last_liveness_score,
+                    liveness_variance=state.last_liveness_variance,
                 )
             )
 

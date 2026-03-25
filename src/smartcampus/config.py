@@ -66,11 +66,48 @@ class CameraConfig:
 
 
 @dataclass(slots=True)
+class LivenessConfig:
+    """Presentation Attack Detection (liveness) settings.
+
+    The anti-spoof model is model-agnostic: set antispoof_model_path to any
+    ONNX file whose input is (1,3,H,W) float32 RGB and output is (1,2) scores.
+    Default (when antispoof_model_path is None) auto-downloads MiniFASNetV2-SE.
+    For MobileNetV3 (better cross-domain): run tools/export_antispoof_mn3.py
+    and point antispoof_model_path at the exported ONNX.
+
+    Normalization defaults match both MiniFASNetV2-SE and MobileNetV3 (mn3)
+    as both were trained on CelebA-Spoof with the same channel statistics.
+    """
+    enabled: bool = True
+    # Anti-spoof ONNX model
+    antispoof_enabled: bool = True
+    antispoof_model_path: str | None = None  # None = auto-download default model
+    antispoof_input_size: int = 128
+    # Normalization: (pixel/255 - mean) / std  applied per-channel in RGB order.
+    # Matches CelebA-Spoof dataset statistics used by both MiniFASNetV2-SE and mn3.
+    antispoof_mean: tuple[float, float, float] = (0.5931, 0.4690, 0.4229)
+    antispoof_std:  tuple[float, float, float] = (0.2471, 0.2214, 0.2157)
+    # Index of the "live" class in the model output vector (0 or 1).
+    # MiniFASNetV2-SE and kprokofi-mn3 both use index 1 = real/live.
+    antispoof_live_index: int = 1
+    antispoof_threshold: float = 0.55      # live-score >= this → passes
+    antispoof_bbox_expand: float = 1.5     # expand face bbox before crop
+    antispoof_smoothing_window: int = 5    # median-vote over N frames
+    antispoof_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
+    # Embedding variance gate
+    variance_enabled: bool = True
+    variance_window: int = 10          # rolling window size (frames)
+    variance_min_samples: int = 5      # frames needed before gating
+    variance_spoof_threshold: float = 0.003  # mean pairwise dissimilarity; below = static/spoof
+
+
+@dataclass(slots=True)
 class AppConfig:
     model: ModelConfig
     doorway: DoorwayConfig
     face: FaceConfig
     camera: CameraConfig
+    liveness: LivenessConfig = field(default_factory=LivenessConfig)
 
 
 def _parse_optional_int(value: object) -> int | None:
@@ -136,17 +173,45 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("camera.camera_role must be standalone, inside_cam, or outside_cam")
     if len(config.model.face_det_size) != 2 or any(value < 32 for value in config.model.face_det_size):
         raise ValueError("model.face_det_size must contain two integers >= 32")
+    lv = config.liveness
+    if not 0.0 <= lv.antispoof_threshold <= 1.0:
+        raise ValueError("liveness.antispoof_threshold must be between 0 and 1")
+    if lv.antispoof_input_size < 32:
+        raise ValueError("liveness.antispoof_input_size must be >= 32")
+    if lv.antispoof_bbox_expand < 1.0:
+        raise ValueError("liveness.antispoof_bbox_expand must be >= 1.0")
+    if lv.antispoof_smoothing_window < 1:
+        raise ValueError("liveness.antispoof_smoothing_window must be >= 1")
+    if lv.antispoof_live_index not in {0, 1}:
+        raise ValueError("liveness.antispoof_live_index must be 0 or 1")
+    if lv.variance_window < 1:
+        raise ValueError("liveness.variance_window must be >= 1")
+    if lv.variance_min_samples < 2:
+        raise ValueError("liveness.variance_min_samples must be >= 2")
+    if lv.variance_spoof_threshold < 0.0:
+        raise ValueError("liveness.variance_spoof_threshold must be >= 0")
     return config
+
+
+def _parse_float3(value: object, default: tuple[float, float, float]) -> tuple[float, float, float]:
+    if isinstance(value, (list, tuple)) and len(value) == 3:
+        return (float(value[0]), float(value[1]), float(value[2]))
+    return default
 
 
 def load_config_payload(payload: dict | None) -> AppConfig:
     if payload is None:
-        return AppConfig(model=ModelConfig(), doorway=DoorwayConfig(), face=FaceConfig(), camera=CameraConfig())
+        return AppConfig(
+            model=ModelConfig(), doorway=DoorwayConfig(),
+            face=FaceConfig(), camera=CameraConfig(), liveness=LivenessConfig()
+        )
 
     model = payload.get("model", {})
     doorway = payload.get("doorway", {})
     face = payload.get("face", {})
     camera = payload.get("camera", {})
+    lv_raw = payload.get("liveness") or {}
+    lv: dict = lv_raw if isinstance(lv_raw, dict) else {}
     face_enrollment_pose = face.get("enrollment_pose") or {}
     if not isinstance(face_enrollment_pose, dict):
         face_enrollment_pose = {}
@@ -200,6 +265,30 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             camera_role=str(camera.get("camera_role", "standalone")),
             camera_name=str(camera.get("camera_name", "")),
             calibration_profile=str(camera.get("calibration_profile", ""))
+        ),
+        liveness=LivenessConfig(
+            enabled=bool(lv.get("enabled", True)),
+            antispoof_enabled=bool(lv.get("antispoof_enabled", True)),
+            antispoof_model_path=lv.get("antispoof_model_path") or None,
+            antispoof_input_size=int(lv.get("antispoof_input_size", 128)),
+            antispoof_mean=_parse_float3(
+                lv.get("antispoof_mean"), (0.5931, 0.4690, 0.4229)
+            ),
+            antispoof_std=_parse_float3(
+                lv.get("antispoof_std"), (0.2471, 0.2214, 0.2157)
+            ),
+            antispoof_live_index=int(lv.get("antispoof_live_index", 1)),
+            antispoof_threshold=float(lv.get("antispoof_threshold", 0.55)),
+            antispoof_bbox_expand=float(lv.get("antispoof_bbox_expand", 1.5)),
+            antispoof_smoothing_window=max(1, int(lv.get("antispoof_smoothing_window", 5))),
+            antispoof_providers=tuple(
+                lv.get("antispoof_providers",
+                        ["CUDAExecutionProvider", "CPUExecutionProvider"])
+            ),
+            variance_enabled=bool(lv.get("variance_enabled", True)),
+            variance_window=max(1, int(lv.get("variance_window", 10))),
+            variance_min_samples=max(2, int(lv.get("variance_min_samples", 5))),
+            variance_spoof_threshold=float(lv.get("variance_spoof_threshold", 0.003)),
         )
     )
     return _validate_config(config)

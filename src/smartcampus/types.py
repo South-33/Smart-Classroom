@@ -83,6 +83,9 @@ class IdentityState:
     strong_match_scores: dict[str, list[float]] = field(default_factory=dict)
     face_hits: int = 0
     face_checks: int = 0
+    last_liveness_status: str = "disabled"
+    last_liveness_score: float | None = None
+    last_liveness_variance: float | None = None
 
 
 @dataclass(slots=True)
@@ -132,6 +135,9 @@ class TrackSnapshot:
     face_bbox: tuple[int, int, int, int] | None = None
     embedding_backend: str | None = None
     embedding: np.ndarray | None = None
+    liveness_status: str = "disabled"
+    liveness_score: float | None = None
+    liveness_variance: float | None = None
 
 
 @dataclass(slots=True)
