@@ -30,9 +30,9 @@ class DoorwayConfig:
 
 @dataclass(slots=True)
 class FaceConfig:
-    min_face_size: int = 70
+    min_face_size: int = 50
     min_det_score: float = 0.3
-    min_blur_score: float = 5.0
+    min_blur_score: float = 3.0
     hold_threshold: float = 0.42
     match_threshold: float = 0.62
     match_margin: float = 0.08
@@ -112,7 +112,7 @@ class LivenessConfig:
     # MiniFASNetV2-SE and kprokofi-mn3 both use index 1 = real/live.
     antispoof_live_index: int = 1
     antispoof_threshold: float = 0.55      # live-score >= this → passes
-    antispoof_bbox_expand: float = 1.5     # expand face bbox before crop
+    antispoof_bbox_expand: float = 1.5     # wide context crop multiplier (averaged with 1.0)
     antispoof_smoothing_window: int = 5    # median-vote over N frames
     antispoof_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
     # Embedding variance gate
@@ -258,9 +258,9 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             stable_frames=int(doorway.get("stable_frames", 3))
         ),
         face=FaceConfig(
-            min_face_size=int(face.get("min_face_size", 70)),
+            min_face_size=int(face.get("min_face_size", 50)),
             min_det_score=float(face.get("min_det_score", 0.3)),
-            min_blur_score=float(face.get("min_blur_score", 5.0)),
+            min_blur_score=float(face.get("min_blur_score", 3.0)),
             hold_threshold=float(face.get("hold_threshold", 0.42)),
             match_threshold=float(face.get("match_threshold", 0.5)),
             match_margin=float(face.get("match_margin", 0.06)),

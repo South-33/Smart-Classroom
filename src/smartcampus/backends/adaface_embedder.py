@@ -42,7 +42,7 @@ class _FaceDetection:
 
 ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_ms1mv2/resolve/main/pretrained_model/model.pt"
 DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / "data" / "models" / "adaface_ir101_ms1mv2.pt"
-ADAFACE_ALIGNMENT_PADDING_RATIO = 0.12
+ADAFACE_ALIGNMENT_PADDING_RATIO = 0.00
 _ARCFACE_REFERENCE_POINTS = np.asarray(
     [
         [38.2946, 51.6963],

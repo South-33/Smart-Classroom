@@ -19,15 +19,18 @@
     "stable_frames": 3
   },
   "face": {
-    "min_face_size": 70,
+    "min_face_size": 50,
     "min_det_score": 0.3,
-    "min_blur_score": 5.0,
+    "min_blur_score": 3.0,
     "hold_threshold": 0.42,
     "match_threshold": 0.5,
     "match_margin": 0.06,
     "min_track_face_hits": 2,
     "max_face_checks_per_track": null,
     "face_check_interval": 1
+  },
+  "liveness": {
+    "antispoof_bbox_expand": 1.5
   },
   "camera": {
     "room_id": "",

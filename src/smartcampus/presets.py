@@ -106,9 +106,9 @@ MAIN_PRESETS: tuple[ModelPreset, ...] = (
                 adaface_model_path=str(ADAFACE_MODEL)
             ),
             "face": _build_face_config(
-                min_face_size=70,
+                min_face_size=50,
                 min_det_score=0.3,
-                min_blur_score=5.0,
+                min_blur_score=3.0,
                 face_check_interval=1
             ),
             "camera": _build_camera_config()
@@ -173,9 +173,9 @@ LEGACY_PRESETS: tuple[ModelPreset, ...] = (
                 adaface_model_path=str(ADAFACE_MODEL)
             ),
             "face": _build_face_config(
-                min_face_size=70,
+                min_face_size=50,
                 min_det_score=0.3,
-                min_blur_score=5.0,
+                min_blur_score=3.0,
                 face_check_interval=1
             ),
             "camera": _build_camera_config()
@@ -236,9 +236,9 @@ LEGACY_PRESETS: tuple[ModelPreset, ...] = (
                 adaface_model_path=str(ADAFACE_MODEL)
             ),
             "face": _build_face_config(
-                min_face_size=70,
+                min_face_size=50,
                 min_det_score=0.3,
-                min_blur_score=5.0,
+                min_blur_score=3.0,
                 face_check_interval=1
             ),
             "camera": _build_camera_config()

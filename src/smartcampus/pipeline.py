@@ -963,10 +963,14 @@ class DoorwayPipeline:
             _ok, _probe = capture.read()
             if _ok and _probe is not None:
                 height, width = _probe.shape[:2]
-            # Measure real FPS with a 10-frame burst.
-            # CAP_PROP_BUFFERSIZE=1 (set in configure_camera_capture) ensures
-            # read() blocks at the actual camera delivery rate, so this gives
-            # the true physical FPS rather than a buffered-frames artifact.
+
+            # Flush warmup frames. Windows drivers frequently ignore CAP_PROP_BUFFERSIZE 
+            # and eagerly queue up 10-15 frames. We must empty them so our timer
+            # is forced to block on the physical hardware rate of the lens.
+            for _ in range(15):
+                capture.read()
+
+            # Measure real physical FPS with a 10-frame burst.
             _t0 = _time.monotonic()
             _burst = 0
             for _ in range(10):
