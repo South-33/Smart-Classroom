@@ -1,0 +1,257 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+import tempfile
+import urllib.request
+
+import cv2
+import numpy as np
+import torch
+
+from . import ADAFACE_BACKEND_ID
+from .adaface_net import build_model
+from .insightface_embedder import resolve_face_providers
+from ..config import FaceConfig
+from ..pose import estimate_face_pose
+from ..types import FaceObservation, FaceSearchResult
+from ..utils import blur_score, brightness_score, clamp_box
+
+
+# ---------------------------------------------------------------------------
+# Intermediate detection result (before AdaFace embedding)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class _FaceDetection:
+    """Internal: SCRFD detection result before AdaFace embedding.
+
+    Produced by AdaFaceEmbedder.detect_best(); consumed by embed_detection().
+    Carries the aligned 112x112 crop so AdaFace can be called separately
+    without re-running SCRFD.
+    bbox: crop-relative face coordinates (not full-frame).
+    """
+    bbox: tuple[int, int, int, int]
+    confidence: float
+    blur_score: float
+    brightness_score: float
+    crop: np.ndarray       # raw BGR face crop
+    aligned: np.ndarray    # 112x112 aligned BGR crop (input for AdaFace)
+    pose: object           # FacePose | None
+
+
+ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_ms1mv2/resolve/main/pretrained_model/model.pt"
+DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / "data" / "models" / "adaface_ir101_ms1mv2.pt"
+ADAFACE_ALIGNMENT_PADDING_RATIO = 0.12
+_ARCFACE_REFERENCE_POINTS = np.asarray(
+    [
+        [38.2946, 51.6963],
+        [73.5318, 51.5014],
+        [56.0252, 71.7366],
+        [41.5493, 92.3655],
+        [70.7299, 92.2041]
+    ],
+    dtype=np.float32
+)
+_ALIGNMENT_OUTPUT_CENTER = np.asarray([56.0, 56.0], dtype=np.float32)
+
+
+class AdaFaceEmbedder:
+    backend_name = "adaface"
+    backend_id = ADAFACE_BACKEND_ID
+
+    def __init__(
+        self,
+        det_size: tuple[int, int],
+        providers: tuple[str, ...],
+        model_path: str | None,
+        face_config: FaceConfig
+    ) -> None:
+        try:
+            from insightface.app import FaceAnalysis
+        except ImportError as exc:
+            raise RuntimeError("InsightFace is required for SCRFD detection. Run: pip install -e .[prototype]") from exc
+
+        self.face_config = face_config
+        self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+        resolved_providers = resolve_face_providers(providers)
+        self.detector = FaceAnalysis(name="buffalo_l", providers=resolved_providers, allowed_modules=["detection"])
+        self.detector.prepare(ctx_id=0, det_size=det_size)
+        self.model_path = self._ensure_model_file(model_path)
+        self.model = self._load_model(self.model_path)
+
+    def detect_best(
+        self, frame: np.ndarray
+    ) -> tuple[_FaceDetection | None, str | None]:
+        """Run SCRFD + quality gates; return the best face WITHOUT embedding.
+
+        This is the fast first stage of the two-step pipeline API:
+            detection, rejection = embedder.detect_best(crop)
+            if detection is None: ...  # propagate rejection
+            observation = embedder.embed_detection(detection)  # GPU: AdaFace
+
+        Returns (detection, None) on success or (None, rejection_reason) on failure.
+        """
+        faces = self.detector.get(frame)
+        if not faces:
+            if brightness_score(frame) < 45.0:
+                return None, "Track crop too dark for a usable face"
+            return None, "No face detected in track crop"
+
+        frame_height, frame_width = frame.shape[:2]
+        best: _FaceDetection | None = None
+        best_key: tuple[float, float] = (-1.0, -1.0)
+        saw_large_face = False
+        saw_confident_face = False
+
+        for face in faces:
+            det_score = float(getattr(face, "det_score", 0.0))
+            x1, y1, x2, y2 = [int(round(v)) for v in getattr(face, "bbox", (0, 0, 0, 0))]
+            x1, y1, x2, y2 = clamp_box((x1, y1, x2, y2), frame_width, frame_height)
+            width = max(0, x2 - x1)
+            height = max(0, y2 - y1)
+            if width < self.face_config.min_face_size or height < self.face_config.min_face_size:
+                continue
+            saw_large_face = True
+            if det_score < self.face_config.min_det_score:
+                continue
+            saw_confident_face = True
+
+            crop = frame[y1:y2, x1:x2]
+            if crop.size == 0:
+                continue
+
+            crop_blur = blur_score(crop)
+            if crop_blur < self.face_config.min_blur_score:
+                continue
+            crop_brightness = brightness_score(crop)
+            landmarks = (
+                np.asarray(getattr(face, "kps", None), dtype=np.float32)
+                if getattr(face, "kps", None) is not None else None
+            )
+            aligned = None if landmarks is None else self._align_face(frame, landmarks)
+            if aligned is None:
+                continue
+
+            pose = estimate_face_pose(
+                landmarks, frame.shape[:2], min(width, height), self.face_config.enrollment_pose
+            )
+            key = (det_score, crop_blur)
+            if best is None or key > best_key:
+                best = _FaceDetection(
+                    bbox=(x1, y1, x2, y2),
+                    confidence=det_score,
+                    blur_score=crop_blur,
+                    brightness_score=crop_brightness,
+                    crop=crop,
+                    aligned=aligned,
+                    pose=pose,
+                )
+                best_key = key
+
+        if best is None:
+            if not saw_large_face:
+                return None, "Face too small"
+            if not saw_confident_face:
+                if brightness_score(frame) < 55.0:
+                    return None, "Track crop too dark for a usable face"
+                return None, "Face confidence below minimum"
+            return None, "Face too blurry"
+
+        return best, None
+
+    def embed_detection(self, det: _FaceDetection) -> FaceObservation:
+        """Compute AdaFace embedding from a pre-detected face (the expensive GPU step).
+
+        Call detect_best() first, then only call this if the frame passed
+        the anti-spoof pre-check. That way the GPU cost is skipped on spoofs.
+        """
+        embedding = self._encode(det.aligned)
+        return FaceObservation(
+            embedding=embedding,
+            confidence=det.confidence,
+            bbox=det.bbox,
+            blur_score=det.blur_score,
+            brightness_score=det.brightness_score,
+            crop=det.crop,
+            pose=det.pose,
+        )
+
+    def best_face(self, frame: np.ndarray) -> FaceSearchResult:
+        """Original single-step API — SCRFD + AdaFace in one call.
+
+        Kept for backward compatibility. The pipeline uses detect_best() +
+        embed_detection() when a liveness gate is present.
+        """
+        det, rejection = self.detect_best(frame)
+        if det is None:
+            return FaceSearchResult(observation=None, rejection_reason=rejection)
+        return FaceSearchResult(observation=self.embed_detection(det), rejection_reason=None)
+
+    def _ensure_model_file(self, model_path: str | None) -> Path:
+        if model_path is None:
+            target = DEFAULT_ADAFACE_MODEL_PATH
+        else:
+            target = Path(model_path)
+            if not target.is_absolute():
+                target = (Path(__file__).resolve().parents[3] / target).resolve()
+        if target.exists():
+            return target
+
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=target.parent, suffix=".download", delete=False) as temp_file:
+            temp_path = Path(temp_file.name)
+        try:
+            urllib.request.urlretrieve(ADAFACE_MODEL_URL, temp_path)
+            temp_path.replace(target)
+        except Exception as exc:
+            temp_path.unlink(missing_ok=True)
+            raise RuntimeError(
+                f"Unable to download the official AdaFace IR101 checkpoint to {target}. "
+                "Set model.adaface_model_path to a local copy if offline."
+            ) from exc
+        return target
+
+    def _load_model(self, model_path: Path):
+        model = build_model("ir_101")
+        state_dict = torch.load(model_path, map_location="cpu")
+        if not isinstance(state_dict, dict):
+            raise RuntimeError(f"AdaFace checkpoint at {model_path} is not a state dict")
+
+        model_state = {key[4:]: value for key, value in state_dict.items() if key.startswith("net.")}
+        if not model_state:
+            model_state = {key[6:]: value for key, value in state_dict.items() if key.startswith("model.")}
+        if not model_state:
+            model_state = state_dict
+
+        missing, unexpected = model.load_state_dict(model_state, strict=False)
+        if missing or unexpected:
+            raise RuntimeError(
+                f"AdaFace checkpoint at {model_path} did not match the expected IR101 architecture "
+                f"(missing={len(missing)}, unexpected={len(unexpected)})"
+            )
+        model.eval()
+        return model.to(self.device)
+
+    def _align_face(self, frame: np.ndarray, landmarks: np.ndarray) -> np.ndarray | None:
+        points = np.asarray(landmarks, dtype=np.float32).reshape(-1, 2)
+        if points.shape[0] < 5:
+            return None
+        target_points = _alignment_reference_points_with_padding(ADAFACE_ALIGNMENT_PADDING_RATIO)
+        transform, _ = cv2.estimateAffinePartial2D(points[:5], target_points, method=cv2.LMEDS)
+        if transform is None:
+            return None
+        return cv2.warpAffine(frame, transform, (112, 112), borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
+
+    def _encode(self, aligned_bgr: np.ndarray) -> np.ndarray:
+        tensor = torch.from_numpy(aligned_bgr.transpose(2, 0, 1)).unsqueeze(0).to(device=self.device, dtype=torch.float32)
+        tensor = tensor / 255.0
+        tensor = (tensor - 0.5) / 0.5
+        with torch.inference_mode():
+            embedding, _norm = self.model(tensor)
+        return embedding.squeeze(0).detach().cpu().numpy().astype(np.float32, copy=False)
+
+
+def _alignment_reference_points_with_padding(padding_ratio: float) -> np.ndarray:
+    scale = max(0.6, min(1.0, 1.0 - padding_ratio))
+    return _ALIGNMENT_OUTPUT_CENTER + ((_ARCFACE_REFERENCE_POINTS - _ALIGNMENT_OUTPUT_CENTER) * scale)

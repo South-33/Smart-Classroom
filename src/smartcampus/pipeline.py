@@ -30,6 +30,26 @@ RECENT_GUEST_REUSE_MIN_IOU = 0.08
 RECENT_GUEST_REUSE_MIN_AREA_RATIO = 0.3
 
 
+@dataclass
+class _PreDetectResult:
+    """Intermediate result between SCRFD detection and AdaFace embedding.
+
+    Produced by DoorwayPipeline._detect_track_face_twostep(); consumed by
+    _update_identity(). Carries the aligned 112x112 crop (inside raw_det) so
+    embed_detection() can be called without re-running SCRFD.
+    full_frame_bbox is in full camera-frame pixel coordinates (after region offset).
+    raw_det is the backend-internal _FaceDetection object — opaque to the pipeline.
+    """
+    full_frame_bbox: tuple[int, int, int, int]
+    confidence: float
+    blur_score: float | None
+    brightness_score: float | None
+    pose: object           # FacePose | None
+    crop: object           # np.ndarray, raw BGR crop
+    raw_det: object        # _FaceDetection (opaque; passed to embed_detection())
+
+
+
 @dataclass(slots=True)
 class RecentGuestTrack:
     track_id: int
@@ -307,6 +327,62 @@ class DoorwayPipeline:
 
         return FaceSearchResult(observation=None, rejection_reason=best_rejection_reason)
 
+    def _detect_track_face_twostep(
+        self,
+        frame: np.ndarray,
+        bbox: tuple[int, int, int, int],
+    ) -> tuple[_PreDetectResult | None, str | None]:
+        """SCRFD-only face detection for the two-step liveness pipeline.
+
+        Returns (pre_detect, None) on success or (None, rejection_reason) on failure.
+        The caller should then run liveness_gate.check_antispoof() on the returned
+        full_frame_bbox, and only call face_embedder.embed_detection(_raw_det) if
+        the anti-spoof check passes. This avoids running AdaFace on spoof frames.
+        """
+        frame_height, frame_width = frame.shape[:2]
+        regions = self._face_search_regions(bbox, frame_width, frame_height)
+        if not regions:
+            return None, "Track crop unavailable"
+
+        best_rejection_reason: str | None = None
+        rejection_priority = {
+            "Track crop unavailable": 5,
+            "Face too blurry": 4,
+            "Face confidence below minimum": 3,
+            "Track crop too dark for a usable face": 2,
+            "Face too small": 1,
+            "No face detected in track crop": 0,
+        }
+        for region_x1, region_y1, region_x2, region_y2 in regions:
+            crop = frame[region_y1:region_y2, region_x1:region_x2]
+            if crop.size == 0:
+                best_rejection_reason = "Track crop unavailable"
+                continue
+            det, rejection = self.face_embedder.detect_best(crop)  # type: ignore[attr-defined]
+            if det is not None:
+                face_x1, face_y1, face_x2, face_y2 = det.bbox
+                full_bbox = (
+                    region_x1 + face_x1, region_y1 + face_y1,
+                    region_x1 + face_x2, region_y1 + face_y2,
+                )
+                return _PreDetectResult(
+                    full_frame_bbox=full_bbox,
+                    confidence=det.confidence,
+                    blur_score=det.blur_score,
+                    brightness_score=det.brightness_score,
+                    pose=det.pose,
+                    crop=det.crop,
+                    raw_det=det,
+                ), None
+            if rejection is not None:
+                if (
+                    best_rejection_reason is None
+                    or rejection_priority.get(rejection, -1)
+                    > rejection_priority.get(best_rejection_reason, -1)
+                ):
+                    best_rejection_reason = rejection
+        return None, best_rejection_reason
+
     def _set_decision(
         self,
         state: IdentityState,
@@ -424,17 +500,10 @@ class DoorwayPipeline:
     def _update_identity(self, frame: np.ndarray, track: PersonTrack, frame_index: int) -> str:
         state = self._identity_state(track.track_id)
 
-        # If the track is already locked but has an active guided-enrollment session,
-        # we still need to run the face search so the snapshot carries a fresh
-        # embedding and sample_state for the session to consume.  We do NOT alter the
-        # lock or the decision at the end — just collect the face data and return.
         is_enrollment_active = track.track_id in self.active_enrollment_track_ids
         if state.locked_label is not None and not is_enrollment_active:
             self._set_decision(
-                state,
-                "accepted",
-                state.locked_label,
-                state.locked_score,
+                state, "accepted", state.locked_label, state.locked_score,
                 "Accepted after repeated strong face matches"
             )
             return state.locked_label
@@ -448,52 +517,110 @@ class DoorwayPipeline:
         if frame_index % self.config.face.face_check_interval != 0:
             return state.locked_label if state.locked_label is not None else state.guest_label
 
-        search_result = self._search_track_face(frame, track.bbox)
         state.face_checks += 1
-        state.last_face_rejection_reason = search_result.rejection_reason
-        observation = search_result.observation
-        if observation is None:
-            return state.locked_label if state.locked_label is not None else state.guest_label
 
-        face_x1, face_y1, face_x2, face_y2 = observation.bbox
-        state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
-        state.last_face_pose = observation.pose
-        state.last_face_confidence = observation.confidence
-        state.last_face_blur_score = observation.blur_score
-        state.last_face_brightness_score = observation.brightness_score
-        state.last_face_frame_index = frame_index
-        state.last_face_bbox = (face_x1, face_y1, face_x2, face_y2)
+        # ── Two-step path: detect → antispoof → embed → variance → match ──────
+        # Used when the backend supports detect_best() (currently AdaFace only)
+        # and a liveness gate is active. MN3 runs before AdaFace so spoof frames
+        # skip the expensive GPU embedding entirely.
+        use_twostep = (
+            self.liveness_gate is not None
+            and hasattr(self.face_embedder, "detect_best")
+        )
 
-        # If already locked and we're only here for enrollment data, skip the
-        # match-and-re-lock logic so we don't disturb the accepted decision.
-        if state.locked_label is not None:
-            self._set_decision(
-                state,
-                "accepted",
-                state.locked_label,
-                state.locked_score,
-                "Accepted after repeated strong face matches"
+        if use_twostep:
+            # 1. SCRFD detect (CPU, fast)
+            pre, rejection = self._detect_track_face_twostep(frame, track.bbox)
+            state.last_face_rejection_reason = rejection
+            if pre is None:
+                return state.locked_label if state.locked_label is not None else state.guest_label
+
+            state.last_face_confidence = pre.confidence
+            state.last_face_blur_score = pre.blur_score
+            state.last_face_brightness_score = pre.brightness_score
+            state.last_face_bbox = pre.full_frame_bbox
+            state.last_face_frame_index = frame_index
+
+            # 2. MN3 anti-spoof (CPU, ~12ms) — runs BEFORE AdaFace
+            antispoof = self.liveness_gate.check_antispoof(
+                frame, pre.full_frame_bbox, track.track_id
             )
-            return state.locked_label
+            state.last_liveness_status = antispoof.status
+            state.last_liveness_score = antispoof.antispoof_score
+            state.last_liveness_variance = None
+            if not antispoof.is_live:
+                state.last_face_rejection_reason = (
+                    f"Spoof detected (pre-embed): {antispoof.reason}"
+                )
+                return state.guest_label  # ← AdaFace GPU skipped
 
-        # Liveness / PAD check — runs before the identity match so that spoof
-        # frames never contribute hits toward an identity lock.
-        if self.liveness_gate is not None:
-            liveness = self.liveness_gate.check(
-                frame=frame,
-                face_bbox=(face_x1, face_y1, face_x2, face_y2),
-                embedding=observation.embedding,
-                track_id=track.track_id,
+            # 3. AdaFace embedding (GPU, ~25ms) — only runs if MN3 passed
+            observation = self.face_embedder.embed_detection(pre.raw_det)  # type: ignore[attr-defined]
+            state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
+            state.last_face_pose = observation.pose
+            state.last_face_rejection_reason = None
+
+            if state.locked_label is not None:  # enrollment-only early return
+                self._set_decision(
+                    state, "accepted", state.locked_label, state.locked_score,
+                    "Accepted after repeated strong face matches"
+                )
+                return state.locked_label
+
+            # 4. Embedding variance gate (zero extra compute)
+            variance = self.liveness_gate.check_variance(
+                observation.embedding, track.track_id,
+                antispoof_score=antispoof.antispoof_score
             )
-            state.last_liveness_status = liveness.status
-            state.last_liveness_score = liveness.antispoof_score
-            state.last_liveness_variance = liveness.variance
-            if not liveness.is_live:
-                state.last_face_rejection_reason = f"Spoof detected: {liveness.reason}"
+            state.last_liveness_status = variance.status
+            state.last_liveness_variance = variance.variance
+            if not variance.is_live:
+                state.last_face_rejection_reason = f"Spoof detected: {variance.reason}"
                 return state.guest_label
 
+            embedding = observation.embedding
+
+        # ── Single-step path: unchanged behaviour for other backends ──────────
+        else:
+            search_result = self._search_track_face(frame, track.bbox)
+            state.last_face_rejection_reason = search_result.rejection_reason
+            observation = search_result.observation
+            if observation is None:
+                return state.locked_label if state.locked_label is not None else state.guest_label
+
+            face_x1, face_y1, face_x2, face_y2 = observation.bbox
+            state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
+            state.last_face_pose = observation.pose
+            state.last_face_confidence = observation.confidence
+            state.last_face_blur_score = observation.blur_score
+            state.last_face_brightness_score = observation.brightness_score
+            state.last_face_frame_index = frame_index
+            state.last_face_bbox = (face_x1, face_y1, face_x2, face_y2)
+
+            if state.locked_label is not None:
+                self._set_decision(
+                    state, "accepted", state.locked_label, state.locked_score,
+                    "Accepted after repeated strong face matches"
+                )
+                return state.locked_label
+
+            if self.liveness_gate is not None:
+                liveness = self.liveness_gate.check(
+                    frame, (face_x1, face_y1, face_x2, face_y2),
+                    observation.embedding, track.track_id
+                )
+                state.last_liveness_status = liveness.status
+                state.last_liveness_score = liveness.antispoof_score
+                state.last_liveness_variance = liveness.variance
+                if not liveness.is_live:
+                    state.last_face_rejection_reason = f"Spoof detected: {liveness.reason}"
+                    return state.guest_label
+
+            embedding = observation.embedding
+
+        # ── Common: identity match (both paths converge here) ─────────────────
         match = self.enrollment_store.match(
-            observation.embedding,
+            embedding,
             self.config.face.match_threshold,
             self.face_embedder.backend_id
         )
@@ -508,7 +635,6 @@ class DoorwayPipeline:
 
         if state.locked_label is not None:
             return state.locked_label
-
         return state.guest_label
 
     def process_frame(

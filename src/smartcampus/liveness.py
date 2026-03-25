@@ -266,6 +266,94 @@ class LivenessGate:
                 threshold=config.variance_spoof_threshold,
             )
 
+    def check_antispoof(
+        self,
+        frame: np.ndarray,
+        face_bbox: tuple[int, int, int, int],
+        track_id: int,
+    ) -> LivenessResult:
+        """Run only the ONNX anti-spoof model for this observation.
+
+        Use this BEFORE computing the AdaFace embedding (two-step pipeline path).
+        If this returns is_live=False, skip embed_detection() entirely — that is
+        the compute saving: no AdaFace GPU inference on confirmed spoof frames.
+        Follow with check_variance() after embedding if this passes.
+        """
+        if not self._config.enabled or self._model is None:
+            return LivenessResult(
+                is_live=True, status="disabled",
+                antispoof_score=None, variance=None, reason=None,
+            )
+
+        state = self._states.setdefault(track_id, _TrackState())
+        antispoof_score: float | None = None
+        antispoof_ok = True
+
+        crop = _expanded_crop(frame, face_bbox, self._config.antispoof_bbox_expand)
+        if crop is not None and crop.size > 0:
+            raw = self._model.score(crop)
+            q = state.antispoof_scores
+            q.append(raw)
+            while len(q) > self._config.antispoof_smoothing_window:
+                q.popleft()
+            antispoof_score = float(np.median(list(q)))
+            antispoof_ok = antispoof_score >= self._config.antispoof_threshold
+
+        if antispoof_ok:
+            return LivenessResult(
+                is_live=True, status="live",
+                antispoof_score=antispoof_score, variance=None, reason=None,
+            )
+        reason = (
+            f"anti-spoof {antispoof_score:.3f} < {self._config.antispoof_threshold:.2f}"
+            if antispoof_score is not None else "anti-spoof check failed"
+        )
+        return LivenessResult(
+            is_live=False, status="spoof",
+            antispoof_score=antispoof_score, variance=None, reason=reason,
+        )
+
+    def check_variance(
+        self,
+        embedding: np.ndarray,
+        track_id: int,
+        *,
+        antispoof_score: float | None = None,
+    ) -> LivenessResult:
+        """Run only the embedding variance gate for this observation.
+
+        Use this AFTER check_antispoof() passes and after computing the embedding.
+        antispoof_score is carried through to the result so the UI always has
+        both values available regardless of which gate ran.
+        """
+        if not self._config.enabled:
+            return LivenessResult(
+                is_live=True, status="disabled",
+                antispoof_score=antispoof_score, variance=None, reason=None,
+            )
+        if self._variance is None:
+            return LivenessResult(
+                is_live=True, status="live",
+                antispoof_score=antispoof_score, variance=None, reason=None,
+            )
+
+        state = self._states.setdefault(track_id, _TrackState())
+        variance_ok, variance = self._variance.update_and_check(state, embedding)
+
+        if variance_ok:
+            return LivenessResult(
+                is_live=True, status="live",
+                antispoof_score=antispoof_score, variance=variance, reason=None,
+            )
+        reason = (
+            f"embedding variance {variance:.5f} < {self._config.variance_spoof_threshold:.5f}"
+            if variance is not None else "variance check failed"
+        )
+        return LivenessResult(
+            is_live=False, status="spoof",
+            antispoof_score=antispoof_score, variance=variance, reason=reason,
+        )
+
     def check(
         self,
         frame: np.ndarray,
@@ -273,65 +361,32 @@ class LivenessGate:
         embedding: np.ndarray,
         track_id: int,
     ) -> LivenessResult:
-        """
-        Run all enabled liveness checks for this face observation.
+        """Full combined check — backward-compatible single-step API.
 
-        Args:
-            frame:     Full camera frame (BGR, H×W×3).
-            face_bbox: Tight face bbox in full-frame pixel coordinates.
-            embedding: L2-normalised AdaFace embedding for the face.
-            track_id:  Track ID for per-track state management.
+        Both gates always run (variance deque updates even on MN3 rejection),
+        matching original behaviour. The pipeline uses check_antispoof() +
+        check_variance() directly when the two-step path is available.
         """
         if not self._config.enabled:
             return LivenessResult(
                 is_live=True, status="disabled",
                 antispoof_score=None, variance=None, reason=None,
             )
-
-        state = self._states.setdefault(track_id, _TrackState())
-
-        # ── Anti-spoof model ──────────────────────────────────────────────
-        antispoof_score: float | None = None
-        antispoof_ok = True
-        if self._model is not None:
-            crop = _expanded_crop(frame, face_bbox, self._config.antispoof_bbox_expand)
-            if crop is not None and crop.size > 0:
-                raw = self._model.score(crop)
-                q = state.antispoof_scores
-                q.append(raw)
-                while len(q) > self._config.antispoof_smoothing_window:
-                    q.popleft()
-                antispoof_score = float(np.median(list(q)))
-                antispoof_ok = antispoof_score >= self._config.antispoof_threshold
-
-        # ── Embedding variance ───────────────────────────────────────────
-        variance: float | None = None
-        variance_ok = True
-        if self._variance is not None:
-            variance_ok, variance = self._variance.update_and_check(state, embedding)
-
-        # ── Combine ──────────────────────────────────────────────────────
-        is_live = antispoof_ok and variance_ok
-        if is_live:
-            return LivenessResult(
-                is_live=True, status="live",
-                antispoof_score=antispoof_score, variance=variance, reason=None,
-            )
-
+        pre = self.check_antispoof(frame, face_bbox, track_id)
+        final = self.check_variance(
+            embedding, track_id, antispoof_score=pre.antispoof_score
+        )
+        if pre.is_live and final.is_live:
+            return final
         parts: list[str] = []
-        if not antispoof_ok and antispoof_score is not None:
-            parts.append(
-                f"anti-spoof {antispoof_score:.3f} < {self._config.antispoof_threshold:.2f}"
-            )
-        if not variance_ok and variance is not None:
-            parts.append(
-                f"embedding variance {variance:.5f} < {self._config.variance_spoof_threshold:.5f}"
-            )
+        if not pre.is_live and pre.reason:
+            parts.append(pre.reason)
+        if not final.is_live and final.reason:
+            parts.append(final.reason)
         return LivenessResult(
-            is_live=False,
-            status="spoof",
-            antispoof_score=antispoof_score,
-            variance=variance,
+            is_live=False, status="spoof",
+            antispoof_score=pre.antispoof_score,
+            variance=final.variance,
             reason="; ".join(parts) or "liveness check failed",
         )
 
