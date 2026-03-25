@@ -410,7 +410,13 @@ class DoorwayPipeline:
 
     def _update_identity(self, frame: np.ndarray, track: PersonTrack, frame_index: int) -> str:
         state = self._identity_state(track.track_id)
-        if state.locked_label is not None:
+
+        # If the track is already locked but has an active guided-enrollment session,
+        # we still need to run the face search so the snapshot carries a fresh
+        # embedding and sample_state for the session to consume.  We do NOT alter the
+        # lock or the decision at the end — just collect the face data and return.
+        is_enrollment_active = track.track_id in self.active_enrollment_track_ids
+        if state.locked_label is not None and not is_enrollment_active:
             self._set_decision(
                 state,
                 "accepted",
@@ -419,21 +425,22 @@ class DoorwayPipeline:
                 "Accepted after repeated strong face matches"
             )
             return state.locked_label
+
         if (
             self.config.face.max_face_checks_per_track is not None
             and state.face_checks >= self.config.face.max_face_checks_per_track
-            and track.track_id not in self.active_enrollment_track_ids
+            and not is_enrollment_active
         ):
-            return state.guest_label
+            return state.locked_label if state.locked_label is not None else state.guest_label
         if frame_index % self.config.face.face_check_interval != 0:
-            return state.guest_label
+            return state.locked_label if state.locked_label is not None else state.guest_label
 
         search_result = self._search_track_face(frame, track.bbox)
         state.face_checks += 1
         state.last_face_rejection_reason = search_result.rejection_reason
         observation = search_result.observation
         if observation is None:
-            return state.guest_label
+            return state.locked_label if state.locked_label is not None else state.guest_label
 
         face_x1, face_y1, face_x2, face_y2 = observation.bbox
         state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
@@ -443,6 +450,18 @@ class DoorwayPipeline:
         state.last_face_brightness_score = observation.brightness_score
         state.last_face_frame_index = frame_index
         state.last_face_bbox = (face_x1, face_y1, face_x2, face_y2)
+
+        # If already locked and we're only here for enrollment data, skip the
+        # match-and-re-lock logic so we don't disturb the accepted decision.
+        if state.locked_label is not None:
+            self._set_decision(
+                state,
+                "accepted",
+                state.locked_label,
+                state.locked_score,
+                "Accepted after repeated strong face matches"
+            )
+            return state.locked_label
 
         match = self.enrollment_store.match(
             observation.embedding,
