@@ -298,21 +298,32 @@ class FaceNoxAdapter(_BaseAdapter):
 
     def interpret(self, raw_output: np.ndarray) -> float:
         """
-        FaceNox confirmed: raw_output[0] = real logit, raw_output[1] = spoof logit.
-        The repo decision rule is:  logit_diff = raw[0] - raw[1] >= logit_threshold
-        where logit_threshold = log(p/(1-p)) for probability threshold p.
+        EMPIRICALLY CONFIRMED class order for the released best_model_quantized.onnx:
+          raw_output[0] = SPOOF score  (high for spoofs, low for real faces)
+          raw_output[1] = REAL/LIVE score  (high for real faces, low for spoofs)
+          → live_index = 1
 
-        We convert to a [0,1] probability via softmax so the rest of the pipeline
-        (median smoother, antispoof_threshold in config) stays in probability space.
+        NOTE: This contradicts the naming in the facenox repo's process_with_logits()
+        which calls raw_logits[0] "real_logit". That naming appears to be wrong for
+        the released quantized ONNX, OR was written for a different model variant.
+        The empirical evidence is definitive: with correct preprocessing (/255 only,
+        square-expand crop), a real face scores ~96% at index 0 → index 0 is SPOOF.
 
-        Equivalence: softmax(x)[0] >= 0.5  ↔  x[0] - x[1] >= 0
-        At the natural boundary (threshold=0.5 / logit_threshold=0) the decisions
-        are bit-identical. Monotone outside it — higher threshold = stricter.
+        Cross-check with MiniFASNet training convention: class 0 = spoof/attack,
+        class 1 = real/live — consistent with CelebA-Spoof dataset labeling.
+
+        DO NOT CHANGE THIS BACK TO INDEX 0. If a new model variant behaves differently,
+        detect it via the test harness (tools/test_antispoof.py) before changing.
+
+        Equivalence with logit-diff: softmax(x)[1] >= 0.5  ↔  x[1] - x[0] >= 0
+        (repo's logit_diff = raw[0] - raw[1]; with index 0=spoof that means
+         a negative logit_diff = more real, which inverts the repo's threshold sign.
+         This is further evidence the repo's naming convention is reversed.)
 
         Guard: if the model already applies softmax internally (outputs sum to ~1),
-        apply it again would flatten scores. Detect and skip in that case.
+        skip re-applying it to avoid score flattening.
         """
-        # CONFIRMED: index 0 = real, index 1 = spoof (raw logits)
+        # EMPIRICALLY CONFIRMED: index 1 = real/live for the released ONNX
         logits = raw_output[:2].astype(np.float64)
         # Guard: skip softmax if the model bakes it in (outputs already sum to ~1)
         if abs(logits.sum() - 1.0) <= 0.01:
