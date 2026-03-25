@@ -78,6 +78,12 @@ def configure_camera_capture(
     if camera_cfg.prefer_mjpeg:
         capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
 
+    # Minimize the driver buffer so that read() blocks at the camera's actual
+    # frame delivery rate rather than returning pre-buffered frames instantly.
+    # Without this, FPS measurements (and frame-skipping logic) see a burst
+    # of buffered frames and think the camera is faster than it really is.
+    capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
     for width, height in camera_cfg.preferred_resolutions:
         capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
@@ -86,8 +92,6 @@ def configure_camera_capture(
             if not ok:
                 continue
             if _frame_has_signal(frame):
-                # Sync properties to what the driver actually delivered.
-                # Even with MJPEG, the driver may cap at a supported size.
                 actual_h, actual_w = frame.shape[:2]
                 capture.set(cv2.CAP_PROP_FRAME_WIDTH, actual_w)
                 capture.set(cv2.CAP_PROP_FRAME_HEIGHT, actual_h)
@@ -959,9 +963,21 @@ class DoorwayPipeline:
             _ok, _probe = capture.read()
             if _ok and _probe is not None:
                 height, width = _probe.shape[:2]
-            # Start with driver-reported FPS for the initial display; we will
-            # update it once we have real delivery data from the live loop.
-            fps = reported_fps
+            # Measure real FPS with a 10-frame burst.
+            # CAP_PROP_BUFFERSIZE=1 (set in configure_camera_capture) ensures
+            # read() blocks at the actual camera delivery rate, so this gives
+            # the true physical FPS rather than a buffered-frames artifact.
+            _t0 = _time.monotonic()
+            _burst = 0
+            for _ in range(10):
+                _ok2, _ = capture.read()
+                if _ok2:
+                    _burst += 1
+            _elapsed = _time.monotonic() - _t0
+            if _burst >= 2 and _elapsed > 0:
+                fps = round(_burst / _elapsed, 1)
+            else:
+                fps = reported_fps
         else:
             fps = reported_fps
 
@@ -984,11 +1000,6 @@ class DoorwayPipeline:
 
         import time as _wc_time
         _pipeline_wall_start = _wc_time.monotonic()
-        # Live FPS measurement: update on_source_opened after 30 real frames.
-        _fps_calibration_done = not is_camera  # skip for file sources
-        _fps_calib_start: float = _wc_time.monotonic()
-        _fps_calib_frames: int = 0
-        _FPS_CALIB_TARGET = 30  # update display after this many frames
 
         frame_index = 0
         try:
@@ -1002,23 +1013,8 @@ class DoorwayPipeline:
                         raise RuntimeError(f"Unable to read frames from source: {source}")
                     break
 
-                # Use wall-clock time for timestamps — immune to driver FPS lies.
-                # frame_index/fps would drift 3x if the driver reports 30fps on a
-                # 10fps camera, causing doorway event timestamps to be wrong.
+                # Wall-clock timestamp: immune to driver FPS lies.
                 timestamp_ms = (_wc_time.monotonic() - _pipeline_wall_start) * 1000.0
-
-                # After the first N frames, compute actual FPS from wall clock and
-                # report it back so the UI shows the real delivery rate.
-                if not _fps_calibration_done:
-                    _fps_calib_frames += 1
-                    if _fps_calib_frames >= _FPS_CALIB_TARGET:
-                        _calib_elapsed = _wc_time.monotonic() - _fps_calib_start
-                        if _calib_elapsed > 0:
-                            _live_fps = round(_fps_calib_frames / _calib_elapsed, 1)
-                            fps = _live_fps
-                            if on_source_opened is not None:
-                                on_source_opened(float(fps), width, height)
-                        _fps_calibration_done = True
 
                 if writer is None and writer_target is not None:
                     frame_height, frame_width = frame.shape[:2]
