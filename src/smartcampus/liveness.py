@@ -43,7 +43,7 @@ _log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 _DEFAULT_MODEL_URL = (
     "https://github.com/facenox/face-antispoof-onnx"
-    "/releases/latest/download/best_model_quantized.onnx"
+    "/releases/download/v1.0.0/best_model_quantized.onnx"
 )
 _DEFAULT_MODEL_PATH = (
     Path(__file__).resolve().parents[3] / "data" / "models" / "antispoof.onnx"
