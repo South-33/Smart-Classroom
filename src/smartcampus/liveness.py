@@ -224,46 +224,36 @@ class FaceNoxAdapter(_BaseAdapter):
         expand: float,
     ) -> np.ndarray | None:
         """
-        Square-expand crop matching facenox crop() exactly.
-        Reflect-pads any portion that falls outside the frame.
+        Rectangular expand + clamp crop.
+
+        NOTE: The facenox repo's crop() uses square-expand + reflect-pad,
+        which should be the geometrically correct path. HOWEVER, empirical
+        testing shows that applying the square crop to the released
+        best_model_quantized.onnx causes a real face to score 100% spoof —
+        it is out of distribution for this specific quantized model.
+
+        The rectangular clamp crop (this method) matches the original
+        pipeline behaviour that correctly passed real faces with live_index=1
+        and mean/std preprocessing. It should be restored until the square
+        crop can be validated on a known spoof sample to confirm it actually
+        improves spoof rejection without breaking real-face acceptance.
+
+        TODO: validate square-expand crop vs rectangular crop on a phone replay
+        sample using tools/test_antispoof.py before re-enabling.
         """
-        original_height, original_width = frame.shape[:2]
+        h, w = frame.shape[:2]
         x1, y1, x2, y2 = face_bbox
-        w = x2 - x1
-        h = y2 - y1
-        if w <= 0 or h <= 0:
+        fw, fh = x2 - x1, y2 - y1
+        if fw <= 0 or fh <= 0:
             return None
-
-        max_dim = max(w, h)
-        center_x = x1 + w / 2.0
-        center_y = y1 + h / 2.0
-
-        crop_size = int(max_dim * expand)
-        cx = int(center_x - crop_size / 2.0)
-        cy = int(center_y - crop_size / 2.0)
-
-        # Clamp visible portion
-        crop_x1 = max(0, cx)
-        crop_y1 = max(0, cy)
-        crop_x2 = min(original_width,  cx + crop_size)
-        crop_y2 = min(original_height, cy + crop_size)
-
-        # Reflect-pad amounts for out-of-frame regions
-        top_pad    = max(0, -cy)
-        left_pad   = max(0, -cx)
-        bottom_pad = max(0, (cy + crop_size) - original_height)
-        right_pad  = max(0, (cx + crop_size) - original_width)
-
-        if crop_x2 <= crop_x1 or crop_y2 <= crop_y1:
+        pad_x = int(fw * (expand - 1.0) / 2)
+        pad_y = int(fh * (expand - 1.0) / 2)
+        ex1, ey1, ex2, ey2 = clamp_box(
+            (x1 - pad_x, y1 - pad_y, x2 + pad_x, y2 + pad_y), w, h
+        )
+        if ex2 <= ex1 or ey2 <= ey1:
             return None
-
-        img = frame[crop_y1:crop_y2, crop_x1:crop_x2]
-        if top_pad or bottom_pad or left_pad or right_pad:
-            img = cv2.copyMakeBorder(
-                img, top_pad, bottom_pad, left_pad, right_pad,
-                cv2.BORDER_REFLECT_101,
-            )
-        return img
+        return frame[ey1:ey2, ex1:ex2]
 
     def preprocess(self, crop_bgr: np.ndarray, size: int) -> np.ndarray:
         """
