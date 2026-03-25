@@ -325,10 +325,10 @@ class FaceNoxAdapter(_BaseAdapter):
         logits = raw_output[:2].astype(np.float64)
         # Guard: skip softmax if the model bakes it in (outputs already sum to ~1)
         if abs(logits.sum() - 1.0) <= 0.01:
-            return float(logits[0])   # already a probability
+            return float(logits[1])   # already a probability, index 1 = real/live
         exp = np.exp(logits - logits.max())
         probs = exp / exp.sum()
-        return float(probs[0])  # index 0 = real/live probability
+        return float(probs[1])  # index 1 = real/live probability
 
 
 class MN3Adapter(_BaseAdapter):
