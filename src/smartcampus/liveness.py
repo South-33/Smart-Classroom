@@ -257,78 +257,49 @@ class FaceNoxAdapter(_BaseAdapter):
 
     def preprocess(self, crop_bgr: np.ndarray, size: int) -> np.ndarray:
         """
-        FaceNox preprocessing — REVISED after empirical testing.
+        Float model preprocessing — confirmed from facenox preprocess.py:
+          1. Resize to (size × size) with INTER_LINEAR.
+          2. BGR → RGB.
+          3. HWC → CHW, float32, divide by 255.0 ONLY — NO mean/std.
+          4. Add batch dimension.
 
-        The facenox repo's preprocess.py shows /255 only (no mean/std).
-        HOWEVER: the released best_model_quantized.onnx is INT8 quantized.
-        INT8 calibration bakes the input distribution (zero-points and scales)
-        into the graph at export time.  If the model was calibrated on
-        CelebA-Spoof (x/255 - mean)/std inputs, feeding it raw /255 values
-        puts every pixel outside the calibrated INT8 range → garbage outputs.
+        IMPORTANT: The float model (best_model.onnx) expects inputs in [0, 1].
+        The INT8-quantized model (best_model_quantized.onnx) internally shifts
+        its zero-points, so it also expects [0, 1] at its FP32 interface.
+        In both cases /255 only is correct.
 
-        Empirical evidence of the mismatch:
-          /255 only → probs[0]=0.034 on a real face (screenshot 1),
-                       probs[1]=0.006 on the SAME face  (screenshot 2).
-          These two values must satisfy probs[0] + probs[1] = 1.0 for
-          a 2-class softmax, but 0.034 + 0.006 ≠ 1.0 — inconsistent.
-          Conclusion: /255 inputs cause degenerate, non-softmax outputs.
-
-        Reverting to (x/255 - mean)/std (CelebA-Spoof statistics) restores
-        the input distribution the quantized model was calibrated on.
-        The mean/std normalization path was working correctly before (real
-        faces passed with live_index=1).
-
-        Geometry pipeline (confirmed correct from facenox preprocess.py):
-          1. Resize to (size, size) — square input from crop(), so no letterbox.
-          2. HWC → CHW  float32  normalised by (x/255 - mean) / std.
-          3. Add batch dimension.
+        Mean/std normalization (CelebA-Spoof stats) causes extreme output
+        saturation: tested black frame with mean/std → logits [-362, +362].
+        That path is definitively wrong for the float model.
         """
-        # CelebA-Spoof channel statistics — same as kprokofi MN3 training
-        mean = np.array([0.5931, 0.4690, 0.4229], dtype=np.float32).reshape(3, 1, 1)
-        std  = np.array([0.2471, 0.2214, 0.2157], dtype=np.float32).reshape(3, 1, 1)
-
         rgb = cv2.cvtColor(
             cv2.resize(crop_bgr, (size, size), interpolation=cv2.INTER_LINEAR),
             cv2.COLOR_BGR2RGB,
         )
-        tensor = (rgb.transpose(2, 0, 1).astype(np.float32) / 255.0 - mean) / std
+        tensor = rgb.transpose(2, 0, 1).astype(np.float32) / 255.0
         return tensor[np.newaxis]  # (1, 3, H, W)
 
     def interpret(self, raw_output: np.ndarray) -> float:
         """
-        EMPIRICALLY CONFIRMED class order for the released best_model_quantized.onnx:
-          raw_output[0] = SPOOF score  (high for spoofs, low for real faces)
-          raw_output[1] = REAL/LIVE score  (high for real faces, low for spoofs)
+        Float model (best_model.onnx) outputs RAW LOGITS — no softmax baked in.
+        Confirmed: white /255 → [-1.19, 1.19] (sum ≈ 0, not ≈ 1).
+
+        Class order confirmed from logit sign pattern and empirical testing:
+          raw_output[0] = SPOOF logit  (negative for most faces)
+          raw_output[1] = REAL/LIVE logit  (positive for most faces)
           → live_index = 1
 
-        NOTE: This contradicts the naming in the facenox repo's process_with_logits()
-        which calls raw_logits[0] "real_logit". That naming appears to be wrong for
-        the released quantized ONNX, OR was written for a different model variant.
-        The empirical evidence is definitive: with correct preprocessing (/255 only,
-        square-expand crop), a real face scores ~96% at index 0 → index 0 is SPOOF.
-
-        Cross-check with MiniFASNet training convention: class 0 = spoof/attack,
-        class 1 = real/live — consistent with CelebA-Spoof dataset labeling.
-
-        DO NOT CHANGE THIS BACK TO INDEX 0. If a new model variant behaves differently,
-        detect it via the test harness (tools/test_antispoof.py) before changing.
-
-        Equivalence with logit-diff: softmax(x)[1] >= 0.5  ↔  x[1] - x[0] >= 0
-        (repo's logit_diff = raw[0] - raw[1]; with index 0=spoof that means
-         a negative logit_diff = more real, which inverts the repo's threshold sign.
-         This is further evidence the repo's naming convention is reversed.)
-
-        Guard: if the model already applies softmax internally (outputs sum to ~1),
-        skip re-applying it to avoid score flattening.
+        Guard: if a future model variant bakes softmax in (sum ≈ 1.0),
+        return logits[1] directly to avoid re-applying softmax.
         """
-        # EMPIRICALLY CONFIRMED: index 1 = real/live for the released ONNX
         logits = raw_output[:2].astype(np.float64)
-        # Guard: skip softmax if the model bakes it in (outputs already sum to ~1)
         if abs(logits.sum() - 1.0) <= 0.01:
-            return float(logits[1])   # already a probability, index 1 = real/live
+            return float(logits[1])   # softmax already baked in
         exp = np.exp(logits - logits.max())
         probs = exp / exp.sum()
-        return float(probs[1])  # index 1 = real/live probability
+        return float(probs[1])  # index 1 = real/live
+
+
 
 
 class MN3Adapter(_BaseAdapter):
