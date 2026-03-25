@@ -46,7 +46,7 @@ _DEFAULT_MODEL_URL = (
     "/releases/download/v1.0.0/best_model_quantized.onnx"
 )
 _DEFAULT_MODEL_PATH = (
-    Path(__file__).resolve().parents[3] / "data" / "models" / "antispoof.onnx"
+    Path(__file__).resolve().parents[2] / "data" / "models" / "antispoof.onnx"
 )
 
 
@@ -125,17 +125,21 @@ class AntiSpoofModel:
         # HWC → CHW, float32, normalise to the training distribution
         tensor = (rgb.transpose(2, 0, 1).astype(np.float32) / 255.0 - self._mean) / self._std
         outputs = self._session.run(None, {self._input_name: tensor[np.newaxis]})
-        logits = np.asarray(outputs[0]).flatten()
-        # Softmax is safe regardless of whether the model already applies it
-        exp = np.exp(logits - logits.max())
-        return float((exp / exp.sum())[self._live_idx])
+        probs = np.asarray(outputs[0]).flatten()
+        # If the model already ships with softmax (outputs sum to ~1.0), use
+        # them directly — re-applying softmax would distort borderline scores.
+        # Fall back to softmax only for raw-logit models.
+        if abs(probs.sum() - 1.0) > 0.01:
+            exp = np.exp(probs - probs.max())
+            probs = exp / exp.sum()
+        return float(probs[self._live_idx])
 
     @staticmethod
     def _resolve_model(config: LivenessConfig) -> Path:
         if config.antispoof_model_path:
             p = Path(config.antispoof_model_path)
             if not p.is_absolute():
-                p = (Path(__file__).resolve().parents[3] / p).resolve()
+                p = (Path(__file__).resolve().parents[2] / p).resolve()
             if not p.exists():
                 raise FileNotFoundError(
                     f"Anti-spoof model not found: {p}\n"
