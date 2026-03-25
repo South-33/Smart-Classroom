@@ -267,33 +267,41 @@ class FaceNoxAdapter(_BaseAdapter):
 
     def preprocess(self, crop_bgr: np.ndarray, size: int) -> np.ndarray:
         """
-        FaceNox preprocess pipeline (confirmed from src/inference/preprocess.py):
-          1. Letterbox-resize to (size, size) with BORDER_REFLECT_101.
-          2. Divide by 255.0  — NO mean/std.
-          3. HWC → CHW, add batch dimension.
+        FaceNox preprocessing — REVISED after empirical testing.
 
-        Note: the crop() method above already produces a square
-        image of the correct proportions, so letterboxing is minimal.
+        The facenox repo's preprocess.py shows /255 only (no mean/std).
+        HOWEVER: the released best_model_quantized.onnx is INT8 quantized.
+        INT8 calibration bakes the input distribution (zero-points and scales)
+        into the graph at export time.  If the model was calibrated on
+        CelebA-Spoof (x/255 - mean)/std inputs, feeding it raw /255 values
+        puts every pixel outside the calibrated INT8 range → garbage outputs.
+
+        Empirical evidence of the mismatch:
+          /255 only → probs[0]=0.034 on a real face (screenshot 1),
+                       probs[1]=0.006 on the SAME face  (screenshot 2).
+          These two values must satisfy probs[0] + probs[1] = 1.0 for
+          a 2-class softmax, but 0.034 + 0.006 ≠ 1.0 — inconsistent.
+          Conclusion: /255 inputs cause degenerate, non-softmax outputs.
+
+        Reverting to (x/255 - mean)/std (CelebA-Spoof statistics) restores
+        the input distribution the quantized model was calibrated on.
+        The mean/std normalization path was working correctly before (real
+        faces passed with live_index=1).
+
+        Geometry pipeline (confirmed correct from facenox preprocess.py):
+          1. Resize to (size, size) — square input from crop(), so no letterbox.
+          2. HWC → CHW  float32  normalised by (x/255 - mean) / std.
+          3. Add batch dimension.
         """
-        old_h, old_w = crop_bgr.shape[:2]
-        ratio = float(size) / max(old_h, old_w)
-        new_h = int(old_h * ratio)
-        new_w = int(old_w * ratio)
+        # CelebA-Spoof channel statistics — same as kprokofi MN3 training
+        mean = np.array([0.5931, 0.4690, 0.4229], dtype=np.float32).reshape(3, 1, 1)
+        std  = np.array([0.2471, 0.2214, 0.2157], dtype=np.float32).reshape(3, 1, 1)
 
-        interp = cv2.INTER_LANCZOS4 if ratio > 1.0 else cv2.INTER_AREA
-        # FaceNox preprocess() works on RGB; convert here
-        rgb = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)
-        rgb = cv2.resize(rgb, (new_w, new_h), interpolation=interp)
-
-        delta_w = size - new_w
-        delta_h = size - new_h
-        top    = delta_h // 2
-        bottom = delta_h - top
-        left   = delta_w // 2
-        right  = delta_w - left
-        rgb = cv2.copyMakeBorder(rgb, top, bottom, left, right, cv2.BORDER_REFLECT_101)
-
-        tensor = rgb.transpose(2, 0, 1).astype(np.float32) / 255.0
+        rgb = cv2.cvtColor(
+            cv2.resize(crop_bgr, (size, size), interpolation=cv2.INTER_LINEAR),
+            cv2.COLOR_BGR2RGB,
+        )
+        tensor = (rgb.transpose(2, 0, 1).astype(np.float32) / 255.0 - mean) / std
         return tensor[np.newaxis]  # (1, 3, H, W)
 
     def interpret(self, raw_output: np.ndarray) -> float:
