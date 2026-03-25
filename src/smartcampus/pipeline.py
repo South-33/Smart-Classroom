@@ -951,35 +951,17 @@ class DoorwayPipeline:
         width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
         height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
 
-        # forced_fps in camera config bypasses all probing (useful for IP streams
-        # or cameras with slow handshakes where burst measurement is unreliable).
         if self.config.camera.forced_fps is not None:
             fps = self.config.camera.forced_fps
         elif is_camera:
             import time as _time
-            fps = reported_fps
             # Read one frame to get actual frame dimensions.
             _ok, _probe = capture.read()
             if _ok and _probe is not None:
                 height, width = _probe.shape[:2]
-            # Measure sustained FPS over a fixed time window.
-            # A short frame-count burst is unreliable because configure_camera_capture
-            # already drains the buffer; the next few reads return instantly from the
-            # refilled buffer, making a 10fps camera falsely appear at 30fps.
-            # A 1.5s window forces us to wait through actual camera delivery intervals.
-            _MEASURE_SECS = 1.5
-            _t0 = _time.monotonic()
-            _burst = 0
-            while _time.monotonic() - _t0 < _MEASURE_SECS:
-                _ok2, _ = capture.read()
-                if _ok2:
-                    _burst += 1
-            _elapsed = _time.monotonic() - _t0
-            if _burst >= 2 and _elapsed > 0:
-                _measured = _burst / _elapsed
-                # Only override if meaningfully different from driver value.
-                if abs(_measured - reported_fps) / max(reported_fps, 1.0) > 0.15:
-                    fps = round(_measured, 1)
+            # Start with driver-reported FPS for the initial display; we will
+            # update it once we have real delivery data from the live loop.
+            fps = reported_fps
         else:
             fps = reported_fps
 
@@ -1000,6 +982,14 @@ class DoorwayPipeline:
             target.parent.mkdir(parents=True, exist_ok=True)
             event_file = target.open("w", encoding="utf-8")
 
+        import time as _wc_time
+        _pipeline_wall_start = _wc_time.monotonic()
+        # Live FPS measurement: update on_source_opened after 30 real frames.
+        _fps_calibration_done = not is_camera  # skip for file sources
+        _fps_calib_start: float = _wc_time.monotonic()
+        _fps_calib_frames: int = 0
+        _FPS_CALIB_TARGET = 30  # update display after this many frames
+
         frame_index = 0
         try:
             while True:
@@ -1012,7 +1002,23 @@ class DoorwayPipeline:
                         raise RuntimeError(f"Unable to read frames from source: {source}")
                     break
 
-                timestamp_ms = (frame_index / fps) * 1000.0
+                # Use wall-clock time for timestamps — immune to driver FPS lies.
+                # frame_index/fps would drift 3x if the driver reports 30fps on a
+                # 10fps camera, causing doorway event timestamps to be wrong.
+                timestamp_ms = (_wc_time.monotonic() - _pipeline_wall_start) * 1000.0
+
+                # After the first N frames, compute actual FPS from wall clock and
+                # report it back so the UI shows the real delivery rate.
+                if not _fps_calibration_done:
+                    _fps_calib_frames += 1
+                    if _fps_calib_frames >= _FPS_CALIB_TARGET:
+                        _calib_elapsed = _wc_time.monotonic() - _fps_calib_start
+                        if _calib_elapsed > 0:
+                            _live_fps = round(_fps_calib_frames / _calib_elapsed, 1)
+                            fps = _live_fps
+                            if on_source_opened is not None:
+                                on_source_opened(float(fps), width, height)
+                        _fps_calibration_done = True
 
                 if writer is None and writer_target is not None:
                     frame_height, frame_width = frame.shape[:2]
