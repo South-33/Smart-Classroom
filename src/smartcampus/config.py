@@ -38,7 +38,7 @@ class FaceConfig:
     match_margin: float = 0.08
     min_track_face_hits: int = 3
     max_face_checks_per_track: int | None = None
-    face_check_interval: int = 2
+    face_check_interval: int = 1
     enrollment_pose: "EnrollmentPoseConfig" = field(default_factory=lambda: EnrollmentPoseConfig())
 
 
@@ -266,7 +266,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             match_margin=float(face.get("match_margin", 0.06)),
             min_track_face_hits=int(face.get("min_track_face_hits", 2)),
             max_face_checks_per_track=_parse_optional_int(face.get("max_face_checks_per_track")),
-            face_check_interval=max(1, int(face.get("face_check_interval", 2))),
+            face_check_interval=max(1, int(face.get("face_check_interval", 1))),
             enrollment_pose=EnrollmentPoseConfig(
                 enabled=bool(face_enrollment_pose.get("enabled", True)),
                 frontal_yaw_max_deg=float(face_enrollment_pose.get("frontal_yaw_max_deg", 12.0)),
