@@ -102,12 +102,20 @@ class SmartCampusRuntime:
         return filtered
 
     def _probe_camera_capture(self, camera_index: int) -> tuple[cv2.VideoCapture | None, str | None]:
+        from .pipeline import configure_camera_capture
+        from .config import CameraConfig
+
+        # Use the same format-negotiation logic as the pipeline (MJPEG first,
+        # then resolution fallback ladder) so the preview matches what a live
+        # run will actually receive.
+        cfg = CameraConfig()
+
         backend_candidates: list[tuple[str, int | None]] = []
+        if hasattr(cv2, "CAP_MSMF"):
+            backend_candidates.append(("MSMF", cv2.CAP_MSMF))
         if hasattr(cv2, "CAP_DSHOW"):
             backend_candidates.append(("DSHOW", cv2.CAP_DSHOW))
-        elif hasattr(cv2, "CAP_MSMF"):
-            backend_candidates.append(("MSMF", cv2.CAP_MSMF))
-        else:
+        if not backend_candidates:
             backend_candidates.append(("DEFAULT", None))
 
         for backend_name, backend in backend_candidates:
@@ -115,9 +123,8 @@ class SmartCampusRuntime:
             if not capture.isOpened():
                 capture.release()
                 continue
-            capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-            for _ in range(6):
+            capture = configure_camera_capture(capture, cfg)
+            for _ in range(4):
                 ok, frame = capture.read()
                 if ok and frame is not None and frame.size > 0:
                     return capture, backend_name
