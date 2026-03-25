@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 import json
+from math import hypot
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-from .backends.insightface_embedder import InsightFaceEmbedder
-from .backends.opencv_sface_embedder import OpenCvSFaceEmbedder
+from .backends.factory import create_face_embedder
 from .backends.ultralytics_tracker import UltralyticsTrackerBackend
 from .config import AppConfig
 from .doorway import DoorwayStateMachine
@@ -23,6 +23,17 @@ PREFERRED_CAMERA_MODES: tuple[tuple[int, int], ...] = (
     (960, 540),
     (640, 480)
 )
+RECENT_GUEST_REUSE_MAX_GAP_FRAMES = 8
+RECENT_GUEST_REUSE_MAX_DISTANCE_RATIO = 0.55
+RECENT_GUEST_REUSE_MIN_IOU = 0.08
+RECENT_GUEST_REUSE_MIN_AREA_RATIO = 0.3
+
+
+@dataclass(slots=True)
+class RecentGuestTrack:
+    track_id: int
+    bbox: tuple[int, int, int, int]
+    frame_index: int
 
 
 def _frame_has_signal(frame: np.ndarray | None) -> bool:
@@ -74,26 +85,119 @@ class DoorwayPipeline:
             tracker_name=config.model.tracker,
             confidence=config.model.person_confidence
         )
-        self.face_embedder = self._build_face_embedder(config)
+        self.face_embedder = create_face_embedder(config)
         self.doorway = DoorwayStateMachine(config.doorway)
         self.identity_states: dict[int, IdentityState] = {}
         self.next_guest_number = 1
         # Track IDs with an active (collecting) enrollment session — face-check cap is
         # bypassed for these so the session can always get a fresh live embedding.
         self.active_enrollment_track_ids: set[int] = set()
+        self.last_active_track_ids: set[int] = set()
+        self.last_track_boxes: dict[int, tuple[int, int, int, int]] = {}
+        self.recent_guest_tracks: dict[int, RecentGuestTrack] = {}
 
-    def _build_face_embedder(self, config: AppConfig):
-        if config.model.face_backend == "opencv_sface":
-            return OpenCvSFaceEmbedder(
-                detector_model=config.model.opencv_face_detector,
-                recognizer_model=config.model.opencv_face_recognizer,
-                face_config=config.face
+    def _ensure_runtime_state(self) -> None:
+        if not hasattr(self, "active_enrollment_track_ids"):
+            self.active_enrollment_track_ids = set()
+        if not hasattr(self, "last_active_track_ids"):
+            self.last_active_track_ids = set()
+        if not hasattr(self, "last_track_boxes"):
+            self.last_track_boxes = {}
+        if not hasattr(self, "recent_guest_tracks"):
+            self.recent_guest_tracks = {}
+
+    def _remember_recent_guest_tracks(self, disappeared_track_ids: set[int], frame_index: int) -> None:
+        for track_id in disappeared_track_ids:
+            state = self.identity_states.get(track_id)
+            bbox = self.last_track_boxes.get(track_id)
+            if state is None or bbox is None or state.locked_label is not None:
+                continue
+            self.recent_guest_tracks[track_id] = RecentGuestTrack(
+                track_id=track_id,
+                bbox=bbox,
+                frame_index=frame_index
             )
-        return InsightFaceEmbedder(
-            det_size=config.model.face_det_size,
-            providers=config.model.face_providers,
-            face_config=config.face
-        )
+
+    def _prune_recent_guest_tracks(self, frame_index: int) -> None:
+        stale_track_ids = [
+            track_id
+            for track_id, recent_track in self.recent_guest_tracks.items()
+            if frame_index - recent_track.frame_index > RECENT_GUEST_REUSE_MAX_GAP_FRAMES
+        ]
+        for track_id in stale_track_ids:
+            self.recent_guest_tracks.pop(track_id, None)
+
+    def _bbox_iou(
+        self,
+        left: tuple[int, int, int, int],
+        right: tuple[int, int, int, int]
+    ) -> float:
+        left_x1, left_y1, left_x2, left_y2 = left
+        right_x1, right_y1, right_x2, right_y2 = right
+        inter_x1 = max(left_x1, right_x1)
+        inter_y1 = max(left_y1, right_y1)
+        inter_x2 = min(left_x2, right_x2)
+        inter_y2 = min(left_y2, right_y2)
+        inter_width = max(0, inter_x2 - inter_x1)
+        inter_height = max(0, inter_y2 - inter_y1)
+        if inter_width <= 0 or inter_height <= 0:
+            return 0.0
+        intersection = inter_width * inter_height
+        left_area = max(0, left_x2 - left_x1) * max(0, left_y2 - left_y1)
+        right_area = max(0, right_x2 - right_x1) * max(0, right_y2 - right_y1)
+        union = left_area + right_area - intersection
+        if union <= 0:
+            return 0.0
+        return intersection / union
+
+    def _maybe_reuse_recent_guest_state(self, track: PersonTrack, frame_index: int) -> None:
+        if track.track_id in self.identity_states:
+            return
+
+        best_candidate: RecentGuestTrack | None = None
+        best_score: tuple[float, float, float] | None = None
+        new_x1, new_y1, new_x2, new_y2 = track.bbox
+        new_width = max(1, new_x2 - new_x1)
+        new_height = max(1, new_y2 - new_y1)
+        new_area = new_width * new_height
+        new_cx = (new_x1 + new_x2) / 2.0
+        new_cy = (new_y1 + new_y2) / 2.0
+
+        for recent_track in self.recent_guest_tracks.values():
+            gap_frames = frame_index - recent_track.frame_index
+            if gap_frames < 0 or gap_frames > RECENT_GUEST_REUSE_MAX_GAP_FRAMES:
+                continue
+
+            old_x1, old_y1, old_x2, old_y2 = recent_track.bbox
+            old_width = max(1, old_x2 - old_x1)
+            old_height = max(1, old_y2 - old_y1)
+            old_area = old_width * old_height
+            area_ratio = min(new_area, old_area) / max(new_area, old_area)
+            if area_ratio < RECENT_GUEST_REUSE_MIN_AREA_RATIO:
+                continue
+
+            old_cx = (old_x1 + old_x2) / 2.0
+            old_cy = (old_y1 + old_y2) / 2.0
+            distance = hypot(new_cx - old_cx, new_cy - old_cy)
+            max_distance = max(new_width, new_height, old_width, old_height) * RECENT_GUEST_REUSE_MAX_DISTANCE_RATIO
+            iou = self._bbox_iou(track.bbox, recent_track.bbox)
+            if iou < RECENT_GUEST_REUSE_MIN_IOU and distance > max_distance:
+                continue
+
+            score = (iou, area_ratio, -distance)
+            if best_score is None or score > best_score:
+                best_candidate = recent_track
+                best_score = score
+
+        if best_candidate is None:
+            return
+
+        state = self.identity_states.pop(best_candidate.track_id, None)
+        if state is None or state.locked_label is not None:
+            return
+
+        self.identity_states[track.track_id] = state
+        self.recent_guest_tracks.pop(best_candidate.track_id, None)
 
     def _identity_state(self, track_id: int) -> IdentityState:
         if track_id not in self.identity_states:
@@ -365,11 +469,17 @@ class DoorwayPipeline:
         frame_index: int,
         timestamp_ms: float
     ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
+        self._ensure_runtime_state()
         tracks = self.tracker.track(frame)
+        current_track_ids = {track.track_id for track in tracks}
+        disappeared_track_ids = self.last_active_track_ids - current_track_ids
+        self._remember_recent_guest_tracks(disappeared_track_ids, frame_index)
+        self._prune_recent_guest_tracks(frame_index)
         rendered = frame.copy()
         snapshots: list[TrackSnapshot] = []
         events: list[DoorEvent] = []
         for track in tracks:
+            self._maybe_reuse_recent_guest_state(track, frame_index)
             label = self._update_identity(frame, track, frame_index)
             state = self._identity_state(track.track_id)
             display_label = label
@@ -384,7 +494,8 @@ class DoorwayPipeline:
                 frame_index=frame_index,
                 timestamp_ms=timestamp_ms
             )
-            self._draw_track(rendered, track, display_label)
+            face_score = state.best_seen_score if state.locked_label is not None else state.last_match_score
+            self._draw_track(rendered, track, display_label, face_score=face_score)
             if event is not None:
                 self._draw_event(rendered, event)
                 events.append(event)
@@ -441,6 +552,8 @@ class DoorwayPipeline:
 
         self._draw_zones(rendered)
         self._draw_status(rendered)
+        self.last_active_track_ids = current_track_ids
+        self.last_track_boxes = {track.track_id: track.bbox for track in tracks}
         return rendered, snapshots, events
 
     def process_source(
@@ -451,6 +564,8 @@ class DoorwayPipeline:
         display: bool = False,
         should_stop: Callable[[], bool] | None = None,
         on_frame_processed: Callable[[np.ndarray, list[TrackSnapshot], list[DoorEvent], int, float], None] | None = None,
+        on_source_opened: Callable[[float, int, int], None] | None = None,
+        on_frame_timing: Callable[[int, float, float], None] | None = None,
         on_rendered_frame: Callable[[np.ndarray, int, float], None] | None = None,
         on_tracks: Callable[[list[TrackSnapshot]], None] | None = None
     ) -> None:
@@ -463,6 +578,8 @@ class DoorwayPipeline:
         fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
         width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
         height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+        if on_source_opened is not None:
+            on_source_opened(float(fps), width, height)
 
         writer = None
         if output_video is not None:
@@ -501,6 +618,7 @@ class DoorwayPipeline:
                         (frame_width, frame_height)
                     )
 
+                frame_started_monotonic = cv2.getTickCount()
                 rendered, snapshots, frame_events = self.process_frame(frame, frame_index, timestamp_ms)
                 if event_file is not None:
                     for event in frame_events:
@@ -519,6 +637,9 @@ class DoorwayPipeline:
                     cv2.imshow("SmartCampus Doorway", rendered)
                     if cv2.waitKey(1) & 0xFF == ord("q"):
                         break
+                if on_frame_timing is not None:
+                    elapsed_ms = ((cv2.getTickCount() - frame_started_monotonic) / cv2.getTickFrequency()) * 1000.0
+                    on_frame_timing(frame_index, timestamp_ms, elapsed_ms)
                 frame_index += 1
         finally:
             capture.release()
@@ -532,17 +653,38 @@ class DoorwayPipeline:
     def _open_capture(self, source: int | str) -> cv2.VideoCapture:
         return open_video_capture(source)
 
-    def _draw_track(self, frame: np.ndarray, track: PersonTrack, label: str) -> None:
+    @staticmethod
+    def _put_text_outlined(
+        frame: np.ndarray,
+        text: str,
+        pos: tuple[int, int],
+        font_scale: float,
+        thickness: int
+    ) -> None:
+        """Draw text with a black outline so it reads clearly on any background."""
+        cv2.putText(frame, text, pos, cv2.FONT_HERSHEY_SIMPLEX, font_scale, (0, 0, 0), thickness + 3, cv2.LINE_AA)
+        cv2.putText(frame, text, pos, cv2.FONT_HERSHEY_SIMPLEX, font_scale, (255, 255, 255), thickness, cv2.LINE_AA)
+
+    def _draw_track(self, frame: np.ndarray, track: PersonTrack, label: str, *, face_score: float | None = None) -> None:
         x1, y1, x2, y2 = track.bbox
         cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 200, 255), 2)
-        cv2.putText(
+        # Line 1 (top): identity label + track id
+        self._put_text_outlined(
             frame,
-            f"{label} #{track.track_id}",
-            (x1, max(24, y1 - 8)),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.6,
-            (255, 255, 255),
-            2
+            f"{label} \u0023{track.track_id}",
+            (x1, max(26, y1 - 32)),
+            font_scale=0.72,
+            thickness=2
+        )
+        # Line 2 (just above box): det conf (YOLO person) and face id score — same size as line 1
+        det_str = f"det:{track.confidence:.2f}" if track.confidence is not None else "det:?"
+        id_str = f"id:{face_score:.2f}" if face_score is not None else "id:--"
+        self._put_text_outlined(
+            frame,
+            f"{det_str}  {id_str}",
+            (x1, max(52, y1 - 6)),
+            font_scale=0.72,
+            thickness=2
         )
 
     def _draw_face_box(self, frame: np.ndarray, face_bbox: tuple[int, int, int, int]) -> None:

@@ -7,14 +7,15 @@ from pathlib import Path
 
 @dataclass(slots=True)
 class ModelConfig:
-    preset_id: str = "yolo-bytetrack-insightface"
-    preset_label: str = "YOLO11n + ByteTrack + InsightFace"
-    yolo_model: str = "yolo11n.pt"
+    preset_id: str = "yolo26s-bytetrack-adaface"
+    preset_label: str = "YOLO26s + ByteTrack + AdaFace"
+    yolo_model: str = "yolo26s.pt"
     tracker: str = "bytetrack.yaml"
     person_confidence: float = 0.3
-    face_backend: str = "insightface"
+    face_backend: str = "adaface"
     face_det_size: tuple[int, int] = (640, 640)
     face_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
+    adaface_model_path: str | None = None
     opencv_face_detector: str | None = None
     opencv_face_recognizer: str | None = None
 
@@ -30,12 +31,12 @@ class DoorwayConfig:
 @dataclass(slots=True)
 class FaceConfig:
     min_face_size: int = 70
-    min_det_score: float = 0.6
-    min_blur_score: float = 20.0
+    min_det_score: float = 0.3
+    min_blur_score: float = 5.0
     hold_threshold: float = 0.42
-    match_threshold: float = 0.5
+    match_threshold: float = 0.52
     match_margin: float = 0.06
-    min_track_face_hits: int = 2
+    min_track_face_hits: int = 3
     max_face_checks_per_track: int | None = None
     face_check_interval: int = 3
     enrollment_pose: "EnrollmentPoseConfig" = field(default_factory=lambda: EnrollmentPoseConfig())
@@ -87,8 +88,8 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("doorway.stable_frames must be >= 1")
     if not 0.0 < config.model.person_confidence <= 1.0:
         raise ValueError("model.person_confidence must be between 0 and 1")
-    if config.model.face_backend not in {"insightface", "opencv_sface"}:
-        raise ValueError("model.face_backend must be 'insightface' or 'opencv_sface'")
+    if config.model.face_backend not in {"insightface", "adaface", "opencv_sface"}:
+        raise ValueError("model.face_backend must be 'insightface', 'adaface', or 'opencv_sface'")
     if config.face.min_face_size < 1:
         raise ValueError("face.min_face_size must be >= 1")
     if not 0.0 <= config.face.min_det_score <= 1.0:
@@ -152,14 +153,15 @@ def load_config_payload(payload: dict | None) -> AppConfig:
 
     config = AppConfig(
         model=ModelConfig(
-            preset_id=str(model.get("preset_id", "yolo-bytetrack-insightface")),
-            preset_label=str(model.get("preset_label", "YOLO11n + ByteTrack + InsightFace")),
-            yolo_model=model.get("yolo_model", "yolo11n.pt"),
+            preset_id=str(model.get("preset_id", "yolo26s-bytetrack-adaface")),
+            preset_label=str(model.get("preset_label", "YOLO26s + ByteTrack + AdaFace")),
+            yolo_model=model.get("yolo_model", "yolo26s.pt"),
             tracker=model.get("tracker", "bytetrack.yaml"),
             person_confidence=float(model.get("person_confidence", 0.3)),
-            face_backend=str(model.get("face_backend", "insightface")),
+            face_backend=str(model.get("face_backend", "adaface")),
             face_det_size=tuple(model.get("face_det_size", [640, 640])),
             face_providers=tuple(model.get("face_providers", ["CUDAExecutionProvider", "CPUExecutionProvider"])),
+            adaface_model_path=model.get("adaface_model_path"),
             opencv_face_detector=model.get("opencv_face_detector"),
             opencv_face_recognizer=model.get("opencv_face_recognizer")
         ),
@@ -171,14 +173,14 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         ),
         face=FaceConfig(
             min_face_size=int(face.get("min_face_size", 70)),
-            min_det_score=float(face.get("min_det_score", 0.6)),
-            min_blur_score=float(face.get("min_blur_score", 20.0)),
+            min_det_score=float(face.get("min_det_score", 0.3)),
+            min_blur_score=float(face.get("min_blur_score", 5.0)),
             hold_threshold=float(face.get("hold_threshold", 0.42)),
             match_threshold=float(face.get("match_threshold", 0.5)),
             match_margin=float(face.get("match_margin", 0.06)),
             min_track_face_hits=int(face.get("min_track_face_hits", 2)),
             max_face_checks_per_track=_parse_optional_int(face.get("max_face_checks_per_track")),
-            face_check_interval=max(1, int(face.get("face_check_interval", 3))),
+            face_check_interval=max(1, int(face.get("face_check_interval", 1))),
             enrollment_pose=EnrollmentPoseConfig(
                 enabled=bool(face_enrollment_pose.get("enabled", True)),
                 frontal_yaw_max_deg=float(face_enrollment_pose.get("frontal_yaw_max_deg", 12.0)),
