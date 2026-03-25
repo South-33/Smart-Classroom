@@ -79,6 +79,13 @@ class AdaFaceEmbedder:
         self.detector.prepare(ctx_id=0, det_size=det_size)
         self.model_path = self._ensure_model_file(model_path)
         self.model = self._load_model(self.model_path)
+        # If torch.compile was applied it compiles lazily on first inference,
+        # which would freeze the preview mid-tracking for 30-120s.
+        # Force compilation now at load time with a dummy forward pass.
+        if self.device.type == "cuda" and hasattr(torch, "compile"):
+            _dummy = np.zeros((112, 112, 3), dtype=np.uint8)
+            self._encode(_dummy)
+
 
     def detect_best(
         self, frame: np.ndarray
