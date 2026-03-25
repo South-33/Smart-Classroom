@@ -299,12 +299,24 @@ class FaceNoxAdapter(_BaseAdapter):
     def interpret(self, raw_output: np.ndarray) -> float:
         """
         FaceNox confirmed: raw_output[0] = real logit, raw_output[1] = spoof logit.
-        We compute a live probability via softmax on [real_logit, spoof_logit].
-        This maps naturally to [0, 1] with 0.5 threshold matching logit_diff > 0.
+        The repo decision rule is:  logit_diff = raw[0] - raw[1] >= logit_threshold
+        where logit_threshold = log(p/(1-p)) for probability threshold p.
+
+        We convert to a [0,1] probability via softmax so the rest of the pipeline
+        (median smoother, antispoof_threshold in config) stays in probability space.
+
+        Equivalence: softmax(x)[0] >= 0.5  ↔  x[0] - x[1] >= 0
+        At the natural boundary (threshold=0.5 / logit_threshold=0) the decisions
+        are bit-identical. Monotone outside it — higher threshold = stricter.
+
+        Guard: if the model already applies softmax internally (outputs sum to ~1),
+        apply it again would flatten scores. Detect and skip in that case.
         """
-        # CONFIRMED: index 0 = real, index 1 = spoof
-        # Using softmax to stay in [0, 1] probability space.
+        # CONFIRMED: index 0 = real, index 1 = spoof (raw logits)
         logits = raw_output[:2].astype(np.float64)
+        # Guard: skip softmax if the model bakes it in (outputs already sum to ~1)
+        if abs(logits.sum() - 1.0) <= 0.01:
+            return float(logits[0])   # already a probability
         exp = np.exp(logits - logits.max())
         probs = exp / exp.sum()
         return float(probs[0])  # index 0 = real/live probability
