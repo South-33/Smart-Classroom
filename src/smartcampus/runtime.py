@@ -1,0 +1,642 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import threading
+import tempfile
+
+import cv2
+import numpy as np
+
+from .backends import backend_id_for_name
+from .benchmark import BenchmarkManager
+from .config import AppConfig, load_config_payload
+from .identity import EnrollmentRegistry, EnrollmentStore
+from .jobs import JobManager
+from .presets import get_model_preset, list_model_presets
+
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+JOBS_DIR = ROOT_DIR / "data" / "jobs"
+BENCHMARKS_DIR = ROOT_DIR / "data" / "benchmarks"
+RUNTIME_DIR = ROOT_DIR / "data" / "runtime"
+LEGACY_ACTIVE_ENROLLMENT_PATH = RUNTIME_DIR / "active_enrollment.json"
+ENROLLMENT_REGISTRY_PATH = RUNTIME_DIR / "enrollment_registry.json"
+
+
+class SmartCampusRuntime:
+    def __init__(
+        self,
+        *,
+        jobs_dir: Path = JOBS_DIR,
+        benchmarks_dir: Path = BENCHMARKS_DIR,
+        runtime_dir: Path = RUNTIME_DIR,
+        enrollment_registry_path: Path = ENROLLMENT_REGISTRY_PATH,
+        legacy_active_enrollment_path: Path = LEGACY_ACTIVE_ENROLLMENT_PATH
+    ) -> None:
+        self.jobs_dir = jobs_dir
+        self.benchmarks_dir = benchmarks_dir
+        self.runtime_dir = runtime_dir
+        self.enrollment_registry_path = enrollment_registry_path
+        self.legacy_active_enrollment_path = legacy_active_enrollment_path
+        self.runtime_dir.mkdir(parents=True, exist_ok=True)
+        self.enrollment_lock = threading.RLock()
+        self.preview_lock = threading.RLock()
+        self.preview_capture: cv2.VideoCapture | None = None
+        self.preview_camera_index: int | None = None
+        self.preview_backend_name: str | None = None
+        self.enrollment_registry = EnrollmentRegistry.load(
+            self.enrollment_registry_path,
+            legacy_path=self.legacy_active_enrollment_path
+        )
+        self.job_manager = JobManager(self.jobs_dir)
+        self.benchmark_manager = BenchmarkManager(self.benchmarks_dir, self.job_manager)
+
+    def _windows_camera_name_hints(self) -> list[str]:
+        try:
+            from pygrabber.dshow_graph import FilterGraph
+
+            graph = FilterGraph()
+            names = [str(item).strip() for item in graph.get_input_devices() if str(item).strip()]
+            if names:
+                return names
+        except Exception:
+            pass
+
+        command = (
+            "Get-CimInstance Win32_PnPEntity | "
+            "Where-Object { $_.PNPClass -eq 'Camera' -or $_.Service -eq 'usbvideo' } | "
+            "Select-Object -ExpandProperty Name | ConvertTo-Json -Depth 2"
+        )
+        try:
+            result = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", command],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5
+            )
+        except Exception:
+            return []
+        if result.returncode != 0 or not result.stdout.strip():
+            return []
+        try:
+            payload = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            return []
+        if isinstance(payload, str):
+            names = [payload]
+        elif isinstance(payload, list):
+            names = [str(item) for item in payload if isinstance(item, str)]
+        else:
+            names = []
+        filtered: list[str] = []
+        seen: set[str] = set()
+        for name in names:
+            cleaned = name.strip()
+            if not cleaned or cleaned in seen:
+                continue
+            filtered.append(cleaned)
+            seen.add(cleaned)
+        return filtered
+
+    def _probe_camera_capture(self, camera_index: int) -> tuple[cv2.VideoCapture | None, str | None]:
+        backend_candidates: list[tuple[str, int | None]] = []
+        if hasattr(cv2, "CAP_DSHOW"):
+            backend_candidates.append(("DSHOW", cv2.CAP_DSHOW))
+        elif hasattr(cv2, "CAP_MSMF"):
+            backend_candidates.append(("MSMF", cv2.CAP_MSMF))
+        else:
+            backend_candidates.append(("DEFAULT", None))
+
+        for backend_name, backend in backend_candidates:
+            capture = cv2.VideoCapture(camera_index) if backend is None else cv2.VideoCapture(camera_index, backend)
+            if not capture.isOpened():
+                capture.release()
+                continue
+            capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            for _ in range(6):
+                ok, frame = capture.read()
+                if ok and frame is not None and frame.size > 0:
+                    return capture, backend_name
+            capture.release()
+        return None, None
+
+    def _release_preview_capture_locked(self) -> None:
+        if self.preview_capture is not None:
+            self.preview_capture.release()
+        self.preview_capture = None
+        self.preview_camera_index = None
+        self.preview_backend_name = None
+
+    def app_config_from_payload(self, payload: dict) -> AppConfig:
+        return load_config_payload(payload)
+
+    def preset_payload_for_id(self, preset_id: str) -> dict | None:
+        preset = get_model_preset(preset_id)
+        if preset is None:
+            return None
+        return {
+            "id": preset.id,
+            "label": preset.label,
+            "description": preset.description,
+            "config": preset.config
+        }
+
+    def backend_store_for_id(self, embedding_backend: str) -> EnrollmentStore:
+        with self.enrollment_lock:
+            return self.enrollment_registry.get_store(embedding_backend)
+
+    def store_for_config(self, config: AppConfig) -> EnrollmentStore:
+        return self.backend_store_for_id(backend_id_for_name(config.model.face_backend))
+
+    def enrollment_response(self, store: EnrollmentStore) -> dict:
+        summaries = store.summaries()
+        return {
+            "loaded": True,
+            "identities": summaries,
+            "count": len(summaries),
+            "embedding_backend": store.embedding_backend
+        }
+
+    def ensure_enrollment_backend_compatible(self, config: AppConfig, store: EnrollmentStore | None) -> None:
+        if store is None:
+            return
+        selected_backend = backend_id_for_name(config.model.face_backend)
+        if store.embedding_backend is None or store.is_compatible_with(selected_backend):
+            return
+        raise ValueError(
+            f"Enrollment embeddings use backend '{store.embedding_backend}', but the selected preset uses '{selected_backend}'."
+        )
+
+    def load_upload_store(
+        self,
+        payload: bytes | None,
+        *,
+        filename: str = "upload.json",
+        fallback_backend: str | None = None
+    ) -> EnrollmentStore | None:
+        if payload is None:
+            return None
+        with tempfile.NamedTemporaryFile("wb", suffix=Path(filename).suffix or ".json", delete=False) as tmp_file:
+            tmp_file_path = Path(tmp_file.name)
+            tmp_file.write(payload)
+
+        try:
+            store = EnrollmentStore.load(tmp_file_path)
+        finally:
+            tmp_file_path.unlink(missing_ok=True)
+
+        if fallback_backend is not None:
+            store.ensure_backend(fallback_backend)
+        return store
+
+    def import_enrollment_file(self, path: str | Path, fallback_backend: str | None = None) -> dict:
+        store = EnrollmentStore.load(path)
+        return self.set_active_enrollment_store(store, fallback_backend=fallback_backend)
+
+    def set_active_enrollment_store(
+        self,
+        store: EnrollmentStore,
+        *,
+        fallback_backend: str | None = None
+    ) -> dict:
+        resolved_backend = store.embedding_backend or fallback_backend
+        if resolved_backend is None:
+            raise ValueError("Enrollment file is missing embedding backend metadata")
+        with self.enrollment_lock:
+            resolved_store = self.enrollment_registry.replace_store(store, fallback_backend=resolved_backend)
+            self.enrollment_registry.save(self.enrollment_registry_path)
+        return self.enrollment_response(resolved_store)
+
+    def export_enrollment_store(self, embedding_backend: str, path: str | Path) -> Path:
+        store = self.backend_store_for_id(embedding_backend)
+        target = Path(path)
+        store.save(target)
+        return target
+
+    def get_active_enrollment(self, embedding_backend: str) -> dict:
+        return self.enrollment_response(self.backend_store_for_id(embedding_backend))
+
+    def clear_active_enrollment(self, embedding_backend: str) -> dict:
+        with self.enrollment_lock:
+            store = self.enrollment_registry.clear_store(embedding_backend)
+            self.enrollment_registry.save(self.enrollment_registry_path)
+        return self.enrollment_response(store)
+
+    def rename_active_enrollment(self, old_label: str, new_label: str, embedding_backend: str) -> dict:
+        with self.enrollment_lock:
+            store = self.enrollment_registry.get_store(embedding_backend)
+            if not store.rename(old_label, new_label):
+                raise KeyError("Identity not found")
+            self.enrollment_registry.save(self.enrollment_registry_path)
+        return self.enrollment_response(store)
+
+    def delete_active_enrollment(self, label: str, embedding_backend: str) -> dict:
+        with self.enrollment_lock:
+            store = self.enrollment_registry.get_store(embedding_backend)
+            if not store.delete(label):
+                raise KeyError("Identity not found")
+            self.enrollment_registry.save(self.enrollment_registry_path)
+        return self.enrollment_response(store)
+
+    def get_model_presets(self) -> dict:
+        return {"presets": list_model_presets()}
+
+    def create_video_job(
+        self,
+        video_path: str | Path,
+        config_payload: dict,
+        enrollment_store: EnrollmentStore | None = None
+    ) -> dict:
+        config = self.app_config_from_payload(config_payload)
+        active_store = self.store_for_config(config)
+        resolved_store = enrollment_store or active_store
+        self.ensure_enrollment_backend_compatible(config, resolved_store)
+        record = self.job_manager.create_video_job(
+            video_path=Path(video_path),
+            config=config,
+            config_payload=config_payload,
+            enrollment_store=resolved_store
+        )
+        return {"job_id": record.job_id, "status": record.status}
+
+    def create_camera_job(
+        self,
+        camera_index: int,
+        config_payload: dict,
+        enrollment_store: EnrollmentStore | None = None
+    ) -> dict:
+        config = self.app_config_from_payload(config_payload)
+        active_store = self.store_for_config(config)
+        resolved_store = enrollment_store or active_store
+        self.ensure_enrollment_backend_compatible(config, resolved_store)
+        record = self.job_manager.create_camera_job(
+            camera_index=camera_index,
+            config=config,
+            config_payload=config_payload,
+            enrollment_store=resolved_store
+        )
+        return {"job_id": record.job_id, "status": record.status}
+
+    def create_preview_stream_job(
+        self,
+        config_payload: dict,
+        *,
+        source_name: str = "browser preview",
+        enrollment_store: EnrollmentStore | None = None
+    ) -> dict:
+        config = self.app_config_from_payload(config_payload)
+        active_store = self.store_for_config(config)
+        resolved_store = enrollment_store or active_store
+        self.ensure_enrollment_backend_compatible(config, resolved_store)
+        record = self.job_manager.create_preview_stream_job(
+            source_name=source_name,
+            config=config,
+            config_payload=config_payload,
+            enrollment_store=resolved_store
+        )
+        return {"job_id": record.job_id, "status": record.status}
+
+    def get_job_record(self, job_id: str):
+        record = self.job_manager.get(job_id)
+        if record is None:
+            raise KeyError("Job not found")
+        return record
+
+    def get_job(self, job_id: str) -> dict:
+        record = self.get_job_record(job_id)
+        return {
+            "job_id": record.job_id,
+            "status": record.status,
+            "error": record.error,
+            "input_video_name": record.input_source_name,
+            "frame_count": record.frame_count,
+            "events": self.job_manager.read_events(record),
+            "analysis": self.job_manager.get_analysis(record),
+            "output_video_url": f"/api/jobs/{job_id}/video" if record.output_video_name else None,
+            "frame_url": f"/api/jobs/{job_id}/frame" if self.job_manager.has_latest_frame(record) else None,
+            "frame_history_url": f"/api/jobs/{job_id}/frames",
+            "tracks": self.job_manager.get_tracks(record),
+            "config": record.config,
+            "source_kind": record.source_kind,
+            "metrics": self.job_manager.get_metrics(record)
+        }
+
+    def get_job_tracks(self, job_id: str) -> dict:
+        record = self.get_job_record(job_id)
+        return {"tracks": self.job_manager.get_tracks(record)}
+
+    def stop_job(self, job_id: str) -> dict:
+        record = self.job_manager.stop(job_id)
+        if record is None:
+            raise KeyError("Job not found")
+        return {"job_id": record.job_id, "status": "stopping"}
+
+    def push_preview_frame(self, job_id: str, frame: np.ndarray, timestamp_ms: float) -> dict:
+        record = self.get_job_record(job_id)
+        if record.preview_frame_queue is None:
+            raise ValueError("Job is not accepting preview-stream frames")
+        self.job_manager.push_preview_frame(record, frame, timestamp_ms)
+        return {"ok": True}
+
+    def get_latest_frame_bytes(self, job_id: str) -> bytes:
+        record = self.get_job_record(job_id)
+        payload = self.job_manager.get_latest_frame(record)
+        if payload is None:
+            raise KeyError("Frame not ready")
+        return payload
+
+    def get_frame_history(self, job_id: str, start: int = 0, limit: int = 1000) -> dict:
+        record = self.get_job_record(job_id)
+        frames = self.job_manager.get_frame_history(record, start=start, limit=limit)
+        return {
+            "frames": frames,
+            "start": start,
+            "limit": limit,
+            "frame_count": record.frame_count,
+            "has_more": len(frames) >= limit
+        }
+
+    def get_output_video_path(self, job_id: str) -> Path:
+        record = self.get_job_record(job_id)
+        if record.output_video_name is None:
+            raise KeyError("Output video not ready")
+        video_path = record.job_dir / "output" / record.output_video_name
+        if not video_path.exists():
+            raise KeyError("Output video missing")
+        return video_path
+
+    def get_job_frame_image_bytes(self, job_id: str, frame_index: int) -> bytes:
+        video_path = self.get_output_video_path(job_id)
+        capture = cv2.VideoCapture(str(video_path))
+        try:
+            if not capture.isOpened():
+                raise RuntimeError("Unable to open output video")
+            capture.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
+            ok, frame = capture.read()
+            if not ok or frame is None or frame.size == 0:
+                raise KeyError("Frame not found in output video")
+            encoded_ok, encoded = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+            if not encoded_ok:
+                raise RuntimeError("Unable to encode output frame")
+            return encoded.tobytes()
+        finally:
+            capture.release()
+
+    def get_track_enrollment_session(self, job_id: str, track_id: int) -> dict:
+        record = self.get_job_record(job_id)
+        session = self.job_manager.get_enrollment_session(record, track_id)
+        if session is None:
+            raise KeyError("Enrollment session not found")
+        return {"session": session}
+
+    def start_track_enrollment_session(self, job_id: str, track_id: int, label: str) -> dict:
+        record = self.get_job_record(job_id)
+        snapshot = self.job_manager.get_track_snapshot(record, track_id)
+        if snapshot is None:
+            raise KeyError("Track not found")
+        configured_backend = backend_id_for_name(record.config.get("model", {}).get("face_backend", "insightface"))
+        embedding_backend = snapshot.embedding_backend or configured_backend
+        session = self.job_manager.start_enrollment_session(
+            record,
+            track_id=track_id,
+            label=label,
+            embedding_backend=embedding_backend
+        )
+        return {"ok": True, "session": session}
+
+    def cancel_track_enrollment_session(self, job_id: str, track_id: int) -> dict:
+        record = self.get_job_record(job_id)
+        session = self.job_manager.cancel_enrollment_session(record, track_id)
+        return {"ok": True, "session": session}
+
+    def commit_track_enrollment_session(self, job_id: str, track_id: int) -> dict:
+        record = self.get_job_record(job_id)
+        session = self.job_manager.get_enrollment_session(record, track_id)
+        if session is None:
+            raise KeyError("Enrollment session not found")
+        store = self.backend_store_for_id(session["embedding_backend"])
+        with self.enrollment_lock:
+            committed_session = self.job_manager.commit_enrollment_session(record, track_id, store)
+            self.enrollment_registry.save(self.enrollment_registry_path)
+            summaries = store.summaries()
+        return {
+            "ok": True,
+            "session": committed_session,
+            "identities": summaries,
+            "count": len(summaries),
+            "registered_label": committed_session["label"],
+            "saved_embeddings": committed_session["saved_embedding_count"],
+            "embedding_backend": store.embedding_backend
+        }
+
+    def register_track_identity(self, job_id: str, track_id: int, label: str) -> dict:
+        record = self.get_job_record(job_id)
+        snapshot = self.job_manager.get_track_snapshot(record, track_id)
+        if snapshot is None:
+            raise KeyError("Track not found")
+        if snapshot.embedding is None:
+            raise ValueError("Track has no face embedding to register")
+        if snapshot.embedding_backend is None:
+            raise ValueError("Track has no face backend metadata")
+        config = self.app_config_from_payload(record.config)
+        store = self.store_for_config(config)
+        with self.enrollment_lock:
+            store.upsert_embedding(label, snapshot.embedding, snapshot.embedding_backend)
+            self.enrollment_registry.save(self.enrollment_registry_path)
+            summaries = store.summaries()
+            embedding_backend = store.embedding_backend
+        return {
+            "ok": True,
+            "identities": summaries,
+            "count": len(summaries),
+            "registered_label": label,
+            "embedding_backend": embedding_backend
+        }
+
+    def runtime_info(self) -> dict:
+        info = {
+            "torch_cuda_available": False,
+            "torch_cuda_device": None,
+            "torch_version_cuda": None
+        }
+        try:
+            import torch
+
+            info["torch_cuda_available"] = bool(torch.cuda.is_available())
+            info["torch_version_cuda"] = torch.version.cuda
+            if torch.cuda.is_available():
+                info["torch_cuda_device"] = torch.cuda.get_device_name(0)
+        except Exception as exc:  # pragma: no cover - runtime only
+            info["error"] = str(exc)
+        return info
+
+    def runtime_cameras(self, max_index: int = 4) -> dict:
+        limit = max(1, min(8, int(max_index)))
+        name_hints = self._windows_camera_name_hints()
+        cameras: list[dict] = []
+        for index in range(limit):
+            capture, backend_name = self._probe_camera_capture(index)
+            if capture is None:
+                continue
+
+            width = int(capture.get(3) or 0)
+            height = int(capture.get(4) or 0)
+            fps = float(capture.get(5) or 0.0)
+            ok, frame = capture.read()
+            capture.release()
+
+            if not ok or frame is None or frame.size == 0:
+                continue
+
+            name = name_hints[index] if index < len(name_hints) else f"Camera {index}"
+            cameras.append(
+                {
+                    "index": index,
+                    "name": name,
+                    "system_name_hint": name_hints[index] if index < len(name_hints) else None,
+                    "width": width,
+                    "height": height,
+                    "fps": round(fps, 2) if fps > 0 else None,
+                    "backend": backend_name
+                }
+            )
+        return {"cameras": cameras}
+
+    def preview_camera(self, camera_index: int) -> dict:
+        with self.preview_lock:
+            if self.preview_capture is None or self.preview_camera_index != camera_index:
+                self._release_preview_capture_locked()
+                capture, backend_name = self._probe_camera_capture(camera_index)
+                if capture is None:
+                    raise RuntimeError("Unable to open camera for preview")
+                self.preview_capture = capture
+                self.preview_camera_index = camera_index
+                self.preview_backend_name = backend_name
+
+            capture = self.preview_capture
+            if capture is None:
+                raise RuntimeError("Camera preview is unavailable")
+
+            ok, frame = capture.read()
+            if not ok or frame is None or frame.size == 0:
+                self._release_preview_capture_locked()
+                capture, backend_name = self._probe_camera_capture(camera_index)
+                if capture is None:
+                    raise RuntimeError("Camera preview frame is unavailable")
+                self.preview_capture = capture
+                self.preview_camera_index = camera_index
+                self.preview_backend_name = backend_name
+                ok, frame = capture.read()
+                if not ok or frame is None or frame.size == 0:
+                    self._release_preview_capture_locked()
+                    raise RuntimeError("Camera preview frame is unavailable")
+
+            width = int(frame.shape[1])
+            height = int(frame.shape[0])
+            fps = float(capture.get(5) or 0.0)
+            encoded_ok, encoded = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+            if not encoded_ok:
+                raise RuntimeError("Unable to encode camera preview")
+            return {
+                "frame_bytes": encoded.tobytes(),
+                "width": width,
+                "height": height,
+                "fps": round(fps, 2) if fps > 0 else None,
+                "backend": self.preview_backend_name
+            }
+
+    def stop_camera_preview(self) -> None:
+        with self.preview_lock:
+            self._release_preview_capture_locked()
+
+    def list_stress_presets(self) -> dict:
+        return {"stress_presets": self.benchmark_manager.list_stress_presets()}
+
+    def list_benchmark_events(self) -> dict:
+        return {"events": self.benchmark_manager.list_events()}
+
+    def create_benchmark_event(self, title: str, notes: str = "") -> dict:
+        return {"event": self.benchmark_manager.create_event(title, notes)}
+
+    def get_benchmark_event(self, event_id: str) -> dict:
+        event = self.benchmark_manager.get_event(event_id)
+        if event is None:
+            raise KeyError("Benchmark event not found")
+        return {"event": event}
+
+    def add_benchmark_view(
+        self,
+        *,
+        event_id: str,
+        source_path: str | Path,
+        original_name: str,
+        label: str,
+        camera_role: str,
+        expected_direction: str
+    ) -> dict:
+        view = self.benchmark_manager.add_view(
+            event_id=event_id,
+            source_path=Path(source_path),
+            original_name=original_name,
+            label=label,
+            camera_role=camera_role,
+            expected_direction=expected_direction
+        )
+        event = self.benchmark_manager.get_event(event_id)
+        return {"view": view, "event": event}
+
+    def create_benchmark_variants(self, view_id: str, stress_preset_ids: list[str]) -> dict:
+        variants = self.benchmark_manager.create_variants_for_view(view_id, stress_preset_ids)
+        source_event_id = variants[0]["event_id"] if variants else None
+        event = None if source_event_id is None else self.benchmark_manager.get_event(source_event_id)
+        return {"variants": variants, "event": event}
+
+    def list_benchmark_suites(self) -> dict:
+        return {"suites": self.benchmark_manager.list_suites()}
+
+    def create_benchmark_suite(
+        self,
+        *,
+        name: str,
+        event_ids: list[str],
+        preset_ids: list[str],
+        stress_preset_ids: list[str]
+    ) -> dict:
+        suite = self.benchmark_manager.create_suite(
+            name=name,
+            event_ids=event_ids,
+            preset_ids=preset_ids,
+            stress_preset_ids=stress_preset_ids,
+            preset_lookup=self.preset_payload_for_id,
+            config_loader=self.app_config_from_payload,
+            store_for_config=self.store_for_config
+        )
+        return {"suite": suite}
+
+    def get_benchmark_suite(self, suite_id: str) -> dict:
+        suite = self.benchmark_manager.get_suite(suite_id)
+        if suite is None:
+            raise KeyError("Benchmark suite not found")
+        return {"suite": suite}
+
+    def update_benchmark_case_review(
+        self,
+        *,
+        case_id: str,
+        identity_correct: bool | None,
+        direction_correct: bool | None,
+        usable_for_prod: bool | None,
+        notes: str
+    ) -> dict:
+        case = self.benchmark_manager.update_case_review(
+            case_id=case_id,
+            identity_correct=identity_correct,
+            direction_correct=direction_correct,
+            usable_for_prod=usable_for_prod,
+            notes=notes
+        )
+        return {"case": case}

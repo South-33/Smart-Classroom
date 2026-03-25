@@ -93,6 +93,17 @@ class PosedFaceEmbedder:
         )
 
 
+class SequenceTracker:
+    def __init__(self, frames: list[list[PersonTrack]]) -> None:
+        self.frames = frames
+        self.index = 0
+
+    def track(self, _frame: np.ndarray) -> list[PersonTrack]:
+        current = self.frames[min(self.index, len(self.frames) - 1)]
+        self.index += 1
+        return current
+
+
 def test_identity_updates_continue_without_face_check_cap() -> None:
     pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
     pipeline.config = AppConfig(
@@ -170,3 +181,69 @@ def test_identity_updates_capture_pose_state() -> None:
     assert rendered.shape == frame.shape
     assert snapshots[0].pose_bucket == "left"
     assert snapshots[0].pose_verified is True
+
+
+def test_guest_label_reuses_recent_track_after_short_fragmentation() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
+        camera=CameraConfig()
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=1, bbox=(10, 10, 170, 170), confidence=0.8)],
+            [PersonTrack(track_id=2, bbox=(18, 12, 176, 174), confidence=0.81)]
+        ]
+    )
+
+    frame = np.zeros((220, 220, 3), dtype=np.uint8)
+    _rendered0, snapshots0, _events0 = pipeline.process_frame(frame, 0, 0.0)
+    _rendered1, snapshots1, _events1 = pipeline.process_frame(frame, 1, 33.3)
+
+    assert snapshots0[0].label == "Guest-1"
+    assert snapshots1[0].label == "Guest-1"
+    assert pipeline.identity_states[2].guest_label == "Guest-1"
+    assert pipeline.identity_states[2].face_hits == 2
+
+
+def test_guest_label_does_not_reuse_for_far_apart_new_track() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
+        camera=CameraConfig()
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+            [PersonTrack(track_id=2, bbox=(150, 20, 210, 180), confidence=0.81)]
+        ]
+    )
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    _rendered0, snapshots0, _events0 = pipeline.process_frame(frame, 0, 0.0)
+    _rendered1, snapshots1, _events1 = pipeline.process_frame(frame, 1, 33.3)
+
+    assert snapshots0[0].label == "Guest-1"
+    assert snapshots1[0].label == "Guest-2"

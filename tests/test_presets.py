@@ -5,11 +5,13 @@ from smartcampus.presets import get_model_preset, list_model_presets
 
 def test_preset_catalog_exposes_expected_presets() -> None:
     presets = list_model_presets()
-    preset_ids = {preset["id"] for preset in presets}
+    preset_ids = [preset["id"] for preset in presets]
 
-    assert "yolo-bytetrack-insightface" in preset_ids
-    assert "yolo-botsort-insightface" in preset_ids
-    assert "yolo-bytetrack-opencv-sface" in preset_ids
+    assert preset_ids == [
+        "yolo26s-bytetrack-adaface",
+        "yolo26s-bytetrack-adaface-plus",
+        "yolo26s-bytetrack-insightface"
+    ]
 
 
 def test_get_model_preset_returns_full_config() -> None:
@@ -18,3 +20,36 @@ def test_get_model_preset_returns_full_config() -> None:
     assert preset is not None
     assert preset.config["model"]["face_backend"] == "insightface"
     assert preset.config["face"]["enrollment_pose"]["enabled"] is True
+
+
+def test_adaface_preset_declares_backend_specific_model_path() -> None:
+    preset = get_model_preset("yolo26s-bytetrack-adaface")
+
+    assert preset is not None
+    assert preset.config["model"]["face_backend"] == "adaface"
+    assert preset.config["model"]["adaface_model_path"].endswith("adaface_ir101_ms1mv2.pt")
+    assert preset.config["model"]["yolo_model"] == "yolo26s.pt"
+    assert preset.config["face"]["min_det_score"] == 0.3
+    assert preset.config["face"]["min_blur_score"] == 5.0
+    assert preset.config["face"]["face_check_interval"] == 1
+
+
+def test_adaface_plus_preset_relaxes_face_gates() -> None:
+    preset = get_model_preset("yolo26s-bytetrack-adaface-plus")
+
+    assert preset is not None
+    assert preset.config["model"]["face_backend"] == "adaface"
+    assert preset.config["model"]["yolo_model"] == "yolo26s.pt"
+    assert preset.config["face"]["min_face_size"] == 32
+    assert preset.config["face"]["min_det_score"] == 0.0
+    assert preset.config["face"]["min_blur_score"] == 0.0
+    assert preset.config["face"]["face_check_interval"] == 1
+
+
+def test_legacy_yolo11s_preset_remains_addressable_for_old_runs() -> None:
+    preset = get_model_preset("yolo11s-bytetrack-adaface")
+
+    assert preset is not None
+    assert preset.config["model"]["yolo_model"] == "yolo11s.pt"
+    assert preset.config["model"]["face_backend"] == "adaface"
+    assert "(Legacy)" in preset.label

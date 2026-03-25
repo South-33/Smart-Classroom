@@ -14,12 +14,16 @@ Requires-Dist: onnxruntime-gpu>=1.18; extra == "prototype"
 Requires-Dist: fastapi>=0.115; extra == "prototype"
 Requires-Dist: uvicorn>=0.32; extra == "prototype"
 Requires-Dist: python-multipart>=0.0.12; extra == "prototype"
+Provides-Extra: desktop
+Requires-Dist: PySide6>=6.8; extra == "desktop"
 Provides-Extra: test
 Requires-Dist: pytest>=8.3; extra == "test"
 
 # SmartCampus2
 
-This repo starts from the conclusions that survived multiple research passes and one aggressive audit. It does **not** assume we already know the single best ML stack. The current goal is narrower: keep only the verified research, implement one fast prototype path, and make the major ML pieces swappable so the next step is benchmarking, not re-arguing theory.
+This repo is both the project README and the current pipeline ledger. It keeps the last trusted conclusions, the active baseline, and the next realistic benchmark candidates in one place so model decisions are grounded in evidence instead of memory.
+
+It does **not** assume we already know the single best ML stack. The current goal is narrower: keep only the verified research, implement one fast prototype path, and make the major ML pieces swappable so the next step is benchmarking, not re-arguing theory.
 
 ## What We Know
 
@@ -70,6 +74,18 @@ This is one of the strongest conclusions from the audit. At minimum, gate on:
 - blur / sharpness
 
 If low-quality frames are allowed into enrollment or live matching, the recognition model matters less than the bad inputs.
+
+### 4a. Enrollment quality is part of the model pipeline
+
+Enrollment should not be treated as "upload some selfies." The current repo direction is:
+
+- guided enrollment first
+- quality-scored samples
+- duplicate rejection
+- coverage across frontal / left / right / tilt / distance prompts
+- curated save output instead of blindly storing every accepted frame
+
+This matters because weak or narrow enrollment often causes more practical identity drift than minor detector swaps.
 
 ### 5. Open-set thresholding is acceptable for MVP, but not "solved"
 
@@ -163,7 +179,103 @@ Official sources:
 - [MMDetection](https://github.com/open-mmlab/mmdetection)
 - [Ultralytics](https://github.com/ultralytics/ultralytics)
 
-### 10. FAISS is useful, but not required at MVP scale
+### 10. The current baseline is competent, but not definitive
+
+The strongest current conclusion is not "we found the final stack." It is:
+
+- `YOLO26s + ByteTrack + AdaFace` is the current main implementation target
+- the older `YOLO11n + ByteTrack + InsightFace` path is still useful as a historical control
+- neither should be treated as "solved" without doorway-specific benchmarks
+
+Why this is the current baseline:
+
+- `YOLO26s` is now available on the same Ultralytics path and is the better detector tier to center new work on
+- `ByteTrack` is a strong, simple MOT baseline
+- `AdaFace` has better low-quality robustness than the older ArcFace baseline and is now integrated end to end
+
+Why this is not the final answer:
+
+- detector tuning and live-harness measurement still matter
+- tracker gains are still possible in grouped doorway clips
+- deployment licensing still matters
+
+Official sources:
+
+- [Ultralytics YOLO docs](https://docs.ultralytics.com/)
+- [ByteTrack paper](https://www.ecva.net/papers/eccv_2022/papers_ECCV/html/315_ECCV_2022_paper.php)
+- [AdaFace](https://github.com/mk-minchul/AdaFace)
+
+### 11. The biggest likely improvement headroom is in face recognition
+
+The research direction that looks most promising is:
+
+- keep the detector/tracker baseline stable first
+- investigate stronger face embeddings before thrashing the rest of the stack
+
+The reason is practical:
+
+- doorway attendance fails more often on pose, blur, glasses, partial occlusion, and weak face crops than on generic person detection
+- tracker upgrades help continuity, but usually do not rescue weak face evidence by themselves
+
+Candidate face-recognition directions worth tracking:
+
+- `InsightFace / ArcFace` as the legacy control
+- `AdaFace` as the current quality-aware main path
+- `MagFace` as another quality-aware embedding candidate
+- `OpenCV YuNet + SFace` as the lightweight clean-license fallback
+
+Official sources:
+
+- [CVLFace](https://github.com/mk-minchul/CVLface)
+- [AdaFace paper](https://arxiv.org/abs/2204.00964)
+- [MagFace paper](https://openaccess.thecvf.com/content/CVPR2021/html/Meng_MagFace_A_Universal_Representation_for_Face_Recognition_and_Quality_Assessment_CVPR_2021_paper.html)
+- [OpenCV YuNet + SFace tutorial](https://docs.opencv.org/4.x/d0/dd4/tutorial_dnn_face.html)
+
+### 12. Tracker upgrades are worth testing, but are likely a second-order gain
+
+The practical tracker candidates still worth comparing are:
+
+- `ByteTrack`
+- `BoT-SORT`
+- `OC-SORT`
+
+What we should assume:
+
+- `ByteTrack` stays the baseline until benchmark evidence says otherwise
+- `BoT-SORT` is a reasonable higher-ID-consistency candidate
+- `OC-SORT` is a speed-first candidate if simpler motion-driven tracking is enough
+
+What we should **not** assume:
+
+- that any tracker paper winner automatically wins on a doorway with your exact angles and behavior
+
+Official sources:
+
+- [BoT-SORT paper](https://arxiv.org/abs/2206.14651)
+- [OC-SORT paper](https://openaccess.thecvf.com/content/CVPR2023/html/Cao_Observation-Centric_SORT_Rethinking_SORT_for_Robust_Multi-Object_Tracking_CVPR_2023_paper.html)
+
+### 13. Licensing is part of model selection, not an afterthought
+
+The repo should keep prototype speed and deployment safety separate.
+
+Current practical caveats:
+
+- Ultralytics YOLO is convenient, but AGPL-licensed by default
+- `InsightFace` code is open source, but pretrained-pack usage still needs care for non-prototype deployment
+- `OpenCV YuNet + SFace` remains the cleanest low-friction fallback
+
+That means benchmark decisions should record both:
+
+- performance
+- licensing/deployment risk
+
+Official sources:
+
+- [Ultralytics licensing](https://www.ultralytics.com/license)
+- [InsightFace model licensing page](https://www.insightface.ai/services/models-commercial-licensing)
+- [OpenCV Zoo SFace model folder](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface)
+
+### 14. FAISS is useful, but not required at MVP scale
 
 Verified:
 
@@ -183,6 +295,7 @@ These questions are not solved by more broad research alone:
 - whether `ByteTrack` or `OC-SORT` is better on your camera angle
 - whether motion-only tracking is enough for your doorway
 - whether `SFace` is good enough on your footage
+- whether `AdaFace` or `MagFace` is worth the integration cost on your footage
 - what unknown threshold is safe enough for your false-match tolerance
 - whether close groups need a ReID-based tracker immediately
 
@@ -210,6 +323,7 @@ Why this is not the final answer:
 - Ultralytics licensing is not the final deployment-safe path
 - InsightFace pretrained packs are prototype-only unless replaced or licensed
 - the tracker still needs benchmarking against alternatives
+- face-recognition still has candidate headroom beyond the baseline
 
 ## Implementation Rules in This Repo
 
@@ -217,6 +331,103 @@ Why this is not the final answer:
 - keep model-specific code behind interfaces
 - keep enrollment and live inference separate
 - avoid adding recurring-unknown clustering, FAISS, or fine-tuning before the baseline works
+
+## Pipeline Ledger
+
+This is the current trusted ranking of where future improvement effort should go.
+
+### Current Stack
+
+- preset: `yolo26s-bytetrack-adaface`
+- detector: `YOLO26s`
+- tracker: `ByteTrack`
+- face detector: `SCRFD`
+- face encoder: official `AdaFace` IR101 / ResNet100 checkpoint
+- identity decision: aggregated per-track evidence with `accepted / hold / unknown`
+- primary harness: `PySide6` desktop app with native camera or offline clip sources
+- secondary harness: browser test console for debug and convenience only
+- enrollment: guided, pose-verified, curated samples with duplicate rejection and backend-specific embedding storage
+
+Why this is now the main stack:
+
+- YOLO26s is the new detector centerline for this repo
+- AdaFace is already integrated and materially better matched to low-quality doorway crops
+- the desktop harness removes browser upload/polling from the authoritative benchmark path
+- it keeps the existing ByteTrack + SCRFD + track-level decision logic stable
+
+Implementation notes:
+
+- the first AdaFace run downloads the official checkpoint to `data/models/adaface_ir101_ms1mv2.pt` if it is not already present
+- the encoder input stays on a landmark-aligned `112x112` face crop built from SCRFD keypoints, with a small alignment padding margin
+- enrollment storage stays backend-specific, so AdaFace embeddings never mix with InsightFace or SFace enrollment JSON
+- the desktop harness uses the shared `SmartCampusRuntime` application layer directly instead of routing live runs through FastAPI
+
+### Main Presets
+
+The main preset catalog is now:
+
+1. `yolo26s-bytetrack-adaface`
+   `YOLO26s + ByteTrack + SCRFD + AdaFace`
+2. `yolo26s-bytetrack-adaface-plus`
+   same stack with loose face gates to test upstream starvation
+3. `yolo26s-bytetrack-insightface`
+   legacy ArcFace control on the new YOLO26s detector path
+
+These are the only presets presented as current/recommended options in the app surfaces.
+
+### Legacy Presets
+
+Older YOLO11 presets are still loadable by id for historical benchmark cases and old artifacts, but they are no longer the public default catalog:
+
+- `yolo-bytetrack-adaface`
+- `yolo-bytetrack-adaface-plus`
+- `yolo-bytetrack-insightface`
+- `yolo11s-bytetrack-adaface`
+
+This keeps compatibility with old saved suite cases without pushing the repo back to a YOLO11-first story.
+
+### Harness Direction
+
+The repo now treats the desktop harness as the primary real-time benchmark surface:
+
+- live camera testing should use native backend capture from the desktop app
+- offline clip testing remains the source of truth for detector and face-backend comparisons
+- the web UI remains available for debug, presets, and convenience workflows
+- browser preview ingest is no longer the authoritative place to judge live FPS or detector throughput
+
+### Practical Benchmark Order
+
+Keep the matrix small and answer one question at a time.
+
+1. `Current main stack`
+   `YOLO26s + ByteTrack + SCRFD + AdaFace`
+2. `Gate starvation check`
+   `YOLO26s + ByteTrack + SCRFD + AdaFace+`
+3. `Legacy control`
+   `YOLO26s + ByteTrack + SCRFD + ArcFace / InsightFace`
+4. `Legacy detector control`
+   `YOLO11n + ByteTrack + SCRFD + AdaFace`
+5. `Ceiling stack`
+   stronger detector + `BoT-SORT` + `SCRFD` + `AdaFace ResNet100`
+
+Only after those should the repo spend time on:
+
+1. `ByteTrack` vs `BoT-SORT` in crowded doorway clips
+2. stronger detector A/Bs only if YOLO26s still misses doorway entrants
+3. `YuNet + SFace` as the lightweight clean-license fallback
+
+### What To Measure
+
+Model changes should be judged by:
+
+- identification precision
+- false known matches
+- unknown rate
+- usable face samples per crossing
+- time to first confident match
+- throughput / latency
+
+Do **not** rank pipelines by one synthetic score alone.
 
 ## Suggested Benchmark Order
 
@@ -239,24 +450,34 @@ The first measurements to care about are:
 
 ## Project Layout
 
+- `src/smartcampus/desktop.py`: primary PySide6 benchmark harness
+- `src/smartcampus/runtime.py`: shared application layer for desktop and server
 - `src/smartcampus/cli.py`: CLI entrypoint
+- `src/smartcampus/server.py`: secondary FastAPI surface for the web console
 - `src/smartcampus/pipeline.py`: video loop and drawing
 - `src/smartcampus/doorway.py`: doorway state machine
 - `src/smartcampus/identity.py`: enrollment store and matching
 - `src/smartcampus/backends/ultralytics_tracker.py`: fast prototype tracking backend
 - `src/smartcampus/backends/insightface_embedder.py`: fast prototype face backend
+- `src/smartcampus/backends/adaface_embedder.py`: SCRFD + AdaFace IR101 face backend
 - `config.example.json`: editable runtime settings
 
 ## Quick Start
 
 1. Create a Python environment.
-2. Install the prototype dependencies:
+2. Install the prototype and desktop dependencies:
 
 ```bash
-pip install -e .[prototype]
+pip install -e .[prototype,desktop]
 ```
 
-3. Enroll people from a folder laid out like:
+3. Launch the primary desktop harness:
+
+```bash
+python -m smartcampus.desktop
+```
+
+4. Enroll people from a folder laid out like:
 
 ```text
 sample_enrollment/
@@ -267,7 +488,7 @@ sample_enrollment/
     1.jpg
 ```
 
-4. Build the enrollment file:
+5. Build the enrollment file:
 
 ```bash
 python -m smartcampus.cli enroll --input sample_enrollment --output data/enrolled_faces.json
@@ -275,13 +496,15 @@ python -m smartcampus.cli enroll --input sample_enrollment --output data/enrolle
 
 Enrollment files now store the face-embedding backend they were created with. An `InsightFace` enrollment is not reused for `OpenCV SFace`, and vice versa.
 
-5. Run on a video:
+The AdaFace preset follows the same rule. Its embeddings are stored under a distinct backend id and are not interchangeable with the InsightFace baseline.
+
+6. Run on a video from the CLI:
 
 ```bash
 python -m smartcampus.cli run --source path/to/video.mp4 --config config.example.json --enrollment data/enrolled_faces.json --output-video output/annotated.mp4 --events output/events.jsonl
 ```
 
-6. Run on a webcam:
+7. Run on a webcam from the CLI:
 
 ```bash
 python -m smartcampus.cli run --source 0 --config config.example.json --enrollment data/enrolled_faces.json
@@ -289,7 +512,9 @@ python -m smartcampus.cli run --source 0 --config config.example.json --enrollme
 
 ## Web Test UI
 
-The repo also includes a frontend test console under `web/`. It is intentionally focused on UX for evaluation:
+The repo also includes a frontend test console under `web/`, but it is now a secondary/debug surface rather than the authoritative benchmark harness.
+
+Use it for:
 
 - load a doorway video
 - switch to live webcam mode
@@ -328,15 +553,28 @@ Current scope:
 - the web UI can explain track metrics inline instead of exposing raw sentinels
 - the web UI can keep a backend-compatible enrollment JSON active between runs
 - the web UI can compare preset runs one at a time with recent-run cards
+- the web UI defaults to `YOLO26s + ByteTrack + AdaFace` and only exposes the YOLO26s main presets
 - the backend CLI still exists for direct debugging and scripting
+
+The `OpenCV YuNet + SFace` preset is availability-checked at runtime. It stays disabled until these local model files exist under `data/models/`:
+
+- `face_detection_yunet_2023mar.onnx`
+- `face_recognition_sface_2021dec.onnx`
 
 ## Next Benchmark Variants
 
-Once this baseline runs, the next comparisons should be:
+Once the current baseline is stable, the next comparisons should be:
 
-1. compare `ByteTrack` vs `BoT-SORT` on the same doorway clips
-2. compare `InsightFace` vs `OpenCV YuNet + SFace` with backend-matched enrollments
-3. compare thresholds and quality gates on the same clips
-4. add a dedicated `OC-SORT` backend if the Ultralytics tracker variants are not enough
+1. compare `YOLO26s + AdaFace` against `YOLO26s + AdaFace+` to measure gate starvation vs false positives
+2. compare the legacy `YOLO26s + InsightFace` control against the AdaFace main stack
+3. compare the legacy `YOLO11n + AdaFace` control only if you need to isolate detector-family gains from historical runs
+4. run the offline ceiling test with a stronger detector + `BoT-SORT` + `SCRFD` + `AdaFace ResNet100`
+5. A/B the same ceiling stack against `MagFace ResNet100`
+6. compare `ByteTrack` vs `BoT-SORT` only if multi-person doorway clips show real track-switch problems
+7. compare `OpenCV YuNet + SFace` only as the lightweight clean-license fallback
 
-That is where the real decision will come from.
+That is the shortest path to answering three different questions cleanly:
+
+- what the repo does today
+- whether the current gates are starving the live stack
+- what the real ceiling looks like on this hardware once the main harness is trustworthy

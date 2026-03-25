@@ -202,3 +202,22 @@ def test_frame_history_round_trips_frame_bundles(tmp_path) -> None:
     assert frames[0]["timestamp_ms"] == 233.4
     assert frames[0]["tracks"][0]["track_id"] == 1
     assert frames[0]["events"][0]["direction"] == "entry"
+
+
+def test_job_metrics_record_source_and_processing_timing(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+
+    manager._record_source_info(record, 30.0, 1280, 720)
+    manager._record_processing_timing(record, 22.5)
+    manager._record_processing_timing(record, 27.5)
+
+    metrics = manager.get_metrics(record)
+
+    assert metrics["source_fps"] == 30.0
+    assert metrics["source_width"] == 1280
+    assert metrics["source_height"] == 720
+    assert metrics["processed_frames"] == 2
+    assert metrics["last_processing_ms"] == 27.5
+    assert metrics["average_processing_ms"] == 25.0
+    assert metrics["processed_fps"] == 40.0

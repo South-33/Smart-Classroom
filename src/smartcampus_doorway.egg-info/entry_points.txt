@@ -1,0 +1,2 @@
+[console_scripts]
+smartcampus-desktop = smartcampus.desktop:main

@@ -116,9 +116,10 @@ type RunConfig = {
     yolo_model: string;
     tracker: string;
     person_confidence: number;
-    face_backend: "insightface" | "opencv_sface";
+    face_backend: "insightface" | "adaface" | "opencv_sface";
     face_det_size: [number, number];
     face_providers: string[];
+    adaface_model_path: string | null;
     opencv_face_detector: string | null;
     opencv_face_recognizer: string | null;
   };
@@ -204,6 +205,8 @@ type EnrollmentCommitResponse = EnrollmentResponse & {
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://127.0.0.1:8000";
 const LEGACY_INSIGHTFACE_BACKEND = "insightface-buffalo_l";
+const ADAFACE_BACKEND = "adaface-scrfd-ir101-ms1mv2";
+const DEFAULT_WEB_PRESET_ID = "yolo26s-bytetrack-adaface";
 const PREVIEW_UPLOAD_MAX_WIDTH = 1280;
 const PREVIEW_CAPTURE_CONSTRAINTS = {
   width: { ideal: 1280, max: 1280 },
@@ -224,7 +227,9 @@ function formatScore(value: number | null | undefined): string {
 }
 
 function backendIdForFaceBackend(faceBackend: RunConfig["model"]["face_backend"]): string {
-  return faceBackend === "opencv_sface" ? "opencv-yunet-sface" : LEGACY_INSIGHTFACE_BACKEND;
+  if (faceBackend === "opencv_sface") return "opencv-yunet-sface";
+  if (faceBackend === "adaface") return ADAFACE_BACKEND;
+  return LEGACY_INSIGHTFACE_BACKEND;
 }
 
 function getBackendCameraLabel(device: BackendCameraDevice, browserCamera?: CameraDevice): string {
@@ -291,6 +296,19 @@ function formatSampleState(track: TrackDisplaySnapshot, faceCheckInterval: numbe
   const freshness = track.sample_age_frames < faceCheckInterval ? "recent cached face sample" : "stale cached face sample";
   const ageLabel = track.sample_age_frames === 1 ? "1 frame" : `${track.sample_age_frames} frames`;
   return `${freshness} from ${ageLabel} ago`;
+}
+
+function formatFreshFaceReason(track: TrackDisplaySnapshot, faceCheckInterval: number): string {
+  if (!track.registerable) {
+    return track.face_rejection_reason ?? "No usable face sample yet";
+  }
+  if (track.sample_state === "live") return "Captured on this frame";
+  if (track.sample_age_frames === null) return "Usable sample available";
+  if (track.face_checks_exhausted) return "Sampling paused by cap";
+  if (track.sample_age_frames < faceCheckInterval) {
+    return `Last usable sample ${track.sample_age_frames}f ago`;
+  }
+  return `Last usable sample ${track.sample_age_frames}f ago`;
 }
 
 function formatTrackReadiness(track: TrackDisplaySnapshot, faceCheckInterval: number): string {
@@ -671,20 +689,21 @@ export default function App() {
         model: {
           preset_id: "none",
           preset_label: "No preset",
-          yolo_model: "yolo11n.pt",
+          yolo_model: "yolo26s.pt",
           tracker: "bytetrack.yaml",
           person_confidence: personConfidence,
-          face_backend: "insightface",
+          face_backend: "adaface",
           face_det_size: [640, 640],
           face_providers: ["CUDAExecutionProvider", "CPUExecutionProvider"],
+          adaface_model_path: "data/models/adaface_ir101_ms1mv2.pt",
           opencv_face_detector: null,
           opencv_face_recognizer: null
         },
         doorway: { axis, outside_max: outsideMax, inside_min: insideMin, stable_frames: stableFrames },
           face: {
             min_face_size: minFaceSize,
-            min_det_score: 0.6,
-            min_blur_score: 20,
+            min_det_score: 0.3,
+            min_blur_score: 5,
             hold_threshold: holdThreshold,
             match_threshold: matchThreshold,
             match_margin: matchMargin,
@@ -775,7 +794,11 @@ export default function App() {
     startTransition(() => {
       setPresets(payload.presets ?? []);
       if (!selectedPresetId && payload.presets?.length) {
-        applyPresetDraft(payload.presets.find((preset) => preset.available) ?? payload.presets[0]);
+        applyPresetDraft(
+          payload.presets.find((preset) => preset.id === DEFAULT_WEB_PRESET_ID && preset.available)
+          ?? payload.presets.find((preset) => preset.available)
+          ?? payload.presets[0]
+        );
       }
     });
   }
@@ -1739,6 +1762,7 @@ export default function App() {
                             id={`track-${track.track_id}-fresh`}
                             label="fresh face"
                             value={getFreshFaceValue(track, activeFaceInterval)}
+                            detail={formatFreshFaceReason(track, activeFaceInterval)}
                             helpText="Whether the last usable face sample is live, still recent, stale, paused, or unavailable for this run."
                             openTooltipId={openTooltipId}
                             setOpenTooltipId={setOpenTooltipId}
@@ -2115,6 +2139,7 @@ function Metric({
   id,
   label,
   value,
+  detail,
   helpText,
   openTooltipId,
   setOpenTooltipId
@@ -2122,6 +2147,7 @@ function Metric({
   id: string;
   label: string;
   value: string;
+  detail?: string;
   helpText: string;
   openTooltipId: string | null;
   setOpenTooltipId: (id: string | null) => void;
@@ -2153,6 +2179,7 @@ function Metric({
         </button>
       </div>
       <strong>{value}</strong>
+      {detail ? <small className="metric-detail">{detail}</small> : null}
       {isOpen ? (
         <div id={`${id}-tooltip`} role="tooltip" className="metric-tooltip">
           {helpText}

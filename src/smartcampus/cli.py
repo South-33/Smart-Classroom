@@ -7,8 +7,7 @@ import cv2
 import numpy as np
 
 from .backends import backend_id_for_name
-from .backends.insightface_embedder import InsightFaceEmbedder
-from .backends.opencv_sface_embedder import OpenCvSFaceEmbedder
+from .backends.factory import create_face_embedder
 from .config import load_config
 from .identity import EnrollmentStore
 from .pipeline import DoorwayPipeline
@@ -66,19 +65,7 @@ def curate_directory_embeddings(embeddings: list[tuple[np.ndarray, float]]) -> l
 
 def enroll_from_directory(input_dir: str, output_path: str, config_path: str) -> None:
     config = load_config(config_path)
-    embedder = (
-        OpenCvSFaceEmbedder(
-            detector_model=config.model.opencv_face_detector,
-            recognizer_model=config.model.opencv_face_recognizer,
-            face_config=config.face
-        )
-        if config.model.face_backend == "opencv_sface"
-        else InsightFaceEmbedder(
-            det_size=config.model.face_det_size,
-            providers=config.model.face_providers,
-            face_config=config.face
-        )
-    )
+    embedder = create_face_embedder(config)
     store = EnrollmentStore([])
 
     root = Path(input_dir)

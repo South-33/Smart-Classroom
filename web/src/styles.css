@@ -946,6 +946,12 @@ input[type="range"] {
   word-break: break-word;
 }
 
+.metric-detail {
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.25;
+}
+
 .metric-tooltip {
   position: absolute;
   top: calc(100% + 0.45rem);

@@ -10,6 +10,9 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 
+[project.scripts]
+smartcampus-desktop = "smartcampus.desktop:main"
+
 [project.optional-dependencies]
 prototype = [
   "numpy>=1.26",
@@ -21,6 +24,10 @@ prototype = [
   "fastapi>=0.115",
   "uvicorn>=0.32",
   "python-multipart>=0.0.12"
+]
+desktop = [
+  "PySide6>=6.8",
+  "pygrabber>=0.2; platform_system == 'Windows'"
 ]
 test = [
   "pytest>=8.3"

@@ -11,6 +11,28 @@ from ..pose import estimate_face_pose
 from ..utils import blur_score, brightness_score
 
 
+def resolve_face_providers(providers: tuple[str, ...]) -> list[str]:
+    resolved = list(providers)
+    if "CUDAExecutionProvider" not in resolved:
+        return resolved
+
+    try:
+        import torch  # noqa: F401
+        import onnxruntime as ort
+
+        ort.preload_dlls()
+    except Exception:
+        pass
+
+    if os.name == "nt":
+        try:
+            ctypes.WinDLL("cublasLt64_12.dll")
+        except OSError:
+            return ["CPUExecutionProvider"]
+
+    return resolved
+
+
 class InsightFaceEmbedder:
     backend_name = "insightface"
     backend_id = INSIGHTFACE_BACKEND_ID
@@ -27,30 +49,9 @@ class InsightFaceEmbedder:
             raise RuntimeError("InsightFace is not installed. Run: pip install -e .[prototype]") from exc
 
         self.face_config = face_config
-        resolved_providers = self._resolve_providers(providers)
+        resolved_providers = resolve_face_providers(providers)
         self.app = FaceAnalysis(name="buffalo_l", providers=resolved_providers)
         self.app.prepare(ctx_id=0, det_size=det_size)
-
-    def _resolve_providers(self, providers: tuple[str, ...]) -> list[str]:
-        resolved = list(providers)
-        if "CUDAExecutionProvider" not in resolved:
-            return resolved
-
-        try:
-            import torch  # noqa: F401
-            import onnxruntime as ort
-
-            ort.preload_dlls()
-        except Exception:
-            pass
-
-        if os.name == "nt":
-            try:
-                ctypes.WinDLL("cublasLt64_12.dll")
-            except OSError:
-                return ["CPUExecutionProvider"]
-
-        return resolved
 
     def best_face(self, frame: np.ndarray) -> FaceSearchResult:
         faces = self.app.get(frame)

@@ -1,4 +1,7 @@
 
+[desktop]
+PySide6>=6.8
+
 [prototype]
 numpy>=1.26
 opencv-python>=4.10
