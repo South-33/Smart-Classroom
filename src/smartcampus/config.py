@@ -34,8 +34,8 @@ class FaceConfig:
     min_det_score: float = 0.3
     min_blur_score: float = 5.0
     hold_threshold: float = 0.42
-    match_threshold: float = 0.52
-    match_margin: float = 0.06
+    match_threshold: float = 0.62
+    match_margin: float = 0.08
     min_track_face_hits: int = 3
     max_face_checks_per_track: int | None = None
     face_check_interval: int = 3
