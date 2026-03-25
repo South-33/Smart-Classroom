@@ -292,6 +292,13 @@ class DoorwayPipeline:
         }
 
         for region_x1, region_y1, region_x2, region_y2 in regions:
+            if (
+                region_x2 - region_x1 < self.config.face.min_face_size
+                or region_y2 - region_y1 < self.config.face.min_face_size
+            ):
+                if best_rejection_reason is None or rejection_priority.get("Face too small", -1) > rejection_priority.get(best_rejection_reason, -1):
+                    best_rejection_reason = "Face too small"
+                continue
             crop = frame[region_y1:region_y2, region_x1:region_x2]
             if crop.size == 0:
                 best_rejection_reason = "Track crop unavailable"
@@ -354,6 +361,13 @@ class DoorwayPipeline:
             "No face detected in track crop": 0,
         }
         for region_x1, region_y1, region_x2, region_y2 in regions:
+            if (
+                region_x2 - region_x1 < self.config.face.min_face_size
+                or region_y2 - region_y1 < self.config.face.min_face_size
+            ):
+                if best_rejection_reason is None or rejection_priority.get("Face too small", -1) > rejection_priority.get(best_rejection_reason, -1):
+                    best_rejection_reason = "Face too small"
+                continue
             crop = frame[region_y1:region_y2, region_x1:region_x2]
             if crop.size == 0:
                 best_rejection_reason = "Track crop unavailable"
@@ -637,6 +651,125 @@ class DoorwayPipeline:
             return state.locked_label
         return state.guest_label
 
+    def _batch_process_identities(
+        self,
+        frame: np.ndarray,
+        tracks: list[PersonTrack],
+        frame_index: int,
+    ) -> dict[int, str]:
+        """Two-step identity pipeline with a single batched AdaFace GPU call.
+
+        Phase 1 (CPU, per-track): SCRFD detection + MN3 anti-spoof.
+        Phase 2 (GPU, one call):  AdaFace embedding for all survivors.
+        Phase 3 (CPU, per-track): embedding variance gate + identity match.
+        """
+        labels: dict[int, str] = {}
+        # (track, pre_detect, antispoof_result) for tracks that passed phases 1+2
+        pending: list[tuple[PersonTrack, _PreDetectResult, object]] = []
+
+        # ── Phase 1: per-track CPU work ───────────────────────────────────────
+        for track in tracks:
+            state = self._identity_state(track.track_id)
+            is_enrollment_active = track.track_id in self.active_enrollment_track_ids
+
+            if state.locked_label is not None and not is_enrollment_active:
+                self._set_decision(
+                    state, "accepted", state.locked_label, state.locked_score,
+                    "Accepted after repeated strong face matches",
+                )
+                labels[track.track_id] = state.locked_label
+                continue
+
+            if (
+                self.config.face.max_face_checks_per_track is not None
+                and state.face_checks >= self.config.face.max_face_checks_per_track
+                and not is_enrollment_active
+            ):
+                labels[track.track_id] = state.locked_label or state.guest_label
+                continue
+
+            if frame_index % self.config.face.face_check_interval != 0:
+                labels[track.track_id] = state.locked_label or state.guest_label
+                continue
+
+            state.face_checks += 1
+
+            pre, rejection = self._detect_track_face_twostep(frame, track.bbox)
+            state.last_face_rejection_reason = rejection
+            if pre is None:
+                labels[track.track_id] = state.locked_label or state.guest_label
+                continue
+
+            state.last_face_confidence = pre.confidence
+            state.last_face_blur_score = pre.blur_score
+            state.last_face_brightness_score = pre.brightness_score
+            state.last_face_bbox = pre.full_frame_bbox
+            state.last_face_frame_index = frame_index
+
+            antispoof = self.liveness_gate.check_antispoof(  # type: ignore[union-attr]
+                frame, pre.full_frame_bbox, track.track_id,
+            )
+            state.last_liveness_status = antispoof.status
+            state.last_liveness_score = antispoof.antispoof_score
+            state.last_liveness_variance = None
+            if not antispoof.is_live:
+                state.last_face_rejection_reason = f"Spoof detected (pre-embed): {antispoof.reason}"
+                labels[track.track_id] = state.guest_label
+                continue
+
+            pending.append((track, pre, antispoof))
+
+        if not pending:
+            return labels
+
+        # ── Phase 2: single batched AdaFace GPU forward pass ─────────────────
+        observations = self.face_embedder.embed_detections_batch(  # type: ignore[attr-defined]
+            [p[1].raw_det for p in pending]
+        )
+
+        # ── Phase 3: per-track variance gate + identity match ─────────────────
+        for (track, _pre, antispoof), observation in zip(pending, observations):
+            state = self._identity_state(track.track_id)
+            state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
+            state.last_face_pose = observation.pose
+            state.last_face_rejection_reason = None
+
+            if state.locked_label is not None:
+                self._set_decision(
+                    state, "accepted", state.locked_label, state.locked_score,
+                    "Accepted after repeated strong face matches",
+                )
+                labels[track.track_id] = state.locked_label
+                continue
+
+            variance = self.liveness_gate.check_variance(  # type: ignore[union-attr]
+                observation.embedding, track.track_id,
+                antispoof_score=antispoof.antispoof_score,
+            )
+            state.last_liveness_status = variance.status
+            state.last_liveness_variance = variance.variance
+            if not variance.is_live:
+                state.last_face_rejection_reason = f"Spoof detected: {variance.reason}"
+                labels[track.track_id] = state.guest_label
+                continue
+
+            match = self.enrollment_store.match(
+                observation.embedding,
+                self.config.face.match_threshold,
+                self.face_embedder.backend_id,
+            )
+            state.last_match_label = match.best_label
+            state.last_match_score = match.best_score
+            state.last_second_match_label = match.second_label
+            state.last_second_match_score = match.second_score
+            state.last_match_margin = match.score_margin
+            state.last_match_status = match.status
+            state.face_hits += 1
+            self._update_decision_from_match(state, match)
+            labels[track.track_id] = state.locked_label or state.guest_label
+
+        return labels
+
     def process_frame(
         self,
         frame: np.ndarray,
@@ -649,12 +782,30 @@ class DoorwayPipeline:
         disappeared_track_ids = self.last_active_track_ids - current_track_ids
         self._remember_recent_guest_tracks(disappeared_track_ids, frame_index)
         self._prune_recent_guest_tracks(frame_index)
+
+        for track in tracks:
+            self._maybe_reuse_recent_guest_state(track, frame_index)
+
+        # Use the batched GPU path when AdaFace + liveness gate are both active.
+        # Falls back to the per-track sequential path for other backends.
+        use_batch = (
+            self.liveness_gate is not None
+            and hasattr(self.face_embedder, "embed_detections_batch")
+        )
+        if use_batch:
+            track_labels = self._batch_process_identities(frame, tracks, frame_index)
+        else:
+            track_labels = {
+                track.track_id: self._update_identity(frame, track, frame_index)
+                for track in tracks
+            }
+
         rendered = frame.copy()
         snapshots: list[TrackSnapshot] = []
         events: list[DoorEvent] = []
+
         for track in tracks:
-            self._maybe_reuse_recent_guest_state(track, frame_index)
-            label = self._update_identity(frame, track, frame_index)
+            label = track_labels[track.track_id]
             state = self._identity_state(track.track_id)
             display_label = label
             if state.decision_status == "hold" and state.decision_label:

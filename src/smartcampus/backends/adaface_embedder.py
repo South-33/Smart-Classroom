@@ -231,7 +231,13 @@ class AdaFaceEmbedder:
                 f"(missing={len(missing)}, unexpected={len(unexpected)})"
             )
         model.eval()
-        return model.to(self.device)
+        model = model.to(self.device)
+        if self.device.type == "cuda" and hasattr(torch, "compile"):
+            try:
+                model = torch.compile(model)  # PyTorch >= 2.0 — free ~10-20% speedup
+            except Exception:  # pragma: no cover
+                pass  # unsupported platform or older driver — skip silently
+        return model
 
     def _align_face(self, frame: np.ndarray, landmarks: np.ndarray) -> np.ndarray | None:
         points = np.asarray(landmarks, dtype=np.float32).reshape(-1, 2)
@@ -245,11 +251,46 @@ class AdaFaceEmbedder:
 
     def _encode(self, aligned_bgr: np.ndarray) -> np.ndarray:
         tensor = torch.from_numpy(aligned_bgr.transpose(2, 0, 1)).unsqueeze(0).to(device=self.device, dtype=torch.float32)
-        tensor = tensor / 255.0
-        tensor = (tensor - 0.5) / 0.5
+        tensor = (tensor / 255.0 - 0.5) / 0.5
         with torch.inference_mode():
-            embedding, _norm = self.model(tensor)
-        return embedding.squeeze(0).detach().cpu().numpy().astype(np.float32, copy=False)
+            with torch.autocast("cuda", enabled=self.device.type == "cuda"):
+                embedding, _norm = self.model(tensor)
+        return embedding.squeeze(0).detach().cpu().float().numpy()
+
+    def _encode_batch(self, aligned_bgrs: list[np.ndarray]) -> list[np.ndarray]:
+        """Batch-encode multiple 112x112 BGR crops in a single GPU forward pass."""
+        batch = torch.stack([
+            torch.from_numpy(bgr.transpose(2, 0, 1)).float()
+            for bgr in aligned_bgrs
+        ]).to(self.device)                              # (N, 3, 112, 112)
+        batch = (batch / 255.0 - 0.5) / 0.5
+        with torch.inference_mode():
+            with torch.autocast("cuda", enabled=self.device.type == "cuda"):
+                embeddings, _norms = self.model(batch)  # (N, 512)
+        result = embeddings.detach().cpu().float()      # always float32 after autocast
+        return [result[i].numpy() for i in range(result.shape[0])]
+
+    def embed_detections_batch(self, dets: list[_FaceDetection]) -> list[FaceObservation]:
+        """Embed a list of pre-detected faces in a single GPU call.
+
+        Accepts the opaque _FaceDetection objects returned by detect_best().
+        Returns one FaceObservation per detection, in the same order.
+        """
+        if not dets:
+            return []
+        embeddings = self._encode_batch([det.aligned for det in dets])
+        return [
+            FaceObservation(
+                embedding=emb,
+                confidence=det.confidence,
+                bbox=det.bbox,
+                blur_score=det.blur_score,
+                brightness_score=det.brightness_score,
+                crop=det.crop,
+                pose=det.pose,
+            )
+            for det, emb in zip(dets, embeddings)
+        ]
 
 
 def _alignment_reference_points_with_padding(padding_ratio: float) -> np.ndarray:
