@@ -962,10 +962,15 @@ class DoorwayPipeline:
             _ok, _probe = capture.read()
             if _ok and _probe is not None:
                 height, width = _probe.shape[:2]
-            # Time a small burst to estimate real FPS (skip if driver is honest).
+            # Measure sustained FPS over a fixed time window.
+            # A short frame-count burst is unreliable because configure_camera_capture
+            # already drains the buffer; the next few reads return instantly from the
+            # refilled buffer, making a 10fps camera falsely appear at 30fps.
+            # A 1.5s window forces us to wait through actual camera delivery intervals.
+            _MEASURE_SECS = 1.5
             _t0 = _time.monotonic()
             _burst = 0
-            for _ in range(6):
+            while _time.monotonic() - _t0 < _MEASURE_SECS:
                 _ok2, _ = capture.read()
                 if _ok2:
                     _burst += 1
@@ -973,7 +978,7 @@ class DoorwayPipeline:
             if _burst >= 2 and _elapsed > 0:
                 _measured = _burst / _elapsed
                 # Only override if meaningfully different from driver value.
-                if abs(_measured - reported_fps) / max(reported_fps, 1.0) > 0.25:
+                if abs(_measured - reported_fps) / max(reported_fps, 1.0) > 0.15:
                     fps = round(_measured, 1)
         else:
             fps = reported_fps
