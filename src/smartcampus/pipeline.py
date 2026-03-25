@@ -72,6 +72,11 @@ def configure_camera_capture(capture: cv2.VideoCapture) -> cv2.VideoCapture:
             if not ok:
                 continue
             if _frame_has_signal(frame):
+                # Sync properties to what the driver actually delivered.
+                # Drivers often accept a SET but silently deliver a different size.
+                actual_h, actual_w = frame.shape[:2]
+                capture.set(cv2.CAP_PROP_FRAME_WIDTH, actual_w)
+                capture.set(cv2.CAP_PROP_FRAME_HEIGHT, actual_h)
                 return capture
     capture.set(cv2.CAP_PROP_FRAME_WIDTH, PREFERRED_CAMERA_MODES[-1][0])
     capture.set(cv2.CAP_PROP_FRAME_HEIGHT, PREFERRED_CAMERA_MODES[-1][1])
@@ -908,9 +913,36 @@ class DoorwayPipeline:
         if not capture.isOpened():
             raise RuntimeError(f"Unable to open source: {source}")
 
-        fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
+        # For live cameras, CAP_PROP_FPS and CAP_PROP_FRAME_WIDTH/HEIGHT are
+        # driver-reported and are frequently wrong (e.g. a 10fps webcam reports
+        # 30fps; a 1280x720 stream reports 1920x1080 after our SET call).
+        # Probe a real frame to get ground-truth resolution, and time several
+        # frames to estimate actual FPS for live sources.
+        reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
         width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
         height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+        fps = reported_fps
+
+        if is_camera:
+            import time as _time
+            # Read one frame to get actual frame dimensions.
+            _ok, _probe = capture.read()
+            if _ok and _probe is not None:
+                height, width = _probe.shape[:2]
+            # Time a small burst to estimate real FPS (skip if driver is honest).
+            _t0 = _time.monotonic()
+            _burst = 0
+            for _ in range(6):
+                _ok2, _ = capture.read()
+                if _ok2:
+                    _burst += 1
+            _elapsed = _time.monotonic() - _t0
+            if _burst >= 2 and _elapsed > 0:
+                _measured = _burst / _elapsed
+                # Only override if meaningfully different from driver value.
+                if abs(_measured - reported_fps) / max(reported_fps, 1.0) > 0.25:
+                    fps = round(_measured, 1)
+
         if on_source_opened is not None:
             on_source_opened(float(fps), width, height)
 
