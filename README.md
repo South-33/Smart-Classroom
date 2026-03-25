@@ -26,21 +26,35 @@ A real-time camera-based doorway tracking system for campus environments. Detect
 Frame
  └─ YOLO26s → person bboxes
       └─ ByteTrack → tracked persons
-           └─ (per track) SCRFD → face bbox + keypoints
-                └─ AdaFace IR101 → 512-d embedding
-                     ├─ Liveness gate (MN3 + variance) ← blocks spoofs here
-                     └─ Cosine match against enrolled identities
-                          └─ accept / hold / unknown decision
-                               └─ Doorway state machine → enter/exit event
+           └─ (per track, every face_check_interval frames)
+                │
+                ├─ Quality gates (face size, blur, brightness)
+                │
+                ├─ SCRFD → face bbox + keypoints            ~6ms  CPU
+                │
+                ├─ MN3 anti-spoof check                    ~12ms  CPU
+                │    └─ SPOOF → reject; AdaFace skipped entirely
+                │
+                ├─ AdaFace IR101 → 512-d embedding         ~25ms  GPU
+                │    (only runs if MN3 passed)
+                │
+                ├─ Embedding variance gate                   ~0ms  CPU
+                │    └─ SPOOF → reject
+                │
+                └─ Cosine match against enrolled identities  ~0ms  CPU
+                     └─ accept / hold / unknown decision
+                          └─ Doorway state machine → enter/exit event
 ```
 
 Identity is decided at **track level**, not frame level: the pipeline accumulates quality-gated face observations across frames before locking a label. A track cannot be locked `accepted` if any observation fails the liveness gate.
+
+The MN3 anti-spoof check runs **before** AdaFace so that confirmed spoof frames never pay the GPU embedding cost (~25ms saved per spoof frame per track).
 
 ---
 
 ## Anti-Spoofing (PAD)
 
-Two complementary passive gates run on every face observation, **before** the identity match:
+Two complementary passive gates run on every face observation, **before** the identity match. MN3 runs first — **before** AdaFace — so spoof frames skip the GPU embedding cost entirely.
 
 ### 1. Anti-Spoof Model (MN3)
 - **Model**: kprokofi MobileNetV3-Large, trained on CelebA-Spoof (625k images)
@@ -183,7 +197,7 @@ src/smartcampus/
   cli.py              — CLI entrypoint
   server.py           — FastAPI surface (frozen; debug only)
   backends/
-    adaface_embedder.py     — SCRFD + AdaFace IR101
+    adaface_embedder.py     — SCRFD + AdaFace IR101; two-step API: detect_best() → embed_detection()
     insightface_embedder.py — InsightFace ArcFace (legacy)
     opencv_sface_embedder.py — YuNet + SFace (available but not active preset)
     ultralytics_tracker.py  — YOLO + ByteTrack/BoT-SORT
