@@ -53,9 +53,12 @@ def main() -> None:
     import numpy as np
 
     # ── Load image ────────────────────────────────────────────────────────────
-    frame = cv2.imread(args.image)
-    if frame is None:
-        print(f"ERROR: Cannot open image: {args.image}", file=sys.stderr)
+    try:
+        from PIL import Image
+        pil_img = Image.open(args.image).convert('RGB')
+        frame = np.array(pil_img)[:, :, ::-1]  # RGB to BGR for cv2
+    except Exception as e:
+        print(f"ERROR: Cannot open image: {args.image} ({e})", file=sys.stderr)
         sys.exit(1)
     h, w = frame.shape[:2]
     print(f"\n{'='*60}")

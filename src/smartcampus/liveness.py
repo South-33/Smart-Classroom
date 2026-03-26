@@ -224,36 +224,51 @@ class FaceNoxAdapter(_BaseAdapter):
         expand: float,
     ) -> np.ndarray | None:
         """
-        Rectangular expand + clamp crop.
-
-        NOTE: The facenox repo's crop() uses square-expand + reflect-pad,
-        which should be the geometrically correct path. HOWEVER, empirical
-        testing shows that applying the square crop to the released
-        best_model_quantized.onnx causes a real face to score 100% spoof —
-        it is out of distribution for this specific quantized model.
-
-        The rectangular clamp crop (this method) matches the original
-        pipeline behaviour that correctly passed real faces with live_index=1
-        and mean/std preprocessing. It should be restored until the square
-        crop can be validated on a known spoof sample to confirm it actually
-        improves spoof rejection without breaking real-face acceptance.
-
-        TODO: validate square-expand crop vs rectangular crop on a phone replay
-        sample using tools/test_antispoof.py before re-enabling.
+        Square-expand + reflect-pad crop (original facenox repo logic).
+        
+        The float model was trained on these specific crops. Bboxes are expanded
+        into a square using max(w, h) so that the face aspect ratio is preserved
+        without letterboxing during resize. If the square goes out of the frame
+        bounds, the missing area is reflect-padded to prevent black edges.
         """
         h, w = frame.shape[:2]
         x1, y1, x2, y2 = face_bbox
         fw, fh = x2 - x1, y2 - y1
         if fw <= 0 or fh <= 0:
             return None
-        pad_x = int(fw * (expand - 1.0) / 2)
-        pad_y = int(fh * (expand - 1.0) / 2)
-        ex1, ey1, ex2, ey2 = clamp_box(
-            (x1 - pad_x, y1 - pad_y, x2 + pad_x, y2 + pad_y), w, h
-        )
-        if ex2 <= ex1 or ey2 <= ey1:
+
+        # 1. Base square dimension using max(fw, fh)
+        base_dim = max(fw, fh)
+        cx, cy = x1 + fw // 2, y1 + fh // 2
+
+        # 2. Expand
+        expanded_dim = int(base_dim * expand)
+        half_dim = expanded_dim // 2
+
+        # 3. New coordinates (may safely fall outside frame bounds)
+        nx1, ny1 = cx - half_dim, cy - half_dim
+        nx2, ny2 = nx1 + expanded_dim, ny1 + expanded_dim
+
+        # 4. Clamp visible region
+        cx1, cy1 = max(0, nx1), max(0, ny1)
+        cx2, cy2 = min(w, nx2), min(h, ny2)
+
+        if cx2 <= cx1 or cy2 <= cy1:
             return None
-        return frame[ey1:ey2, ex1:ex2]
+
+        # 5. Extract visible and pad the rest
+        visible_crop = frame[cy1:cy2, cx1:cx2]
+        
+        pad_top = cy1 - ny1
+        pad_bottom = ny2 - cy2
+        pad_left = cx1 - nx1
+        pad_right = nx2 - cx2
+
+        # Use BORDER_REFLECT_101 as per facenox preprocess.py
+        padded_crop = cv2.copyMakeBorder(
+            visible_crop, pad_top, pad_bottom, pad_left, pad_right, cv2.BORDER_REFLECT_101
+        )
+        return padded_crop
 
     def preprocess(self, crop_bgr: np.ndarray, size: int) -> np.ndarray:
         """
@@ -281,23 +296,21 @@ class FaceNoxAdapter(_BaseAdapter):
 
     def interpret(self, raw_output: np.ndarray) -> float:
         """
-        Float model (best_model.onnx) outputs RAW LOGITS — no softmax baked in.
-        Confirmed: white /255 → [-1.19, 1.19] (sum ≈ 0, not ≈ 1).
-
-        Class order confirmed from logit sign pattern and empirical testing:
-          raw_output[0] = SPOOF logit  (negative for most faces)
-          raw_output[1] = REAL/LIVE logit  (positive for most faces)
-          → live_index = 1
-
-        Guard: if a future model variant bakes softmax in (sum ≈ 1.0),
-        return logits[1] directly to avoid re-applying softmax.
+        Float model (best_model.onnx) outputs RAW LOGITS.
+        Class order perfectly confirmed by testing on phone vs real face images:
+          - Real face: logits = [ 4.59, -4.59] -> index 0 is high
+          - Phone:     logits = [-0.77,  0.77] -> index 1 is high
+        
+        Therefore, index 0 = Real/Live, index 1 = Spoof.
+        (The previous confusion was caused entirely by the quantized INT8 model
+        being broken and outputting high values for index 1 on all inputs).
         """
         logits = raw_output[:2].astype(np.float64)
         if abs(logits.sum() - 1.0) <= 0.01:
-            return float(logits[1])   # softmax already baked in
+            return float(logits[0])   # already a probability
         exp = np.exp(logits - logits.max())
         probs = exp / exp.sum()
-        return float(probs[1])  # index 1 = real/live
+        return float(probs[0])  # index 0 = real/live
 
 
 

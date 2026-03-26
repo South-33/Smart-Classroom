@@ -1,0 +1,43 @@
+{
+  "model": {
+    "preset_id": "yolo26s-bytetrack-adaface",
+    "preset_label": "YOLO26s + ByteTrack + AdaFace",
+    "yolo_model": "yolo26s.pt",
+    "tracker": "bytetrack.yaml",
+    "person_confidence": 0.3,
+    "face_backend": "adaface",
+    "face_det_size": [640, 640],
+    "face_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+    "adaface_model_path": "data/models/adaface_ir101_ms1mv2.pt",
+    "opencv_face_detector": null,
+    "opencv_face_recognizer": null
+  },
+  "doorway": {
+    "axis": "x",
+    "outside_max": 0.4,
+    "inside_min": 0.6,
+    "stable_frames": 3
+  },
+  "face": {
+    "min_face_size": 50,
+    "min_det_score": 0.3,
+    "min_blur_score": 3.0,
+    "hold_threshold": 0.42,
+    "match_threshold": 0.5,
+    "match_margin": 0.06,
+    "min_track_face_hits": 2,
+    "max_face_checks_per_track": null,
+    "face_check_interval": 1
+  },
+  "liveness": {
+    "antispoof_bbox_expand": 2.7,
+    "antispoof_debug": true,
+    "antispoof_smoothing_window": 1
+  },
+  "camera": {
+    "room_id": "",
+    "camera_role": "standalone",
+    "camera_name": "",
+    "calibration_profile": ""
+  }
+}
