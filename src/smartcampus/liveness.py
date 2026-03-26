@@ -413,12 +413,14 @@ class MN3Adapter(_BaseAdapter):
         """
         MN3 preprocessing (confirmed from kprokofi OpenVINO conversion flags):
           (pixel / 255 - mean) / std  per-channel in RGB order.
+
+        Official PyTorch/OpenVINO wrappers resize with INTER_CUBIC.
         """
         # CelebA-Spoof stats (byte-range values / 255)
         mean = np.array([0.5931, 0.4690, 0.4229], dtype=np.float32).reshape(3, 1, 1)
         std  = np.array([0.2471, 0.2214, 0.2157], dtype=np.float32).reshape(3, 1, 1)
         rgb = cv2.cvtColor(
-            cv2.resize(crop_bgr, (size, size), interpolation=cv2.INTER_LINEAR),
+            cv2.resize(crop_bgr, (size, size), interpolation=cv2.INTER_CUBIC),
             cv2.COLOR_BGR2RGB,
         )
         tensor = (rgb.transpose(2, 0, 1).astype(np.float32) / 255.0 - mean) / std
