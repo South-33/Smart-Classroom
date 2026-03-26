@@ -37,6 +37,9 @@ from smartcampus.utils import clamp_box
 
 
 _FIXTURE_GROUP_FIELDS = ("label", "scenario", "pose", "lighting", "capture", "attack_type")
+_DEFAULT_MN3_PATH = _PROJECT_ROOT / "tmp" / "kprokofi_downloads" / "spf_models" / "anti-spoof-mn3.onnx"
+_DEFAULT_CVPR24_FACE_SWIN_PATH = _PROJECT_ROOT / "tmp" / "cvpr24_fas" / "face_swin_v2_base.pth"
+_DEFAULT_CVPR24_REPO_PATH = _PROJECT_ROOT / "tmp" / "cvpr24_fas"
 
 
 @dataclass(frozen=True)
@@ -575,8 +578,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--mn3",
-        default=str(_PROJECT_ROOT / "tmp" / "kprokofi_downloads" / "spf_models" / "anti-spoof-mn3.onnx"),
-        help="Official MN3 ONNX path",
+        default=str(_DEFAULT_MN3_PATH),
+        help="Official MN3 ONNX path (optional local asset; skipped if missing)",
     )
     parser.add_argument(
         "--cvpr24",
@@ -585,12 +588,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--cvpr24-face-swin",
-        default=str(_PROJECT_ROOT / "tmp" / "cvpr24_fas" / "face_swin_v2_base.pth"),
-        help="Official CVPR24 face-area Swin-v2 weight path",
+        default=str(_DEFAULT_CVPR24_FACE_SWIN_PATH),
+        help="Official CVPR24 face-area Swin-v2 weight path (optional local asset)",
     )
     parser.add_argument(
         "--cvpr24-repo",
-        default=str(_PROJECT_ROOT / "tmp" / "cvpr24_fas"),
+        default=str(_DEFAULT_CVPR24_REPO_PATH),
         help="Official CVPR24 repo clone used for native face-area Swin inference",
     )
     parser.add_argument(
@@ -613,6 +616,7 @@ def main() -> None:
 
     runners: list[BaseRunner] = []
     runner_init_failures: list[str] = []
+    unavailable_optional_runners: list[str] = []
 
     def _try_add(name: str, factory: callable) -> None:
         try:
@@ -620,14 +624,37 @@ def main() -> None:
         except Exception as exc:
             runner_init_failures.append(f"{name}: {exc}")
 
+    def _skip_optional(name: str, reason: str) -> None:
+        unavailable_optional_runners.append(f"{name}: {reason}")
+
     _try_add("FaceNox(native)", lambda: FaceNoxNativeRunner(Path(args.facenox)))
     _try_add("FaceNox(smartcampus)", lambda: FaceNoxSmartCampusRunner(Path(args.facenox)))
-    _try_add("MN3(native)", lambda: MN3NativeRunner(Path(args.mn3)))
+    mn3_path = Path(args.mn3)
+    if mn3_path.exists():
+        _try_add("MN3(native)", lambda: MN3NativeRunner(mn3_path))
+    else:
+        _skip_optional("MN3(native)", f"missing asset: {mn3_path}")
     _try_add("CVPR24(full_resnet50)", lambda: CVPR24FullResNetRunner(Path(args.cvpr24)))
-    _try_add(
-        "CVPR24(face_swin_v2_base)",
-        lambda: CVPR24FaceSwinRunner(Path(args.cvpr24_face_swin), Path(args.cvpr24_repo)),
-    )
+    cvpr24_face_swin_path = Path(args.cvpr24_face_swin)
+    cvpr24_repo_path = Path(args.cvpr24_repo)
+    if not cvpr24_face_swin_path.exists():
+        _skip_optional(
+            "CVPR24(face_swin_v2_base)",
+            f"missing asset: {cvpr24_face_swin_path}",
+        )
+    elif not cvpr24_repo_path.exists():
+        _skip_optional(
+            "CVPR24(face_swin_v2_base)",
+            f"missing repo clone: {cvpr24_repo_path}",
+        )
+    else:
+        _try_add(
+            "CVPR24(face_swin_v2_base)",
+            lambda: CVPR24FaceSwinRunner(cvpr24_face_swin_path, cvpr24_repo_path),
+        )
+
+    if not runners:
+        raise SystemExit("No PAD runners available; check configured model paths.")
 
     report: list[Prediction] = []
     evaluated_fixtures: list[FixtureSpec] = []
@@ -666,6 +693,10 @@ def main() -> None:
 
     summary = _summarize_predictions(evaluated_fixtures, report)
     _print_summary(summary)
+    if unavailable_optional_runners:
+        print("Unavailable optional runners")
+        for item in unavailable_optional_runners:
+            print(f"  {item}")
     if runner_init_failures:
         print("Runner init failures")
         for item in runner_init_failures:
@@ -681,6 +712,7 @@ def main() -> None:
         payload = {
             "manifest": str(manifest_path),
             "fixtures": [asdict(fixture) for fixture in evaluated_fixtures],
+            "unavailable_optional_runners": unavailable_optional_runners,
             "runner_init_failures": runner_init_failures,
             "skipped": skipped,
             "summary": summary,
