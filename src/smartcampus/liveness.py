@@ -44,11 +44,18 @@ FaceNox crop — CONFIRMED from src/inference/preprocess.py  crop():
   2. Clamp to image, reflect-pad the outside-of-frame portion.
   PREVIOUS CODE WAS WRONG: _expanded_crop() was rectangular + clamp-only (no reflect-pad).
 
-MN3 export — HYPOTHESIS (not fully confirmed):
+MN3 ONNX status:
+  official repo / Drive publish anti-spoof-mn3.onnx and OpenVINO artifacts.
+  Those are valid assets for evaluation.
+  Our LOCAL export helper may still be wrong if it falls back to torchvision.
+  That fallback path remains untrusted until validated.
+
+MN3 local export fallback — HYPOTHESIS (not fully confirmed):
   tools/export_antispoof_mn3.py uses torchvision.models.mobilenet_v3_large.
   kprokofi repo uses its OWN mobilenetv3 implementation with CD-conv and custom
   dropout layers (models/ in the repo). Architecture mismatch is likely → exported
-  weights will not load correctly. MN3 ONNX is marked UNTRUSTED until validated.
+  weights will not load correctly. Locally exported fallback ONNX is marked
+  UNTRUSTED until validated against the official assets or original PyTorch model.
 ──────────────────────────────────────────────────────────────────────────────
 """
 from __future__ import annotations
@@ -357,13 +364,15 @@ class MN3Adapter(_BaseAdapter):
     → live_index = 0  (class 0 = real).
     PREVIOUS CODE WAS WRONG: it used live_index=1.
 
-    ⚠️  MN3 ONNX TRUST STATUS: UNTRUSTED / UNVALIDATED
-    tools/export_antispoof_mn3.py uses torchvision.models.mobilenet_v3_large
-    which is a standard ImageNet architecture. The kprokofi repo uses its own
-    custom MobileNetV3 with CD-conv and custom dropout that does NOT match
-    torchvision's. The exported ONNX has not been validated against the original
-    PyTorch model on held-out samples. DO NOT treat MN3 results as meaningful
-    until the export script is fixed or the ONNX is validated.
+    The official repo publishes an ONNX/OpenVINO version of MN3.
+    That official ONNX is valid for evaluation.
+
+    Our local fallback export helper is still risky:
+      tools/export_antispoof_mn3.py uses torchvision.models.mobilenet_v3_large
+      which is a standard ImageNet architecture. The kprokofi repo uses its own
+      custom MobileNetV3 with CD-conv and custom dropout that does NOT match
+      torchvision's. Only the fallback-exported ONNX is untrusted until the
+      export path is validated against the original PyTorch model or official ONNX.
 
     Preprocessing (kprokofi OpenVINO conversion command):
       --mean_values [151.2405, 119.595, 107.8395]  (byte-range)
@@ -425,6 +434,67 @@ class MN3Adapter(_BaseAdapter):
             exp = np.exp(probs - probs.max())
             probs = exp / exp.sum()
         return float(probs[0])  # index 0 = real/live
+
+
+class CVPR24Adapter(_BaseAdapter):
+    """
+    Adapter for the official CVPR 2024 workshop baselines
+    (Joint Physical-Digital Facial Attack Detection Via Simulating Spoofing Clues).
+
+    Confirmed from the official repo:
+      - input size: 224
+      - preprocessing: RGB ImageNet mean/std
+      - class order: live=0, spoof=1
+      - "full_*" weights are intended for the whole image
+      - "face_*" weights are intended for a face crop with ~20px padding
+
+    We infer the crop mode from the filename:
+      - full_*  -> full frame
+      - face_*  -> bbox crop + fixed 20px margin
+    """
+
+    def __init__(self, crop_mode: str) -> None:
+        if crop_mode not in {"full", "face"}:
+            raise ValueError(f"Unsupported CVPR24 crop mode: {crop_mode}")
+        self._crop_mode = crop_mode
+        self._mean = np.array([0.485, 0.456, 0.406], dtype=np.float32).reshape(3, 1, 1)
+        self._std = np.array([0.229, 0.224, 0.225], dtype=np.float32).reshape(3, 1, 1)
+
+    def crop(
+        self,
+        frame: np.ndarray,
+        face_bbox: tuple[int, int, int, int],
+        expand: float,
+    ) -> np.ndarray | None:
+        if self._crop_mode == "full":
+            return frame
+
+        h, w = frame.shape[:2]
+        x1, y1, x2, y2 = face_bbox
+        if x2 <= x1 or y2 <= y1:
+            return None
+
+        # The official face-preprocess script uses a fixed 20px margin.
+        delta = 20
+        cx1, cy1, cx2, cy2 = clamp_box((x1 - delta, y1 - delta, x2 + delta, y2 + delta), w, h)
+        if cx2 <= cx1 or cy2 <= cy1:
+            return None
+        return frame[cy1:cy2, cx1:cx2]
+
+    def preprocess(self, crop_bgr: np.ndarray, size: int) -> np.ndarray:
+        rgb = cv2.cvtColor(
+            cv2.resize(crop_bgr, (size, size), interpolation=cv2.INTER_LINEAR),
+            cv2.COLOR_BGR2RGB,
+        )
+        tensor = (rgb.transpose(2, 0, 1).astype(np.float32) / 255.0 - self._mean) / self._std
+        return tensor[np.newaxis]
+
+    def interpret(self, raw_output: np.ndarray) -> float:
+        probs = raw_output[:2].astype(np.float32)
+        if abs(probs.sum() - 1.0) > 0.01:
+            exp = np.exp(probs - probs.max())
+            probs = exp / exp.sum()
+        return float(probs[0])  # index 0 = live, index 1 = spoof
 
 
 class GenericAdapter(_BaseAdapter):
@@ -506,12 +576,13 @@ def _save_debug_crop(
 def _detect_model_family(model_path: Path) -> str:
     """
     Heuristically determine which model family an ONNX belongs to.
-    Returns 'facenox', 'mn3', or 'generic'.
+    Returns 'facenox', 'mn3', 'cvpr24_full', 'cvpr24_face', or 'generic'.
 
     Logic:
       - If the path contains 'mn3', 'mobilenetv3', 'kprokofi' → mn3
       - If the path matches the default download path → facenox
       - If the path contains 'facenox', 'minifas', 'minifasnet' → facenox
+      - If the path matches CVPR24 baseline naming → cvpr24_full / cvpr24_face
       - Otherwise → generic (user is responsible for setting live_index correctly)
     """
     name_lower = model_path.name.lower()
@@ -519,6 +590,10 @@ def _detect_model_family(model_path: Path) -> str:
 
     if any(kw in name_lower for kw in ("mn3", "mobilenetv3", "mobilenet_v3", "kprokofi")):
         return "mn3"
+    if any(kw in name_lower for kw in ("full_resnet50", "full_swin_v2", "uniattack_full")):
+        return "cvpr24_full"
+    if any(kw in name_lower for kw in ("face_swin_v2", "uniattack_face")):
+        return "cvpr24_face"
     if model_path == _DEFAULT_MODEL_PATH:
         return "facenox"
     if any(kw in path_lower for kw in ("facenox", "minifas", "minifasnet", "quantized")):
@@ -540,14 +615,26 @@ def _build_adapter(model_path: Path, config: LivenessConfig) -> _BaseAdapter:
         )
         return FaceNoxAdapter()
     if family == "mn3":
-        _log.warning(
+        _log.info(
             "[PAD] Model detected as kprokofi MN3. "
             "Using: rectangular crop, CelebA-Spoof mean/std, live_index=0. "
-            "⚠️  ONNX EXPORT IS UNVALIDATED — architecture may not match "
-            "kprokofi's custom MobileNetV3. Results are UNTRUSTED until "
-            "validated against the original PyTorch model on held-out samples."
+            "If this ONNX came from the official repo/Drive, it is a valid "
+            "evaluation asset. If it came from the local torchvision fallback "
+            "export helper, treat results as untrusted until validated."
         )
         return MN3Adapter()
+    if family == "cvpr24_full":
+        _log.info(
+            "[PAD] Model detected as CVPR24 general-scenario FULL-image baseline. "
+            "Using: whole-frame crop, ImageNet mean/std, input_size=224, live_index=0."
+        )
+        return CVPR24Adapter(crop_mode="full")
+    if family == "cvpr24_face":
+        _log.info(
+            "[PAD] Model detected as CVPR24 general-scenario FACE-area baseline. "
+            "Using: bbox crop + 20px margin, ImageNet mean/std, input_size=224, live_index=0."
+        )
+        return CVPR24Adapter(crop_mode="face")
     _log.warning(
         "[PAD] Model family unknown for '%s'. Falling back to GenericAdapter "
         "(live_index=%d, mean=%s, std=%s). "
@@ -607,7 +694,10 @@ class AntiSpoofModel:
         self._model_name = model_path.stem
 
         # Build the correct adapter for this model family
+        family = _detect_model_family(model_path)
         self._adapter = _build_adapter(model_path, config)
+        if family.startswith("cvpr24_"):
+            self._size = 224
 
         # Debug mode: save crops + log raw outputs
         self._debug = getattr(config, "antispoof_debug", False) or (

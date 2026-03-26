@@ -1,6 +1,7 @@
 This is the project's AGENTS.md
 
 # Notes
+- Official kprokofi MN3 ONNX and official CVPR24 `full_resnet50` both underperform FaceNox on the local dim-webcam fixture set -> do not replace PAD based on paper/repo strength alone; rerun `tools/evaluate_pad_models.py` on local fixtures first.
 - Harness track snapshots must keep face boxes in full-frame coordinates and expose cached-vs-live face sample age; otherwise registration/debug UI becomes misleading and regressions are hard to spot.
 - Identity decisions now use a 3-state policy (`accepted` / `hold` / `unknown`) with top-two score margin checks and aggregated strong samples -> do not collapse this back to one raw threshold or the harness will overstate confidence.
 - Match margins must compare distinct identity labels, not two embeddings from the same label -> otherwise `second-best` and margin become misleading as soon as one person has multiple curated samples.

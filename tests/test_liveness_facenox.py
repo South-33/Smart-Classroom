@@ -9,7 +9,7 @@ from PIL import Image
 
 from smartcampus.backends.factory import create_face_embedder
 from smartcampus.config import load_config_payload
-from smartcampus.liveness import FaceNoxAdapter
+from smartcampus.liveness import FaceNoxAdapter, _detect_model_family
 
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +101,14 @@ def test_facenox_preprocess_matches_upstream_reference() -> None:
     expected = _reference_facenox_preprocess(crop, 128)[np.newaxis]
 
     np.testing.assert_allclose(actual, expected, rtol=0.0, atol=0.0)
+
+
+def test_model_family_detection_covers_new_cvpr24_variants() -> None:
+    assert _detect_model_family(Path("full_resnet50.onnx")) == "cvpr24_full"
+    assert _detect_model_family(Path("full_swin_v2_base.onnx")) == "cvpr24_full"
+    assert _detect_model_family(Path("face_swin_v2_base.onnx")) == "cvpr24_face"
+    assert _detect_model_family(Path("antispoof_mn3.onnx")) == "mn3"
+    assert _detect_model_family(_MODEL_PATH) == "facenox"
 
 
 def test_facenox_regression_dataset_matches_expected_labels() -> None:
