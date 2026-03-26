@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "file": "image of man on phone.png",
+      "label": "spoof",
+      "scenario": "phone_replay",
+      "pose": "frontal",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "attack_type": "phone_replay",
+      "notes": "Phone replay held in front of webcam.",
+      "tags": ["local", "spoof", "replay", "dim"]
+    },
+    {
+      "file": "man on monitor taken on iphone.jpg",
+      "label": "spoof",
+      "scenario": "monitor_replay",
+      "pose": "frontal",
+      "lighting": "indoor",
+      "capture": "handheld_phone",
+      "attack_type": "monitor_replay",
+      "notes": "Monitor-based attack captured on phone.",
+      "tags": ["local", "spoof", "monitor", "replay"]
+    },
+    {
+      "file": "picture of man.jpg",
+      "label": "live",
+      "scenario": "reference_live_photo",
+      "pose": "frontal",
+      "lighting": "bright",
+      "capture": "still_image",
+      "subject": "reference",
+      "notes": "Clean live reference portrait.",
+      "tags": ["local", "live", "reference", "bright"]
+    },
+    {
+      "file": "real chin down.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "frontal_chin_down",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Dim webcam frame with glasses, chin down.",
+      "tags": ["local", "live", "webcam", "dim", "glasses"]
+    },
+    {
+      "file": "real chin up.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "frontal_chin_up",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Dim webcam frame with glasses, chin up.",
+      "tags": ["local", "live", "webcam", "dim", "glasses"]
+    },
+    {
+      "file": "real human frontal screenshot.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "frontal",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Dim frontal webcam screenshot with glasses.",
+      "tags": ["local", "live", "webcam", "dim", "glasses"]
+    },
+    {
+      "file": "real side face.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "profile",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Dim profile webcam frame with glasses.",
+      "tags": ["local", "live", "webcam", "dim", "glasses", "profile"]
+    },
+    {
+      "file": "real webcam frontal neutral.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "frontal",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Dim webcam frontal neutral pose with glasses.",
+      "tags": ["local", "live", "webcam", "dim", "glasses"]
+    },
+    {
+      "file": "real webcam side profile glare.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "profile",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Dim side profile with strong glasses glare.",
+      "tags": ["local", "live", "webcam", "dim", "glasses", "profile", "glare"]
+    },
+    {
+      "file": "real webcam frontal slight blur.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "frontal",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Dim frontal webcam frame with slight motion blur.",
+      "tags": ["local", "live", "webcam", "dim", "blur"]
+    },
+    {
+      "file": "real webcam close partial face.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "partial_close",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Close partial face crop while leaning toward the camera.",
+      "tags": ["local", "live", "webcam", "dim", "close", "partial"]
+    },
+    {
+      "file": "real webcam close frontal tilt.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "frontal_tilt",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Close frontal webcam frame with slight head tilt.",
+      "tags": ["local", "live", "webcam", "dim", "close", "glasses"]
+    },
+    {
+      "file": "real webcam extreme chin up.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "frontal_chin_up_extreme",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Extreme chin-up webcam frame.",
+      "tags": ["local", "live", "webcam", "dim", "chin_up"]
+    },
+    {
+      "file": "real webcam looking down.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "downward_tilt",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Head tilted down while looking off-screen.",
+      "tags": ["local", "live", "webcam", "dim", "downward", "glasses"]
+    },
+    {
+      "file": "real webcam close frontal dark.png",
+      "label": "live",
+      "scenario": "webcam_real_dim",
+      "pose": "frontal_close",
+      "lighting": "dim",
+      "capture": "laptop_webcam",
+      "subject": "operator",
+      "notes": "Close frontal webcam frame in darker exposure.",
+      "tags": ["local", "live", "webcam", "dim", "close", "dark", "glasses"]
+    }
+  ]
+}

@@ -18,8 +18,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -34,15 +36,29 @@ from smartcampus.liveness import FaceNoxAdapter
 from smartcampus.utils import clamp_box
 
 
-_EXPECTED_IS_LIVE: dict[str, bool] = {
-    "image of man on phone.png": False,
-    "man on monitor taken on iphone.jpg": False,
-    "picture of man.jpg": True,
-    "real chin down.png": True,
-    "real chin up.png": True,
-    "real human frontal screenshot.png": True,
-    "real side face.png": True,
-}
+_FIXTURE_GROUP_FIELDS = ("label", "scenario", "pose", "lighting", "capture", "attack_type")
+
+
+@dataclass(frozen=True)
+class FixtureSpec:
+    file: str
+    label: str
+    scenario: str
+    pose: str | None = None
+    lighting: str | None = None
+    capture: str | None = None
+    attack_type: str | None = None
+    subject: str | None = None
+    notes: str | None = None
+    tags: tuple[str, ...] = ()
+
+    @property
+    def expected_live(self) -> bool:
+        if self.label == "live":
+            return True
+        if self.label == "spoof":
+            return False
+        raise ValueError(f"Unsupported fixture label: {self.label}")
 
 
 @dataclass(frozen=True)
@@ -63,6 +79,60 @@ class Prediction:
     raw_output: list[float]
     threshold: float
     details: dict[str, object]
+
+
+def _load_fixture_manifest(path: Path) -> list[FixtureSpec]:
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    items = payload.get("fixtures")
+    if not isinstance(items, list):
+        raise ValueError(f"Fixture manifest at {path} must contain a 'fixtures' list")
+
+    fixtures: list[FixtureSpec] = []
+    seen_files: set[str] = set()
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise ValueError(f"Fixture #{index} in {path} must be an object")
+
+        file_name = str(item.get("file", "")).strip()
+        label = str(item.get("label", "")).strip().lower()
+        scenario = str(item.get("scenario", "")).strip()
+        if not file_name:
+            raise ValueError(f"Fixture #{index} in {path} is missing 'file'")
+        if label not in {"live", "spoof"}:
+            raise ValueError(f"Fixture '{file_name}' in {path} must use label 'live' or 'spoof'")
+        if not scenario:
+            raise ValueError(f"Fixture '{file_name}' in {path} is missing 'scenario'")
+        if file_name in seen_files:
+            raise ValueError(f"Duplicate fixture file in {path}: {file_name}")
+        seen_files.add(file_name)
+
+        raw_tags = item.get("tags") or []
+        if not isinstance(raw_tags, list):
+            raise ValueError(f"Fixture '{file_name}' in {path} must use a list for 'tags'")
+
+        fixtures.append(
+            FixtureSpec(
+                file=file_name,
+                label=label,
+                scenario=scenario,
+                pose=_maybe_str(item.get("pose")),
+                lighting=_maybe_str(item.get("lighting")),
+                capture=_maybe_str(item.get("capture")),
+                attack_type=_maybe_str(item.get("attack_type")),
+                subject=_maybe_str(item.get("subject")),
+                notes=_maybe_str(item.get("notes")),
+                tags=tuple(str(tag).strip() for tag in raw_tags if str(tag).strip()),
+            )
+        )
+
+    return fixtures
+
+
+def _maybe_str(value: object) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
 
 
 def _load_bgr_image(path: Path) -> np.ndarray:
@@ -101,6 +171,17 @@ def _expand_rect_bbox(
     nx2 = int(round(cx + half_w))
     ny2 = int(round(cy + half_h))
     return clamp_box((nx1, ny1, nx2, ny2), w, h)
+
+
+def _expand_bbox_pixels(
+    bbox: tuple[int, int, int, int],
+    frame_shape: tuple[int, int],
+    *,
+    margin: int,
+) -> tuple[int, int, int, int]:
+    h, w = frame_shape
+    x1, y1, x2, y2 = bbox
+    return clamp_box((x1 - margin, y1 - margin, x2 + margin, y2 + margin), w, h)
 
 
 class BaseRunner:
@@ -283,6 +364,75 @@ class CVPR24FullResNetRunner(BaseRunner):
         )
 
 
+class CVPR24FaceSwinRunner(BaseRunner):
+    """
+    Official CVPR24 face-area Swin-v2 assumptions:
+      - detected face crop with fixed 20px margin
+      - resize 224x224
+      - RGB ImageNet mean/std
+      - live=0 / spoof=1
+      - decision by argmax / 0.5 boundary
+
+    The upstream Swin-v2 implementation hardcodes CUDA tensors in forward(),
+    so this native path currently requires CUDA for a faithful load/inference.
+    """
+
+    name = "CVPR24(face_swin_v2_base)"
+    threshold = 0.5
+
+    def __init__(self, weights_path: Path, repo_root: Path) -> None:
+        import torch
+
+        if not weights_path.exists():
+            raise FileNotFoundError(weights_path)
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA is required for CVPR24 face_swin_v2_base native inference")
+
+        repo_path = str(repo_root)
+        if repo_path not in sys.path:
+            sys.path.insert(0, repo_path)
+        from nets.utils import get_model, load_pretrain  # type: ignore
+
+        self._torch = torch
+        self._device = torch.device("cuda")
+        model = get_model("swin_v2_b", num_classes=2)
+        model = load_pretrain(str(weights_path), model)
+        model = model.to(self._device)
+        model.eval()
+        self._model = model
+        self._mean = np.array([0.485, 0.456, 0.406], dtype=np.float32).reshape(3, 1, 1)
+        self._std = np.array([0.229, 0.224, 0.225], dtype=np.float32).reshape(3, 1, 1)
+
+    def predict(self, image: np.ndarray, det: DetectionBundle) -> Prediction:
+        x1, y1, x2, y2 = _expand_bbox_pixels(det.raw_bbox, det.frame_shape, margin=20)
+        crop = image[y1:y2, x1:x2]
+        assert crop.size > 0
+        rgb = cv2.cvtColor(
+            cv2.resize(crop, (224, 224), interpolation=cv2.INTER_LINEAR),
+            cv2.COLOR_BGR2RGB,
+        )
+        tensor = (rgb.transpose(2, 0, 1).astype(np.float32) / 255.0 - self._mean) / self._std
+        batched = self._torch.from_numpy(tensor[np.newaxis]).to(self._device)
+        with self._torch.inference_mode():
+            _, logits = self._model(batched)
+            probs = self._torch.softmax(logits, dim=1)[0].detach().cpu().numpy()
+        live_prob = float(probs[0])
+        return Prediction(
+            runner=self.name,
+            image_name=det.image_name,
+            expected_live=False,
+            predicted_live=live_prob >= self.threshold,
+            live_score=live_prob,
+            raw_output=np.round(probs[:2], 6).tolist(),
+            threshold=self.threshold,
+            details={
+                "crop_mode": "raw_bbox_plus_20px",
+                "input_size": 224,
+                "runtime": "native_pytorch_cuda",
+            },
+        )
+
+
 def _prediction_with_expected(pred: Prediction, expected_live: bool) -> Prediction:
     return Prediction(
         runner=pred.runner,
@@ -294,6 +444,121 @@ def _prediction_with_expected(pred: Prediction, expected_live: bool) -> Predicti
         threshold=pred.threshold,
         details=pred.details,
     )
+
+
+def _new_bucket() -> dict[str, Any]:
+    return {"correct": 0, "total": 0, "accuracy": None}
+
+
+def _finalize_bucket(bucket: dict[str, Any]) -> dict[str, Any]:
+    total = int(bucket["total"])
+    bucket["accuracy"] = (bucket["correct"] / total) if total else None
+    return bucket
+
+
+def _fixture_groups(fixture: FixtureSpec) -> list[tuple[str, str]]:
+    groups = [("overall", "all")]
+    for field_name in _FIXTURE_GROUP_FIELDS:
+        value = getattr(fixture, field_name)
+        if value:
+            groups.append((field_name, str(value)))
+    for tag in fixture.tags:
+        groups.append(("tag", tag))
+    return groups
+
+
+def _summarize_predictions(
+    fixtures: list[FixtureSpec],
+    predictions: list[Prediction],
+) -> dict[str, Any]:
+    fixture_by_name = {fixture.file: fixture for fixture in fixtures}
+    summary: dict[str, dict[str, Any]] = {}
+
+    for pred in predictions:
+        runner_summary = summary.setdefault(
+            pred.runner,
+            {
+                "overall": _new_bucket(),
+                "by_field": defaultdict(dict),
+                "incorrect": [],
+            },
+        )
+        is_correct = pred.predicted_live is pred.expected_live
+        runner_summary["overall"]["correct"] += int(is_correct)
+        runner_summary["overall"]["total"] += 1
+
+        fixture = fixture_by_name.get(pred.image_name)
+        if fixture is None:
+            continue
+
+        for field_name, value in _fixture_groups(fixture):
+            buckets = runner_summary["by_field"][field_name]
+            bucket = buckets.setdefault(value, _new_bucket())
+            bucket["correct"] += int(is_correct)
+            bucket["total"] += 1
+
+        if not is_correct:
+            runner_summary["incorrect"].append(
+                {
+                    "file": pred.image_name,
+                    "expected": "live" if pred.expected_live else "spoof",
+                    "predicted": "live" if pred.predicted_live else "spoof",
+                    "live_score": round(pred.live_score, 6),
+                    "scenario": fixture.scenario,
+                    "pose": fixture.pose,
+                    "lighting": fixture.lighting,
+                    "capture": fixture.capture,
+                    "attack_type": fixture.attack_type,
+                    "tags": list(fixture.tags),
+                }
+            )
+
+    finalized: dict[str, Any] = {}
+    for runner_name, runner_summary in summary.items():
+        by_field = {}
+        for field_name, buckets in runner_summary["by_field"].items():
+            by_field[field_name] = {
+                value: _finalize_bucket(bucket)
+                for value, bucket in sorted(buckets.items())
+            }
+        finalized[runner_name] = {
+            "overall": _finalize_bucket(runner_summary["overall"]),
+            "by_field": by_field,
+            "incorrect": runner_summary["incorrect"],
+        }
+    return finalized
+
+
+def _print_summary(summary: dict[str, Any]) -> None:
+    print("\nSummary")
+    for runner_name, runner_summary in summary.items():
+        overall = runner_summary["overall"]
+        print(
+            f"  {runner_name:<22} "
+            f"{overall['correct']}/{overall['total']} correct"
+        )
+
+        for field_name in ("scenario", "pose", "lighting", "attack_type"):
+            buckets = runner_summary["by_field"].get(field_name)
+            if not buckets:
+                continue
+            print(f"    by {field_name}:")
+            for value, bucket in buckets.items():
+                print(
+                    f"      {value:<28} "
+                    f"{bucket['correct']}/{bucket['total']} "
+                    f"({bucket['accuracy']:.2%})"
+                )
+
+        incorrect = runner_summary["incorrect"]
+        if incorrect:
+            print("    misses:")
+            for miss in incorrect:
+                print(
+                    f"      {miss['file']}: expected={miss['expected']} "
+                    f"predicted={miss['predicted']} live={miss['live_score']:.4f} "
+                    f"scenario={miss['scenario']}"
+                )
 
 
 def main() -> None:
@@ -319,6 +584,21 @@ def main() -> None:
         help="Official exported CVPR24 full_resnet50 ONNX path",
     )
     parser.add_argument(
+        "--cvpr24-face-swin",
+        default=str(_PROJECT_ROOT / "tmp" / "cvpr24_fas" / "face_swin_v2_base.pth"),
+        help="Official CVPR24 face-area Swin-v2 weight path",
+    )
+    parser.add_argument(
+        "--cvpr24-repo",
+        default=str(_PROJECT_ROOT / "tmp" / "cvpr24_fas"),
+        help="Official CVPR24 repo clone used for native face-area Swin inference",
+    )
+    parser.add_argument(
+        "--manifest",
+        default=None,
+        help="Fixture manifest JSON path (defaults to <fixtures-dir>/manifest.json)",
+    )
+    parser.add_argument(
         "--json-out",
         default=None,
         help="Optional JSON output path for the full report",
@@ -326,62 +606,84 @@ def main() -> None:
     args = parser.parse_args()
 
     fixture_dir = Path(args.fixtures_dir)
+    manifest_path = Path(args.manifest) if args.manifest else fixture_dir / "manifest.json"
+    fixtures = _load_fixture_manifest(manifest_path)
     config = load_config_payload({})
     embedder = create_face_embedder(config)
 
-    runners: list[BaseRunner] = [
-        FaceNoxNativeRunner(Path(args.facenox)),
-        FaceNoxSmartCampusRunner(Path(args.facenox)),
-        MN3NativeRunner(Path(args.mn3)),
-        CVPR24FullResNetRunner(Path(args.cvpr24)),
-    ]
+    runners: list[BaseRunner] = []
+    runner_init_failures: list[str] = []
+
+    def _try_add(name: str, factory: callable) -> None:
+        try:
+            runners.append(factory())
+        except Exception as exc:
+            runner_init_failures.append(f"{name}: {exc}")
+
+    _try_add("FaceNox(native)", lambda: FaceNoxNativeRunner(Path(args.facenox)))
+    _try_add("FaceNox(smartcampus)", lambda: FaceNoxSmartCampusRunner(Path(args.facenox)))
+    _try_add("MN3(native)", lambda: MN3NativeRunner(Path(args.mn3)))
+    _try_add("CVPR24(full_resnet50)", lambda: CVPR24FullResNetRunner(Path(args.cvpr24)))
+    _try_add(
+        "CVPR24(face_swin_v2_base)",
+        lambda: CVPR24FaceSwinRunner(Path(args.cvpr24_face_swin), Path(args.cvpr24_repo)),
+    )
 
     report: list[Prediction] = []
+    evaluated_fixtures: list[FixtureSpec] = []
+    skipped: list[dict[str, str]] = []
 
-    for image_name, expected_is_live in _EXPECTED_IS_LIVE.items():
-        path = fixture_dir / image_name
+    for fixture in fixtures:
+        path = fixture_dir / fixture.file
         if not path.exists():
+            skipped.append({"file": fixture.file, "reason": "missing_file"})
             continue
         image = _load_bgr_image(path)
         det, rejection = embedder.detect_best(image)  # type: ignore[attr-defined]
         if det is None:
-            print(f"{image_name}: detect_best failed ({rejection})")
+            print(f"{fixture.file}: detect_best failed ({rejection})")
+            skipped.append({"file": fixture.file, "reason": f"detect_best_failed:{rejection or 'unknown'}"})
             continue
 
+        evaluated_fixtures.append(fixture)
         bundle = DetectionBundle(
-            image_name=image_name,
+            image_name=fixture.file,
             raw_bbox=det.bbox,
             pad_bbox=det.pad_bbox,
             frame_shape=image.shape[:2],
         )
 
-        print(image_name)
+        print(fixture.file)
         for runner in runners:
-            pred = _prediction_with_expected(runner.predict(image, bundle), expected_is_live)
+            pred = _prediction_with_expected(runner.predict(image, bundle), fixture.expected_live)
             report.append(pred)
             print(
                 f"  {runner.name:<22} live={pred.live_score:.4f} "
                 f"pred={'LIVE' if pred.predicted_live else 'SPOOF'} "
-                f"expected={'LIVE' if expected_is_live else 'SPOOF'} "
+                f"expected={'LIVE' if fixture.expected_live else 'SPOOF'} "
                 f"raw={pred.raw_output}"
             )
 
-    print("\nSummary")
-    summary: dict[str, tuple[int, int]] = {}
-    for pred in report:
-        correct, total = summary.get(pred.runner, (0, 0))
-        summary[pred.runner] = (correct + int(pred.predicted_live is pred.expected_live), total + 1)
-    for runner_name, (correct, total) in summary.items():
-        print(f"  {runner_name:<22} {correct}/{total} correct")
+    summary = _summarize_predictions(evaluated_fixtures, report)
+    _print_summary(summary)
+    if runner_init_failures:
+        print("Runner init failures")
+        for item in runner_init_failures:
+            print(f"  {item}")
+    if skipped:
+        print("Skipped")
+        for item in skipped:
+            print(f"  {item['file']}: {item['reason']}")
 
     if args.json_out:
         out_path = Path(args.json_out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
-            "summary": {
-                runner_name: {"correct": correct, "total": total}
-                for runner_name, (correct, total) in summary.items()
-            },
+            "manifest": str(manifest_path),
+            "fixtures": [asdict(fixture) for fixture in evaluated_fixtures],
+            "runner_init_failures": runner_init_failures,
+            "skipped": skipped,
+            "summary": summary,
             "predictions": [asdict(pred) for pred in report],
         }
         out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
