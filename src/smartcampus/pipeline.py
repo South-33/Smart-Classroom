@@ -36,6 +36,7 @@ class _PreDetectResult:
     raw_det is the backend-internal _FaceDetection object — opaque to the pipeline.
     """
     full_frame_bbox: tuple[int, int, int, int]
+    full_frame_pad_bbox: tuple[int, int, int, int]
     confidence: float
     blur_score: float | None
     brightness_score: float | None
@@ -417,8 +418,14 @@ class DoorwayPipeline:
                     region_x1 + face_x1, region_y1 + face_y1,
                     region_x1 + face_x2, region_y1 + face_y2,
                 )
+                pad_x1, pad_y1, pad_x2, pad_y2 = det.pad_bbox
+                full_pad_bbox = (
+                    region_x1 + pad_x1, region_y1 + pad_y1,
+                    region_x1 + pad_x2, region_y1 + pad_y2,
+                )
                 return _PreDetectResult(
                     full_frame_bbox=full_bbox,
+                    full_frame_pad_bbox=full_pad_bbox,
                     confidence=det.confidence,
                     blur_score=det.blur_score,
                     brightness_score=det.brightness_score,
@@ -595,7 +602,7 @@ class DoorwayPipeline:
 
             # 2. MN3 anti-spoof (CPU, ~12ms) — runs BEFORE AdaFace
             antispoof = self.liveness_gate.check_antispoof(
-                frame, pre.full_frame_bbox, track.track_id
+                frame, pre.full_frame_pad_bbox, track.track_id
             )
             state.last_liveness_status = antispoof.status
             state.last_liveness_score = antispoof.antispoof_score

@@ -141,7 +141,7 @@ def main() -> None:
     # ── Interpret ─────────────────────────────────────────────────────────────
     live_prob = adapter.interpret(raw_vec)
     spoof_prob = 1.0 - live_prob
-    decision = "LIVE ✓" if live_prob >= args.threshold else "SPOOF ✗"
+    decision = "LIVE" if live_prob >= args.threshold else "SPOOF"
 
     print(f"\n  Live probability : {live_prob:.4f}")
     print(f"  Spoof probability: {spoof_prob:.4f}")

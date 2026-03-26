@@ -71,12 +71,12 @@ from .utils import clamp_box
 _log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Default model — MiniFASNetV2-SE INT8 quantized ONNX
+# Default model — MiniFASNetV2-SE float32 ONNX
 # (facenox/face-antispoof-onnx, GitHub releases)
 # ---------------------------------------------------------------------------
 _DEFAULT_MODEL_URL = (
     "https://github.com/facenox/face-antispoof-onnx"
-    "/releases/download/v1.0.0/best_model_quantized.onnx"
+    "/releases/download/v1.0.0/best_model.onnx"
 )
 _DEFAULT_MODEL_PATH = (
     Path(__file__).resolve().parents[2] / "data" / "models" / "antispoof.onnx"
@@ -273,10 +273,13 @@ class FaceNoxAdapter(_BaseAdapter):
     def preprocess(self, crop_bgr: np.ndarray, size: int) -> np.ndarray:
         """
         Float model preprocessing — confirmed from facenox preprocess.py:
-          1. Resize to (size × size) with INTER_LINEAR.
-          2. BGR → RGB.
-          3. HWC → CHW, float32, divide by 255.0 ONLY — NO mean/std.
-          4. Add batch dimension.
+          1. BGR → RGB.
+          2. Resize with aspect-ratio preservation:
+               - INTER_LANCZOS4 when upsampling
+               - INTER_AREA when downsampling
+          3. Reflect-pad to (size × size).
+          4. HWC → CHW, float32, divide by 255.0 ONLY — NO mean/std.
+          5. Add batch dimension.
 
         IMPORTANT: The float model (best_model.onnx) expects inputs in [0, 1].
         The INT8-quantized model (best_model_quantized.onnx) internally shifts
@@ -286,12 +289,41 @@ class FaceNoxAdapter(_BaseAdapter):
         Mean/std normalization (CelebA-Spoof stats) causes extreme output
         saturation: tested black frame with mean/std → logits [-362, +362].
         That path is definitively wrong for the float model.
+
+        IMPORTANT: the upstream repo does not use a plain INTER_LINEAR resize.
+        Low-quality webcam frames are especially sensitive to that mismatch:
+        the wrong interpolation path smears texture cues and can flip real faces
+        to spoof under dim lighting.
         """
-        rgb = cv2.cvtColor(
-            cv2.resize(crop_bgr, (size, size), interpolation=cv2.INTER_LINEAR),
-            cv2.COLOR_BGR2RGB,
+        rgb = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)
+
+        old_height, old_width = rgb.shape[:2]
+        ratio = float(size) / max(old_height, old_width)
+        scaled_height = max(1, int(old_height * ratio))
+        scaled_width = max(1, int(old_width * ratio))
+        interpolation = cv2.INTER_LANCZOS4 if ratio > 1.0 else cv2.INTER_AREA
+        resized = cv2.resize(
+            rgb,
+            (scaled_width, scaled_height),
+            interpolation=interpolation,
         )
-        tensor = rgb.transpose(2, 0, 1).astype(np.float32) / 255.0
+
+        delta_w = size - scaled_width
+        delta_h = size - scaled_height
+        top = delta_h // 2
+        bottom = delta_h - top
+        left = delta_w // 2
+        right = delta_w - left
+        padded = cv2.copyMakeBorder(
+            resized,
+            top,
+            bottom,
+            left,
+            right,
+            cv2.BORDER_REFLECT_101,
+        )
+
+        tensor = padded.transpose(2, 0, 1).astype(np.float32) / 255.0
         return tensor[np.newaxis]  # (1, 3, H, W)
 
     def interpret(self, raw_output: np.ndarray) -> float:
@@ -629,7 +661,7 @@ class AntiSpoofModel:
             return _DEFAULT_MODEL_PATH
 
         _log.info(
-            "[PAD] Anti-spoof ONNX not found at %s — attempting download (MiniFASNetV2-SE)...",
+            "[PAD] Anti-spoof ONNX not found at %s — attempting download (MiniFASNetV2-SE float ONNX)...",
             _DEFAULT_MODEL_PATH,
         )
         _DEFAULT_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -647,7 +679,7 @@ class AntiSpoofModel:
                 f"Could not auto-download anti-spoof model.\n"
                 f"URL: {_DEFAULT_MODEL_URL}\n"
                 "Manual options:\n"
-                "  1. Download best_model_quantized.onnx from "
+                "  1. Download best_model.onnx from "
                 "https://github.com/facenox/face-antispoof-onnx/releases\n"
                 f"     → place at: {_DEFAULT_MODEL_PATH}\n"
                 "  2. Export MobileNetV3 (better generalization) via "
@@ -780,8 +812,22 @@ class LivenessGate:
             q.append(raw)
             while len(q) > window:
                 q.popleft()
-            antispoof_score = float(np.median(list(q)))
+            scores = list(q)
+            antispoof_score = float(np.median(scores))
             antispoof_ok = antispoof_score >= self._config.antispoof_threshold
+
+            # Keep spoof rejection conservative with the full median window, but
+            # allow faster recovery once the operator corrects pose/lighting.
+            # Two consecutive strong live observations are enough to override
+            # stale spoof-heavy history from prior frames.
+            if not antispoof_ok and len(scores) >= 2:
+                recent_scores = scores[-2:]
+                if (
+                    min(recent_scores) >= self._config.antispoof_threshold
+                    and recent_scores[-1] >= self._config.antispoof_threshold + 0.05
+                ):
+                    antispoof_score = float(np.median(recent_scores))
+                    antispoof_ok = True
 
         if antispoof_ok:
             return LivenessResult(

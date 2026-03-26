@@ -30,9 +30,9 @@
     "face_check_interval": 1
   },
   "liveness": {
-    "antispoof_bbox_expand": 2.7,
+    "antispoof_bbox_expand": 1.5,
     "antispoof_debug": true,
-    "antispoof_smoothing_window": 1
+    "antispoof_smoothing_window": 5
   },
   "camera": {
     "room_id": "",

@@ -54,15 +54,17 @@ The MN3 anti-spoof check runs **before** AdaFace so that confirmed spoof frames 
 
 ## Anti-Spoofing (PAD)
 
+Current correction (2026-03-26): the active FaceNox path uses the float `best_model.onnx` release, class order `index 0 = real/live, index 1 = spoof`, upstream aspect-preserving resize (`INTER_LANCZOS4` upsample / `INTER_AREA` downsample + reflect-pad), and a recommended live crop of `bbox_expand=1.5`.
+
 Two complementary passive gates run on every face observation, **before** the identity match. MN3 runs first — **before** AdaFace — so spoof frames skip the GPU embedding cost entirely.
 
 ### 1. Anti-Spoof Model (FaceNox MiniFASNetV2-SE)
-- **Model**: MiniFASNetV2-SE INT8 quantized ONNX (facenox/face-antispoof-onnx)
-- **Format**: ONNX at `data/models/antispoof.onnx` (600KB; auto-downloaded if missing)
-- **Input**: 128×128 RGB, square-expand crop with reflect-pad, normalised `/255` only
-- **Output**: `[spoof_logit, real_logit]` — class 0 = spoof, class 1 = real/live
-- **Live index**: `1` (empirically confirmed — real face scores high at index 1; note: facenox repo's `process_with_logits` names index 0 as "real" which contradicts the actual ONNX behaviour; standard MiniFASNet/CelebA-Spoof convention is class 0 = spoof, class 1 = live)
-- **Threshold**: `live_prob >= 0.50` passes (configurable)
+- **Model**: MiniFASNetV2-SE float ONNX (facenox/face-antispoof-onnx)
+- **Format**: ONNX at `data/models/antispoof.onnx` (1.82MB; auto-downloaded if missing)
+- **Input**: 128×128 RGB, square-expand crop with reflect-pad, landmark-guided PAD box, aspect-preserving resize, `/255` only
+- **Output**: `[real_logit, spoof_logit]` — class 0 = real/live, class 1 = spoof
+- **Live index**: `0`
+- **Threshold**: `live_prob >= 0.55` passes (configurable)
 - **Smoothing**: median-vote over 5 frames to suppress single-frame noise
 - **Covers**: print attacks, screen replay attacks, partial video loops
 
@@ -76,7 +78,9 @@ Two complementary passive gates run on every face observation, **before** the id
 Combined — a spoof must fool **both gates** to pass. In practice, the variance gate catches held photos early and the CNN catches video replays.
 
 #### Fallback auto-download
-If `data/models/antispoof.onnx` is missing, the pipeline downloads MiniFASNetV2-SE (600KB, facenox, GitHub releases) as a fallback. Place the MN3 ONNX back to restore the better model.
+
+Current correction: the auto-download target is the 1.82MB float FaceNox release (`best_model.onnx`), not the broken quantized fallback.
+If `data/models/antispoof.onnx` is missing, the pipeline downloads the float FaceNox release (`best_model.onnx`, 1.82MB) as a fallback.
 
 #### Swapping models
 The gate is model-agnostic. Any ONNX with input `(1,3,H,W) float32 RGB` and output `(1,2) scores` works. Configure via `liveness.*` in your config JSON:
@@ -128,7 +132,7 @@ Crops are saved to `output/antispoof_debug/`.
 ### Active
 | Model | Notes | Docs |
 |---|---|---|
-| **MiniFASNetV2-SE** (facenox) | 600KB INT8 ONNX; auto-downloaded; ~3ms CPU; live_index=1 (index 1 = real — empirically confirmed; repo inference.py naming is inverted vs actual ONNX) | [Repo](https://github.com/facenox/face-antispoof-onnx) · [Release](https://github.com/facenox/face-antispoof-onnx/releases/tag/v1.0.0) |
+| **MiniFASNetV2-SE** (facenox) | 1.82MB float ONNX; auto-downloaded; ~3ms CPU; live_index=0; uses landmark-guided PAD boxes plus upstream resize policy | [Repo](https://github.com/facenox/face-antispoof-onnx) · [Release](https://github.com/facenox/face-antispoof-onnx/releases/tag/v1.0.0) |
 
 ### Evaluated / Available
 | Model | Notes | Docs |

@@ -92,25 +92,27 @@ class LivenessConfig:
 
     The anti-spoof model is model-agnostic: set antispoof_model_path to any
     ONNX file whose input is (1,3,H,W) float32 RGB and output is (1,2) scores.
-    Default (when antispoof_model_path is None) auto-downloads MiniFASNetV2-SE.
+    Default (when antispoof_model_path is None) auto-downloads FaceNox
+    MiniFASNetV2-SE float ONNX (`best_model.onnx`).
     For MobileNetV3 (better cross-domain): run tools/export_antispoof_mn3.py
     and point antispoof_model_path at the exported ONNX.
 
-    Normalization defaults match both MiniFASNetV2-SE and MobileNetV3 (mn3)
-    as both were trained on CelebA-Spoof with the same channel statistics.
+    NOTE: adapter-specific preprocessing overrides these generic defaults for
+    known model families. FaceNox uses `/255` only; MN3 uses CelebA-Spoof
+    mean/std; GenericAdapter reads the values below.
     """
     enabled: bool = True
     # Anti-spoof ONNX model
     antispoof_enabled: bool = True
     antispoof_model_path: str | None = None  # None = auto-download default model
     antispoof_input_size: int = 128
-    # Normalization: (pixel/255 - mean) / std  applied per-channel in RGB order.
-    # Matches CelebA-Spoof dataset statistics used by both MiniFASNetV2-SE and mn3.
+    # GenericAdapter normalization: (pixel/255 - mean) / std applied per-channel
+    # in RGB order. FaceNoxAdapter ignores these and uses /255 only.
     antispoof_mean: tuple[float, float, float] = (0.5931, 0.4690, 0.4229)
     antispoof_std:  tuple[float, float, float] = (0.2471, 0.2214, 0.2157)
-    # Index of the "live" class in the model output vector (0 or 1).
-    # MiniFASNetV2-SE and kprokofi-mn3 both use index 1 = real/live.
-    antispoof_live_index: int = 1
+    # GenericAdapter live-class index (0 or 1). Known adapters override this.
+    # FaceNox and MN3 both use index 0 = real/live.
+    antispoof_live_index: int = 0
     antispoof_threshold: float = 0.55      # live-score >= this → passes
     antispoof_bbox_expand: float = 1.5     # wide context crop multiplier
     antispoof_smoothing_window: int = 5    # median-vote over N frames
@@ -311,7 +313,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             antispoof_std=_parse_float3(
                 lv.get("antispoof_std"), (0.2471, 0.2214, 0.2157)
             ),
-            antispoof_live_index=int(lv.get("antispoof_live_index", 1)),
+            antispoof_live_index=int(lv.get("antispoof_live_index", 0)),
             antispoof_threshold=float(lv.get("antispoof_threshold", 0.55)),
             antispoof_bbox_expand=float(lv.get("antispoof_bbox_expand", 1.5)),
             antispoof_smoothing_window=max(1, int(lv.get("antispoof_smoothing_window", 5))),

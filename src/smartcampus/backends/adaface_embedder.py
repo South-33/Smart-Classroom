@@ -38,11 +38,15 @@ class _FaceDetection:
     crop: np.ndarray       # raw BGR face crop
     aligned: np.ndarray    # 112x112 aligned BGR crop (input for AdaFace)
     pose: object           # FacePose | None
+    pad_bbox: tuple[int, int, int, int]  # crop-relative PAD box, landmark-guided
 
 
 ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_ms1mv2/resolve/main/pretrained_model/model.pt"
 DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / "data" / "models" / "adaface_ir101_ms1mv2.pt"
 ADAFACE_ALIGNMENT_PADDING_RATIO = 0.00
+PAD_LANDMARK_X_PAD_RATIO = 0.25
+PAD_LANDMARK_TOP_PAD_RATIO = 0.60
+PAD_LANDMARK_BOTTOM_PAD_RATIO = 0.40
 _ARCFACE_REFERENCE_POINTS = np.asarray(
     [
         [38.2946, 51.6963],
@@ -133,6 +137,7 @@ class AdaFaceEmbedder:
             aligned = None if landmarks is None else self._align_face(frame, landmarks)
             if aligned is None:
                 continue
+            pad_bbox = self._pad_bbox_from_landmarks(landmarks, frame.shape[:2])
 
             pose = estimate_face_pose(
                 landmarks, frame.shape[:2], min(width, height), self.face_config.enrollment_pose
@@ -147,6 +152,7 @@ class AdaFaceEmbedder:
                     crop=crop,
                     aligned=aligned,
                     pose=pose,
+                    pad_bbox=pad_bbox,
                 )
                 best_key = key
 
@@ -244,6 +250,36 @@ class AdaFaceEmbedder:
         if transform is None:
             return None
         return cv2.warpAffine(frame, transform, (112, 112), borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
+
+    def _pad_bbox_from_landmarks(
+        self,
+        landmarks: np.ndarray,
+        frame_shape: tuple[int, int],
+    ) -> tuple[int, int, int, int]:
+        """Build a PAD-oriented box from 5-point landmarks.
+
+        SCRFD face boxes can drift low on chin-down poses and pull in neck or
+        background. FaceNox is sensitive to that extra context. A landmark box
+        anchored on the stable eye/nose/mouth geometry is more consistent across
+        pose changes while still allowing the FaceNox adapter to do its own
+        square-expand crop afterwards.
+        """
+        points = np.asarray(landmarks, dtype=np.float32).reshape(-1, 2)
+        min_x = float(points[:, 0].min())
+        max_x = float(points[:, 0].max())
+        min_y = float(points[:, 1].min())
+        max_y = float(points[:, 1].max())
+        span_x = max(1.0, max_x - min_x)
+        span_y = max(1.0, max_y - min_y)
+
+        bbox = (
+            int(round(min_x - span_x * PAD_LANDMARK_X_PAD_RATIO)),
+            int(round(min_y - span_y * PAD_LANDMARK_TOP_PAD_RATIO)),
+            int(round(max_x + span_x * PAD_LANDMARK_X_PAD_RATIO)),
+            int(round(max_y + span_y * PAD_LANDMARK_BOTTOM_PAD_RATIO)),
+        )
+        frame_height, frame_width = frame_shape
+        return clamp_box(bbox, frame_width, frame_height)
 
     def _encode(self, aligned_bgr: np.ndarray) -> np.ndarray:
         tensor = torch.from_numpy(aligned_bgr.transpose(2, 0, 1)).unsqueeze(0).to(device=self.device, dtype=torch.float32)
