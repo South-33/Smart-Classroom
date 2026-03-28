@@ -33,6 +33,7 @@ This is the project's AGENTS.md
 - Preset availability should treat official Ultralytics weight names like `yolo11s.pt` as runnable first-use downloads, not missing files -> reintroducing strict local-file checks hides valid detector A/B presets from the web app.
 - `SmartCampusRuntime` is now the shared app layer for desktop and FastAPI -> keep job/enrollment/benchmark orchestration there or the two harnesses will drift in behavior and metrics.
 - YOLO26s AdaFace is the public main preset catalog and desktop is the primary harness -> keep YOLO11 presets legacy-only and do not auto-probe cameras on desktop startup or Windows virtual-camera testing regresses.
+- YOLO26 preset support is validated against `ultralytics>=8.4.24` -> do not loosen the dependency floor without rechecking `YOLO('yolo26s.pt')`, or fresh installs can silently lose the main detector path.
 - Windows desktop camera names now come from DirectShow enumeration via `pygrabber` when available -> keep that mapping best-effort and fall back to neutral indices if the DSHOW list cannot be trusted, or the picker will show fake device names.
 - Web app (FastAPI + browser UI) is frozen; active development is Python desktop harness only -> do not add new features to the web layer or sync UI-only changes back.
 - Correction: FaceNox is now `live_index=0` and must keep the upstream resize policy (`INTER_LANCZOS4` upsample / `INTER_AREA` downsample + reflect-pad) -> plain `INTER_LINEAR` made dim webcam reals skew spoof.

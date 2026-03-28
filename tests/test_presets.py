@@ -12,13 +12,15 @@ def test_preset_catalog_exposes_expected_presets() -> None:
         "yolo26s-bytetrack-adaface-plus",
         "yolo26s-bytetrack-insightface"
     ]
+    assert all(preset["config"]["model"]["yolo_model"] == "yolo26s.pt" for preset in presets)
 
 
 def test_get_model_preset_returns_full_config() -> None:
-    preset = get_model_preset("yolo-bytetrack-insightface")
+    preset = get_model_preset("yolo26s-bytetrack-insightface")
 
     assert preset is not None
     assert preset.config["model"]["face_backend"] == "insightface"
+    assert preset.config["model"]["yolo_model"] == "yolo26s.pt"
     assert preset.config["face"]["enrollment_pose"]["enabled"] is True
 
 
