@@ -174,6 +174,8 @@ class DoorwayPipeline:
             self.last_track_boxes = {}
         if not hasattr(self, "recent_guest_tracks"):
             self.recent_guest_tracks = {}
+        if not hasattr(self, "liveness_gate"):
+            self.liveness_gate = None
 
     def _remember_recent_guest_tracks(self, disappeared_track_ids: set[int], frame_index: int) -> None:
         for track_id in disappeared_track_ids:
@@ -360,7 +362,13 @@ class DoorwayPipeline:
                         blur_score=observation.blur_score,
                         brightness_score=observation.brightness_score,
                         crop=observation.crop,
-                        pose=observation.pose
+                        pose=observation.pose,
+                        pad_bbox=None if observation.pad_bbox is None else (
+                            region_x1 + observation.pad_bbox[0],
+                            region_y1 + observation.pad_bbox[1],
+                            region_x1 + observation.pad_bbox[2],
+                            region_y1 + observation.pad_bbox[3],
+                        ),
                     ),
                     rejection_reason=None
                 )
@@ -557,6 +565,7 @@ class DoorwayPipeline:
         )
 
     def _update_identity(self, frame: np.ndarray, track: PersonTrack, frame_index: int) -> str:
+        self._ensure_runtime_state()
         state = self._identity_state(track.track_id)
 
         is_enrollment_active = track.track_id in self.active_enrollment_track_ids
@@ -664,8 +673,9 @@ class DoorwayPipeline:
                 return state.locked_label
 
             if self.liveness_gate is not None:
+                pad_bbox = observation.pad_bbox or (face_x1, face_y1, face_x2, face_y2)
                 liveness = self.liveness_gate.check(
-                    frame, (face_x1, face_y1, face_x2, face_y2),
+                    frame, pad_bbox,
                     observation.embedding, track.track_id
                 )
                 state.last_liveness_status = liveness.status
@@ -752,7 +762,7 @@ class DoorwayPipeline:
             state.last_face_frame_index = frame_index
 
             antispoof = self.liveness_gate.check_antispoof(  # type: ignore[union-attr]
-                frame, pre.full_frame_bbox, track.track_id,
+                frame, pre.full_frame_pad_bbox, track.track_id,
             )
             state.last_liveness_status = antispoof.status
             state.last_liveness_score = antispoof.antispoof_score

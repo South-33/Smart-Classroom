@@ -1,11 +1,24 @@
 from __future__ import annotations
 
+import importlib.util
 import numpy as np
+from pathlib import Path
 
 from smartcampus.backends import ADAFACE_BACKEND_ID, INSIGHTFACE_BACKEND_ID, OPENCV_SFACE_BACKEND_ID, backend_id_for_name
 from smartcampus.backends.adaface_embedder import _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
 from smartcampus.backends import factory
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
+
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[1]
+_MN3_EXPORT_SPEC = importlib.util.spec_from_file_location(
+    "export_antispoof_mn3",
+    _PROJECT_ROOT / "tools" / "export_antispoof_mn3.py",
+)
+assert _MN3_EXPORT_SPEC is not None and _MN3_EXPORT_SPEC.loader is not None
+_MN3_EXPORT_MODULE = importlib.util.module_from_spec(_MN3_EXPORT_SPEC)
+_MN3_EXPORT_SPEC.loader.exec_module(_MN3_EXPORT_MODULE)
+_auto_detect_kprokofi_config = _MN3_EXPORT_MODULE._auto_detect_kprokofi_config
 
 
 def make_config(face_backend: str) -> AppConfig:
@@ -44,3 +57,17 @@ def test_adaface_alignment_padding_keeps_template_centered() -> None:
     assert padded.shape == (5, 2)
     assert np.allclose(padded.mean(axis=0), _ARCFACE_REFERENCE_POINTS.mean(axis=0), atol=3.0)
     assert np.linalg.norm(padded[0] - _ALIGNMENT_OUTPUT_CENTER) < np.linalg.norm(_ARCFACE_REFERENCE_POINTS[0] - _ALIGNMENT_OUTPUT_CENTER)
+
+
+def test_auto_detect_kprokofi_config_prefers_configs_directory(tmp_path) -> None:
+    repo_root = tmp_path / "kprokofi"
+    configs_dir = repo_root / "configs"
+    configs_dir.mkdir(parents=True)
+    preferred = configs_dir / "config.py"
+    fallback = repo_root / "config.py"
+    preferred.write_text("# preferred\n", encoding="utf-8")
+    fallback.write_text("# fallback\n", encoding="utf-8")
+
+    detected = _auto_detect_kprokofi_config(repo_root)
+
+    assert detected == preferred

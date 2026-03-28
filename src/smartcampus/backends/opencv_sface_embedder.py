@@ -9,7 +9,7 @@ from . import OPENCV_SFACE_BACKEND_ID
 from ..config import FaceConfig
 from ..types import FaceObservation, FaceSearchResult
 from ..pose import estimate_face_pose
-from ..utils import blur_score, brightness_score, clamp_box
+from ..utils import blur_score, brightness_score, clamp_box, pad_bbox_from_landmarks
 
 
 class OpenCvSFaceEmbedder:
@@ -70,6 +70,7 @@ class OpenCvSFaceEmbedder:
                 continue
             crop_brightness = brightness_score(crop)
             landmarks = np.asarray(face[4:14], dtype=np.float32).reshape(5, 2)
+            pad_bbox = pad_bbox_from_landmarks(landmarks, frame.shape[:2])
             pose = estimate_face_pose(
                 landmarks,
                 frame.shape[:2],
@@ -87,7 +88,8 @@ class OpenCvSFaceEmbedder:
                     blur_score=crop_blur,
                     brightness_score=crop_brightness,
                     crop=crop,
-                    pose=pose
+                    pose=pose,
+                    pad_bbox=pad_bbox,
                 )
             )
 

@@ -48,6 +48,7 @@ class FaceObservation:
     brightness_score: float
     crop: np.ndarray
     pose: FacePose | None = None
+    pad_bbox: tuple[int, int, int, int] | None = None
 
 
 @dataclass(slots=True)

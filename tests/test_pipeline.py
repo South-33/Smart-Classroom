@@ -93,6 +93,92 @@ class PosedFaceEmbedder:
         )
 
 
+class PadAwareFaceEmbedder:
+    backend_id = "insightface-buffalo_l"
+
+    def best_face(self, _frame: np.ndarray) -> FaceSearchResult:
+        return FaceSearchResult(
+            observation=FaceObservation(
+                embedding=np.array([1.0, 0.0], dtype=np.float32),
+                confidence=0.9,
+                bbox=(10, 20, 80, 90),
+                pad_bbox=(12, 24, 76, 86),
+                blur_score=100.0,
+                brightness_score=128.0,
+                crop=np.zeros((80, 80, 3), dtype=np.uint8),
+            ),
+            rejection_reason=None,
+        )
+
+
+class FakeLivenessGate:
+    def __init__(self) -> None:
+        self.check_bboxes: list[tuple[int, int, int, int]] = []
+        self.antispoof_bboxes: list[tuple[int, int, int, int]] = []
+        self.variance_calls = 0
+
+    def check(self, _frame: np.ndarray, face_bbox: tuple[int, int, int, int], _embedding: np.ndarray, _track_id: int):
+        self.check_bboxes.append(face_bbox)
+        return type(
+            "Result",
+            (),
+            {"is_live": True, "status": "live", "antispoof_score": 0.9, "variance": 0.02, "reason": None},
+        )()
+
+    def check_antispoof(self, _frame: np.ndarray, face_bbox: tuple[int, int, int, int], _track_id: int):
+        self.antispoof_bboxes.append(face_bbox)
+        return type(
+            "Result",
+            (),
+            {"is_live": True, "status": "live", "antispoof_score": 0.9, "variance": None, "reason": None},
+        )()
+
+    def check_variance(self, _embedding: np.ndarray, _track_id: int, *, antispoof_score: float | None = None):
+        self.variance_calls += 1
+        return type(
+            "Result",
+            (),
+            {"is_live": True, "status": "live", "antispoof_score": antispoof_score, "variance": 0.02, "reason": None},
+        )()
+
+    def evict(self, _track_id: int) -> None:
+        return None
+
+
+class FakeBatchDetection:
+    def __init__(self) -> None:
+        self.bbox = (5, 6, 45, 46)
+        self.pad_bbox = (8, 9, 42, 43)
+        self.confidence = 0.92
+        self.blur_score = 110.0
+        self.brightness_score = 126.0
+        self.crop = np.zeros((40, 40, 3), dtype=np.uint8)
+        self.pose = None
+        self.aligned = np.zeros((112, 112, 3), dtype=np.uint8)
+
+
+class BatchFaceEmbedder:
+    backend_id = "adaface-ir101"
+
+    def detect_best(self, _frame: np.ndarray):
+        return FakeBatchDetection(), None
+
+    def embed_detections_batch(self, dets: list[FakeBatchDetection]) -> list[FaceObservation]:
+        return [
+            FaceObservation(
+                embedding=np.array([1.0, 0.0], dtype=np.float32),
+                confidence=det.confidence,
+                bbox=det.bbox,
+                pad_bbox=det.pad_bbox,
+                blur_score=det.blur_score,
+                brightness_score=det.brightness_score,
+                crop=det.crop,
+                pose=det.pose,
+            )
+            for det in dets
+        ]
+
+
 class SequenceTracker:
     def __init__(self, frames: list[list[PersonTrack]]) -> None:
         self.frames = frames
@@ -247,3 +333,58 @@ def test_guest_label_does_not_reuse_for_far_apart_new_track() -> None:
 
     assert snapshots0[0].label == "Guest-1"
     assert snapshots1[0].label == "Guest-2"
+
+
+def test_single_step_liveness_prefers_pad_bbox_when_available() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
+        camera=CameraConfig()
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = PadAwareFaceEmbedder()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.liveness_gate = FakeLivenessGate()
+
+    frame = np.zeros((200, 200, 3), dtype=np.uint8)
+    track = PersonTrack(track_id=1, bbox=(10, 10, 170, 170), confidence=0.8)
+
+    pipeline._update_identity(frame, track, 0)
+
+    assert pipeline.liveness_gate.check_bboxes == [(22, 34, 86, 96)]
+
+
+def test_batched_identity_path_uses_pad_bbox_for_antispoof() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40),
+        camera=CameraConfig()
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = BatchFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.liveness_gate = FakeLivenessGate()
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = type(
+        "StaticTracker",
+        (),
+        {
+            "last_non_person_detections": [],
+            "track": lambda self, _frame: [PersonTrack(track_id=1, bbox=(10, 10, 170, 170), confidence=0.8)],
+        },
+    )()
+
+    frame = np.zeros((220, 220, 3), dtype=np.uint8)
+    pipeline.process_frame(frame, 0, 0.0)
+
+    assert pipeline.liveness_gate.antispoof_bboxes == [(18, 19, 52, 53)]

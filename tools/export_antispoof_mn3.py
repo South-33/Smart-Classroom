@@ -62,6 +62,17 @@ _UNTRUSTED_MARKER = "⚠️  UNTRUSTED — architecture mismatch detected"
 _TRUSTED_MARKER   = "✓ VALIDATED — PyTorch vs ONNX output matches within tolerance"
 
 
+def _auto_detect_kprokofi_config(repo_root: Path) -> Path | None:
+    candidates = (
+        repo_root / "configs" / "config.py",
+        repo_root / "config.py",
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return None
+
+
 def build_torchvision_model() -> "torch.nn.Module":  # type: ignore[name-defined]
     """
     FALLBACK: torchvision MobileNetV3-Large with a 2-class head.
@@ -248,13 +259,15 @@ def main() -> None:
     config_path = Path(args.config) if args.config else None
 
     if kprokofi_repo is not None and config_path is None:
-        # Try to find config.py automatically
-        auto_config = kprokofi_repo / "config.py"
-        if auto_config.exists():
+        auto_config = _auto_detect_kprokofi_config(kprokofi_repo)
+        if auto_config is not None:
             config_path = auto_config
             print(f"Auto-detected config: {config_path}")
         else:
-            parser.error("--kprokofi-repo requires --config (config.py path)")
+            parser.error(
+                "--kprokofi-repo requires --config when no config was found. "
+                f"Tried: {kprokofi_repo / 'configs' / 'config.py'} and {kprokofi_repo / 'config.py'}"
+            )
 
     export(
         weights_path=Path(args.weights),

@@ -15,7 +15,7 @@ from .insightface_embedder import resolve_face_providers
 from ..config import FaceConfig
 from ..pose import estimate_face_pose
 from ..types import FaceObservation, FaceSearchResult
-from ..utils import blur_score, brightness_score, clamp_box
+from ..utils import blur_score, brightness_score, clamp_box, pad_bbox_from_landmarks
 
 
 # ---------------------------------------------------------------------------
@@ -182,6 +182,7 @@ class AdaFaceEmbedder:
             brightness_score=det.brightness_score,
             crop=det.crop,
             pose=det.pose,
+            pad_bbox=det.pad_bbox,
         )
 
     def best_face(self, frame: np.ndarray) -> FaceSearchResult:
@@ -264,22 +265,13 @@ class AdaFaceEmbedder:
         pose changes while still allowing the FaceNox adapter to do its own
         square-expand crop afterwards.
         """
-        points = np.asarray(landmarks, dtype=np.float32).reshape(-1, 2)
-        min_x = float(points[:, 0].min())
-        max_x = float(points[:, 0].max())
-        min_y = float(points[:, 1].min())
-        max_y = float(points[:, 1].max())
-        span_x = max(1.0, max_x - min_x)
-        span_y = max(1.0, max_y - min_y)
-
-        bbox = (
-            int(round(min_x - span_x * PAD_LANDMARK_X_PAD_RATIO)),
-            int(round(min_y - span_y * PAD_LANDMARK_TOP_PAD_RATIO)),
-            int(round(max_x + span_x * PAD_LANDMARK_X_PAD_RATIO)),
-            int(round(max_y + span_y * PAD_LANDMARK_BOTTOM_PAD_RATIO)),
+        return pad_bbox_from_landmarks(
+            landmarks,
+            frame_shape,
+            x_pad_ratio=PAD_LANDMARK_X_PAD_RATIO,
+            top_pad_ratio=PAD_LANDMARK_TOP_PAD_RATIO,
+            bottom_pad_ratio=PAD_LANDMARK_BOTTOM_PAD_RATIO,
         )
-        frame_height, frame_width = frame_shape
-        return clamp_box(bbox, frame_width, frame_height)
 
     def _encode(self, aligned_bgr: np.ndarray) -> np.ndarray:
         tensor = torch.from_numpy(aligned_bgr.transpose(2, 0, 1)).unsqueeze(0).to(device=self.device, dtype=torch.float32)
@@ -320,6 +312,7 @@ class AdaFaceEmbedder:
                 brightness_score=det.brightness_score,
                 crop=det.crop,
                 pose=det.pose,
+                pad_bbox=det.pad_bbox,
             )
             for det, emb in zip(dets, embeddings)
         ]
