@@ -30,7 +30,7 @@ def test_adaface_preset_declares_backend_specific_model_path() -> None:
     assert preset.config["model"]["adaface_model_path"].endswith("adaface_ir101_ms1mv2.pt")
     assert preset.config["model"]["yolo_model"] == "yolo26s.pt"
     assert preset.config["face"]["min_det_score"] == 0.3
-    assert preset.config["face"]["min_blur_score"] == 5.0
+    assert preset.config["face"]["min_blur_score"] == 3.0
     assert preset.config["face"]["face_check_interval"] == 1
 
 

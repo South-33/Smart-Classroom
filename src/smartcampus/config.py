@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
 
@@ -138,6 +138,20 @@ class AppConfig:
     liveness: LivenessConfig = field(default_factory=LivenessConfig)
 
 
+def default_app_config() -> AppConfig:
+    return AppConfig(
+        model=ModelConfig(),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(),
+        camera=CameraConfig(),
+        liveness=LivenessConfig(),
+    )
+
+
+def default_config_payload() -> dict:
+    return asdict(default_app_config())
+
+
 def _parse_optional_int(value: object) -> int | None:
     if value is None:
         return None
@@ -228,11 +242,10 @@ def _parse_float3(value: object, default: tuple[float, float, float]) -> tuple[f
 
 
 def load_config_payload(payload: dict | None) -> AppConfig:
+    defaults = default_app_config()
+
     if payload is None:
-        return AppConfig(
-            model=ModelConfig(), doorway=DoorwayConfig(),
-            face=FaceConfig(), camera=CameraConfig(), liveness=LivenessConfig()
-        )
+        return defaults
 
     model = payload.get("model", {})
     doorway = payload.get("doorway", {})
@@ -246,86 +259,86 @@ def load_config_payload(payload: dict | None) -> AppConfig:
 
     config = AppConfig(
         model=ModelConfig(
-            preset_id=str(model.get("preset_id", "yolo26s-bytetrack-adaface")),
-            preset_label=str(model.get("preset_label", "YOLO26s + ByteTrack + AdaFace")),
-            yolo_model=model.get("yolo_model", "yolo26s.pt"),
-            tracker=model.get("tracker", "bytetrack.yaml"),
-            person_confidence=float(model.get("person_confidence", 0.3)),
-            face_backend=str(model.get("face_backend", "adaface")),
-            face_det_size=tuple(model.get("face_det_size", [640, 640])),
-            face_providers=tuple(model.get("face_providers", ["CUDAExecutionProvider", "CPUExecutionProvider"])),
-            adaface_model_path=model.get("adaface_model_path"),
-            opencv_face_detector=model.get("opencv_face_detector"),
-            opencv_face_recognizer=model.get("opencv_face_recognizer")
+            preset_id=str(model.get("preset_id", defaults.model.preset_id)),
+            preset_label=str(model.get("preset_label", defaults.model.preset_label)),
+            yolo_model=model.get("yolo_model", defaults.model.yolo_model),
+            tracker=model.get("tracker", defaults.model.tracker),
+            person_confidence=float(model.get("person_confidence", defaults.model.person_confidence)),
+            face_backend=str(model.get("face_backend", defaults.model.face_backend)),
+            face_det_size=tuple(model.get("face_det_size", defaults.model.face_det_size)),
+            face_providers=tuple(model.get("face_providers", defaults.model.face_providers)),
+            adaface_model_path=model.get("adaface_model_path", defaults.model.adaface_model_path),
+            opencv_face_detector=model.get("opencv_face_detector", defaults.model.opencv_face_detector),
+            opencv_face_recognizer=model.get("opencv_face_recognizer", defaults.model.opencv_face_recognizer)
         ),
         doorway=DoorwayConfig(
-            axis=doorway.get("axis", "x"),
-            outside_max=float(doorway.get("outside_max", 0.4)),
-            inside_min=float(doorway.get("inside_min", 0.6)),
-            stable_frames=int(doorway.get("stable_frames", 3))
+            axis=doorway.get("axis", defaults.doorway.axis),
+            outside_max=float(doorway.get("outside_max", defaults.doorway.outside_max)),
+            inside_min=float(doorway.get("inside_min", defaults.doorway.inside_min)),
+            stable_frames=int(doorway.get("stable_frames", defaults.doorway.stable_frames))
         ),
         face=FaceConfig(
-            min_face_size=int(face.get("min_face_size", 50)),
-            min_det_score=float(face.get("min_det_score", 0.3)),
-            min_blur_score=float(face.get("min_blur_score", 3.0)),
-            hold_threshold=float(face.get("hold_threshold", 0.42)),
-            match_threshold=float(face.get("match_threshold", 0.5)),
-            match_margin=float(face.get("match_margin", 0.06)),
-            min_track_face_hits=int(face.get("min_track_face_hits", 2)),
+            min_face_size=int(face.get("min_face_size", defaults.face.min_face_size)),
+            min_det_score=float(face.get("min_det_score", defaults.face.min_det_score)),
+            min_blur_score=float(face.get("min_blur_score", defaults.face.min_blur_score)),
+            hold_threshold=float(face.get("hold_threshold", defaults.face.hold_threshold)),
+            match_threshold=float(face.get("match_threshold", defaults.face.match_threshold)),
+            match_margin=float(face.get("match_margin", defaults.face.match_margin)),
+            min_track_face_hits=int(face.get("min_track_face_hits", defaults.face.min_track_face_hits)),
             max_face_checks_per_track=_parse_optional_int(face.get("max_face_checks_per_track")),
-            face_check_interval=max(1, int(face.get("face_check_interval", 1))),
+            face_check_interval=max(1, int(face.get("face_check_interval", defaults.face.face_check_interval))),
             enrollment_pose=EnrollmentPoseConfig(
-                enabled=bool(face_enrollment_pose.get("enabled", True)),
-                frontal_yaw_max_deg=float(face_enrollment_pose.get("frontal_yaw_max_deg", 12.0)),
-                frontal_pitch_max_deg=float(face_enrollment_pose.get("frontal_pitch_max_deg", 10.0)),
-                frontal_roll_max_deg=float(face_enrollment_pose.get("frontal_roll_max_deg", 12.0)),
-                side_yaw_min_deg=float(face_enrollment_pose.get("side_yaw_min_deg", 18.0)),
-                side_pitch_max_deg=float(face_enrollment_pose.get("side_pitch_max_deg", 14.0)),
-                side_roll_max_deg=float(face_enrollment_pose.get("side_roll_max_deg", 15.0)),
-                vertical_pitch_min_deg=float(face_enrollment_pose.get("vertical_pitch_min_deg", 12.0)),
-                vertical_roll_max_deg=float(face_enrollment_pose.get("vertical_roll_max_deg", 16.0)),
-                depth_face_size_delta_ratio=float(face_enrollment_pose.get("depth_face_size_delta_ratio", 0.12)),
-                pose_stability_frames=max(1, int(face_enrollment_pose.get("pose_stability_frames", 2)))
+                enabled=bool(face_enrollment_pose.get("enabled", defaults.face.enrollment_pose.enabled)),
+                frontal_yaw_max_deg=float(face_enrollment_pose.get("frontal_yaw_max_deg", defaults.face.enrollment_pose.frontal_yaw_max_deg)),
+                frontal_pitch_max_deg=float(face_enrollment_pose.get("frontal_pitch_max_deg", defaults.face.enrollment_pose.frontal_pitch_max_deg)),
+                frontal_roll_max_deg=float(face_enrollment_pose.get("frontal_roll_max_deg", defaults.face.enrollment_pose.frontal_roll_max_deg)),
+                side_yaw_min_deg=float(face_enrollment_pose.get("side_yaw_min_deg", defaults.face.enrollment_pose.side_yaw_min_deg)),
+                side_pitch_max_deg=float(face_enrollment_pose.get("side_pitch_max_deg", defaults.face.enrollment_pose.side_pitch_max_deg)),
+                side_roll_max_deg=float(face_enrollment_pose.get("side_roll_max_deg", defaults.face.enrollment_pose.side_roll_max_deg)),
+                vertical_pitch_min_deg=float(face_enrollment_pose.get("vertical_pitch_min_deg", defaults.face.enrollment_pose.vertical_pitch_min_deg)),
+                vertical_roll_max_deg=float(face_enrollment_pose.get("vertical_roll_max_deg", defaults.face.enrollment_pose.vertical_roll_max_deg)),
+                depth_face_size_delta_ratio=float(face_enrollment_pose.get("depth_face_size_delta_ratio", defaults.face.enrollment_pose.depth_face_size_delta_ratio)),
+                pose_stability_frames=max(1, int(face_enrollment_pose.get("pose_stability_frames", defaults.face.enrollment_pose.pose_stability_frames)))
             )
         ),
         camera=CameraConfig(
-            room_id=str(camera.get("room_id", "")),
-            camera_role=str(camera.get("camera_role", "standalone")),
-            camera_name=str(camera.get("camera_name", "")),
-            calibration_profile=str(camera.get("calibration_profile", "")),
+            room_id=str(camera.get("room_id", defaults.camera.room_id)),
+            camera_role=str(camera.get("camera_role", defaults.camera.camera_role)),
+            camera_name=str(camera.get("camera_name", defaults.camera.camera_name)),
+            calibration_profile=str(camera.get("calibration_profile", defaults.camera.calibration_profile)),
             preferred_resolutions=tuple(
                 tuple(r) for r in camera.get(
                     "preferred_resolutions",
-                    [[1920, 1080], [1280, 720], [960, 540], [640, 480]]
+                    [list(r) for r in defaults.camera.preferred_resolutions]
                 )
             ),
-            prefer_mjpeg=bool(camera.get("prefer_mjpeg", True)),
+            prefer_mjpeg=bool(camera.get("prefer_mjpeg", defaults.camera.prefer_mjpeg)),
             forced_fps=float(camera["forced_fps"]) if camera.get("forced_fps") is not None else None,
         ),
         liveness=LivenessConfig(
-            enabled=bool(lv.get("enabled", True)),
-            antispoof_enabled=bool(lv.get("antispoof_enabled", True)),
-            antispoof_model_path=lv.get("antispoof_model_path") or None,
-            antispoof_input_size=int(lv.get("antispoof_input_size", 128)),
+            enabled=bool(lv.get("enabled", defaults.liveness.enabled)),
+            antispoof_enabled=bool(lv.get("antispoof_enabled", defaults.liveness.antispoof_enabled)),
+            antispoof_model_path=lv.get("antispoof_model_path", defaults.liveness.antispoof_model_path) or None,
+            antispoof_input_size=int(lv.get("antispoof_input_size", defaults.liveness.antispoof_input_size)),
             antispoof_mean=_parse_float3(
-                lv.get("antispoof_mean"), (0.5931, 0.4690, 0.4229)
+                lv.get("antispoof_mean"), defaults.liveness.antispoof_mean
             ),
             antispoof_std=_parse_float3(
-                lv.get("antispoof_std"), (0.2471, 0.2214, 0.2157)
+                lv.get("antispoof_std"), defaults.liveness.antispoof_std
             ),
-            antispoof_live_index=int(lv.get("antispoof_live_index", 0)),
-            antispoof_threshold=float(lv.get("antispoof_threshold", 0.55)),
-            antispoof_bbox_expand=float(lv.get("antispoof_bbox_expand", 1.5)),
-            antispoof_smoothing_window=max(1, int(lv.get("antispoof_smoothing_window", 5))),
+            antispoof_live_index=int(lv.get("antispoof_live_index", defaults.liveness.antispoof_live_index)),
+            antispoof_threshold=float(lv.get("antispoof_threshold", defaults.liveness.antispoof_threshold)),
+            antispoof_bbox_expand=float(lv.get("antispoof_bbox_expand", defaults.liveness.antispoof_bbox_expand)),
+            antispoof_smoothing_window=max(1, int(lv.get("antispoof_smoothing_window", defaults.liveness.antispoof_smoothing_window))),
             antispoof_providers=tuple(
                 lv.get("antispoof_providers",
-                        ["CUDAExecutionProvider", "CPUExecutionProvider"])
+                        list(defaults.liveness.antispoof_providers))
             ),
-            antispoof_debug=bool(lv.get("antispoof_debug", False)),
-            variance_enabled=bool(lv.get("variance_enabled", True)),
-            variance_window=max(1, int(lv.get("variance_window", 10))),
-            variance_min_samples=max(2, int(lv.get("variance_min_samples", 5))),
-            variance_spoof_threshold=float(lv.get("variance_spoof_threshold", 0.003)),
+            antispoof_debug=bool(lv.get("antispoof_debug", defaults.liveness.antispoof_debug)),
+            variance_enabled=bool(lv.get("variance_enabled", defaults.liveness.variance_enabled)),
+            variance_window=max(1, int(lv.get("variance_window", defaults.liveness.variance_window))),
+            variance_min_samples=max(2, int(lv.get("variance_min_samples", defaults.liveness.variance_min_samples))),
+            variance_spoof_threshold=float(lv.get("variance_spoof_threshold", defaults.liveness.variance_spoof_threshold)),
         )
     )
     return _validate_config(config)

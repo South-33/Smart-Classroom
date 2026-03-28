@@ -335,7 +335,8 @@ Key settings in `config.example.json`:
   "face": {
     "match_threshold": 0.62,
     "match_margin": 0.08,
-    "min_face_size": 70,
+    "min_face_size": 50,
+    "min_track_face_hits": 3,
     "face_check_interval": 1
   },
   "liveness": {

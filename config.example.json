@@ -23,9 +23,9 @@
     "min_det_score": 0.3,
     "min_blur_score": 3.0,
     "hold_threshold": 0.42,
-    "match_threshold": 0.5,
-    "match_margin": 0.06,
-    "min_track_face_hits": 2,
+    "match_threshold": 0.62,
+    "match_margin": 0.08,
+    "min_track_face_hits": 3,
     "max_face_checks_per_track": null,
     "face_check_interval": 1
   },

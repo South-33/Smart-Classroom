@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .backends import backend_id_for_name
+from .config import default_app_config
 from .runtime import SmartCampusRuntime
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
@@ -330,12 +331,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
         tune_group = QGroupBox("Run Config")
         tune_layout = QVBoxLayout(tune_group)
-        self.person_confidence = _FloatSlider("Person confidence", minimum=0.1, maximum=0.9, step=0.01, initial=0.3)
-        self.hold_threshold = _FloatSlider("Face hold threshold", minimum=0.2, maximum=0.8, step=0.01, initial=0.42)
-        self.match_threshold = _FloatSlider("Face match threshold", minimum=0.2, maximum=0.9, step=0.01, initial=0.5)
-        self.match_margin = _FloatSlider("Face match margin", minimum=0.0, maximum=0.2, step=0.01, initial=0.06)
-        self.min_face_size = _IntSlider("Min face size", minimum=32, maximum=160, step=2, initial=70)
-        self.face_check_interval = _IntSlider("Face check interval", minimum=1, maximum=6, step=1, initial=1)
+        defaults = default_app_config()
+        self.person_confidence = _FloatSlider("Person confidence", minimum=0.1, maximum=0.9, step=0.01, initial=defaults.model.person_confidence)
+        self.hold_threshold = _FloatSlider("Face hold threshold", minimum=0.2, maximum=0.8, step=0.01, initial=defaults.face.hold_threshold)
+        self.match_threshold = _FloatSlider("Face match threshold", minimum=0.2, maximum=0.9, step=0.01, initial=defaults.face.match_threshold)
+        self.match_margin = _FloatSlider("Face match margin", minimum=0.0, maximum=0.2, step=0.01, initial=defaults.face.match_margin)
+        self.min_face_size = _IntSlider("Min face size", minimum=32, maximum=160, step=2, initial=defaults.face.min_face_size)
+        self.face_check_interval = _IntSlider("Face check interval", minimum=1, maximum=6, step=1, initial=defaults.face.face_check_interval)
         for slider in (
             self.person_confidence,
             self.hold_threshold,

@@ -1,6 +1,7 @@
 This is the project's AGENTS.md
 
 # Notes
+- `src/smartcampus/config.py` is the single default-config source of truth -> keep `default_app_config()`/`default_config_payload()` aligned and have UI/example files read from it instead of retyping thresholds, or agents will reintroduce config drift.
 - Batched/legacy liveness integration must feed PAD the landmark-guided `pad_bbox` when available -> batch AdaFace currently has a `full_frame_bbox` vs `full_frame_pad_bbox` footgun and non-AdaFace paths only have raw face boxes, so FaceNox/MN3 can receive the wrong crop and comparisons drift.
 - Ultralytics tracking should run full-class detection/tracking and post-filter to `person` in Python -> preserves class metadata for future device/spoof heuristics; reintroducing `classes=[0]` hides non-person context before the app can use it.
 - `camera.md` is the camera-selection memory ledger -> keep durable camera findings, contenders, corrected specs, rankings, and validation notes current there so camera decisions do not drift across chats.
