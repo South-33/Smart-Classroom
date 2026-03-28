@@ -1,9 +1,12 @@
 __pycache__/
 *.pyc
 .venv/
+.codex/
 data/
 output/
 *.onnx
 *.engine
+tmp/
+Liveness test/*.png
 web/node_modules/
 web/dist/

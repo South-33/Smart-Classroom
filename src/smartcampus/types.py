@@ -10,11 +10,22 @@ class PersonTrack:
     track_id: int
     bbox: tuple[int, int, int, int]
     confidence: float
+    class_id: int | None = None
+    class_name: str | None = None
 
     @property
     def centroid(self) -> tuple[float, float]:
         x1, y1, x2, y2 = self.bbox
         return ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
+
+
+@dataclass(slots=True)
+class SceneDetection:
+    bbox: tuple[int, int, int, int]
+    confidence: float
+    class_id: int | None = None
+    class_name: str | None = None
+    track_id: int | None = None
 
 
 @dataclass(slots=True)

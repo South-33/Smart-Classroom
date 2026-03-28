@@ -1,0 +1,373 @@
+## Camera Notes
+
+This file is the camera-selection memory ledger for SmartCampus2.
+
+Keep only the durable camera facts we do not want to rediscover.
+
+### Goal
+
+Find the best camera for a real-world doorway face-recognition terminal.
+
+Use case that drives camera choice:
+- Indoor doorway terminal
+- Slight outdoor exposure is possible because the terminal sits near the entry edge
+- Some dust and occasional rain / moisture risk may exist depending on final mounting
+- Camera placed near the door-handle side of the doorway, not centered above it
+- Camera is slightly tilted toward the middle point of the door rather than pointed straight across
+- People can approach from both sides
+- Two people entering is normal; three is possible
+- Strong daylight / backlight from outside behind subjects
+- Need usable face frames while people are walking
+- 24/7 multi-year deployment target
+- Clean terminal-style hardware is preferred over bulky CCTV
+- Subjects may walk very close to the terminal and then pass inward
+- Practical subject distance is roughly 0 m to 3 m
+- People will often naturally look toward the handle / access point area as they approach, so the camera should take advantage of that natural glance angle
+
+Pipeline context:
+- Recognition-first pipeline
+- Main recognizer: AdaFace IR101
+- Practical camera priority is not "highest megapixels"; it is whether the camera can repeatedly give SCRFD and AdaFace usable face crops under motion and backlight
+
+Operational camera behavior we care about:
+- Fast usable face capture from very close range out to about 3 m
+- Stable focus when people move quickly across the doorway
+- Good performance when multiple people enter at once
+- Strong backlight handling
+- Acceptable power draw and thermal load for 24/7 operation
+- Reasonable survivability once mounted in a near-outdoor doorway terminal
+
+### Main Decision Rule
+
+- Backlight / HDR / exposure behavior matters more than small FOV differences once coverage is already reasonable.
+- Prefer official vendor pages, official datasheets, and official sensor docs over reseller comparison blogs when specs conflict.
+- Do not choose based on sensor specs alone; the camera has to work as a deployed terminal camera system, including focus behavior, power, thermal load, and light environmental exposure.
+
+### Focus Requirement Memory
+
+- The old setup had autofocus, but autofocus behavior was not trusted enough for this use.
+- Manual/fixed focus is currently preferred if it can be set once to cover the real doorway working range.
+- The practical focus goal is very close subject capture up to about 3 m, not long-range surveillance.
+- Manual/fixed focus is preferred partly because autofocus adds moving parts, long-term wear risk, and another failure mode for a 24/7 high-traffic terminal.
+- In a doorway with heavy daily traffic, autofocus hunting or lag is a bigger risk than losing the convenience of automatic refocus.
+- A camera that hunts for focus, lags when someone walks close, or loses focus as people cross each other is a bad fit even if the sensor is strong.
+- Autofocus is only desirable if it is proven to be very fast, stable, and clearly better than a properly set manual/fixed-focus doorway configuration.
+
+### Environment / Deployment Memory
+
+- This is not a pure lab or indoor-only camera pick.
+- The camera may live at the threshold between indoor and slightly outdoor conditions.
+- Dust, occasional moisture, and long 24/7 uptime matter.
+- Bare-board modules may still be fine, but only if the final terminal enclosure solves the environmental exposure and thermal issues.
+- Rugged/IP-rated cameras are useful references, but they are not automatically the right answer if they become too bulky or visually wrong for the terminal.
+
+### Current Baseline
+
+#### ELP-USB16MP01-BV100
+
+Why it matters:
+- Current cheap baseline to beat
+- Approximate price: $60
+- Best current ELP variant for this doorway: 80 degree HFOV
+
+What we believe about it:
+- Sony IMX298
+- 1/2.8 inch sensor
+- 1.12 um pixel size
+- Image area about 6.4 mm x 5.3 mm
+- USB 2.0 UVC
+- MJPEG / YUY2
+- Practical live use is centered around MJPEG, with 1080p30 believable and full-res modes bandwidth-limited
+- Electronic rolling shutter / frame exposure
+- Likely generic ISP tuning
+- Likely manual/fixed focus, which is good for this fixed terminal use
+
+Why it is still credible:
+- Cheap
+- Compact
+- Clean enough for terminal design
+- Manual/fixed focus is deployment-friendly
+- 80 degree variant is the best balance found so far between coverage and face size
+
+Why it is not the endgame:
+- USB 2.0 bottleneck
+- Likely lossy MJPEG dependence
+- Weak confidence in real HDR / WDR behavior
+- Generic ISP / seller-spec uncertainty
+- Unknown long-term thermal and deployment confidence vs industrial vendors
+
+Cleaned spec notes from the listing-family spec image:
+- Model family options:
+  - `ELP-USB16MP01-BLC1100` about 63 degree HFOV
+  - `ELP-USB16MP01-BV100` about 80 degree HFOV
+  - `ELP-USB16MP01-BH100` about 95 degree HFOV
+  - `ELP-USB16MP01-BH110` about 107 degree HFOV
+  - `ELP-USB16MP01-BH120` about 118 degree HFOV
+- Listing says only the lens differs and other parameters are the same across those variants
+- Listed max resolution: `4656 x 3496`
+- Listed believable mode table:
+  - `4656 x 3496` MJPEG `10 fps`, YUY2 `1 fps`
+  - `3840 x 2160` MJPEG `10 fps`, YUY2 `1 fps`
+  - `2048 x 1536` MJPEG `30 fps`, YUY2 `1 fps`
+  - `1920 x 1080` MJPEG `30 fps`, YUY2 `5 fps`
+  - `1280 x 720` MJPEG `30 fps`, YUY2 `10 fps`
+  - `640 x 480` MJPEG `30 fps`, YUY2 `30 fps`
+- Listed controls/features: AEC, AWB, AGC, brightness, contrast, saturation, hue, sharpness, gamma, gain, white balance, backlight contrast, exposure
+- Listed min illumination: `0.5 lux`
+- Listed current draw: `150 mA to 240 mA`
+- Listed working temperature: `-10C to 70C`
+- Listed size: `41 x 41 mm`
+- Listed cable: standard `3 m`
+- Important listing inconsistency: the same table also says `1.95 mm wide angle lens`, while the selected product metadata elsewhere says `3.6 mm`; treat focal length text as low-confidence and trust the variant HFOV table more than the raw mm number
+
+### ELP FOV Memory
+
+- 80 degree is the current best ELP choice for recognition-first use.
+- 95 degree is the main coverage-first alternative.
+- 63 degree gives better face detail but is riskier for this side-mounted doorway.
+- 107 degree and 118 degree are too wide for this recognition-first setup.
+
+Short version:
+- Recognition-first: 80 degree
+- Coverage-first: 95 degree
+
+### Main Upgrade Thesis
+
+If we replace the ELP, the replacement should win mainly on:
+- Better backlight / HDR performance
+- Better exposure behavior on faces in doorway contrast
+- Better live face detail under motion
+- Better 24/7 reliability and thermal confidence
+- Better interface / transport confidence than USB 2.0
+
+### Current Serious Contenders
+
+#### Arducam B0498 / IMX585
+
+Why it is on the list:
+- Current most plausible upgrade path from the ELP
+- Better sensor class than IMX298
+- USB 3 class transport
+- Still module-like enough to fit a clean terminal design
+
+What to remember:
+- Strong candidate if the goal is a real image-quality jump without going to bulky CCTV hardware
+- Lens quality matters; bad glass will waste the sensor advantage
+- Needs real validation in this doorway, not just trust from sensor branding
+- Current best overall image-first candidate if larger optics / module depth are acceptable
+- Important packaging caveat: the commonly listed bundled 16mm lens is wrong for this doorway and would need to be replaced with a much wider lens, which increases bulk and mechanical risk for a clean terminal design
+
+#### Arducam B0497C / IMX678
+
+Why it is on the list:
+- New serious shortlist candidate from the latest research pass
+- STARVIS 2 class sensor with stronger HDR story than the ELP baseline
+- More compact sensor format than IMX585, which may fit the terminal design better
+- USB 3 class transport
+
+What to remember:
+- Strong candidate if terminal compactness and M12-style integration matter more than maximizing raw shadow SNR
+- Likely the best compact/value serious upgrade over the ELP if the claims hold up
+- Needs direct validation against IMX585 in the actual doorway because smaller pixels may still lose on hardest backlit faces
+
+#### e-con See3CAM_CU81 / AR0821 HDR
+
+Why it is on the list:
+- Strong industrial vendor candidate
+- HDR-focused positioning
+- Better deployment/support confidence than generic marketplace modules
+
+What to remember:
+- One of the best serious industrial options under active consideration
+- More credible than ELP on reliability and support
+- Still needs practical validation on actual face quality, not just HDR marketing
+
+#### e-con RouteCAM_CU86 / IMX678 GigE
+
+Why it is on the list:
+- Strong hardened-deployment candidate
+- IMX678 sensor with industrial GigE / PoE packaging
+- Useful if cable distance, enclosure sealing, or deployment ruggedness become primary concerns
+
+What to remember:
+- Strong technical option, but not automatically the best fit for a clean compact terminal
+- More of a special-case deployment option than the default recommendation
+- Keep it on the shortlist for industrial installs, not as the first compact terminal buy
+- Treat it as the best native-ruggedized option, but likely overbuilt for a handle-side compact terminal unless the final installation is more exposed than currently expected
+
+#### Basler dart / IMX334
+
+Why it is on the list:
+- Reliability-first industrial option
+- Strong machine-vision vendor
+- Compact enough to still fit a clean terminal build
+
+What to remember:
+- Strong if long-term deployment confidence becomes as important as raw image gain
+- May win on build quality more than on pure doorway HDR
+- Keep as a watchlist / reliability alternative, not the current preferred HDR-first pick
+
+#### IDS IMX678 industrial cameras
+
+Why it is on the list:
+- First serious industrial challenger that might beat Arducam on software stack, connector quality, and long-term support
+- Worth checking if the project starts valuing industrial SDK/control maturity as much as raw compact-value
+
+What to remember:
+- Treat IDS as a watchlist challenger, not the new winner yet
+- Recent research mixed XLS, LE, and SLE family references too loosely, so exact product-to-sensor mapping must be verified before promoting any IDS part into the main shortlist
+- If a true compact IMX678 IDS option with the right mount, size, and purchase path is confirmed, it may become the strongest industrial alternative to Arducam
+
+#### Vadzo Vajra-821CRS / AR0821
+
+Why it is on the list:
+- Premium HDR-oriented option
+- Useful ceiling reference for harsh lighting
+
+What to remember:
+- Likely expensive overkill unless it clearly beats cheaper industrial options
+
+#### Future IMX908 / STARVIS 3 class modules
+
+Why it is on the list:
+- Future watchlist for stronger HDR-focused sensors
+
+What to remember:
+- Track it, but do not block current decisions on future availability
+
+### Deprioritized
+
+#### Consumer webcams
+
+Examples previously discussed:
+- OBSBOT Meet 2
+- Insta360 Link 2C
+- Logitech MX Brio
+- Insta360 Link 2C Pro
+
+Why deprioritized:
+- Consumer lifecycle
+- Autofocus / thermal / serviceability concerns
+- Less confidence for 24/7 multi-year terminal deployment
+
+#### Bulky CCTV
+
+Why deprioritized:
+- Fights the clean terminal design goal
+
+Exception:
+- If one clearly outperforms module-style options while still fitting the industrial design, it can come back onto the list
+
+### Lens / FOV Memory
+
+- Target framing is around 80 to 90 degree HFOV unless testing proves we need more or less coverage.
+- Low-distortion optics matter because the camera is side-mounted and people appear near frame edges.
+- Manual focus is preferred over autofocus for a fixed doorway terminal.
+
+### Price Memory
+
+Keep prices with source/date confidence instead of treating them as exact:
+
+- ELP-USB16MP01-BV100 baseline: about USD 60 from marketplace discussion; low-confidence retail baseline, but good enough for value comparison
+- Arducam B0498 / IMX585: observed around EUR 279 retail from reseller listings in late 2025 / early 2026; medium confidence as sample-buy pricing, not volume pricing
+- Arducam B0497C / IMX678: observed around EUR 199 to EUR 221 retail from reseller listings in late 2025 / early 2026; medium confidence as sample-buy pricing
+- e-con See3CAM_CU81 / AR0821: observed around USD 249 sample pricing with stronger vendor confidence than reseller-only prices
+- e-con RouteCAM_CU86 / IMX678 GigE: observed around USD 379 sample pricing with stronger vendor confidence
+
+Price rule:
+- Record currency, observation date, and whether the number is vendor, distributor, reseller, or estimate
+- Do not normalize EUR or other currencies into USD unless the conversion date is explicit
+
+### Value Judgment
+
+- ELP-USB16MP01-BV100 is still the best cheap baseline because it is compact, manual/fixed focus, low power, and good enough to prove the doorway concept cheaply
+- Arducam B0497C / IMX678 is the best value serious upgrade for this job because it directly targets the real weakness of the ELP baseline: backlight/HDR/interface quality, while still staying compact and terminal-friendly
+- Arducam B0498 / IMX585 is the image-first step-up, but not the best value first buy because the bundled lens is wrong for this doorway and the larger-sensor wide-lens path adds bulk and integration cost
+- RouteCAM_CU86 is the ruggedized system option, not the best value compact-terminal option
+- If the goal is a real terminal improvement rather than the cheapest working camera, B0497C is the current best spend
+
+### Research Benchmark Score
+
+This is a weighted desk-research score, not a hardware-measured final result.
+
+Scoring weights:
+- Backlight / HDR / usable face detail: 30%
+- Terminal fit / compactness / correct FOV path: 20%
+- Focus suitability for the 0–3 m doorway zone: 15%
+- 24/7 deployment confidence / environmental fit: 15%
+- Power / thermal fit for a compact terminal: 10%
+- Price-to-value: 10%
+
+Current research-based scores:
+
+| Camera | Score | Why |
+| --- | --- | --- |
+| Arducam B0497C / IMX678 | 82% | Best overall balance of HDR potential, compact terminal fit, manual focus, power draw, and value |
+| Arducam B0498 / IMX585 | 74% | Strongest image-first option, but loses points on lens mismatch, bulk, and lower value as a first buy |
+| e-con See3CAM_CU81 / AR0821 | 68% | Strong compact industrial fallback, but less favored for this moving backlit use than the Starvis 2 path |
+| e-con RouteCAM_CU86 / IMX678 | 64% | Strong ruggedized deployment option, but too bulky and overbuilt for the intended compact terminal unless exposure risk increases |
+| ELP-USB16MP01-BV100 | 55% | Best cheap baseline, but held back by USB 2.0, generic ISP confidence, and weaker backlight/HDR trust |
+
+How to read this:
+- The score is for this exact handle-side doorway terminal, not general camera quality
+- A lower score does not mean a camera is bad; it means it fits this job worse once cost, bulk, focus behavior, and deployment realities are included
+- Hardware testing can and should override these scores if real doorway results disagree
+
+### Repo-Specific Camera Memory
+
+- The pipeline is face-size, blur, brightness, and liveness gated before AdaFace can help.
+- A camera that looks fine to a human can still fail this pipeline if face crops are small, smeared, noisy, or backlit.
+- Desktop native-camera preview reuses the live capture negotiation path, so preview behavior is meaningful for camera evaluation.
+- Capture is config-driven through `CameraConfig`; prefer config changes over code changes when testing cameras.
+
+### Open Questions
+
+- Which candidate gives the highest usable-face rate in the real backlit doorway?
+- Does IMX585 beat IMX678 and AR0821 for this specific recognition-first pipeline, or are they just different tradeoffs?
+- Which lens gives the right 80 degree-ish coverage on each shortlisted sensor without ugly distortion?
+- Which candidate still looks like a clean terminal component after actual enclosure design?
+- Is the jump from the roughly $60 ELP to a roughly $250+ industrial module justified by measured recognition improvement?
+- Do we need a fully native-ruggedized camera, or is a compact module behind the terminal's own sealed window the better system design?
+- Is there an exact IDS IMX678 product with the right size, mount, and purchase path that is genuinely better than Arducam for this terminal, or are the reports over-mixing IDS product families?
+
+### Current Working Recommendation
+
+- Best cheap baseline: ELP-USB16MP01-BV100 (80 degree)
+- Best current overall upgrade candidate: IMX585 USB 3 class module
+- Best compact/value serious upgrade candidate: IMX678 USB 3 class module
+- Best industrial-support candidate: e-con See3CAM_CU81
+- Best hardened deployment option if PoE / rugged install matters: e-con RouteCAM_CU86
+
+### Current Best Decision
+
+- Best current decision: buy/test Arducam B0497C / IMX678 first
+- Why: it matches the doorway geometry best right now with the least mechanical penalty, the right default FOV class, low power draw, manual focus, and a realistic path to a clean terminal build behind the terminal's own sealed window
+- Second buy only if needed: Arducam B0498 / IMX585
+- Why second: it is still the image-first shadow-detail option, but the bundled lens is wrong for this doorway and the larger-sensor wide-lens path adds bulk and integration risk
+- Do not make RouteCAM_CU86 the first buy for this product
+- Why not: it is the best native-ruggedized option, but it is likely too bulky and overbuilt for the intended handle-side compact terminal unless the final installation is clearly more exposed than currently expected
+- Keep See3CAM_CU81 as a fallback compact industrial option, not the lead recommendation
+- Keep IDS IMX678 cameras on watchlist until an exact model/SKU with verified mount, dimensions, and purchase path is confirmed cleanly
+
+### Two-Camera Deployment Strategy
+
+- If each room has two cameras, it is reasonable to allocate the stronger camera to the harder doorway edge and the cheaper camera to the easier indoor-facing view
+- Recommended split for now:
+  - doorway / backlit / uneven-light / multi-person edge view -> Arducam B0497C / IMX678
+  - indoor-facing / more even light / more cooperative face angle view -> ELP baseline if testing shows it is sufficient
+- This is the best cost allocation if the indoor camera really is easier and does not need the same HDR margin
+- Tradeoff: mixed cameras mean per-camera tuning may matter more, and the indoor camera may still need a different FOV or exposure profile
+
+Current buy/test order:
+- Buy/test first: Arducam B0497C / IMX678 if the goal is the best compact terminal-fit upgrade with strong HDR upside and lower cost than IMX585
+- Buy/test second: Arducam B0498 / IMX585 if the IMX678 still leaves too much shadow noise or face loss in the hardest backlit frames
+- Treat this as procurement priority, not final proof that IMX678 is universally better than IMX585
+
+### Update Rule
+
+When camera research changes, update this file with:
+- new contender added or removed
+- corrected specs
+- new strengths / weaknesses
+- price shifts that change value judgment
+- any real test result that changes ranking

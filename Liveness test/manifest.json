@@ -165,6 +165,61 @@
       "subject": "operator",
       "notes": "Close frontal webcam frame in darker exposure.",
       "tags": ["local", "live", "webcam", "dim", "close", "dark", "glasses"]
+    },
+    {
+      "file": "spoof phone replay dark.png",
+      "label": "spoof",
+      "scenario": "phone_replay_classroom_bright",
+      "pose": "frontal",
+      "lighting": "bright",
+      "capture": "laptop_webcam",
+      "attack_type": "phone_replay",
+      "notes": "Phone replay attack in brighter classroom lighting with darker phone framing.",
+      "tags": ["local", "spoof", "phone_replay", "bright", "classroom"]
+    },
+    {
+      "file": "spoof phone replay face.png",
+      "label": "spoof",
+      "scenario": "phone_replay_classroom_bright",
+      "pose": "frontal",
+      "lighting": "bright",
+      "capture": "laptop_webcam",
+      "attack_type": "phone_replay",
+      "notes": "Close phone replay with part of the operator face visible.",
+      "tags": ["local", "spoof", "phone_replay", "bright", "classroom"]
+    },
+    {
+      "file": "spoof phone replay neutral.png",
+      "label": "spoof",
+      "scenario": "phone_replay_classroom_bright",
+      "pose": "frontal",
+      "lighting": "bright",
+      "capture": "laptop_webcam",
+      "attack_type": "phone_replay",
+      "notes": "Neutral phone replay framing under bright classroom lighting.",
+      "tags": ["local", "spoof", "phone_replay", "bright", "classroom"]
+    },
+    {
+      "file": "spoof phone replay tilt.png",
+      "label": "spoof",
+      "scenario": "phone_replay_classroom_bright",
+      "pose": "frontal_tilt",
+      "lighting": "bright",
+      "capture": "laptop_webcam",
+      "attack_type": "phone_replay",
+      "notes": "Tilted phone replay frame in bright classroom lighting.",
+      "tags": ["local", "spoof", "phone_replay", "bright", "classroom", "tilt"]
+    },
+    {
+      "file": "spoof phone replay up.png",
+      "label": "spoof",
+      "scenario": "phone_replay_classroom_bright",
+      "pose": "frontal_up",
+      "lighting": "bright",
+      "capture": "laptop_webcam",
+      "attack_type": "phone_replay",
+      "notes": "Phone replay held slightly higher in bright classroom lighting.",
+      "tags": ["local", "spoof", "phone_replay", "bright", "classroom", "up"]
     }
   ]
 }

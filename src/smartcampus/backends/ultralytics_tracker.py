@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..types import PersonTrack
+from ..types import PersonTrack, SceneDetection
+
+
+PERSON_CLASS_ID = 0
+PERSON_CLASS_NAME = "person"
 
 
 class UltralyticsTrackerBackend:
@@ -15,13 +19,14 @@ class UltralyticsTrackerBackend:
         self.model = YOLO(model_name)
         self.tracker_name = tracker_name
         self.confidence = confidence
+        self.last_non_person_detections: list[SceneDetection] = []
 
     def track(self, frame: np.ndarray) -> list[PersonTrack]:
+        self.last_non_person_detections = []
         results = self.model.track(
             frame,
             persist=True,
             tracker=self.tracker_name,
-            classes=[0],
             conf=self.confidence,
             verbose=False
         )
@@ -33,15 +38,46 @@ class UltralyticsTrackerBackend:
         xyxy = boxes.xyxy.cpu().numpy().astype(int)
         confidences = boxes.conf.cpu().numpy()
         track_ids = boxes.id.int().cpu().tolist()
+        class_ids = boxes.cls.int().cpu().tolist() if getattr(boxes, "cls", None) is not None else [None] * len(track_ids)
+        names = getattr(result, "names", None)
 
         output: list[PersonTrack] = []
-        for bbox, score, track_id in zip(xyxy, confidences, track_ids, strict=True):
+        for bbox, score, track_id, class_id in zip(xyxy, confidences, track_ids, class_ids, strict=True):
+            class_name = self._class_name(names, class_id)
             x1, y1, x2, y2 = bbox.tolist()
+            if not self._is_person(class_id, class_name):
+                self.last_non_person_detections.append(
+                    SceneDetection(
+                        bbox=(x1, y1, x2, y2),
+                        confidence=float(score),
+                        class_id=class_id,
+                        class_name=class_name,
+                        track_id=int(track_id),
+                    )
+                )
+                continue
             output.append(
                 PersonTrack(
                     track_id=int(track_id),
                     bbox=(x1, y1, x2, y2),
-                    confidence=float(score)
+                    confidence=float(score),
+                    class_id=class_id,
+                    class_name=class_name,
                 )
             )
         return output
+
+    def _class_name(self, names: object, class_id: int | None) -> str | None:
+        if class_id is None or names is None:
+            return None
+        if isinstance(names, dict):
+            value = names.get(class_id)
+            return str(value) if value is not None else None
+        if isinstance(names, list | tuple) and 0 <= class_id < len(names):
+            return str(names[class_id])
+        return None
+
+    def _is_person(self, class_id: int | None, class_name: str | None) -> bool:
+        if class_name is not None:
+            return class_name.lower() == PERSON_CLASS_NAME
+        return class_id == PERSON_CLASS_ID

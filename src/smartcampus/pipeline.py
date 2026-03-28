@@ -15,7 +15,7 @@ from .config import AppConfig
 from .doorway import DoorwayStateMachine
 from .identity import EnrollmentStore
 from .liveness import LivenessGate
-from .types import DoorEvent, FaceObservation, FaceSearchResult, IdentityState, PersonTrack, TrackSnapshot
+from .types import DoorEvent, FaceObservation, FaceSearchResult, IdentityState, PersonTrack, SceneDetection, TrackSnapshot
 from .utils import clamp_box
 
 
@@ -848,6 +848,8 @@ class DoorwayPipeline:
         rendered = frame.copy()
         snapshots: list[TrackSnapshot] = []
         events: list[DoorEvent] = []
+        for detection in getattr(self.tracker, "last_non_person_detections", []):
+            self._draw_scene_detection(rendered, detection)
 
         for track in tracks:
             label = track_labels[track.track_id]
@@ -1137,6 +1139,20 @@ class DoorwayPipeline:
                 font_scale=0.55,
                 thickness=1,
             )
+
+    def _draw_scene_detection(self, frame: np.ndarray, detection: SceneDetection) -> None:
+        x1, y1, x2, y2 = detection.bbox
+        cv2.rectangle(frame, (x1, y1), (x2, y2), (190, 120, 40), 2)
+        label = detection.class_name or f"class:{detection.class_id}" if detection.class_id is not None else "object"
+        conf = f"{detection.confidence:.2f}" if detection.confidence is not None else "?"
+        track = f" #{detection.track_id}" if detection.track_id is not None else ""
+        self._put_text_outlined(
+            frame,
+            f"{label}{track} {conf}",
+            (x1, max(26, y1 - 8)),
+            font_scale=0.62,
+            thickness=2
+        )
 
     def _draw_zones(self, frame: np.ndarray) -> None:
         pass  # zone boundary lines removed — not needed for benchmark review

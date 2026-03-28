@@ -1,6 +1,8 @@
 This is the project's AGENTS.md
 
 # Notes
+- Ultralytics tracking should run full-class detection/tracking and post-filter to `person` in Python -> preserves class metadata for future device/spoof heuristics; reintroducing `classes=[0]` hides non-person context before the app can use it.
+- `camera.md` is the camera-selection memory ledger -> keep durable camera findings, contenders, corrected specs, rankings, and validation notes current there so camera decisions do not drift across chats.
 - Local PAD regression data is manifest-driven via `Liveness test/manifest.json` -> update labels/scenario tags there and rerun `tools/evaluate_pad_models.py`; do not hardcode fixture names in new PAD scripts or comparisons drift.
 - Official kprokofi MN3 ONNX plus official CVPR24 `full_resnet50` and `face_swin_v2_base` all underperform FaceNox on the local dim-webcam fixture set -> do not replace PAD based on paper/repo strength alone; rerun `tools/evaluate_pad_models.py` on local fixtures first.
 - Harness track snapshots must keep face boxes in full-frame coordinates and expose cached-vs-live face sample age; otherwise registration/debug UI becomes misleading and regressions are hard to spot.
@@ -36,3 +38,4 @@ This is the project's AGENTS.md
 - Liveness/PAD gate uses model-specific adapters (FaceNoxAdapter / MN3Adapter / GenericAdapter) — each adapter owns its own crop, preprocessing, and class-order → do NOT revert to a single shared preprocessing path or all bugs recur. FaceNox: live_index=0, `/255` only, square-expand+reflect-pad crop, landmark-guided PAD box, and upstream resize policy. MN3: live_index=0 (per demo.py, unvalidated ONNX), CelebA-Spoof mean/std, rectangular crop.
 - Two-step liveness pipeline: `AdaFaceEmbedder.detect_best()` (SCRFD only) -> `LivenessGate.check_antispoof()` -> `embed_detection()` (AdaFace GPU) only if MN3 passes -> spoof frames skip the ~25ms GPU cost -> do NOT merge detect_best/embed_detection back into one call while liveness gate is enabled or the compute saving is lost.
 - Camera capture is fully config-driven via `CameraConfig` (`config.json` → `"camera"` key) — to swap cameras set `prefer_mjpeg` (false for industrial/RTSP), `preferred_resolutions` (ordered list, first delivered wins), `forced_fps` (skip auto-measurement for IP streams) — no code changes needed.
+- Desktop native-camera preview/probe reuses `configure_camera_capture()` before live runs do — validate new camera MJPEG/resolution behavior in preview first, or you can misread a real capture-path problem as just a UI mismatch.
