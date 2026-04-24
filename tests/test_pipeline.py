@@ -45,6 +45,20 @@ class FakeEnrollmentStore:
         )
 
 
+class AcceptingEnrollmentStore:
+    def match(self, _embedding: np.ndarray, _threshold: float, _embedding_backend: str) -> MatchResult:
+        return MatchResult(
+            best_label="South",
+            best_score=0.9,
+            second_label=None,
+            second_score=None,
+            score_margin=None,
+            accepted_label="South",
+            is_known=True,
+            status="matched",
+        )
+
+
 class HeadFocusedFaceEmbedder:
     backend_id = "insightface-buffalo_l"
 
@@ -181,6 +195,31 @@ class BatchFaceEmbedder:
         ]
 
 
+class TwoStepFaceEmbedder:
+    backend_id = "adaface-ir101"
+
+    def __init__(self) -> None:
+        self.detect_calls = 0
+        self.embed_calls = 0
+
+    def detect_best(self, _frame: np.ndarray):
+        self.detect_calls += 1
+        return FakeBatchDetection(), None
+
+    def embed_detection(self, det: FakeBatchDetection) -> FaceObservation:
+        self.embed_calls += 1
+        return FaceObservation(
+            embedding=np.array([1.0, 0.0], dtype=np.float32),
+            confidence=det.confidence,
+            bbox=det.bbox,
+            pad_bbox=det.pad_bbox,
+            blur_score=det.blur_score,
+            brightness_score=det.brightness_score,
+            crop=det.crop,
+            pose=det.pose,
+        )
+
+
 class SequenceTracker:
     def __init__(self, frames: list[list[PersonTrack]]) -> None:
         self.frames = frames
@@ -259,6 +298,62 @@ def test_identity_search_prefers_head_focused_crop_for_face_detection() -> None:
     assert state.face_hits == 1
     assert pipeline.face_embedder.calls == [(144, 160)]
     assert state.last_face_bbox == (20, 30, 100, 120)
+
+
+def test_locked_track_skips_face_pipeline_after_acceptance() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
+        camera=CameraConfig(),
+    )
+    pipeline.enrollment_store = AcceptingEnrollmentStore()
+    pipeline.face_embedder = TwoStepFaceEmbedder()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.liveness_gate = FakeLivenessGate()
+    pipeline.last_frame_breakdown = None
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=7, bbox=(20, 20, 120, 180), confidence=0.8)],
+            [PersonTrack(track_id=7, bbox=(22, 22, 122, 182), confidence=0.82)],
+        ]
+    )
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+
+    pipeline.process_frame(frame, 0, 0.0)
+    first = dict(pipeline.last_frame_breakdown or {})
+    pipeline.process_frame(frame, 1, 33.3)
+    second = dict(pipeline.last_frame_breakdown or {})
+
+    assert first["tracked_persons"] == 1
+    assert first["locked_skip_tracks"] == 0
+    assert first["face_checks_scheduled"] == 1
+    assert first["face_detect_runs"] == 1
+    assert first["antispoof_runs"] == 1
+    assert first["embed_runs"] == 1
+    assert first["variance_runs"] == 1
+    assert first["match_runs"] == 1
+
+    assert second["tracked_persons"] == 1
+    assert second["locked_skip_tracks"] == 1
+    assert second["face_checks_scheduled"] == 0
+    assert second["face_detect_runs"] == 0
+    assert second["antispoof_runs"] == 0
+    assert second["embed_runs"] == 0
+    assert second["variance_runs"] == 0
+    assert second["match_runs"] == 0
+    assert pipeline.face_embedder.detect_calls == 1
+    assert pipeline.face_embedder.embed_calls == 1
+    assert len(pipeline.liveness_gate.antispoof_bboxes) == 1
+    assert pipeline.liveness_gate.variance_calls == 1
 
 
 def test_open_video_capture_skips_msmf_fallback_for_windows_mjpeg_cameras(monkeypatch: pytest.MonkeyPatch) -> None:

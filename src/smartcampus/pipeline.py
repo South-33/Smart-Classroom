@@ -653,6 +653,27 @@ class DoorwayPipeline:
             self.liveness_gate = None
         if not hasattr(self, "last_frame_breakdown"):
             self.last_frame_breakdown = None
+        if not hasattr(self, "_frame_face_gate_counts"):
+            self._frame_face_gate_counts = None
+
+    def _reset_frame_face_gate_counts(self, track_count: int) -> None:
+        self._frame_face_gate_counts = {
+            "tracked_persons": int(track_count),
+            "locked_skip_tracks": 0,
+            "max_face_checks_skip_tracks": 0,
+            "cadence_skip_tracks": 0,
+            "face_checks_scheduled": 0,
+            "face_detect_runs": 0,
+            "antispoof_runs": 0,
+            "embed_runs": 0,
+            "variance_runs": 0,
+            "match_runs": 0,
+        }
+
+    def _count_face_gate(self, key: str, amount: int = 1) -> None:
+        if self._frame_face_gate_counts is None:
+            return
+        self._frame_face_gate_counts[key] = int(self._frame_face_gate_counts.get(key, 0)) + int(amount)
 
     def _remember_recent_guest_tracks(self, disappeared_track_ids: set[int], frame_index: int) -> None:
         for track_id in disappeared_track_ids:
@@ -1047,6 +1068,7 @@ class DoorwayPipeline:
 
         is_enrollment_active = track.track_id in self.active_enrollment_track_ids
         if state.locked_label is not None and not is_enrollment_active:
+            self._count_face_gate("locked_skip_tracks")
             self._set_decision(
                 state, "accepted", state.locked_label, state.locked_score,
                 "Accepted after repeated strong face matches"
@@ -1058,11 +1080,14 @@ class DoorwayPipeline:
             and state.face_checks >= self.config.face.max_face_checks_per_track
             and not is_enrollment_active
         ):
+            self._count_face_gate("max_face_checks_skip_tracks")
             return state.locked_label if state.locked_label is not None else state.guest_label
         if frame_index % self.config.face.face_check_interval != 0:
+            self._count_face_gate("cadence_skip_tracks")
             return state.locked_label if state.locked_label is not None else state.guest_label
 
         state.face_checks += 1
+        self._count_face_gate("face_checks_scheduled")
 
         # ── Two-step path: detect → antispoof → embed → variance → match ──────
         # Used when the backend supports detect_best() (currently AdaFace only)
@@ -1075,6 +1100,7 @@ class DoorwayPipeline:
 
         if use_twostep:
             # 1. SCRFD detect (CPU, fast)
+            self._count_face_gate("face_detect_runs")
             pre, rejection = self._detect_track_face_twostep(frame, track.bbox)
             state.last_face_rejection_reason = rejection
             if pre is None:
@@ -1087,6 +1113,7 @@ class DoorwayPipeline:
             state.last_face_frame_index = frame_index
 
             # 2. MN3 anti-spoof (CPU, ~12ms) — runs BEFORE AdaFace
+            self._count_face_gate("antispoof_runs")
             antispoof = self.liveness_gate.check_antispoof(
                 frame, pre.full_frame_pad_bbox, track.track_id
             )
@@ -1100,6 +1127,7 @@ class DoorwayPipeline:
                 return state.guest_label  # ← AdaFace GPU skipped
 
             # 3. AdaFace embedding (GPU, ~25ms) — only runs if MN3 passed
+            self._count_face_gate("embed_runs")
             observation = self.face_embedder.embed_detection(pre.raw_det)  # type: ignore[attr-defined]
             state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
             state.last_face_pose = observation.pose
@@ -1113,6 +1141,7 @@ class DoorwayPipeline:
                 return state.locked_label
 
             # 4. Embedding variance gate (zero extra compute)
+            self._count_face_gate("variance_runs")
             variance = self.liveness_gate.check_variance(
                 observation.embedding, track.track_id,
                 antispoof_score=antispoof.antispoof_score
@@ -1127,6 +1156,7 @@ class DoorwayPipeline:
 
         # ── Single-step path: unchanged behaviour for other backends ──────────
         else:
+            self._count_face_gate("face_detect_runs")
             search_result = self._search_track_face(frame, track.bbox)
             state.last_face_rejection_reason = search_result.rejection_reason
             observation = search_result.observation
@@ -1151,6 +1181,7 @@ class DoorwayPipeline:
 
             if self.liveness_gate is not None:
                 pad_bbox = observation.pad_bbox or (face_x1, face_y1, face_x2, face_y2)
+                self._count_face_gate("antispoof_runs")
                 liveness = self.liveness_gate.check(
                     frame, pad_bbox,
                     observation.embedding, track.track_id
@@ -1170,6 +1201,7 @@ class DoorwayPipeline:
             self.config.face.match_threshold,
             self.face_embedder.backend_id
         )
+        self._count_face_gate("match_runs")
         state.last_match_label = match.best_label
         state.last_match_score = match.best_score
         state.last_second_match_label = match.second_label
@@ -1205,6 +1237,7 @@ class DoorwayPipeline:
             is_enrollment_active = track.track_id in self.active_enrollment_track_ids
 
             if state.locked_label is not None and not is_enrollment_active:
+                self._count_face_gate("locked_skip_tracks")
                 self._set_decision(
                     state, "accepted", state.locked_label, state.locked_score,
                     "Accepted after repeated strong face matches",
@@ -1217,15 +1250,19 @@ class DoorwayPipeline:
                 and state.face_checks >= self.config.face.max_face_checks_per_track
                 and not is_enrollment_active
             ):
+                self._count_face_gate("max_face_checks_skip_tracks")
                 labels[track.track_id] = state.locked_label or state.guest_label
                 continue
 
             if frame_index % self.config.face.face_check_interval != 0:
+                self._count_face_gate("cadence_skip_tracks")
                 labels[track.track_id] = state.locked_label or state.guest_label
                 continue
 
             state.face_checks += 1
+            self._count_face_gate("face_checks_scheduled")
 
+            self._count_face_gate("face_detect_runs")
             pre, rejection = self._detect_track_face_twostep(frame, track.bbox)
             state.last_face_rejection_reason = rejection
             if pre is None:
@@ -1238,6 +1275,7 @@ class DoorwayPipeline:
             state.last_face_bbox = pre.full_frame_bbox
             state.last_face_frame_index = frame_index
 
+            self._count_face_gate("antispoof_runs")
             antispoof = self.liveness_gate.check_antispoof(  # type: ignore[union-attr]
                 frame, pre.full_frame_pad_bbox, track.track_id,
             )
@@ -1255,6 +1293,7 @@ class DoorwayPipeline:
             return labels
 
         # ── Phase 2: single batched AdaFace GPU forward pass ─────────────────
+        self._count_face_gate("embed_runs", len(pending))
         observations = self.face_embedder.embed_detections_batch(  # type: ignore[attr-defined]
             [p[1].raw_det for p in pending]
         )
@@ -1274,6 +1313,7 @@ class DoorwayPipeline:
                 labels[track.track_id] = state.locked_label
                 continue
 
+            self._count_face_gate("variance_runs")
             variance = self.liveness_gate.check_variance(  # type: ignore[union-attr]
                 observation.embedding, track.track_id,
                 antispoof_score=antispoof.antispoof_score,
@@ -1285,6 +1325,7 @@ class DoorwayPipeline:
                 labels[track.track_id] = state.guest_label
                 continue
 
+            self._count_face_gate("match_runs")
             match = self.enrollment_store.match(
                 observation.embedding,
                 self.config.face.match_threshold,
@@ -1319,6 +1360,7 @@ class DoorwayPipeline:
 
         for track in tracks:
             self._maybe_reuse_recent_guest_state(track, frame_index)
+        self._reset_frame_face_gate_counts(len(tracks))
 
         # Use the batched GPU path when AdaFace + liveness gate are both active.
         # Falls back to the per-track sequential path for other backends.
@@ -1428,6 +1470,8 @@ class DoorwayPipeline:
             "face_ms": round(face_ms, 2),
             "render_ms": round(render_ms, 2),
         }
+        if self._frame_face_gate_counts is not None:
+            self.last_frame_breakdown.update(self._frame_face_gate_counts)
         self.last_active_track_ids = current_track_ids
         self.last_track_boxes = {track.track_id: track.bbox for track in tracks}
         return rendered, snapshots, events

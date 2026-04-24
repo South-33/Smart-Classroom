@@ -177,6 +177,16 @@ class JobRecord:
         "average_render_ms": None,
         "other_ms": None,
         "average_other_ms": None,
+        "tracked_persons": 0,
+        "locked_skip_tracks": 0,
+        "max_face_checks_skip_tracks": 0,
+        "cadence_skip_tracks": 0,
+        "face_checks_scheduled": 0,
+        "face_detect_runs": 0,
+        "antispoof_runs": 0,
+        "embed_runs": 0,
+        "variance_runs": 0,
+        "match_runs": 0,
     })
 
 
@@ -559,6 +569,20 @@ class JobManager:
                 record.metrics["repeated_frames"] = int(freshness_metrics.get("repeated_frames") or 0)
                 record.metrics["repeat_ratio"] = freshness_metrics.get("repeat_ratio")
                 record.metrics["max_repeat_run"] = int(freshness_metrics.get("max_repeat_run") or 0)
+                for key in (
+                    "tracked_persons",
+                    "locked_skip_tracks",
+                    "max_face_checks_skip_tracks",
+                    "cadence_skip_tracks",
+                    "face_checks_scheduled",
+                    "face_detect_runs",
+                    "antispoof_runs",
+                    "embed_runs",
+                    "variance_runs",
+                    "match_runs",
+                ):
+                    if key in freshness_metrics:
+                        record.metrics[key] = int(freshness_metrics.get(key) or 0)
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
         if first_timestamp_ms is None or frame_count <= 1:
