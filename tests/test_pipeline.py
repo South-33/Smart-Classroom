@@ -4,7 +4,7 @@ import numpy as np
 
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 from smartcampus.doorway import DoorwayStateMachine
-from smartcampus.pipeline import DoorwayPipeline
+from smartcampus.pipeline import DoorwayPipeline, _FrameFreshnessMonitor
 from smartcampus.types import FaceObservation, FacePose, FaceSearchResult, MatchResult, PersonTrack
 
 
@@ -188,6 +188,25 @@ class SequenceTracker:
         current = self.frames[min(self.index, len(self.frames) - 1)]
         self.index += 1
         return current
+
+
+def test_frame_freshness_monitor_counts_repeated_frames() -> None:
+    monitor = _FrameFreshnessMonitor()
+    frame_a = np.zeros((64, 64, 3), dtype=np.uint8)
+    frame_b = frame_a.copy()
+    frame_c = frame_a.copy()
+    frame_c[0, 0, 1] = 255
+
+    first = monitor.update(frame_a, 0.0)
+    second = monitor.update(frame_b, 100.0)
+    third = monitor.update(frame_c, 200.0)
+
+    assert first["repeated_frames"] == 0
+    assert second["repeated_frames"] == 1
+    assert second["max_repeat_run"] == 1
+    assert third["repeated_frames"] == 1
+    assert third["unique_frames"] == 2
+    assert third["total_frames"] == 3
 
 
 def test_identity_updates_continue_without_face_check_cap() -> None:

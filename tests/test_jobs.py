@@ -221,15 +221,42 @@ def test_job_metrics_record_source_and_processing_timing(tmp_path) -> None:
             "requested_width": 2048,
             "requested_height": 1536,
             "requested_fps": 30.0,
+            "fps": 30.0,
             "profile_id": "webcam_2k_4_3",
         },
     )
-    manager._record_processing_timing(record, 22.5)
-    manager._record_processing_timing(record, 27.5)
+    manager._record_frame_metrics(
+        record,
+        22.5,
+        {
+            "delivered_fps": 18.5,
+            "unique_fps": 17.0,
+            "total_frames": 10,
+            "unique_frames": 9,
+            "repeated_frames": 1,
+            "repeat_ratio": 0.1,
+            "max_repeat_run": 1,
+        },
+    )
+    manager._record_frame_metrics(
+        record,
+        27.5,
+        {
+            "delivered_fps": 17.9,
+            "unique_fps": 15.2,
+            "total_frames": 20,
+            "unique_frames": 17,
+            "repeated_frames": 3,
+            "repeat_ratio": 0.15,
+            "max_repeat_run": 2,
+        },
+    )
 
     metrics = manager.get_metrics(record)
 
-    assert metrics["source_fps"] == 30.0
+    assert metrics["reported_source_fps"] == 30.0
+    assert metrics["source_fps"] == 17.9
+    assert metrics["unique_fps"] == 15.2
     assert metrics["source_width"] == 1280
     assert metrics["source_height"] == 720
     assert metrics["source_backend"] == "MSMF"
@@ -238,6 +265,11 @@ def test_job_metrics_record_source_and_processing_timing(tmp_path) -> None:
     assert metrics["requested_height"] == 1536
     assert metrics["requested_fps"] == 30.0
     assert metrics["camera_profile_id"] == "webcam_2k_4_3"
+    assert metrics["total_source_frames"] == 20
+    assert metrics["unique_frames"] == 17
+    assert metrics["repeated_frames"] == 3
+    assert metrics["repeat_ratio"] == 0.15
+    assert metrics["max_repeat_run"] == 2
     assert metrics["processed_frames"] == 2
     assert metrics["last_processing_ms"] == 27.5
     assert metrics["average_processing_ms"] == 25.0

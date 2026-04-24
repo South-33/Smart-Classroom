@@ -68,6 +68,56 @@ class CaptureNegotiation:
     profile_id: str = "default"
 
 
+@dataclass(slots=True)
+class _FrameFreshnessMonitor:
+    first_timestamp_ms: float | None = None
+    total_frames: int = 0
+    unique_frames: int = 0
+    repeated_frames: int = 0
+    current_repeat_run: int = 0
+    max_repeat_run: int = 0
+    previous_sample: np.ndarray | None = None
+
+    def update(self, frame: np.ndarray, timestamp_ms: float) -> dict[str, float | int | None]:
+        if self.first_timestamp_ms is None:
+            self.first_timestamp_ms = timestamp_ms
+
+        sample = frame[::16, ::16, 1]
+        repeated = self.previous_sample is not None and np.array_equal(sample, self.previous_sample)
+        self.total_frames += 1
+        if repeated:
+            self.repeated_frames += 1
+            self.current_repeat_run += 1
+            self.max_repeat_run = max(self.max_repeat_run, self.current_repeat_run)
+        else:
+            self.unique_frames += 1
+            self.current_repeat_run = 0
+
+        self.previous_sample = np.array(sample, copy=True)
+
+        if self.first_timestamp_ms is None:
+            elapsed_ms = 0.0
+        else:
+            elapsed_ms = max(0.0, timestamp_ms - self.first_timestamp_ms)
+
+        delivered_fps = None
+        unique_fps = None
+        if elapsed_ms > 0.0 and self.total_frames > 1:
+            delivered_fps = (self.total_frames - 1) * 1000.0 / elapsed_ms
+            unique_fps = self.unique_frames * 1000.0 / elapsed_ms
+
+        repeat_ratio = (self.repeated_frames / self.total_frames) if self.total_frames else None
+        return {
+            "delivered_fps": None if delivered_fps is None else round(float(delivered_fps), 2),
+            "unique_fps": None if unique_fps is None else round(float(unique_fps), 2),
+            "total_frames": int(self.total_frames),
+            "unique_frames": int(self.unique_frames),
+            "repeated_frames": int(self.repeated_frames),
+            "repeat_ratio": None if repeat_ratio is None else round(float(repeat_ratio), 4),
+            "max_repeat_run": int(self.max_repeat_run),
+        }
+
+
 def _frame_has_signal(frame: np.ndarray | None) -> bool:
     if frame is None or frame.size == 0:
         return False
@@ -1029,8 +1079,8 @@ class DoorwayPipeline:
         display: bool = False,
         should_stop: Callable[[], bool] | None = None,
         on_frame_processed: Callable[[np.ndarray, list[TrackSnapshot], list[DoorEvent], int, float], None] | None = None,
-        on_source_opened: Callable[[float, int, int, CaptureNegotiation | None], None] | None = None,
-        on_frame_timing: Callable[[int, float, float], None] | None = None,
+        on_source_opened: Callable[[float, int, int, dict | None], None] | None = None,
+        on_frame_timing: Callable[[int, float, float, dict | None], None] | None = None,
         on_rendered_frame: Callable[[np.ndarray, int, float], None] | None = None,
         on_tracks: Callable[[list[TrackSnapshot]], None] | None = None
     ) -> None:
@@ -1081,10 +1131,12 @@ class DoorwayPipeline:
             fps = reported_fps
 
         if on_source_opened is not None:
+            capture_info = None
             if capture_negotiation is not None:
                 capture_negotiation.delivered_width = width
                 capture_negotiation.delivered_height = height
-            on_source_opened(float(fps), width, height, capture_negotiation)
+                capture_info = asdict(capture_negotiation)
+            on_source_opened(float(fps), width, height, capture_info)
 
         writer = None
         if output_video is not None:
@@ -1104,6 +1156,7 @@ class DoorwayPipeline:
         _pipeline_wall_start = _wc_time.monotonic()
 
         frame_index = 0
+        freshness_monitor = _FrameFreshnessMonitor()
         try:
             while True:
                 if should_stop is not None and should_stop():
@@ -1117,6 +1170,7 @@ class DoorwayPipeline:
 
                 # Wall-clock timestamp: immune to driver FPS lies.
                 timestamp_ms = (_wc_time.monotonic() - _pipeline_wall_start) * 1000.0
+                freshness_metrics = freshness_monitor.update(frame, timestamp_ms)
 
                 if writer is None and writer_target is not None:
                     frame_height, frame_width = frame.shape[:2]
@@ -1148,7 +1202,7 @@ class DoorwayPipeline:
                         break
                 if on_frame_timing is not None:
                     elapsed_ms = ((cv2.getTickCount() - frame_started_monotonic) / cv2.getTickFrequency()) * 1000.0
-                    on_frame_timing(frame_index, timestamp_ms, elapsed_ms)
+                    on_frame_timing(frame_index, timestamp_ms, elapsed_ms, freshness_metrics)
                 frame_index += 1
         finally:
             capture.release()

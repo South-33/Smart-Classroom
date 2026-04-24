@@ -138,6 +138,8 @@ class JobRecord:
     preview_frame_queue: queue.Queue[tuple[np.ndarray, float] | None] | None = None
     metrics: dict = field(default_factory=lambda: {
         "source_fps": None,
+        "reported_source_fps": None,
+        "unique_fps": None,
         "source_width": None,
         "source_height": None,
         "source_backend": None,
@@ -153,7 +155,12 @@ class JobRecord:
         "average_processing_ms": None,
         "dropped_frames": 0,
         "processed_frames": 0,
-        "latest_frame_strategy": "latest-available"
+        "latest_frame_strategy": "latest-available",
+        "total_source_frames": 0,
+        "unique_frames": 0,
+        "repeated_frames": 0,
+        "repeat_ratio": None,
+        "max_repeat_run": 0,
     })
 
 
@@ -296,7 +303,7 @@ class JobManager:
                     should_stop=record.stop_event.is_set,
                     on_frame_processed=self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline),
                     on_source_opened=lambda fps, width, height, capture_info=None: self._record_source_info(record, fps, width, height, capture_info),
-                    on_frame_timing=lambda _frame_index, _timestamp_ms, processing_ms: self._record_processing_timing(record, processing_ms)
+                    on_frame_timing=lambda _frame_index, _timestamp_ms, processing_ms, freshness_metrics=None: self._record_frame_metrics(record, processing_ms, freshness_metrics)
                 )
 
             with self._lock:
@@ -382,7 +389,7 @@ class JobManager:
                         frame.shape[1],
                         frame.shape[0],
                     )
-                    self._record_processing_timing(record, (time.monotonic() - frame_started_monotonic) * 1000.0)
+                    self._record_frame_metrics(record, (time.monotonic() - frame_started_monotonic) * 1000.0)
                     frame_index += 1
 
             with self._lock:
@@ -449,7 +456,10 @@ class JobManager:
         capture_info: dict | None = None,
     ) -> None:
         with self._lock:
-            record.metrics["source_fps"] = None if fps is None or fps <= 0 else round(float(fps), 2)
+            reported_fps = None if fps is None or fps <= 0 else round(float(fps), 2)
+            record.metrics["reported_source_fps"] = reported_fps
+            if record.metrics.get("source_fps") is None:
+                record.metrics["source_fps"] = reported_fps
             record.metrics["source_width"] = int(width)
             record.metrics["source_height"] = int(height)
             if capture_info:
@@ -462,7 +472,12 @@ class JobManager:
                 record.metrics["requested_fps"] = capture_info.get("requested_fps")
                 record.metrics["camera_profile_id"] = capture_info.get("profile_id")
 
-    def _record_processing_timing(self, record: JobRecord, processing_ms: float) -> None:
+    def _record_frame_metrics(
+        self,
+        record: JobRecord,
+        processing_ms: float,
+        freshness_metrics: dict | None = None,
+    ) -> None:
         with self._lock:
             processed_frames = int(record.metrics.get("processed_frames", 0)) + 1
             record.metrics["processed_frames"] = processed_frames
@@ -475,6 +490,14 @@ class JobManager:
             record.metrics["average_processing_ms"] = round(average, 2)
             if average > 0:
                 record.metrics["processed_fps"] = round(1000.0 / average, 2)
+            if freshness_metrics:
+                record.metrics["source_fps"] = freshness_metrics.get("delivered_fps")
+                record.metrics["unique_fps"] = freshness_metrics.get("unique_fps")
+                record.metrics["total_source_frames"] = int(freshness_metrics.get("total_frames") or 0)
+                record.metrics["unique_frames"] = int(freshness_metrics.get("unique_frames") or 0)
+                record.metrics["repeated_frames"] = int(freshness_metrics.get("repeated_frames") or 0)
+                record.metrics["repeat_ratio"] = freshness_metrics.get("repeat_ratio")
+                record.metrics["max_repeat_run"] = int(freshness_metrics.get("max_repeat_run") or 0)
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
         if first_timestamp_ms is None or frame_count <= 1:

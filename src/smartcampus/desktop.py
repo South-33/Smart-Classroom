@@ -361,23 +361,32 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         metrics_group = QGroupBox("Runtime Metrics")
         metrics_layout = QGridLayout(metrics_group)
         self.metric_source_fps = QLabel("--")
+        self.metric_reported_fps = QLabel("--")
+        self.metric_unique_fps = QLabel("--")
         self.metric_processed_fps = QLabel("--")
         self.metric_ui_fps = QLabel("--")
         self.metric_latency = QLabel("--")
         self.metric_dropped = QLabel("--")
+        self.metric_repeats = QLabel("--")
         self.metric_resolution = QLabel("--")
-        metrics_layout.addWidget(QLabel("Source FPS"), 0, 0)
+        metrics_layout.addWidget(QLabel("Delivery FPS"), 0, 0)
         metrics_layout.addWidget(self.metric_source_fps, 0, 1)
-        metrics_layout.addWidget(QLabel("Processed FPS"), 0, 2)
-        metrics_layout.addWidget(self.metric_processed_fps, 0, 3)
-        metrics_layout.addWidget(QLabel("UI FPS"), 1, 0)
-        metrics_layout.addWidget(self.metric_ui_fps, 1, 1)
-        metrics_layout.addWidget(QLabel("Latency"), 1, 2)
-        metrics_layout.addWidget(self.metric_latency, 1, 3)
-        metrics_layout.addWidget(QLabel("Dropped"), 2, 0)
-        metrics_layout.addWidget(self.metric_dropped, 2, 1)
-        metrics_layout.addWidget(QLabel("Source"), 2, 2)
-        metrics_layout.addWidget(self.metric_resolution, 2, 3)
+        metrics_layout.addWidget(QLabel("Reported FPS"), 0, 2)
+        metrics_layout.addWidget(self.metric_reported_fps, 0, 3)
+        metrics_layout.addWidget(QLabel("Unique FPS"), 1, 0)
+        metrics_layout.addWidget(self.metric_unique_fps, 1, 1)
+        metrics_layout.addWidget(QLabel("Processed FPS"), 1, 2)
+        metrics_layout.addWidget(self.metric_processed_fps, 1, 3)
+        metrics_layout.addWidget(QLabel("Repeats"), 2, 0)
+        metrics_layout.addWidget(self.metric_repeats, 2, 1)
+        metrics_layout.addWidget(QLabel("Latency"), 2, 2)
+        metrics_layout.addWidget(self.metric_latency, 2, 3)
+        metrics_layout.addWidget(QLabel("UI FPS"), 3, 0)
+        metrics_layout.addWidget(self.metric_ui_fps, 3, 1)
+        metrics_layout.addWidget(QLabel("Dropped"), 3, 2)
+        metrics_layout.addWidget(self.metric_dropped, 3, 3)
+        metrics_layout.addWidget(QLabel("Source"), 4, 0)
+        metrics_layout.addWidget(self.metric_resolution, 4, 1, 1, 3)
         layout.addWidget(metrics_group)
 
         tracks_group = QGroupBox("Tracks")
@@ -914,9 +923,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 preview_fps = (len(self.preview_frame_times) - 1) / duration
         self.preview_metrics = {
             "source_fps": preview_fps,
+            "reported_source_fps": payload["fps"],
+            "unique_fps": None,
             "processed_fps": None,
             "last_processing_ms": None,
             "dropped_frames": None,
+            "repeated_frames": None,
+            "repeat_ratio": None,
             "source_width": payload["width"],
             "source_height": payload["height"],
             "source_backend": payload.get("backend"),
@@ -929,8 +942,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         }
         self._update_metrics(self.preview_metrics)
         self._set_stage_from_bytes(payload["frame_bytes"])
-        fps_value = preview_fps if preview_fps is not None else payload["fps"]
-        fps_label = "?" if fps_value is None else f"{fps_value:.1f}"
+        sample_fps_label = "?" if preview_fps is None else f"{preview_fps:.1f}"
+        reported_fps_label = "?" if payload["fps"] is None else f"{payload['fps']:.1f}"
         backend_label = payload.get("backend") or "unknown"
         fourcc_label = payload.get("fourcc") or "?"
         requested_width = payload.get("requested_width")
@@ -950,12 +963,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         hint_line = "" if not system_hint else f" Windows hint: {system_hint}."
         self.camera_hint.setText(
             f"Previewing {camera['name']} on index {camera['index']} via {backend_label}. "
-            f"Live preview: {payload['width']}x{payload['height']} at {fps_label} FPS ({fourcc_label})."
+            f"Preview sampling: {sample_fps_label} FPS; driver reports {reported_fps_label} FPS "
+            f"for {payload['width']}x{payload['height']} ({fourcc_label})."
             f"{requested_mode}{hint_line}"
         )
         self.frame_summary.setText(
             f"Camera preview | {camera['name']} | index {camera['index']} | "
-            f"{payload['width']}x{payload['height']} | {fps_label} FPS | {backend_label}/{fourcc_label}"
+            f"{payload['width']}x{payload['height']} | sample {sample_fps_label} FPS | report {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
         )
 
     def _stop_camera_preview(self) -> None:
@@ -1048,14 +1062,27 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _update_metrics(self, metrics: dict) -> None:
         self.metric_source_fps.setText("--" if metrics.get("source_fps") is None else f"{metrics['source_fps']:.2f}")
+        self.metric_reported_fps.setText("--" if metrics.get("reported_source_fps") is None else f"{metrics['reported_source_fps']:.2f}")
+        self.metric_unique_fps.setText("--" if metrics.get("unique_fps") is None else f"{metrics['unique_fps']:.2f}")
         self.metric_processed_fps.setText("--" if metrics.get("processed_fps") is None else f"{metrics['processed_fps']:.2f}")
         self.metric_latency.setText("--" if metrics.get("last_processing_ms") is None else f"{metrics['last_processing_ms']:.1f} ms")
         dropped = metrics.get("dropped_frames")
         self.metric_dropped.setText("--" if dropped is None else str(dropped))
+        repeated_frames = metrics.get("repeated_frames")
+        repeat_ratio = metrics.get("repeat_ratio")
+        if repeated_frames is None:
+            self.metric_repeats.setText("--")
+        elif repeat_ratio is None:
+            self.metric_repeats.setText(str(repeated_frames))
+        else:
+            self.metric_repeats.setText(f"{repeated_frames} ({repeat_ratio * 100:.1f}%)")
         width = metrics.get("source_width")
         height = metrics.get("source_height")
         backend = metrics.get("source_backend")
         fourcc = metrics.get("source_fourcc")
+        requested_width = metrics.get("requested_width")
+        requested_height = metrics.get("requested_height")
+        requested_fps = metrics.get("requested_fps")
         if not width or not height:
             self.metric_resolution.setText("--")
         else:
@@ -1064,6 +1091,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 parts.append(str(backend))
             if fourcc:
                 parts.append(str(fourcc))
+            if requested_width and requested_height:
+                requested = f"req {requested_width}x{requested_height}"
+                if requested_fps is not None:
+                    requested += f"@{requested_fps:g}"
+                parts.append(requested)
             self.metric_resolution.setText(" | ".join(parts))
 
     def _flush_ui_fps(self) -> None:
