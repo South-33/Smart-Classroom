@@ -51,5 +51,43 @@ def test_runtime_can_import_and_export_backend_store(tmp_path) -> None:
     assert exported.summaries() == [{"label": "South", "embedding_count": 1}]
 
 
+def test_runtime_probe_camera_config_uses_project_config(tmp_path) -> None:
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profile_id": "lab",
+                    "preferred_backend_order": ["DEFAULT"],
+                    "profiles": {
+                        "lab": {
+                            "preferred_backend_order": ["DSHOW", "MSMF"],
+                            "preferred_resolutions": [[2048, 1536]],
+                            "preferred_fps": [25],
+                            "prefer_mjpeg": True,
+                        }
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        config_path=config_path,
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    camera_config = runtime._load_probe_camera_config()
+
+    assert camera_config.profile_id == "lab"
+    assert camera_config.active_profile().preferred_backend_order == ("DSHOW", "MSMF")
+    assert camera_config.active_profile().preferred_resolutions == ((2048, 1536),)
+
+
 def test_desktop_module_imports_without_pyside6() -> None:
     assert callable(desktop_main)

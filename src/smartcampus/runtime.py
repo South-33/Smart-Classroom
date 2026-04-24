@@ -11,7 +11,7 @@ import numpy as np
 
 from .backends import backend_id_for_name
 from .benchmark import BenchmarkManager
-from .config import AppConfig, load_config_payload
+from .config import AppConfig, CameraConfig, default_app_config, load_config, load_config_payload
 from .identity import EnrollmentRegistry, EnrollmentStore
 from .jobs import JobManager
 from .presets import get_model_preset, list_model_presets
@@ -32,12 +32,14 @@ class SmartCampusRuntime:
         jobs_dir: Path = JOBS_DIR,
         benchmarks_dir: Path = BENCHMARKS_DIR,
         runtime_dir: Path = RUNTIME_DIR,
+        config_path: Path | None = ROOT_DIR / "config.json",
         enrollment_registry_path: Path = ENROLLMENT_REGISTRY_PATH,
         legacy_active_enrollment_path: Path = LEGACY_ACTIVE_ENROLLMENT_PATH
     ) -> None:
         self.jobs_dir = jobs_dir
         self.benchmarks_dir = benchmarks_dir
         self.runtime_dir = runtime_dir
+        self.config_path = None if config_path is None else Path(config_path)
         self.enrollment_registry_path = enrollment_registry_path
         self.legacy_active_enrollment_path = legacy_active_enrollment_path
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
@@ -103,12 +105,11 @@ class SmartCampusRuntime:
 
     def _probe_camera_capture(self, camera_index: int) -> tuple[cv2.VideoCapture | None, dict | None]:
         from .pipeline import open_video_capture
-        from .config import CameraConfig
 
         # Use the same format-negotiation logic as the pipeline (MJPEG first,
         # then resolution fallback ladder) so the preview matches what a live
         # run will actually receive.
-        cfg = CameraConfig()
+        cfg = self._load_probe_camera_config()
         capture, negotiation = open_video_capture(camera_index, cfg)
         if not capture.isOpened():
             capture.release()
@@ -122,6 +123,14 @@ class SmartCampusRuntime:
                 return capture, self._capture_report_payload(negotiation)
         capture.release()
         return None, None
+
+    def _load_probe_camera_config(self) -> CameraConfig:
+        if self.config_path is not None and self.config_path.exists():
+            try:
+                return load_config(self.config_path).camera
+            except Exception:
+                pass
+        return default_app_config().camera
 
     def _capture_report_payload(self, negotiation) -> dict | None:
         if negotiation is None:

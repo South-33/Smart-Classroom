@@ -40,14 +40,14 @@
     "camera_name": "",
     "calibration_profile": "",
     "profile_id": "default",
-    "preferred_backend_order": ["MSMF", "DSHOW", "DEFAULT"],
+    "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],
     "preferred_resolutions": [[1920, 1080], [1280, 720], [960, 540], [640, 480]],
     "preferred_fps": [30, 25, 20, 15],
     "prefer_mjpeg": true,
     "forced_fps": null,
     "profiles": {
       "webcam_2k_4_3": {
-        "preferred_backend_order": ["MSMF", "DSHOW", "DEFAULT"],
+        "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],
         "preferred_resolutions": [[2048, 1536], [1600, 1200], [1280, 960], [1920, 1080], [1280, 720]],
         "preferred_fps": [30, 25, 20, 15],
         "prefer_mjpeg": true,

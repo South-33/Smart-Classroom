@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 
-DEFAULT_CAMERA_BACKEND_ORDER: tuple[str, ...] = ("MSMF", "DSHOW", "DEFAULT")
+DEFAULT_CAMERA_BACKEND_ORDER: tuple[str, ...] = ("DSHOW", "MSMF", "DEFAULT")
 DEFAULT_CAMERA_PREFERRED_RESOLUTIONS: tuple[tuple[int, int], ...] = (
     (1920, 1080),
     (1280, 720),

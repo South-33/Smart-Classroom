@@ -249,6 +249,9 @@ def open_video_capture(
         capture = cv2.VideoCapture(source) if backend is None else cv2.VideoCapture(source, backend)
         if capture.isOpened():
             negotiation = configure_camera_capture(capture, cfg)
+            if negotiation.delivered_width is None or negotiation.delivered_height is None:
+                capture.release()
+                continue
             negotiation.requested_backend = backend_name
             try:
                 backend_value = int(capture.get(cv2.CAP_PROP_BACKEND) or 0)

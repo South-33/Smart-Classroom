@@ -13,6 +13,7 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.model.face_backend == "adaface"
     assert config.face.max_face_checks_per_track is None
     assert config.face.enrollment_pose.enabled is True
+    assert config.camera.preferred_backend_order == ("DSHOW", "MSMF", "DEFAULT")
 
 
 def test_empty_payload_uses_same_defaults_as_none() -> None:
