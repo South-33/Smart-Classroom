@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import json
 import logging
 from math import hypot
@@ -29,6 +30,7 @@ RECENT_GUEST_REUSE_MIN_IOU = 0.08
 RECENT_GUEST_REUSE_MIN_AREA_RATIO = 0.3
 
 logger = logging.getLogger(__name__)
+FRESHNESS_WINDOW_MS = 10_000.0
 
 
 @dataclass
@@ -87,10 +89,17 @@ class _FrameFreshnessMonitor:
     previous_sample: np.ndarray | None = None
     current_delivered_fps: float | None = None
     current_unique_fps: float | None = None
+    recent_frame_timestamps_ms: deque[float] = field(default_factory=deque)
+    recent_unique_timestamps_ms: deque[float] = field(default_factory=deque)
 
     def update(self, frame: np.ndarray, timestamp_ms: float) -> dict[str, float | int | None]:
         if self.first_timestamp_ms is None:
             self.first_timestamp_ms = timestamp_ms
+
+        self.recent_frame_timestamps_ms.append(timestamp_ms)
+        cutoff_ms = timestamp_ms - FRESHNESS_WINDOW_MS
+        while self.recent_frame_timestamps_ms and self.recent_frame_timestamps_ms[0] < cutoff_ms:
+            self.recent_frame_timestamps_ms.popleft()
 
         sample = frame[::16, ::16, 1]
         repeated = self.previous_sample is not None and np.array_equal(sample, self.previous_sample)
@@ -107,6 +116,12 @@ class _FrameFreshnessMonitor:
                 if unique_delta_ms > 0.0:
                     self.current_unique_fps = 1000.0 / unique_delta_ms
             self.previous_unique_timestamp_ms = timestamp_ms
+            self.recent_unique_timestamps_ms.append(timestamp_ms)
+            while self.recent_unique_timestamps_ms and self.recent_unique_timestamps_ms[0] < cutoff_ms:
+                self.recent_unique_timestamps_ms.popleft()
+        if repeated:
+            while self.recent_unique_timestamps_ms and self.recent_unique_timestamps_ms[0] < cutoff_ms:
+                self.recent_unique_timestamps_ms.popleft()
 
         if self.last_timestamp_ms is not None:
             delivered_delta_ms = timestamp_ms - self.last_timestamp_ms
@@ -116,16 +131,16 @@ class _FrameFreshnessMonitor:
 
         self.previous_sample = np.array(sample, copy=True)
 
-        if self.first_timestamp_ms is None:
-            elapsed_ms = 0.0
-        else:
-            elapsed_ms = max(0.0, timestamp_ms - self.first_timestamp_ms)
-
         delivered_fps = None
         unique_fps = None
-        if elapsed_ms > 0.0 and self.total_frames > 1:
-            delivered_fps = (self.total_frames - 1) * 1000.0 / elapsed_ms
-            unique_fps = self.unique_frames * 1000.0 / elapsed_ms
+        if len(self.recent_frame_timestamps_ms) >= 2:
+            delivered_elapsed_ms = self.recent_frame_timestamps_ms[-1] - self.recent_frame_timestamps_ms[0]
+            if delivered_elapsed_ms > 0.0:
+                delivered_fps = (len(self.recent_frame_timestamps_ms) - 1) * 1000.0 / delivered_elapsed_ms
+        if len(self.recent_unique_timestamps_ms) >= 2:
+            unique_elapsed_ms = self.recent_unique_timestamps_ms[-1] - self.recent_unique_timestamps_ms[0]
+            if unique_elapsed_ms > 0.0:
+                unique_fps = (len(self.recent_unique_timestamps_ms) - 1) * 1000.0 / unique_elapsed_ms
 
         repeat_ratio = (self.repeated_frames / self.total_frames) if self.total_frames else None
         return {
@@ -1314,8 +1329,6 @@ class DoorwayPipeline:
         rendered = frame.copy()
         snapshots: list[TrackSnapshot] = []
         events: list[DoorEvent] = []
-        for detection in getattr(self.tracker, "last_non_person_detections", []):
-            self._draw_scene_detection(rendered, detection)
 
         for track in tracks:
             label = track_labels[track.track_id]

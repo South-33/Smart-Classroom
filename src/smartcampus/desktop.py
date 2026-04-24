@@ -186,7 +186,7 @@ def format_metric_value(value: Any, *, decimals: int = 2, suffix: str = "") -> s
         return "--"
 
 
-def format_work_split_parts(detect_ms: Any, face_ms: Any, render_ms: Any) -> tuple[str, str, str]:
+def format_work_split_parts(detect_ms: Any, face_ms: Any, render_ms: Any, other_ms: Any) -> tuple[str, str, str, str]:
     def _part(label: str, value: Any) -> str:
         if value is None:
             return f"{label} --"
@@ -196,6 +196,7 @@ def format_work_split_parts(detect_ms: Any, face_ms: Any, render_ms: Any) -> tup
         _part("det", detect_ms),
         _part("face", face_ms),
         _part("draw", render_ms),
+        _part("other", other_ms),
     )
 
 
@@ -546,6 +547,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_worksplit_detect = QLabel("det --")
         self.metric_worksplit_face = QLabel("face --")
         self.metric_worksplit_render = QLabel("draw --")
+        self.metric_worksplit_other = QLabel("other --")
+        self.metric_worksplit_avg_detect = QLabel("det --")
+        self.metric_worksplit_avg_face = QLabel("face --")
+        self.metric_worksplit_avg_render = QLabel("draw --")
+        self.metric_worksplit_avg_other = QLabel("other --")
         self.metric_resolution = QLabel("--")
         self.metric_source_fps_title = QLabel("Delivered FPS")
         self.metric_source_fps_title.setObjectName("muted")
@@ -594,9 +600,20 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         worksplit_layout.addWidget(self.metric_worksplit_detect)
         worksplit_layout.addWidget(self.metric_worksplit_face)
         worksplit_layout.addWidget(self.metric_worksplit_render)
+        worksplit_layout.addWidget(self.metric_worksplit_other)
         worksplit_layout.addStretch(1)
+        worksplit_avg_widget = QWidget()
+        worksplit_avg_layout = QHBoxLayout(worksplit_avg_widget)
+        worksplit_avg_layout.setContentsMargins(0, 0, 0, 0)
+        worksplit_avg_layout.setSpacing(6)
+        worksplit_avg_layout.addWidget(self.metric_worksplit_avg_detect)
+        worksplit_avg_layout.addWidget(self.metric_worksplit_avg_face)
+        worksplit_avg_layout.addWidget(self.metric_worksplit_avg_render)
+        worksplit_avg_layout.addWidget(self.metric_worksplit_avg_other)
+        worksplit_avg_layout.addStretch(1)
         metrics_layout.addWidget(ws_lbl, 8, 0)
-        metrics_layout.addWidget(worksplit_widget, 8, 1, 1, 2)
+        metrics_layout.addWidget(worksplit_widget, 8, 1)
+        metrics_layout.addWidget(worksplit_avg_widget, 8, 2)
 
         # resolution row
         res_lbl = QLabel("Source")
@@ -614,12 +631,22 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.metric_unique_fps_current, self.metric_unique_fps_average,
             self.metric_processed_fps_current, self.metric_processed_fps_average,
             self.metric_latency_current, self.metric_latency_average,
-            self.metric_worksplit_detect, self.metric_worksplit_face, self.metric_worksplit_render,
         ):
             metric_label.setObjectName("metricValue")
             metric_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.metric_track_count.setObjectName("metricValue")
         self.metric_pacing.setObjectName("metricValue")
+        for metric_label in (
+            self.metric_worksplit_detect,
+            self.metric_worksplit_face,
+            self.metric_worksplit_render,
+            self.metric_worksplit_other,
+            self.metric_worksplit_avg_detect,
+            self.metric_worksplit_avg_face,
+            self.metric_worksplit_avg_render,
+            self.metric_worksplit_avg_other,
+        ):
+            metric_label.setObjectName("muted")
         metrics_group_layout.addWidget(metrics_grid)
         layout.addWidget(metrics_group)
 
@@ -1889,10 +1916,26 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         detect_ms = metrics.get("detect_ms")
         face_ms = metrics.get("face_ms")
         render_ms = metrics.get("render_ms")
-        det_text, face_text, draw_text = format_work_split_parts(detect_ms, face_ms, render_ms)
+        other_ms = metrics.get("other_ms")
+        average_detect_ms = metrics.get("average_detect_ms")
+        average_face_ms = metrics.get("average_face_ms")
+        average_render_ms = metrics.get("average_render_ms")
+        average_other_ms = metrics.get("average_other_ms")
+        det_text, face_text, draw_text, other_text = format_work_split_parts(detect_ms, face_ms, render_ms, other_ms)
+        avg_det_text, avg_face_text, avg_draw_text, avg_other_text = format_work_split_parts(
+            average_detect_ms,
+            average_face_ms,
+            average_render_ms,
+            average_other_ms,
+        )
         self.metric_worksplit_detect.setText(det_text)
         self.metric_worksplit_face.setText(face_text)
         self.metric_worksplit_render.setText(draw_text)
+        self.metric_worksplit_other.setText(other_text)
+        self.metric_worksplit_avg_detect.setText(avg_det_text)
+        self.metric_worksplit_avg_face.setText(avg_face_text)
+        self.metric_worksplit_avg_render.setText(avg_draw_text)
+        self.metric_worksplit_avg_other.setText(avg_other_text)
         width = metrics.get("source_width")
         height = metrics.get("source_height")
         backend = metrics.get("source_backend")

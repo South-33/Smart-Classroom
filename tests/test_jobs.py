@@ -274,6 +274,49 @@ def test_job_metrics_record_source_and_processing_timing(tmp_path) -> None:
     assert metrics["last_processing_ms"] == 27.5
     assert metrics["average_processing_ms"] == 25.0
     assert metrics["processed_fps"] == 40.0
+    assert metrics["average_detect_ms"] is None
+    assert metrics["average_face_ms"] is None
+    assert metrics["average_render_ms"] is None
+    assert metrics["average_other_ms"] is None
+
+
+def test_job_metrics_track_rolling_work_split_averages(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+
+    manager._record_frame_metrics(
+        record,
+        30.0,
+        {
+            "delivered_fps": 18.0,
+            "unique_fps": 18.0,
+            "detect_ms": 12.0,
+            "face_ms": 8.0,
+            "render_ms": 4.0,
+        },
+    )
+    manager._record_frame_metrics(
+        record,
+        24.0,
+        {
+            "delivered_fps": 19.0,
+            "unique_fps": 19.0,
+            "detect_ms": 10.0,
+            "face_ms": 6.0,
+            "render_ms": 2.0,
+        },
+    )
+
+    metrics = manager.get_metrics(record)
+
+    assert metrics["detect_ms"] == 10.0
+    assert metrics["face_ms"] == 6.0
+    assert metrics["render_ms"] == 2.0
+    assert metrics["other_ms"] == 6.0
+    assert metrics["average_detect_ms"] == 11.0
+    assert metrics["average_face_ms"] == 7.0
+    assert metrics["average_render_ms"] == 3.0
+    assert metrics["average_other_ms"] == 6.0
 
 
 def test_stop_marks_running_job_as_stopping(tmp_path) -> None:

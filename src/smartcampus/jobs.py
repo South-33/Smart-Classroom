@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
@@ -33,6 +34,7 @@ ENROLLMENT_MIN_SAMPLE_GAP_SECONDS = 0.45
 ENROLLMENT_DUPLICATE_SIMILARITY = 0.985
 ENROLLMENT_BUCKET_DIVERSITY_SIMILARITY = 0.975
 ENROLLMENT_OUTLIER_SIMILARITY = 0.85
+ROLLING_METRIC_WINDOW_SECONDS = 10.0
 
 
 @dataclass(slots=True)
@@ -137,6 +139,7 @@ class JobRecord:
     enrollment_sessions: dict[int, EnrollmentSessionRecord] = field(default_factory=dict)
     stop_event: threading.Event = field(default_factory=threading.Event)
     preview_frame_queue: queue.Queue[tuple[np.ndarray, float] | None] | None = None
+    timing_samples: deque[dict[str, float | None]] = field(default_factory=deque)
     metrics: dict = field(default_factory=lambda: {
         "source_fps": None,
         "current_source_fps": None,
@@ -167,8 +170,13 @@ class JobRecord:
         "repeat_ratio": None,
         "max_repeat_run": 0,
         "detect_ms": None,
+        "average_detect_ms": None,
         "face_ms": None,
+        "average_face_ms": None,
         "render_ms": None,
+        "average_render_ms": None,
+        "other_ms": None,
+        "average_other_ms": None,
     })
 
 
@@ -497,15 +505,50 @@ class JobManager:
             processed_frames = int(record.metrics.get("processed_frames", 0)) + 1
             record.metrics["processed_frames"] = processed_frames
             record.metrics["last_processing_ms"] = round(float(processing_ms), 2)
-            previous_average = record.metrics.get("average_processing_ms")
-            if previous_average is None:
-                average = float(processing_ms)
-            else:
-                average = ((float(previous_average) * (processed_frames - 1)) + float(processing_ms)) / processed_frames
-            record.metrics["average_processing_ms"] = round(average, 2)
             record.metrics["current_processed_fps"] = round(1000.0 / float(processing_ms), 2) if processing_ms > 0 else None
+            detect_ms = None if not freshness_metrics else freshness_metrics.get("detect_ms")
+            face_ms = None if not freshness_metrics else freshness_metrics.get("face_ms")
+            render_ms = None if not freshness_metrics else freshness_metrics.get("render_ms")
+            known_parts = [
+                float(value)
+                for value in (detect_ms, face_ms, render_ms)
+                if value is not None
+            ]
+            other_ms = None if not known_parts else max(0.0, float(processing_ms) - sum(known_parts))
+            record.metrics["detect_ms"] = detect_ms
+            record.metrics["face_ms"] = face_ms
+            record.metrics["render_ms"] = render_ms
+            record.metrics["other_ms"] = None if other_ms is None else round(other_ms, 2)
+
+            now = time.monotonic()
+            record.timing_samples.append(
+                {
+                    "timestamp": now,
+                    "processing_ms": float(processing_ms),
+                    "detect_ms": None if detect_ms is None else float(detect_ms),
+                    "face_ms": None if face_ms is None else float(face_ms),
+                    "render_ms": None if render_ms is None else float(render_ms),
+                    "other_ms": other_ms,
+                }
+            )
+            cutoff = now - ROLLING_METRIC_WINDOW_SECONDS
+            while record.timing_samples and float(record.timing_samples[0]["timestamp"] or 0.0) < cutoff:
+                record.timing_samples.popleft()
+
+            processing_values = [float(sample["processing_ms"] or 0.0) for sample in record.timing_samples]
+            average = float(sum(processing_values) / len(processing_values)) if processing_values else float(processing_ms)
+            record.metrics["average_processing_ms"] = round(average, 2)
             if average > 0:
                 record.metrics["processed_fps"] = round(1000.0 / average, 2)
+
+            for key in ("detect_ms", "face_ms", "render_ms", "other_ms"):
+                values = [
+                    float(sample[key])
+                    for sample in record.timing_samples
+                    if sample.get(key) is not None
+                ]
+                average_key = f"average_{key}"
+                record.metrics[average_key] = None if not values else round(sum(values) / len(values), 2)
             if freshness_metrics:
                 record.metrics["current_source_fps"] = freshness_metrics.get("current_delivered_fps")
                 record.metrics["source_fps"] = freshness_metrics.get("delivered_fps")
@@ -516,9 +559,6 @@ class JobManager:
                 record.metrics["repeated_frames"] = int(freshness_metrics.get("repeated_frames") or 0)
                 record.metrics["repeat_ratio"] = freshness_metrics.get("repeat_ratio")
                 record.metrics["max_repeat_run"] = int(freshness_metrics.get("max_repeat_run") or 0)
-                record.metrics["detect_ms"] = freshness_metrics.get("detect_ms")
-                record.metrics["face_ms"] = freshness_metrics.get("face_ms")
-                record.metrics["render_ms"] = freshness_metrics.get("render_ms")
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
         if first_timestamp_ms is None or frame_count <= 1:
