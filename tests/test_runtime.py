@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 import pytest
 
+from smartcampus.desktop import build_run_config_from_preset
 from smartcampus.desktop import main as desktop_main
 from smartcampus.identity import EnrollmentStore
 from smartcampus.runtime import SmartCampusRuntime
@@ -248,7 +249,7 @@ def test_runtime_cameras_uses_windows_name_enumeration_without_probings(tmp_path
             "requested_fps": None,
             "requested_backend": None,
             "requested_fourcc": None,
-            "profile_id": "webcam_2k_4_3",
+            "profile_id": "default",
         },
         {
             "index": 1,
@@ -264,9 +265,153 @@ def test_runtime_cameras_uses_windows_name_enumeration_without_probings(tmp_path
             "requested_fps": None,
             "requested_backend": None,
             "requested_fourcc": None,
-            "profile_id": "webcam_2k_4_3",
+            "profile_id": "default",
         },
     ]
+
+
+def test_runtime_cameras_resolve_device_specific_profile_ids(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profile_id": "default",
+                    "device_profiles": {
+                        "16MP USB Camera": "webcam_2k_4_3",
+                    },
+                    "profiles": {
+                        "webcam_2k_4_3": {
+                            "preferred_backend_order": ["DSHOW"],
+                            "preferred_resolutions": [[2048, 1536]],
+                            "preferred_fps": [30],
+                            "prefer_mjpeg": True,
+                        }
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        config_path=config_path,
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    monkeypatch.setattr(runtime, "_windows_camera_name_hints", lambda: ["Integrated Camera", "16MP USB Camera"])
+    monkeypatch.setattr(runtime, "_probe_camera_capture", lambda _camera_index: (_ for _ in ()).throw(AssertionError("should not probe")))
+
+    payload = runtime.runtime_cameras(max_index=4)
+
+    assert payload["cameras"][0]["profile_id"] == "default"
+    assert payload["cameras"][1]["profile_id"] == "webcam_2k_4_3"
+
+
+def test_build_run_config_from_preset_keeps_project_camera_config() -> None:
+    preset_config = {
+        "model": {"preset_id": "preset-a", "person_confidence": 0.3},
+        "doorway": {"axis": "x"},
+        "face": {"hold_threshold": 0.42, "face_check_interval": 2},
+        "camera": {"profile_id": "stale-preset-camera", "preferred_resolutions": [[1920, 1080]]},
+    }
+    base_config = {
+        "camera": {
+            "profile_id": "default",
+            "preferred_resolutions": [[2048, 1536], [1920, 1080]],
+            "device_profiles": {"16MP USB Camera": "webcam_2k_4_3"},
+        },
+        "liveness": {"antispoof_debug": True},
+    }
+
+    payload = build_run_config_from_preset(
+        preset_config,
+        base_config=base_config,
+        person_confidence=0.55,
+        hold_threshold=0.4,
+        match_threshold=0.6,
+        match_margin=0.07,
+        min_face_size=48,
+        face_check_interval=3,
+    )
+
+    assert payload["camera"] == base_config["camera"]
+    assert payload["liveness"] == base_config["liveness"]
+    assert payload["model"]["person_confidence"] == 0.55
+
+
+def test_create_camera_job_resolves_device_specific_profile_id(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profile_id": "default",
+                    "device_profiles": {"16MP USB Camera": "webcam_2k_4_3"},
+                    "profiles": {
+                        "webcam_2k_4_3": {
+                            "preferred_backend_order": ["DSHOW"],
+                            "preferred_resolutions": [[2048, 1536]],
+                            "preferred_fps": [30],
+                            "prefer_mjpeg": True,
+                        }
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        config_path=config_path,
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    monkeypatch.setattr(runtime, "_windows_camera_name_hints", lambda: ["Integrated Camera", "16MP USB Camera"])
+
+    captured: dict = {}
+
+    def fake_create_camera_job(*, camera_index, config, config_payload, enrollment_store):
+        captured["camera_index"] = camera_index
+        captured["profile_id"] = config.camera.profile_id
+        captured["payload_profile_id"] = config_payload["camera"]["profile_id"]
+        class _Record:
+            job_id = "job123"
+            status = "running"
+        return _Record()
+
+    monkeypatch.setattr(runtime.job_manager, "create_camera_job", fake_create_camera_job)
+
+    payload = runtime.create_camera_job(
+        1,
+        {
+            "model": {"face_backend": "adaface"},
+            "camera": {
+                "profile_id": "default",
+                "device_profiles": {"16MP USB Camera": "webcam_2k_4_3"},
+                "profiles": {
+                    "webcam_2k_4_3": {
+                        "preferred_backend_order": ["DSHOW"],
+                        "preferred_resolutions": [[2048, 1536]],
+                        "preferred_fps": [30],
+                        "prefer_mjpeg": True,
+                    }
+                },
+            },
+        },
+    )
+
+    assert payload == {"job_id": "job123", "status": "running"}
+    assert captured["camera_index"] == 1
+    assert captured["profile_id"] == "webcam_2k_4_3"
+    assert captured["payload_profile_id"] == "webcam_2k_4_3"
 
 
 def test_desktop_module_imports_without_pyside6() -> None:

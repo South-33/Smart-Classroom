@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 import json
 from pathlib import Path
 import subprocess
@@ -47,6 +48,7 @@ class SmartCampusRuntime:
         self.preview_lock = threading.RLock()
         self.preview_capture: cv2.VideoCapture | None = None
         self.preview_camera_index: int | None = None
+        self.preview_camera_config: CameraConfig | None = None
         self.preview_capture_report: dict | None = None
         self.enrollment_registry = EnrollmentRegistry.load(
             self.enrollment_registry_path,
@@ -109,7 +111,7 @@ class SmartCampusRuntime:
         # Use the same format-negotiation logic as the pipeline (MJPEG first,
         # then resolution fallback ladder) so the preview matches what a live
         # run will actually receive.
-        cfg = self._load_probe_camera_config()
+        cfg = self._resolved_camera_config_for_index(camera_index)
         capture, negotiation = open_video_capture(camera_index, cfg)
         if not capture.isOpened():
             capture.release()
@@ -131,6 +133,17 @@ class SmartCampusRuntime:
             except Exception:
                 pass
         return default_app_config().camera
+
+    def _camera_name_hint_for_index(self, camera_index: int) -> str | None:
+        name_hints = self._windows_camera_name_hints()
+        if 0 <= camera_index < len(name_hints):
+            return name_hints[camera_index]
+        return None
+
+    def _resolved_camera_config_for_index(self, camera_index: int) -> CameraConfig:
+        camera_cfg = self._load_probe_camera_config()
+        name_hint = self._camera_name_hint_for_index(camera_index)
+        return camera_cfg.resolved_for_device(name_hint)
 
     def _capture_report_payload(self, negotiation) -> dict | None:
         if negotiation is None:
@@ -154,6 +167,7 @@ class SmartCampusRuntime:
             self.preview_capture.release()
         self.preview_capture = None
         self.preview_camera_index = None
+        self.preview_camera_config = None
         self.preview_capture_report = None
 
     def app_config_from_payload(self, payload: dict) -> AppConfig:
@@ -295,6 +309,16 @@ class SmartCampusRuntime:
         enrollment_store: EnrollmentStore | None = None
     ) -> dict:
         config = self.app_config_from_payload(config_payload)
+        resolved_camera_config = config.camera.resolved_for_device(self._camera_name_hint_for_index(camera_index))
+        if resolved_camera_config.profile_id != config.camera.profile_id:
+            config = replace(config, camera=resolved_camera_config)
+            config_payload = {
+                **config_payload,
+                "camera": {
+                    **dict(config_payload.get("camera") or {}),
+                    "profile_id": resolved_camera_config.profile_id,
+                },
+            }
         active_store = self.store_for_config(config)
         resolved_store = enrollment_store or active_store
         self.ensure_enrollment_backend_compatible(config, resolved_store)
@@ -510,7 +534,7 @@ class SmartCampusRuntime:
         limit = max(1, min(8, int(max_index)))
         name_hints = self._windows_camera_name_hints()
         if name_hints:
-            profile_id = self._load_probe_camera_config().profile_id
+            camera_cfg = self._load_probe_camera_config()
             cameras = [
                 {
                     "index": index,
@@ -526,7 +550,7 @@ class SmartCampusRuntime:
                     "requested_fps": None,
                     "requested_backend": None,
                     "requested_fourcc": None,
-                    "profile_id": profile_id,
+                    "profile_id": camera_cfg.resolved_profile_id(name),
                 }
                 for index, name in enumerate(name_hints[:limit])
             ]
@@ -574,6 +598,7 @@ class SmartCampusRuntime:
         with self.preview_lock:
             if self.preview_capture is None or self.preview_camera_index != camera_index:
                 self._release_preview_capture_locked()
+                self.preview_camera_config = self._resolved_camera_config_for_index(camera_index)
                 capture, capture_report = self._probe_camera_capture(camera_index)
                 if capture is None:
                     raise RuntimeError("Unable to open camera for preview")
@@ -589,7 +614,8 @@ class SmartCampusRuntime:
             if not ok or frame is None or frame.size == 0:
                 self._release_preview_capture_locked()
                 raise RuntimeError("Camera preview frame is unavailable")
-            frame = np.ascontiguousarray(normalize_camera_frame(frame, self._load_probe_camera_config()))
+            camera_cfg = self.preview_camera_config or self._resolved_camera_config_for_index(camera_index)
+            frame = np.ascontiguousarray(normalize_camera_frame(frame, camera_cfg))
 
             width = int(frame.shape[1])
             height = int(frame.shape[0])

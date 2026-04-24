@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 import json
 from pathlib import Path
 
@@ -117,9 +117,30 @@ class CameraConfig:
     # Optional named capture profiles. The active profile is selected by
     # profile_id and fully replaces the capture preferences above.
     profiles: dict[str, CameraProfile] = field(default_factory=dict)
+    # Optional name-pattern overrides for native cameras. The first longest
+    # case-insensitive substring match wins; unmatched devices fall back to
+    # profile_id/default capture settings.
+    device_profiles: dict[str, str] = field(default_factory=dict)
 
-    def active_profile(self) -> CameraProfile:
-        if self.profile_id == "default":
+    def resolved_profile_id(self, device_name: str | None = None) -> str:
+        if device_name:
+            normalized_name = device_name.casefold().strip()
+            matched_profile_id: str | None = None
+            matched_length = -1
+            for pattern, profile_id in self.device_profiles.items():
+                normalized_pattern = str(pattern).casefold().strip()
+                if not normalized_pattern or normalized_pattern not in normalized_name:
+                    continue
+                if len(normalized_pattern) > matched_length:
+                    matched_profile_id = str(profile_id)
+                    matched_length = len(normalized_pattern)
+            if matched_profile_id:
+                return matched_profile_id
+        return self.profile_id
+
+    def active_profile(self, device_name: str | None = None) -> CameraProfile:
+        resolved_profile_id = self.resolved_profile_id(device_name)
+        if resolved_profile_id == "default":
             return CameraProfile(
                 preferred_backend_order=self.preferred_backend_order,
                 preferred_resolutions=self.preferred_resolutions,
@@ -130,10 +151,13 @@ class CameraConfig:
                 exposure=self.exposure,
                 flip_vertical=self.flip_vertical,
             )
-        profile = self.profiles.get(self.profile_id)
+        profile = self.profiles.get(resolved_profile_id)
         if profile is None:
-            raise ValueError(f"camera.profile_id '{self.profile_id}' was not found in camera.profiles")
+            raise ValueError(f"camera.profile_id '{resolved_profile_id}' was not found in camera.profiles")
         return profile
+
+    def resolved_for_device(self, device_name: str | None = None) -> "CameraConfig":
+        return replace(self, profile_id=self.resolved_profile_id(device_name))
 
 
 @dataclass(slots=True)
@@ -332,6 +356,11 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("camera.profile_id must not be empty")
     if config.camera.profile_id != "default" and config.camera.profile_id not in config.camera.profiles:
         raise ValueError(f"camera.profile_id '{config.camera.profile_id}' must exist in camera.profiles")
+    for pattern, profile_id in config.camera.device_profiles.items():
+        if not pattern.strip():
+            raise ValueError("camera.device_profiles keys must not be empty")
+        if profile_id != "default" and profile_id not in config.camera.profiles:
+            raise ValueError(f"camera.device_profiles['{pattern}'] references unknown profile '{profile_id}'")
     active_camera_profile = config.camera.active_profile()
     if not active_camera_profile.preferred_backend_order:
         raise ValueError("camera preferred_backend_order must not be empty")
@@ -398,6 +427,9 @@ def load_config_payload(payload: dict | None) -> AppConfig:
     camera_profiles_raw = camera.get("profiles") or {}
     if not isinstance(camera_profiles_raw, dict):
         camera_profiles_raw = {}
+    camera_device_profiles_raw = camera.get("device_profiles") or {}
+    if not isinstance(camera_device_profiles_raw, dict):
+        camera_device_profiles_raw = {}
     camera_preferred_backend_order = _parse_str_tuple(
         camera.get("preferred_backend_order"),
         defaults.camera.preferred_backend_order,
@@ -430,6 +462,11 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         str(profile_id): _parse_camera_profile(profile_payload, default_camera_profile)
         for profile_id, profile_payload in camera_profiles_raw.items()
         if str(profile_id).strip()
+    }
+    camera_device_profiles = {
+        str(device_name).strip(): str(profile_id).strip()
+        for device_name, profile_id in camera_device_profiles_raw.items()
+        if str(device_name).strip() and str(profile_id).strip()
     }
 
     config = AppConfig(
@@ -491,6 +528,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             exposure=camera_exposure,
             flip_vertical=camera_flip_vertical,
             profiles=camera_profiles,
+            device_profiles=camera_device_profiles,
         ),
         liveness=LivenessConfig(
             enabled=bool(lv.get("enabled", defaults.liveness.enabled)),

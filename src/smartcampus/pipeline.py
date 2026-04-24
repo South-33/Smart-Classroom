@@ -148,7 +148,7 @@ def _apply_camera_controls(capture: cv2.VideoCapture, camera_cfg: "CameraConfig"
 
 def apply_native_camera_controls(camera_index: int, camera_cfg: "CameraConfig") -> None:
     profile = camera_cfg.active_profile()
-    if sys.platform != "win32" or profile.exposure is None:
+    if sys.platform != "win32":
         return
     try:
         from ctypes import HRESULT, POINTER, c_long
@@ -186,12 +186,37 @@ def apply_native_camera_controls(camera_index: int, camera_cfg: "CameraConfig") 
     ]
 
     CAMERA_CONTROL_EXPOSURE = 4
+    CAMERA_CONTROL_FLAGS_AUTO = 0x1
     CAMERA_CONTROL_FLAGS_MANUAL = 0x2
 
     try:
         source_filter, _name = SystemDeviceEnum().get_filter_by_index(DeviceCategories.VideoInputDevice, camera_index)
         camera_control = source_filter.QueryInterface(IAMCameraControl)
-        camera_control.Set(CAMERA_CONTROL_EXPOSURE, int(round(profile.exposure)), CAMERA_CONTROL_FLAGS_MANUAL)
+        minimum = c_long()
+        maximum = c_long()
+        stepping_delta = c_long()
+        default_value = c_long()
+        caps_flags = c_long()
+        if profile.exposure is None:
+            camera_control.GetRange(
+                CAMERA_CONTROL_EXPOSURE,
+                minimum,
+                maximum,
+                stepping_delta,
+                default_value,
+                caps_flags,
+            )
+            camera_control.Set(
+                CAMERA_CONTROL_EXPOSURE,
+                int(default_value.value),
+                CAMERA_CONTROL_FLAGS_AUTO,
+            )
+            return
+        camera_control.Set(
+            CAMERA_CONTROL_EXPOSURE,
+            int(round(profile.exposure)),
+            CAMERA_CONTROL_FLAGS_MANUAL,
+        )
     except Exception:
         return
 

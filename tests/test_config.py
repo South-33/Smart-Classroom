@@ -97,6 +97,54 @@ def test_camera_profile_inherits_root_camera_controls_when_unspecified() -> None
     assert active_profile.flip_vertical is False
 
 
+def test_camera_device_profiles_can_override_profile_by_name() -> None:
+    config = load_config_payload(
+        {
+            "camera": {
+                "profile_id": "default",
+                "flip_vertical": False,
+                "device_profiles": {
+                    "16MP USB Camera": "webcam_2k_4_3",
+                },
+                "profiles": {
+                    "webcam_2k_4_3": {
+                        "preferred_backend_order": ["DSHOW"],
+                        "preferred_resolutions": [[2048, 1536]],
+                        "preferred_fps": [30],
+                        "prefer_mjpeg": True,
+                        "fps": 30,
+                        "exposure": -5,
+                        "flip_vertical": True,
+                    }
+                },
+            }
+        }
+    )
+
+    default_profile = config.camera.active_profile("Integrated Camera")
+    usb_profile = config.camera.active_profile("ELP 16MP USB Camera")
+
+    assert config.camera.resolved_profile_id("Integrated Camera") == "default"
+    assert config.camera.resolved_profile_id("ELP 16MP USB Camera") == "webcam_2k_4_3"
+    assert default_profile.flip_vertical is False
+    assert usb_profile.preferred_resolutions == ((2048, 1536),)
+    assert usb_profile.exposure == -5.0
+    assert usb_profile.flip_vertical is True
+
+
+def test_config_rejects_unknown_camera_device_profile_target() -> None:
+    with pytest.raises(ValueError):
+        load_config_payload(
+            {
+                "camera": {
+                    "device_profiles": {
+                        "Integrated Camera": "missing",
+                    }
+                }
+            }
+        )
+
+
 def test_config_rejects_unknown_camera_profile_id() -> None:
     with pytest.raises(ValueError):
         load_config_payload({"camera": {"profile_id": "missing"}})

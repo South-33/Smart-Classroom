@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -8,7 +9,7 @@ from typing import Any
 import numpy as np
 
 from .backends import backend_id_for_name
-from .config import default_app_config
+from .config import default_app_config, default_config_payload
 from .runtime import SmartCampusRuntime
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
@@ -126,6 +127,7 @@ def _choose_save_file(parent: QWidget, *, caption: str, filter_text: str, defaul
 def build_run_config_from_preset(
     preset_config: dict,
     *,
+    base_config: dict | None = None,
     person_confidence: float,
     hold_threshold: float,
     match_threshold: float,
@@ -133,13 +135,19 @@ def build_run_config_from_preset(
     min_face_size: int,
     face_check_interval: int
 ) -> dict:
+    base = dict(base_config or {})
     return {
         "model": {
+            **dict(base.get("model") or {}),
             **dict(preset_config.get("model") or {}),
             "person_confidence": round(person_confidence, 2),
         },
-        "doorway": dict(preset_config.get("doorway") or {}),
+        "doorway": {
+            **dict(base.get("doorway") or {}),
+            **dict(preset_config.get("doorway") or {}),
+        },
         "face": {
+            **dict(base.get("face") or {}),
             **dict(preset_config.get("face") or {}),
             "hold_threshold": round(hold_threshold, 2),
             "match_threshold": round(match_threshold, 2),
@@ -147,7 +155,8 @@ def build_run_config_from_preset(
             "min_face_size": int(min_face_size),
             "face_check_interval": int(face_check_interval),
         },
-        "camera": dict(preset_config.get("camera") or {}),
+        "camera": dict(base.get("camera") or {}),
+        "liveness": dict(base.get("liveness") or {}),
     }
 
 
@@ -1074,8 +1083,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         preset = self._selected_preset()
         if preset is None:
             raise ValueError("Choose a preset first")
+        base_config = default_config_payload()
+        if self.runtime.config_path is not None and self.runtime.config_path.exists():
+            try:
+                base_config = json.loads(self.runtime.config_path.read_text(encoding="utf-8"))
+            except Exception:
+                base_config = default_config_payload()
         return build_run_config_from_preset(
             preset["config"],
+            base_config=base_config,
             person_confidence=self.person_confidence.value(),
             hold_threshold=self.hold_threshold.value(),
             match_threshold=self.match_threshold.value(),
