@@ -374,19 +374,18 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_reported_fps = QLabel("--")
         self.metric_unique_fps = QLabel("--")
         self.metric_processed_fps = QLabel("--")
-        self.metric_ui_fps = QLabel("--")
         self.metric_latency = QLabel("--")
-        self.metric_dropped = QLabel("--")
-        self.metric_repeats = QLabel("--")
         self.metric_track_count = QLabel("--")
+        self.metric_pacing = QLabel("--")
+        self.metric_worksplit = QLabel("--")
         self.metric_resolution = QLabel("--")
-        self.metric_source_fps_title = QLabel("Input FPS")
-        self.metric_reported_fps_title = QLabel("Driver FPS")
+        self.metric_source_fps_title = QLabel("Delivered FPS")
+        self.metric_reported_fps_title = QLabel("Camera FPS")
         metrics_layout.addWidget(self.metric_source_fps_title, 0, 0)
         metrics_layout.addWidget(self.metric_source_fps, 0, 1)
         metrics_layout.addWidget(self.metric_reported_fps_title, 0, 2)
         metrics_layout.addWidget(self.metric_reported_fps, 0, 3)
-        metrics_layout.addWidget(QLabel("Unique FPS"), 1, 0)
+        metrics_layout.addWidget(QLabel("Fresh FPS"), 1, 0)
         metrics_layout.addWidget(self.metric_unique_fps, 1, 1)
         metrics_layout.addWidget(QLabel("Pipeline FPS"), 1, 2)
         metrics_layout.addWidget(self.metric_processed_fps, 1, 3)
@@ -394,14 +393,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         metrics_layout.addWidget(self.metric_track_count, 2, 1)
         metrics_layout.addWidget(QLabel("Latency"), 2, 2)
         metrics_layout.addWidget(self.metric_latency, 2, 3)
-        metrics_layout.addWidget(QLabel("Repeated"), 3, 0)
-        metrics_layout.addWidget(self.metric_repeats, 3, 1)
-        metrics_layout.addWidget(QLabel("Dropped"), 3, 2)
-        metrics_layout.addWidget(self.metric_dropped, 3, 3)
-        metrics_layout.addWidget(QLabel("UI FPS"), 4, 0)
-        metrics_layout.addWidget(self.metric_ui_fps, 4, 1)
-        metrics_layout.addWidget(QLabel("Source"), 5, 0)
-        metrics_layout.addWidget(self.metric_resolution, 5, 1, 1, 3)
+        metrics_layout.addWidget(QLabel("Pacing"), 3, 0)
+        metrics_layout.addWidget(self.metric_pacing, 3, 1)
+        metrics_layout.addWidget(QLabel("Work split"), 3, 2)
+        metrics_layout.addWidget(self.metric_worksplit, 3, 3)
+        metrics_layout.addWidget(QLabel("Source"), 4, 0)
+        metrics_layout.addWidget(self.metric_resolution, 4, 1, 1, 3)
         layout.addWidget(metrics_group)
 
         tracks_group = QGroupBox("Face / Track Status")
@@ -949,10 +946,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _set_metric_mode(self, mode: str) -> None:
         if mode == "preview":
             self.metric_source_fps_title.setText("Display FPS")
-            self.metric_reported_fps_title.setText("Driver FPS")
+            self.metric_reported_fps_title.setText("Camera FPS")
             return
-        self.metric_source_fps_title.setText("Input FPS")
-        self.metric_reported_fps_title.setText("Driver FPS")
+        self.metric_source_fps_title.setText("Delivered FPS")
+        self.metric_reported_fps_title.setText("Camera FPS")
 
     def _preview_selected_camera(self) -> None:
         if self.source_mode.currentText() != "Camera" or self.current_job_id is not None:
@@ -1205,16 +1202,36 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_unique_fps.setText("--" if metrics.get("unique_fps") is None else f"{metrics['unique_fps']:.2f}")
         self.metric_processed_fps.setText("--" if metrics.get("processed_fps") is None else f"{metrics['processed_fps']:.2f}")
         self.metric_latency.setText("--" if metrics.get("last_processing_ms") is None else f"{metrics['last_processing_ms']:.1f} ms")
-        dropped = metrics.get("dropped_frames")
-        self.metric_dropped.setText("--" if dropped is None else str(dropped))
+        dropped = int(metrics.get("dropped_frames") or 0)
         repeated_frames = metrics.get("repeated_frames")
         repeat_ratio = metrics.get("repeat_ratio")
-        if repeated_frames is None:
-            self.metric_repeats.setText("--")
-        elif repeat_ratio is None:
-            self.metric_repeats.setText(str(repeated_frames))
+        max_repeat_run = metrics.get("max_repeat_run")
+        if repeated_frames is None and dropped == 0:
+            self.metric_pacing.setText("--")
         else:
-            self.metric_repeats.setText(f"{repeated_frames} ({repeat_ratio * 100:.1f}%)")
+            if repeat_ratio is None:
+                pacing = f"dupes {repeated_frames or 0}"
+            else:
+                pacing = f"dupes {repeat_ratio * 100:.1f}%"
+            if max_repeat_run:
+                pacing += f" | run {max_repeat_run}"
+            if dropped:
+                pacing += f" | drop {dropped}"
+            self.metric_pacing.setText(pacing)
+        detect_ms = metrics.get("detect_ms")
+        face_ms = metrics.get("face_ms")
+        render_ms = metrics.get("render_ms")
+        if detect_ms is None and face_ms is None and render_ms is None:
+            self.metric_worksplit.setText("--")
+        else:
+            parts = []
+            if detect_ms is not None:
+                parts.append(f"det {detect_ms:.1f}")
+            if face_ms is not None:
+                parts.append(f"face {face_ms:.1f}")
+            if render_ms is not None:
+                parts.append(f"draw {render_ms:.1f}")
+            self.metric_worksplit.setText(" | ".join(parts) + " ms")
         width = metrics.get("source_width")
         height = metrics.get("source_height")
         backend = metrics.get("source_backend")
@@ -1238,7 +1255,6 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.metric_resolution.setText(" | ".join(parts))
 
     def _flush_ui_fps(self) -> None:
-        self.metric_ui_fps.setText(f"{self.ui_refresh_frames:.0f}")
         self.ui_refresh_frames = 0
 
     def closeEvent(self, event) -> None:  # pragma: no cover - UI surface

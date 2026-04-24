@@ -162,6 +162,9 @@ class JobRecord:
         "repeated_frames": 0,
         "repeat_ratio": None,
         "max_repeat_run": 0,
+        "detect_ms": None,
+        "face_ms": None,
+        "render_ms": None,
     })
 
 
@@ -501,6 +504,9 @@ class JobManager:
                 record.metrics["repeated_frames"] = int(freshness_metrics.get("repeated_frames") or 0)
                 record.metrics["repeat_ratio"] = freshness_metrics.get("repeat_ratio")
                 record.metrics["max_repeat_run"] = int(freshness_metrics.get("max_repeat_run") or 0)
+                record.metrics["detect_ms"] = freshness_metrics.get("detect_ms")
+                record.metrics["face_ms"] = freshness_metrics.get("face_ms")
+                record.metrics["render_ms"] = freshness_metrics.get("render_ms")
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
         if first_timestamp_ms is None or frame_count <= 1:

@@ -583,6 +583,8 @@ class DoorwayPipeline:
             self.recent_guest_tracks = {}
         if not hasattr(self, "liveness_gate"):
             self.liveness_gate = None
+        if not hasattr(self, "last_frame_breakdown"):
+            self.last_frame_breakdown = None
 
     def _remember_recent_guest_tracks(self, disappeared_track_ids: set[int], frame_index: int) -> None:
         for track_id in disappeared_track_ids:
@@ -1239,7 +1241,9 @@ class DoorwayPipeline:
         timestamp_ms: float
     ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
         self._ensure_runtime_state()
+        detect_started = perf_counter()
         tracks = self.tracker.track(frame)
+        detect_ms = (perf_counter() - detect_started) * 1000.0
         current_track_ids = {track.track_id for track in tracks}
         disappeared_track_ids = self.last_active_track_ids - current_track_ids
         self._remember_recent_guest_tracks(disappeared_track_ids, frame_index)
@@ -1254,6 +1258,7 @@ class DoorwayPipeline:
             self.liveness_gate is not None
             and hasattr(self.face_embedder, "embed_detections_batch")
         )
+        face_started = perf_counter()
         if use_batch:
             track_labels = self._batch_process_identities(frame, tracks, frame_index)
         else:
@@ -1261,7 +1266,9 @@ class DoorwayPipeline:
                 track.track_id: self._update_identity(frame, track, frame_index)
                 for track in tracks
             }
+        face_ms = (perf_counter() - face_started) * 1000.0
 
+        render_started = perf_counter()
         rendered = frame.copy()
         snapshots: list[TrackSnapshot] = []
         events: list[DoorEvent] = []
@@ -1349,6 +1356,12 @@ class DoorwayPipeline:
 
         self._draw_zones(rendered)
         self._draw_status(rendered)
+        render_ms = (perf_counter() - render_started) * 1000.0
+        self.last_frame_breakdown = {
+            "detect_ms": round(detect_ms, 2),
+            "face_ms": round(face_ms, 2),
+            "render_ms": round(render_ms, 2),
+        }
         self.last_active_track_ids = current_track_ids
         self.last_track_boxes = {track.track_id: track.bbox for track in tracks}
         return rendered, snapshots, events
@@ -1473,7 +1486,10 @@ class DoorwayPipeline:
                         break
                 if on_frame_timing is not None:
                     elapsed_ms = ((cv2.getTickCount() - frame_started_monotonic) / cv2.getTickFrequency()) * 1000.0
-                    on_frame_timing(frame_index, timestamp_ms, elapsed_ms, freshness_metrics)
+                    timing_payload = dict(freshness_metrics or {})
+                    if self.last_frame_breakdown:
+                        timing_payload.update(self.last_frame_breakdown)
+                    on_frame_timing(frame_index, timestamp_ms, elapsed_ms, timing_payload or None)
                 frame_index += 1
         finally:
             capture.release()
