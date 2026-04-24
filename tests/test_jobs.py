@@ -208,7 +208,22 @@ def test_job_metrics_record_source_and_processing_timing(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     record = make_record(tmp_path)
 
-    manager._record_source_info(record, 30.0, 1280, 720)
+    manager._record_source_info(
+        record,
+        30.0,
+        1280,
+        720,
+        {
+            "backend": "MSMF",
+            "fourcc": "MJPG",
+            "requested_backend": "MSMF",
+            "requested_fourcc": "MJPG",
+            "requested_width": 2048,
+            "requested_height": 1536,
+            "requested_fps": 30.0,
+            "profile_id": "webcam_2k_4_3",
+        },
+    )
     manager._record_processing_timing(record, 22.5)
     manager._record_processing_timing(record, 27.5)
 
@@ -217,6 +232,12 @@ def test_job_metrics_record_source_and_processing_timing(tmp_path) -> None:
     assert metrics["source_fps"] == 30.0
     assert metrics["source_width"] == 1280
     assert metrics["source_height"] == 720
+    assert metrics["source_backend"] == "MSMF"
+    assert metrics["source_fourcc"] == "MJPG"
+    assert metrics["requested_width"] == 2048
+    assert metrics["requested_height"] == 1536
+    assert metrics["requested_fps"] == 30.0
+    assert metrics["camera_profile_id"] == "webcam_2k_4_3"
     assert metrics["processed_frames"] == 2
     assert metrics["last_processing_ms"] == 27.5
     assert metrics["average_processing_ms"] == 25.0

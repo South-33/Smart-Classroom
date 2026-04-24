@@ -53,16 +53,57 @@ class RecentGuestTrack:
     frame_index: int
 
 
+@dataclass(slots=True)
+class CaptureNegotiation:
+    requested_backend: str | None = None
+    delivered_backend: str | None = None
+    requested_fourcc: str | None = None
+    delivered_fourcc: str | None = None
+    requested_width: int | None = None
+    requested_height: int | None = None
+    delivered_width: int | None = None
+    delivered_height: int | None = None
+    requested_fps: float | None = None
+    delivered_fps: float | None = None
+    profile_id: str = "default"
+
+
 def _frame_has_signal(frame: np.ndarray | None) -> bool:
     if frame is None or frame.size == 0:
         return False
     return bool(frame.max() > 4 or frame.mean() > 1.0)
 
 
+def _fourcc_to_str(value: float | int | None) -> str | None:
+    if value is None:
+        return None
+    code = int(value)
+    if code <= 0:
+        return None
+    chars = []
+    for shift in range(4):
+        char_code = (code >> (8 * shift)) & 0xFF
+        if char_code == 0:
+            break
+        chars.append(chr(char_code))
+    text = "".join(chars).strip()
+    return text or None
+
+
+def _backend_to_name(value: int | None) -> str | None:
+    if value is None:
+        return None
+    backend_map = {
+        getattr(cv2, "CAP_MSMF", None): "MSMF",
+        getattr(cv2, "CAP_DSHOW", None): "DSHOW",
+    }
+    return backend_map.get(value, None)
+
+
 def configure_camera_capture(
     capture: cv2.VideoCapture,
     camera_cfg: "CameraConfig",
-) -> cv2.VideoCapture:
+) -> CaptureNegotiation:
     """Negotiate format and resolution with the capture device.
 
     Behaviour is driven entirely by ``camera_cfg`` so changing cameras
@@ -74,9 +115,13 @@ def configure_camera_capture(
     * ``preferred_resolutions``  — tried in order; first one the driver
                                    actually delivers wins.
     """
-    from .config import CameraConfig  # local import avoids circular at module level
+    profile = camera_cfg.active_profile()
+    negotiation = CaptureNegotiation(
+        requested_fourcc="MJPG" if profile.prefer_mjpeg else None,
+        profile_id=camera_cfg.profile_id,
+    )
 
-    if camera_cfg.prefer_mjpeg:
+    if profile.prefer_mjpeg:
         capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
 
     # Minimize the driver buffer so that read() blocks at the camera's actual
@@ -85,30 +130,50 @@ def configure_camera_capture(
     # of buffered frames and think the camera is faster than it really is.
     capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
-    for width, height in camera_cfg.preferred_resolutions:
-        capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-        for _ in range(4):
-            ok, frame = capture.read()
-            if not ok:
-                continue
-            if _frame_has_signal(frame):
-                actual_h, actual_w = frame.shape[:2]
-                capture.set(cv2.CAP_PROP_FRAME_WIDTH, actual_w)
-                capture.set(cv2.CAP_PROP_FRAME_HEIGHT, actual_h)
-                return capture
+    fps_candidates = (
+        (profile.forced_fps,)
+        if profile.forced_fps is not None
+        else profile.preferred_fps
+    )
+
+    for width, height in profile.preferred_resolutions:
+        for fps in fps_candidates:
+            negotiation.requested_width = int(width)
+            negotiation.requested_height = int(height)
+            negotiation.requested_fps = float(fps)
+            capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
+            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+            capture.set(cv2.CAP_PROP_FPS, float(fps))
+            for _ in range(4):
+                ok, frame = capture.read()
+                if not ok:
+                    continue
+                if _frame_has_signal(frame):
+                    actual_h, actual_w = frame.shape[:2]
+                    negotiation.delivered_width = int(actual_w)
+                    negotiation.delivered_height = int(actual_h)
+                    negotiation.delivered_fps = float(capture.get(cv2.CAP_PROP_FPS) or 0.0) or None
+                    negotiation.delivered_fourcc = _fourcc_to_str(capture.get(cv2.CAP_PROP_FOURCC))
+                    return negotiation
 
     # Fallback: lock to the last (lowest) preferred resolution.
-    last_w, last_h = camera_cfg.preferred_resolutions[-1]
+    last_w, last_h = profile.preferred_resolutions[-1]
+    negotiation.requested_width = int(last_w)
+    negotiation.requested_height = int(last_h)
+    negotiation.requested_fps = float(fps_candidates[0]) if fps_candidates else None
     capture.set(cv2.CAP_PROP_FRAME_WIDTH, last_w)
     capture.set(cv2.CAP_PROP_FRAME_HEIGHT, last_h)
-    return capture
+    if negotiation.requested_fps is not None:
+        capture.set(cv2.CAP_PROP_FPS, float(negotiation.requested_fps))
+    negotiation.delivered_fps = float(capture.get(cv2.CAP_PROP_FPS) or 0.0) or None
+    negotiation.delivered_fourcc = _fourcc_to_str(capture.get(cv2.CAP_PROP_FOURCC))
+    return negotiation
 
 
 def open_video_capture(
     source: int | str,
     camera_cfg: "CameraConfig | None" = None,
-) -> cv2.VideoCapture:
+) -> tuple[cv2.VideoCapture, CaptureNegotiation | None]:
     """Open a video capture and configure it.
 
     For camera (integer) sources the format/resolution negotiation in
@@ -119,21 +184,31 @@ def open_video_capture(
     cfg = camera_cfg if camera_cfg is not None else _CC()
 
     if isinstance(source, str):
-        return cv2.VideoCapture(source)
+        return cv2.VideoCapture(source), None
 
-    if hasattr(cv2, "CAP_MSMF"):
-        capture = cv2.VideoCapture(source, cv2.CAP_MSMF)
+    profile = cfg.active_profile()
+
+    backend_map = {
+        "MSMF": getattr(cv2, "CAP_MSMF", None),
+        "DSHOW": getattr(cv2, "CAP_DSHOW", None),
+        "DEFAULT": None,
+    }
+
+    for backend_name in profile.preferred_backend_order:
+        backend = backend_map.get(backend_name)
+        capture = cv2.VideoCapture(source) if backend is None else cv2.VideoCapture(source, backend)
         if capture.isOpened():
-            return configure_camera_capture(capture, cfg)
+            negotiation = configure_camera_capture(capture, cfg)
+            negotiation.requested_backend = backend_name
+            try:
+                backend_value = int(capture.get(cv2.CAP_PROP_BACKEND) or 0)
+            except Exception:
+                backend_value = None
+            negotiation.delivered_backend = _backend_to_name(backend_value) or backend_name
+            return capture, negotiation
         capture.release()
 
-    if hasattr(cv2, "CAP_DSHOW"):
-        capture = cv2.VideoCapture(source, cv2.CAP_DSHOW)
-        if capture.isOpened():
-            return configure_camera_capture(capture, cfg)
-        capture.release()
-
-    return configure_camera_capture(cv2.VideoCapture(source), cfg)
+    return cv2.VideoCapture(source), None
 
 
 class DoorwayPipeline:
@@ -954,14 +1029,14 @@ class DoorwayPipeline:
         display: bool = False,
         should_stop: Callable[[], bool] | None = None,
         on_frame_processed: Callable[[np.ndarray, list[TrackSnapshot], list[DoorEvent], int, float], None] | None = None,
-        on_source_opened: Callable[[float, int, int], None] | None = None,
+        on_source_opened: Callable[[float, int, int, CaptureNegotiation | None], None] | None = None,
         on_frame_timing: Callable[[int, float, float], None] | None = None,
         on_rendered_frame: Callable[[np.ndarray, int, float], None] | None = None,
         on_tracks: Callable[[list[TrackSnapshot]], None] | None = None
     ) -> None:
         is_camera = source.isdigit()
         capture_source: int | str = int(source) if is_camera else source
-        capture = self._open_capture(capture_source)
+        capture, capture_negotiation = self._open_capture(capture_source)
         if not capture.isOpened():
             raise RuntimeError(f"Unable to open source: {source}")
 
@@ -974,8 +1049,9 @@ class DoorwayPipeline:
         width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
         height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
 
-        if self.config.camera.forced_fps is not None:
-            fps = self.config.camera.forced_fps
+        active_camera_profile = self.config.camera.active_profile()
+        if active_camera_profile.forced_fps is not None:
+            fps = active_camera_profile.forced_fps
         elif is_camera:
             import time as _time
             # Read one frame to get actual frame dimensions.
@@ -1005,7 +1081,10 @@ class DoorwayPipeline:
             fps = reported_fps
 
         if on_source_opened is not None:
-            on_source_opened(float(fps), width, height)
+            if capture_negotiation is not None:
+                capture_negotiation.delivered_width = width
+                capture_negotiation.delivered_height = height
+            on_source_opened(float(fps), width, height, capture_negotiation)
 
         writer = None
         if output_video is not None:
@@ -1080,7 +1159,7 @@ class DoorwayPipeline:
             if display:
                 cv2.destroyAllWindows()
 
-    def _open_capture(self, source: int | str) -> cv2.VideoCapture:
+    def _open_capture(self, source: int | str) -> tuple[cv2.VideoCapture, CaptureNegotiation | None]:
         return open_video_capture(source, self.config.camera)
 
     @staticmethod

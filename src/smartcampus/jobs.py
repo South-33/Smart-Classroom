@@ -140,6 +140,14 @@ class JobRecord:
         "source_fps": None,
         "source_width": None,
         "source_height": None,
+        "source_backend": None,
+        "source_fourcc": None,
+        "requested_backend": None,
+        "requested_fourcc": None,
+        "requested_width": None,
+        "requested_height": None,
+        "requested_fps": None,
+        "camera_profile_id": None,
         "processed_fps": None,
         "last_processing_ms": None,
         "average_processing_ms": None,
@@ -287,7 +295,7 @@ class JobManager:
                     display=False,
                     should_stop=record.stop_event.is_set,
                     on_frame_processed=self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline),
-                    on_source_opened=lambda fps, width, height: self._record_source_info(record, fps, width, height),
+                    on_source_opened=lambda fps, width, height, capture_info=None: self._record_source_info(record, fps, width, height, capture_info),
                     on_frame_timing=lambda _frame_index, _timestamp_ms, processing_ms: self._record_processing_timing(record, processing_ms)
                 )
 
@@ -372,7 +380,7 @@ class JobManager:
                         record,
                         self._fps_from_timestamps(frame_index + 1, first_source_timestamp_ms, timestamp_ms),
                         frame.shape[1],
-                        frame.shape[0]
+                        frame.shape[0],
                     )
                     self._record_processing_timing(record, (time.monotonic() - frame_started_monotonic) * 1000.0)
                     frame_index += 1
@@ -432,11 +440,27 @@ class JobManager:
         with self._lock:
             return json.loads(json.dumps(record.metrics))
 
-    def _record_source_info(self, record: JobRecord, fps: float | None, width: int, height: int) -> None:
+    def _record_source_info(
+        self,
+        record: JobRecord,
+        fps: float | None,
+        width: int,
+        height: int,
+        capture_info: dict | None = None,
+    ) -> None:
         with self._lock:
             record.metrics["source_fps"] = None if fps is None or fps <= 0 else round(float(fps), 2)
             record.metrics["source_width"] = int(width)
             record.metrics["source_height"] = int(height)
+            if capture_info:
+                record.metrics["source_backend"] = capture_info.get("backend")
+                record.metrics["source_fourcc"] = capture_info.get("fourcc")
+                record.metrics["requested_backend"] = capture_info.get("requested_backend")
+                record.metrics["requested_fourcc"] = capture_info.get("requested_fourcc")
+                record.metrics["requested_width"] = capture_info.get("requested_width")
+                record.metrics["requested_height"] = capture_info.get("requested_height")
+                record.metrics["requested_fps"] = capture_info.get("requested_fps")
+                record.metrics["camera_profile_id"] = capture_info.get("profile_id")
 
     def _record_processing_timing(self, record: JobRecord, processing_ms: float) -> None:
         with self._lock:

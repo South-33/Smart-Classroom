@@ -920,21 +920,42 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             "source_width": payload["width"],
             "source_height": payload["height"],
             "source_backend": payload.get("backend"),
+            "source_fourcc": payload.get("fourcc"),
+            "requested_width": payload.get("requested_width"),
+            "requested_height": payload.get("requested_height"),
+            "requested_fps": payload.get("requested_fps"),
+            "requested_backend": payload.get("requested_backend"),
+            "requested_fourcc": payload.get("requested_fourcc"),
         }
         self._update_metrics(self.preview_metrics)
         self._set_stage_from_bytes(payload["frame_bytes"])
         fps_value = preview_fps if preview_fps is not None else payload["fps"]
         fps_label = "?" if fps_value is None else f"{fps_value:.1f}"
         backend_label = payload.get("backend") or "unknown"
+        fourcc_label = payload.get("fourcc") or "?"
+        requested_width = payload.get("requested_width")
+        requested_height = payload.get("requested_height")
+        requested_fps = payload.get("requested_fps")
+        requested_backend = payload.get("requested_backend") or "default"
+        requested_fourcc = payload.get("requested_fourcc") or "driver-default"
+        requested_mode = (
+            f" Requested {requested_width}x{requested_height}"
+            if requested_width and requested_height
+            else " Requested driver-default resolution"
+        )
+        if requested_fps:
+            requested_mode += f" @ {requested_fps:.1f} FPS"
+        requested_mode += f" via {requested_backend}/{requested_fourcc}."
         system_hint = camera.get("system_name_hint")
         hint_line = "" if not system_hint else f" Windows hint: {system_hint}."
         self.camera_hint.setText(
             f"Previewing {camera['name']} on index {camera['index']} via {backend_label}. "
-            f"Live preview: {payload['width']}x{payload['height']} at {fps_label} FPS.{hint_line}"
+            f"Live preview: {payload['width']}x{payload['height']} at {fps_label} FPS ({fourcc_label})."
+            f"{requested_mode}{hint_line}"
         )
         self.frame_summary.setText(
             f"Camera preview | {camera['name']} | index {camera['index']} | "
-            f"{payload['width']}x{payload['height']} | {fps_label} FPS"
+            f"{payload['width']}x{payload['height']} | {fps_label} FPS | {backend_label}/{fourcc_label}"
         )
 
     def _stop_camera_preview(self) -> None:
@@ -1034,12 +1055,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         width = metrics.get("source_width")
         height = metrics.get("source_height")
         backend = metrics.get("source_backend")
+        fourcc = metrics.get("source_fourcc")
         if not width or not height:
             self.metric_resolution.setText("--")
-        elif backend:
-            self.metric_resolution.setText(f"{width}x{height} | {backend}")
         else:
-            self.metric_resolution.setText(f"{width}x{height}")
+            parts = [f"{width}x{height}"]
+            if backend:
+                parts.append(str(backend))
+            if fourcc:
+                parts.append(str(fourcc))
+            self.metric_resolution.setText(" | ".join(parts))
 
     def _flush_ui_fps(self) -> None:
         self.metric_ui_fps.setText(f"{self.ui_refresh_frames:.0f}")

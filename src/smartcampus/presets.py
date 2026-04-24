@@ -5,6 +5,7 @@ from pathlib import Path
 
 import cv2
 
+from .config import default_config_payload
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 MODEL_DIR = ROOT_DIR / "data" / "models"
@@ -84,12 +85,7 @@ def _build_face_config(
 
 
 def _build_camera_config() -> dict:
-    return {
-        "room_id": "",
-        "camera_role": "standalone",
-        "camera_name": "",
-        "calibration_profile": ""
-    }
+    return dict(default_config_payload()["camera"])
 
 
 MAIN_PRESETS: tuple[ModelPreset, ...] = (

@@ -45,7 +45,7 @@ class SmartCampusRuntime:
         self.preview_lock = threading.RLock()
         self.preview_capture: cv2.VideoCapture | None = None
         self.preview_camera_index: int | None = None
-        self.preview_backend_name: str | None = None
+        self.preview_capture_report: dict | None = None
         self.enrollment_registry = EnrollmentRegistry.load(
             self.enrollment_registry_path,
             legacy_path=self.legacy_active_enrollment_path
@@ -101,42 +101,51 @@ class SmartCampusRuntime:
             seen.add(cleaned)
         return filtered
 
-    def _probe_camera_capture(self, camera_index: int) -> tuple[cv2.VideoCapture | None, str | None]:
-        from .pipeline import configure_camera_capture
+    def _probe_camera_capture(self, camera_index: int) -> tuple[cv2.VideoCapture | None, dict | None]:
+        from .pipeline import open_video_capture
         from .config import CameraConfig
 
         # Use the same format-negotiation logic as the pipeline (MJPEG first,
         # then resolution fallback ladder) so the preview matches what a live
         # run will actually receive.
         cfg = CameraConfig()
-
-        backend_candidates: list[tuple[str, int | None]] = []
-        if hasattr(cv2, "CAP_MSMF"):
-            backend_candidates.append(("MSMF", cv2.CAP_MSMF))
-        if hasattr(cv2, "CAP_DSHOW"):
-            backend_candidates.append(("DSHOW", cv2.CAP_DSHOW))
-        if not backend_candidates:
-            backend_candidates.append(("DEFAULT", None))
-
-        for backend_name, backend in backend_candidates:
-            capture = cv2.VideoCapture(camera_index) if backend is None else cv2.VideoCapture(camera_index, backend)
-            if not capture.isOpened():
-                capture.release()
-                continue
-            capture = configure_camera_capture(capture, cfg)
-            for _ in range(4):
-                ok, frame = capture.read()
-                if ok and frame is not None and frame.size > 0:
-                    return capture, backend_name
+        capture, negotiation = open_video_capture(camera_index, cfg)
+        if not capture.isOpened():
             capture.release()
+            return None, None
+        for _ in range(4):
+            ok, frame = capture.read()
+            if ok and frame is not None and frame.size > 0:
+                if negotiation is not None:
+                    negotiation.delivered_width = int(frame.shape[1])
+                    negotiation.delivered_height = int(frame.shape[0])
+                return capture, self._capture_report_payload(negotiation)
+        capture.release()
         return None, None
+
+    def _capture_report_payload(self, negotiation) -> dict | None:
+        if negotiation is None:
+            return None
+        return {
+            "profile_id": negotiation.profile_id,
+            "requested_backend": negotiation.requested_backend,
+            "requested_fourcc": negotiation.requested_fourcc,
+            "requested_width": negotiation.requested_width,
+            "requested_height": negotiation.requested_height,
+            "requested_fps": None if negotiation.requested_fps is None else round(float(negotiation.requested_fps), 2),
+            "backend": negotiation.delivered_backend,
+            "fourcc": negotiation.delivered_fourcc,
+            "width": negotiation.delivered_width,
+            "height": negotiation.delivered_height,
+            "fps": None if negotiation.delivered_fps is None else round(float(negotiation.delivered_fps), 2),
+        }
 
     def _release_preview_capture_locked(self) -> None:
         if self.preview_capture is not None:
             self.preview_capture.release()
         self.preview_capture = None
         self.preview_camera_index = None
-        self.preview_backend_name = None
+        self.preview_capture_report = None
 
     def app_config_from_payload(self, payload: dict) -> AppConfig:
         return load_config_payload(payload)
@@ -486,13 +495,10 @@ class SmartCampusRuntime:
         name_hints = self._windows_camera_name_hints()
         cameras: list[dict] = []
         for index in range(limit):
-            capture, backend_name = self._probe_camera_capture(index)
+            capture, capture_report = self._probe_camera_capture(index)
             if capture is None:
                 continue
 
-            width = int(capture.get(3) or 0)
-            height = int(capture.get(4) or 0)
-            fps = float(capture.get(5) or 0.0)
             ok, frame = capture.read()
             capture.release()
 
@@ -500,6 +506,9 @@ class SmartCampusRuntime:
                 continue
 
             name = name_hints[index] if index < len(name_hints) else f"Camera {index}"
+            width = int(frame.shape[1])
+            height = int(frame.shape[0])
+            fps = None if capture_report is None else capture_report.get("fps")
             cameras.append(
                 {
                     "index": index,
@@ -507,8 +516,15 @@ class SmartCampusRuntime:
                     "system_name_hint": name_hints[index] if index < len(name_hints) else None,
                     "width": width,
                     "height": height,
-                    "fps": round(fps, 2) if fps > 0 else None,
-                    "backend": backend_name
+                    "fps": fps,
+                    "backend": None if capture_report is None else capture_report.get("backend"),
+                    "fourcc": None if capture_report is None else capture_report.get("fourcc"),
+                    "requested_width": None if capture_report is None else capture_report.get("requested_width"),
+                    "requested_height": None if capture_report is None else capture_report.get("requested_height"),
+                    "requested_fps": None if capture_report is None else capture_report.get("requested_fps"),
+                    "requested_backend": None if capture_report is None else capture_report.get("requested_backend"),
+                    "requested_fourcc": None if capture_report is None else capture_report.get("requested_fourcc"),
+                    "profile_id": None if capture_report is None else capture_report.get("profile_id"),
                 }
             )
         return {"cameras": cameras}
@@ -517,12 +533,12 @@ class SmartCampusRuntime:
         with self.preview_lock:
             if self.preview_capture is None or self.preview_camera_index != camera_index:
                 self._release_preview_capture_locked()
-                capture, backend_name = self._probe_camera_capture(camera_index)
+                capture, capture_report = self._probe_camera_capture(camera_index)
                 if capture is None:
                     raise RuntimeError("Unable to open camera for preview")
                 self.preview_capture = capture
                 self.preview_camera_index = camera_index
-                self.preview_backend_name = backend_name
+                self.preview_capture_report = capture_report
 
             capture = self.preview_capture
             if capture is None:
@@ -531,12 +547,12 @@ class SmartCampusRuntime:
             ok, frame = capture.read()
             if not ok or frame is None or frame.size == 0:
                 self._release_preview_capture_locked()
-                capture, backend_name = self._probe_camera_capture(camera_index)
+                capture, capture_report = self._probe_camera_capture(camera_index)
                 if capture is None:
                     raise RuntimeError("Camera preview frame is unavailable")
                 self.preview_capture = capture
                 self.preview_camera_index = camera_index
-                self.preview_backend_name = backend_name
+                self.preview_capture_report = capture_report
                 ok, frame = capture.read()
                 if not ok or frame is None or frame.size == 0:
                     self._release_preview_capture_locked()
@@ -553,7 +569,14 @@ class SmartCampusRuntime:
                 "width": width,
                 "height": height,
                 "fps": round(fps, 2) if fps > 0 else None,
-                "backend": self.preview_backend_name
+                "backend": None if self.preview_capture_report is None else self.preview_capture_report.get("backend"),
+                "fourcc": None if self.preview_capture_report is None else self.preview_capture_report.get("fourcc"),
+                "requested_width": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_width"),
+                "requested_height": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_height"),
+                "requested_fps": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_fps"),
+                "requested_backend": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_backend"),
+                "requested_fourcc": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_fourcc"),
+                "profile_id": None if self.preview_capture_report is None else self.preview_capture_report.get("profile_id"),
             }
 
     def stop_camera_preview(self) -> None:

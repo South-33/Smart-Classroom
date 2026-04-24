@@ -33,6 +33,38 @@ def test_default_config_payload_matches_default_app_config() -> None:
     assert round_tripped == defaults
 
 
+def test_camera_profile_can_override_capture_preferences() -> None:
+    config = load_config_payload(
+        {
+            "camera": {
+                "profile_id": "webcam_2k_4_3",
+                "preferred_resolutions": [[1920, 1080]],
+                "profiles": {
+                    "webcam_2k_4_3": {
+                        "preferred_backend_order": ["DSHOW", "MSMF"],
+                        "preferred_resolutions": [[2048, 1536], [1600, 1200]],
+                        "preferred_fps": [30, 15],
+                        "prefer_mjpeg": True,
+                    }
+                },
+            }
+        }
+    )
+
+    active_profile = config.camera.active_profile()
+
+    assert config.camera.profile_id == "webcam_2k_4_3"
+    assert active_profile.preferred_backend_order == ("DSHOW", "MSMF")
+    assert active_profile.preferred_resolutions == ((2048, 1536), (1600, 1200))
+    assert active_profile.preferred_fps == (30.0, 15.0)
+    assert config.camera.preferred_resolutions == ((1920, 1080),)
+
+
+def test_config_rejects_unknown_camera_profile_id() -> None:
+    with pytest.raises(ValueError):
+        load_config_payload({"camera": {"profile_id": "missing"}})
+
+
 def test_config_rejects_invalid_doorway_boundaries() -> None:
     with pytest.raises(ValueError):
         load_config_payload(

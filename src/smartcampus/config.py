@@ -5,6 +5,16 @@ import json
 from pathlib import Path
 
 
+DEFAULT_CAMERA_BACKEND_ORDER: tuple[str, ...] = ("MSMF", "DSHOW", "DEFAULT")
+DEFAULT_CAMERA_PREFERRED_RESOLUTIONS: tuple[tuple[int, int], ...] = (
+    (1920, 1080),
+    (1280, 720),
+    (960, 540),
+    (640, 480),
+)
+DEFAULT_CAMERA_PREFERRED_FPS: tuple[float, ...] = (30.0, 25.0, 20.0, 15.0)
+
+
 @dataclass(slots=True)
 class ModelConfig:
     preset_id: str = "yolo26s-bytetrack-adaface"
@@ -58,22 +68,32 @@ class EnrollmentPoseConfig:
 
 
 @dataclass(slots=True)
+class CameraProfile:
+    preferred_backend_order: tuple[str, ...] = DEFAULT_CAMERA_BACKEND_ORDER
+    preferred_resolutions: tuple[tuple[int, int], ...] = DEFAULT_CAMERA_PREFERRED_RESOLUTIONS
+    preferred_fps: tuple[float, ...] = DEFAULT_CAMERA_PREFERRED_FPS
+    prefer_mjpeg: bool = True
+    forced_fps: float | None = None
+
+
+@dataclass(slots=True)
 class CameraConfig:
     # --- Identity / deployment metadata ---
     room_id: str = ""
     camera_role: str = "standalone"
     camera_name: str = ""
     calibration_profile: str = ""
+    profile_id: str = "default"
 
     # --- Capture / format negotiation ---
+    # Backends are tried in order; the first opened backend wins.
+    preferred_backend_order: tuple[str, ...] = DEFAULT_CAMERA_BACKEND_ORDER
     # Resolutions tried in order; first one the driver actually delivers wins.
     # Override in config to lock a specific resolution or add custom modes.
-    preferred_resolutions: tuple[tuple[int, int], ...] = (
-        (1920, 1080),
-        (1280, 720),
-        (960, 540),
-        (640, 480),
-    )
+    preferred_resolutions: tuple[tuple[int, int], ...] = DEFAULT_CAMERA_PREFERRED_RESOLUTIONS
+    # FPS values tried in order for live cameras. Use forced_fps to skip
+    # negotiation and lock a known-good value (for RTSP/IP streams, etc.).
+    preferred_fps: tuple[float, ...] = DEFAULT_CAMERA_PREFERRED_FPS
     # Request MJPEG fourcc before setting resolution.
     # Enables 1920x1080 on most UVC/laptop webcams (which cap at 720p in YUY2).
     # Set to false for industrial cameras, IP streams, or cameras that don't
@@ -84,6 +104,23 @@ class CameraConfig:
     # unreliable (e.g. a camera with a very slow startup handshake).
     # None = measure actual FPS automatically for live sources.
     forced_fps: float | None = None
+    # Optional named capture profiles. The active profile is selected by
+    # profile_id and fully replaces the capture preferences above.
+    profiles: dict[str, CameraProfile] = field(default_factory=dict)
+
+    def active_profile(self) -> CameraProfile:
+        if self.profile_id == "default":
+            return CameraProfile(
+                preferred_backend_order=self.preferred_backend_order,
+                preferred_resolutions=self.preferred_resolutions,
+                preferred_fps=self.preferred_fps,
+                prefer_mjpeg=self.prefer_mjpeg,
+                forced_fps=self.forced_fps,
+            )
+        profile = self.profiles.get(self.profile_id)
+        if profile is None:
+            raise ValueError(f"camera.profile_id '{self.profile_id}' was not found in camera.profiles")
+        return profile
 
 
 @dataclass(slots=True)
@@ -158,6 +195,64 @@ def _parse_optional_int(value: object) -> int | None:
     return int(value)
 
 
+def _parse_resolution_list(
+    value: object,
+    default: tuple[tuple[int, int], ...],
+) -> tuple[tuple[int, int], ...]:
+    if not isinstance(value, (list, tuple)) or not value:
+        return default
+    parsed: list[tuple[int, int]] = []
+    for item in value:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            continue
+        parsed.append((int(item[0]), int(item[1])))
+    return tuple(parsed) or default
+
+
+def _parse_float_tuple(
+    value: object,
+    default: tuple[float, ...],
+) -> tuple[float, ...]:
+    if not isinstance(value, (list, tuple)) or not value:
+        return default
+    parsed = tuple(float(item) for item in value)
+    return parsed or default
+
+
+def _parse_str_tuple(
+    value: object,
+    default: tuple[str, ...],
+) -> tuple[str, ...]:
+    if not isinstance(value, (list, tuple)) or not value:
+        return default
+    parsed = tuple(str(item).strip().upper() for item in value if str(item).strip())
+    return parsed or default
+
+
+def _parse_camera_profile(
+    value: object,
+    default: CameraProfile,
+) -> CameraProfile:
+    if not isinstance(value, dict):
+        return default
+    return CameraProfile(
+        preferred_backend_order=_parse_str_tuple(
+            value.get("preferred_backend_order"),
+            default.preferred_backend_order,
+        ),
+        preferred_resolutions=_parse_resolution_list(
+            value.get("preferred_resolutions"),
+            default.preferred_resolutions,
+        ),
+        preferred_fps=_parse_float_tuple(
+            value.get("preferred_fps"),
+            default.preferred_fps,
+        ),
+        prefer_mjpeg=bool(value.get("prefer_mjpeg", default.prefer_mjpeg)),
+        forced_fps=float(value["forced_fps"]) if value.get("forced_fps") is not None else None,
+    )
+
+
 def _validate_config(config: AppConfig) -> AppConfig:
     if config.doorway.axis not in {"x", "y"}:
         raise ValueError("doorway.axis must be 'x' or 'y'")
@@ -213,6 +308,28 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("face.enrollment_pose.pose_stability_frames must be >= 1")
     if config.camera.camera_role not in {"standalone", "inside_cam", "outside_cam"}:
         raise ValueError("camera.camera_role must be standalone, inside_cam, or outside_cam")
+    if not config.camera.profile_id.strip():
+        raise ValueError("camera.profile_id must not be empty")
+    if config.camera.profile_id != "default" and config.camera.profile_id not in config.camera.profiles:
+        raise ValueError(f"camera.profile_id '{config.camera.profile_id}' must exist in camera.profiles")
+    active_camera_profile = config.camera.active_profile()
+    if not active_camera_profile.preferred_backend_order:
+        raise ValueError("camera preferred_backend_order must not be empty")
+    for backend_name in active_camera_profile.preferred_backend_order:
+        if backend_name not in {"MSMF", "DSHOW", "DEFAULT"}:
+            raise ValueError("camera preferred_backend_order entries must be MSMF, DSHOW, or DEFAULT")
+    if not active_camera_profile.preferred_resolutions:
+        raise ValueError("camera preferred_resolutions must not be empty")
+    for width, height in active_camera_profile.preferred_resolutions:
+        if width < 32 or height < 32:
+            raise ValueError("camera preferred_resolutions entries must be >= 32x32")
+    if not active_camera_profile.preferred_fps:
+        raise ValueError("camera preferred_fps must not be empty")
+    for fps in active_camera_profile.preferred_fps:
+        if fps <= 0.0:
+            raise ValueError("camera preferred_fps entries must be > 0")
+    if active_camera_profile.forced_fps is not None and active_camera_profile.forced_fps <= 0.0:
+        raise ValueError("camera forced_fps must be > 0 when set")
     if len(config.model.face_det_size) != 2 or any(value < 32 for value in config.model.face_det_size):
         raise ValueError("model.face_det_size must contain two integers >= 32")
     lv = config.liveness
@@ -256,6 +373,21 @@ def load_config_payload(payload: dict | None) -> AppConfig:
     face_enrollment_pose = face.get("enrollment_pose") or {}
     if not isinstance(face_enrollment_pose, dict):
         face_enrollment_pose = {}
+    camera_profiles_raw = camera.get("profiles") or {}
+    if not isinstance(camera_profiles_raw, dict):
+        camera_profiles_raw = {}
+    default_camera_profile = CameraProfile(
+        preferred_backend_order=defaults.camera.preferred_backend_order,
+        preferred_resolutions=defaults.camera.preferred_resolutions,
+        preferred_fps=defaults.camera.preferred_fps,
+        prefer_mjpeg=defaults.camera.prefer_mjpeg,
+        forced_fps=defaults.camera.forced_fps,
+    )
+    camera_profiles = {
+        str(profile_id): _parse_camera_profile(profile_payload, default_camera_profile)
+        for profile_id, profile_payload in camera_profiles_raw.items()
+        if str(profile_id).strip()
+    }
 
     config = AppConfig(
         model=ModelConfig(
@@ -306,14 +438,22 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             camera_role=str(camera.get("camera_role", defaults.camera.camera_role)),
             camera_name=str(camera.get("camera_name", defaults.camera.camera_name)),
             calibration_profile=str(camera.get("calibration_profile", defaults.camera.calibration_profile)),
-            preferred_resolutions=tuple(
-                tuple(r) for r in camera.get(
-                    "preferred_resolutions",
-                    [list(r) for r in defaults.camera.preferred_resolutions]
-                )
+            profile_id=str(camera.get("profile_id", defaults.camera.profile_id)),
+            preferred_backend_order=_parse_str_tuple(
+                camera.get("preferred_backend_order"),
+                defaults.camera.preferred_backend_order,
+            ),
+            preferred_resolutions=_parse_resolution_list(
+                camera.get("preferred_resolutions"),
+                defaults.camera.preferred_resolutions,
+            ),
+            preferred_fps=_parse_float_tuple(
+                camera.get("preferred_fps"),
+                defaults.camera.preferred_fps,
             ),
             prefer_mjpeg=bool(camera.get("prefer_mjpeg", defaults.camera.prefer_mjpeg)),
             forced_fps=float(camera["forced_fps"]) if camera.get("forced_fps") is not None else None,
+            profiles=camera_profiles,
         ),
         liveness=LivenessConfig(
             enabled=bool(lv.get("enabled", defaults.liveness.enabled)),
