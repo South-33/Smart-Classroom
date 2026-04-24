@@ -49,20 +49,9 @@
     "exposure": null,
     "flip_vertical": false,
     "device_profiles": {
-      "Integrated Camera": "integrated_camera",
       "16MP USB Camera": "webcam_2k_4_3"
     },
     "profiles": {
-      "integrated_camera": {
-        "preferred_backend_order": ["MSMF", "DEFAULT", "DSHOW"],
-        "preferred_resolutions": [[1920, 1080], [1280, 720], [960, 540], [640, 480]],
-        "preferred_fps": [30, 25, 20, 15],
-        "prefer_mjpeg": false,
-        "fps": 30,
-        "forced_fps": null,
-        "exposure": null,
-        "flip_vertical": false
-      },
       "webcam_2k_4_3": {
         "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],
         "preferred_resolutions": [[2048, 1536], [1600, 1200], [1280, 960], [1920, 1080], [1280, 720]],

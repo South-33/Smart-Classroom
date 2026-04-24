@@ -828,8 +828,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _refresh_runtime_state(self) -> None:
         self._stop_camera_preview()
-        self._populate_camera_list([])
-        self.status_message.setText("Ready. Refresh cameras only when you need a native live source.")
+        self._refresh_cameras()
+        if not self.current_camera_devices:
+            self.status_message.setText("Ready. No native camera inputs found.")
         self._refresh_active_enrollment()
 
     def _populate_camera_list(self, cameras: list[dict]) -> None:
