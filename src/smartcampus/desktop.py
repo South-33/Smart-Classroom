@@ -498,9 +498,38 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
         # ── Live Diagnostics ─────────────────────────────────
         metrics_group = QGroupBox("DIAGNOSTICS")
-        metrics_layout = QGridLayout(metrics_group)
+        metrics_group_layout = QVBoxLayout(metrics_group)
+        metrics_group_layout.setSpacing(8)
+        metrics_group_layout.setContentsMargins(8, 12, 8, 8)
+
+        self.stream_summary_widget = QWidget()
+        stream_summary_layout = QGridLayout(self.stream_summary_widget)
+        stream_summary_layout.setContentsMargins(0, 0, 0, 0)
+        stream_summary_layout.setHorizontalSpacing(8)
+        stream_summary_layout.setVerticalSpacing(4)
+        self.stream_summary_name_labels: dict[str, QLabel] = {}
+        self.stream_summary_value_labels: dict[str, QLabel] = {}
+        for row, slot_id in enumerate(self.CAMERA_SLOT_IDS):
+            name_label = QLabel(f"CAM {slot_id}")
+            name_label.setObjectName("muted")
+            value_label = QLabel("--")
+            value_label.setObjectName("muted")
+            value_label.setWordWrap(True)
+            stream_summary_layout.addWidget(name_label, row, 0)
+            stream_summary_layout.addWidget(value_label, row, 1)
+            self.stream_summary_name_labels[slot_id] = name_label
+            self.stream_summary_value_labels[slot_id] = value_label
+        stream_summary_layout.setColumnStretch(1, 1)
+        metrics_group_layout.addWidget(self.stream_summary_widget)
+
+        self.metrics_focus_hint = QLabel("Detailed metrics follow the focused stream.")
+        self.metrics_focus_hint.setObjectName("muted")
+        metrics_group_layout.addWidget(self.metrics_focus_hint)
+
+        metrics_grid = QWidget()
+        metrics_layout = QGridLayout(metrics_grid)
         metrics_layout.setSpacing(4)
-        metrics_layout.setContentsMargins(8, 12, 8, 8)
+        metrics_layout.setContentsMargins(0, 0, 0, 0)
 
         self.metric_source_fps_current = QLabel("--")
         self.metric_source_fps_average = QLabel("--")
@@ -591,6 +620,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             metric_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.metric_track_count.setObjectName("metricValue")
         self.metric_pacing.setObjectName("metricValue")
+        metrics_group_layout.addWidget(metrics_grid)
         layout.addWidget(metrics_group)
 
         # ── Track Table ──────────────────────────────────────
@@ -1311,6 +1341,66 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.focus_stream_label.setVisible(show_focus)
         self.stream_focus_combo.setVisible(show_focus)
         self.stream_focus_combo.setEnabled(show_focus and self.source_mode.currentText() == "Camera")
+        self._refresh_stream_summary(visible_slots, focusable_slots)
+
+    def _refresh_stream_summary(self, visible_slots: set[str], focusable_slots: set[str]) -> None:
+        dual_view = len(focusable_slots) > 1
+        self.stream_summary_widget.setVisible(bool(focusable_slots))
+        self.metrics_focus_hint.setVisible(dual_view)
+        for slot_id in self.CAMERA_SLOT_IDS:
+            name_label = self.stream_summary_name_labels[slot_id]
+            value_label = self.stream_summary_value_labels[slot_id]
+            row_visible = slot_id in visible_slots and (
+                slot_id == "A"
+                or slot_id in focusable_slots
+                or slot_id in self.active_camera_job_ids
+                or slot_id in self.stopping_camera_job_ids
+                or bool(self.preview_metrics_by_slot.get(slot_id))
+            )
+            name_label.setVisible(row_visible)
+            value_label.setVisible(row_visible)
+            if not row_visible:
+                continue
+            camera = self._selected_camera(slot_id)
+            title = f"CAM {slot_id}"
+            if camera is not None:
+                title += f"  {camera['name']}"
+            if slot_id == self.focused_stream_slot and dual_view:
+                title += "  [focus]"
+            name_label.setText(title)
+
+            payload = self.camera_job_payloads.get(slot_id)
+            metrics = (payload or {}).get("metrics") or self.preview_metrics_by_slot.get(slot_id) or {}
+            source_fps = metrics.get("current_source_fps", metrics.get("source_fps"))
+            pipeline_fps = metrics.get("current_processed_fps", metrics.get("processed_fps"))
+            width = metrics.get("source_width")
+            height = metrics.get("source_height")
+            backend = metrics.get("source_backend")
+            fourcc = metrics.get("source_fourcc")
+            if payload is not None:
+                tracks = payload.get("tracks") or []
+                visible_faces = sum(1 for track in tracks if track.get("face_bbox"))
+                track_summary = f"{visible_faces} face / {len(tracks)} track" + ("" if len(tracks) == 1 else "s")
+                parts = [str(payload.get("status") or "run")]
+                if source_fps is not None:
+                    parts.append(f"in {source_fps:.1f} FPS")
+                if pipeline_fps is not None:
+                    parts.append(f"pipe {pipeline_fps:.1f}")
+                parts.append(track_summary)
+            elif metrics:
+                parts = ["preview"]
+                if source_fps is not None:
+                    parts.append(f"display {source_fps:.1f} FPS")
+            else:
+                parts = ["idle"]
+            if width and height:
+                source_text = f"{width}x{height}"
+                if backend:
+                    source_text += f" {backend}"
+                if fourcc:
+                    source_text += f"/{fourcc}"
+                parts.append(source_text)
+            value_label.setText(" | ".join(parts))
 
     def _set_metric_mode(self, mode: str) -> None:
         if mode == "preview":
