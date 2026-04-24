@@ -200,6 +200,8 @@ def format_work_split_parts(detect_ms: Any, face_ms: Any, render_ms: Any) -> tup
 
 
 class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desktop runs
+    CAMERA_SLOT_IDS = ("A", "B")
+
     def __init__(self, runtime: SmartCampusRuntime) -> None:
         super().__init__()
         self.runtime = runtime
@@ -212,13 +214,24 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.current_job_id: str | None = None
         self.stopping_job_id: str | None = None
         self.current_job_payload: dict | None = None
+        self.active_camera_job_ids: dict[str, str] = {}
+        self.stopping_camera_job_ids: dict[str, str] = {}
+        self.camera_job_payloads: dict[str, dict] = {}
+        self.focused_stream_slot = "A"
         self.current_frame_index = 0
         self.current_video_path: str | None = None
         self.current_camera_devices: list[dict] = []
         self.preview_active = False
-        self.preview_camera_index: int | None = None
-        self.preview_metrics: dict[str, float | int | str | None] = {}
-        self.preview_frame_times: list[float] = []
+        self.preview_metrics_by_slot: dict[str, dict[str, float | int | str | None]] = {
+            slot_id: {} for slot_id in self.CAMERA_SLOT_IDS
+        }
+        self.preview_frame_times_by_slot: dict[str, list[float]] = {
+            slot_id: [] for slot_id in self.CAMERA_SLOT_IDS
+        }
+        self.camera_slot_combos: dict[str, QComboBox] = {}
+        self.camera_slot_hints: dict[str, QLabel] = {}
+        self.stage_labels: dict[str, QLabel] = {}
+        self.stage_meta_labels: dict[str, QLabel] = {}
         self.display_fps_cap: int | None = None
         self.ui_refresh_frames = 0
         self.last_selected_case_id: str | None = None
@@ -279,11 +292,25 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         stage_head.addWidget(self.status_chip)
         stage_layout.addLayout(stage_head)
 
-        self.stage_label = QLabel("NO ACTIVE SESSION")
-        self.stage_label.setObjectName("stageLabel")
-        self.stage_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.stage_label.setMinimumSize(400, 300)
-        stage_layout.addWidget(self.stage_label, 1)
+        stage_grid = QGridLayout()
+        stage_grid.setContentsMargins(0, 0, 0, 0)
+        stage_grid.setHorizontalSpacing(8)
+        stage_grid.setVerticalSpacing(8)
+        for column, slot_id in enumerate(self.CAMERA_SLOT_IDS):
+            slot_title = QLabel(f"CAM {slot_id}")
+            slot_title.setObjectName("muted")
+            stage_grid.addWidget(slot_title, 0, column)
+            stage_label = QLabel("NO ACTIVE SESSION")
+            stage_label.setObjectName("stageLabel")
+            stage_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            stage_label.setMinimumSize(320, 260)
+            stage_grid.addWidget(stage_label, 1, column)
+            slot_meta = QLabel("No frame selected")
+            slot_meta.setObjectName("muted")
+            stage_grid.addWidget(slot_meta, 2, column)
+            self.stage_labels[slot_id] = stage_label
+            self.stage_meta_labels[slot_id] = slot_meta
+        stage_layout.addLayout(stage_grid, 1)
 
         self.frame_slider = QSlider(Qt.Orientation.Horizontal)
         self.frame_slider.setEnabled(False)
@@ -386,18 +413,35 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         sg.addWidget(_lbl)
         sg.addWidget(self.source_mode)
 
-        cam_lbl = QLabel("CAMERA")
-        cam_lbl.setObjectName("muted")
-        camera_row = QHBoxLayout()
-        self.camera_index = QComboBox()
-        self.camera_index.currentIndexChanged.connect(self._preview_selected_camera)
+        cam_a_lbl = QLabel("CAMERA A")
+        cam_a_lbl.setObjectName("muted")
+        camera_a_row = QHBoxLayout()
+        self.camera_slot_combos["A"] = QComboBox()
+        self.camera_slot_combos["A"].currentIndexChanged.connect(lambda _index: self._preview_selected_camera("A"))
         self.refresh_cameras_button = QPushButton("↻")
         self.refresh_cameras_button.setFixedWidth(34)
         self.refresh_cameras_button.clicked.connect(self._refresh_cameras)
-        camera_row.addWidget(self.camera_index, 1)
-        camera_row.addWidget(self.refresh_cameras_button)
-        sg.addWidget(cam_lbl)
-        sg.addLayout(camera_row)
+        camera_a_row.addWidget(self.camera_slot_combos["A"], 1)
+        camera_a_row.addWidget(self.refresh_cameras_button)
+        sg.addWidget(cam_a_lbl)
+        sg.addLayout(camera_a_row)
+        self.camera_slot_hints["A"] = QLabel("Select the primary stream.")
+        self.camera_slot_hints["A"].setWordWrap(True)
+        self.camera_slot_hints["A"].setObjectName("muted")
+        sg.addWidget(self.camera_slot_hints["A"])
+
+        cam_b_lbl = QLabel("CAMERA B")
+        cam_b_lbl.setObjectName("muted")
+        camera_b_row = QHBoxLayout()
+        self.camera_slot_combos["B"] = QComboBox()
+        self.camera_slot_combos["B"].currentIndexChanged.connect(lambda _index: self._preview_selected_camera("B"))
+        camera_b_row.addWidget(self.camera_slot_combos["B"], 1)
+        sg.addWidget(cam_b_lbl)
+        sg.addLayout(camera_b_row)
+        self.camera_slot_hints["B"] = QLabel("Select the secondary stream.")
+        self.camera_slot_hints["B"].setWordWrap(True)
+        self.camera_slot_hints["B"].setObjectName("muted")
+        sg.addWidget(self.camera_slot_hints["B"])
 
         cap_lbl = QLabel("DISPLAY CAP")
         cap_lbl.setObjectName("muted")
@@ -409,7 +453,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         sg.addWidget(cap_lbl)
         sg.addWidget(self.display_fps_cap_combo)
 
-        self.camera_hint = QLabel("Select a camera above to begin preview.")
+        focus_lbl = QLabel("FOCUS STREAM")
+        focus_lbl.setObjectName("muted")
+        self.stream_focus_combo = QComboBox()
+        self.stream_focus_combo.addItem("Camera A", "A")
+        self.stream_focus_combo.addItem("Camera B", "B")
+        self.stream_focus_combo.currentIndexChanged.connect(self._sync_focused_stream)
+        sg.addWidget(focus_lbl)
+        sg.addWidget(self.stream_focus_combo)
+
+        self.camera_hint = QLabel("Select up to two cameras above to begin preview.")
         self.camera_hint.setWordWrap(True)
         self.camera_hint.setObjectName("muted")
         sg.addWidget(self.camera_hint)
@@ -1068,22 +1121,40 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _populate_camera_list(self, cameras: list[dict]) -> None:
         self.current_camera_devices = cameras
-        self.camera_index.blockSignals(True)
-        self.camera_index.clear()
+        previous_selection = {
+            slot_id: None if self._selected_camera(slot_id) is None else int(self._selected_camera(slot_id)["index"])
+            for slot_id in self.CAMERA_SLOT_IDS
+        }
+        default_by_slot = {
+            "A": None if not cameras else int(cameras[0]["index"]),
+            "B": None if len(cameras) < 2 else int(cameras[1]["index"]),
+        }
+        for slot_id, combo in self.camera_slot_combos.items():
+            combo.blockSignals(True)
+            combo.clear()
+            combo.addItem("None", None)
+            for camera in cameras:
+                combo.addItem(camera["name"], int(camera["index"]))
+            desired_index = previous_selection.get(slot_id)
+            if desired_index is None and slot_id in default_by_slot:
+                desired_index = default_by_slot[slot_id]
+            match_index = combo.findData(desired_index)
+            combo.setCurrentIndex(0 if match_index < 0 else match_index)
+            combo.blockSignals(False)
         if not cameras:
-            self.camera_index.addItem("Refresh cameras to enumerate native inputs", None)
-            self.camera_hint.setText("Refresh cameras, then select one to start preview.")
-            self.camera_index.blockSignals(False)
+            self.camera_hint.setText("Refresh cameras, then select up to two streams to start preview.")
+            for slot_id in self.CAMERA_SLOT_IDS:
+                self.camera_slot_hints[slot_id].setText("No camera available in this slot.")
             return
-        for camera in cameras:
-            label = camera["name"]
-            self.camera_index.addItem(label, camera)
-        self.camera_index.blockSignals(False)
-        selected = self._selected_camera()
-        if selected is not None:
-            self.camera_hint.setText(
-                f"Selected {selected['name']} on index {selected['index']}. Choose it again to start preview."
-            )
+        for slot_id in self.CAMERA_SLOT_IDS:
+            selected = self._selected_camera(slot_id)
+            if selected is None:
+                self.camera_slot_hints[slot_id].setText(f"Camera {slot_id} is idle.")
+            else:
+                self.camera_slot_hints[slot_id].setText(
+                    f"Camera {slot_id}: {selected['name']} on index {selected['index']}."
+                )
+        self.camera_hint.setText("Select up to two cameras; previews will stay live side-by-side.")
 
     def _refresh_cameras(self) -> None:
         self._stop_camera_preview()
@@ -1095,7 +1166,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if hinted:
                 self.camera_hint.setText(
                     "Windows device hint(s): " + ", ".join(hinted) + ". "
-                    "Select a device to start preview."
+                    "Select up to two devices to start preview."
                 )
         else:
             self.status_message.setText("No native camera inputs found.")
@@ -1147,9 +1218,25 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return None
         return backend_id_for_name(preset["config"]["model"]["face_backend"])
 
-    def _selected_camera(self) -> dict | None:
-        current = self.camera_index.currentData()
-        return current if isinstance(current, dict) else None
+    def _camera_for_index(self, camera_index: int | None) -> dict | None:
+        if camera_index is None:
+            return None
+        return next((item for item in self.current_camera_devices if int(item["index"]) == int(camera_index)), None)
+
+    def _selected_camera(self, slot_id: str = "A") -> dict | None:
+        combo = self.camera_slot_combos.get(slot_id)
+        if combo is None:
+            return None
+        current = combo.currentData()
+        return self._camera_for_index(None if current is None else int(current))
+
+    def _selected_cameras_for_run(self) -> dict[str, dict]:
+        selected: dict[str, dict] = {}
+        for slot_id in self.CAMERA_SLOT_IDS:
+            camera = self._selected_camera(slot_id)
+            if camera is not None:
+                selected[slot_id] = camera
+        return selected
 
     def _on_preset_selected(self) -> None:
         preset = self._selected_preset()
@@ -1168,8 +1255,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _sync_source_mode(self) -> None:
         is_video = self.source_mode.currentText() == "Video"
         self.pick_video_button.setEnabled(is_video)
-        self.camera_index.setEnabled(not is_video)
+        for combo in self.camera_slot_combos.values():
+            combo.setEnabled(not is_video)
         self.refresh_cameras_button.setEnabled(not is_video)
+        self.stream_focus_combo.setEnabled(not is_video)
         if is_video:
             self._stop_camera_preview()
 
@@ -1184,7 +1273,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _sync_display_fps_cap(self) -> None:
         self.display_fps_cap = self.display_fps_cap_combo.currentData()
         self._apply_display_timer_policy()
-        self.preview_frame_times.clear()
+        for slot_id in self.CAMERA_SLOT_IDS:
+            self.preview_frame_times_by_slot[slot_id].clear()
 
     def _set_metric_mode(self, mode: str) -> None:
         if mode == "preview":
@@ -1194,125 +1284,162 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_source_fps_title.setText("Delivered FPS")
         self.metric_reported_fps_title.setText("Camera FPS")
 
-    def _preview_selected_camera(self) -> None:
-        if self.source_mode.currentText() != "Camera" or self.current_job_id is not None:
+    def _sync_focused_stream(self) -> None:
+        selected_slot = self.stream_focus_combo.currentData()
+        self.focused_stream_slot = "A" if selected_slot not in self.CAMERA_SLOT_IDS else str(selected_slot)
+        if self.active_camera_job_ids:
+            if self.focused_stream_slot not in self.active_camera_job_ids:
+                self.focused_stream_slot = next(iter(self.active_camera_job_ids))
+            focused_payload = self.camera_job_payloads.get(self.focused_stream_slot)
+            self.current_job_id = self.active_camera_job_ids.get(self.focused_stream_slot)
+            self.current_job_payload = focused_payload
+            if focused_payload is not None:
+                self._set_metric_mode("run")
+                self._update_metrics(focused_payload.get("metrics") or {})
+                self._update_tracks(focused_payload.get("tracks") or [])
+                self._update_events(focused_payload.get("events") or [])
+                self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+        elif self.preview_active:
+            if not (self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}):
+                for slot_id in self.CAMERA_SLOT_IDS:
+                    if self.preview_metrics_by_slot.get(slot_id):
+                        self.focused_stream_slot = slot_id
+                        self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(slot_id))
+                        break
+            self._set_metric_mode("preview")
+            self._update_metrics(self.preview_metrics_by_slot.get(self.focused_stream_slot) or {})
+            self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+
+    def _preview_selected_camera(self, _slot_id: str) -> None:
+        if self.source_mode.currentText() != "Camera" or self.current_job_id is not None or self.active_camera_job_ids:
             return
-        camera = self._selected_camera()
-        if camera is None:
+        selected_cameras = self._selected_cameras_for_run()
+        self.preview_active = bool(selected_cameras)
+        if not self.preview_active:
+            self._stop_camera_preview()
             return
-        self.preview_active = True
-        self.preview_camera_index = int(camera["index"])
         self._apply_display_timer_policy()
         if not self.preview_timer.isActive():
             self.preview_timer.start()
         self._tick_camera_preview()
 
     def _tick_camera_preview(self) -> None:
-        if not self.preview_active or self.preview_camera_index is None or self.current_job_id is not None:
+        if not self.preview_active or self.current_job_id is not None or self.active_camera_job_ids:
             return
-        camera = next((item for item in self.current_camera_devices if item["index"] == self.preview_camera_index), None)
-        if camera is None:
-            return
-        try:
-            payload = self.runtime.preview_camera(self.preview_camera_index)
-        except Exception as exc:  # pragma: no cover - UI surface
-            self.camera_hint.setText(f"Preview failed for camera {camera['index']}: {exc}")
+        any_preview = False
+        for slot_id in self.CAMERA_SLOT_IDS:
+            camera = self._selected_camera(slot_id)
+            if camera is None:
+                self.preview_metrics_by_slot[slot_id] = {}
+                self.stage_meta_labels[slot_id].setText(f"Camera {slot_id} idle")
+                self.stage_labels[slot_id].setText("NO CAMERA")
+                continue
+            any_preview = True
+            try:
+                payload = self.runtime.preview_camera(int(camera["index"]))
+            except Exception as exc:  # pragma: no cover - UI surface
+                self.preview_metrics_by_slot[slot_id] = {}
+                self.camera_slot_hints[slot_id].setText(f"Preview failed for camera {camera['index']}: {exc}")
+                self.stage_meta_labels[slot_id].setText(f"Camera {slot_id} preview failed")
+                self.stage_labels[slot_id].setText("PREVIEW FAILED")
+                continue
+            now = time.perf_counter()
+            frame_times = self.preview_frame_times_by_slot[slot_id]
+            frame_times.append(now)
+            cutoff = now - 1.5
+            self.preview_frame_times_by_slot[slot_id] = [stamp for stamp in frame_times if stamp >= cutoff]
+            frame_times = self.preview_frame_times_by_slot[slot_id]
+            preview_fps = None
+            current_preview_fps = None
+            if len(frame_times) >= 2:
+                duration = frame_times[-1] - frame_times[0]
+                if duration > 0:
+                    preview_fps = (len(frame_times) - 1) / duration
+                latest_delta = frame_times[-1] - frame_times[-2]
+                if latest_delta > 0:
+                    current_preview_fps = 1.0 / latest_delta
+            metrics = {
+                "current_source_fps": current_preview_fps,
+                "source_fps": preview_fps,
+                "current_reported_source_fps": payload["fps"],
+                "reported_source_fps": payload["fps"],
+                "current_unique_fps": None,
+                "unique_fps": None,
+                "current_processed_fps": None,
+                "processed_fps": None,
+                "last_processing_ms": None,
+                "average_processing_ms": None,
+                "dropped_frames": None,
+                "repeated_frames": None,
+                "repeat_ratio": None,
+                "source_width": payload["width"],
+                "source_height": payload["height"],
+                "source_backend": payload.get("backend"),
+                "source_fourcc": payload.get("fourcc"),
+                "requested_width": payload.get("requested_width"),
+                "requested_height": payload.get("requested_height"),
+                "requested_fps": payload.get("requested_fps"),
+                "requested_backend": payload.get("requested_backend"),
+                "requested_fourcc": payload.get("requested_fourcc"),
+            }
+            self.preview_metrics_by_slot[slot_id] = metrics
+            self._set_stage_from_frame(payload["frame"], slot_id=slot_id)
+            sample_fps_label = "?" if preview_fps is None else f"{preview_fps:.1f}"
+            reported_fps_label = "?" if payload["fps"] is None else f"{payload['fps']:.1f}"
+            backend_label = payload.get("backend") or "unknown"
+            fourcc_label = payload.get("fourcc") or "?"
+            self.camera_slot_hints[slot_id].setText(
+                f"Camera {slot_id}: {camera['name']} | {payload['width']}x{payload['height']} | "
+                f"display {sample_fps_label} FPS | driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
+            )
+            self.stage_meta_labels[slot_id].setText(
+                f"{camera['name']} | {payload['width']}x{payload['height']} | display {sample_fps_label} FPS | "
+                f"driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
+            )
+        self.preview_active = any_preview
+        if not any_preview:
             self._stop_camera_preview()
             return
-        now = time.perf_counter()
-        self.preview_frame_times.append(now)
-        cutoff = now - 1.5
-        self.preview_frame_times = [stamp for stamp in self.preview_frame_times if stamp >= cutoff]
-        preview_fps = None
-        current_preview_fps = None
-        if len(self.preview_frame_times) >= 2:
-            duration = self.preview_frame_times[-1] - self.preview_frame_times[0]
-            if duration > 0:
-                preview_fps = (len(self.preview_frame_times) - 1) / duration
-            latest_delta = self.preview_frame_times[-1] - self.preview_frame_times[-2]
-            if latest_delta > 0:
-                current_preview_fps = 1.0 / latest_delta
-        self.preview_metrics = {
-            "current_source_fps": current_preview_fps,
-            "source_fps": preview_fps,
-            "current_reported_source_fps": payload["fps"],
-            "reported_source_fps": payload["fps"],
-            "current_unique_fps": None,
-            "unique_fps": None,
-            "current_processed_fps": None,
-            "processed_fps": None,
-            "last_processing_ms": None,
-            "average_processing_ms": None,
-            "dropped_frames": None,
-            "repeated_frames": None,
-            "repeat_ratio": None,
-            "source_width": payload["width"],
-            "source_height": payload["height"],
-            "source_backend": payload.get("backend"),
-            "source_fourcc": payload.get("fourcc"),
-            "requested_width": payload.get("requested_width"),
-            "requested_height": payload.get("requested_height"),
-            "requested_fps": payload.get("requested_fps"),
-            "requested_backend": payload.get("requested_backend"),
-            "requested_fourcc": payload.get("requested_fourcc"),
-        }
+        if not (self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}):
+            for slot_id in self.CAMERA_SLOT_IDS:
+                if self.preview_metrics_by_slot.get(slot_id):
+                    self.focused_stream_slot = slot_id
+                    self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(slot_id))
+                    break
         self._set_metric_mode("preview")
-        self._update_metrics(self.preview_metrics)
-        self._set_stage_from_frame(payload["frame"])
-        sample_fps_label = "?" if preview_fps is None else f"{preview_fps:.1f}"
-        reported_fps_label = "?" if payload["fps"] is None else f"{payload['fps']:.1f}"
-        backend_label = payload.get("backend") or "unknown"
-        fourcc_label = payload.get("fourcc") or "?"
-        requested_width = payload.get("requested_width")
-        requested_height = payload.get("requested_height")
-        requested_fps = payload.get("requested_fps")
-        requested_backend = payload.get("requested_backend") or "default"
-        requested_fourcc = payload.get("requested_fourcc") or "driver-default"
-        requested_mode = (
-            f" Requested {requested_width}x{requested_height}"
-            if requested_width and requested_height
-            else " Requested driver-default resolution"
-        )
-        if requested_fps:
-            requested_mode += f" @ {requested_fps:.1f} FPS"
-        requested_mode += f" via {requested_backend}/{requested_fourcc}."
-        system_hint = camera.get("system_name_hint")
-        hint_line = "" if not system_hint else f" Windows hint: {system_hint}."
-        cap_line = "" if self.display_fps_cap is None else f" Display cap: {self.display_fps_cap} FPS."
-        self.camera_hint.setText(
-            f"Previewing {camera['name']} on index {camera['index']} via {backend_label}. "
-            f"Display sampling: {sample_fps_label} FPS; driver reports {reported_fps_label} FPS "
-            f"for {payload['width']}x{payload['height']} ({fourcc_label})."
-            f"{requested_mode}{cap_line}{hint_line}"
-        )
-        self.frame_summary.setText(
-            f"Camera preview | {camera['name']} | index {camera['index']} | "
-            f"{payload['width']}x{payload['height']} | display {sample_fps_label} FPS | driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
-        )
+        focused_metrics = self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}
+        self._update_metrics(focused_metrics)
+        focused_camera = self._selected_camera(self.focused_stream_slot)
+        if focused_camera is not None:
+            self.camera_hint.setText(
+                f"Focused stream: Camera {self.focused_stream_slot} ({focused_camera['name']}). "
+                "Use Focus Stream to drive diagnostics and enrollment."
+            )
+        self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
 
     def _tick_live_stage(self) -> None:
-        if self.current_job_id is None or self.current_job_payload is None:
+        if not self.active_camera_job_ids:
             return
-        if self.current_job_payload["source_kind"] != "camera":
-            return
-        if self.current_job_payload["status"] != "running":
-            return
-        try:
-            frame = self.runtime.get_latest_stage_frame(self.current_job_id)
-        except KeyError:
-            return
-        self._set_stage_from_frame(frame)
+        for slot_id, job_id in list(self.active_camera_job_ids.items()):
+            payload = self.camera_job_payloads.get(slot_id)
+            if payload is None or payload.get("status") != "running":
+                continue
+            try:
+                frame = self.runtime.get_latest_stage_frame(job_id)
+            except KeyError:
+                continue
+            self._set_stage_from_frame(frame, slot_id=slot_id)
 
     def _stop_camera_preview(self) -> None:
         self.preview_active = False
-        self.preview_camera_index = None
-        self.preview_metrics = {}
-        self.preview_frame_times.clear()
+        for slot_id in self.CAMERA_SLOT_IDS:
+            self.preview_metrics_by_slot[slot_id] = {}
+            self.preview_frame_times_by_slot[slot_id].clear()
         if self.preview_timer.isActive():
             self.preview_timer.stop()
         self.runtime.stop_camera_preview()
-        self._set_metric_mode("run" if self.current_job_id is not None else "idle")
-        if self.current_job_id is None:
+        self._set_metric_mode("run" if self.active_camera_job_ids or self.current_job_id is not None else "idle")
+        if not self.active_camera_job_ids and self.current_job_id is None:
             self._update_metrics({})
 
     def _pick_video_file(self) -> None:
@@ -1344,10 +1471,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         )
 
     def _toggle_run(self) -> None:
-        if self.current_job_id is None:
-            self._start_run()
-        else:
+        if self.active_camera_job_ids or self.current_job_id is not None:
             self._stop_run()
+        else:
+            self._start_run()
 
     def _set_run_button_running(self) -> None:
         self.run_toggle_button.setText("■  TERMINATE")
@@ -1367,11 +1494,30 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     raise ValueError("Choose a clip first")
                 payload = self.runtime.create_video_job(self.current_video_path, config)
             else:
-                camera = self._selected_camera()
-                if camera is None:
-                    raise ValueError("No camera available")
+                selected_cameras = self._selected_cameras_for_run()
+                if not selected_cameras:
+                    raise ValueError("Choose at least one camera")
+                selected_indices = [int(camera["index"]) for camera in selected_cameras.values()]
+                if len(selected_indices) != len(set(selected_indices)):
+                    raise ValueError("Choose two different cameras for A and B")
                 self._stop_camera_preview()
-                payload = self.runtime.create_camera_job(int(camera["index"]), config)
+                self.active_camera_job_ids = {}
+                self.camera_job_payloads = {}
+                for slot_id, camera in selected_cameras.items():
+                    payload = self.runtime.create_camera_job(int(camera["index"]), config)
+                    self.active_camera_job_ids[slot_id] = payload["job_id"]
+                self.focused_stream_slot = next(iter(self.active_camera_job_ids))
+                self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(self.focused_stream_slot))
+                self.current_job_id = self.active_camera_job_ids[self.focused_stream_slot]
+                self.current_job_payload = None
+                self.frame_history = []
+                self.frame_cache.clear()
+                self.frame_slider.setEnabled(False)
+                self.status_chip.setText(f"RUNNING x{len(self.active_camera_job_ids)}")
+                self._set_run_button_running()
+                started = ", ".join(f"{slot_id}:{job_id}" for slot_id, job_id in self.active_camera_job_ids.items())
+                self._show_info(f"Started camera jobs {started}")
+                return
         except Exception as exc:  # pragma: no cover - UI surface
             self._show_error(str(exc))
             return
@@ -1386,6 +1532,26 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._show_info(f"Started job {self.current_job_id}")
 
     def _stop_run(self) -> None:
+        if self.active_camera_job_ids:
+            stopping_jobs: dict[str, str] = {}
+            for slot_id, job_id in list(self.active_camera_job_ids.items()):
+                try:
+                    self.runtime.stop_job(job_id)
+                except KeyError:
+                    continue
+                stopping_jobs[slot_id] = job_id
+            self.stopping_camera_job_ids = stopping_jobs
+            self.active_camera_job_ids = {}
+            self.camera_job_payloads = {}
+            self.current_job_id = None
+            self.current_job_payload = None
+            self.status_chip.setText("STOPPING")
+            self._set_metric_mode("idle")
+            self._set_run_button_idle()
+            self._show_info(
+                "Stopping camera jobs " + ", ".join(f"{slot}:{job_id}" for slot, job_id in stopping_jobs.items())
+            )
+            return
         if self.current_job_id is None:
             return
         stopping_job_id = self.current_job_id
@@ -1400,6 +1566,88 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self._show_info(f"Stopping job {stopping_job_id}")
         except KeyError as exc:
             self._show_error(str(exc))
+
+    def _refresh_camera_job_group(self) -> None:
+        running_payloads: dict[str, dict] = {}
+        finished_running: list[tuple[str, dict]] = []
+        finished_stopping: list[tuple[str, dict]] = []
+
+        for slot_id, job_id in list(self.active_camera_job_ids.items()):
+            try:
+                payload = self.runtime.get_job(job_id)
+            except KeyError:
+                continue
+            self.camera_job_payloads[slot_id] = payload
+            running_payloads[slot_id] = payload
+            metrics = payload.get("metrics") or {}
+            width = metrics.get("source_width")
+            height = metrics.get("source_height")
+            fresh_fps = metrics.get("unique_fps")
+            processed_fps = metrics.get("processed_fps")
+            status = str(payload.get("status") or "unknown").upper()
+            summary_parts = [status]
+            if width and height:
+                summary_parts.append(f"{width}x{height}")
+            if fresh_fps is not None:
+                summary_parts.append(f"fresh {fresh_fps:.1f} FPS")
+            if processed_fps is not None:
+                summary_parts.append(f"pipe {processed_fps:.1f} FPS")
+            self.stage_meta_labels[slot_id].setText(" | ".join(summary_parts))
+            if payload.get("status") in {"completed", "failed", "stopped"}:
+                finished_running.append((slot_id, payload))
+
+        for slot_id, job_id in list(self.stopping_camera_job_ids.items()):
+            try:
+                payload = self.runtime.get_job(job_id)
+            except KeyError:
+                self.stopping_camera_job_ids.pop(slot_id, None)
+                continue
+            if payload.get("status") in {"completed", "failed", "stopped"}:
+                finished_stopping.append((slot_id, payload))
+
+        if self.active_camera_job_ids:
+            if self.focused_stream_slot not in self.active_camera_job_ids:
+                self.focused_stream_slot = next(iter(self.active_camera_job_ids))
+                self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(self.focused_stream_slot))
+            focused_job_id = self.active_camera_job_ids.get(self.focused_stream_slot)
+            focused_payload = self.camera_job_payloads.get(self.focused_stream_slot)
+            self.current_job_id = focused_job_id
+            self.current_job_payload = focused_payload
+            if focused_payload is not None:
+                self.status_chip.setText(f"RUNNING x{len(self.active_camera_job_ids)}")
+                self._set_metric_mode("run")
+                self._update_metrics(focused_payload.get("metrics") or {})
+                self._update_tracks(focused_payload.get("tracks") or [])
+                self._update_events(focused_payload.get("events") or [])
+                self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+        elif self.stopping_camera_job_ids:
+            self.status_chip.setText("STOPPING")
+        else:
+            self.current_job_id = None
+            self.current_job_payload = None
+
+        for slot_id, payload in running_payloads.items():
+            if payload.get("status") == "running":
+                continue
+            self.active_camera_job_ids.pop(slot_id, None)
+            self.camera_job_payloads.pop(slot_id, None)
+            terminal_status = payload.get("status") or "completed"
+            if terminal_status == "failed":
+                self._show_error(f"Camera {slot_id} failed: {payload.get('error') or 'Run failed'}")
+            else:
+                self._show_info(f"Camera {slot_id} job {payload.get('job_id')} {terminal_status}")
+
+        for slot_id, payload in finished_stopping:
+            self.stopping_camera_job_ids.pop(slot_id, None)
+            terminal_status = payload.get("status") or "completed"
+            if terminal_status == "failed":
+                self._show_error(f"Camera {slot_id} failed while stopping: {payload.get('error') or 'Run failed'}")
+
+        if not self.active_camera_job_ids and not self.stopping_camera_job_ids:
+            self.status_chip.setText("IDLE")
+            self._set_metric_mode("idle")
+            self._set_run_button_idle()
+            self._preview_selected_camera("A")
 
     def _finalize_active_job(self, payload: dict) -> None:
         terminal_status = payload.get("status") or "completed"
@@ -1417,9 +1665,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if finished_job_id:
             self._show_info(f"Job {finished_job_id} {terminal_status}")
         if source_kind == "camera" and self.source_mode.currentText() == "Camera":
-            selected_camera = self._selected_camera()
+            selected_camera = self._selected_camera("A")
             if selected_camera is not None:
-                self._preview_selected_camera()
+                self._preview_selected_camera("A")
 
     def _finalize_stopping_job(self, payload: dict) -> None:
         terminal_status = payload.get("status") or "completed"
@@ -1436,12 +1684,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if finished_job_id:
             self._show_info(f"Job {finished_job_id} {terminal_status}")
         if source_kind == "camera" and self.source_mode.currentText() == "Camera":
-            selected_camera = self._selected_camera()
+            selected_camera = self._selected_camera("A")
             if selected_camera is not None:
-                self._preview_selected_camera()
+                self._preview_selected_camera("A")
 
     def _refresh_loop(self) -> None:
         self._refresh_benchmarks()
+        if self.active_camera_job_ids or self.stopping_camera_job_ids:
+            self._refresh_camera_job_group()
+            return
         watched_job_id = self.current_job_id or self.stopping_job_id
         if watched_job_id is None:
             return
@@ -1620,9 +1871,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         pixmap = QPixmap()
         if not pixmap.loadFromData(payload, "JPG"):
             return
-        self._set_stage_from_pixmap(pixmap)
+        self._set_stage_from_pixmap(pixmap, slot_id="A")
 
-    def _set_stage_from_frame(self, frame) -> None:
+    def _set_stage_from_frame(self, frame, *, slot_id: str = "A") -> None:
         if frame is None:
             return
         frame = np.ascontiguousarray(frame)
@@ -1630,9 +1881,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         bytes_per_line = int(frame.strides[0])
         image = QImage(frame.data, width, height, bytes_per_line, QImage.Format.Format_BGR888).copy()
         pixmap = QPixmap.fromImage(image)
-        self._set_stage_from_pixmap(pixmap)
+        self._set_stage_from_pixmap(pixmap, slot_id=slot_id)
 
-    def _set_stage_from_pixmap(self, pixmap: QPixmap) -> None:
+    def _set_stage_from_pixmap(self, pixmap: QPixmap, *, slot_id: str = "A") -> None:
         transform_mode = Qt.TransformationMode.SmoothTransformation
         if self.preview_active:
             transform_mode = Qt.TransformationMode.FastTransformation
@@ -1642,12 +1893,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             and self.current_job_payload.get("status") == "running"
         ):
             transform_mode = Qt.TransformationMode.FastTransformation
+        target_label = self.stage_labels.get(slot_id)
+        if target_label is None:
+            return
         scaled = pixmap.scaled(
-            self.stage_label.size(),
+            target_label.size(),
             Qt.AspectRatioMode.KeepAspectRatio,
             transform_mode,
         )
-        self.stage_label.setPixmap(scaled)
+        target_label.setPixmap(scaled)
         self.ui_refresh_frames += 1
 
     def _select_frame_index(self, index: int) -> None:

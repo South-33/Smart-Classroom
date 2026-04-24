@@ -1,6 +1,81 @@
 from __future__ import annotations
 
+from PySide6.QtWidgets import QApplication
+
 from smartcampus.desktop import format_enrollment_session_summary, format_metric_value, format_work_split_parts
+from smartcampus.desktop import DesktopWindow
+
+
+def _app() -> QApplication:
+    app = QApplication.instance()
+    if app is None:
+        app = QApplication([])
+    return app
+
+
+class _FakeDesktopRuntime:
+    def __init__(self) -> None:
+        self.created_jobs: list[tuple[int, dict]] = []
+        self.config_path = None
+
+    def get_model_presets(self):
+        return {
+            "presets": [
+                {
+                    "id": "yolo26s-bytetrack-adaface-efficient",
+                    "label": "Efficient",
+                    "description": "Test preset",
+                    "available": True,
+                    "reason": None,
+                    "config": {
+                        "model": {
+                            "preset_id": "yolo26s-bytetrack-adaface-efficient",
+                            "face_backend": "adaface",
+                            "person_confidence": 0.3,
+                        },
+                        "camera": {},
+                        "face": {
+                            "hold_threshold": 0.42,
+                            "match_threshold": 0.62,
+                            "match_margin": 0.08,
+                            "min_face_size": 50,
+                            "face_check_interval": 2,
+                        },
+                        "doorway": {},
+                    },
+                }
+            ]
+        }
+
+    def list_stress_presets(self):
+        return {"stress_presets": []}
+
+    def load_app_config(self):
+        return {
+            "model": {"preset_id": None},
+            "camera": {},
+            "face": {},
+            "doorway": {},
+        }
+
+    def runtime_cameras(self):
+        return {"cameras": []}
+
+    def get_active_enrollment(self, _backend_id):
+        return {"embedding_backend": "adaface", "identities": [], "labels": [], "count": 0}
+
+    def list_benchmark_events(self):
+        return {"events": []}
+
+    def list_benchmark_suites(self):
+        return {"suites": []}
+
+    def stop_camera_preview(self, camera_index=None):
+        return None
+
+    def create_camera_job(self, camera_index: int, config: dict):
+        self.created_jobs.append((camera_index, config))
+        return {"job_id": f"job-{camera_index}", "status": "running"}
 
 
 def test_format_enrollment_session_summary_includes_instruction_and_rejection() -> None:
@@ -30,3 +105,41 @@ def test_format_metric_value_formats_numbers_and_missing_values() -> None:
 
 def test_format_work_split_parts_use_fixed_short_segments() -> None:
     assert format_work_split_parts(33.8, None, 2.6) == ("det 33.8", "face --", "draw 2.6")
+
+
+def test_desktop_camera_slots_default_to_first_two_devices() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+    window._populate_camera_list(
+        [
+            {"index": 0, "name": "Integrated Camera"},
+            {"index": 1, "name": "16MP USB Camera"},
+            {"index": 2, "name": "OBS Virtual Camera"},
+        ]
+    )
+
+    assert window.camera_slot_combos["A"].currentData() == 0
+    assert window.camera_slot_combos["B"].currentData() == 1
+
+    window.close()
+
+
+def test_desktop_start_run_creates_two_camera_jobs_and_focuses_first_slot() -> None:
+    _app()
+    runtime = _FakeDesktopRuntime()
+    window = DesktopWindow(runtime)
+    window._populate_camera_list(
+        [
+            {"index": 0, "name": "Integrated Camera"},
+            {"index": 1, "name": "16MP USB Camera"},
+        ]
+    )
+    window._start_run()
+
+    assert runtime.created_jobs[0][0] == 0
+    assert runtime.created_jobs[1][0] == 1
+    assert window.active_camera_job_ids == {"A": "job-0", "B": "job-1"}
+    assert window.focused_stream_slot == "A"
+    assert window.current_job_id == "job-0"
+
+    window.close()

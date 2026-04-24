@@ -216,6 +216,63 @@ def test_preview_camera_applies_flip_from_project_config(tmp_path, monkeypatch: 
     assert bottom_half_green > 150.0
 
 
+def test_preview_camera_keeps_independent_sessions_per_camera(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    captures: dict[int, object] = {}
+
+    class FakeCapture:
+        def __init__(self, camera_index: int) -> None:
+            self.camera_index = camera_index
+            self.released = False
+
+        def read(self):
+            frame = np.full((8, 8, 3), self.camera_index * 40, dtype=np.uint8)
+            return True, frame
+
+        def get(self, _prop: int) -> float:
+            return 30.0 + self.camera_index
+
+        def release(self) -> None:
+            self.released = True
+
+    def fake_probe(camera_index: int):
+        capture = FakeCapture(camera_index)
+        captures[camera_index] = capture
+        return capture, {
+            "backend": "DSHOW",
+            "fourcc": "MJPG",
+            "requested_width": 8,
+            "requested_height": 8,
+            "requested_fps": 30.0,
+            "requested_backend": "DSHOW",
+            "requested_fourcc": "MJPG",
+            "profile_id": "default",
+        }
+
+    monkeypatch.setattr(runtime, "_probe_camera_capture", fake_probe)
+
+    payload_a = runtime.preview_camera(0)
+    payload_b = runtime.preview_camera(1)
+
+    assert payload_a["fps"] == 30.0
+    assert payload_b["fps"] == 31.0
+    assert sorted(runtime.preview_sessions.keys()) == [0, 1]
+
+    runtime.stop_camera_preview(0)
+
+    assert 0 not in runtime.preview_sessions
+    assert 1 in runtime.preview_sessions
+    assert captures[0].released is True
+    assert captures[1].released is False
+
+
 def test_runtime_cameras_uses_windows_name_enumeration_without_probings(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     runtime = SmartCampusRuntime(
         jobs_dir=tmp_path / "jobs",

@@ -46,16 +46,37 @@ class SmartCampusRuntime:
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
         self.enrollment_lock = threading.RLock()
         self.preview_lock = threading.RLock()
-        self.preview_capture: cv2.VideoCapture | None = None
-        self.preview_camera_index: int | None = None
-        self.preview_camera_config: CameraConfig | None = None
-        self.preview_capture_report: dict | None = None
+        self.preview_sessions: dict[int, dict] = {}
         self.enrollment_registry = EnrollmentRegistry.load(
             self.enrollment_registry_path,
             legacy_path=self.legacy_active_enrollment_path
         )
         self.job_manager = JobManager(self.jobs_dir)
         self.benchmark_manager = BenchmarkManager(self.benchmarks_dir, self.job_manager)
+
+    @property
+    def preview_capture(self) -> cv2.VideoCapture | None:
+        if len(self.preview_sessions) != 1:
+            return None
+        return next(iter(self.preview_sessions.values())).get("capture")
+
+    @property
+    def preview_camera_index(self) -> int | None:
+        if len(self.preview_sessions) != 1:
+            return None
+        return next(iter(self.preview_sessions.keys()))
+
+    @property
+    def preview_camera_config(self) -> CameraConfig | None:
+        if len(self.preview_sessions) != 1:
+            return None
+        return next(iter(self.preview_sessions.values())).get("config")
+
+    @property
+    def preview_capture_report(self) -> dict | None:
+        if len(self.preview_sessions) != 1:
+            return None
+        return next(iter(self.preview_sessions.values())).get("report")
 
     def _windows_camera_name_hints(self) -> list[str]:
         try:
@@ -162,13 +183,18 @@ class SmartCampusRuntime:
             "fps": None if negotiation.delivered_fps is None else round(float(negotiation.delivered_fps), 2),
         }
 
-    def _release_preview_capture_locked(self) -> None:
-        if self.preview_capture is not None:
-            self.preview_capture.release()
-        self.preview_capture = None
-        self.preview_camera_index = None
-        self.preview_camera_config = None
-        self.preview_capture_report = None
+    def _release_preview_capture_locked(self, camera_index: int | None = None) -> None:
+        if camera_index is None:
+            indices = list(self.preview_sessions.keys())
+        else:
+            indices = [camera_index]
+        for index in indices:
+            session = self.preview_sessions.pop(index, None)
+            if not session:
+                continue
+            capture = session.get("capture")
+            if capture is not None:
+                capture.release()
 
     def app_config_from_payload(self, payload: dict) -> AppConfig:
         return load_config_payload(payload)
@@ -596,25 +622,28 @@ class SmartCampusRuntime:
         from .pipeline import normalize_camera_frame
 
         with self.preview_lock:
-            if self.preview_capture is None or self.preview_camera_index != camera_index:
-                self._release_preview_capture_locked()
-                self.preview_camera_config = self._resolved_camera_config_for_index(camera_index)
+            session = self.preview_sessions.get(camera_index)
+            if session is None:
+                camera_cfg = self._resolved_camera_config_for_index(camera_index)
                 capture, capture_report = self._probe_camera_capture(camera_index)
                 if capture is None:
                     raise RuntimeError("Unable to open camera for preview")
-                self.preview_capture = capture
-                self.preview_camera_index = camera_index
-                self.preview_capture_report = capture_report
+                session = {
+                    "capture": capture,
+                    "config": camera_cfg,
+                    "report": capture_report,
+                }
+                self.preview_sessions[camera_index] = session
 
-            capture = self.preview_capture
+            capture = session.get("capture")
             if capture is None:
                 raise RuntimeError("Camera preview is unavailable")
 
             ok, frame = capture.read()
             if not ok or frame is None or frame.size == 0:
-                self._release_preview_capture_locked()
+                self._release_preview_capture_locked(camera_index)
                 raise RuntimeError("Camera preview frame is unavailable")
-            camera_cfg = self.preview_camera_config or self._resolved_camera_config_for_index(camera_index)
+            camera_cfg = session.get("config") or self._resolved_camera_config_for_index(camera_index)
             frame = np.ascontiguousarray(normalize_camera_frame(frame, camera_cfg))
 
             width = int(frame.shape[1])
@@ -622,26 +651,27 @@ class SmartCampusRuntime:
             fps = float(capture.get(5) or 0.0)
             exposure = float(capture.get(cv2.CAP_PROP_EXPOSURE) or 0.0)
             auto_exposure = float(capture.get(cv2.CAP_PROP_AUTO_EXPOSURE) or 0.0)
+            capture_report = session.get("report")
             return {
                 "frame": frame,
                 "width": width,
                 "height": height,
                 "fps": round(fps, 2) if fps > 0 else None,
-                "backend": None if self.preview_capture_report is None else self.preview_capture_report.get("backend"),
-                "fourcc": None if self.preview_capture_report is None else self.preview_capture_report.get("fourcc"),
-                "requested_width": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_width"),
-                "requested_height": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_height"),
-                "requested_fps": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_fps"),
-                "requested_backend": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_backend"),
-                "requested_fourcc": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_fourcc"),
-                "profile_id": None if self.preview_capture_report is None else self.preview_capture_report.get("profile_id"),
+                "backend": None if capture_report is None else capture_report.get("backend"),
+                "fourcc": None if capture_report is None else capture_report.get("fourcc"),
+                "requested_width": None if capture_report is None else capture_report.get("requested_width"),
+                "requested_height": None if capture_report is None else capture_report.get("requested_height"),
+                "requested_fps": None if capture_report is None else capture_report.get("requested_fps"),
+                "requested_backend": None if capture_report is None else capture_report.get("requested_backend"),
+                "requested_fourcc": None if capture_report is None else capture_report.get("requested_fourcc"),
+                "profile_id": None if capture_report is None else capture_report.get("profile_id"),
                 "exposure": exposure,
                 "auto_exposure": auto_exposure,
             }
 
-    def stop_camera_preview(self) -> None:
+    def stop_camera_preview(self, camera_index: int | None = None) -> None:
         with self.preview_lock:
-            self._release_preview_capture_locked()
+            self._release_preview_capture_locked(camera_index)
 
     def list_stress_presets(self) -> dict:
         return {"stress_presets": self.benchmark_manager.list_stress_presets()}
