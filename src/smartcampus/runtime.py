@@ -653,6 +653,8 @@ class SmartCampusRuntime:
         exposure = float(capture.get(cv2.CAP_PROP_EXPOSURE) or 0.0)
         auto_exposure = float(capture.get(cv2.CAP_PROP_AUTO_EXPOSURE) or 0.0)
         capture_report = session.get("report")
+        frame_sequence = getattr(capture, "last_delivered_frame_counter", None)
+        frame_timestamp_ms = getattr(capture, "last_delivered_frame_timestamp_ms", None)
         return {
             "frame": frame,
             "width": width,
@@ -668,6 +670,8 @@ class SmartCampusRuntime:
             "profile_id": None if capture_report is None else capture_report.get("profile_id"),
             "exposure": exposure,
             "auto_exposure": auto_exposure,
+            "frame_sequence": None if frame_sequence is None else int(frame_sequence),
+            "frame_timestamp_ms": None if frame_timestamp_ms is None else round(float(frame_timestamp_ms), 2),
         }
 
     def stop_camera_preview(self, camera_index: int | None = None) -> None:

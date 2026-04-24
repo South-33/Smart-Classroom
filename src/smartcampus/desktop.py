@@ -71,6 +71,7 @@ PREVIEW_FRESHNESS_WINDOW_MS = 10_000.0
 
 class _PreviewFreshnessMonitor:
     def __init__(self) -> None:
+        self.previous_frame_sequence: int | None = None
         self.previous_sample: np.ndarray | None = None
         self.last_timestamp_ms: float | None = None
         self.previous_unique_timestamp_ms: float | None = None
@@ -84,14 +85,23 @@ class _PreviewFreshnessMonitor:
         self.recent_frame_timestamps_ms: deque[float] = deque()
         self.recent_unique_timestamps_ms: deque[float] = deque()
 
-    def update(self, frame: np.ndarray, timestamp_ms: float) -> dict[str, float | int | None]:
+    def update(
+        self,
+        frame: np.ndarray,
+        timestamp_ms: float,
+        *,
+        frame_sequence: int | None = None,
+    ) -> dict[str, float | int | None]:
         self.recent_frame_timestamps_ms.append(timestamp_ms)
         cutoff_ms = timestamp_ms - PREVIEW_FRESHNESS_WINDOW_MS
         while self.recent_frame_timestamps_ms and self.recent_frame_timestamps_ms[0] < cutoff_ms:
             self.recent_frame_timestamps_ms.popleft()
 
         sample = frame[::16, ::16, 1]
-        repeated = self.previous_sample is not None and np.array_equal(sample, self.previous_sample)
+        if frame_sequence is not None and self.previous_frame_sequence is not None:
+            repeated = int(frame_sequence) == int(self.previous_frame_sequence)
+        else:
+            repeated = self.previous_sample is not None and np.array_equal(sample, self.previous_sample)
         self.total_frames += 1
 
         if repeated:
@@ -117,6 +127,7 @@ class _PreviewFreshnessMonitor:
                 self.current_delivered_fps = 1000.0 / delivered_delta_ms
         self.last_timestamp_ms = timestamp_ms
         self.previous_sample = np.array(sample, copy=True)
+        self.previous_frame_sequence = None if frame_sequence is None else int(frame_sequence)
 
         delivered_fps = None
         unique_fps = None
@@ -1656,9 +1667,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 worker = self.preview_workers_by_slot.get(slot_id)
                 if worker is None or worker.get("camera_index") != camera_index:
                     break
+                frame_timestamp_ms = payload.get("frame_timestamp_ms")
                 freshness = self.preview_freshness_by_slot[slot_id].update(
                     payload["frame"],
-                    time.perf_counter() * 1000.0,
+                    float(frame_timestamp_ms) if frame_timestamp_ms is not None else (time.perf_counter() * 1000.0),
+                    frame_sequence=payload.get("frame_sequence"),
                 )
                 sequence = int(worker.get("sequence", 0)) + 1
                 worker["sequence"] = sequence

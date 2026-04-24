@@ -301,6 +301,9 @@ class DirectShowCameraCapture:
         self.frames: list[np.ndarray] = []
         self.frame_counter = 0
         self.latest_frame: np.ndarray | None = None
+        self.latest_frame_timestamp_ms: float | None = None
+        self.last_delivered_frame_counter = 0
+        self.last_delivered_frame_timestamp_ms: float | None = None
         self.lock = threading.Lock()
         self.stop_event = threading.Event()
         self.capture_thread: threading.Thread | None = None
@@ -324,6 +327,7 @@ class DirectShowCameraCapture:
             now = perf_counter()
             with self.lock:
                 self.latest_frame = copied
+                self.latest_frame_timestamp_ms = now * 1000.0
                 self.frames.append(copied)
                 self.frame_counter += 1
                 if len(self.frames) > 2:
@@ -398,10 +402,16 @@ class DirectShowCameraCapture:
             return False, None
         deadline = perf_counter() + 0.75
         frame: np.ndarray | None = None
+        delivered_counter: int | None = None
+        delivered_timestamp_ms: float | None = None
         while perf_counter() < deadline:
             with self.lock:
-                if self.latest_frame is not None:
+                if self.latest_frame is not None and self.frame_counter > self.last_delivered_frame_counter:
                     frame = self.latest_frame.copy()
+                    delivered_counter = int(self.frame_counter)
+                    delivered_timestamp_ms = self.latest_frame_timestamp_ms
+                    self.last_delivered_frame_counter = delivered_counter
+                    self.last_delivered_frame_timestamp_ms = delivered_timestamp_ms
                     break
             sleep(0.001)
         if frame is None:

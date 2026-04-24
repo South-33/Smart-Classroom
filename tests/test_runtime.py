@@ -273,6 +273,54 @@ def test_preview_camera_keeps_independent_sessions_per_camera(tmp_path, monkeypa
     assert captures[1].released is False
 
 
+def test_preview_camera_exposes_frame_sequence_when_capture_supports_it(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    class FakeCapture:
+        def __init__(self) -> None:
+            self.last_delivered_frame_counter = 7
+            self.last_delivered_frame_timestamp_ms = 1234.56
+
+        def read(self):
+            frame = np.full((8, 8, 3), 127, dtype=np.uint8)
+            return True, frame
+
+        def get(self, _prop: int) -> float:
+            return 30.0
+
+        def release(self) -> None:
+            return None
+
+    monkeypatch.setattr(
+        runtime,
+        "_probe_camera_capture",
+        lambda _camera_index: (
+            FakeCapture(),
+            {
+                "backend": "DSHOW",
+                "fourcc": "MJPG",
+                "requested_width": 8,
+                "requested_height": 8,
+                "requested_fps": 30.0,
+                "requested_backend": "DSHOW",
+                "requested_fourcc": "MJPG",
+                "profile_id": "default",
+            },
+        ),
+    )
+
+    payload = runtime.preview_camera(0)
+
+    assert payload["frame_sequence"] == 7
+    assert payload["frame_timestamp_ms"] == 1234.56
+
+
 def test_runtime_cameras_uses_windows_name_enumeration_without_probings(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     runtime = SmartCampusRuntime(
         jobs_dir=tmp_path / "jobs",
