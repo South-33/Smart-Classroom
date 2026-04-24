@@ -139,8 +139,11 @@ class JobRecord:
     preview_frame_queue: queue.Queue[tuple[np.ndarray, float] | None] | None = None
     metrics: dict = field(default_factory=lambda: {
         "source_fps": None,
+        "current_source_fps": None,
         "reported_source_fps": None,
+        "current_reported_source_fps": None,
         "unique_fps": None,
+        "current_unique_fps": None,
         "source_width": None,
         "source_height": None,
         "source_backend": None,
@@ -152,6 +155,7 @@ class JobRecord:
         "requested_fps": None,
         "camera_profile_id": None,
         "processed_fps": None,
+        "current_processed_fps": None,
         "last_processing_ms": None,
         "average_processing_ms": None,
         "dropped_frames": 0,
@@ -292,6 +296,7 @@ class JobManager:
         record.events_path = events_path
         record.frame_log_path = frame_log_path
         record.metrics["processed_frames"] = 0
+        record.metrics["current_processed_fps"] = None
         record.metrics["processed_fps"] = None
         record.metrics["last_processing_ms"] = None
         record.metrics["average_processing_ms"] = None
@@ -340,6 +345,7 @@ class JobManager:
         record.events_path = events_path
         record.frame_log_path = frame_log_path
         record.metrics["processed_frames"] = 0
+        record.metrics["current_processed_fps"] = None
         record.metrics["processed_fps"] = None
         record.metrics["last_processing_ms"] = None
         record.metrics["average_processing_ms"] = None
@@ -464,8 +470,11 @@ class JobManager:
         with self._lock:
             reported_fps = None if fps is None or fps <= 0 else round(float(fps), 2)
             record.metrics["reported_source_fps"] = reported_fps
+            record.metrics["current_reported_source_fps"] = reported_fps
             if record.metrics.get("source_fps") is None:
                 record.metrics["source_fps"] = reported_fps
+            if record.metrics.get("current_source_fps") is None:
+                record.metrics["current_source_fps"] = reported_fps
             record.metrics["source_width"] = int(width)
             record.metrics["source_height"] = int(height)
             if capture_info:
@@ -494,10 +503,13 @@ class JobManager:
             else:
                 average = ((float(previous_average) * (processed_frames - 1)) + float(processing_ms)) / processed_frames
             record.metrics["average_processing_ms"] = round(average, 2)
+            record.metrics["current_processed_fps"] = round(1000.0 / float(processing_ms), 2) if processing_ms > 0 else None
             if average > 0:
                 record.metrics["processed_fps"] = round(1000.0 / average, 2)
             if freshness_metrics:
+                record.metrics["current_source_fps"] = freshness_metrics.get("current_delivered_fps")
                 record.metrics["source_fps"] = freshness_metrics.get("delivered_fps")
+                record.metrics["current_unique_fps"] = freshness_metrics.get("current_unique_fps")
                 record.metrics["unique_fps"] = freshness_metrics.get("unique_fps")
                 record.metrics["total_source_frames"] = int(freshness_metrics.get("total_frames") or 0)
                 record.metrics["unique_frames"] = int(freshness_metrics.get("unique_frames") or 0)

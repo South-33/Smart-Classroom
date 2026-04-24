@@ -176,6 +176,28 @@ def format_enrollment_session_summary(session: dict | None, fallback_text: str) 
     return " | ".join(parts)
 
 
+def format_metric_value(value: Any, *, decimals: int = 2, suffix: str = "") -> str:
+    if value is None:
+        return "--"
+    try:
+        return f"{float(value):.{decimals}f}{suffix}"
+    except (TypeError, ValueError):
+        return "--"
+
+
+def format_work_split_parts(detect_ms: Any, face_ms: Any, render_ms: Any) -> tuple[str, str, str]:
+    def _part(label: str, value: Any) -> str:
+        if value is None:
+            return f"{label} --"
+        return f"{label} {float(value):.1f}"
+
+    return (
+        _part("det", detect_ms),
+        _part("face", face_ms),
+        _part("draw", render_ms),
+    )
+
+
 class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desktop runs
     def __init__(self, runtime: SmartCampusRuntime) -> None:
         super().__init__()
@@ -379,35 +401,76 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
         metrics_group = QGroupBox("Live Diagnostics")
         metrics_layout = QGridLayout(metrics_group)
-        self.metric_source_fps = QLabel("--")
-        self.metric_reported_fps = QLabel("--")
-        self.metric_unique_fps = QLabel("--")
-        self.metric_processed_fps = QLabel("--")
-        self.metric_latency = QLabel("--")
+        self.metric_source_fps_current = QLabel("--")
+        self.metric_source_fps_average = QLabel("--")
+        self.metric_reported_fps_current = QLabel("--")
+        self.metric_reported_fps_average = QLabel("--")
+        self.metric_unique_fps_current = QLabel("--")
+        self.metric_unique_fps_average = QLabel("--")
+        self.metric_processed_fps_current = QLabel("--")
+        self.metric_processed_fps_average = QLabel("--")
+        self.metric_latency_current = QLabel("--")
+        self.metric_latency_average = QLabel("--")
         self.metric_track_count = QLabel("--")
         self.metric_pacing = QLabel("--")
-        self.metric_worksplit = QLabel("--")
+        self.metric_worksplit_detect = QLabel("det --")
+        self.metric_worksplit_face = QLabel("face --")
+        self.metric_worksplit_render = QLabel("draw --")
         self.metric_resolution = QLabel("--")
         self.metric_source_fps_title = QLabel("Delivered FPS")
         self.metric_reported_fps_title = QLabel("Camera FPS")
-        metrics_layout.addWidget(self.metric_source_fps_title, 0, 0)
-        metrics_layout.addWidget(self.metric_source_fps, 0, 1)
-        metrics_layout.addWidget(self.metric_reported_fps_title, 0, 2)
-        metrics_layout.addWidget(self.metric_reported_fps, 0, 3)
-        metrics_layout.addWidget(QLabel("Fresh FPS"), 1, 0)
-        metrics_layout.addWidget(self.metric_unique_fps, 1, 1)
-        metrics_layout.addWidget(QLabel("Pipeline FPS"), 1, 2)
-        metrics_layout.addWidget(self.metric_processed_fps, 1, 3)
-        metrics_layout.addWidget(QLabel("Visible Tracks"), 2, 0)
-        metrics_layout.addWidget(self.metric_track_count, 2, 1)
-        metrics_layout.addWidget(QLabel("Latency"), 2, 2)
-        metrics_layout.addWidget(self.metric_latency, 2, 3)
-        metrics_layout.addWidget(QLabel("Pacing"), 3, 0)
-        metrics_layout.addWidget(self.metric_pacing, 3, 1)
-        metrics_layout.addWidget(QLabel("Work split"), 3, 2)
-        metrics_layout.addWidget(self.metric_worksplit, 3, 3)
-        metrics_layout.addWidget(QLabel("Source"), 4, 0)
-        metrics_layout.addWidget(self.metric_resolution, 4, 1, 1, 3)
+        metrics_layout.addWidget(QLabel("Current"), 0, 1)
+        metrics_layout.addWidget(QLabel("Avg"), 0, 2)
+        metrics_layout.addWidget(QLabel("Current"), 0, 4)
+        metrics_layout.addWidget(QLabel("Avg"), 0, 5)
+        metrics_layout.addWidget(self.metric_source_fps_title, 1, 0)
+        metrics_layout.addWidget(self.metric_source_fps_current, 1, 1)
+        metrics_layout.addWidget(self.metric_source_fps_average, 1, 2)
+        metrics_layout.addWidget(self.metric_reported_fps_title, 1, 3)
+        metrics_layout.addWidget(self.metric_reported_fps_current, 1, 4)
+        metrics_layout.addWidget(self.metric_reported_fps_average, 1, 5)
+        metrics_layout.addWidget(QLabel("Fresh FPS"), 2, 0)
+        metrics_layout.addWidget(self.metric_unique_fps_current, 2, 1)
+        metrics_layout.addWidget(self.metric_unique_fps_average, 2, 2)
+        metrics_layout.addWidget(QLabel("Pipeline FPS"), 2, 3)
+        metrics_layout.addWidget(self.metric_processed_fps_current, 2, 4)
+        metrics_layout.addWidget(self.metric_processed_fps_average, 2, 5)
+        metrics_layout.addWidget(QLabel("Visible Tracks"), 3, 0)
+        metrics_layout.addWidget(self.metric_track_count, 3, 1, 1, 2)
+        metrics_layout.addWidget(QLabel("Latency"), 3, 3)
+        metrics_layout.addWidget(self.metric_latency_current, 3, 4)
+        metrics_layout.addWidget(self.metric_latency_average, 3, 5)
+        metrics_layout.addWidget(QLabel("Pacing"), 4, 0)
+        metrics_layout.addWidget(self.metric_pacing, 4, 1, 1, 2)
+        metrics_layout.addWidget(QLabel("Work split"), 4, 3)
+        worksplit_widget = QWidget()
+        worksplit_layout = QHBoxLayout(worksplit_widget)
+        worksplit_layout.setContentsMargins(0, 0, 0, 0)
+        worksplit_layout.setSpacing(8)
+        worksplit_layout.addWidget(self.metric_worksplit_detect)
+        worksplit_layout.addWidget(self.metric_worksplit_face)
+        worksplit_layout.addWidget(self.metric_worksplit_render)
+        worksplit_layout.addStretch(1)
+        metrics_layout.addWidget(worksplit_widget, 4, 4, 1, 2)
+        metrics_layout.addWidget(QLabel("Source"), 5, 0)
+        metrics_layout.addWidget(self.metric_resolution, 5, 1, 1, 5)
+        for metric_label in (
+            self.metric_source_fps_current,
+            self.metric_source_fps_average,
+            self.metric_reported_fps_current,
+            self.metric_reported_fps_average,
+            self.metric_unique_fps_current,
+            self.metric_unique_fps_average,
+            self.metric_processed_fps_current,
+            self.metric_processed_fps_average,
+            self.metric_latency_current,
+            self.metric_latency_average,
+            self.metric_worksplit_detect,
+            self.metric_worksplit_face,
+            self.metric_worksplit_render,
+        ):
+            metric_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            metric_label.setMinimumWidth(82)
         layout.addWidget(metrics_group)
 
         tracks_group = QGroupBox("Face / Track Status")
@@ -991,16 +1054,25 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         cutoff = now - 1.5
         self.preview_frame_times = [stamp for stamp in self.preview_frame_times if stamp >= cutoff]
         preview_fps = None
+        current_preview_fps = None
         if len(self.preview_frame_times) >= 2:
             duration = self.preview_frame_times[-1] - self.preview_frame_times[0]
             if duration > 0:
                 preview_fps = (len(self.preview_frame_times) - 1) / duration
+            latest_delta = self.preview_frame_times[-1] - self.preview_frame_times[-2]
+            if latest_delta > 0:
+                current_preview_fps = 1.0 / latest_delta
         self.preview_metrics = {
+            "current_source_fps": current_preview_fps,
             "source_fps": preview_fps,
+            "current_reported_source_fps": payload["fps"],
             "reported_source_fps": payload["fps"],
+            "current_unique_fps": None,
             "unique_fps": None,
+            "current_processed_fps": None,
             "processed_fps": None,
             "last_processing_ms": None,
+            "average_processing_ms": None,
             "dropped_frames": None,
             "repeated_frames": None,
             "repeat_ratio": None,
@@ -1214,11 +1286,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
 
     def _update_metrics(self, metrics: dict) -> None:
-        self.metric_source_fps.setText("--" if metrics.get("source_fps") is None else f"{metrics['source_fps']:.2f}")
-        self.metric_reported_fps.setText("--" if metrics.get("reported_source_fps") is None else f"{metrics['reported_source_fps']:.2f}")
-        self.metric_unique_fps.setText("--" if metrics.get("unique_fps") is None else f"{metrics['unique_fps']:.2f}")
-        self.metric_processed_fps.setText("--" if metrics.get("processed_fps") is None else f"{metrics['processed_fps']:.2f}")
-        self.metric_latency.setText("--" if metrics.get("last_processing_ms") is None else f"{metrics['last_processing_ms']:.1f} ms")
+        self.metric_source_fps_current.setText(format_metric_value(metrics.get("current_source_fps", metrics.get("source_fps")), decimals=2))
+        self.metric_source_fps_average.setText(format_metric_value(metrics.get("source_fps"), decimals=2))
+        self.metric_reported_fps_current.setText(format_metric_value(metrics.get("current_reported_source_fps", metrics.get("reported_source_fps")), decimals=2))
+        self.metric_reported_fps_average.setText(format_metric_value(metrics.get("reported_source_fps"), decimals=2))
+        self.metric_unique_fps_current.setText(format_metric_value(metrics.get("current_unique_fps", metrics.get("unique_fps")), decimals=2))
+        self.metric_unique_fps_average.setText(format_metric_value(metrics.get("unique_fps"), decimals=2))
+        self.metric_processed_fps_current.setText(format_metric_value(metrics.get("current_processed_fps", metrics.get("processed_fps")), decimals=2))
+        self.metric_processed_fps_average.setText(format_metric_value(metrics.get("processed_fps"), decimals=2))
+        self.metric_latency_current.setText(format_metric_value(metrics.get("last_processing_ms"), decimals=1, suffix=" ms"))
+        self.metric_latency_average.setText(format_metric_value(metrics.get("average_processing_ms"), decimals=1, suffix=" ms"))
         dropped = int(metrics.get("dropped_frames") or 0)
         repeated_frames = metrics.get("repeated_frames")
         repeat_ratio = metrics.get("repeat_ratio")
@@ -1238,17 +1315,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         detect_ms = metrics.get("detect_ms")
         face_ms = metrics.get("face_ms")
         render_ms = metrics.get("render_ms")
-        if detect_ms is None and face_ms is None and render_ms is None:
-            self.metric_worksplit.setText("--")
-        else:
-            parts = []
-            if detect_ms is not None:
-                parts.append(f"det {detect_ms:.1f}")
-            if face_ms is not None:
-                parts.append(f"face {face_ms:.1f}")
-            if render_ms is not None:
-                parts.append(f"draw {render_ms:.1f}")
-            self.metric_worksplit.setText(" | ".join(parts) + " ms")
+        det_text, face_text, draw_text = format_work_split_parts(detect_ms, face_ms, render_ms)
+        self.metric_worksplit_detect.setText(det_text)
+        self.metric_worksplit_face.setText(face_text)
+        self.metric_worksplit_render.setText(draw_text)
         width = metrics.get("source_width")
         height = metrics.get("source_height")
         backend = metrics.get("source_backend")
