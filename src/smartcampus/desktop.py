@@ -230,6 +230,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         }
         self.camera_slot_combos: dict[str, QComboBox] = {}
         self.camera_slot_hints: dict[str, QLabel] = {}
+        self.stage_cards: dict[str, QWidget] = {}
         self.stage_labels: dict[str, QLabel] = {}
         self.stage_meta_labels: dict[str, QLabel] = {}
         self.display_fps_cap: int | None = None
@@ -266,6 +267,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._refresh_presets()
         self._refresh_runtime_state()
         self._refresh_benchmarks()
+        self._sync_camera_ui_state()
 
     def _build_ui(self) -> None:
         root = QWidget()
@@ -292,25 +294,30 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         stage_head.addWidget(self.status_chip)
         stage_layout.addLayout(stage_head)
 
-        stage_grid = QGridLayout()
-        stage_grid.setContentsMargins(0, 0, 0, 0)
-        stage_grid.setHorizontalSpacing(8)
-        stage_grid.setVerticalSpacing(8)
-        for column, slot_id in enumerate(self.CAMERA_SLOT_IDS):
-            slot_title = QLabel(f"CAM {slot_id}")
+        stage_stack = QVBoxLayout()
+        stage_stack.setContentsMargins(0, 0, 0, 0)
+        stage_stack.setSpacing(10)
+        for slot_id in self.CAMERA_SLOT_IDS:
+            stage_card = QWidget()
+            stage_card_layout = QVBoxLayout(stage_card)
+            stage_card_layout.setContentsMargins(0, 0, 0, 0)
+            stage_card_layout.setSpacing(6)
+            slot_title = QLabel("PRIMARY FEED" if slot_id == "A" else "SECOND FEED")
             slot_title.setObjectName("muted")
-            stage_grid.addWidget(slot_title, 0, column)
+            stage_card_layout.addWidget(slot_title)
             stage_label = QLabel("NO ACTIVE SESSION")
             stage_label.setObjectName("stageLabel")
             stage_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            stage_label.setMinimumSize(320, 260)
-            stage_grid.addWidget(stage_label, 1, column)
+            stage_label.setMinimumSize(420, 260)
+            stage_card_layout.addWidget(stage_label, 1)
             slot_meta = QLabel("No frame selected")
             slot_meta.setObjectName("muted")
-            stage_grid.addWidget(slot_meta, 2, column)
+            stage_card_layout.addWidget(slot_meta)
+            stage_stack.addWidget(stage_card, 1)
+            self.stage_cards[slot_id] = stage_card
             self.stage_labels[slot_id] = stage_label
             self.stage_meta_labels[slot_id] = slot_meta
-        stage_layout.addLayout(stage_grid, 1)
+        stage_layout.addLayout(stage_stack, 1)
 
         self.frame_slider = QSlider(Qt.Orientation.Horizontal)
         self.frame_slider.setEnabled(False)
@@ -430,7 +437,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.camera_slot_hints["A"].setObjectName("muted")
         sg.addWidget(self.camera_slot_hints["A"])
 
-        cam_b_lbl = QLabel("CAMERA B")
+        cam_b_lbl = QLabel("CAMERA B (OPTIONAL)")
         cam_b_lbl.setObjectName("muted")
         camera_b_row = QHBoxLayout()
         self.camera_slot_combos["B"] = QComboBox()
@@ -455,6 +462,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
         focus_lbl = QLabel("FOCUS STREAM")
         focus_lbl.setObjectName("muted")
+        self.focus_stream_label = focus_lbl
         self.stream_focus_combo = QComboBox()
         self.stream_focus_combo.addItem("Camera A", "A")
         self.stream_focus_combo.addItem("Camera B", "B")
@@ -1127,12 +1135,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         }
         default_by_slot = {
             "A": None if not cameras else int(cameras[0]["index"]),
-            "B": None if len(cameras) < 2 else int(cameras[1]["index"]),
+            "B": None,
         }
         for slot_id, combo in self.camera_slot_combos.items():
             combo.blockSignals(True)
             combo.clear()
-            combo.addItem("None", None)
+            combo.addItem("Choose a camera" if slot_id == "A" else "Off (single camera)", None)
             for camera in cameras:
                 combo.addItem(camera["name"], int(camera["index"]))
             desired_index = previous_selection.get(slot_id)
@@ -1145,16 +1153,20 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.camera_hint.setText("Refresh cameras, then select up to two streams to start preview.")
             for slot_id in self.CAMERA_SLOT_IDS:
                 self.camera_slot_hints[slot_id].setText("No camera available in this slot.")
+            self._sync_camera_ui_state()
             return
         for slot_id in self.CAMERA_SLOT_IDS:
             selected = self._selected_camera(slot_id)
             if selected is None:
-                self.camera_slot_hints[slot_id].setText(f"Camera {slot_id} is idle.")
+                self.camera_slot_hints[slot_id].setText(
+                    "Primary stream will appear here." if slot_id == "A" else "Add a second camera only if you need split coverage."
+                )
             else:
                 self.camera_slot_hints[slot_id].setText(
                     f"Camera {slot_id}: {selected['name']} on index {selected['index']}."
                 )
-        self.camera_hint.setText("Select up to two cameras; previews will stay live side-by-side.")
+        self.camera_hint.setText("Start with Camera A. Add Camera B only when you need a second live feed.")
+        self._sync_camera_ui_state()
 
     def _refresh_cameras(self) -> None:
         self._stop_camera_preview()
@@ -1261,6 +1273,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.stream_focus_combo.setEnabled(not is_video)
         if is_video:
             self._stop_camera_preview()
+        self._sync_camera_ui_state()
 
     def _apply_display_timer_policy(self) -> None:
         if self.display_fps_cap is None or self.display_fps_cap <= 0:
@@ -1275,6 +1288,29 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._apply_display_timer_policy()
         for slot_id in self.CAMERA_SLOT_IDS:
             self.preview_frame_times_by_slot[slot_id].clear()
+
+    def _sync_camera_ui_state(self) -> None:
+        selected_slots = {slot_id for slot_id in self.CAMERA_SLOT_IDS if self._selected_camera(slot_id) is not None}
+        visible_slots = set(selected_slots)
+        visible_slots.update(self.active_camera_job_ids.keys())
+        visible_slots.update(self.stopping_camera_job_ids.keys())
+        visible_slots.update(
+            slot_id for slot_id in self.CAMERA_SLOT_IDS if bool(self.preview_metrics_by_slot.get(slot_id))
+        )
+        visible_slots.add("A")
+        for slot_id, card in self.stage_cards.items():
+            card.setVisible(slot_id in visible_slots)
+        focusable_slots = set(selected_slots)
+        focusable_slots.update(self.active_camera_job_ids.keys())
+        if self.focused_stream_slot not in focusable_slots:
+            self.focused_stream_slot = "A"
+            focus_index = self.stream_focus_combo.findData("A")
+            if focus_index >= 0:
+                self.stream_focus_combo.setCurrentIndex(focus_index)
+        show_focus = len(focusable_slots) > 1
+        self.focus_stream_label.setVisible(show_focus)
+        self.stream_focus_combo.setVisible(show_focus)
+        self.stream_focus_combo.setEnabled(show_focus and self.source_mode.currentText() == "Camera")
 
     def _set_metric_mode(self, mode: str) -> None:
         if mode == "preview":
@@ -1309,6 +1345,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self._set_metric_mode("preview")
             self._update_metrics(self.preview_metrics_by_slot.get(self.focused_stream_slot) or {})
             self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+        self._sync_camera_ui_state()
 
     def _preview_selected_camera(self, _slot_id: str) -> None:
         if self.source_mode.currentText() != "Camera" or self.current_job_id is not None or self.active_camera_job_ids:
@@ -1322,6 +1359,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if not self.preview_timer.isActive():
             self.preview_timer.start()
         self._tick_camera_preview()
+        self._sync_camera_ui_state()
 
     def _tick_camera_preview(self) -> None:
         if not self.preview_active or self.current_job_id is not None or self.active_camera_job_ids:
@@ -1331,8 +1369,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             camera = self._selected_camera(slot_id)
             if camera is None:
                 self.preview_metrics_by_slot[slot_id] = {}
-                self.stage_meta_labels[slot_id].setText(f"Camera {slot_id} idle")
-                self.stage_labels[slot_id].setText("NO CAMERA")
+                self.stage_meta_labels[slot_id].setText("Primary feed idle" if slot_id == "A" else "Second feed disabled")
+                self.stage_labels[slot_id].setText("SELECT CAMERA" if slot_id == "A" else "ADD SECOND CAMERA")
                 continue
             any_preview = True
             try:
@@ -1416,6 +1454,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 "Use Focus Stream to drive diagnostics and enrollment."
             )
         self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+        self._sync_camera_ui_state()
 
     def _tick_live_stage(self) -> None:
         if not self.active_camera_job_ids:
@@ -1441,6 +1480,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._set_metric_mode("run" if self.active_camera_job_ids or self.current_job_id is not None else "idle")
         if not self.active_camera_job_ids and self.current_job_id is None:
             self._update_metrics({})
+        self._sync_camera_ui_state()
 
     def _pick_video_file(self) -> None:
         path = _choose_file(self, caption="Choose benchmark clip", filter_text="Video Files (*.mp4 *.mov *.avi *.mkv)")
@@ -1517,6 +1557,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self._set_run_button_running()
                 started = ", ".join(f"{slot_id}:{job_id}" for slot_id, job_id in self.active_camera_job_ids.items())
                 self._show_info(f"Started camera jobs {started}")
+                self._sync_camera_ui_state()
                 return
         except Exception as exc:  # pragma: no cover - UI surface
             self._show_error(str(exc))
@@ -1551,6 +1592,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self._show_info(
                 "Stopping camera jobs " + ", ".join(f"{slot}:{job_id}" for slot, job_id in stopping_jobs.items())
             )
+            self._sync_camera_ui_state()
             return
         if self.current_job_id is None:
             return
@@ -1648,6 +1690,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self._set_metric_mode("idle")
             self._set_run_button_idle()
             self._preview_selected_camera("A")
+        self._sync_camera_ui_state()
 
     def _finalize_active_job(self, payload: dict) -> None:
         terminal_status = payload.get("status") or "completed"

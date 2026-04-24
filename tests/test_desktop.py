@@ -119,7 +119,9 @@ def test_desktop_camera_slots_default_to_first_two_devices() -> None:
     )
 
     assert window.camera_slot_combos["A"].currentData() == 0
-    assert window.camera_slot_combos["B"].currentData() == 1
+    assert window.camera_slot_combos["B"].currentData() is None
+    assert window.stage_cards["A"].isHidden() is False
+    assert window.stage_cards["B"].isHidden() is True
 
     window.close()
 
@@ -134,6 +136,7 @@ def test_desktop_start_run_creates_two_camera_jobs_and_focuses_first_slot() -> N
             {"index": 1, "name": "16MP USB Camera"},
         ]
     )
+    window.camera_slot_combos["B"].setCurrentIndex(window.camera_slot_combos["B"].findData(1))
     window._start_run()
 
     assert runtime.created_jobs[0][0] == 0
