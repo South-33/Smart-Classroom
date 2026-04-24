@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtWidgets import QApplication
+import numpy as np
 
 from smartcampus.desktop import format_enrollment_session_summary, format_metric_value, format_work_split_parts
 from smartcampus.desktop import DesktopWindow
@@ -72,6 +73,25 @@ class _FakeDesktopRuntime:
 
     def stop_camera_preview(self, camera_index=None):
         return None
+
+    def preview_camera(self, camera_index: int):
+        frame = np.full((12, 16, 3), 40 + camera_index, dtype=np.uint8)
+        return {
+            "frame": frame,
+            "width": 16,
+            "height": 12,
+            "fps": 30.0,
+            "backend": "DSHOW",
+            "fourcc": "MJPG",
+            "requested_width": 16,
+            "requested_height": 12,
+            "requested_fps": 30.0,
+            "requested_backend": "DSHOW",
+            "requested_fourcc": "MJPG",
+            "profile_id": "default",
+            "exposure": 0.0,
+            "auto_exposure": 1.0,
+        }
 
     def create_camera_job(self, camera_index: int, config: dict):
         self.created_jobs.append((camera_index, config))

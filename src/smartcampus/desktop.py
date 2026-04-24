@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -236,6 +237,17 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.preview_frame_times_by_slot: dict[str, list[float]] = {
             slot_id: [] for slot_id in self.CAMERA_SLOT_IDS
         }
+        self.preview_payloads_by_slot: dict[str, dict | None] = {
+            slot_id: None for slot_id in self.CAMERA_SLOT_IDS
+        }
+        self.preview_errors_by_slot: dict[str, str | None] = {
+            slot_id: None for slot_id in self.CAMERA_SLOT_IDS
+        }
+        self.preview_last_seen_sequence_by_slot: dict[str, int | None] = {
+            slot_id: None for slot_id in self.CAMERA_SLOT_IDS
+        }
+        self.preview_workers_by_slot: dict[str, dict[str, Any]] = {}
+        self.preview_state_lock = threading.RLock()
         self.camera_slot_combos: dict[str, QComboBox] = {}
         self.camera_slot_hints: dict[str, QLabel] = {}
         self.stage_cards: dict[str, QWidget] = {}
@@ -1476,15 +1488,92 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if not self.preview_active:
             self._stop_camera_preview()
             return
+        self._sync_preview_workers(selected_cameras)
         self._apply_display_timer_policy()
         if not self.preview_timer.isActive():
             self.preview_timer.start()
         self._tick_camera_preview()
         self._sync_camera_ui_state()
 
+    def _sync_preview_workers(self, selected_cameras: dict[str, dict] | None = None) -> None:
+        desired = selected_cameras or self._selected_cameras_for_run()
+        desired_by_slot = {slot_id: int(camera["index"]) for slot_id, camera in desired.items()}
+
+        for slot_id, worker in list(self.preview_workers_by_slot.items()):
+            desired_index = desired_by_slot.get(slot_id)
+            if desired_index is not None and desired_index == worker.get("camera_index"):
+                continue
+            self._stop_preview_worker(slot_id)
+
+        for slot_id, camera_index in desired_by_slot.items():
+            existing = self.preview_workers_by_slot.get(slot_id)
+            if existing is not None and existing.get("camera_index") == camera_index:
+                continue
+            stop_event = threading.Event()
+            worker = {
+                "camera_index": camera_index,
+                "stop_event": stop_event,
+                "sequence": 0,
+            }
+            thread = threading.Thread(
+                target=self._preview_worker_loop,
+                args=(slot_id, camera_index, stop_event),
+                daemon=True,
+            )
+            worker["thread"] = thread
+            self.preview_workers_by_slot[slot_id] = worker
+            with self.preview_state_lock:
+                self.preview_payloads_by_slot[slot_id] = None
+                self.preview_errors_by_slot[slot_id] = None
+                self.preview_last_seen_sequence_by_slot[slot_id] = None
+                self.preview_frame_times_by_slot[slot_id].clear()
+            thread.start()
+
+    def _preview_worker_loop(self, slot_id: str, camera_index: int, stop_event: threading.Event) -> None:
+        while not stop_event.is_set():
+            try:
+                payload = self.runtime.preview_camera(camera_index)
+            except Exception as exc:  # pragma: no cover - UI/runtime surface
+                with self.preview_state_lock:
+                    self.preview_payloads_by_slot[slot_id] = None
+                    self.preview_errors_by_slot[slot_id] = str(exc)
+                break
+
+            with self.preview_state_lock:
+                worker = self.preview_workers_by_slot.get(slot_id)
+                if worker is None or worker.get("camera_index") != camera_index:
+                    break
+                sequence = int(worker.get("sequence", 0)) + 1
+                worker["sequence"] = sequence
+                self.preview_payloads_by_slot[slot_id] = {
+                    **payload,
+                    "_preview_sequence": sequence,
+                }
+                self.preview_errors_by_slot[slot_id] = None
+
+    def _stop_preview_worker(self, slot_id: str) -> None:
+        worker = self.preview_workers_by_slot.pop(slot_id, None)
+        if worker is not None:
+            stop_event = worker.get("stop_event")
+            if isinstance(stop_event, threading.Event):
+                stop_event.set()
+            thread = worker.get("thread")
+            if isinstance(thread, threading.Thread):
+                thread.join(timeout=1.0)
+            camera_index = worker.get("camera_index")
+            if isinstance(camera_index, int):
+                self.runtime.stop_camera_preview(camera_index)
+        with self.preview_state_lock:
+            self.preview_payloads_by_slot[slot_id] = None
+            self.preview_errors_by_slot[slot_id] = None
+            self.preview_last_seen_sequence_by_slot[slot_id] = None
+        self.preview_metrics_by_slot[slot_id] = {}
+        self.preview_frame_times_by_slot[slot_id].clear()
+
     def _tick_camera_preview(self) -> None:
         if not self.preview_active or self.current_job_id is not None or self.active_camera_job_ids:
             return
+        self._sync_preview_workers()
         any_preview = False
         for slot_id in self.CAMERA_SLOT_IDS:
             camera = self._selected_camera(slot_id)
@@ -1494,19 +1583,31 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self.stage_labels[slot_id].setText("SELECT CAMERA" if slot_id == "A" else "ADD SECOND CAMERA")
                 continue
             any_preview = True
-            try:
-                payload = self.runtime.preview_camera(int(camera["index"]))
-            except Exception as exc:  # pragma: no cover - UI surface
+            with self.preview_state_lock:
+                payload = self.preview_payloads_by_slot.get(slot_id)
+                preview_error = self.preview_errors_by_slot.get(slot_id)
+            if payload is None:
                 self.preview_metrics_by_slot[slot_id] = {}
-                self.camera_slot_hints[slot_id].setText(f"Preview failed for camera {camera['index']}: {exc}")
-                self.stage_meta_labels[slot_id].setText(f"Camera {slot_id} preview failed")
-                self.stage_labels[slot_id].setText("PREVIEW FAILED")
+                if preview_error:
+                    self.camera_slot_hints[slot_id].setText(f"Preview failed for camera {camera['index']}: {preview_error}")
+                    self.stage_meta_labels[slot_id].setText(f"Camera {slot_id} preview failed")
+                    self.stage_labels[slot_id].setText("PREVIEW FAILED")
+                else:
+                    self.camera_slot_hints[slot_id].setText(
+                        f"Opening {camera['name']} on index {camera['index']}..."
+                    )
+                    self.stage_meta_labels[slot_id].setText(f"Camera {slot_id} preview starting")
+                    self.stage_labels[slot_id].setText("STARTING PREVIEW")
                 continue
-            now = time.perf_counter()
-            frame_times = self.preview_frame_times_by_slot[slot_id]
-            frame_times.append(now)
-            cutoff = now - 1.5
-            self.preview_frame_times_by_slot[slot_id] = [stamp for stamp in frame_times if stamp >= cutoff]
+            sequence = int(payload.get("_preview_sequence") or 0)
+            if sequence != self.preview_last_seen_sequence_by_slot.get(slot_id):
+                self.preview_last_seen_sequence_by_slot[slot_id] = sequence
+                now = time.perf_counter()
+                frame_times = self.preview_frame_times_by_slot[slot_id]
+                frame_times.append(now)
+                cutoff = now - 1.5
+                self.preview_frame_times_by_slot[slot_id] = [stamp for stamp in frame_times if stamp >= cutoff]
+                self._set_stage_from_frame(payload["frame"], slot_id=slot_id)
             frame_times = self.preview_frame_times_by_slot[slot_id]
             preview_fps = None
             current_preview_fps = None
@@ -1542,7 +1643,6 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 "requested_fourcc": payload.get("requested_fourcc"),
             }
             self.preview_metrics_by_slot[slot_id] = metrics
-            self._set_stage_from_frame(payload["frame"], slot_id=slot_id)
             sample_fps_label = "?" if preview_fps is None else f"{preview_fps:.1f}"
             reported_fps_label = "?" if payload["fps"] is None else f"{payload['fps']:.1f}"
             backend_label = payload.get("backend") or "unknown"
@@ -1593,11 +1693,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _stop_camera_preview(self) -> None:
         self.preview_active = False
         for slot_id in self.CAMERA_SLOT_IDS:
-            self.preview_metrics_by_slot[slot_id] = {}
-            self.preview_frame_times_by_slot[slot_id].clear()
+            self._stop_preview_worker(slot_id)
         if self.preview_timer.isActive():
             self.preview_timer.stop()
-        self.runtime.stop_camera_preview()
         self._set_metric_mode("run" if self.active_camera_job_ids or self.current_job_id is not None else "idle")
         if not self.active_camera_job_ids and self.current_job_id is None:
             self._update_metrics({})

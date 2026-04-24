@@ -636,38 +636,39 @@ class SmartCampusRuntime:
                 self.preview_sessions[camera_index] = session
 
             capture = session.get("capture")
-            if capture is None:
-                raise RuntimeError("Camera preview is unavailable")
+        if capture is None:
+            raise RuntimeError("Camera preview is unavailable")
 
-            ok, frame = capture.read()
-            if not ok or frame is None or frame.size == 0:
+        ok, frame = capture.read()
+        if not ok or frame is None or frame.size == 0:
+            with self.preview_lock:
                 self._release_preview_capture_locked(camera_index)
-                raise RuntimeError("Camera preview frame is unavailable")
-            camera_cfg = session.get("config") or self._resolved_camera_config_for_index(camera_index)
-            frame = np.ascontiguousarray(normalize_camera_frame(frame, camera_cfg))
+            raise RuntimeError("Camera preview frame is unavailable")
+        camera_cfg = session.get("config") or self._resolved_camera_config_for_index(camera_index)
+        frame = np.ascontiguousarray(normalize_camera_frame(frame, camera_cfg))
 
-            width = int(frame.shape[1])
-            height = int(frame.shape[0])
-            fps = float(capture.get(5) or 0.0)
-            exposure = float(capture.get(cv2.CAP_PROP_EXPOSURE) or 0.0)
-            auto_exposure = float(capture.get(cv2.CAP_PROP_AUTO_EXPOSURE) or 0.0)
-            capture_report = session.get("report")
-            return {
-                "frame": frame,
-                "width": width,
-                "height": height,
-                "fps": round(fps, 2) if fps > 0 else None,
-                "backend": None if capture_report is None else capture_report.get("backend"),
-                "fourcc": None if capture_report is None else capture_report.get("fourcc"),
-                "requested_width": None if capture_report is None else capture_report.get("requested_width"),
-                "requested_height": None if capture_report is None else capture_report.get("requested_height"),
-                "requested_fps": None if capture_report is None else capture_report.get("requested_fps"),
-                "requested_backend": None if capture_report is None else capture_report.get("requested_backend"),
-                "requested_fourcc": None if capture_report is None else capture_report.get("requested_fourcc"),
-                "profile_id": None if capture_report is None else capture_report.get("profile_id"),
-                "exposure": exposure,
-                "auto_exposure": auto_exposure,
-            }
+        width = int(frame.shape[1])
+        height = int(frame.shape[0])
+        fps = float(capture.get(5) or 0.0)
+        exposure = float(capture.get(cv2.CAP_PROP_EXPOSURE) or 0.0)
+        auto_exposure = float(capture.get(cv2.CAP_PROP_AUTO_EXPOSURE) or 0.0)
+        capture_report = session.get("report")
+        return {
+            "frame": frame,
+            "width": width,
+            "height": height,
+            "fps": round(fps, 2) if fps > 0 else None,
+            "backend": None if capture_report is None else capture_report.get("backend"),
+            "fourcc": None if capture_report is None else capture_report.get("fourcc"),
+            "requested_width": None if capture_report is None else capture_report.get("requested_width"),
+            "requested_height": None if capture_report is None else capture_report.get("requested_height"),
+            "requested_fps": None if capture_report is None else capture_report.get("requested_fps"),
+            "requested_backend": None if capture_report is None else capture_report.get("requested_backend"),
+            "requested_fourcc": None if capture_report is None else capture_report.get("requested_fourcc"),
+            "profile_id": None if capture_report is None else capture_report.get("profile_id"),
+            "exposure": exposure,
+            "auto_exposure": auto_exposure,
+        }
 
     def stop_camera_preview(self, camera_index: int | None = None) -> None:
         with self.preview_lock:
