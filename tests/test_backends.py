@@ -76,7 +76,8 @@ def test_auto_detect_kprokofi_config_prefers_configs_directory(tmp_path) -> None
 
 def test_detector_imgsz_for_shape_caps_longest_side_preserving_aspect_ratio() -> None:
     assert detector_imgsz_for_shape((1536, 2048, 3), 640) == (480, 640)
-    assert detector_imgsz_for_shape((1080, 1920, 3), 960) == (540, 960)
+    assert detector_imgsz_for_shape((1080, 1920, 3), 960) == (544, 960)
+    assert detector_imgsz_for_shape((944, 1280, 3), 960) == (736, 960)
 
 
 def test_detector_imgsz_for_shape_does_not_upscale_small_frames() -> None:

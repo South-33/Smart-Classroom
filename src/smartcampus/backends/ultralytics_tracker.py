@@ -7,6 +7,11 @@ from ..types import PersonTrack, SceneDetection
 
 PERSON_CLASS_ID = 0
 PERSON_CLASS_NAME = "person"
+DETECTOR_STRIDE = 32
+
+
+def _round_up_to_stride(value: int, stride: int = DETECTOR_STRIDE) -> int:
+    return max(stride, ((int(value) + stride - 1) // stride) * stride)
 
 
 def detector_imgsz_for_shape(frame_shape: tuple[int, ...], max_side: int | None) -> tuple[int, int] | None:
@@ -18,8 +23,8 @@ def detector_imgsz_for_shape(frame_shape: tuple[int, ...], max_side: int | None)
     if longest_side <= max_side:
         return (frame_height, frame_width)
     scale = float(max_side) / float(longest_side)
-    resized_height = max(32, int(round(frame_height * scale)))
-    resized_width = max(32, int(round(frame_width * scale)))
+    resized_height = _round_up_to_stride(int(round(frame_height * scale)))
+    resized_width = _round_up_to_stride(int(round(frame_width * scale)))
     return (resized_height, resized_width)
 
 
