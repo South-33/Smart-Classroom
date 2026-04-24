@@ -178,6 +178,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.frame_history: list[dict] = []
         self.frame_cache: dict[int, bytes] = {}
         self.current_job_id: str | None = None
+        self.stopping_job_id: str | None = None
         self.current_job_payload: dict | None = None
         self.current_frame_index = 0
         self.current_video_path: str | None = None
@@ -1114,19 +1115,71 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _stop_run(self) -> None:
         if self.current_job_id is None:
             return
+        stopping_job_id = self.current_job_id
         try:
-            self.runtime.stop_job(self.current_job_id)
+            payload = self.runtime.stop_job(stopping_job_id)
+            self.stopping_job_id = stopping_job_id
+            self.current_job_id = None
+            self.current_job_payload = None
+            self.status_chip.setText(payload["status"])
+            self._set_metric_mode("idle")
+            self._show_info(f"Stopping job {stopping_job_id}")
         except KeyError as exc:
             self._show_error(str(exc))
 
+    def _finalize_active_job(self, payload: dict) -> None:
+        terminal_status = payload.get("status") or "completed"
+        finished_job_id = self.current_job_id
+        source_kind = payload.get("source_kind")
+        self.current_job_id = None
+        self.current_job_payload = payload
+        self.status_chip.setText(terminal_status)
+        self._set_metric_mode("idle")
+        if terminal_status == "failed":
+            message = payload.get("error") or "Run failed"
+            self._show_error(message)
+            return
+        if finished_job_id:
+            self._show_info(f"Job {finished_job_id} {terminal_status}")
+        if source_kind == "camera" and self.source_mode.currentText() == "Camera":
+            selected_camera = self._selected_camera()
+            if selected_camera is not None:
+                self._preview_selected_camera()
+
+    def _finalize_stopping_job(self, payload: dict) -> None:
+        terminal_status = payload.get("status") or "completed"
+        finished_job_id = self.stopping_job_id
+        source_kind = payload.get("source_kind")
+        self.stopping_job_id = None
+        self.status_chip.setText(terminal_status)
+        self._set_metric_mode("idle")
+        if terminal_status == "failed":
+            message = payload.get("error") or "Run failed while stopping"
+            self._show_error(message)
+            return
+        if finished_job_id:
+            self._show_info(f"Job {finished_job_id} {terminal_status}")
+        if source_kind == "camera" and self.source_mode.currentText() == "Camera":
+            selected_camera = self._selected_camera()
+            if selected_camera is not None:
+                self._preview_selected_camera()
+
     def _refresh_loop(self) -> None:
         self._refresh_benchmarks()
-        if self.current_job_id is None:
+        watched_job_id = self.current_job_id or self.stopping_job_id
+        if watched_job_id is None:
             return
         try:
-            payload = self.runtime.get_job(self.current_job_id)
+            payload = self.runtime.get_job(watched_job_id)
         except KeyError:
-            self.current_job_id = None
+            if self.current_job_id == watched_job_id:
+                self.current_job_id = None
+            if self.stopping_job_id == watched_job_id:
+                self.stopping_job_id = None
+            return
+        if self.current_job_id is None:
+            if payload["status"] in {"completed", "failed", "stopped"}:
+                self._finalize_stopping_job(payload)
             return
         self.current_job_payload = payload
         self.status_chip.setText(payload["status"])
@@ -1142,6 +1195,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.frame_slider.setMaximum(max(0, len(self.frame_history) - 1))
             if self.frame_history:
                 self._select_frame_index(0)
+        if payload["status"] in {"completed", "failed", "stopped"}:
+            self._finalize_active_job(payload)
+            return
 
     def _update_metrics(self, metrics: dict) -> None:
         self.metric_source_fps.setText("--" if metrics.get("source_fps") is None else f"{metrics['source_fps']:.2f}")

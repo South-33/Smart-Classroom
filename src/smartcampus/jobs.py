@@ -309,7 +309,7 @@ class JobManager:
 
             with self._lock:
                 record.analysis = self._build_analysis_locked(record)
-                record.status = "completed"
+                record.status = "stopped" if record.stop_event.is_set() else "completed"
                 record.output_video_name = output_video_path.name if output_video_path.exists() else None
         except Exception as exc:  # pragma: no cover - runtime surface
             with self._lock:
@@ -395,7 +395,7 @@ class JobManager:
 
             with self._lock:
                 record.analysis = self._build_analysis_locked(record)
-                record.status = "completed"
+                record.status = "stopped" if record.stop_event.is_set() else "completed"
                 record.output_video_name = None
         except Exception as exc:  # pragma: no cover - runtime surface
             with self._lock:
@@ -412,6 +412,8 @@ class JobManager:
             if record is None:
                 return None
             record.stop_event.set()
+            if record.status == "running":
+                record.status = "stopping"
             if record.preview_frame_queue is not None:
                 try:
                     record.preview_frame_queue.put_nowait(None)

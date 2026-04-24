@@ -274,3 +274,16 @@ def test_job_metrics_record_source_and_processing_timing(tmp_path) -> None:
     assert metrics["last_processing_ms"] == 27.5
     assert metrics["average_processing_ms"] == 25.0
     assert metrics["processed_fps"] == 40.0
+
+
+def test_stop_marks_running_job_as_stopping(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    record.status = "running"
+    manager._jobs[record.job_id] = record
+
+    stopped = manager.stop(record.job_id)
+
+    assert stopped is record
+    assert record.stop_event.is_set() is True
+    assert record.status == "stopping"
