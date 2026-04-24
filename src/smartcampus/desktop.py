@@ -76,6 +76,7 @@ class _FloatSlider(QWidget):  # pragma: no cover - exercised in manual desktop r
         head = QHBoxLayout()
         self.label_widget = QLabel(label)
         self.value_widget = QLabel()
+        self.value_widget.setObjectName("metricValue")
         head.addWidget(self.label_widget)
         head.addStretch(1)
         head.addWidget(self.value_widget)
@@ -256,30 +257,32 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _build_ui(self) -> None:
         root = QWidget()
         root_layout = QHBoxLayout(root)
-        root_layout.setContentsMargins(14, 14, 14, 14)
-        root_layout.setSpacing(14)
+        root_layout.setContentsMargins(8, 8, 8, 8)
+        root_layout.setSpacing(0)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setHandleWidth(1)
         root_layout.addWidget(splitter)
 
         stage_panel = QWidget()
         stage_layout = QVBoxLayout(stage_panel)
-        stage_layout.setSpacing(10)
+        stage_layout.setContentsMargins(8, 8, 8, 8)
+        stage_layout.setSpacing(8)
 
         stage_head = QHBoxLayout()
-        title = QLabel("SmartCampus Benchmark Harness")
+        title = QLabel("SMARTCAMPUS")
         title.setObjectName("stageTitle")
-        self.status_chip = QLabel("idle")
+        self.status_chip = QLabel("IDLE")
         self.status_chip.setObjectName("statusChip")
         stage_head.addWidget(title)
         stage_head.addStretch(1)
         stage_head.addWidget(self.status_chip)
         stage_layout.addLayout(stage_head)
 
-        self.stage_label = QLabel("No run active")
+        self.stage_label = QLabel("NO ACTIVE SESSION")
         self.stage_label.setObjectName("stageLabel")
         self.stage_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.stage_label.setMinimumSize(960, 540)
+        self.stage_label.setMinimumSize(400, 300)
         stage_layout.addWidget(self.stage_label, 1)
 
         self.frame_slider = QSlider(Qt.Orientation.Horizontal)
@@ -295,112 +298,149 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
         side_panel = QWidget()
         side_layout = QVBoxLayout(side_panel)
-        side_layout.setSpacing(12)
-        side_panel.setMinimumWidth(520)
+        side_layout.setContentsMargins(0, 0, 0, 0)
+        side_layout.setSpacing(0)
+        side_panel.setMinimumWidth(400)
 
         self.tabs = QTabWidget()
-        self.tabs.addTab(self._wrap_tab_content(self._build_run_tab()), "Run")
-        self.tabs.addTab(self._wrap_tab_content(self._build_enrollment_tab()), "Enrollment")
-        self.tabs.addTab(self._wrap_tab_content(self._build_benchmark_tab()), "Benchmark")
+        self.tabs.addTab(self._wrap_tab_content(self._build_run_tab()), "RUN")
+        self.tabs.addTab(self._wrap_tab_content(self._build_enrollment_tab()), "ENROLL")
+        self.tabs.addTab(self._wrap_tab_content(self._build_benchmark_tab()), "BENCH")
         side_layout.addWidget(self.tabs)
         splitter.addWidget(side_panel)
-        splitter.setStretchFactor(0, 4)
+        splitter.setStretchFactor(0, 5)
         splitter.setStretchFactor(1, 3)
-        splitter.setSizes([1420, 560])
+        splitter.setSizes([950, 580])
 
         self.setCentralWidget(root)
         status_bar = QStatusBar()
         self.setStatusBar(status_bar)
-        self.status_message = QLabel("Ready")
+        self.status_message = QLabel("READY")
         status_bar.addPermanentWidget(self.status_message, 1)
 
     def _wrap_tab_content(self, content: QWidget) -> QScrollArea:
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(content)
         return scroll
 
-    def _build_collapsible_group(self, title: str, *, expanded: bool = False) -> tuple[QGroupBox, QVBoxLayout]:
-        group = QGroupBox(title)
-        layout = QVBoxLayout(group)
-        header = QHBoxLayout()
-        header.addStretch(1)
-        toggle = QPushButton("Hide" if expanded else "Show")
+    def _build_collapsible_group(self, title: str, *, expanded: bool = False) -> tuple[QWidget, QVBoxLayout]:
+        container = QWidget()
+        container_layout = QVBoxLayout(container)
+        container_layout.setContentsMargins(0, 4, 0, 0)
+        container_layout.setSpacing(0)
+
+        toggle = QPushButton(("▼  " if expanded else "▶  ") + title)
+        toggle.setObjectName("accordionBtn")
         toggle.setCheckable(True)
         toggle.setChecked(expanded)
-        toggle.setMinimumWidth(68)
-        header.addWidget(toggle)
-        layout.addLayout(header)
+        toggle.setMinimumHeight(32)
+        container_layout.addWidget(toggle)
 
         body = QWidget()
+        body.setObjectName("accordionBody")
         body_layout = QVBoxLayout(body)
-        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setContentsMargins(0, 8, 0, 4)
         body_layout.setSpacing(8)
         body.setVisible(expanded)
-        layout.addWidget(body)
+        container_layout.addWidget(body)
 
         def _sync(visible: bool) -> None:
+            # Save scroll position before resize, restore after layout settles
+            scroll_area: QScrollArea | None = None
+            p = container.parentWidget()
+            while p is not None:
+                if isinstance(p, QScrollArea):
+                    scroll_area = p
+                    break
+                p = p.parentWidget()
+            saved = scroll_area.verticalScrollBar().value() if scroll_area else 0
+
             body.setVisible(visible)
-            toggle.setText("Hide" if visible else "Show")
+            toggle.setText(("▼  " if visible else "▶  ") + title)
+
+            if scroll_area is not None:
+                QTimer.singleShot(0, lambda: scroll_area.verticalScrollBar().setValue(saved))
 
         toggle.toggled.connect(_sync)
-        return group, body_layout
+        return container, body_layout
 
     def _build_run_tab(self) -> QWidget:
         tab = QWidget()
+        tab.setMinimumWidth(0)
         layout = QVBoxLayout(tab)
-        layout.setContentsMargins(0, 0, 10, 0)
-        layout.setSpacing(12)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(8)
 
-        source_group = QGroupBox("Source")
-        source_form = QFormLayout(source_group)
+        # ── Source ──────────────────────────────────────────
+        source_group = QGroupBox("SOURCE")
+        sg = QVBoxLayout(source_group)
+        sg.setSpacing(6)
+
         self.source_mode = QComboBox()
         self.source_mode.addItems(["Camera", "Video"])
         self.source_mode.currentTextChanged.connect(self._sync_source_mode)
-        source_form.addRow("Mode", self.source_mode)
+        _lbl = QLabel("MODE")
+        _lbl.setObjectName("muted")
+        sg.addWidget(_lbl)
+        sg.addWidget(self.source_mode)
 
+        cam_lbl = QLabel("CAMERA")
+        cam_lbl.setObjectName("muted")
         camera_row = QHBoxLayout()
         self.camera_index = QComboBox()
         self.camera_index.currentIndexChanged.connect(self._preview_selected_camera)
-        self.refresh_cameras_button = QPushButton("Refresh")
+        self.refresh_cameras_button = QPushButton("↻")
+        self.refresh_cameras_button.setFixedWidth(34)
         self.refresh_cameras_button.clicked.connect(self._refresh_cameras)
         camera_row.addWidget(self.camera_index, 1)
         camera_row.addWidget(self.refresh_cameras_button)
-        source_form.addRow("Camera", camera_row)
+        sg.addWidget(cam_lbl)
+        sg.addLayout(camera_row)
+
+        cap_lbl = QLabel("DISPLAY CAP")
+        cap_lbl.setObjectName("muted")
         self.display_fps_cap_combo = QComboBox()
         self.display_fps_cap_combo.addItem("Auto", None)
         for fps_cap in (10, 15, 20, 24, 30, 45, 60):
             self.display_fps_cap_combo.addItem(f"{fps_cap} FPS", fps_cap)
         self.display_fps_cap_combo.currentIndexChanged.connect(self._sync_display_fps_cap)
-        source_form.addRow("Display cap", self.display_fps_cap_combo)
-        self.camera_hint = QLabel("Refresh cameras, then select one to identify it visually.")
+        sg.addWidget(cap_lbl)
+        sg.addWidget(self.display_fps_cap_combo)
+
+        self.camera_hint = QLabel("Select a camera above to begin preview.")
         self.camera_hint.setWordWrap(True)
         self.camera_hint.setObjectName("muted")
-        source_form.addRow("", self.camera_hint)
+        sg.addWidget(self.camera_hint)
 
+        clip_lbl = QLabel("CLIP")
+        clip_lbl.setObjectName("muted")
         video_row = QHBoxLayout()
         self.video_path_label = QLabel("No clip selected")
         self.video_path_label.setObjectName("muted")
-        self.pick_video_button = QPushButton("Choose Clip")
+        self.pick_video_button = QPushButton("Browse")
+        self.pick_video_button.setFixedWidth(70)
         self.pick_video_button.clicked.connect(self._pick_video_file)
         video_row.addWidget(self.video_path_label, 1)
         video_row.addWidget(self.pick_video_button)
-        source_form.addRow("Clip", video_row)
+        sg.addWidget(clip_lbl)
+        sg.addLayout(video_row)
         layout.addWidget(source_group)
 
-        run_actions = QHBoxLayout()
-        self.start_button = QPushButton("Start Run")
-        self.start_button.clicked.connect(self._start_run)
-        self.stop_button = QPushButton("Stop")
-        self.stop_button.clicked.connect(self._stop_run)
-        run_actions.addWidget(self.start_button)
-        run_actions.addWidget(self.stop_button)
-        layout.addLayout(run_actions)
+        # ── Run toggle ───────────────────────────────────────
+        self.run_toggle_button = QPushButton("▶  INITIATE")
+        self.run_toggle_button.setObjectName("primaryBtn")
+        self.run_toggle_button.setMinimumHeight(38)
+        self.run_toggle_button.clicked.connect(self._toggle_run)
+        layout.addWidget(self.run_toggle_button)
 
-        metrics_group = QGroupBox("Live Diagnostics")
+        # ── Live Diagnostics ─────────────────────────────────
+        metrics_group = QGroupBox("DIAGNOSTICS")
         metrics_layout = QGridLayout(metrics_group)
+        metrics_layout.setSpacing(4)
+        metrics_layout.setContentsMargins(8, 12, 8, 8)
+
         self.metric_source_fps_current = QLabel("--")
         self.metric_source_fps_average = QLabel("--")
         self.metric_reported_fps_current = QLabel("--")
@@ -418,89 +458,118 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_worksplit_render = QLabel("draw --")
         self.metric_resolution = QLabel("--")
         self.metric_source_fps_title = QLabel("Delivered FPS")
+        self.metric_source_fps_title.setObjectName("muted")
         self.metric_reported_fps_title = QLabel("Camera FPS")
-        metrics_layout.addWidget(QLabel("Current"), 0, 1)
-        metrics_layout.addWidget(QLabel("Avg"), 0, 2)
-        metrics_layout.addWidget(QLabel("Current"), 0, 4)
-        metrics_layout.addWidget(QLabel("Avg"), 0, 5)
-        metrics_layout.addWidget(self.metric_source_fps_title, 1, 0)
-        metrics_layout.addWidget(self.metric_source_fps_current, 1, 1)
-        metrics_layout.addWidget(self.metric_source_fps_average, 1, 2)
-        metrics_layout.addWidget(self.metric_reported_fps_title, 1, 3)
-        metrics_layout.addWidget(self.metric_reported_fps_current, 1, 4)
-        metrics_layout.addWidget(self.metric_reported_fps_average, 1, 5)
-        metrics_layout.addWidget(QLabel("Fresh FPS"), 2, 0)
-        metrics_layout.addWidget(self.metric_unique_fps_current, 2, 1)
-        metrics_layout.addWidget(self.metric_unique_fps_average, 2, 2)
-        metrics_layout.addWidget(QLabel("Pipeline FPS"), 2, 3)
-        metrics_layout.addWidget(self.metric_processed_fps_current, 2, 4)
-        metrics_layout.addWidget(self.metric_processed_fps_average, 2, 5)
-        metrics_layout.addWidget(QLabel("Visible Tracks"), 3, 0)
-        metrics_layout.addWidget(self.metric_track_count, 3, 1, 1, 2)
-        metrics_layout.addWidget(QLabel("Latency"), 3, 3)
-        metrics_layout.addWidget(self.metric_latency_current, 3, 4)
-        metrics_layout.addWidget(self.metric_latency_average, 3, 5)
-        metrics_layout.addWidget(QLabel("Pacing"), 4, 0)
-        metrics_layout.addWidget(self.metric_pacing, 4, 1, 1, 2)
-        metrics_layout.addWidget(QLabel("Work split"), 4, 3)
+        self.metric_reported_fps_title.setObjectName("muted")
+
+        # col headers
+        for col, txt in ((1, "NOW"), (2, "AVG")):
+            hdr = QLabel(txt)
+            hdr.setObjectName("muted")
+            hdr.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            metrics_layout.addWidget(hdr, 0, col)
+
+        # rows: label | now | avg
+        rows = [
+            (self.metric_source_fps_title,    self.metric_source_fps_current,    self.metric_source_fps_average),
+            (QLabel("Fresh FPS"),              self.metric_unique_fps_current,    self.metric_unique_fps_average),
+            (self.metric_reported_fps_title,  self.metric_reported_fps_current,  self.metric_reported_fps_average),
+            (QLabel("Pipeline FPS"),           self.metric_processed_fps_current, self.metric_processed_fps_average),
+            (QLabel("Latency"),                self.metric_latency_current,       self.metric_latency_average),
+            (QLabel("Tracks"),                 self.metric_track_count,           None),
+        ]
+        for r, (lbl, now, avg) in enumerate(rows, start=1):
+            if not lbl.objectName():
+                lbl.setObjectName("muted")
+            metrics_layout.addWidget(lbl, r, 0)
+            metrics_layout.addWidget(now, r, 1)
+            if avg is not None:
+                metrics_layout.addWidget(avg, r, 2)
+            else:
+                metrics_layout.addWidget(QLabel(""), r, 2)
+
+        # pacing row
+        pac_lbl = QLabel("Pacing")
+        pac_lbl.setObjectName("muted")
+        metrics_layout.addWidget(pac_lbl, 7, 0)
+        metrics_layout.addWidget(self.metric_pacing, 7, 1, 1, 2)
+
+        # worksplit row
+        ws_lbl = QLabel("Work split")
+        ws_lbl.setObjectName("muted")
         worksplit_widget = QWidget()
         worksplit_layout = QHBoxLayout(worksplit_widget)
         worksplit_layout.setContentsMargins(0, 0, 0, 0)
-        worksplit_layout.setSpacing(8)
+        worksplit_layout.setSpacing(6)
         worksplit_layout.addWidget(self.metric_worksplit_detect)
         worksplit_layout.addWidget(self.metric_worksplit_face)
         worksplit_layout.addWidget(self.metric_worksplit_render)
         worksplit_layout.addStretch(1)
-        metrics_layout.addWidget(worksplit_widget, 4, 4, 1, 2)
-        metrics_layout.addWidget(QLabel("Source"), 5, 0)
-        metrics_layout.addWidget(self.metric_resolution, 5, 1, 1, 5)
+        metrics_layout.addWidget(ws_lbl, 8, 0)
+        metrics_layout.addWidget(worksplit_widget, 8, 1, 1, 2)
+
+        # resolution row
+        res_lbl = QLabel("Source")
+        res_lbl.setObjectName("muted")
+        metrics_layout.addWidget(res_lbl, 9, 0)
+        metrics_layout.addWidget(self.metric_resolution, 9, 1, 1, 2)
+
+        metrics_layout.setColumnStretch(0, 2)
+        metrics_layout.setColumnStretch(1, 1)
+        metrics_layout.setColumnStretch(2, 1)
+
         for metric_label in (
-            self.metric_source_fps_current,
-            self.metric_source_fps_average,
-            self.metric_reported_fps_current,
-            self.metric_reported_fps_average,
-            self.metric_unique_fps_current,
-            self.metric_unique_fps_average,
-            self.metric_processed_fps_current,
-            self.metric_processed_fps_average,
-            self.metric_latency_current,
-            self.metric_latency_average,
-            self.metric_worksplit_detect,
-            self.metric_worksplit_face,
-            self.metric_worksplit_render,
+            self.metric_source_fps_current, self.metric_source_fps_average,
+            self.metric_reported_fps_current, self.metric_reported_fps_average,
+            self.metric_unique_fps_current, self.metric_unique_fps_average,
+            self.metric_processed_fps_current, self.metric_processed_fps_average,
+            self.metric_latency_current, self.metric_latency_average,
+            self.metric_worksplit_detect, self.metric_worksplit_face, self.metric_worksplit_render,
         ):
+            metric_label.setObjectName("metricValue")
             metric_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            metric_label.setMinimumWidth(82)
+        self.metric_track_count.setObjectName("metricValue")
+        self.metric_pacing.setObjectName("metricValue")
         layout.addWidget(metrics_group)
 
-        tracks_group = QGroupBox("Face / Track Status")
+        # ── Track Table ──────────────────────────────────────
+        tracks_group = QGroupBox("TRACKS")
         tracks_layout = QVBoxLayout(tracks_group)
+        tracks_layout.setContentsMargins(6, 12, 6, 6)
         self.track_table = QTableWidget(0, 8)
-        self.track_table.setHorizontalHeaderLabels(["Track", "Label", "Decision", "Candidate", "Score", "Fresh", "Usable", "Reason"])
+        self.track_table.setHorizontalHeaderLabels(["#", "Label", "Decision", "Candidate", "Score", "Fresh", "Usable", "Reason"])
         self.track_table.verticalHeader().setVisible(False)
         self.track_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.track_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.track_table.setMinimumHeight(220)
-        self.track_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        self.track_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        self.track_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        self.track_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
-        self.track_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
-        self.track_table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
-        self.track_table.horizontalHeader().setSectionResizeMode(6, QHeaderView.ResizeMode.ResizeToContents)
-        self.track_table.horizontalHeader().setSectionResizeMode(7, QHeaderView.ResizeMode.Interactive)
-        self.track_table.horizontalHeader().setStretchLastSection(False)
-        self.track_table.setColumnWidth(7, 220)
+        self.track_table.setMinimumHeight(110)
+        self.track_table.setMaximumHeight(180)
+        for i in range(7):
+            self.track_table.horizontalHeader().setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
+        self.track_table.horizontalHeader().setSectionResizeMode(7, QHeaderView.ResizeMode.Stretch)
         self.track_table.itemSelectionChanged.connect(self._sync_selected_track)
         tracks_layout.addWidget(self.track_table)
         layout.addWidget(tracks_group)
 
-        enrollment_group = QGroupBox("Guided Enrollment")
-        enrollment_form = QFormLayout(enrollment_group)
+        # ── Guided Enrollment ────────────────────────────────
+        enrollment_group = QGroupBox("ENROLLMENT")
+        eg = QVBoxLayout(enrollment_group)
+        eg.setSpacing(6)
+
+        trk_lbl = QLabel("TRACK")
+        trk_lbl.setObjectName("muted")
         self.enrollment_track = QComboBox()
         self.enrollment_track.currentIndexChanged.connect(self._sync_selected_enrollment_track)
+        eg.addWidget(trk_lbl)
+        eg.addWidget(self.enrollment_track)
+
+        enr_lbl = QLabel("LABEL")
+        enr_lbl.setObjectName("muted")
         self.enrollment_label = QLineEdit()
+        eg.addWidget(enr_lbl)
+        eg.addWidget(self.enrollment_label)
+
         enrollment_buttons = QHBoxLayout()
+        enrollment_buttons.setSpacing(6)
         self.enrollment_start = QPushButton("Start")
         self.enrollment_start.clicked.connect(self._start_guided_enrollment)
         self.enrollment_cancel = QPushButton("Cancel")
@@ -510,25 +579,29 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         enrollment_buttons.addWidget(self.enrollment_start)
         enrollment_buttons.addWidget(self.enrollment_cancel)
         enrollment_buttons.addWidget(self.enrollment_commit)
+        eg.addLayout(enrollment_buttons)
+
         self.session_summary = QLabel("No active enrollment session")
         self.session_summary.setWordWrap(True)
         self.session_summary.setObjectName("muted")
-        enrollment_form.addRow("Track", self.enrollment_track)
-        enrollment_form.addRow("Label", self.enrollment_label)
-        enrollment_form.addRow("Actions", enrollment_buttons)
-        enrollment_form.addRow("State", self.session_summary)
+        eg.addWidget(self.session_summary)
         layout.addWidget(enrollment_group)
 
-        event_group = QGroupBox("Events")
+        # ── Events ───────────────────────────────────────────
+        event_group = QGroupBox("EVENTS")
         event_layout = QVBoxLayout(event_group)
+        event_layout.setContentsMargins(6, 12, 6, 6)
         self.event_list = QListWidget()
-        self.event_list.setMinimumHeight(140)
+        self.event_list.setMinimumHeight(70)
+        self.event_list.setMaximumHeight(130)
         event_layout.addWidget(self.event_list)
         layout.addWidget(event_group)
 
-        preset_group, preset_layout = self._build_collapsible_group("Model Presets", expanded=False)
+        # ── Model Presets (collapsible) ──────────────────────
+        preset_group, preset_layout = self._build_collapsible_group("MODEL PRESETS", expanded=False)
         self.preset_list = QListWidget()
-        self.preset_list.setMinimumHeight(156)
+        self.preset_list.setMinimumHeight(120)
+        self.preset_list.setMaximumHeight(200)
         self.preset_list.setWordWrap(True)
         self.preset_list.currentRowChanged.connect(self._on_preset_selected)
         self.preset_description = QLabel("")
@@ -538,7 +611,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         preset_layout.addWidget(self.preset_description)
         layout.addWidget(preset_group)
 
-        tune_group, tune_layout = self._build_collapsible_group("Run Config", expanded=False)
+        # ── Run Config (collapsible) ─────────────────────────
+        tune_group, tune_layout = self._build_collapsible_group("RUN CONFIG", expanded=False)
         defaults = default_app_config()
         self.person_confidence = _FloatSlider("Person confidence", minimum=0.1, maximum=0.9, step=0.01, initial=defaults.model.person_confidence)
         self.hold_threshold = _FloatSlider("Face hold threshold", minimum=0.2, maximum=0.8, step=0.01, initial=defaults.face.hold_threshold)
@@ -546,14 +620,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.match_margin = _FloatSlider("Face match margin", minimum=0.0, maximum=0.2, step=0.01, initial=defaults.face.match_margin)
         self.min_face_size = _IntSlider("Min face size", minimum=32, maximum=160, step=2, initial=defaults.face.min_face_size)
         self.face_check_interval = _IntSlider("Face check interval", minimum=1, maximum=6, step=1, initial=defaults.face.face_check_interval)
-        for slider in (
-            self.person_confidence,
-            self.hold_threshold,
-            self.match_threshold,
-            self.match_margin,
-            self.min_face_size,
-            self.face_check_interval,
-        ):
+        for slider in (self.person_confidence, self.hold_threshold, self.match_threshold,
+                       self.match_margin, self.min_face_size, self.face_check_interval):
             tune_layout.addWidget(slider)
         layout.addWidget(tune_group)
         layout.addStretch(1)
@@ -561,9 +629,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _build_enrollment_tab(self) -> QWidget:
         tab = QWidget()
+        tab.setMinimumWidth(0)
         layout = QVBoxLayout(tab)
-        layout.setContentsMargins(0, 0, 10, 0)
-        layout.setSpacing(12)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(8)
 
         backend_group = QGroupBox("Backend Enrollment Memory")
         backend_layout = QVBoxLayout(backend_group)
@@ -710,136 +779,237 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.setStyleSheet(
             """
             QWidget {
-              background: #171413;
-              color: #efe8d6;
-              font-family: 'Segoe UI';
-              font-size: 13px;
+              background: #06080c;
+              color: #dce8f0;
+              font-family: 'Consolas', 'Cascadia Code', 'Courier New', monospace;
+              font-size: 14px;
             }
-            QMainWindow::separator {
-              background: #2a221f;
-              width: 1px;
-              height: 1px;
-            }
+            QMainWindow::separator { background: #1a2028; width: 1px; height: 1px; }
+
             QGroupBox {
-              border: 1px solid #3a302b;
-              border-radius: 12px;
-              margin-top: 8px;
-              padding: 12px;
-              font-weight: 600;
-              color: #f3ecd6;
-              background: #1e1a18;
+              border: 1px solid #263848;
+              border-radius: 0px;
+              margin-top: 14px;
+              padding: 14px 12px 10px 12px;
+              font-size: 10px;
+              font-weight: 700;
+              letter-spacing: 0.12em;
+              color: #4a7080;
+              background: #080b10;
             }
             QGroupBox::title {
               subcontrol-origin: margin;
               left: 10px;
-              padding: 0 4px;
+              padding: 0 6px;
+              background: #080b10;
             }
+
             QPushButton {
-              background: #2b2320;
-              border: 1px solid #57453f;
-              border-radius: 10px;
-              padding: 8px 12px;
+              background: #0e1620;
+              border: 1px solid #2e4050;
+              border-radius: 0px;
+              padding: 9px 16px;
+              color: #9abccc;
+              font-family: 'Consolas', monospace;
+              font-size: 11px;
+              font-weight: 700;
+              letter-spacing: 0.08em;
             }
             QPushButton:hover {
-              border-color: #d69a4f;
+              background: #12202c;
+              border-color: #5a8898;
+              color: #dce8f0;
             }
-            QLineEdit, QTextEdit, QListWidget, QTableWidget, QComboBox {
-              background: #120f0e;
-              border: 1px solid #3e332f;
-              border-radius: 8px;
-              padding: 6px;
+            QPushButton:pressed { background: #080e14; }
+
+            QPushButton#primaryBtn {
+              background: #071810;
+              border: 1px solid #1a6040;
+              color: #48c890;
+              letter-spacing: 0.1em;
             }
-            QScrollArea {
+            QPushButton#primaryBtn:hover {
+              background: #0a2018;
+              border-color: #48c890;
+              color: #78e8b0;
+            }
+
+            QPushButton#dangerBtn {
+              background: #180808;
+              border: 1px solid #602020;
+              color: #c86868;
+              letter-spacing: 0.1em;
+            }
+            QPushButton#dangerBtn:hover {
+              background: #200c0c;
+              border-color: #c86868;
+              color: #e88888;
+            }
+
+
+            QPushButton#accordionBtn {
+              background: #0a0e14;
               border: none;
-              background: transparent;
-            }
-            QScrollBar:vertical {
-              background: #130f0e;
-              width: 12px;
-              margin: 2px 0 2px 0;
-              border-radius: 6px;
-            }
-            QScrollBar::handle:vertical {
-              background: #4a3a34;
-              min-height: 28px;
-              border-radius: 6px;
-            }
-            QScrollBar::handle:vertical:hover {
-              background: #6b5145;
-            }
-            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-              height: 0px;
-              background: transparent;
-              border: none;
-            }
-            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
-              background: transparent;
-            }
-            QScrollBar:horizontal {
-              background: #130f0e;
-              height: 12px;
-              margin: 0 2px 0 2px;
-              border-radius: 6px;
-            }
-            QScrollBar::handle:horizontal {
-              background: #4a3a34;
-              min-width: 28px;
-              border-radius: 6px;
-            }
-            QScrollBar::handle:horizontal:hover {
-              background: #6b5145;
-            }
-            QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
-              width: 0px;
-              background: transparent;
-              border: none;
-            }
-            QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
-              background: transparent;
-            }
-            QHeaderView::section {
-              background: #241d1a;
-              border: none;
-              border-bottom: 1px solid #403530;
-              padding: 6px;
-            }
-            QTabWidget::pane {
-              border: none;
-            }
-            QTabWidget::tab-bar {
-              alignment: right;
-            }
-            QTabBar::tab {
-              background: #201a18;
-              border: 1px solid #403530;
-              border-bottom: none;
-              border-top-left-radius: 10px;
-              border-top-right-radius: 10px;
-              padding: 8px 14px;
-              margin-right: 4px;
-            }
-            QTabBar::tab:selected {
-              background: #2d2522;
-              color: #f9f1d8;
-            }
-            QLabel#stageTitle {
-              font-size: 22px;
+              border-top: 1px solid #263848;
+              border-bottom: 1px solid #1a2430;
+              border-radius: 0px;
+              padding: 8px 12px;
+              color: #5a8898;
+              font-size: 11px;
               font-weight: 700;
+              letter-spacing: 0.1em;
+              text-align: left;
+            }
+            QPushButton#accordionBtn:hover { background: #0e1620; color: #8aaabb; border-top-color: #3a5868; }
+            QPushButton#accordionBtn:checked { color: #58d898; border-top-color: #2a6848; }
+
+            QWidget#accordionBody {
+              border-left: 2px solid #1a2830;
+              padding-left: 8px;
+            }
+
+
+            QLineEdit, QTextEdit, QComboBox {
+              background: #060a10;
+              border: 1px solid #243040;
+              border-radius: 0px;
+              padding: 6px 8px;
+              color: #b8d0dc;
+              font-family: 'Consolas', monospace;
+              selection-background-color: #0a3040;
+            }
+            QLineEdit:focus, QTextEdit:focus, QComboBox:focus { border-color: #3a6878; }
+
+            QListWidget, QTableWidget {
+              background: #060a10;
+              border: 1px solid #1e2e3a;
+              border-radius: 0px;
+              gridline-color: #10181e;
+              color: #b8d0dc;
+            }
+            QListWidget::item:hover, QTableWidget::item:hover { background: #0c1620; }
+            QListWidget::item:selected, QTableWidget::item:selected {
+              background: #0a2838;
+              color: #88c8e0;
+            }
+            QComboBox::drop-down { border: none; padding-right: 6px; }
+            QComboBox QAbstractItemView {
+              background: #060a10;
+              border: 1px solid #1a2430;
+              selection-background-color: #082030;
+            }
+
+            QScrollArea { border: none; background: transparent; }
+            QScrollBar:vertical {
+              background: #040608; width: 6px; margin: 0; border-radius: 0px;
+            }
+            QScrollBar::handle:vertical { background: #1a2830; min-height: 20px; }
+            QScrollBar::handle:vertical:hover { background: #2a4858; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+            QScrollBar:horizontal {
+              background: #040608; height: 6px; margin: 0; border-radius: 0px;
+            }
+            QScrollBar::handle:horizontal { background: #1a2830; min-width: 20px; }
+            QScrollBar::handle:horizontal:hover { background: #2a4858; }
+            QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+            QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
+
+            QHeaderView::section {
+              background: #080c12;
+              border: none;
+              border-bottom: 1px solid #243040;
+              border-right: 1px solid #141e28;
+              padding: 7px 8px;
+              color: #3a6070;
+              font-size: 10px;
+              font-weight: 700;
+              letter-spacing: 0.1em;
+            }
+
+            QTabWidget::pane { border: none; border-left: 1px solid #1a2430; }
+            QTabWidget::tab-bar { alignment: right; }
+            QTabBar::tab {
+              background: #060a10;
+              border: 1px solid #1e2e3a;
+              border-bottom: none;
+              border-radius: 0px;
+              padding: 9px 22px;
+              margin-right: 2px;
+              color: #3a6070;
+              font-size: 10px;
+              font-weight: 700;
+              letter-spacing: 0.14em;
+            }
+            QTabBar::tab:hover { color: #78a8b8; background: #080e16; }
+            QTabBar::tab:selected {
+              background: #080b10;
+              color: #dce8f0;
+              border-top: 1px solid #48c890;
+            }
+
+            QSlider::groove:horizontal {
+              background: #0e1820; height: 2px; border-radius: 0px;
+            }
+            QSlider::handle:horizontal {
+              background: #48c890; width: 12px; height: 12px; margin: -5px 0; border-radius: 0px;
+            }
+            QSlider::handle:horizontal:hover { background: #78e8b0; }
+            QSlider::sub-page:horizontal { background: #1a5840; }
+
+            QStatusBar {
+              background: #030507;
+              border-top: 1px solid #101820;
+              color: #2a4858;
+              font-size: 10px;
+              letter-spacing: 0.06em;
+            }
+            QMenuBar {
+              background: #030507;
+              border-bottom: 1px solid #101820;
+              color: #3a5868;
+              font-size: 10px;
+              letter-spacing: 0.08em;
+            }
+            QMenuBar::item:selected { background: #0a1218; color: #c8d8e0; }
+            QMenu { background: #060a10; border: 1px solid #1a2430; }
+            QMenu::item:selected { background: #082030; }
+
+            QLabel#stageTitle {
+              font-size: 16px;
+              font-weight: 700;
+              letter-spacing: 0.2em;
+              color: #e0eaf0;
+              font-family: 'Consolas', monospace;
             }
             QLabel#statusChip {
-              background: #40312a;
-              border-radius: 11px;
-              padding: 4px 10px;
-              color: #ffd37b;
+              background: #060e08;
+              border: 1px solid #1a5030;
+              border-radius: 0px;
+              padding: 3px 14px;
+              color: #48c890;
+              font-size: 10px;
               font-weight: 700;
+              letter-spacing: 0.16em;
             }
             QLabel#stageLabel {
-              border: 1px solid #3c322d;
-              border-radius: 18px;
-              background: #0f0d0c;
+              border: 1px solid #141e28;
+              border-radius: 0px;
+              background: #030507;
+              color: #1a3040;
+              letter-spacing: 0.12em;
             }
             QLabel#muted {
-              color: #b2a492;
+              color: #4a6878;
+              font-size: 11px;
+              letter-spacing: 0.04em;
+            }
+            QLabel#metricValue {
+              font-family: 'Consolas', 'Cascadia Code', monospace;
+              color: #58d898;
+              font-weight: 700;
+              font-size: 18px;
+              letter-spacing: 0.02em;
             }
             """
         )
@@ -1173,6 +1343,22 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             face_check_interval=self.face_check_interval.value(),
         )
 
+    def _toggle_run(self) -> None:
+        if self.current_job_id is None:
+            self._start_run()
+        else:
+            self._stop_run()
+
+    def _set_run_button_running(self) -> None:
+        self.run_toggle_button.setText("■  TERMINATE")
+        self.run_toggle_button.setObjectName("dangerBtn")
+        self.run_toggle_button.setStyleSheet("")
+
+    def _set_run_button_idle(self) -> None:
+        self.run_toggle_button.setText("▶  INITIATE")
+        self.run_toggle_button.setObjectName("primaryBtn")
+        self.run_toggle_button.setStyleSheet("")
+
     def _start_run(self) -> None:
         try:
             config = self._build_run_config()
@@ -1195,7 +1381,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.frame_history = []
         self.frame_cache.clear()
         self.frame_slider.setEnabled(False)
-        self.status_chip.setText(payload["status"])
+        self.status_chip.setText(payload["status"].upper())
+        self._set_run_button_running()
         self._show_info(f"Started job {self.current_job_id}")
 
     def _stop_run(self) -> None:
@@ -1207,8 +1394,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.stopping_job_id = stopping_job_id
             self.current_job_id = None
             self.current_job_payload = None
-            self.status_chip.setText(payload["status"])
+            self.status_chip.setText(payload["status"].upper())
             self._set_metric_mode("idle")
+            self._set_run_button_idle()
             self._show_info(f"Stopping job {stopping_job_id}")
         except KeyError as exc:
             self._show_error(str(exc))
@@ -1219,8 +1407,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         source_kind = payload.get("source_kind")
         self.current_job_id = None
         self.current_job_payload = payload
-        self.status_chip.setText(terminal_status)
+        self.status_chip.setText(terminal_status.upper())
         self._set_metric_mode("idle")
+        self._set_run_button_idle()
         if terminal_status == "failed":
             message = payload.get("error") or "Run failed"
             self._show_error(message)
@@ -1237,8 +1426,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         finished_job_id = self.stopping_job_id
         source_kind = payload.get("source_kind")
         self.stopping_job_id = None
-        self.status_chip.setText(terminal_status)
+        self.status_chip.setText(terminal_status.upper())
         self._set_metric_mode("idle")
+        self._set_run_button_idle()
         if terminal_status == "failed":
             message = payload.get("error") or "Run failed while stopping"
             self._show_error(message)
