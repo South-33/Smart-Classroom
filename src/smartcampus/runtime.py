@@ -502,6 +502,29 @@ class SmartCampusRuntime:
     def runtime_cameras(self, max_index: int = 4) -> dict:
         limit = max(1, min(8, int(max_index)))
         name_hints = self._windows_camera_name_hints()
+        if name_hints:
+            profile_id = self._load_probe_camera_config().profile_id
+            cameras = [
+                {
+                    "index": index,
+                    "name": name,
+                    "system_name_hint": name,
+                    "width": None,
+                    "height": None,
+                    "fps": None,
+                    "backend": None,
+                    "fourcc": None,
+                    "requested_width": None,
+                    "requested_height": None,
+                    "requested_fps": None,
+                    "requested_backend": None,
+                    "requested_fourcc": None,
+                    "profile_id": profile_id,
+                }
+                for index, name in enumerate(name_hints[:limit])
+            ]
+            return {"cameras": cameras}
+
         cameras: list[dict] = []
         for index in range(limit):
             capture, capture_report = self._probe_camera_capture(index)

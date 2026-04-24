@@ -812,8 +812,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.camera_index.blockSignals(True)
         self.camera_index.clear()
         if not cameras:
-            self.camera_index.addItem("Refresh cameras to probe native inputs", None)
-            self.camera_hint.setText("Refresh cameras, then select one to identify it visually.")
+            self.camera_index.addItem("Refresh cameras to enumerate native inputs", None)
+            self.camera_hint.setText("Refresh cameras, then select one to start preview.")
             self.camera_index.blockSignals(False)
             return
         for camera in cameras:
@@ -823,7 +823,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         selected = self._selected_camera()
         if selected is not None:
             self.camera_hint.setText(
-                f"Selected {selected['name']} on index {selected['index']}. Live preview should start automatically."
+                f"Selected {selected['name']} on index {selected['index']}. Choose it again to start preview."
             )
 
     def _refresh_cameras(self) -> None:

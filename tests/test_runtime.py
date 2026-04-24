@@ -150,5 +150,59 @@ def test_preview_camera_does_not_reprobe_after_frame_failure(tmp_path, monkeypat
     assert runtime.preview_camera_index is None
 
 
+def test_runtime_cameras_uses_windows_name_enumeration_without_probings(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    monkeypatch.setattr(runtime, "_windows_camera_name_hints", lambda: ["USB Cam", "OBS Virtual Camera"])
+
+    def fail_probe(_camera_index: int):
+        raise AssertionError("runtime_cameras() should not probe captures when Windows names are available")
+
+    monkeypatch.setattr(runtime, "_probe_camera_capture", fail_probe)
+
+    payload = runtime.runtime_cameras(max_index=4)
+
+    assert payload["cameras"] == [
+        {
+            "index": 0,
+            "name": "USB Cam",
+            "system_name_hint": "USB Cam",
+            "width": None,
+            "height": None,
+            "fps": None,
+            "backend": None,
+            "fourcc": None,
+            "requested_width": None,
+            "requested_height": None,
+            "requested_fps": None,
+            "requested_backend": None,
+            "requested_fourcc": None,
+            "profile_id": "webcam_2k_4_3",
+        },
+        {
+            "index": 1,
+            "name": "OBS Virtual Camera",
+            "system_name_hint": "OBS Virtual Camera",
+            "width": None,
+            "height": None,
+            "fps": None,
+            "backend": None,
+            "fourcc": None,
+            "requested_width": None,
+            "requested_height": None,
+            "requested_fps": None,
+            "requested_backend": None,
+            "requested_fourcc": None,
+            "profile_id": "webcam_2k_4_3",
+        },
+    ]
+
+
 def test_desktop_module_imports_without_pyside6() -> None:
     assert callable(desktop_main)
