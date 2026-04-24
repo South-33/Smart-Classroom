@@ -23,6 +23,7 @@ def test_runtime_exposes_yolo26_main_presets(tmp_path) -> None:
     preset_ids = [preset["id"] for preset in runtime.get_model_presets()["presets"]]
 
     assert preset_ids == [
+        "yolo26s-bytetrack-adaface-efficient",
         "yolo26s-bytetrack-adaface",
         "yolo26s-bytetrack-adaface-plus",
         "yolo26s-bytetrack-insightface",

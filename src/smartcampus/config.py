@@ -17,8 +17,8 @@ DEFAULT_CAMERA_PREFERRED_FPS: tuple[float, ...] = (30.0, 25.0, 20.0, 15.0)
 
 @dataclass(slots=True)
 class ModelConfig:
-    preset_id: str = "yolo26s-bytetrack-adaface"
-    preset_label: str = "YOLO26s + ByteTrack + AdaFace"
+    preset_id: str = "yolo26s-bytetrack-adaface-efficient"
+    preset_label: str = "YOLO26s + ByteTrack + AdaFace Efficient"
     yolo_model: str = "yolo26s.pt"
     tracker: str = "bytetrack.yaml"
     person_confidence: float = 0.3
@@ -48,7 +48,7 @@ class FaceConfig:
     match_margin: float = 0.08
     min_track_face_hits: int = 3
     max_face_checks_per_track: int | None = None
-    face_check_interval: int = 1
+    face_check_interval: int = 2
     enrollment_pose: "EnrollmentPoseConfig" = field(default_factory=lambda: EnrollmentPoseConfig())
 
 

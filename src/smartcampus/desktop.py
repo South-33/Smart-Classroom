@@ -808,7 +808,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.suite_preset_list.addItem(suite_item)
 
         if self.presets:
-            default_index = next((index for index, preset in enumerate(self.presets) if preset["id"] == "yolo26s-bytetrack-adaface"), 0)
+            default_index = next((index for index, preset in enumerate(self.presets) if preset["id"] == "yolo26s-bytetrack-adaface-efficient"), 0)
             self.preset_list.setCurrentRow(default_index)
 
         self.stress_preset_list.clear()

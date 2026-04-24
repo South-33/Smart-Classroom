@@ -8,7 +8,7 @@ from smartcampus.config import default_app_config, default_config_payload, load_
 def test_config_defaults_to_unlimited_face_checks() -> None:
     config = load_config_payload(None)
 
-    assert config.model.preset_id == "yolo26s-bytetrack-adaface"
+    assert config.model.preset_id == "yolo26s-bytetrack-adaface-efficient"
     assert config.model.yolo_model == "yolo26s.pt"
     assert config.model.face_backend == "adaface"
     assert config.face.max_face_checks_per_track is None

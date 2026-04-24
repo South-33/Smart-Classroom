@@ -221,7 +221,8 @@ Ultralytics YOLO is AGPL-3.0. Fine for research and self-hosted campus use. It r
 
 | ID | Stack | Purpose |
 |---|---|---|
-| `yolo26s-bytetrack-adaface` | YOLO26s + ByteTrack + SCRFD + AdaFace | **Default** |
+| `yolo26s-bytetrack-adaface-efficient` | YOLO26s + ByteTrack + SCRFD + AdaFace | **Default live cadence** |
+| `yolo26s-bytetrack-adaface` | YOLO26s + ByteTrack + SCRFD + AdaFace | Full-cadence face/PAD/AdaFace on every frame |
 | `yolo26s-bytetrack-adaface-plus` | Same stack, loose face gates | Gate starvation diagnosis |
 | `yolo26s-bytetrack-insightface` | YOLO26s + ByteTrack + SCRFD + ArcFace | Legacy recognition control |
 

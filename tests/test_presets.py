@@ -8,6 +8,7 @@ def test_preset_catalog_exposes_expected_presets() -> None:
     preset_ids = [preset["id"] for preset in presets]
 
     assert preset_ids == [
+        "yolo26s-bytetrack-adaface-efficient",
         "yolo26s-bytetrack-adaface",
         "yolo26s-bytetrack-adaface-plus",
         "yolo26s-bytetrack-insightface"
@@ -24,8 +25,8 @@ def test_get_model_preset_returns_full_config() -> None:
     assert preset.config["face"]["enrollment_pose"]["enabled"] is True
 
 
-def test_adaface_preset_declares_backend_specific_model_path() -> None:
-    preset = get_model_preset("yolo26s-bytetrack-adaface")
+def test_adaface_efficient_preset_declares_backend_specific_model_path() -> None:
+    preset = get_model_preset("yolo26s-bytetrack-adaface-efficient")
 
     assert preset is not None
     assert preset.config["model"]["face_backend"] == "adaface"
@@ -33,6 +34,15 @@ def test_adaface_preset_declares_backend_specific_model_path() -> None:
     assert preset.config["model"]["yolo_model"] == "yolo26s.pt"
     assert preset.config["face"]["min_det_score"] == 0.3
     assert preset.config["face"]["min_blur_score"] == 3.0
+    assert preset.config["face"]["face_check_interval"] == 2
+
+
+def test_full_cadence_adaface_preset_keeps_every_frame_checks() -> None:
+    preset = get_model_preset("yolo26s-bytetrack-adaface")
+
+    assert preset is not None
+    assert preset.config["model"]["face_backend"] == "adaface"
+    assert preset.config["model"]["yolo_model"] == "yolo26s.pt"
     assert preset.config["face"]["face_check_interval"] == 1
 
 

@@ -1,7 +1,7 @@
 {
   "model": {
-    "preset_id": "yolo26s-bytetrack-adaface",
-    "preset_label": "YOLO26s + ByteTrack + AdaFace",
+    "preset_id": "yolo26s-bytetrack-adaface-efficient",
+    "preset_label": "YOLO26s + ByteTrack + AdaFace Efficient",
     "yolo_model": "yolo26s.pt",
     "tracker": "bytetrack.yaml",
     "person_confidence": 0.3,
@@ -27,7 +27,7 @@
     "match_margin": 0.06,
     "min_track_face_hits": 2,
     "max_face_checks_per_track": null,
-    "face_check_interval": 1
+    "face_check_interval": 2
   },
   "liveness": {
     "antispoof_bbox_expand": 1.5,
