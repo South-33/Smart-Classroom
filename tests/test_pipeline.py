@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 from smartcampus.doorway import DoorwayStateMachine
+import smartcampus.pipeline as pipeline_module
 from smartcampus.pipeline import DoorwayPipeline, _FrameFreshnessMonitor
 from smartcampus.types import FaceObservation, FacePose, FaceSearchResult, MatchResult, PersonTrack
 
@@ -257,6 +259,39 @@ def test_identity_search_prefers_head_focused_crop_for_face_detection() -> None:
     assert state.face_hits == 1
     assert pipeline.face_embedder.calls == [(144, 160)]
     assert state.last_face_bbox == (20, 30, 100, 120)
+
+
+def test_open_video_capture_skips_msmf_fallback_for_windows_mjpeg_cameras(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = CameraConfig(
+        preferred_backend_order=("DSHOW", "MSMF", "DEFAULT"),
+        prefer_mjpeg=True,
+    )
+
+    calls: list[tuple[int | None, int | None]] = []
+
+    class FakeCapture:
+        def __init__(self, source=None, backend=None) -> None:
+            calls.append((source, backend))
+
+        def isOpened(self) -> bool:
+            return False
+
+        def release(self) -> None:
+            return None
+
+    monkeypatch.setattr(pipeline_module.sys, "platform", "win32")
+    monkeypatch.setattr(
+        pipeline_module,
+        "DirectShowCameraCapture",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("dshow failed")),
+    )
+    monkeypatch.setattr(pipeline_module.cv2, "VideoCapture", FakeCapture)
+
+    capture, negotiation = pipeline_module.open_video_capture(1, cfg)
+
+    assert negotiation is None
+    assert capture.isOpened() is False
+    assert calls == [(1, getattr(pipeline_module.cv2, "CAP_DSHOW", None)), (None, None)]
 
 
 def test_identity_updates_capture_pose_state() -> None:

@@ -479,6 +479,7 @@ def open_video_capture(
         return cv2.VideoCapture(source), None
 
     profile = cfg.active_profile()
+    dshow_native_only = sys.platform == "win32" and profile.prefer_mjpeg and "DSHOW" in profile.preferred_backend_order
 
     backend_map = {
         "MSMF": getattr(cv2, "CAP_MSMF", None),
@@ -510,6 +511,14 @@ def open_video_capture(
                 )
                 return capture, negotiation
 
+        if dshow_native_only and backend_name in {"MSMF", "DEFAULT"}:
+            logger.warning(
+                "Skipping %s fallback for camera index %s after DirectShow-native path failed",
+                backend_name,
+                source,
+            )
+            continue
+
         backend = backend_map.get(backend_name)
         capture = cv2.VideoCapture(source) if backend is None else cv2.VideoCapture(source, backend)
         if capture.isOpened():
@@ -531,7 +540,7 @@ def open_video_capture(
             return capture, negotiation
         capture.release()
 
-    return cv2.VideoCapture(source), None
+    return cv2.VideoCapture(), None
 
 
 class DoorwayPipeline:
