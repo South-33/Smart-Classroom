@@ -7,6 +7,7 @@ from pathlib import Path
 from smartcampus.backends import ADAFACE_BACKEND_ID, INSIGHTFACE_BACKEND_ID, OPENCV_SFACE_BACKEND_ID, backend_id_for_name
 from smartcampus.backends.adaface_embedder import _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
 from smartcampus.backends import factory
+from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 
 
@@ -71,3 +72,12 @@ def test_auto_detect_kprokofi_config_prefers_configs_directory(tmp_path) -> None
     detected = _auto_detect_kprokofi_config(repo_root)
 
     assert detected == preferred
+
+
+def test_detector_imgsz_for_shape_caps_longest_side_preserving_aspect_ratio() -> None:
+    assert detector_imgsz_for_shape((1536, 2048, 3), 640) == (480, 640)
+    assert detector_imgsz_for_shape((1080, 1920, 3), 960) == (540, 960)
+
+
+def test_detector_imgsz_for_shape_does_not_upscale_small_frames() -> None:
+    assert detector_imgsz_for_shape((480, 640, 3), 960) == (480, 640)

@@ -11,6 +11,7 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.model.preset_id == "yolo26s-bytetrack-adaface-efficient"
     assert config.model.yolo_model == "yolo26s.pt"
     assert config.model.face_backend == "adaface"
+    assert config.model.detector_max_side == 640
     assert config.face.max_face_checks_per_track is None
     assert config.face.enrollment_pose.enabled is True
     assert config.camera.preferred_backend_order == ("MSMF", "DEFAULT", "DSHOW")
@@ -193,3 +194,26 @@ def test_config_accepts_adaface_backend() -> None:
 
     assert config.model.face_backend == "adaface"
     assert config.model.adaface_model_path == "data/models/adaface_ir101_ms1mv2.pt"
+
+
+def test_config_accepts_explicit_detector_max_side() -> None:
+    config = load_config_payload(
+        {
+            "model": {
+                "detector_max_side": 960,
+            }
+        }
+    )
+
+    assert config.model.detector_max_side == 960
+
+
+def test_config_rejects_tiny_detector_max_side() -> None:
+    with pytest.raises(ValueError):
+        load_config_payload(
+            {
+                "model": {
+                    "detector_max_side": 16,
+                }
+            }
+        )

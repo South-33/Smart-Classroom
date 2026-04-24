@@ -9,8 +9,22 @@ PERSON_CLASS_ID = 0
 PERSON_CLASS_NAME = "person"
 
 
+def detector_imgsz_for_shape(frame_shape: tuple[int, ...], max_side: int | None) -> tuple[int, int] | None:
+    if max_side is None or max_side <= 0 or len(frame_shape) < 2:
+        return None
+    frame_height = int(frame_shape[0])
+    frame_width = int(frame_shape[1])
+    longest_side = max(frame_height, frame_width)
+    if longest_side <= max_side:
+        return (frame_height, frame_width)
+    scale = float(max_side) / float(longest_side)
+    resized_height = max(32, int(round(frame_height * scale)))
+    resized_width = max(32, int(round(frame_width * scale)))
+    return (resized_height, resized_width)
+
+
 class UltralyticsTrackerBackend:
-    def __init__(self, model_name: str, tracker_name: str, confidence: float) -> None:
+    def __init__(self, model_name: str, tracker_name: str, confidence: float, detector_max_side: int | None = None) -> None:
         try:
             from ultralytics import YOLO
         except ImportError as exc:
@@ -19,17 +33,21 @@ class UltralyticsTrackerBackend:
         self.model = YOLO(model_name)
         self.tracker_name = tracker_name
         self.confidence = confidence
+        self.detector_max_side = detector_max_side
         self.last_non_person_detections: list[SceneDetection] = []
 
     def track(self, frame: np.ndarray) -> list[PersonTrack]:
         self.last_non_person_detections = []
-        results = self.model.track(
-            frame,
-            persist=True,
-            tracker=self.tracker_name,
-            conf=self.confidence,
-            verbose=False
-        )
+        track_kwargs = {
+            "persist": True,
+            "tracker": self.tracker_name,
+            "conf": self.confidence,
+            "verbose": False,
+        }
+        detector_imgsz = detector_imgsz_for_shape(frame.shape, self.detector_max_side)
+        if detector_imgsz is not None:
+            track_kwargs["imgsz"] = detector_imgsz
+        results = self.model.track(frame, **track_kwargs)
         result = results[0]
         boxes = getattr(result, "boxes", None)
         if boxes is None or boxes.id is None:

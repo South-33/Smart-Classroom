@@ -22,6 +22,7 @@ class ModelConfig:
     yolo_model: str = "yolo26s.pt"
     tracker: str = "bytetrack.yaml"
     person_confidence: float = 0.3
+    detector_max_side: int = 640
     face_backend: str = "adaface"
     face_det_size: tuple[int, int] = (640, 640)
     face_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
@@ -306,6 +307,8 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("doorway.stable_frames must be >= 1")
     if not 0.0 < config.model.person_confidence <= 1.0:
         raise ValueError("model.person_confidence must be between 0 and 1")
+    if config.model.detector_max_side < 32:
+        raise ValueError("model.detector_max_side must be >= 32")
     if config.model.face_backend not in {"insightface", "adaface", "opencv_sface"}:
         raise ValueError("model.face_backend must be 'insightface', 'adaface', or 'opencv_sface'")
     if config.face.min_face_size < 1:
@@ -476,6 +479,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             yolo_model=model.get("yolo_model", defaults.model.yolo_model),
             tracker=model.get("tracker", defaults.model.tracker),
             person_confidence=float(model.get("person_confidence", defaults.model.person_confidence)),
+            detector_max_side=int(model.get("detector_max_side", defaults.model.detector_max_side)),
             face_backend=str(model.get("face_backend", defaults.model.face_backend)),
             face_det_size=tuple(model.get("face_det_size", defaults.model.face_det_size)),
             face_providers=tuple(model.get("face_providers", defaults.model.face_providers)),

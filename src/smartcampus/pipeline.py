@@ -607,7 +607,8 @@ class DoorwayPipeline:
         self.tracker = UltralyticsTrackerBackend(
             model_name=config.model.yolo_model,
             tracker_name=config.model.tracker,
-            confidence=config.model.person_confidence
+            confidence=config.model.person_confidence,
+            detector_max_side=config.model.detector_max_side,
         )
         self.face_embedder = create_face_embedder(config)
         self.doorway = DoorwayStateMachine(config.doorway)
