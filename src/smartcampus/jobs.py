@@ -128,6 +128,7 @@ class JobRecord:
     events_path: Path | None = None
     frame_log_path: Path | None = None
     latest_frame_bytes: bytes | None = None
+    latest_stage_frame: np.ndarray | None = None
     latest_tracks: list[TrackSnapshot] = field(default_factory=list)
     track_observations: dict[int, list[dict]] = field(default_factory=dict)
     last_observed_face_hits: dict[int, int] = field(default_factory=dict)
@@ -526,6 +527,12 @@ class JobManager:
         with self._lock:
             return record.latest_frame_bytes
 
+    def get_latest_stage_frame(self, record: JobRecord) -> np.ndarray | None:
+        with self._lock:
+            if record.latest_stage_frame is None:
+                return None
+            return np.array(record.latest_stage_frame, copy=True)
+
     def _track_snapshot_payload(self, track: TrackSnapshot, *, include_session: bool = False, record: JobRecord | None = None) -> dict:
         payload = {
             "track_id": track.track_id,
@@ -905,6 +912,7 @@ class JobManager:
 
             with self._lock:
                 record.latest_tracks = snapshots
+                record.latest_stage_frame = np.array(rendered_frame, copy=True)
                 record.frame_count = frame_index + 1
                 self._record_track_observations_locked(record, snapshots)
                 self._advance_enrollment_sessions_locked(record, snapshots)
@@ -934,6 +942,7 @@ class JobManager:
             if not ok:
                 return
             with self._lock:
+                record.latest_stage_frame = np.array(frame, copy=True)
                 record.latest_frame_bytes = encoded.tobytes()
 
         return writer

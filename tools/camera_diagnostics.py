@@ -7,7 +7,6 @@ import sys
 import time
 
 import cv2
-import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -23,13 +22,6 @@ def _timestamp() -> str:
 
 def _log(message: str) -> None:
     print(f"[{_timestamp()}] {message}")
-
-
-def _decode_frame(frame_bytes: bytes) -> np.ndarray:
-    frame = cv2.imdecode(np.frombuffer(frame_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
-    if frame is None:
-        raise RuntimeError("Unable to decode preview JPEG")
-    return frame
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -107,7 +99,7 @@ def main() -> int:
                     f"auto_exposure={payload.get('auto_exposure')}"
                 )
                 if args.save_dir is not None:
-                    frame = _decode_frame(payload["frame_bytes"])
+                    frame = payload["frame"]
                     output_path = args.save_dir / f"camera_{camera_index}_frame_{frame_number + 1}.jpg"
                     if not cv2.imwrite(str(output_path), frame):
                         raise RuntimeError(f"Unable to save preview frame to {output_path}")

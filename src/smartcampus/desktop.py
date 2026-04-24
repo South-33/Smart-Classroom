@@ -5,13 +5,15 @@ import time
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from .backends import backend_id_for_name
 from .config import default_app_config
 from .runtime import SmartCampusRuntime
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
     from PySide6.QtCore import Qt, QTimer
-    from PySide6.QtGui import QAction, QPixmap
+    from PySide6.QtGui import QAction, QImage, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
         QComboBox,
@@ -184,6 +186,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.preview_camera_index: int | None = None
         self.preview_metrics: dict[str, float | int | str | None] = {}
         self.preview_frame_times: list[float] = []
+        self.display_fps_cap: int | None = None
         self.ui_refresh_frames = 0
         self.last_selected_case_id: str | None = None
 
@@ -194,7 +197,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._create_menu()
 
         self.refresh_timer = QTimer(self)
-        self.refresh_timer.setInterval(120)
+        self.refresh_timer.setInterval(50)
         self.refresh_timer.timeout.connect(self._refresh_loop)
         self.refresh_timer.start()
 
@@ -204,8 +207,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.ui_timer.start()
 
         self.preview_timer = QTimer(self)
-        self.preview_timer.setInterval(90)
+        self.preview_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self.preview_timer.setInterval(16)
         self.preview_timer.timeout.connect(self._tick_camera_preview)
+
+        self.stage_timer = QTimer(self)
+        self.stage_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self.stage_timer.setInterval(16)
+        self.stage_timer.timeout.connect(self._tick_live_stage)
+        self.stage_timer.start()
 
         self._refresh_presets()
         self._refresh_runtime_state()
@@ -327,6 +337,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         camera_row.addWidget(self.camera_index, 1)
         camera_row.addWidget(self.refresh_cameras_button)
         source_form.addRow("Camera", camera_row)
+        self.display_fps_cap_combo = QComboBox()
+        self.display_fps_cap_combo.addItem("Auto", None)
+        for fps_cap in (10, 15, 20, 24, 30, 45, 60):
+            self.display_fps_cap_combo.addItem(f"{fps_cap} FPS", fps_cap)
+        self.display_fps_cap_combo.currentIndexChanged.connect(self._sync_display_fps_cap)
+        source_form.addRow("Display cap", self.display_fps_cap_combo)
         self.camera_hint = QLabel("Refresh cameras, then select one to identify it visually.")
         self.camera_hint.setWordWrap(True)
         self.camera_hint.setObjectName("muted")
@@ -363,9 +379,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_repeats = QLabel("--")
         self.metric_track_count = QLabel("--")
         self.metric_resolution = QLabel("--")
-        metrics_layout.addWidget(QLabel("Input FPS"), 0, 0)
+        self.metric_source_fps_title = QLabel("Input FPS")
+        self.metric_reported_fps_title = QLabel("Driver FPS")
+        metrics_layout.addWidget(self.metric_source_fps_title, 0, 0)
         metrics_layout.addWidget(self.metric_source_fps, 0, 1)
-        metrics_layout.addWidget(QLabel("Driver FPS"), 0, 2)
+        metrics_layout.addWidget(self.metric_reported_fps_title, 0, 2)
         metrics_layout.addWidget(self.metric_reported_fps, 0, 3)
         metrics_layout.addWidget(QLabel("Unique FPS"), 1, 0)
         metrics_layout.addWidget(self.metric_unique_fps, 1, 1)
@@ -914,6 +932,27 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if is_video:
             self._stop_camera_preview()
 
+    def _apply_display_timer_policy(self) -> None:
+        if self.display_fps_cap is None or self.display_fps_cap <= 0:
+            interval_ms = 16
+        else:
+            interval_ms = max(1, int(round(1000.0 / float(self.display_fps_cap))))
+        self.preview_timer.setInterval(interval_ms)
+        self.stage_timer.setInterval(interval_ms)
+
+    def _sync_display_fps_cap(self) -> None:
+        self.display_fps_cap = self.display_fps_cap_combo.currentData()
+        self._apply_display_timer_policy()
+        self.preview_frame_times.clear()
+
+    def _set_metric_mode(self, mode: str) -> None:
+        if mode == "preview":
+            self.metric_source_fps_title.setText("Display FPS")
+            self.metric_reported_fps_title.setText("Driver FPS")
+            return
+        self.metric_source_fps_title.setText("Input FPS")
+        self.metric_reported_fps_title.setText("Driver FPS")
+
     def _preview_selected_camera(self) -> None:
         if self.source_mode.currentText() != "Camera" or self.current_job_id is not None:
             return
@@ -922,6 +961,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
         self.preview_active = True
         self.preview_camera_index = int(camera["index"])
+        self._apply_display_timer_policy()
         if not self.preview_timer.isActive():
             self.preview_timer.start()
         self._tick_camera_preview()
@@ -966,8 +1006,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             "requested_backend": payload.get("requested_backend"),
             "requested_fourcc": payload.get("requested_fourcc"),
         }
+        self._set_metric_mode("preview")
         self._update_metrics(self.preview_metrics)
-        self._set_stage_from_bytes(payload["frame_bytes"])
+        self._set_stage_from_frame(payload["frame"])
         sample_fps_label = "?" if preview_fps is None else f"{preview_fps:.1f}"
         reported_fps_label = "?" if payload["fps"] is None else f"{payload['fps']:.1f}"
         backend_label = payload.get("backend") or "unknown"
@@ -987,16 +1028,30 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         requested_mode += f" via {requested_backend}/{requested_fourcc}."
         system_hint = camera.get("system_name_hint")
         hint_line = "" if not system_hint else f" Windows hint: {system_hint}."
+        cap_line = "" if self.display_fps_cap is None else f" Display cap: {self.display_fps_cap} FPS."
         self.camera_hint.setText(
             f"Previewing {camera['name']} on index {camera['index']} via {backend_label}. "
-            f"Preview sampling: {sample_fps_label} FPS; driver reports {reported_fps_label} FPS "
+            f"Display sampling: {sample_fps_label} FPS; driver reports {reported_fps_label} FPS "
             f"for {payload['width']}x{payload['height']} ({fourcc_label})."
-            f"{requested_mode}{hint_line}"
+            f"{requested_mode}{cap_line}{hint_line}"
         )
         self.frame_summary.setText(
             f"Camera preview | {camera['name']} | index {camera['index']} | "
-            f"{payload['width']}x{payload['height']} | sample {sample_fps_label} FPS | report {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
+            f"{payload['width']}x{payload['height']} | display {sample_fps_label} FPS | driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
         )
+
+    def _tick_live_stage(self) -> None:
+        if self.current_job_id is None or self.current_job_payload is None:
+            return
+        if self.current_job_payload["source_kind"] != "camera":
+            return
+        if self.current_job_payload["status"] != "running":
+            return
+        try:
+            frame = self.runtime.get_latest_stage_frame(self.current_job_id)
+        except KeyError:
+            return
+        self._set_stage_from_frame(frame)
 
     def _stop_camera_preview(self) -> None:
         self.preview_active = False
@@ -1006,6 +1061,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if self.preview_timer.isActive():
             self.preview_timer.stop()
         self.runtime.stop_camera_preview()
+        self._set_metric_mode("run" if self.current_job_id is not None else "idle")
         if self.current_job_id is None:
             self._update_metrics({})
 
@@ -1074,6 +1130,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
         self.current_job_payload = payload
         self.status_chip.setText(payload["status"])
+        self._set_metric_mode("run")
         self._update_metrics(payload.get("metrics") or {})
         self._update_tracks(payload["tracks"])
         self._update_events(payload["events"])
@@ -1200,6 +1257,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _update_stage(self, payload: dict) -> None:
         if self.current_job_id is None:
             return
+        if payload["source_kind"] == "camera" and payload["status"] == "running":
+            return
         if payload["status"] == "completed" and payload["source_kind"] == "video" and self.frame_history:
             return
         try:
@@ -1212,10 +1271,32 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         pixmap = QPixmap()
         if not pixmap.loadFromData(payload, "JPG"):
             return
+        self._set_stage_from_pixmap(pixmap)
+
+    def _set_stage_from_frame(self, frame) -> None:
+        if frame is None:
+            return
+        frame = np.ascontiguousarray(frame)
+        height, width = frame.shape[:2]
+        bytes_per_line = int(frame.strides[0])
+        image = QImage(frame.data, width, height, bytes_per_line, QImage.Format.Format_BGR888).copy()
+        pixmap = QPixmap.fromImage(image)
+        self._set_stage_from_pixmap(pixmap)
+
+    def _set_stage_from_pixmap(self, pixmap: QPixmap) -> None:
+        transform_mode = Qt.TransformationMode.SmoothTransformation
+        if self.preview_active:
+            transform_mode = Qt.TransformationMode.FastTransformation
+        elif (
+            self.current_job_payload is not None
+            and self.current_job_payload.get("source_kind") == "camera"
+            and self.current_job_payload.get("status") == "running"
+        ):
+            transform_mode = Qt.TransformationMode.FastTransformation
         scaled = pixmap.scaled(
             self.stage_label.size(),
             Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation
+            transform_mode,
         )
         self.stage_label.setPixmap(scaled)
         self.ui_refresh_frames += 1

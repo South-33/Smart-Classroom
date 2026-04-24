@@ -374,6 +374,13 @@ class SmartCampusRuntime:
             raise KeyError("Frame not ready")
         return payload
 
+    def get_latest_stage_frame(self, job_id: str) -> np.ndarray:
+        record = self.get_job_record(job_id)
+        payload = self.job_manager.get_latest_stage_frame(record)
+        if payload is None:
+            raise KeyError("Frame not ready")
+        return payload
+
     def get_frame_history(self, job_id: str, start: int = 0, limit: int = 1000) -> dict:
         record = self.get_job_record(job_id)
         frames = self.job_manager.get_frame_history(record, start=start, limit=limit)
@@ -582,18 +589,15 @@ class SmartCampusRuntime:
             if not ok or frame is None or frame.size == 0:
                 self._release_preview_capture_locked()
                 raise RuntimeError("Camera preview frame is unavailable")
-            frame = normalize_camera_frame(frame, self._load_probe_camera_config())
+            frame = np.ascontiguousarray(normalize_camera_frame(frame, self._load_probe_camera_config()))
 
             width = int(frame.shape[1])
             height = int(frame.shape[0])
             fps = float(capture.get(5) or 0.0)
             exposure = float(capture.get(cv2.CAP_PROP_EXPOSURE) or 0.0)
             auto_exposure = float(capture.get(cv2.CAP_PROP_AUTO_EXPOSURE) or 0.0)
-            encoded_ok, encoded = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
-            if not encoded_ok:
-                raise RuntimeError("Unable to encode camera preview")
             return {
-                "frame_bytes": encoded.tobytes(),
+                "frame": frame,
                 "width": width,
                 "height": height,
                 "fps": round(fps, 2) if fps > 0 else None,

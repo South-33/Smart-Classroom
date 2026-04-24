@@ -205,11 +205,11 @@ def test_preview_camera_applies_flip_from_project_config(tmp_path, monkeypatch: 
     )
 
     payload = runtime.preview_camera(0)
-    decoded = cv2.imdecode(np.frombuffer(payload["frame_bytes"], dtype=np.uint8), cv2.IMREAD_COLOR)
+    frame = payload["frame"]
 
-    assert decoded is not None
-    top_half_red = float(decoded[:20, :, 2].mean())
-    bottom_half_green = float(decoded[20:, :, 1].mean())
+    assert frame is not None
+    top_half_red = float(frame[:20, :, 2].mean())
+    bottom_half_green = float(frame[20:, :, 1].mean())
     assert top_half_red > 150.0
     assert bottom_half_green > 150.0
 
