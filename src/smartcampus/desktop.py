@@ -280,6 +280,32 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         scroll.setWidget(content)
         return scroll
 
+    def _build_collapsible_group(self, title: str, *, expanded: bool = False) -> tuple[QGroupBox, QVBoxLayout]:
+        group = QGroupBox(title)
+        layout = QVBoxLayout(group)
+        header = QHBoxLayout()
+        header.addStretch(1)
+        toggle = QPushButton("Hide" if expanded else "Show")
+        toggle.setCheckable(True)
+        toggle.setChecked(expanded)
+        toggle.setMinimumWidth(68)
+        header.addWidget(toggle)
+        layout.addLayout(header)
+
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(8)
+        body.setVisible(expanded)
+        layout.addWidget(body)
+
+        def _sync(visible: bool) -> None:
+            body.setVisible(visible)
+            toggle.setText("Hide" if visible else "Show")
+
+        toggle.toggled.connect(_sync)
+        return group, body_layout
+
     def _build_run_tab(self) -> QWidget:
         tab = QWidget()
         layout = QVBoxLayout(tab)
@@ -316,39 +342,6 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         source_form.addRow("Clip", video_row)
         layout.addWidget(source_group)
 
-        preset_group = QGroupBox("Model Presets")
-        preset_layout = QVBoxLayout(preset_group)
-        self.preset_list = QListWidget()
-        self.preset_list.setMinimumHeight(156)
-        self.preset_list.setWordWrap(True)
-        self.preset_list.currentRowChanged.connect(self._on_preset_selected)
-        self.preset_description = QLabel("")
-        self.preset_description.setWordWrap(True)
-        self.preset_description.setObjectName("muted")
-        preset_layout.addWidget(self.preset_list)
-        preset_layout.addWidget(self.preset_description)
-        layout.addWidget(preset_group)
-
-        tune_group = QGroupBox("Run Config")
-        tune_layout = QVBoxLayout(tune_group)
-        defaults = default_app_config()
-        self.person_confidence = _FloatSlider("Person confidence", minimum=0.1, maximum=0.9, step=0.01, initial=defaults.model.person_confidence)
-        self.hold_threshold = _FloatSlider("Face hold threshold", minimum=0.2, maximum=0.8, step=0.01, initial=defaults.face.hold_threshold)
-        self.match_threshold = _FloatSlider("Face match threshold", minimum=0.2, maximum=0.9, step=0.01, initial=defaults.face.match_threshold)
-        self.match_margin = _FloatSlider("Face match margin", minimum=0.0, maximum=0.2, step=0.01, initial=defaults.face.match_margin)
-        self.min_face_size = _IntSlider("Min face size", minimum=32, maximum=160, step=2, initial=defaults.face.min_face_size)
-        self.face_check_interval = _IntSlider("Face check interval", minimum=1, maximum=6, step=1, initial=defaults.face.face_check_interval)
-        for slider in (
-            self.person_confidence,
-            self.hold_threshold,
-            self.match_threshold,
-            self.match_margin,
-            self.min_face_size,
-            self.face_check_interval,
-        ):
-            tune_layout.addWidget(slider)
-        layout.addWidget(tune_group)
-
         run_actions = QHBoxLayout()
         self.start_button = QPushButton("Start Run")
         self.start_button.clicked.connect(self._start_run)
@@ -358,7 +351,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         run_actions.addWidget(self.stop_button)
         layout.addLayout(run_actions)
 
-        metrics_group = QGroupBox("Runtime Metrics")
+        metrics_group = QGroupBox("Live Diagnostics")
         metrics_layout = QGridLayout(metrics_group)
         self.metric_source_fps = QLabel("--")
         self.metric_reported_fps = QLabel("--")
@@ -368,28 +361,31 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_latency = QLabel("--")
         self.metric_dropped = QLabel("--")
         self.metric_repeats = QLabel("--")
+        self.metric_track_count = QLabel("--")
         self.metric_resolution = QLabel("--")
-        metrics_layout.addWidget(QLabel("Delivery FPS"), 0, 0)
+        metrics_layout.addWidget(QLabel("Input FPS"), 0, 0)
         metrics_layout.addWidget(self.metric_source_fps, 0, 1)
-        metrics_layout.addWidget(QLabel("Reported FPS"), 0, 2)
+        metrics_layout.addWidget(QLabel("Driver FPS"), 0, 2)
         metrics_layout.addWidget(self.metric_reported_fps, 0, 3)
         metrics_layout.addWidget(QLabel("Unique FPS"), 1, 0)
         metrics_layout.addWidget(self.metric_unique_fps, 1, 1)
-        metrics_layout.addWidget(QLabel("Processed FPS"), 1, 2)
+        metrics_layout.addWidget(QLabel("Pipeline FPS"), 1, 2)
         metrics_layout.addWidget(self.metric_processed_fps, 1, 3)
-        metrics_layout.addWidget(QLabel("Repeats"), 2, 0)
-        metrics_layout.addWidget(self.metric_repeats, 2, 1)
+        metrics_layout.addWidget(QLabel("Visible Tracks"), 2, 0)
+        metrics_layout.addWidget(self.metric_track_count, 2, 1)
         metrics_layout.addWidget(QLabel("Latency"), 2, 2)
         metrics_layout.addWidget(self.metric_latency, 2, 3)
-        metrics_layout.addWidget(QLabel("UI FPS"), 3, 0)
-        metrics_layout.addWidget(self.metric_ui_fps, 3, 1)
+        metrics_layout.addWidget(QLabel("Repeated"), 3, 0)
+        metrics_layout.addWidget(self.metric_repeats, 3, 1)
         metrics_layout.addWidget(QLabel("Dropped"), 3, 2)
         metrics_layout.addWidget(self.metric_dropped, 3, 3)
-        metrics_layout.addWidget(QLabel("Source"), 4, 0)
-        metrics_layout.addWidget(self.metric_resolution, 4, 1, 1, 3)
+        metrics_layout.addWidget(QLabel("UI FPS"), 4, 0)
+        metrics_layout.addWidget(self.metric_ui_fps, 4, 1)
+        metrics_layout.addWidget(QLabel("Source"), 5, 0)
+        metrics_layout.addWidget(self.metric_resolution, 5, 1, 1, 3)
         layout.addWidget(metrics_group)
 
-        tracks_group = QGroupBox("Tracks")
+        tracks_group = QGroupBox("Face / Track Status")
         tracks_layout = QVBoxLayout(tracks_group)
         self.track_table = QTableWidget(0, 8)
         self.track_table.setHorizontalHeaderLabels(["Track", "Label", "Decision", "Candidate", "Score", "Fresh", "Usable", "Reason"])
@@ -441,6 +437,37 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.event_list.setMinimumHeight(140)
         event_layout.addWidget(self.event_list)
         layout.addWidget(event_group)
+
+        preset_group, preset_layout = self._build_collapsible_group("Model Presets", expanded=False)
+        self.preset_list = QListWidget()
+        self.preset_list.setMinimumHeight(156)
+        self.preset_list.setWordWrap(True)
+        self.preset_list.currentRowChanged.connect(self._on_preset_selected)
+        self.preset_description = QLabel("")
+        self.preset_description.setWordWrap(True)
+        self.preset_description.setObjectName("muted")
+        preset_layout.addWidget(self.preset_list)
+        preset_layout.addWidget(self.preset_description)
+        layout.addWidget(preset_group)
+
+        tune_group, tune_layout = self._build_collapsible_group("Run Config", expanded=False)
+        defaults = default_app_config()
+        self.person_confidence = _FloatSlider("Person confidence", minimum=0.1, maximum=0.9, step=0.01, initial=defaults.model.person_confidence)
+        self.hold_threshold = _FloatSlider("Face hold threshold", minimum=0.2, maximum=0.8, step=0.01, initial=defaults.face.hold_threshold)
+        self.match_threshold = _FloatSlider("Face match threshold", minimum=0.2, maximum=0.9, step=0.01, initial=defaults.face.match_threshold)
+        self.match_margin = _FloatSlider("Face match margin", minimum=0.0, maximum=0.2, step=0.01, initial=defaults.face.match_margin)
+        self.min_face_size = _IntSlider("Min face size", minimum=32, maximum=160, step=2, initial=defaults.face.min_face_size)
+        self.face_check_interval = _IntSlider("Face check interval", minimum=1, maximum=6, step=1, initial=defaults.face.face_check_interval)
+        for slider in (
+            self.person_confidence,
+            self.hold_threshold,
+            self.match_threshold,
+            self.match_margin,
+            self.min_face_size,
+            self.face_check_interval,
+        ):
+            tune_layout.addWidget(slider)
+        layout.addWidget(tune_group)
         layout.addStretch(1)
         return tab
 
@@ -809,9 +836,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if hinted:
                 self.camera_hint.setText(
                     "Windows device hint(s): " + ", ".join(hinted) + ". "
-                    "Select a device and the live preview will follow automatically."
+                    "Select a device to start preview."
                 )
-            self._preview_selected_camera()
         else:
             self.status_message.setText("No native camera inputs found.")
 
@@ -1108,6 +1134,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _update_tracks(self, tracks: list[dict]) -> None:
         self.tracks = tracks
+        visible_faces = sum(1 for track in tracks if track.get("face_bbox"))
+        self.metric_track_count.setText(f"{visible_faces} face / {len(tracks)} track" + ("" if len(tracks) == 1 else "s"))
         self.track_table.setRowCount(len(tracks))
         selected_track_id = self.enrollment_track.currentData()
         self.enrollment_track.clear()

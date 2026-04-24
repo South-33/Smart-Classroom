@@ -556,16 +556,7 @@ class SmartCampusRuntime:
             ok, frame = capture.read()
             if not ok or frame is None or frame.size == 0:
                 self._release_preview_capture_locked()
-                capture, capture_report = self._probe_camera_capture(camera_index)
-                if capture is None:
-                    raise RuntimeError("Camera preview frame is unavailable")
-                self.preview_capture = capture
-                self.preview_camera_index = camera_index
-                self.preview_capture_report = capture_report
-                ok, frame = capture.read()
-                if not ok or frame is None or frame.size == 0:
-                    self._release_preview_capture_locked()
-                    raise RuntimeError("Camera preview frame is unavailable")
+                raise RuntimeError("Camera preview frame is unavailable")
 
             width = int(frame.shape[1])
             height = int(frame.shape[0])
