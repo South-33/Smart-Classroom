@@ -4,6 +4,7 @@ import json
 import sys
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +64,81 @@ def _index_to_bool(index: int) -> bool | None:
     if index == 2:
         return False
     return None
+
+
+PREVIEW_FRESHNESS_WINDOW_MS = 10_000.0
+
+
+class _PreviewFreshnessMonitor:
+    def __init__(self) -> None:
+        self.previous_sample: np.ndarray | None = None
+        self.last_timestamp_ms: float | None = None
+        self.previous_unique_timestamp_ms: float | None = None
+        self.total_frames = 0
+        self.unique_frames = 0
+        self.repeated_frames = 0
+        self.current_repeat_run = 0
+        self.max_repeat_run = 0
+        self.current_delivered_fps: float | None = None
+        self.current_unique_fps: float | None = None
+        self.recent_frame_timestamps_ms: deque[float] = deque()
+        self.recent_unique_timestamps_ms: deque[float] = deque()
+
+    def update(self, frame: np.ndarray, timestamp_ms: float) -> dict[str, float | int | None]:
+        self.recent_frame_timestamps_ms.append(timestamp_ms)
+        cutoff_ms = timestamp_ms - PREVIEW_FRESHNESS_WINDOW_MS
+        while self.recent_frame_timestamps_ms and self.recent_frame_timestamps_ms[0] < cutoff_ms:
+            self.recent_frame_timestamps_ms.popleft()
+
+        sample = frame[::16, ::16, 1]
+        repeated = self.previous_sample is not None and np.array_equal(sample, self.previous_sample)
+        self.total_frames += 1
+
+        if repeated:
+            self.repeated_frames += 1
+            self.current_repeat_run += 1
+            self.max_repeat_run = max(self.max_repeat_run, self.current_repeat_run)
+        else:
+            self.unique_frames += 1
+            self.current_repeat_run = 0
+            if self.previous_unique_timestamp_ms is not None:
+                unique_delta_ms = timestamp_ms - self.previous_unique_timestamp_ms
+                if unique_delta_ms > 0.0:
+                    self.current_unique_fps = 1000.0 / unique_delta_ms
+            self.previous_unique_timestamp_ms = timestamp_ms
+            self.recent_unique_timestamps_ms.append(timestamp_ms)
+
+        while self.recent_unique_timestamps_ms and self.recent_unique_timestamps_ms[0] < cutoff_ms:
+            self.recent_unique_timestamps_ms.popleft()
+
+        if self.last_timestamp_ms is not None:
+            delivered_delta_ms = timestamp_ms - self.last_timestamp_ms
+            if delivered_delta_ms > 0.0:
+                self.current_delivered_fps = 1000.0 / delivered_delta_ms
+        self.last_timestamp_ms = timestamp_ms
+        self.previous_sample = np.array(sample, copy=True)
+
+        delivered_fps = None
+        unique_fps = None
+        if len(self.recent_frame_timestamps_ms) >= 2:
+            delivered_elapsed_ms = self.recent_frame_timestamps_ms[-1] - self.recent_frame_timestamps_ms[0]
+            if delivered_elapsed_ms > 0.0:
+                delivered_fps = (len(self.recent_frame_timestamps_ms) - 1) * 1000.0 / delivered_elapsed_ms
+        if len(self.recent_unique_timestamps_ms) >= 2:
+            unique_elapsed_ms = self.recent_unique_timestamps_ms[-1] - self.recent_unique_timestamps_ms[0]
+            if unique_elapsed_ms > 0.0:
+                unique_fps = (len(self.recent_unique_timestamps_ms) - 1) * 1000.0 / unique_elapsed_ms
+
+        repeat_ratio = (self.repeated_frames / self.total_frames) if self.total_frames else None
+        return {
+            "current_delivered_fps": None if self.current_delivered_fps is None else round(float(self.current_delivered_fps), 2),
+            "delivered_fps": None if delivered_fps is None else round(float(delivered_fps), 2),
+            "current_unique_fps": None if self.current_unique_fps is None else round(float(self.current_unique_fps), 2),
+            "unique_fps": None if unique_fps is None else round(float(unique_fps), 2),
+            "repeated_frames": int(self.repeated_frames),
+            "repeat_ratio": None if repeat_ratio is None else round(float(repeat_ratio), 4),
+            "max_repeat_run": int(self.max_repeat_run),
+        }
 
 
 class _FloatSlider(QWidget):  # pragma: no cover - exercised in manual desktop runs
@@ -245,6 +321,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         }
         self.preview_last_seen_sequence_by_slot: dict[str, int | None] = {
             slot_id: None for slot_id in self.CAMERA_SLOT_IDS
+        }
+        self.preview_freshness_by_slot: dict[str, _PreviewFreshnessMonitor] = {
+            slot_id: _PreviewFreshnessMonitor() for slot_id in self.CAMERA_SLOT_IDS
         }
         self.preview_workers_by_slot: dict[str, dict[str, Any]] = {}
         self.preview_state_lock = threading.RLock()
@@ -1464,6 +1543,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 parts = ["preview"]
                 if source_fps is not None:
                     parts.append(f"display {source_fps:.1f} FPS")
+                unique_fps = metrics.get("current_unique_fps", metrics.get("unique_fps"))
+                if unique_fps is not None:
+                    parts.append(f"fresh {unique_fps:.1f} FPS")
             else:
                 parts = ["idle"]
             if width and height:
@@ -1553,6 +1635,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             worker["thread"] = thread
             self.preview_workers_by_slot[slot_id] = worker
             with self.preview_state_lock:
+                self.preview_freshness_by_slot[slot_id] = _PreviewFreshnessMonitor()
                 self.preview_payloads_by_slot[slot_id] = None
                 self.preview_errors_by_slot[slot_id] = None
                 self.preview_last_seen_sequence_by_slot[slot_id] = None
@@ -1573,10 +1656,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 worker = self.preview_workers_by_slot.get(slot_id)
                 if worker is None or worker.get("camera_index") != camera_index:
                     break
+                freshness = self.preview_freshness_by_slot[slot_id].update(
+                    payload["frame"],
+                    time.perf_counter() * 1000.0,
+                )
                 sequence = int(worker.get("sequence", 0)) + 1
                 worker["sequence"] = sequence
                 self.preview_payloads_by_slot[slot_id] = {
                     **payload,
+                    **freshness,
                     "_preview_sequence": sequence,
                 }
                 self.preview_errors_by_slot[slot_id] = None
@@ -1594,6 +1682,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if isinstance(camera_index, int):
                 self.runtime.stop_camera_preview(camera_index)
         with self.preview_state_lock:
+            self.preview_freshness_by_slot[slot_id] = _PreviewFreshnessMonitor()
             self.preview_payloads_by_slot[slot_id] = None
             self.preview_errors_by_slot[slot_id] = None
             self.preview_last_seen_sequence_by_slot[slot_id] = None
@@ -1653,15 +1742,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 "source_fps": preview_fps,
                 "current_reported_source_fps": payload["fps"],
                 "reported_source_fps": payload["fps"],
-                "current_unique_fps": None,
-                "unique_fps": None,
+                "current_unique_fps": payload.get("current_unique_fps"),
+                "unique_fps": payload.get("unique_fps"),
                 "current_processed_fps": None,
                 "processed_fps": None,
                 "last_processing_ms": None,
                 "average_processing_ms": None,
                 "dropped_frames": None,
-                "repeated_frames": None,
-                "repeat_ratio": None,
+                "repeated_frames": payload.get("repeated_frames"),
+                "repeat_ratio": payload.get("repeat_ratio"),
+                "max_repeat_run": payload.get("max_repeat_run"),
                 "source_width": payload["width"],
                 "source_height": payload["height"],
                 "source_backend": payload.get("backend"),
@@ -1679,10 +1769,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             fourcc_label = payload.get("fourcc") or "?"
             self.camera_slot_hints[slot_id].setText(
                 f"Camera {slot_id}: {camera['name']} | {payload['width']}x{payload['height']} | "
-                f"display {sample_fps_label} FPS | driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
+                f"display {sample_fps_label} FPS | fresh {format_metric_value(payload.get('current_unique_fps', payload.get('unique_fps')), decimals=1)} | "
+                f"driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
             )
             self.stage_meta_labels[slot_id].setText(
                 f"{camera['name']} | {payload['width']}x{payload['height']} | display {sample_fps_label} FPS | "
+                f"fresh {format_metric_value(payload.get('current_unique_fps', payload.get('unique_fps')), decimals=1)} | "
                 f"driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
             )
         self.preview_active = any_preview

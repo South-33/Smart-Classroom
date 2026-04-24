@@ -3,7 +3,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QApplication
 import numpy as np
 
-from smartcampus.desktop import format_enrollment_session_summary, format_metric_value, format_work_split_parts
+from smartcampus.desktop import _PreviewFreshnessMonitor, format_enrollment_session_summary, format_metric_value, format_work_split_parts
 from smartcampus.desktop import DesktopWindow
 
 
@@ -125,6 +125,21 @@ def test_format_metric_value_formats_numbers_and_missing_values() -> None:
 
 def test_format_work_split_parts_use_fixed_short_segments() -> None:
     assert format_work_split_parts(33.8, None, 2.6, 1.2) == ("det 33.8", "face --", "draw 2.6", "other 1.2")
+
+
+def test_preview_freshness_monitor_tracks_unique_frames() -> None:
+    monitor = _PreviewFreshnessMonitor()
+    frame_a = np.zeros((32, 32, 3), dtype=np.uint8)
+    frame_b = np.zeros((32, 32, 3), dtype=np.uint8)
+    frame_b[0, 0, 1] = 255
+
+    first = monitor.update(frame_a, 0.0)
+    second = monitor.update(frame_b, 100.0)
+
+    assert first["unique_fps"] is None
+    assert second["current_unique_fps"] == 10.0
+    assert second["unique_fps"] == 10.0
+    assert second["repeated_frames"] == 0
 
 
 def test_desktop_camera_slots_default_to_first_two_devices() -> None:
