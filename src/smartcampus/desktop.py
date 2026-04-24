@@ -1323,6 +1323,36 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 selected[slot_id] = camera
         return selected
 
+    def _set_camera_slot_run_hint(self, slot_id: str, camera: dict | None, payload: dict) -> None:
+        metrics = payload.get("metrics") or {}
+        source_fps = metrics.get("current_source_fps", metrics.get("source_fps"))
+        pipeline_fps = metrics.get("current_processed_fps", metrics.get("processed_fps"))
+        reported_fps = metrics.get("current_reported_source_fps", metrics.get("reported_source_fps"))
+        width = metrics.get("source_width")
+        height = metrics.get("source_height")
+        backend = metrics.get("source_backend")
+        fourcc = metrics.get("source_fourcc")
+        tracks = payload.get("tracks") or []
+        visible_faces = sum(1 for track in tracks if track.get("face_bbox"))
+        track_summary = f"{visible_faces} face / {len(tracks)} track" + ("" if len(tracks) == 1 else "s")
+        camera_name = "Unknown camera" if camera is None else str(camera["name"])
+        parts = [f"Camera {slot_id}: {camera_name}"]
+        if width and height:
+            source_text = f"{width}x{height}"
+            if backend:
+                source_text += f" | {backend}"
+            if fourcc:
+                source_text += f"/{fourcc}"
+            parts.append(source_text)
+        if source_fps is not None:
+            parts.append(f"delivered {source_fps:.1f} FPS")
+        if pipeline_fps is not None:
+            parts.append(f"pipe {pipeline_fps:.1f} FPS")
+        if reported_fps is not None:
+            parts.append(f"camera {reported_fps:.1f} FPS")
+        parts.append(track_summary)
+        self.camera_slot_hints[slot_id].setText(" | ".join(parts))
+
     def _on_preset_selected(self) -> None:
         preset = self._selected_preset()
         if preset is None:
@@ -1840,6 +1870,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 continue
             self.camera_job_payloads[slot_id] = payload
             running_payloads[slot_id] = payload
+            self._set_camera_slot_run_hint(slot_id, self._selected_camera(slot_id), payload)
             metrics = payload.get("metrics") or {}
             width = metrics.get("source_width")
             height = metrics.get("source_height")
