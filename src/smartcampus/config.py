@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 
-DEFAULT_CAMERA_BACKEND_ORDER: tuple[str, ...] = ("DSHOW", "MSMF", "DEFAULT")
+DEFAULT_CAMERA_BACKEND_ORDER: tuple[str, ...] = ("MSMF", "DEFAULT", "DSHOW")
 DEFAULT_CAMERA_PREFERRED_RESOLUTIONS: tuple[tuple[int, int], ...] = (
     (1920, 1080),
     (1280, 720),
@@ -72,11 +72,11 @@ class CameraProfile:
     preferred_backend_order: tuple[str, ...] = DEFAULT_CAMERA_BACKEND_ORDER
     preferred_resolutions: tuple[tuple[int, int], ...] = DEFAULT_CAMERA_PREFERRED_RESOLUTIONS
     preferred_fps: tuple[float, ...] = DEFAULT_CAMERA_PREFERRED_FPS
-    prefer_mjpeg: bool = True
+    prefer_mjpeg: bool = False
     fps: float | None = 30.0
     forced_fps: float | None = None
-    exposure: float | None = -5.0
-    flip_vertical: bool = True
+    exposure: float | None = None
+    flip_vertical: bool = False
 
 
 @dataclass(slots=True)
@@ -98,10 +98,10 @@ class CameraConfig:
     # negotiation and lock a known-good value (for RTSP/IP streams, etc.).
     preferred_fps: tuple[float, ...] = DEFAULT_CAMERA_PREFERRED_FPS
     # Request MJPEG fourcc before setting resolution.
-    # Enables 1920x1080 on most UVC/laptop webcams (which cap at 720p in YUY2).
-    # Set to false for industrial cameras, IP streams, or cameras that don't
-    # support MJPEG (the driver will still fall back gracefully).
-    prefer_mjpeg: bool = True
+    # Keep this off for the generic default path; enable it only for known-good
+    # devices (for example the tuned 16MP USB profile) that need MJPG to reach
+    # their intended mode.
+    prefer_mjpeg: bool = False
     # Optional UVC controls reapplied whenever OpenCV or DirectShow opens a
     # native camera. Cheap UVC cameras often reset these between applications.
     fps: float | None = 30.0
@@ -110,10 +110,10 @@ class CameraConfig:
     # unreliable (e.g. a camera with a very slow startup handshake).
     # None = measure actual FPS automatically for live sources.
     forced_fps: float | None = None
-    exposure: float | None = -5.0
+    exposure: float | None = None
     # Flip native camera frames vertically after read(); useful when the module
     # is mounted upside down in the terminal enclosure.
-    flip_vertical: bool = True
+    flip_vertical: bool = False
     # Optional named capture profiles. The active profile is selected by
     # profile_id and fully replaces the capture preferences above.
     profiles: dict[str, CameraProfile] = field(default_factory=dict)
