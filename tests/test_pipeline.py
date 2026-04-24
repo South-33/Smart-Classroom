@@ -6,7 +6,7 @@ import pytest
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 from smartcampus.doorway import DoorwayStateMachine
 import smartcampus.pipeline as pipeline_module
-from smartcampus.pipeline import DoorwayPipeline, _FrameFreshnessMonitor
+from smartcampus.pipeline import CaptureNegotiation, DoorwayPipeline, _FrameFreshnessMonitor
 from smartcampus.types import FaceObservation, FacePose, FaceSearchResult, MatchResult, PersonTrack
 
 
@@ -292,6 +292,87 @@ def test_open_video_capture_skips_msmf_fallback_for_windows_mjpeg_cameras(monkey
     assert negotiation is None
     assert capture.isOpened() is False
     assert calls == [(1, getattr(pipeline_module.cv2, "CAP_DSHOW", None)), (None, None)]
+
+
+def test_process_source_reports_negotiated_camera_fps_not_startup_burst(tmp_path) -> None:
+    class FakeCapture:
+        def __init__(self) -> None:
+            self._reads = 0
+
+        def isOpened(self) -> bool:
+            return True
+
+        def read(self):
+            self._reads += 1
+            frame = np.full((120, 160, 3), 127, dtype=np.uint8)
+            if self._reads <= 3:
+                return True, frame
+            return False, None
+
+        def get(self, prop: int) -> float:
+            if prop == pipeline_module.cv2.CAP_PROP_FPS:
+                return 1454.9
+            if prop == pipeline_module.cv2.CAP_PROP_FRAME_WIDTH:
+                return 160
+            if prop == pipeline_module.cv2.CAP_PROP_FRAME_HEIGHT:
+                return 120
+            return 0.0
+
+        def release(self) -> None:
+            return None
+
+    opened: list[tuple[float, int, int, dict | None]] = []
+
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
+        camera=CameraConfig(),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.tracker = SequenceTracker([[]])
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.liveness_gate = None
+    pipeline._open_capture = lambda _source: (
+        FakeCapture(),
+        CaptureNegotiation(
+            requested_backend="DSHOW",
+            delivered_backend="DSHOW",
+            requested_fourcc="MJPG",
+            delivered_fourcc="MJPG",
+            requested_width=160,
+            requested_height=120,
+            delivered_width=160,
+            delivered_height=120,
+            requested_fps=30.0,
+            delivered_fps=30.0,
+            profile_id="default",
+        ),
+    )
+
+    pipeline.process_source(
+        source="0",
+        output_video=None,
+        events_path=tmp_path / "events.jsonl",
+        display=False,
+        on_source_opened=lambda fps, width, height, capture_info=None: opened.append((fps, width, height, capture_info)),
+    )
+
+    assert opened
+    fps, width, height, capture_info = opened[0]
+    assert fps == 30.0
+    assert width == 160
+    assert height == 120
+    assert capture_info is not None
+    assert capture_info["delivered_fps"] == 30.0
 
 
 def test_identity_updates_capture_pose_state() -> None:

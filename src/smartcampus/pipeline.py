@@ -1372,11 +1372,11 @@ class DoorwayPipeline:
         if not capture.isOpened():
             raise RuntimeError(f"Unable to open source: {source}")
 
-        # For live cameras, CAP_PROP_FPS and CAP_PROP_FRAME_WIDTH/HEIGHT are
-        # driver-reported and are frequently wrong (e.g. a 10fps webcam reports
-        # 30fps; a 1280x720 stream reports 1920x1080 after our SET call).
-        # Probe a real frame to get ground-truth resolution, and time several
-        # frames to estimate actual FPS for live sources.
+        # For live cameras, keep the driver/negotiated FPS as the nominal
+        # source rate and let the freshness monitor report the actual delivered
+        # frame cadence. Measuring startup bursts here can produce nonsense
+        # values (e.g. draining buffered frames at hundreds of FPS) and makes
+        # the UI report impossible "driver" rates.
         reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
         width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
         height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
@@ -1385,29 +1385,15 @@ class DoorwayPipeline:
         if active_camera_profile.forced_fps is not None:
             fps = active_camera_profile.forced_fps
         elif is_camera:
-            import time as _time
             # Read one frame to get actual frame dimensions.
             _ok, _probe = capture.read()
             if _ok and _probe is not None:
                 _probe = normalize_camera_frame(_probe, self.config.camera)
                 height, width = _probe.shape[:2]
-
-            # Flush warmup frames. Windows drivers frequently ignore CAP_PROP_BUFFERSIZE 
-            # and eagerly queue up 10-15 frames. We must empty them so our timer
-            # is forced to block on the physical hardware rate of the lens.
-            for _ in range(15):
-                capture.read()
-
-            # Measure real physical FPS with a 10-frame burst.
-            _t0 = _time.monotonic()
-            _burst = 0
-            for _ in range(10):
-                _ok2, _ = capture.read()
-                if _ok2:
-                    _burst += 1
-            _elapsed = _time.monotonic() - _t0
-            if _burst >= 2 and _elapsed > 0:
-                fps = round(_burst / _elapsed, 1)
+            if capture_negotiation is not None and capture_negotiation.delivered_fps is not None:
+                fps = capture_negotiation.delivered_fps
+            elif capture_negotiation is not None and capture_negotiation.requested_fps is not None:
+                fps = capture_negotiation.requested_fps
             else:
                 fps = reported_fps
         else:
