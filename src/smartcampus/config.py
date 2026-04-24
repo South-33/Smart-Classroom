@@ -73,7 +73,10 @@ class CameraProfile:
     preferred_resolutions: tuple[tuple[int, int], ...] = DEFAULT_CAMERA_PREFERRED_RESOLUTIONS
     preferred_fps: tuple[float, ...] = DEFAULT_CAMERA_PREFERRED_FPS
     prefer_mjpeg: bool = True
+    fps: float | None = 30.0
     forced_fps: float | None = None
+    exposure: float | None = -5.0
+    flip_vertical: bool = True
 
 
 @dataclass(slots=True)
@@ -99,11 +102,18 @@ class CameraConfig:
     # Set to false for industrial cameras, IP streams, or cameras that don't
     # support MJPEG (the driver will still fall back gracefully).
     prefer_mjpeg: bool = True
+    # Optional UVC controls reapplied whenever OpenCV or DirectShow opens a
+    # native camera. Cheap UVC cameras often reset these between applications.
+    fps: float | None = 30.0
     # Force a specific FPS value instead of auto-measuring from the live stream.
     # Useful when the camera is an IP stream or when the burst measurement is
     # unreliable (e.g. a camera with a very slow startup handshake).
     # None = measure actual FPS automatically for live sources.
     forced_fps: float | None = None
+    exposure: float | None = -5.0
+    # Flip native camera frames vertically after read(); useful when the module
+    # is mounted upside down in the terminal enclosure.
+    flip_vertical: bool = True
     # Optional named capture profiles. The active profile is selected by
     # profile_id and fully replaces the capture preferences above.
     profiles: dict[str, CameraProfile] = field(default_factory=dict)
@@ -115,7 +125,10 @@ class CameraConfig:
                 preferred_resolutions=self.preferred_resolutions,
                 preferred_fps=self.preferred_fps,
                 prefer_mjpeg=self.prefer_mjpeg,
+                fps=self.fps,
                 forced_fps=self.forced_fps,
+                exposure=self.exposure,
+                flip_vertical=self.flip_vertical,
             )
         profile = self.profiles.get(self.profile_id)
         if profile is None:
@@ -249,7 +262,14 @@ def _parse_camera_profile(
             default.preferred_fps,
         ),
         prefer_mjpeg=bool(value.get("prefer_mjpeg", default.prefer_mjpeg)),
-        forced_fps=float(value["forced_fps"]) if value.get("forced_fps") is not None else None,
+        fps=default.fps if "fps" not in value else (float(value["fps"]) if value["fps"] is not None else None),
+        forced_fps=default.forced_fps if "forced_fps" not in value else (
+            float(value["forced_fps"]) if value["forced_fps"] is not None else None
+        ),
+        exposure=default.exposure if "exposure" not in value else (
+            float(value["exposure"]) if value["exposure"] is not None else None
+        ),
+        flip_vertical=default.flip_vertical if "flip_vertical" not in value else bool(value["flip_vertical"]),
     )
 
 
@@ -328,6 +348,8 @@ def _validate_config(config: AppConfig) -> AppConfig:
     for fps in active_camera_profile.preferred_fps:
         if fps <= 0.0:
             raise ValueError("camera preferred_fps entries must be > 0")
+    if active_camera_profile.fps is not None and active_camera_profile.fps <= 0.0:
+        raise ValueError("camera fps must be > 0 when set")
     if active_camera_profile.forced_fps is not None and active_camera_profile.forced_fps <= 0.0:
         raise ValueError("camera forced_fps must be > 0 when set")
     if len(config.model.face_det_size) != 2 or any(value < 32 for value in config.model.face_det_size):
@@ -376,12 +398,33 @@ def load_config_payload(payload: dict | None) -> AppConfig:
     camera_profiles_raw = camera.get("profiles") or {}
     if not isinstance(camera_profiles_raw, dict):
         camera_profiles_raw = {}
+    camera_preferred_backend_order = _parse_str_tuple(
+        camera.get("preferred_backend_order"),
+        defaults.camera.preferred_backend_order,
+    )
+    camera_preferred_resolutions = _parse_resolution_list(
+        camera.get("preferred_resolutions"),
+        defaults.camera.preferred_resolutions,
+    )
+    camera_preferred_fps = _parse_float_tuple(
+        camera.get("preferred_fps"),
+        defaults.camera.preferred_fps,
+    )
+    camera_prefer_mjpeg = bool(camera.get("prefer_mjpeg", defaults.camera.prefer_mjpeg))
+    camera_fps = float(camera["fps"]) if camera.get("fps") is not None else defaults.camera.fps
+    camera_forced_fps = float(camera["forced_fps"]) if camera.get("forced_fps") is not None else None
+    camera_exposure = float(camera["exposure"]) if camera.get("exposure") is not None else defaults.camera.exposure
+    camera_flip_vertical = bool(camera.get("flip_vertical", defaults.camera.flip_vertical))
+
     default_camera_profile = CameraProfile(
-        preferred_backend_order=defaults.camera.preferred_backend_order,
-        preferred_resolutions=defaults.camera.preferred_resolutions,
-        preferred_fps=defaults.camera.preferred_fps,
-        prefer_mjpeg=defaults.camera.prefer_mjpeg,
-        forced_fps=defaults.camera.forced_fps,
+        preferred_backend_order=camera_preferred_backend_order,
+        preferred_resolutions=camera_preferred_resolutions,
+        preferred_fps=camera_preferred_fps,
+        prefer_mjpeg=camera_prefer_mjpeg,
+        fps=camera_fps,
+        forced_fps=camera_forced_fps,
+        exposure=camera_exposure,
+        flip_vertical=camera_flip_vertical,
     )
     camera_profiles = {
         str(profile_id): _parse_camera_profile(profile_payload, default_camera_profile)
@@ -439,20 +482,14 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             camera_name=str(camera.get("camera_name", defaults.camera.camera_name)),
             calibration_profile=str(camera.get("calibration_profile", defaults.camera.calibration_profile)),
             profile_id=str(camera.get("profile_id", defaults.camera.profile_id)),
-            preferred_backend_order=_parse_str_tuple(
-                camera.get("preferred_backend_order"),
-                defaults.camera.preferred_backend_order,
-            ),
-            preferred_resolutions=_parse_resolution_list(
-                camera.get("preferred_resolutions"),
-                defaults.camera.preferred_resolutions,
-            ),
-            preferred_fps=_parse_float_tuple(
-                camera.get("preferred_fps"),
-                defaults.camera.preferred_fps,
-            ),
-            prefer_mjpeg=bool(camera.get("prefer_mjpeg", defaults.camera.prefer_mjpeg)),
-            forced_fps=float(camera["forced_fps"]) if camera.get("forced_fps") is not None else None,
+            preferred_backend_order=camera_preferred_backend_order,
+            preferred_resolutions=camera_preferred_resolutions,
+            preferred_fps=camera_preferred_fps,
+            prefer_mjpeg=camera_prefer_mjpeg,
+            fps=camera_fps,
+            forced_fps=camera_forced_fps,
+            exposure=camera_exposure,
+            flip_vertical=camera_flip_vertical,
             profiles=camera_profiles,
         ),
         liveness=LivenessConfig(

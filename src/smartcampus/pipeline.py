@@ -3,8 +3,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 import json
+import logging
 from math import hypot
 from pathlib import Path
+import sys
+import threading
+from time import perf_counter, sleep
 
 import cv2
 import numpy as np
@@ -23,6 +27,8 @@ RECENT_GUEST_REUSE_MAX_GAP_FRAMES = 8
 RECENT_GUEST_REUSE_MAX_DISTANCE_RATIO = 0.55
 RECENT_GUEST_REUSE_MIN_IOU = 0.08
 RECENT_GUEST_REUSE_MIN_AREA_RATIO = 0.3
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -124,6 +130,72 @@ def _frame_has_signal(frame: np.ndarray | None) -> bool:
     return bool(frame.max() > 4 or frame.mean() > 1.0)
 
 
+def normalize_camera_frame(frame: np.ndarray, camera_cfg: "CameraConfig") -> np.ndarray:
+    profile = camera_cfg.active_profile()
+    if profile.flip_vertical:
+        return cv2.flip(frame, 0)
+    return frame
+
+
+def _apply_camera_controls(capture: cv2.VideoCapture, camera_cfg: "CameraConfig") -> None:
+    profile = camera_cfg.active_profile()
+    if profile.fps is not None:
+        capture.set(cv2.CAP_PROP_FPS, float(profile.fps))
+    if profile.exposure is not None and sys.platform != "win32":
+        capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)
+        capture.set(cv2.CAP_PROP_EXPOSURE, float(profile.exposure))
+
+
+def apply_native_camera_controls(camera_index: int, camera_cfg: "CameraConfig") -> None:
+    profile = camera_cfg.active_profile()
+    if sys.platform != "win32" or profile.exposure is None:
+        return
+    try:
+        from ctypes import HRESULT, POINTER, c_long
+        from comtypes import COMMETHOD, GUID, IUnknown
+        from pygrabber.dshow_graph import SystemDeviceEnum
+        from pygrabber.dshow_ids import DeviceCategories
+    except Exception:
+        return
+
+    class IAMCameraControl(IUnknown):
+        _case_insensitive_ = True
+        _iid_ = GUID("{C6E13370-30AC-11D0-A18C-00A0C9118956}")
+        _idlflags_ = []
+
+    IAMCameraControl._methods_ = [
+        COMMETHOD(
+            [],
+            HRESULT,
+            "GetRange",
+            (["in"], c_long, "Property"),
+            (["out"], POINTER(c_long), "pMin"),
+            (["out"], POINTER(c_long), "pMax"),
+            (["out"], POINTER(c_long), "pSteppingDelta"),
+            (["out"], POINTER(c_long), "pDefault"),
+            (["out"], POINTER(c_long), "pCapsFlags"),
+        ),
+        COMMETHOD(
+            [],
+            HRESULT,
+            "Set",
+            (["in"], c_long, "Property"),
+            (["in"], c_long, "lValue"),
+            (["in"], c_long, "Flags"),
+        ),
+    ]
+
+    CAMERA_CONTROL_EXPOSURE = 4
+    CAMERA_CONTROL_FLAGS_MANUAL = 0x2
+
+    try:
+        source_filter, _name = SystemDeviceEnum().get_filter_by_index(DeviceCategories.VideoInputDevice, camera_index)
+        camera_control = source_filter.QueryInterface(IAMCameraControl)
+        camera_control.Set(CAMERA_CONTROL_EXPOSURE, int(round(profile.exposure)), CAMERA_CONTROL_FLAGS_MANUAL)
+    except Exception:
+        return
+
+
 def _fourcc_to_str(value: float | int | None) -> str | None:
     if value is None:
         return None
@@ -140,6 +212,10 @@ def _fourcc_to_str(value: float | int | None) -> str | None:
     return text or None
 
 
+def capture_fourcc(capture: cv2.VideoCapture) -> str:
+    return _fourcc_to_str(capture.get(cv2.CAP_PROP_FOURCC)) or ""
+
+
 def _backend_to_name(value: int | None) -> str | None:
     if value is None:
         return None
@@ -148,6 +224,166 @@ def _backend_to_name(value: int | None) -> str | None:
         getattr(cv2, "CAP_DSHOW", None): "DSHOW",
     }
     return backend_map.get(value, None)
+
+
+class DirectShowCameraCapture:
+    """Minimal cv2.VideoCapture-compatible wrapper with explicit DSHOW mode selection."""
+
+    def __init__(self, camera_index: int, camera_cfg: "CameraConfig") -> None:
+        if sys.platform != "win32":
+            raise RuntimeError("DirectShow capture is only available on Windows")
+        try:
+            from pygrabber.dshow_graph import FilterGraph
+        except Exception as exc:
+            raise RuntimeError(f"pygrabber is unavailable for DirectShow capture: {exc}") from exc
+
+        self.camera_index = camera_index
+        self.camera_cfg = camera_cfg
+        self.profile = camera_cfg.active_profile()
+        self.graph = FilterGraph()
+        self.frames: list[np.ndarray] = []
+        self.frame_counter = 0
+        self.latest_frame: np.ndarray | None = None
+        self.lock = threading.Lock()
+        self.stop_event = threading.Event()
+        self.capture_thread: threading.Thread | None = None
+        self.last_fps_update_counter = 0
+        self.last_fps_update_time = perf_counter()
+        self.observed_fps = 0.0
+        self.opened = False
+        self.selected_format: dict[str, object] | None = None
+
+        self.graph.add_video_input_device(camera_index)
+        formats = self.graph.get_input_device().get_formats()
+        selected = self._select_format(formats)
+        if selected is None:
+            raise RuntimeError("No DirectShow camera format matched the configured preferred resolutions")
+        self.selected_format = selected
+        self.graph.get_input_device().set_format(int(selected["index"]))
+        apply_native_camera_controls(camera_index, camera_cfg)
+
+        def on_frame(frame: np.ndarray) -> None:
+            copied = frame.copy()
+            now = perf_counter()
+            with self.lock:
+                self.latest_frame = copied
+                self.frames.append(copied)
+                self.frame_counter += 1
+                if len(self.frames) > 2:
+                    del self.frames[:-2]
+                elapsed = now - self.last_fps_update_time
+                if elapsed >= 1.0:
+                    frame_delta = self.frame_counter - self.last_fps_update_counter
+                    self.observed_fps = frame_delta / elapsed
+                    self.last_fps_update_counter = self.frame_counter
+                    self.last_fps_update_time = now
+
+        self.graph.add_sample_grabber(on_frame)
+        self.graph.add_null_render()
+        self.graph.prepare_preview_graph()
+        self.graph.run()
+        self.opened = True
+        self.capture_thread = threading.Thread(target=self._capture_loop, daemon=True)
+        self.capture_thread.start()
+
+    def _format_fps(self, fmt: dict[str, object]) -> float:
+        fps_values = [
+            float(fmt[key])
+            for key in ("max_framerate", "min_framerate")
+            if key in fmt and float(fmt[key]) > 0
+        ]
+        if fps_values:
+            return max(fps_values)
+        if self.profile.fps is not None:
+            return float(self.profile.fps)
+        if self.profile.forced_fps is not None:
+            return float(self.profile.forced_fps)
+        if self.profile.preferred_fps:
+            return float(self.profile.preferred_fps[0])
+        return 0.0
+
+    def _select_format(self, formats: list[dict[str, object]]) -> dict[str, object] | None:
+        desired_fps = self.profile.fps or self.profile.forced_fps or (
+            self.profile.preferred_fps[0] if self.profile.preferred_fps else 0.0
+        )
+
+        def _score(fmt: dict[str, object]) -> tuple[int, float, float]:
+            media = str(fmt.get("media_type_str") or "").upper()
+            media_score = 0 if (self.profile.prefer_mjpeg and media == "MJPG") else 1
+            fmt_fps = self._format_fps(fmt)
+            fps_penalty = abs(fmt_fps - desired_fps) if desired_fps else 0.0
+            return (media_score, fps_penalty, -fmt_fps)
+
+        for width, height in self.profile.preferred_resolutions:
+            candidates = [
+                fmt
+                for fmt in formats
+                if int(fmt.get("width", 0)) == int(width) and int(fmt.get("height", 0)) == int(height)
+            ]
+            if candidates:
+                return min(candidates, key=_score)
+        return None
+
+    def isOpened(self) -> bool:
+        return self.opened
+
+    def _capture_loop(self) -> None:
+        while not self.stop_event.is_set():
+            try:
+                self.graph.grab_frame()
+            except Exception:
+                self.stop_event.set()
+                break
+            sleep(0.001)
+
+    def read(self) -> tuple[bool, np.ndarray | None]:
+        if not self.opened:
+            return False, None
+        deadline = perf_counter() + 0.75
+        frame: np.ndarray | None = None
+        while perf_counter() < deadline:
+            with self.lock:
+                if self.latest_frame is not None:
+                    frame = self.latest_frame.copy()
+                    break
+            sleep(0.001)
+        if frame is None:
+            return False, None
+        return True, frame
+
+    def get(self, prop_id: int) -> float:
+        fmt = self.selected_format or {}
+        if prop_id == cv2.CAP_PROP_FRAME_WIDTH:
+            return float(fmt.get("width") or 0)
+        if prop_id == cv2.CAP_PROP_FRAME_HEIGHT:
+            return float(fmt.get("height") or 0)
+        if prop_id == cv2.CAP_PROP_FPS:
+            if self.observed_fps > 0:
+                return float(self.observed_fps)
+            return self._format_fps(fmt)
+        if prop_id == cv2.CAP_PROP_FOURCC:
+            media = str(fmt.get("media_type_str") or "")
+            if len(media) == 4:
+                return float(cv2.VideoWriter_fourcc(*media))
+            return 0.0
+        if prop_id == cv2.CAP_PROP_EXPOSURE:
+            return float(self.profile.exposure) if self.profile.exposure is not None else 0.0
+        if prop_id == cv2.CAP_PROP_AUTO_EXPOSURE:
+            return 0.0 if self.profile.exposure is not None else 1.0
+        if prop_id == cv2.CAP_PROP_BACKEND:
+            return float(getattr(cv2, "CAP_DSHOW", 0) or 0)
+        return 0.0
+
+    def set(self, _prop_id: int, _value: float) -> bool:
+        return False
+
+    def release(self) -> None:
+        if self.opened:
+            self.stop_event.set()
+            if self.capture_thread is not None:
+                self.capture_thread.join(timeout=1.0)
+            self.graph.stop()
+        self.opened = False
 
 
 def configure_camera_capture(
@@ -174,6 +410,8 @@ def configure_camera_capture(
     if profile.prefer_mjpeg:
         capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
 
+    _apply_camera_controls(capture, camera_cfg)
+
     # Minimize the driver buffer so that read() blocks at the camera's actual
     # frame delivery rate rather than returning pre-buffered frames instantly.
     # Without this, FPS measurements (and frame-skipping logic) see a burst
@@ -194,10 +432,13 @@ def configure_camera_capture(
             capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
             capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
             capture.set(cv2.CAP_PROP_FPS, float(fps))
+            _apply_camera_controls(capture, camera_cfg)
             for _ in range(4):
                 ok, frame = capture.read()
                 if not ok:
+                    _apply_camera_controls(capture, camera_cfg)
                     continue
+                frame = normalize_camera_frame(frame, camera_cfg)
                 if _frame_has_signal(frame):
                     actual_h, actual_w = frame.shape[:2]
                     negotiation.delivered_width = int(actual_w)
@@ -215,6 +456,7 @@ def configure_camera_capture(
     capture.set(cv2.CAP_PROP_FRAME_HEIGHT, last_h)
     if negotiation.requested_fps is not None:
         capture.set(cv2.CAP_PROP_FPS, float(negotiation.requested_fps))
+    _apply_camera_controls(capture, camera_cfg)
     negotiation.delivered_fps = float(capture.get(cv2.CAP_PROP_FPS) or 0.0) or None
     negotiation.delivered_fourcc = _fourcc_to_str(capture.get(cv2.CAP_PROP_FOURCC))
     return negotiation
@@ -245,11 +487,39 @@ def open_video_capture(
     }
 
     for backend_name in profile.preferred_backend_order:
+        if backend_name == "DSHOW" and sys.platform == "win32" and profile.prefer_mjpeg:
+            try:
+                capture = DirectShowCameraCapture(source, cfg)  # type: ignore[assignment]
+            except Exception as exc:
+                logger.warning("DirectShow explicit capture failed for index %s: %s", source, exc)
+            else:
+                selected = capture.selected_format or {}
+                delivered_fps = capture.get(cv2.CAP_PROP_FPS) or None
+                negotiation = CaptureNegotiation(
+                    requested_backend="DSHOW",
+                    delivered_backend="DSHOW",
+                    requested_fourcc="MJPG" if profile.prefer_mjpeg else None,
+                    delivered_fourcc=str(selected.get("media_type_str") or "") or None,
+                    requested_width=int(selected.get("width") or 0) or None,
+                    requested_height=int(selected.get("height") or 0) or None,
+                    delivered_width=int(selected.get("width") or 0) or None,
+                    delivered_height=int(selected.get("height") or 0) or None,
+                    requested_fps=profile.fps or profile.forced_fps or delivered_fps,
+                    delivered_fps=None if delivered_fps is None else float(delivered_fps),
+                    profile_id=cfg.profile_id,
+                )
+                return capture, negotiation
+
         backend = backend_map.get(backend_name)
         capture = cv2.VideoCapture(source) if backend is None else cv2.VideoCapture(source, backend)
         if capture.isOpened():
             negotiation = configure_camera_capture(capture, cfg)
             if negotiation.delivered_width is None or negotiation.delivered_height is None:
+                logger.warning(
+                    "Camera index %s opened via %s but never delivered a usable frame",
+                    source,
+                    backend_name,
+                )
                 capture.release()
                 continue
             negotiation.requested_backend = backend_name
@@ -1110,6 +1380,7 @@ class DoorwayPipeline:
             # Read one frame to get actual frame dimensions.
             _ok, _probe = capture.read()
             if _ok and _probe is not None:
+                _probe = normalize_camera_frame(_probe, self.config.camera)
                 height, width = _probe.shape[:2]
 
             # Flush warmup frames. Windows drivers frequently ignore CAP_PROP_BUFFERSIZE 
@@ -1170,6 +1441,8 @@ class DoorwayPipeline:
                     if frame_index == 0:
                         raise RuntimeError(f"Unable to read frames from source: {source}")
                     break
+                if is_camera:
+                    frame = normalize_camera_frame(frame, self.config.camera)
 
                 # Wall-clock timestamp: immune to driver FPS lies.
                 timestamp_ms = (_wc_time.monotonic() - _pipeline_wall_start) * 1000.0

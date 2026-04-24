@@ -562,6 +562,8 @@ class SmartCampusRuntime:
         return {"cameras": cameras}
 
     def preview_camera(self, camera_index: int) -> dict:
+        from .pipeline import normalize_camera_frame
+
         with self.preview_lock:
             if self.preview_capture is None or self.preview_camera_index != camera_index:
                 self._release_preview_capture_locked()
@@ -580,10 +582,13 @@ class SmartCampusRuntime:
             if not ok or frame is None or frame.size == 0:
                 self._release_preview_capture_locked()
                 raise RuntimeError("Camera preview frame is unavailable")
+            frame = normalize_camera_frame(frame, self._load_probe_camera_config())
 
             width = int(frame.shape[1])
             height = int(frame.shape[0])
             fps = float(capture.get(5) or 0.0)
+            exposure = float(capture.get(cv2.CAP_PROP_EXPOSURE) or 0.0)
+            auto_exposure = float(capture.get(cv2.CAP_PROP_AUTO_EXPOSURE) or 0.0)
             encoded_ok, encoded = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
             if not encoded_ok:
                 raise RuntimeError("Unable to encode camera preview")
@@ -600,6 +605,8 @@ class SmartCampusRuntime:
                 "requested_backend": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_backend"),
                 "requested_fourcc": None if self.preview_capture_report is None else self.preview_capture_report.get("requested_fourcc"),
                 "profile_id": None if self.preview_capture_report is None else self.preview_capture_report.get("profile_id"),
+                "exposure": exposure,
+                "auto_exposure": auto_exposure,
             }
 
     def stop_camera_preview(self) -> None:

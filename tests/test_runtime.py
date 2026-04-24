@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 
+import cv2
 import numpy as np
 import pytest
 
@@ -148,6 +149,69 @@ def test_preview_camera_does_not_reprobe_after_frame_failure(tmp_path, monkeypat
     assert probe_calls == [0]
     assert runtime.preview_capture is None
     assert runtime.preview_camera_index is None
+
+
+def test_preview_camera_applies_flip_from_project_config(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "flip_vertical": True,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        config_path=config_path,
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    class FakeCapture:
+        def read(self):
+            frame = np.zeros((40, 20, 3), dtype=np.uint8)
+            frame[:20, :, 1] = 255
+            frame[20:, :, 2] = 255
+            return True, frame
+
+        def get(self, _prop: int) -> float:
+            return 30.0
+
+        def release(self) -> None:
+            return None
+
+    monkeypatch.setattr(
+        runtime,
+        "_probe_camera_capture",
+        lambda _camera_index: (
+            FakeCapture(),
+            {
+                "backend": "DSHOW",
+                "fourcc": "MJPG",
+                "requested_width": 20,
+                "requested_height": 40,
+                "requested_fps": 30.0,
+                "requested_backend": "DSHOW",
+                "requested_fourcc": "MJPG",
+                "profile_id": "default",
+            },
+        ),
+    )
+
+    payload = runtime.preview_camera(0)
+    decoded = cv2.imdecode(np.frombuffer(payload["frame_bytes"], dtype=np.uint8), cv2.IMREAD_COLOR)
+
+    assert decoded is not None
+    top_half_red = float(decoded[:20, :, 2].mean())
+    bottom_half_green = float(decoded[20:, :, 1].mean())
+    assert top_half_red > 150.0
+    assert bottom_half_green > 150.0
 
 
 def test_runtime_cameras_uses_windows_name_enumeration_without_probings(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:

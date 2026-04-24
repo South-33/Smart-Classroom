@@ -39,6 +39,9 @@ def test_camera_profile_can_override_capture_preferences() -> None:
         {
             "camera": {
                 "profile_id": "webcam_2k_4_3",
+                "fps": 20,
+                "exposure": -4,
+                "flip_vertical": False,
                 "preferred_resolutions": [[1920, 1080]],
                 "profiles": {
                     "webcam_2k_4_3": {
@@ -46,6 +49,9 @@ def test_camera_profile_can_override_capture_preferences() -> None:
                         "preferred_resolutions": [[2048, 1536], [1600, 1200]],
                         "preferred_fps": [30, 15],
                         "prefer_mjpeg": True,
+                        "fps": 25,
+                        "exposure": -6,
+                        "flip_vertical": True,
                     }
                 },
             }
@@ -58,7 +64,37 @@ def test_camera_profile_can_override_capture_preferences() -> None:
     assert active_profile.preferred_backend_order == ("DSHOW", "MSMF")
     assert active_profile.preferred_resolutions == ((2048, 1536), (1600, 1200))
     assert active_profile.preferred_fps == (30.0, 15.0)
+    assert active_profile.fps == 25.0
+    assert active_profile.exposure == -6.0
+    assert active_profile.flip_vertical is True
     assert config.camera.preferred_resolutions == ((1920, 1080),)
+
+
+def test_camera_profile_inherits_root_camera_controls_when_unspecified() -> None:
+    config = load_config_payload(
+        {
+            "camera": {
+                "profile_id": "webcam_2k_4_3",
+                "fps": 24,
+                "exposure": -7,
+                "flip_vertical": False,
+                "profiles": {
+                    "webcam_2k_4_3": {
+                        "preferred_backend_order": ["DSHOW"],
+                        "preferred_resolutions": [[1600, 1200]],
+                        "preferred_fps": [20],
+                        "prefer_mjpeg": True,
+                    }
+                },
+            }
+        }
+    )
+
+    active_profile = config.camera.active_profile()
+
+    assert active_profile.fps == 24.0
+    assert active_profile.exposure == -7.0
+    assert active_profile.flip_vertical is False
 
 
 def test_config_rejects_unknown_camera_profile_id() -> None:
