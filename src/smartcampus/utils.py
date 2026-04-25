@@ -17,6 +17,25 @@ def blur_score(image: np.ndarray) -> float:
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
+def motion_anisotropy_score(image: np.ndarray) -> float:
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+
+    jxx = float(np.mean(gx * gx))
+    jyy = float(np.mean(gy * gy))
+    jxy = float(np.mean(gx * gy))
+    total = jxx + jyy
+    if total <= 1e-9:
+        return 0.0
+
+    tensor = np.array(((jxx, jxy), (jxy, jyy)), dtype=np.float64)
+    eigenvalues = np.linalg.eigvalsh(tensor)
+    dominant = float(eigenvalues[-1])
+    minor = float(eigenvalues[0])
+    return max(0.0, min(1.0, (dominant - minor) / max(1e-9, dominant + minor)))
+
+
 def brightness_score(image: np.ndarray) -> float:
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     return float(gray.mean())

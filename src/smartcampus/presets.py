@@ -92,7 +92,7 @@ MAIN_PRESETS: tuple[ModelPreset, ...] = (
     ModelPreset(
         id="yolo26s-bytetrack-adaface-efficient",
         label="YOLO26s + ByteTrack + AdaFace Efficient",
-        description="Default live-doorway preset: keep YOLO26s detector quality but run face/PAD/AdaFace every other frame for smoother real-time throughput.",
+        description="Default live-doorway preset: keep YOLO26s detector quality but run face/PAD/AdaFace every third frame for smoother real-time throughput.",
         config={
             "model": _build_model_config(
                 preset_id="yolo26s-bytetrack-adaface-efficient",
@@ -105,7 +105,7 @@ MAIN_PRESETS: tuple[ModelPreset, ...] = (
                 min_face_size=50,
                 min_det_score=0.3,
                 min_blur_score=3.0,
-                face_check_interval=2
+                face_check_interval=3
             ),
             "camera": _build_camera_config()
         }

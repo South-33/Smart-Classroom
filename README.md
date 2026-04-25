@@ -264,6 +264,9 @@ tools/
   export_antispoof_mn3.py    - export kprokofi PyTorch weights -> ONNX
   export_antispoof_cvpr24.py - export official CVPR24 full_resnet50 -> ONNX
   evaluate_pad_models.py     - manifest-driven PAD benchmark across FaceNox/MN3/CVPR24 runners
+  benchmark_yolo_only.py     - raw Ultralytics predict/track isolation harness
+  benchmark_full_pipeline.py - live-like whole-pipeline harness (benchmark with persist_video off first)
+  calibrate_face_quality_gate.py - offline blur calibration against the real AdaFace/PAD path
   test_antispoof.py          - debug harness: run exact crop/preprocess/infer on a saved frame
 
 web/ - browser debug console (frozen; not the active harness)
@@ -338,7 +341,7 @@ Key settings in `config.example.json`:
     "match_margin": 0.08,
     "min_face_size": 50,
     "min_track_face_hits": 3,
-    "face_check_interval": 1
+    "face_check_interval": 3
   },
   "liveness": {
     "enabled": true,
@@ -378,6 +381,22 @@ Model changes should be evaluated against:
 - throughput and latency
 
 Do not rank pipelines by a single synthetic score.
+
+---
+
+## Validated Tuning Notes
+
+Recent harness work established a few durable rules:
+
+- Keep the default live preset at `yolo26s-bytetrack-adaface-efficient` with `face_check_interval=3`.
+  - On the live-like full-pipeline sweep this beat `face_check_interval=2` by about `4.5%` on average across `7` clips, with low-teens gains on harder clips.
+  - `face_check_interval=4` was slightly faster again, but `3` kept more face-check opportunities for the same stack.
+- Keep `model.detector_max_side=640` as the practical live default.
+  - Lowering to `512` was basically noise on the measured clips.
+  - Forcing the real 16MP live camera path up to `2048` was much slower, roughly dropping single-stream live throughput from the low-`20s FPS` range into the low-`teens`.
+- Treat motion-specific blur as an offline calibration topic, not a live hard gate.
+  - `tools/calibrate_face_quality_gate.py` is useful for comparing Gaussian blur vs directional motion blur on real face-in-context regions.
+  - The current evidence was not clean enough to justify a new always-on runtime motion-blur gate beyond the existing generic blur gate.
 
 ---
 

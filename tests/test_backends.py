@@ -9,6 +9,7 @@ from smartcampus.backends.adaface_embedder import _ALIGNMENT_OUTPUT_CENTER, _ARC
 from smartcampus.backends import factory
 from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
+from smartcampus.utils import motion_anisotropy_score
 
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -82,3 +83,14 @@ def test_detector_imgsz_for_shape_caps_longest_side_preserving_aspect_ratio() ->
 
 def test_detector_imgsz_for_shape_does_not_upscale_small_frames() -> None:
     assert detector_imgsz_for_shape((480, 640, 3), 960) == (480, 640)
+
+
+def test_motion_anisotropy_score_is_zero_for_flat_image() -> None:
+    image = np.zeros((64, 64, 3), dtype=np.uint8)
+    assert motion_anisotropy_score(image) == 0.0
+
+
+def test_motion_anisotropy_score_detects_directional_structure() -> None:
+    image = np.zeros((64, 64, 3), dtype=np.uint8)
+    image[:, 30:34] = 255
+    assert motion_anisotropy_score(image) > 0.9

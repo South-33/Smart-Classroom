@@ -49,7 +49,7 @@ class FaceConfig:
     match_margin: float = 0.08
     min_track_face_hits: int = 3
     max_face_checks_per_track: int | None = None
-    face_check_interval: int = 2
+    face_check_interval: int = 3
     enrollment_pose: "EnrollmentPoseConfig" = field(default_factory=lambda: EnrollmentPoseConfig())
 
 

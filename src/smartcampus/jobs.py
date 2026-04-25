@@ -1079,18 +1079,18 @@ class JobManager:
                     "decision_reason": track.decision_reason,
                     "face_confidence": round(track.face_confidence, 4),
                     "face_blur_score": round(track.face_blur_score, 2),
-                      "face_brightness_score": round(track.face_brightness_score, 1),
-                      "face_rejection_reason": track.face_rejection_reason,
-                      "pose_bucket": track.pose_bucket,
-                      "pose_verified": track.pose_verified,
-                      "pose_yaw_deg": track.pose_yaw_deg,
-                      "pose_pitch_deg": track.pose_pitch_deg,
-                      "pose_roll_deg": track.pose_roll_deg,
-                      "pose_face_size": track.pose_face_size,
-                      "pose_reason": track.pose_reason,
-                      "emitted_label": track.label,
-                      "is_known": track.is_known
-                  }
+                    "face_brightness_score": round(track.face_brightness_score, 1),
+                    "face_rejection_reason": track.face_rejection_reason,
+                    "pose_bucket": track.pose_bucket,
+                    "pose_verified": track.pose_verified,
+                    "pose_yaw_deg": track.pose_yaw_deg,
+                    "pose_pitch_deg": track.pose_pitch_deg,
+                    "pose_roll_deg": track.pose_roll_deg,
+                    "pose_face_size": track.pose_face_size,
+                    "pose_reason": track.pose_reason,
+                    "emitted_label": track.label,
+                    "is_known": track.is_known
+                }
             )
 
     def _build_analysis_locked(self, record: JobRecord) -> dict:

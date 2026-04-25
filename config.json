@@ -28,7 +28,7 @@
     "match_margin": 0.06,
     "min_track_face_hits": 2,
     "max_face_checks_per_track": null,
-    "face_check_interval": 2
+    "face_check_interval": 3
   },
   "liveness": {
     "antispoof_bbox_expand": 1.5,
