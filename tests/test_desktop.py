@@ -17,6 +17,7 @@ def _app() -> QApplication:
 class _FakeDesktopRuntime:
     def __init__(self) -> None:
         self.created_jobs: list[tuple[int, dict]] = []
+        self.created_job_pairs: list[tuple[dict[str, int], dict]] = []
         self.config_path = None
         self.stage_frame_index = 0
 
@@ -97,6 +98,15 @@ class _FakeDesktopRuntime:
     def create_camera_job(self, camera_index: int, config: dict):
         self.created_jobs.append((camera_index, config))
         return {"job_id": f"job-{camera_index}", "status": "running"}
+
+    def create_camera_job_pair(self, camera_indices: dict[str, int], config: dict):
+        self.created_job_pairs.append((camera_indices, config))
+        return {
+            "jobs": {
+                slot_id: {"job_id": f"job-{camera_index}", "status": "running"}
+                for slot_id, camera_index in camera_indices.items()
+            }
+        }
 
     def get_latest_stage_frame(self, job_id: str):
         frame_value = 50 if job_id.endswith("0") else 80
@@ -195,8 +205,8 @@ def test_desktop_start_run_creates_two_camera_jobs_and_focuses_first_slot() -> N
     window.camera_slot_combos["B"].setCurrentIndex(window.camera_slot_combos["B"].findData(1))
     window._start_run()
 
-    assert runtime.created_jobs[0][0] == 0
-    assert runtime.created_jobs[1][0] == 1
+    assert runtime.created_jobs == []
+    assert runtime.created_job_pairs == [({"A": 0, "B": 1}, window._build_run_config())]
     assert window.active_camera_job_ids == {"A": "job-0", "B": "job-1"}
     assert window.focused_stream_slot == "A"
     assert window.current_job_id == "job-0"

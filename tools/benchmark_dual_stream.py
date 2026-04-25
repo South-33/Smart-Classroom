@@ -20,8 +20,10 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape  # noqa: E402
+from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
 from smartcampus.pipeline import DoorwayPipeline  # noqa: E402
 from smartcampus.runtime import SmartCampusRuntime  # noqa: E402
+from smartcampus.types import PersonTrack  # noqa: E402
 
 
 DEFAULT_RESULTS_PATH = ROOT_DIR / "output" / "dual_stream_benchmark.json"
@@ -64,6 +66,32 @@ def _pad_to_width(frame: np.ndarray, target_width: int) -> np.ndarray:
     left_pad = pad_width // 2
     right_pad = pad_width - left_pad
     return cv2.copyMakeBorder(frame, 0, 0, left_pad, right_pad, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+
+
+def _stack_frames_with_layout(frame_a: np.ndarray, frame_b: np.ndarray) -> tuple[np.ndarray, dict[str, Any]]:
+    target_width = max(frame_a.shape[1], frame_b.shape[1])
+    pad_width_a = target_width - frame_a.shape[1]
+    pad_width_b = target_width - frame_b.shape[1]
+    left_pad_a = pad_width_a // 2
+    left_pad_b = pad_width_b // 2
+    padded_a = _pad_to_width(frame_a, target_width)
+    padded_b = _pad_to_width(frame_b, target_width)
+    stacked = np.vstack((padded_a, padded_b))
+    layout = {
+        "a": {
+            "x_offset": left_pad_a,
+            "y_offset": 0,
+            "width": frame_a.shape[1],
+            "height": frame_a.shape[0],
+        },
+        "b": {
+            "x_offset": left_pad_b,
+            "y_offset": padded_a.shape[0],
+            "width": frame_b.shape[1],
+            "height": frame_b.shape[0],
+        },
+    }
+    return stacked, layout
 
 
 def _iter_paired_frames(
@@ -319,107 +347,262 @@ def _run_parallel_predict_strategy(
     }
 
 
-def _run_pipeline_case(
+def _build_stacked_tracker(
     *,
-    video_path: Path,
-    config_payload: dict[str, Any],
-    output: dict[str, Any],
-) -> None:
+    model_name: str,
+    tracker_name: str,
+    confidence: float,
+    frame_rate: int,
+):
+    try:
+        from ultralytics import YOLO
+        from ultralytics.trackers.byte_tracker import BYTETracker
+        from ultralytics.trackers.track import YAML, check_yaml
+        from ultralytics.utils import IterableSimpleNamespace
+    except ImportError as exc:
+        raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
+    model = YOLO(model_name)
+    tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
+    tracker = BYTETracker(args=tracker_cfg, frame_rate=frame_rate)
+    return model, tracker
+
+
+def _split_stacked_tracked_rows(rows: np.ndarray, layout: dict[str, Any]) -> tuple[list[PersonTrack], list[PersonTrack]]:
+    tracks_a: list[PersonTrack] = []
+    tracks_b: list[PersonTrack] = []
+    for row in rows:
+        x1, y1, x2, y2, track_id, score, class_id = row[:7]
+        if int(class_id) != 0:
+            continue
+        center_y = (float(y1) + float(y2)) / 2.0
+        if center_y < layout["b"]["y_offset"]:
+            meta = layout["a"]
+            bucket = tracks_a
+        else:
+            meta = layout["b"]
+            bucket = tracks_b
+        mapped_x1 = int(round(float(x1) - float(meta["x_offset"])))
+        mapped_x2 = int(round(float(x2) - float(meta["x_offset"])))
+        mapped_y1 = int(round(float(y1) - float(meta["y_offset"])))
+        mapped_y2 = int(round(float(y2) - float(meta["y_offset"])))
+        mapped_x1 = max(0, min(meta["width"] - 1, mapped_x1))
+        mapped_y1 = max(0, min(meta["height"] - 1, mapped_y1))
+        mapped_x2 = max(mapped_x1 + 1, min(meta["width"], mapped_x2))
+        mapped_y2 = max(mapped_y1 + 1, min(meta["height"], mapped_y2))
+        bucket.append(
+            PersonTrack(
+                track_id=int(track_id),
+                bbox=(mapped_x1, mapped_y1, mapped_x2, mapped_y2),
+                confidence=float(score),
+                class_id=int(class_id),
+                class_name="person",
+            )
+        )
+    return tracks_a, tracks_b
+
+
+def _build_pipeline(*, config_payload: dict[str, Any], root: Path) -> DoorwayPipeline:
     runtime = SmartCampusRuntime(
-        jobs_dir=output["jobs_dir"],
-        benchmarks_dir=output["benchmarks_dir"],
-        runtime_dir=output["runtime_dir"],
+        jobs_dir=root / "jobs",
+        benchmarks_dir=root / "benchmarks",
+        runtime_dir=root / "runtime",
         config_path=None,
     )
     config = runtime.app_config_from_payload(config_payload)
     store = runtime.store_for_config(config)
-    pipeline = DoorwayPipeline(config, store)
-
-    processing_samples_ms: list[float] = []
-    frame_count = 0
-    event_count = 0
-
-    def on_frame_processed(rendered, snapshots, events, frame_index, timestamp_ms) -> None:
-        nonlocal event_count
-        event_count += len(events)
-
-    def on_frame_timing(frame_index: int, timestamp_ms: float, processing_ms: float, payload: dict[str, Any] | None) -> None:
-        nonlocal frame_count
-        frame_count = frame_index + 1
-        processing_samples_ms.append(float(processing_ms))
-
-    started = time.monotonic()
-    pipeline.process_source(
-        source=str(video_path),
-        output_video=None,
-        events_path=None,
-        display=False,
-        on_frame_processed=on_frame_processed,
-        on_frame_timing=on_frame_timing,
-    )
-    wall_seconds = time.monotonic() - started
-    average_ms = statistics.fmean(processing_samples_ms) if processing_samples_ms else None
-    output["result"] = {
-        "video": video_path.name,
-        "frame_count": frame_count,
-        "wall_seconds": wall_seconds,
-        "pipeline_fps": (1000.0 / average_ms) if average_ms and average_ms > 0 else None,
-        "average_ms": average_ms,
-        "event_count": event_count,
-    }
+    return DoorwayPipeline(config, store)
 
 
-def run_parallel_pipeline_baseline(
+def _run_pipeline_frame_call(
+    *,
+    pipeline: DoorwayPipeline,
+    frame: np.ndarray,
+    frame_index: int,
+    timestamp_ms: float,
+    output: dict[str, Any],
+    tracks: list[PersonTrack] | None = None,
+    non_person_detections: list[Any] | None = None,
+    detect_ms: float = 0.0,
+) -> None:
+    if tracks is None:
+        _rendered, snapshots, events = pipeline.process_frame(frame, frame_index, timestamp_ms)
+    else:
+        _rendered, snapshots, events = pipeline.process_frame_with_tracks(
+            frame,
+            frame_index,
+            timestamp_ms,
+            tracks,
+            non_person_detections=non_person_detections,
+            detect_ms=detect_ms,
+        )
+    output["events"] = len(events)
+    output["tracks"] = len(snapshots)
+
+def run_pipeline_strategies(
     *,
     video_a: Path,
     video_b: Path,
     config_payload: dict[str, Any],
-) -> dict[str, Any]:
+    warmup_pairs: int,
+    max_pairs: int | None,
+) -> list[dict[str, Any]]:
+    paired_frames, metadata = _iter_paired_frames(
+        video_a=video_a,
+        video_b=video_b,
+        warmup_pairs=warmup_pairs,
+        max_pairs=max_pairs,
+    )
+    fps_a = metadata["fps_a"] or 30.0
+    fps_b = metadata["fps_b"] or 30.0
+
+    strategy_rows: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="smartcampus-dual-pipeline-") as temp_dir:
         temp_root = Path(temp_dir)
-        output_a: dict[str, Any] = {
-            "jobs_dir": temp_root / "jobs_a",
-            "benchmarks_dir": temp_root / "bench_a",
-            "runtime_dir": temp_root / "runtime_a",
-        }
-        output_b: dict[str, Any] = {
-            "jobs_dir": temp_root / "jobs_b",
-            "benchmarks_dir": temp_root / "bench_b",
-            "runtime_dir": temp_root / "runtime_b",
-        }
-        thread_a = threading.Thread(
-            target=_run_pipeline_case,
-            kwargs={"video_path": video_a, "config_payload": config_payload, "output": output_a},
-            name="dual-pipeline-a",
-        )
-        thread_b = threading.Thread(
-            target=_run_pipeline_case,
-            kwargs={"video_path": video_b, "config_payload": config_payload, "output": output_b},
-            name="dual-pipeline-b",
-        )
-        started = time.monotonic()
-        thread_a.start()
-        thread_b.start()
-        thread_a.join()
-        thread_b.join()
-        wall_seconds = time.monotonic() - started
+        for strategy in ("separate_parallel", "batched_detector_parallel", "stacked_detector_parallel"):
+            pipeline_a = _build_pipeline(config_payload=config_payload, root=temp_root / f"a_{strategy}")
+            pipeline_b = _build_pipeline(config_payload=config_payload, root=temp_root / f"b_{strategy}")
+            detector = None
+            stacked_model = None
+            stacked_tracker = None
+            if strategy == "batched_detector_parallel":
+                detector = UltralyticsBatchedByteTracker(
+                    model_name=config_payload.get("model", {}).get("yolo_model") or "yolo26s.pt",
+                    tracker_name=config_payload.get("model", {}).get("tracker") or "bytetrack.yaml",
+                    confidence=float(config_payload.get("model", {}).get("person_confidence") or 0.3),
+                    detector_max_side=int(config_payload.get("model", {}).get("detector_max_side") or 640),
+                    stream_count=2,
+                    frame_rate=int(round(min(fps_a, fps_b))) if min(fps_a, fps_b) > 0 else 30,
+                )
+            elif strategy == "stacked_detector_parallel":
+                stacked_model, stacked_tracker = _build_stacked_tracker(
+                    model_name=config_payload.get("model", {}).get("yolo_model") or "yolo26s.pt",
+                    tracker_name=config_payload.get("model", {}).get("tracker") or "bytetrack.yaml",
+                    confidence=float(config_payload.get("model", {}).get("person_confidence") or 0.3),
+                    frame_rate=int(round(min(fps_a, fps_b))) if min(fps_a, fps_b) > 0 else 30,
+                )
 
-    result_a = output_a["result"]
-    result_b = output_b["result"]
-    return {
-        "kind": "full_pipeline_parallel",
-        "strategy": "separate_parallel",
-        "video_a": result_a["video"],
-        "video_b": result_b["video"],
-        "wall_seconds": wall_seconds,
-        "stream_a_fps": result_a["pipeline_fps"],
-        "stream_b_fps": result_b["pipeline_fps"],
-        "combined_stream_fps": (result_a["pipeline_fps"] or 0.0) + (result_b["pipeline_fps"] or 0.0),
-        "stream_a_average_ms": result_a["average_ms"],
-        "stream_b_average_ms": result_b["average_ms"],
-        "stream_a_events": result_a["event_count"],
-        "stream_b_events": result_b["event_count"],
-    }
+            pair_times_ms: list[float] = []
+            detect_pair_samples_ms: list[float] = []
+            stream_a_events = 0
+            stream_b_events = 0
+            stream_a_tracks = 0
+            stream_b_tracks = 0
+
+            for pair_index, (frame_a, frame_b) in enumerate(paired_frames):
+                timestamp_ms_a = (float(pair_index) * 1000.0) / float(fps_a)
+                timestamp_ms_b = (float(pair_index) * 1000.0) / float(fps_b)
+                output_a: dict[str, Any] = {}
+                output_b: dict[str, Any] = {}
+
+                started = time.perf_counter()
+                if strategy == "separate_parallel":
+                    thread_a = threading.Thread(
+                        target=_run_pipeline_frame_call,
+                        kwargs={
+                            "pipeline": pipeline_a,
+                            "frame": frame_a,
+                            "frame_index": pair_index,
+                            "timestamp_ms": timestamp_ms_a,
+                            "output": output_a,
+                        },
+                    )
+                    thread_b = threading.Thread(
+                        target=_run_pipeline_frame_call,
+                        kwargs={
+                            "pipeline": pipeline_b,
+                            "frame": frame_b,
+                            "frame_index": pair_index,
+                            "timestamp_ms": timestamp_ms_b,
+                            "output": output_b,
+                        },
+                    )
+                    thread_a.start()
+                    thread_b.start()
+                    thread_a.join()
+                    thread_b.join()
+                else:
+                    detect_started = time.perf_counter()
+                    if strategy == "batched_detector_parallel":
+                        assert detector is not None
+                        batch_results = detector.track_frames([frame_a, frame_b])
+                    else:
+                        assert stacked_model is not None and stacked_tracker is not None
+                        stacked_frame, layout = _stack_frames_with_layout(frame_a, frame_b)
+                        stacked_kwargs: dict[str, Any] = {
+                            "conf": float(config_payload.get("model", {}).get("person_confidence") or 0.3),
+                            "verbose": False,
+                        }
+                        stacked_imgsz = detector_imgsz_for_shape(
+                            stacked_frame.shape,
+                            int(config_payload.get("model", {}).get("detector_max_side") or 640),
+                        )
+                        if stacked_imgsz is not None:
+                            stacked_kwargs["imgsz"] = stacked_imgsz
+                        stacked_predict = stacked_model.predict(stacked_frame, **stacked_kwargs)[0]
+                        stacked_rows = stacked_tracker.update(stacked_predict.boxes.cpu(), img=stacked_frame)
+                        tracks_a, tracks_b = _split_stacked_tracked_rows(stacked_rows, layout)
+                        batch_results = [
+                            type("BatchedResult", (), {"person_tracks": tracks_a, "non_person_detections": []})(),
+                            type("BatchedResult", (), {"person_tracks": tracks_b, "non_person_detections": []})(),
+                        ]
+                    detect_pair_ms = (time.perf_counter() - detect_started) * 1000.0
+                    detect_pair_samples_ms.append(detect_pair_ms)
+                    thread_a = threading.Thread(
+                        target=_run_pipeline_frame_call,
+                        kwargs={
+                            "pipeline": pipeline_a,
+                            "frame": frame_a,
+                            "frame_index": pair_index,
+                            "timestamp_ms": timestamp_ms_a,
+                            "tracks": batch_results[0].person_tracks,
+                            "non_person_detections": batch_results[0].non_person_detections,
+                            "detect_ms": detect_pair_ms / 2.0,
+                            "output": output_a,
+                        },
+                    )
+                    thread_b = threading.Thread(
+                        target=_run_pipeline_frame_call,
+                        kwargs={
+                            "pipeline": pipeline_b,
+                            "frame": frame_b,
+                            "frame_index": pair_index,
+                            "timestamp_ms": timestamp_ms_b,
+                            "tracks": batch_results[1].person_tracks,
+                            "non_person_detections": batch_results[1].non_person_detections,
+                            "detect_ms": detect_pair_ms / 2.0,
+                            "output": output_b,
+                        },
+                    )
+                    thread_a.start()
+                    thread_b.start()
+                    thread_a.join()
+                    thread_b.join()
+                pair_times_ms.append((time.perf_counter() - started) * 1000.0)
+                stream_a_events += int(output_a.get("events", 0))
+                stream_b_events += int(output_b.get("events", 0))
+                stream_a_tracks += int(output_a.get("tracks", 0))
+                stream_b_tracks += int(output_b.get("tracks", 0))
+
+            average_pair_ms = statistics.fmean(pair_times_ms)
+            strategy_rows.append(
+                {
+                    "kind": "full_pipeline_parallel",
+                    "strategy": strategy,
+                    "video_a": metadata["video_a"],
+                    "video_b": metadata["video_b"],
+                    "pair_count": len(paired_frames),
+                    "pair_fps": (1000.0 / average_pair_ms) if average_pair_ms > 0 else None,
+                    "stream_fps_equivalent": ((1000.0 / average_pair_ms) * 2.0) if average_pair_ms > 0 else None,
+                    "average_pair_ms": average_pair_ms,
+                    "average_detect_pair_ms": statistics.fmean(detect_pair_samples_ms) if detect_pair_samples_ms else None,
+                    "stream_a_events": stream_a_events,
+                    "stream_b_events": stream_b_events,
+                    "average_stream_a_tracks": (float(stream_a_tracks) / float(len(paired_frames))) if paired_frames else 0.0,
+                    "average_stream_b_tracks": (float(stream_b_tracks) / float(len(paired_frames))) if paired_frames else 0.0,
+                    "source_metadata": metadata,
+                }
+            )
+    return strategy_rows
 
 
 def print_summary(results: list[dict[str, Any]]) -> None:
@@ -440,9 +623,9 @@ def print_summary(results: list[dict[str, Any]]) -> None:
             print(
                 f"{row['kind']:20} "
                 f"{row['strategy']:18} "
-                f"{_format_float(row['combined_stream_fps']):>9} "
-                f"{_format_float(row['stream_a_fps']):>9} "
-                f"{_format_float(row['stream_a_average_ms']):>9} "
+                f"{_format_float(row['pair_fps']):>9} "
+                f"{_format_float(row['stream_fps_equivalent']):>9} "
+                f"{_format_float(row['average_pair_ms']):>9} "
                 f"{row['stream_a_events']:>8}"
             )
 
@@ -487,11 +670,13 @@ def main() -> int:
 
     if not args.skip_pipeline:
         print(f"Running full-pipeline parallel baseline on {args.video_a.name} + {args.video_b.name} ...")
-        results.append(
-            run_parallel_pipeline_baseline(
+        results.extend(
+            run_pipeline_strategies(
                 video_a=args.video_a,
                 video_b=args.video_b,
                 config_payload=config_payload,
+                warmup_pairs=args.warmup_pairs,
+                max_pairs=args.max_pairs,
             )
         )
 

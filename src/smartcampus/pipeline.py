@@ -1361,6 +1361,21 @@ class DoorwayPipeline:
         detect_started = perf_counter()
         tracks = self.tracker.track(frame)
         detect_ms = (perf_counter() - detect_started) * 1000.0
+        return self.process_frame_with_tracks(frame, frame_index, timestamp_ms, tracks, detect_ms=detect_ms)
+
+    def process_frame_with_tracks(
+        self,
+        frame: np.ndarray,
+        frame_index: int,
+        timestamp_ms: float,
+        tracks: list[PersonTrack],
+        *,
+        non_person_detections: list[SceneDetection] | None = None,
+        detect_ms: float = 0.0,
+    ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
+        self._ensure_runtime_state()
+        if hasattr(self.tracker, "last_non_person_detections"):
+            self.tracker.last_non_person_detections = list(non_person_detections or [])
         current_track_ids = {track.track_id for track in tracks}
         disappeared_track_ids = self.last_active_track_ids - current_track_ids
         self._remember_recent_guest_tracks(disappeared_track_ids, frame_index)

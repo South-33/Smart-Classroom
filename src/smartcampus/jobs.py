@@ -9,6 +9,7 @@ from statistics import median
 import shutil
 import threading
 import time
+from typing import Callable
 import uuid
 
 import cv2
@@ -270,6 +271,41 @@ class JobManager:
         thread.start()
         return record
 
+    def create_camera_job_pair(
+        self,
+        *,
+        camera_indices: dict[str, int],
+        configs: dict[str, AppConfig],
+        config_payloads: dict[str, dict],
+        enrollment_stores: dict[str, EnrollmentStore],
+    ) -> dict[str, JobRecord]:
+        records: dict[str, JobRecord] = {}
+        for slot_id, camera_index in camera_indices.items():
+            job_id = uuid.uuid4().hex[:12]
+            job_dir = self.root_dir / job_id
+            input_dir = job_dir / "input"
+            output_dir = job_dir / "output"
+            input_dir.mkdir(parents=True, exist_ok=True)
+            output_dir.mkdir(parents=True, exist_ok=True)
+            records[slot_id] = JobRecord(
+                job_id=job_id,
+                input_source_name=f"camera:{camera_index}",
+                config=config_payloads[slot_id],
+                job_dir=job_dir,
+                source_kind="camera",
+            )
+
+        with self._lock:
+            self._jobs.update({record.job_id: record for record in records.values()})
+
+        thread = threading.Thread(
+            target=self._run_camera_job_pair,
+            args=(records, camera_indices, configs, enrollment_stores),
+            daemon=True,
+        )
+        thread.start()
+        return records
+
     def create_preview_stream_job(
         self,
         source_name: str,
@@ -444,6 +480,188 @@ class JobManager:
             with self._lock:
                 record.status = "failed"
                 record.error = str(exc)
+
+    def _run_camera_job_pair(
+        self,
+        records: dict[str, JobRecord],
+        camera_indices: dict[str, int],
+        configs: dict[str, AppConfig],
+        enrollment_stores: dict[str, EnrollmentStore],
+    ) -> None:
+        from .backends.ultralytics_batched import UltralyticsBatchedByteTracker
+        from .pipeline import _FrameFreshnessMonitor, _frame_has_signal, normalize_camera_frame, open_video_capture
+
+        ordered_slots = [slot_id for slot_id in records if slot_id in camera_indices]
+        if len(ordered_slots) != 2:
+            raise ValueError("Dual camera jobs require exactly two slots")
+
+        events_files: dict[str, object] = {}
+        frame_log_files: dict[str, object | None] = {}
+        pipelines: dict[str, DoorwayPipeline] = {}
+        captures: dict[str, cv2.VideoCapture] = {}
+        first_frames: dict[str, np.ndarray] = {}
+        freshness_monitors: dict[str, _FrameFreshnessMonitor] = {}
+        frame_writers: dict[str, Callable] = {}
+
+        try:
+            with self._lock:
+                for record in records.values():
+                    record.status = "running"
+                    record.metrics["processed_frames"] = 0
+                    record.metrics["current_processed_fps"] = None
+                    record.metrics["processed_fps"] = None
+                    record.metrics["last_processing_ms"] = None
+                    record.metrics["average_processing_ms"] = None
+
+            first_config = configs[ordered_slots[0]]
+            detector = UltralyticsBatchedByteTracker(
+                model_name=first_config.model.yolo_model,
+                tracker_name=first_config.model.tracker,
+                confidence=first_config.model.person_confidence,
+                detector_max_side=first_config.model.detector_max_side,
+                stream_count=len(ordered_slots),
+                frame_rate=int(round(first_config.camera.active_profile().fps or 30.0)),
+            )
+
+            for slot_id in ordered_slots:
+                record = records[slot_id]
+                config = configs[slot_id]
+                enrollment_store = enrollment_stores[slot_id]
+                events_path = record.job_dir / "output" / "events.jsonl"
+                frame_log_path = (record.job_dir / "output" / "frames.jsonl") if record.persists_frame_history else None
+                record.events_path = events_path
+                record.frame_log_path = frame_log_path
+                events_file = events_path.open("w", encoding="utf-8")
+                frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
+                events_files[slot_id] = events_file
+                frame_log_files[slot_id] = frame_log_file
+                pipeline = DoorwayPipeline(config, enrollment_store)
+                pipelines[slot_id] = pipeline
+                frame_writers[slot_id] = self._make_frame_bundle_writer(record, events_file, frame_log_file, pipeline)
+                freshness_monitors[slot_id] = _FrameFreshnessMonitor()
+
+                capture, capture_negotiation = open_video_capture(camera_indices[slot_id], config.camera)
+                if not capture.isOpened():
+                    raise RuntimeError(f"Unable to open source: {camera_indices[slot_id]}")
+                ok, probe = capture.read()
+                if not ok or probe is None or probe.size == 0:
+                    capture.release()
+                    raise RuntimeError(f"Unable to read frames from source: {camera_indices[slot_id]}")
+                probe = normalize_camera_frame(probe, config.camera)
+                if not _frame_has_signal(probe):
+                    capture.release()
+                    raise RuntimeError(f"Camera opened without a valid signal: {camera_indices[slot_id]}")
+                first_frames[slot_id] = probe
+                captures[slot_id] = capture
+
+                reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
+                width = int(probe.shape[1])
+                height = int(probe.shape[0])
+                active_camera_profile = config.camera.active_profile()
+                if active_camera_profile.forced_fps is not None:
+                    fps = active_camera_profile.forced_fps
+                elif capture_negotiation is not None and capture_negotiation.delivered_fps is not None:
+                    fps = capture_negotiation.delivered_fps
+                elif capture_negotiation is not None and capture_negotiation.requested_fps is not None:
+                    fps = capture_negotiation.requested_fps
+                else:
+                    fps = reported_fps
+                capture_info = None
+                if capture_negotiation is not None:
+                    capture_negotiation.delivered_width = width
+                    capture_negotiation.delivered_height = height
+                    capture_info = asdict(capture_negotiation)
+                self._record_source_info(record, float(fps), width, height, capture_info)
+
+            pipeline_wall_start = time.monotonic()
+            frame_index = 0
+            while True:
+                if any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots):
+                    break
+
+                cycle_timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
+                frames: dict[str, np.ndarray] = {}
+                freshness_payloads: dict[str, dict] = {}
+                for slot_id in ordered_slots:
+                    if frame_index == 0:
+                        frame = first_frames[slot_id]
+                    else:
+                        ok, frame = captures[slot_id].read()
+                        if not ok or frame is None or frame.size == 0:
+                            raise RuntimeError(f"Unable to read frames from source: {camera_indices[slot_id]}")
+                        frame = normalize_camera_frame(frame, configs[slot_id].camera)
+                    frames[slot_id] = frame
+                    freshness_payloads[slot_id] = freshness_monitors[slot_id].update(frame, cycle_timestamp_ms)
+
+                detect_started = time.perf_counter()
+                batch_results = detector.track_frames([frames[slot_id] for slot_id in ordered_slots])
+                detect_pair_ms = (time.perf_counter() - detect_started) * 1000.0
+                shared_detect_ms = detect_pair_ms / float(len(ordered_slots))
+
+                rendered_frames: dict[str, np.ndarray] = {}
+                snapshots_by_slot: dict[str, list[TrackSnapshot]] = {}
+                events_by_slot: dict[str, list] = {}
+                processing_ms_by_slot: dict[str, float] = {}
+
+                def _worker(slot_id: str, result_index: int) -> None:
+                    pipeline = pipelines[slot_id]
+                    frame_started = time.perf_counter()
+                    rendered, snapshots, events = pipeline.process_frame_with_tracks(
+                        frames[slot_id],
+                        frame_index,
+                        cycle_timestamp_ms,
+                        batch_results[result_index].person_tracks,
+                        non_person_detections=batch_results[result_index].non_person_detections,
+                        detect_ms=shared_detect_ms,
+                    )
+                    processing_ms_by_slot[slot_id] = ((time.perf_counter() - frame_started) * 1000.0) + shared_detect_ms
+                    rendered_frames[slot_id] = rendered
+                    snapshots_by_slot[slot_id] = snapshots
+                    events_by_slot[slot_id] = events
+
+                workers = [
+                    threading.Thread(target=_worker, args=(slot_id, result_index), daemon=False)
+                    for result_index, slot_id in enumerate(ordered_slots)
+                ]
+                for worker in workers:
+                    worker.start()
+                for worker in workers:
+                    worker.join()
+
+                for result_index, slot_id in enumerate(ordered_slots):
+                    pipeline = pipelines[slot_id]
+                    frame_writers[slot_id](
+                        rendered_frames[slot_id],
+                        snapshots_by_slot[slot_id],
+                        events_by_slot[slot_id],
+                        frame_index,
+                        cycle_timestamp_ms,
+                    )
+                    timing_payload = dict(freshness_payloads[slot_id])
+                    if pipeline.last_frame_breakdown:
+                        timing_payload.update(pipeline.last_frame_breakdown)
+                    self._record_frame_metrics(records[slot_id], processing_ms_by_slot[slot_id], timing_payload)
+
+                frame_index += 1
+
+            with self._lock:
+                for slot_id, record in records.items():
+                    record.analysis = self._build_analysis_locked(record)
+                    record.status = "stopped" if record.stop_event.is_set() else "completed"
+                    record.output_video_name = None
+        except Exception as exc:  # pragma: no cover - runtime surface
+            with self._lock:
+                for record in records.values():
+                    if record.status not in {"completed", "stopped"}:
+                        record.status = "failed"
+                        record.error = str(exc)
+        finally:
+            for capture in captures.values():
+                capture.release()
+            for slot_id, frame_log_file in frame_log_files.items():
+                if frame_log_file is not None:
+                    frame_log_file.close()
+                events_files[slot_id].close()
 
     def get(self, job_id: str) -> JobRecord | None:
         with self._lock:

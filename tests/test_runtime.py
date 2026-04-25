@@ -519,5 +519,94 @@ def test_create_camera_job_resolves_device_specific_profile_id(tmp_path, monkeyp
     assert captured["payload_profile_id"] == "webcam_2k_4_3"
 
 
+def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profile_id": "default",
+                    "device_profiles": {"16MP USB Camera": "webcam_2k_4_3"},
+                    "profiles": {
+                        "webcam_2k_4_3": {
+                            "preferred_backend_order": ["DSHOW"],
+                            "preferred_resolutions": [[2320, 1744], [2048, 1536]],
+                            "preferred_fps": [30],
+                            "prefer_mjpeg": True,
+                        }
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        config_path=config_path,
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    monkeypatch.setattr(runtime, "_windows_camera_name_hints", lambda: ["Integrated Camera", "16MP USB Camera"])
+
+    captured: dict[str, dict] = {}
+
+    def fake_create_camera_job_pair(*, camera_indices, configs, config_payloads, enrollment_stores):
+        captured["camera_indices"] = camera_indices
+        captured["profile_ids"] = {slot_id: config.camera.profile_id for slot_id, config in configs.items()}
+        captured["payload_profile_ids"] = {
+            slot_id: config_payloads[slot_id]["camera"]["profile_id"]
+            for slot_id in config_payloads
+        }
+        captured["embedding_backends"] = {
+            slot_id: enrollment_stores[slot_id].embedding_backend
+            for slot_id in enrollment_stores
+        }
+
+        class _Record:
+            def __init__(self, job_id: str) -> None:
+                self.job_id = job_id
+                self.status = "running"
+
+        return {"A": _Record("job-a"), "B": _Record("job-b")}
+
+    monkeypatch.setattr(runtime.job_manager, "create_camera_job_pair", fake_create_camera_job_pair)
+
+    payload = runtime.create_camera_job_pair(
+        {"A": 0, "B": 1},
+        {
+            "model": {"face_backend": "adaface"},
+            "camera": {
+                "profile_id": "default",
+                "device_profiles": {"16MP USB Camera": "webcam_2k_4_3"},
+                "profiles": {
+                    "webcam_2k_4_3": {
+                        "preferred_backend_order": ["DSHOW"],
+                        "preferred_resolutions": [[2320, 1744], [2048, 1536]],
+                        "preferred_fps": [30],
+                        "prefer_mjpeg": True,
+                    }
+                },
+            },
+        },
+    )
+
+    assert payload == {
+        "jobs": {
+            "A": {"job_id": "job-a", "status": "running"},
+            "B": {"job_id": "job-b", "status": "running"},
+        }
+    }
+    assert captured["camera_indices"] == {"A": 0, "B": 1}
+    assert captured["profile_ids"] == {"A": "default", "B": "webcam_2k_4_3"}
+    assert captured["payload_profile_ids"] == {"A": "default", "B": "webcam_2k_4_3"}
+    assert captured["embedding_backends"] == {
+        "A": "adaface-scrfd-ir101-ms1mv2",
+        "B": "adaface-scrfd-ir101-ms1mv2",
+    }
+
+
 def test_desktop_module_imports_without_pyside6() -> None:
     assert callable(desktop_main)

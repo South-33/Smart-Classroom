@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+from .ultralytics_tracker import PERSON_CLASS_NAME, detector_imgsz_for_shape
+from ..types import PersonTrack, SceneDetection
+
+
+@dataclass(slots=True)
+class BatchedTrackResult:
+    person_tracks: list[PersonTrack]
+    non_person_detections: list[SceneDetection]
+    detector_imgsz: tuple[int, int] | None
+
+
+class UltralyticsBatchedByteTracker:
+    def __init__(
+        self,
+        *,
+        model_name: str,
+        tracker_name: str,
+        confidence: float,
+        detector_max_side: int | None = None,
+        stream_count: int = 2,
+        frame_rate: int = 30,
+    ) -> None:
+        try:
+            from ultralytics import YOLO
+            from ultralytics.trackers.byte_tracker import BYTETracker
+            from ultralytics.trackers.track import YAML, check_yaml
+            from ultralytics.utils import IterableSimpleNamespace
+        except ImportError as exc:
+            raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
+
+        self.model = YOLO(model_name)
+        tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
+        self.trackers = [BYTETracker(args=tracker_cfg, frame_rate=frame_rate) for _ in range(max(1, int(stream_count)))]
+        self.confidence = confidence
+        self.detector_max_side = detector_max_side
+
+    def track_frames(self, frames: list[np.ndarray]) -> list[BatchedTrackResult]:
+        if not frames:
+            return []
+        detector_imgszs = [detector_imgsz_for_shape(frame.shape, self.detector_max_side) for frame in frames]
+        predict_kwargs: dict[str, Any] = {
+            "conf": self.confidence,
+            "verbose": False,
+        }
+        if detector_imgszs and all(size == detector_imgszs[0] for size in detector_imgszs):
+            if detector_imgszs[0] is not None:
+                predict_kwargs["imgsz"] = detector_imgszs[0]
+        elif self.detector_max_side is not None:
+            predict_kwargs["imgsz"] = int(self.detector_max_side)
+        results = self.model.predict(frames, **predict_kwargs)
+        output: list[BatchedTrackResult] = []
+        for stream_index, (frame, result, detector_imgsz) in enumerate(zip(frames, results, detector_imgszs, strict=True)):
+            tracker = self.trackers[min(stream_index, len(self.trackers) - 1)]
+            tracked = tracker.update(result.boxes.cpu(), img=frame)
+            person_tracks: list[PersonTrack] = []
+            non_person_detections: list[SceneDetection] = []
+            for row in tracked:
+                x1, y1, x2, y2, track_id, score, class_id = row[:7]
+                class_index = int(class_id)
+                class_name = self._class_name(result.names, class_index)
+                detection = SceneDetection(
+                    bbox=(int(round(x1)), int(round(y1)), int(round(x2)), int(round(y2))),
+                    confidence=float(score),
+                    class_id=class_index,
+                    class_name=class_name,
+                    track_id=int(track_id),
+                )
+                if class_name == PERSON_CLASS_NAME:
+                    person_tracks.append(
+                        PersonTrack(
+                            track_id=int(track_id),
+                            bbox=detection.bbox,
+                            confidence=detection.confidence,
+                            class_id=detection.class_id,
+                            class_name=detection.class_name,
+                        )
+                    )
+                else:
+                    non_person_detections.append(detection)
+            output.append(
+                BatchedTrackResult(
+                    person_tracks=person_tracks,
+                    non_person_detections=non_person_detections,
+                    detector_imgsz=detector_imgsz,
+                )
+            )
+        return output
+
+    def reset(self) -> None:
+        for tracker in self.trackers:
+            tracker.reset()
+
+    def _class_name(self, names: object, class_id: int | None) -> str | None:
+        if class_id is None or names is None:
+            return None
+        if isinstance(names, dict):
+            value = names.get(class_id)
+            return str(value) if value is not None else None
+        if isinstance(names, (list, tuple)) and 0 <= class_id < len(names):
+            return str(names[class_id])
+        return None

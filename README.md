@@ -222,6 +222,27 @@ Ultralytics YOLO is AGPL-3.0. Fine for research and self-hosted campus use. It r
 
 ---
 
+## Dual-Camera Runtime
+
+The desktop harness is intentionally scoped to **two** live camera slots. When both `Camera A` and `Camera B` are active, the preferred runtime path is:
+
+- one shared YOLO detector call for the pair
+- separate ByteTrack state per stream
+- separate face/PAD/identity/doorway state per stream
+
+Current benchmark takeaway from `tools/benchmark_dual_stream.py`:
+
+- on same-shape OBS `1080p + 1080p` pairs, shared batched detection roughly doubles full-pipeline dual-stream throughput versus two separate parallel pipelines
+- vertically stacked frames can be close on throughput, but they do not beat batched detection cleanly enough to justify coupling both streams into one fake canvas
+- on mixed-shape pairs, stacked frames can look faster partly because they yield slightly fewer person detections/tracks, so **do not** treat stacking as the default architecture without validating track yield and identity behavior
+
+For now, the runtime direction is:
+
+- **yes** to shared batched detection for two-camera runs
+- **no** to stacked/tiled-frame runtime as the default path
+
+---
+
 ## Project Layout
 
 ```text
@@ -243,6 +264,7 @@ src/smartcampus/
     adaface_embedder.py      - SCRFD + AdaFace IR101; detect_best() -> embed_detection()
     insightface_embedder.py  - InsightFace ArcFace (legacy)
     opencv_sface_embedder.py - YuNet + SFace (available but not active preset)
+    ultralytics_batched.py   - shared YOLO + per-stream ByteTrack for paired camera runs
     ultralytics_tracker.py   - YOLO + ByteTrack/BoT-SORT
     factory.py               - backend factory
 
@@ -256,6 +278,7 @@ tools/
   evaluate_pad_models.py     - local manifest-driven PAD benchmark across FaceNox/MN3/CVPR24 runners
   benchmark_yolo_only.py     - raw Ultralytics predict/track isolation harness
   benchmark_full_pipeline.py - live-like whole-pipeline harness (benchmark with persist_video off first)
+  benchmark_dual_stream.py   - dual-camera strategy harness (separate vs batched vs stacked shared detection)
   calibrate_face_quality_gate.py - offline blur calibration against the real AdaFace/PAD path
   test_antispoof.py          - debug harness: run exact crop/preprocess/infer on a saved frame
 

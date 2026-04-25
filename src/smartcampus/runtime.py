@@ -356,6 +356,46 @@ class SmartCampusRuntime:
         )
         return {"job_id": record.job_id, "status": record.status}
 
+    def create_camera_job_pair(
+        self,
+        camera_indices: dict[str, int],
+        config_payload: dict,
+        enrollment_store: EnrollmentStore | None = None,
+    ) -> dict:
+        resolved_configs: dict[str, AppConfig] = {}
+        resolved_payloads: dict[str, dict] = {}
+        resolved_stores: dict[str, EnrollmentStore] = {}
+
+        for slot_id, camera_index in camera_indices.items():
+            config = self.app_config_from_payload(config_payload)
+            resolved_camera_config = config.camera.resolved_for_device(self._camera_name_hint_for_index(camera_index))
+            slot_payload = json.loads(json.dumps(config_payload))
+            if resolved_camera_config.profile_id != config.camera.profile_id:
+                config = replace(config, camera=resolved_camera_config)
+                slot_payload["camera"] = {
+                    **dict(slot_payload.get("camera") or {}),
+                    "profile_id": resolved_camera_config.profile_id,
+                }
+            active_store = self.store_for_config(config)
+            resolved_store = enrollment_store or active_store
+            self.ensure_enrollment_backend_compatible(config, resolved_store)
+            resolved_configs[slot_id] = config
+            resolved_payloads[slot_id] = slot_payload
+            resolved_stores[slot_id] = resolved_store
+
+        records = self.job_manager.create_camera_job_pair(
+            camera_indices=camera_indices,
+            configs=resolved_configs,
+            config_payloads=resolved_payloads,
+            enrollment_stores=resolved_stores,
+        )
+        return {
+            "jobs": {
+                slot_id: {"job_id": record.job_id, "status": record.status}
+                for slot_id, record in records.items()
+            }
+        }
+
     def create_preview_stream_job(
         self,
         config_payload: dict,

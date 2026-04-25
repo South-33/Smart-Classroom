@@ -1920,9 +1920,17 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self.live_last_seen_stage_frame_index_by_slot = {
                     slot: None for slot in self.CAMERA_SLOT_IDS
                 }
-                for slot_id, camera in selected_cameras.items():
-                    payload = self.runtime.create_camera_job(int(camera["index"]), config)
-                    self.active_camera_job_ids[slot_id] = payload["job_id"]
+                if len(selected_cameras) == 2 and hasattr(self.runtime, "create_camera_job_pair"):
+                    pair_payload = self.runtime.create_camera_job_pair(
+                        {slot_id: int(camera["index"]) for slot_id, camera in selected_cameras.items()},
+                        config,
+                    )
+                    for slot_id, payload in (pair_payload.get("jobs") or {}).items():
+                        self.active_camera_job_ids[slot_id] = payload["job_id"]
+                else:
+                    for slot_id, camera in selected_cameras.items():
+                        payload = self.runtime.create_camera_job(int(camera["index"]), config)
+                        self.active_camera_job_ids[slot_id] = payload["job_id"]
                 self.focused_stream_slot = next(iter(self.active_camera_job_ids))
                 self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(self.focused_stream_slot))
                 self.current_job_id = self.active_camera_job_ids[self.focused_stream_slot]
