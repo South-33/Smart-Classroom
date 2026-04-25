@@ -219,7 +219,104 @@ def run_predict_strategies(
                 "source_metadata": metadata,
             }
         )
+    results.append(
+        _run_parallel_predict_strategy(
+            paired_frames=paired_frames,
+            metadata=metadata,
+            model_name=model_name,
+            confidence=confidence,
+            detector_imgsz_a=detector_imgsz_a,
+            detector_imgsz_b=detector_imgsz_b,
+        )
+    )
     return results
+
+
+def _run_parallel_predict_strategy(
+    *,
+    paired_frames: list[tuple[np.ndarray, np.ndarray]],
+    metadata: dict[str, Any],
+    model_name: str,
+    confidence: float,
+    detector_imgsz_a: tuple[int, int] | None,
+    detector_imgsz_b: tuple[int, int] | None,
+) -> dict[str, Any]:
+    try:
+        from ultralytics import YOLO
+    except ImportError as exc:
+        raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
+
+    model_a = YOLO(model_name)
+    model_b = YOLO(model_name)
+    kwargs_a: dict[str, Any] = {"conf": confidence, "verbose": False}
+    kwargs_b: dict[str, Any] = {"conf": confidence, "verbose": False}
+    if detector_imgsz_a is not None:
+        kwargs_a["imgsz"] = detector_imgsz_a
+    if detector_imgsz_b is not None:
+        kwargs_b["imgsz"] = detector_imgsz_b
+
+    output_a: dict[str, Any] = {}
+    output_b: dict[str, Any] = {}
+
+    def _worker(
+        *,
+        model: Any,
+        frames: list[np.ndarray],
+        kwargs: dict[str, Any],
+        output: dict[str, Any],
+    ) -> None:
+        total_boxes = 0
+        person_boxes = 0
+        started = time.perf_counter()
+        for frame in frames:
+            _synchronize_cuda()
+            result = model.predict(frame, **kwargs)[0]
+            _synchronize_cuda()
+            result_boxes, result_person_boxes = _collect_result_counts(result)
+            total_boxes += result_boxes
+            person_boxes += result_person_boxes
+        output["elapsed_ms"] = (time.perf_counter() - started) * 1000.0
+        output["total_boxes"] = total_boxes
+        output["person_boxes"] = person_boxes
+
+    frames_a = [frame_a for frame_a, _ in paired_frames]
+    frames_b = [frame_b for _, frame_b in paired_frames]
+    thread_a = threading.Thread(
+        target=_worker,
+        kwargs={"model": model_a, "frames": frames_a, "kwargs": kwargs_a, "output": output_a},
+        name="predict-a",
+    )
+    thread_b = threading.Thread(
+        target=_worker,
+        kwargs={"model": model_b, "frames": frames_b, "kwargs": kwargs_b, "output": output_b},
+        name="predict-b",
+    )
+    started = time.perf_counter()
+    thread_a.start()
+    thread_b.start()
+    thread_a.join()
+    thread_b.join()
+    wall_ms = (time.perf_counter() - started) * 1000.0
+    pair_count = len(paired_frames)
+    return {
+        "kind": "detector_only",
+        "strategy": "separate_parallel",
+        "video_a": metadata["video_a"],
+        "video_b": metadata["video_b"],
+        "model": model_name,
+        "pair_count": pair_count,
+        "pair_fps": (1000.0 / (wall_ms / float(pair_count))) if wall_ms > 0 and pair_count else None,
+        "stream_fps_equivalent": ((1000.0 / (wall_ms / float(pair_count))) * 2.0) if wall_ms > 0 and pair_count else None,
+        "average_pair_ms": (wall_ms / float(pair_count)) if pair_count else None,
+        "average_boxes_per_pair": float((output_a["total_boxes"] + output_b["total_boxes"])) / float(pair_count) if pair_count else 0.0,
+        "average_person_boxes_per_pair": float((output_a["person_boxes"] + output_b["person_boxes"])) / float(pair_count) if pair_count else 0.0,
+        "detector_imgsz_a": list(detector_imgsz_a) if detector_imgsz_a is not None else None,
+        "detector_imgsz_b": list(detector_imgsz_b) if detector_imgsz_b is not None else None,
+        "detector_imgsz_stacked": None,
+        "source_metadata": metadata,
+        "worker_elapsed_ms_a": output_a.get("elapsed_ms"),
+        "worker_elapsed_ms_b": output_b.get("elapsed_ms"),
+    }
 
 
 def _run_pipeline_case(

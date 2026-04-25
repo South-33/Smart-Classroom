@@ -384,9 +384,9 @@ Recent harness work established a few durable rules:
 - Keep `model.detector_max_side=640` as the practical live default.
   - Lowering to `512` was basically noise on the measured clips.
   - Forcing the real 16MP live camera path up to `2048` was much slower, roughly dropping single-stream live throughput from the low-`20s FPS` range into the low-`teens`.
-- For dual-stream detector work, prefer true batched inference over tiled/stacked frames.
-  - `tools/benchmark_dual_stream.py` compares separate, batched, and vertically stacked detector passes on paired clips plus the current full-pipeline parallel baseline.
-  - On the measured OBS 1080p pairs, batched `predict` clearly beat stacked, and stacked still beat two separate detector calls; treat stacked/tiled frames as a ruled-out experiment unless new hardware data says otherwise.
+- For dual-stream detector work, prefer true batched inference over two separate detector threads, and treat stacked/tiled frames as a secondary experiment rather than the default plan.
+  - `tools/benchmark_dual_stream.py` compares serial separate calls, true batched `predict`, vertically stacked frames, and a detector-only `separate_parallel` baseline that mirrors two runtime threads.
+  - On the measured 1080p OBS pairs, batched `predict` stayed fastest, `separate_parallel` was materially slower, and stacked landed close to batch but with slightly lower person-box yield on the mixed-shape pair.
 - The tuned 16MP Windows camera profile now prefers `2320x1744` first, then falls back through `2048x1536 -> 1600x1200 -> 1280x960 -> 1920x1080 -> 1280x720`.
   - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
 - Treat motion-specific blur as an offline calibration topic, not a live hard gate.
