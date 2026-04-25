@@ -778,6 +778,12 @@ class DoorwayPipeline:
             self.identity_states[track_id] = IdentityState(guest_label=guest_label)
         return self.identity_states[track_id]
 
+    def _should_run_face_check(self, state: IdentityState, frame_index: int) -> bool:
+        interval = max(1, int(self.config.face.face_check_interval))
+        if state.last_face_check_frame_index < 0:
+            return True
+        return (frame_index - state.last_face_check_frame_index) >= interval
+
     def _sample_state(self, state: IdentityState, frame_index: int) -> tuple[str, int | None]:
         if state.last_face_frame_index < 0:
             return "none", None
@@ -1082,11 +1088,12 @@ class DoorwayPipeline:
         ):
             self._count_face_gate("max_face_checks_skip_tracks")
             return state.locked_label if state.locked_label is not None else state.guest_label
-        if frame_index % self.config.face.face_check_interval != 0:
+        if not self._should_run_face_check(state, frame_index):
             self._count_face_gate("cadence_skip_tracks")
             return state.locked_label if state.locked_label is not None else state.guest_label
 
         state.face_checks += 1
+        state.last_face_check_frame_index = frame_index
         self._count_face_gate("face_checks_scheduled")
 
         # ── Two-step path: detect → antispoof → embed → variance → match ──────
@@ -1254,12 +1261,13 @@ class DoorwayPipeline:
                 labels[track.track_id] = state.locked_label or state.guest_label
                 continue
 
-            if frame_index % self.config.face.face_check_interval != 0:
+            if not self._should_run_face_check(state, frame_index):
                 self._count_face_gate("cadence_skip_tracks")
                 labels[track.track_id] = state.locked_label or state.guest_label
                 continue
 
             state.face_checks += 1
+            state.last_face_check_frame_index = frame_index
             self._count_face_gate("face_checks_scheduled")
 
             self._count_face_gate("face_detect_runs")

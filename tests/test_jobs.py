@@ -204,6 +204,14 @@ def test_frame_history_round_trips_frame_bundles(tmp_path) -> None:
     assert frames[0]["events"][0]["direction"] == "entry"
 
 
+def test_camera_records_do_not_persist_frame_history_by_default(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+
+    assert record.persists_frame_history is False
+    assert manager.get_frame_history(record) == []
+
+
 def test_job_metrics_record_source_and_processing_timing(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     record = make_record(tmp_path)
@@ -330,3 +338,17 @@ def test_stop_marks_running_job_as_stopping(tmp_path) -> None:
     assert stopped is record
     assert record.stop_event.is_set() is True
     assert record.status == "stopping"
+
+
+def test_get_latest_frame_encodes_from_latest_stage_frame_on_demand(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    record.latest_stage_frame = np.full((16, 16, 3), 120, dtype=np.uint8)
+    record.latest_frame_bytes = None
+    record.latest_frame_bytes_dirty = True
+
+    payload = manager.get_latest_frame(record)
+
+    assert payload is not None
+    assert record.latest_frame_bytes == payload
+    assert record.latest_frame_bytes_dirty is False

@@ -131,6 +131,7 @@ class JobRecord:
     frame_log_path: Path | None = None
     latest_frame_bytes: bytes | None = None
     latest_stage_frame: np.ndarray | None = None
+    latest_frame_bytes_dirty: bool = False
     latest_tracks: list[TrackSnapshot] = field(default_factory=list)
     track_observations: dict[int, list[dict]] = field(default_factory=dict)
     last_observed_face_hits: dict[int, int] = field(default_factory=dict)
@@ -188,6 +189,10 @@ class JobRecord:
         "variance_runs": 0,
         "match_runs": 0,
     })
+
+    @property
+    def persists_frame_history(self) -> bool:
+        return self.source_kind == "video"
 
 
 class JobManager:
@@ -309,7 +314,7 @@ class JobManager:
             record.status = "running"
 
         events_path = record.job_dir / "output" / "events.jsonl"
-        frame_log_path = record.job_dir / "output" / "frames.jsonl"
+        frame_log_path = (record.job_dir / "output" / "frames.jsonl") if record.persists_frame_history else None
         output_video_path = record.job_dir / "output" / "annotated.mp4"
         record.events_path = events_path
         record.frame_log_path = frame_log_path
@@ -321,17 +326,22 @@ class JobManager:
 
         try:
             pipeline = DoorwayPipeline(config, enrollment_store)
-            with events_path.open("w", encoding="utf-8") as event_file, frame_log_path.open("w", encoding="utf-8") as frame_log_file:
-                pipeline.process_source(
-                    source=source,
-                    output_video=str(output_video_path) if save_video else None,
-                    events_path=None,
-                    display=False,
-                    should_stop=record.stop_event.is_set,
-                    on_frame_processed=self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline),
-                    on_source_opened=lambda fps, width, height, capture_info=None: self._record_source_info(record, fps, width, height, capture_info),
-                    on_frame_timing=lambda _frame_index, _timestamp_ms, processing_ms, freshness_metrics=None: self._record_frame_metrics(record, processing_ms, freshness_metrics)
-                )
+            with events_path.open("w", encoding="utf-8") as event_file:
+                frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
+                try:
+                    pipeline.process_source(
+                        source=source,
+                        output_video=str(output_video_path) if save_video else None,
+                        events_path=None,
+                        display=False,
+                        should_stop=record.stop_event.is_set,
+                        on_frame_processed=self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline),
+                        on_source_opened=lambda fps, width, height, capture_info=None: self._record_source_info(record, fps, width, height, capture_info),
+                        on_frame_timing=lambda _frame_index, _timestamp_ms, processing_ms, freshness_metrics=None: self._record_frame_metrics(record, processing_ms, freshness_metrics)
+                    )
+                finally:
+                    if frame_log_file is not None:
+                        frame_log_file.close()
 
             with self._lock:
                 record.analysis = self._build_analysis_locked(record)
@@ -359,7 +369,7 @@ class JobManager:
             return
 
         events_path = record.job_dir / "output" / "events.jsonl"
-        frame_log_path = record.job_dir / "output" / "frames.jsonl"
+        frame_log_path = (record.job_dir / "output" / "frames.jsonl") if record.persists_frame_history else None
         record.events_path = events_path
         record.frame_log_path = frame_log_path
         record.metrics["processed_frames"] = 0
@@ -370,55 +380,60 @@ class JobManager:
 
         try:
             pipeline = DoorwayPipeline(config, enrollment_store)
-            with events_path.open("w", encoding="utf-8") as event_file, frame_log_path.open("w", encoding="utf-8") as frame_log_file:
-                on_frame_processed = self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline)
-                frame_index = 0
-                first_frame_deadline = time.monotonic() + 10.0
-                first_source_timestamp_ms: float | None = None
-                last_timestamp_ms: float | None = None
-                first_processed_monotonic: float | None = None
+            with events_path.open("w", encoding="utf-8") as event_file:
+                frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
+                try:
+                    on_frame_processed = self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline)
+                    frame_index = 0
+                    first_frame_deadline = time.monotonic() + 10.0
+                    first_source_timestamp_ms: float | None = None
+                    last_timestamp_ms: float | None = None
+                    first_processed_monotonic: float | None = None
 
-                while True:
-                    if record.stop_event.is_set() and preview_queue.empty():
-                        break
-
-                    try:
-                        item = preview_queue.get(timeout=0.5)
-                    except queue.Empty:
-                        if frame_index == 0 and time.monotonic() > first_frame_deadline:
-                            raise RuntimeError("No preview frames were received from the browser")
-                        continue
-
-                    if item is None:
-                        if record.stop_event.is_set():
+                    while True:
+                        if record.stop_event.is_set() and preview_queue.empty():
                             break
-                        continue
 
-                    frame, timestamp_ms = item
-                    if frame.size == 0:
-                        continue
+                        try:
+                            item = preview_queue.get(timeout=0.5)
+                        except queue.Empty:
+                            if frame_index == 0 and time.monotonic() > first_frame_deadline:
+                                raise RuntimeError("No preview frames were received from the browser")
+                            continue
 
-                    if first_source_timestamp_ms is None:
-                        first_source_timestamp_ms = timestamp_ms
+                        if item is None:
+                            if record.stop_event.is_set():
+                                break
+                            continue
 
-                    normalized_timestamp_ms = max(0.0, timestamp_ms - first_source_timestamp_ms)
-                    if last_timestamp_ms is not None and normalized_timestamp_ms <= last_timestamp_ms:
-                        normalized_timestamp_ms = last_timestamp_ms + (1000.0 / 12.0)
-                    last_timestamp_ms = normalized_timestamp_ms
+                        frame, timestamp_ms = item
+                        if frame.size == 0:
+                            continue
 
-                    frame_started_monotonic = time.monotonic()
-                    rendered, snapshots, events = pipeline.process_frame(frame, frame_index, normalized_timestamp_ms)
-                    on_frame_processed(rendered, snapshots, events, frame_index, normalized_timestamp_ms)
-                    if first_processed_monotonic is None:
-                        first_processed_monotonic = frame_started_monotonic
-                    self._record_source_info(
-                        record,
-                        self._fps_from_timestamps(frame_index + 1, first_source_timestamp_ms, timestamp_ms),
-                        frame.shape[1],
-                        frame.shape[0],
-                    )
-                    self._record_frame_metrics(record, (time.monotonic() - frame_started_monotonic) * 1000.0)
-                    frame_index += 1
+                        if first_source_timestamp_ms is None:
+                            first_source_timestamp_ms = timestamp_ms
+
+                        normalized_timestamp_ms = max(0.0, timestamp_ms - first_source_timestamp_ms)
+                        if last_timestamp_ms is not None and normalized_timestamp_ms <= last_timestamp_ms:
+                            normalized_timestamp_ms = last_timestamp_ms + (1000.0 / 12.0)
+                        last_timestamp_ms = normalized_timestamp_ms
+
+                        frame_started_monotonic = time.monotonic()
+                        rendered, snapshots, events = pipeline.process_frame(frame, frame_index, normalized_timestamp_ms)
+                        on_frame_processed(rendered, snapshots, events, frame_index, normalized_timestamp_ms)
+                        if first_processed_monotonic is None:
+                            first_processed_monotonic = frame_started_monotonic
+                        self._record_source_info(
+                            record,
+                            self._fps_from_timestamps(frame_index + 1, first_source_timestamp_ms, timestamp_ms),
+                            frame.shape[1],
+                            frame.shape[0],
+                        )
+                        self._record_frame_metrics(record, (time.monotonic() - frame_started_monotonic) * 1000.0)
+                        frame_index += 1
+                finally:
+                    if frame_log_file is not None:
+                        frame_log_file.close()
 
             with self._lock:
                 record.analysis = self._build_analysis_locked(record)
@@ -609,6 +624,14 @@ class JobManager:
 
     def get_latest_frame(self, record: JobRecord) -> bytes | None:
         with self._lock:
+            if record.latest_stage_frame is None:
+                return None
+            if record.latest_frame_bytes is None or record.latest_frame_bytes_dirty:
+                ok, encoded = cv2.imencode(".jpg", record.latest_stage_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+                if not ok:
+                    return None
+                record.latest_frame_bytes = encoded.tobytes()
+                record.latest_frame_bytes_dirty = False
             return record.latest_frame_bytes
 
     def get_latest_stage_frame(self, record: JobRecord) -> np.ndarray | None:
@@ -980,23 +1003,22 @@ class JobManager:
         return curated_embeddings, template_count
 
     def _make_frame_bundle_writer(self, record: JobRecord, event_file, frame_log_file, pipeline: DoorwayPipeline | None = None):
-        preview_counter = {"value": 0}
-
         def writer(rendered_frame: np.ndarray, snapshots: list[TrackSnapshot], events: list[DoorEvent], frame_index: int, timestamp_ms: float) -> None:
             if events:
                 for event in events:
                     event_file.write(json.dumps(asdict(event)) + "\n")
                 event_file.flush()
 
-            frame_log_file.write(
-                json.dumps(self._frame_bundle_payload(frame_index, timestamp_ms, snapshots, [asdict(event) for event in events]))
-                + "\n"
-            )
-            frame_log_file.flush()
+            if frame_log_file is not None:
+                frame_log_file.write(
+                    json.dumps(self._frame_bundle_payload(frame_index, timestamp_ms, snapshots, [asdict(event) for event in events]))
+                    + "\n"
+                )
 
             with self._lock:
                 record.latest_tracks = snapshots
                 record.latest_stage_frame = np.array(rendered_frame, copy=True)
+                record.latest_frame_bytes_dirty = True
                 record.frame_count = frame_index + 1
                 self._record_track_observations_locked(record, snapshots)
                 self._advance_enrollment_sessions_locked(record, snapshots)
@@ -1006,11 +1028,6 @@ class JobManager:
                         tid for tid, session in record.enrollment_sessions.items()
                         if session.status == "collecting"
                     }
-                preview_counter["value"] += 1
-                if preview_counter["value"] % 3 == 0:
-                    ok, encoded = cv2.imencode(".jpg", rendered_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
-                    if ok:
-                        record.latest_frame_bytes = encoded.tobytes()
 
         return writer
 
@@ -1022,12 +1039,9 @@ class JobManager:
             if counter["value"] % 3 != 0:
                 return
 
-            ok, encoded = cv2.imencode(".jpg", frame, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
-            if not ok:
-                return
             with self._lock:
                 record.latest_stage_frame = np.array(frame, copy=True)
-                record.latest_frame_bytes = encoded.tobytes()
+                record.latest_frame_bytes_dirty = True
 
         return writer
 

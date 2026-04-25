@@ -356,6 +356,31 @@ def test_locked_track_skips_face_pipeline_after_acceptance() -> None:
     assert pipeline.liveness_gate.variance_calls == 1
 
 
+def test_face_check_cadence_is_per_track_not_global_modulo() -> None:
+    pipeline = DoorwayPipeline(
+        AppConfig(
+            model=ModelConfig(face_backend="insightface"),
+            doorway=DoorwayConfig(),
+            face=FaceConfig(face_check_interval=2, max_face_checks_per_track=None),
+            camera=CameraConfig(),
+        ),
+        FakeEnrollmentStore(),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    track = PersonTrack(track_id=7, bbox=(10, 10, 140, 180), confidence=0.92)
+
+    pipeline._update_identity(frame, track, frame_index=1)
+    pipeline._update_identity(frame, track, frame_index=2)
+    pipeline._update_identity(frame, track, frame_index=3)
+
+    state = pipeline.identity_states[track.track_id]
+    assert pipeline.face_embedder.calls == 2
+    assert state.face_checks == 2
+    assert state.last_face_check_frame_index == 3
+
+
 def test_open_video_capture_skips_msmf_fallback_for_windows_mjpeg_cameras(monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = CameraConfig(
         preferred_backend_order=("DSHOW", "MSMF", "DEFAULT"),
