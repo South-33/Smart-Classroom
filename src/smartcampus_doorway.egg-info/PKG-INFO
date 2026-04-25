@@ -184,7 +184,6 @@ Official sources:
 The strongest current conclusion is not "we found the final stack." It is:
 
 - `YOLO26s + ByteTrack + AdaFace` is the current main implementation target
-- the older `YOLO11n + ByteTrack + InsightFace` path is still useful as a historical control
 - neither should be treated as "solved" without doorway-specific benchmarks
 
 Why this is the current baseline:
@@ -375,17 +374,6 @@ The main preset catalog is now:
 
 These are the only presets presented as current/recommended options in the app surfaces.
 
-### Legacy Presets
-
-Older YOLO11 presets are still loadable by id for historical benchmark cases and old artifacts, but they are no longer the public default catalog:
-
-- `yolo-bytetrack-adaface`
-- `yolo-bytetrack-adaface-plus`
-- `yolo-bytetrack-insightface`
-- `yolo11s-bytetrack-adaface`
-
-This keeps compatibility with old saved suite cases without pushing the repo back to a YOLO11-first story.
-
 ### Harness Direction
 
 The repo now treats the desktop harness as the primary real-time benchmark surface:
@@ -405,9 +393,7 @@ Keep the matrix small and answer one question at a time.
    `YOLO26s + ByteTrack + SCRFD + AdaFace+`
 3. `Legacy control`
    `YOLO26s + ByteTrack + SCRFD + ArcFace / InsightFace`
-4. `Legacy detector control`
-   `YOLO11n + ByteTrack + SCRFD + AdaFace`
-5. `Ceiling stack`
+4. `Ceiling stack`
    stronger detector + `BoT-SORT` + `SCRFD` + `AdaFace ResNet100`
 
 Only after those should the repo spend time on:
@@ -567,10 +553,9 @@ Once the current baseline is stable, the next comparisons should be:
 
 1. compare `YOLO26s + AdaFace` against `YOLO26s + AdaFace+` to measure gate starvation vs false positives
 2. compare the legacy `YOLO26s + InsightFace` control against the AdaFace main stack
-3. compare the legacy `YOLO11n + AdaFace` control only if you need to isolate detector-family gains from historical runs
-4. run the offline ceiling test with a stronger detector + `BoT-SORT` + `SCRFD` + `AdaFace ResNet100`
-5. A/B the same ceiling stack against `MagFace ResNet100`
-6. compare `ByteTrack` vs `BoT-SORT` only if multi-person doorway clips show real track-switch problems
+3. run the offline ceiling test with a stronger detector + `BoT-SORT` + `SCRFD` + `AdaFace ResNet100`
+4. A/B the same ceiling stack against `MagFace ResNet100`
+5. compare `ByteTrack` vs `BoT-SORT` only if multi-person doorway clips show real track-switch problems
 7. compare `OpenCV YuNet + SFace` only as the lightweight clean-license fallback
 
 That is the shortest path to answering three different questions cleanly:

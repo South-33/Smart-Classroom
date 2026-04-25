@@ -175,101 +175,12 @@ MAIN_PRESETS: tuple[ModelPreset, ...] = (
     ),
 )
 
-
-LEGACY_PRESETS: tuple[ModelPreset, ...] = (
-    ModelPreset(
-        id="yolo-bytetrack-adaface",
-        label="YOLO11n + ByteTrack + AdaFace (Legacy)",
-        description="Legacy baseline kept for historical comparison and older saved benchmark cases.",
-        config={
-            "model": _build_model_config(
-                preset_id="yolo-bytetrack-adaface",
-                preset_label="YOLO11n + ByteTrack + AdaFace",
-                yolo_model="yolo11n.pt",
-                face_backend="adaface",
-                adaface_model_path=str(ADAFACE_MODEL)
-            ),
-            "face": _build_face_config(
-                min_face_size=50,
-                min_det_score=0.3,
-                min_blur_score=3.0,
-                face_check_interval=1
-            ),
-            "camera": _build_camera_config()
-        }
-    ),
-    ModelPreset(
-        id="yolo-bytetrack-adaface-plus",
-        label="YOLO11n + ByteTrack + AdaFace+ (Legacy)",
-        description="Legacy loose-gate debug preset kept for historical comparison.",
-        config={
-            "model": _build_model_config(
-                preset_id="yolo-bytetrack-adaface-plus",
-                preset_label="YOLO11n + ByteTrack + AdaFace+",
-                yolo_model="yolo11n.pt",
-                face_backend="adaface",
-                adaface_model_path=str(ADAFACE_MODEL)
-            ),
-            "face": _build_face_config(
-                min_face_size=32,
-                min_det_score=0.0,
-                min_blur_score=0.0,
-                face_check_interval=1
-            ),
-            "camera": _build_camera_config()
-        }
-    ),
-    ModelPreset(
-        id="yolo-bytetrack-insightface",
-        label="YOLO11n + ByteTrack + InsightFace (Legacy)",
-        description="Legacy YOLO11n + InsightFace control kept for older comparisons.",
-        config={
-            "model": _build_model_config(
-                preset_id="yolo-bytetrack-insightface",
-                preset_label="YOLO11n + ByteTrack + InsightFace",
-                yolo_model="yolo11n.pt",
-                face_backend="insightface",
-                adaface_model_path=None
-            ),
-            "face": _build_face_config(
-                min_face_size=70,
-                min_det_score=0.6,
-                min_blur_score=20.0,
-                face_check_interval=3
-            ),
-            "camera": _build_camera_config()
-        }
-    ),
-    ModelPreset(
-        id="yolo11s-bytetrack-adaface",
-        label="YOLO11s + ByteTrack + AdaFace (Legacy)",
-        description="Legacy YOLO11s detector A/B kept for historical comparison.",
-        config={
-            "model": _build_model_config(
-                preset_id="yolo11s-bytetrack-adaface",
-                preset_label="YOLO11s + ByteTrack + AdaFace",
-                yolo_model="yolo11s.pt",
-                face_backend="adaface",
-                adaface_model_path=str(ADAFACE_MODEL)
-            ),
-            "face": _build_face_config(
-                min_face_size=50,
-                min_det_score=0.3,
-                min_blur_score=3.0,
-                face_check_interval=1
-            ),
-            "camera": _build_camera_config()
-        }
-    )
-)
-
-
 def list_model_presets() -> list[dict]:
     return [serialize_preset(preset) for preset in MAIN_PRESETS]
 
 
 def get_model_preset(preset_id: str) -> ModelPreset | None:
-    for preset in MAIN_PRESETS + LEGACY_PRESETS:
+    for preset in MAIN_PRESETS:
         if preset.id == preset_id:
             return preset
     return None

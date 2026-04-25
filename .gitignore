@@ -7,6 +7,6 @@ output/
 *.onnx
 *.engine
 tmp/
-Liveness test/*.png
+Liveness test/
 web/node_modules/
 web/dist/

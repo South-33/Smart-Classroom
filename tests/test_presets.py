@@ -58,10 +58,8 @@ def test_adaface_plus_preset_relaxes_face_gates() -> None:
     assert preset.config["face"]["face_check_interval"] == 1
 
 
-def test_legacy_yolo11s_preset_remains_addressable_for_old_runs() -> None:
-    preset = get_model_preset("yolo11s-bytetrack-adaface")
-
-    assert preset is not None
-    assert preset.config["model"]["yolo_model"] == "yolo11s.pt"
-    assert preset.config["model"]["face_backend"] == "adaface"
-    assert "(Legacy)" in preset.label
+def test_removed_legacy_yolo11_presets_are_not_addressable() -> None:
+    assert get_model_preset("yolo-bytetrack-adaface") is None
+    assert get_model_preset("yolo-bytetrack-adaface-plus") is None
+    assert get_model_preset("yolo-bytetrack-insightface") is None
+    assert get_model_preset("yolo11s-bytetrack-adaface") is None

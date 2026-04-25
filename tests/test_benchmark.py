@@ -102,7 +102,7 @@ def test_event_view_variant_and_suite_matrix(tmp_path) -> None:
                 "model": {
                     "preset_id": preset_id,
                     "preset_label": preset_id.upper(),
-                    "yolo_model": "yolo11n.pt",
+                    "yolo_model": "yolo26s.pt",
                     "tracker": "bytetrack.yaml",
                     "person_confidence": 0.3,
                     "face_backend": "insightface",

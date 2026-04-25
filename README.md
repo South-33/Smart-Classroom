@@ -8,7 +8,7 @@ A real-time camera-based doorway tracking system for campus environments. It det
 
 | Layer | Component | Notes |
 |---|---|---|
-| **Person detector** | YOLO26s (Ultralytics) | Primary; YOLO11n kept as legacy control |
+| **Person detector** | YOLO26s (Ultralytics) | Primary detector family |
 | **Tracker** | ByteTrack | Built into Ultralytics; strong MOT baseline |
 | **Face detector** | SCRFD (InsightFace) | Part of AdaFace backend; aligned 112x112 crop |
 | **Face recognizer** | AdaFace IR101 (ResNet100) | Quality-adaptive ArcFace; auto-downloads `adaface_ir101_ms1mv2.pt` |
@@ -92,7 +92,7 @@ What still fails:
 - looking down / downward tilt
 - some close and dark dim-webcam real frames
 
-Current local benchmark ranking on the tracked fixture set:
+Current local benchmark ranking on the local fixture set:
 
 - `FaceNox(smartcampus)` -> `10/15`
 - `FaceNox(native)` -> `8/15`
@@ -146,9 +146,9 @@ Enable debug crop/output logging with `"antispoof_debug": true` or `ANTISPOOF_DE
 
 PAD comparisons are now manifest-driven instead of hardcoded:
 
-- local fixture manifest: `Liveness test/manifest.json`
+- local fixture manifest: `Liveness test/manifest.json` when present in your workspace
 - scorer: `python tools/evaluate_pad_models.py --json-out output/pad_eval_report.json`
-- tracked metadata only: the manifest is committed, the local webcam images are intentionally not committed
+- the entire `Liveness test/` folder is intentionally local-only and gitignored
 
 Use this harness before changing the active PAD model. Do not replace the model based on paper quality alone.
 
@@ -203,12 +203,6 @@ Use this harness before changing the active PAD model. Do not replace the model 
 |---|---|---|
 | **YOLO26s** | Current main detector; strong accuracy/speed tradeoff | [Ultralytics docs](https://docs.ultralytics.com/) |
 
-### Legacy control
-
-| Detector | Notes |
-|---|---|
-| **YOLO11n** | Kept for historical benchmark comparisons; not the primary path |
-
 ### Licensing note
 
 Ultralytics YOLO is AGPL-3.0. Fine for research and self-hosted campus use. It requires a commercial license for SaaS or embedded commercial product distribution.
@@ -225,10 +219,6 @@ Ultralytics YOLO is AGPL-3.0. Fine for research and self-hosted campus use. It r
 | `yolo26s-bytetrack-adaface` | YOLO26s + ByteTrack + SCRFD + AdaFace | Full-cadence face/PAD/AdaFace on every frame |
 | `yolo26s-bytetrack-adaface-plus` | Same stack, loose face gates | Gate starvation diagnosis |
 | `yolo26s-bytetrack-insightface` | YOLO26s + ByteTrack + SCRFD + ArcFace | Legacy recognition control |
-
-### Legacy presets
-
-`yolo-bytetrack-adaface`, `yolo-bytetrack-adaface-plus`, `yolo-bytetrack-insightface`, `yolo11s-bytetrack-adaface`
 
 ---
 
@@ -263,7 +253,7 @@ data/models/
 tools/
   export_antispoof_mn3.py    - export kprokofi PyTorch weights -> ONNX
   export_antispoof_cvpr24.py - export official CVPR24 full_resnet50 -> ONNX
-  evaluate_pad_models.py     - manifest-driven PAD benchmark across FaceNox/MN3/CVPR24 runners
+  evaluate_pad_models.py     - local manifest-driven PAD benchmark across FaceNox/MN3/CVPR24 runners
   benchmark_yolo_only.py     - raw Ultralytics predict/track isolation harness
   benchmark_full_pipeline.py - live-like whole-pipeline harness (benchmark with persist_video off first)
   calibrate_face_quality_gate.py - offline blur calibration against the real AdaFace/PAD path
