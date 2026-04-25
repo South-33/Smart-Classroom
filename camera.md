@@ -319,6 +319,8 @@ How to read this:
 - A camera that looks fine to a human can still fail this pipeline if face crops are small, smeared, noisy, or backlit.
 - Desktop native-camera preview reuses the live capture negotiation path, so preview behavior is meaningful for camera evaluation.
 - Capture is config-driven through `CameraConfig`; prefer config changes over code changes when testing cameras.
+- The current SmartCampus Windows profile for the 16MP ELP camera prefers `2320 x 1744` MJPG at `30 fps` before lower fallback modes.
+- Keep the vendor listing mode table separate from the validated repo capture profile; the listing still says `2048 x 1536` MJPG `30 fps`, but the current tuned profile now tries `2320 x 1744` first because it was confirmed as the highest stable 30 FPS mode in the harness.
 
 ### Open Questions
 

@@ -18,6 +18,7 @@ class _FakeDesktopRuntime:
     def __init__(self) -> None:
         self.created_jobs: list[tuple[int, dict]] = []
         self.config_path = None
+        self.stage_frame_index = 0
 
     def get_model_presets(self):
         return {
@@ -96,6 +97,13 @@ class _FakeDesktopRuntime:
     def create_camera_job(self, camera_index: int, config: dict):
         self.created_jobs.append((camera_index, config))
         return {"job_id": f"job-{camera_index}", "status": "running"}
+
+    def get_latest_stage_frame(self, job_id: str):
+        frame_value = 50 if job_id.endswith("0") else 80
+        return {
+            "frame_index": self.stage_frame_index,
+            "frame": np.full((12, 16, 3), frame_value, dtype=np.uint8),
+        }
 
 
 def test_format_enrollment_session_summary_includes_instruction_and_rejection() -> None:
@@ -192,5 +200,26 @@ def test_desktop_start_run_creates_two_camera_jobs_and_focuses_first_slot() -> N
     assert window.active_camera_job_ids == {"A": "job-0", "B": "job-1"}
     assert window.focused_stream_slot == "A"
     assert window.current_job_id == "job-0"
+
+    window.close()
+
+
+def test_live_stage_only_repaints_on_new_frame_index() -> None:
+    _app()
+    runtime = _FakeDesktopRuntime()
+    window = DesktopWindow(runtime)
+    window.active_camera_job_ids = {"A": "job-0"}
+    window.camera_job_payloads = {"A": {"status": "running"}}
+
+    paints: list[str] = []
+    window._set_stage_from_frame = lambda frame, *, slot_id="A": paints.append(slot_id)  # type: ignore[method-assign]
+
+    runtime.stage_frame_index = 7
+    window._tick_live_stage()
+    window._tick_live_stage()
+    runtime.stage_frame_index = 8
+    window._tick_live_stage()
+
+    assert paints == ["A", "A"]
 
     window.close()

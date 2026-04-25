@@ -131,6 +131,7 @@ class JobRecord:
     frame_log_path: Path | None = None
     latest_frame_bytes: bytes | None = None
     latest_stage_frame: np.ndarray | None = None
+    latest_stage_frame_index: int = -1
     latest_frame_bytes_dirty: bool = False
     latest_tracks: list[TrackSnapshot] = field(default_factory=list)
     track_observations: dict[int, list[dict]] = field(default_factory=dict)
@@ -634,11 +635,14 @@ class JobManager:
                 record.latest_frame_bytes_dirty = False
             return record.latest_frame_bytes
 
-    def get_latest_stage_frame(self, record: JobRecord) -> np.ndarray | None:
+    def get_latest_stage_frame(self, record: JobRecord) -> dict[str, object] | None:
         with self._lock:
             if record.latest_stage_frame is None:
                 return None
-            return np.array(record.latest_stage_frame, copy=True)
+            return {
+                "frame_index": int(record.latest_stage_frame_index),
+                "frame": np.array(record.latest_stage_frame, copy=True),
+            }
 
     def _track_snapshot_payload(self, track: TrackSnapshot, *, include_session: bool = False, record: JobRecord | None = None) -> dict:
         payload = {
@@ -1018,6 +1022,7 @@ class JobManager:
             with self._lock:
                 record.latest_tracks = snapshots
                 record.latest_stage_frame = np.array(rendered_frame, copy=True)
+                record.latest_stage_frame_index = int(frame_index)
                 record.latest_frame_bytes_dirty = True
                 record.frame_count = frame_index + 1
                 self._record_track_observations_locked(record, snapshots)
@@ -1041,6 +1046,7 @@ class JobManager:
 
             with self._lock:
                 record.latest_stage_frame = np.array(frame, copy=True)
+                record.latest_stage_frame_index = int(frame_index)
                 record.latest_frame_bytes_dirty = True
 
         return writer

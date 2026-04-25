@@ -424,7 +424,7 @@ class SmartCampusRuntime:
             raise KeyError("Frame not ready")
         return payload
 
-    def get_latest_stage_frame(self, job_id: str) -> np.ndarray:
+    def get_latest_stage_frame(self, job_id: str) -> dict[str, object]:
         record = self.get_job_record(job_id)
         payload = self.job_manager.get_latest_stage_frame(record)
         if payload is None:

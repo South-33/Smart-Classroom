@@ -384,6 +384,8 @@ Recent harness work established a few durable rules:
 - Keep `model.detector_max_side=640` as the practical live default.
   - Lowering to `512` was basically noise on the measured clips.
   - Forcing the real 16MP live camera path up to `2048` was much slower, roughly dropping single-stream live throughput from the low-`20s FPS` range into the low-`teens`.
+- The tuned 16MP Windows camera profile now prefers `2320x1744` first, then falls back through `2048x1536 -> 1600x1200 -> 1280x960 -> 1920x1080 -> 1280x720`.
+  - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
 - Treat motion-specific blur as an offline calibration topic, not a live hard gate.
   - `tools/calibrate_face_quality_gate.py` is useful for comparing Gaussian blur vs directional motion blur on real face-in-context regions.
   - The current evidence was not clean enough to justify a new always-on runtime motion-blur gate beyond the existing generic blur gate.

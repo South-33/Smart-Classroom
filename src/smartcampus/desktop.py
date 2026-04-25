@@ -334,6 +334,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.preview_last_seen_sequence_by_slot: dict[str, int | None] = {
             slot_id: None for slot_id in self.CAMERA_SLOT_IDS
         }
+        self.live_last_seen_stage_frame_index_by_slot: dict[str, int | None] = {
+            slot_id: None for slot_id in self.CAMERA_SLOT_IDS
+        }
         self.preview_freshness_by_slot: dict[str, _PreviewFreshnessMonitor] = {
             slot_id: _PreviewFreshnessMonitor() for slot_id in self.CAMERA_SLOT_IDS
         }
@@ -1832,9 +1835,14 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if payload is None or payload.get("status") != "running":
                 continue
             try:
-                frame = self.runtime.get_latest_stage_frame(job_id)
+                stage_payload = self.runtime.get_latest_stage_frame(job_id)
             except KeyError:
                 continue
+            frame_index = int(stage_payload.get("frame_index", -1))
+            if self.live_last_seen_stage_frame_index_by_slot.get(slot_id) == frame_index:
+                continue
+            self.live_last_seen_stage_frame_index_by_slot[slot_id] = frame_index
+            frame = stage_payload.get("frame")
             self._set_stage_from_frame(frame, slot_id=slot_id)
 
     def _stop_camera_preview(self) -> None:
@@ -1909,6 +1917,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self._stop_camera_preview()
                 self.active_camera_job_ids = {}
                 self.camera_job_payloads = {}
+                self.live_last_seen_stage_frame_index_by_slot = {
+                    slot: None for slot in self.CAMERA_SLOT_IDS
+                }
                 for slot_id, camera in selected_cameras.items():
                     payload = self.runtime.create_camera_job(int(camera["index"]), config)
                     self.active_camera_job_ids[slot_id] = payload["job_id"]
@@ -1950,6 +1961,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.stopping_camera_job_ids = stopping_jobs
             self.active_camera_job_ids = {}
             self.camera_job_payloads = {}
+            self.live_last_seen_stage_frame_index_by_slot = {
+                slot: None for slot in self.CAMERA_SLOT_IDS
+            }
             self.current_job_id = None
             self.current_job_payload = None
             self.status_chip.setText("STOPPING")
@@ -2040,6 +2054,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 continue
             self.active_camera_job_ids.pop(slot_id, None)
             self.camera_job_payloads.pop(slot_id, None)
+            self.live_last_seen_stage_frame_index_by_slot[slot_id] = None
             terminal_status = payload.get("status") or "completed"
             if terminal_status == "failed":
                 self._show_error(f"Camera {slot_id} failed: {payload.get('error') or 'Run failed'}")
@@ -2048,6 +2063,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
         for slot_id, payload in finished_stopping:
             self.stopping_camera_job_ids.pop(slot_id, None)
+            self.live_last_seen_stage_frame_index_by_slot[slot_id] = None
             terminal_status = payload.get("status") or "completed"
             if terminal_status == "failed":
                 self._show_error(f"Camera {slot_id} failed while stopping: {payload.get('error') or 'Run failed'}")
