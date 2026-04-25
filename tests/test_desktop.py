@@ -140,6 +140,19 @@ def test_preview_freshness_monitor_tracks_unique_frames() -> None:
     assert second["current_unique_fps"] == 10.0
     assert second["unique_fps"] == 10.0
     assert second["repeated_frames"] == 0
+    assert second["is_repeated"] is False
+
+
+def test_preview_freshness_monitor_marks_repeated_frame_sequences() -> None:
+    monitor = _PreviewFreshnessMonitor()
+    frame = np.zeros((32, 32, 3), dtype=np.uint8)
+
+    first = monitor.update(frame, 0.0, frame_sequence=7)
+    second = monitor.update(frame, 16.0, frame_sequence=7)
+
+    assert first["is_repeated"] is False
+    assert second["is_repeated"] is True
+    assert second["repeated_frames"] == 1
 
 
 def test_desktop_camera_slots_default_to_first_two_devices() -> None:

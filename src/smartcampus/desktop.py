@@ -142,6 +142,7 @@ class _PreviewFreshnessMonitor:
 
         repeat_ratio = (self.repeated_frames / self.total_frames) if self.total_frames else None
         return {
+            "is_repeated": bool(repeated),
             "current_delivered_fps": None if self.current_delivered_fps is None else round(float(self.current_delivered_fps), 2),
             "delivered_fps": None if delivered_fps is None else round(float(delivered_fps), 2),
             "current_unique_fps": None if self.current_unique_fps is None else round(float(self.current_unique_fps), 2),
@@ -1673,7 +1674,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     float(frame_timestamp_ms) if frame_timestamp_ms is not None else (time.perf_counter() * 1000.0),
                     frame_sequence=payload.get("frame_sequence"),
                 )
-                sequence = int(worker.get("sequence", 0)) + 1
+                sequence = int(worker.get("sequence", 0))
+                if not bool(freshness.get("is_repeated")):
+                    sequence += 1
                 worker["sequence"] = sequence
                 self.preview_payloads_by_slot[slot_id] = {
                     **payload,
@@ -1681,6 +1684,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     "_preview_sequence": sequence,
                 }
                 self.preview_errors_by_slot[slot_id] = None
+            if bool(freshness.get("is_repeated")):
+                reported_fps = payload.get("fps")
+                if reported_fps is not None:
+                    try:
+                        time.sleep(min(0.02, max(0.001, 1.0 / float(reported_fps))))
+                    except (TypeError, ValueError, ZeroDivisionError):
+                        time.sleep(0.01)
+                else:
+                    time.sleep(0.01)
 
     def _stop_preview_worker(self, slot_id: str) -> None:
         worker = self.preview_workers_by_slot.pop(slot_id, None)
