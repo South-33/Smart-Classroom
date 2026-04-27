@@ -289,6 +289,20 @@ class DirectShowCameraCapture:
     def __init__(self, camera_index: int, camera_cfg: "CameraConfig") -> None:
         if sys.platform != "win32":
             raise RuntimeError("DirectShow capture is only available on Windows")
+        self._com_library = None
+        self._com_initialized = False
+        for import_name in ("pythoncom", "comtypes"):
+            try:
+                com_library = __import__(import_name)  # type: ignore
+            except Exception:
+                continue
+            coinitialize = getattr(com_library, "CoInitialize", None)
+            if coinitialize is None:
+                continue
+            coinitialize()
+            self._com_library = com_library
+            self._com_initialized = True
+            break
         try:
             from pygrabber.dshow_graph import FilterGraph
         except Exception as exc:
@@ -451,6 +465,12 @@ class DirectShowCameraCapture:
                 self.capture_thread.join(timeout=1.0)
             self.graph.stop()
         self.opened = False
+        if self._com_initialized and self._com_library is not None:
+            try:
+                self._com_library.CoUninitialize()
+            except Exception:
+                pass
+            self._com_initialized = False
 
 
 def configure_camera_capture(
