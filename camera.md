@@ -321,6 +321,7 @@ How to read this:
 - Capture is config-driven through `CameraConfig`; prefer config changes over code changes when testing cameras.
 - The current SmartCampus Windows profile for the 16MP ELP camera prefers `2320 x 1744` MJPG at `30 fps` before lower fallback modes.
 - Keep the vendor listing mode table separate from the validated repo capture profile; the listing still says `2048 x 1536` MJPG `30 fps`, but the current tuned profile now tries `2320 x 1744` first because it was confirmed as the highest stable 30 FPS mode in the harness.
+- Two-camera runtime uses independent capture readers plus opportunistic shared YOLO micro-batches; mixed cameras are expected, but one slow/jittery camera should not throttle the other stream.
 
 ### Open Questions
 
@@ -359,6 +360,7 @@ How to read this:
   - indoor-facing / more even light / more cooperative face angle view -> ELP baseline if testing shows it is sufficient
 - This is the best cost allocation if the indoor camera really is easier and does not need the same HDR margin
 - Tradeoff: mixed cameras mean per-camera tuning may matter more, and the indoor camera may still need a different FOV or exposure profile
+- Runtime implication: do not force both cameras into matched FPS/resolution just to batch; preserve each camera's native useful cadence and let the scheduler micro-batch only when frames naturally line up
 
 Current buy/test order:
 - Buy/test first: Arducam B0497C / IMX678 if the goal is the best compact terminal-fit upgrade with strong HDR upside and lower cost than IMX585

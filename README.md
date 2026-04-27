@@ -224,22 +224,25 @@ Ultralytics YOLO is AGPL-3.0. Fine for research and self-hosted campus use. It r
 
 ## Dual-Camera Runtime
 
-The desktop harness is intentionally scoped to **two** live camera slots. When both `Camera A` and `Camera B` are active, the preferred runtime path is:
+The desktop harness is intentionally scoped to **two** live camera slots. When both `Camera A` and `Camera B` are active, the runtime path is:
 
-- one shared YOLO detector call for the pair
+- independent per-camera capture readers so a slow camera does not block the other stream
+- opportunistic shared YOLO micro-batches when fresh frames from both cameras line up
 - separate ByteTrack state per stream
 - separate face/PAD/identity/doorway state per stream
 
-Current benchmark takeaway from `tools/benchmark_dual_stream.py`:
+Current benchmark takeaways:
 
-- on same-shape OBS `1080p + 1080p` pairs, shared batched detection roughly doubles full-pipeline dual-stream throughput versus two separate parallel pipelines
+- `tools/benchmark_dual_stream.py`: on same-shape OBS `1080p + 1080p` pairs, shared batched detection roughly doubles full-pipeline dual-stream throughput versus two separate parallel pipelines
+- `tools/benchmark_synthetic_cameras.py`: with fake `30 FPS + 10 FPS` cameras, the old lockstep scheduler processed both at about `10 FPS`; the async micro-batch scheduler kept the fast stream near `28 FPS` while the slow stream stayed near its real `10 FPS`
 - vertically stacked frames can be close on throughput, but they do not beat batched detection cleanly enough to justify coupling both streams into one fake canvas
 - on mixed-shape pairs, stacked frames can look faster partly because they yield slightly fewer person detections/tracks, so **do not** treat stacking as the default architecture without validating track yield and identity behavior
 
 For now, the runtime direction is:
 
-- **yes** to shared batched detection for two-camera runs
+- **yes** to async capture plus opportunistic shared batched detection for two-camera runs
 - **no** to stacked/tiled-frame runtime as the default path
+- **no** to lockstep camera reads, because mixed-FPS or jittery cameras can throttle each other
 
 ---
 
@@ -279,6 +282,7 @@ tools/
   benchmark_yolo_only.py     - raw Ultralytics predict/track isolation harness
   benchmark_full_pipeline.py - live-like whole-pipeline harness (benchmark with persist_video off first)
   benchmark_dual_stream.py   - dual-camera strategy harness (separate vs batched vs stacked shared detection)
+  benchmark_synthetic_cameras.py - hardware-free fake-camera scheduler harness
   calibrate_face_quality_gate.py - offline blur calibration against the real AdaFace/PAD path
   test_antispoof.py          - debug harness: run exact crop/preprocess/infer on a saved frame
 
@@ -407,9 +411,10 @@ Recent harness work established a few durable rules:
 - Keep `model.detector_max_side=640` as the practical live default.
   - Lowering to `512` was basically noise on the measured clips.
   - Forcing the real 16MP live camera path up to `2048` was much slower, roughly dropping single-stream live throughput from the low-`20s FPS` range into the low-`teens`.
-- For dual-stream detector work, prefer true batched inference over two separate detector threads, and treat stacked/tiled frames as a secondary experiment rather than the default plan.
+- For dual-stream detector work, prefer async per-camera readers with opportunistic true batched inference, and treat stacked/tiled frames as a secondary experiment rather than the default plan.
   - `tools/benchmark_dual_stream.py` compares serial separate calls, true batched `predict`, vertically stacked frames, and a detector-only `separate_parallel` baseline that mirrors two runtime threads.
   - On the measured 1080p OBS pairs, batched `predict` stayed fastest, `separate_parallel` was materially slower, and stacked landed close to batch but with slightly lower person-box yield on the mixed-shape pair.
+  - `tools/benchmark_synthetic_cameras.py` compares old lockstep batching against the live async micro-batch scheduler without real cameras; use it when hardware is unplugged or second-camera specs are still assumed.
 - The tuned 16MP Windows camera profile now prefers `2320x1744` first, then falls back through `2048x1536 -> 1600x1200 -> 1280x960 -> 1920x1080 -> 1280x720`.
   - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
 - Treat motion-specific blur as an offline calibration topic, not a live hard gate.

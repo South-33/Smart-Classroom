@@ -8,5 +8,6 @@ output/
 *.engine
 tmp/
 Liveness test/
+yolo11n.pt
 web/node_modules/
 web/dist/
