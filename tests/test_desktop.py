@@ -169,6 +169,26 @@ def test_preview_freshness_monitor_tracks_unique_frames() -> None:
     assert second["is_repeated"] is False
 
 
+def test_preview_freshness_monitor_uses_rolling_current_fps() -> None:
+    monitor = _PreviewFreshnessMonitor()
+
+    result = None
+    timestamp_ms = 0.0
+    for index in range(61):
+        frame = np.zeros((32, 32, 3), dtype=np.uint8)
+        frame[0, 0, 1] = index + 1
+        result = monitor.update(frame, timestamp_ms)
+        timestamp_ms += 1000.0 / 30.0
+
+    frame = np.zeros((32, 32, 3), dtype=np.uint8)
+    frame[0, 0, 1] = 200
+    result = monitor.update(frame, timestamp_ms + 1.0)
+
+    assert result is not None
+    assert 29.0 <= result["current_delivered_fps"] <= 31.0
+    assert 29.0 <= result["current_unique_fps"] <= 31.0
+
+
 def test_preview_freshness_monitor_marks_repeated_frame_sequences() -> None:
     monitor = _PreviewFreshnessMonitor()
     frame = np.zeros((32, 32, 3), dtype=np.uint8)

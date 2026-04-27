@@ -250,6 +250,26 @@ def test_frame_freshness_monitor_counts_repeated_frames() -> None:
     assert third["total_frames"] == 3
 
 
+def test_frame_freshness_monitor_uses_rolling_current_fps() -> None:
+    monitor = _FrameFreshnessMonitor()
+
+    result = None
+    timestamp_ms = 0.0
+    for index in range(61):
+        frame = np.zeros((64, 64, 3), dtype=np.uint8)
+        frame[0, 0, 1] = index + 1
+        result = monitor.update(frame, timestamp_ms)
+        timestamp_ms += 1000.0 / 30.0
+
+    frame = np.zeros((64, 64, 3), dtype=np.uint8)
+    frame[0, 0, 1] = 200
+    result = monitor.update(frame, timestamp_ms + 1.0)
+
+    assert result is not None
+    assert 29.0 <= result["current_delivered_fps"] <= 31.0
+    assert 29.0 <= result["current_unique_fps"] <= 31.0
+
+
 def test_identity_updates_continue_without_face_check_cap() -> None:
     pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
     pipeline.config = AppConfig(

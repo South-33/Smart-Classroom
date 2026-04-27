@@ -31,6 +31,18 @@ RECENT_GUEST_REUSE_MIN_AREA_RATIO = 0.3
 
 logger = logging.getLogger(__name__)
 FRESHNESS_WINDOW_MS = 10_000.0
+CURRENT_FRESHNESS_WINDOW_MS = 2_000.0
+
+
+def _fps_from_timestamp_window(timestamps_ms: deque[float], current_timestamp_ms: float, window_ms: float) -> float | None:
+    cutoff_ms = current_timestamp_ms - window_ms
+    values = [timestamp for timestamp in timestamps_ms if timestamp >= cutoff_ms]
+    if len(values) < 2:
+        return None
+    elapsed_ms = values[-1] - values[0]
+    if elapsed_ms <= 0.0:
+        return None
+    return (len(values) - 1) * 1000.0 / elapsed_ms
 
 
 @dataclass
@@ -79,16 +91,12 @@ class CaptureNegotiation:
 @dataclass(slots=True)
 class _FrameFreshnessMonitor:
     first_timestamp_ms: float | None = None
-    last_timestamp_ms: float | None = None
-    previous_unique_timestamp_ms: float | None = None
     total_frames: int = 0
     unique_frames: int = 0
     repeated_frames: int = 0
     current_repeat_run: int = 0
     max_repeat_run: int = 0
     previous_sample: np.ndarray | None = None
-    current_delivered_fps: float | None = None
-    current_unique_fps: float | None = None
     recent_frame_timestamps_ms: deque[float] = field(default_factory=deque)
     recent_unique_timestamps_ms: deque[float] = field(default_factory=deque)
 
@@ -111,11 +119,6 @@ class _FrameFreshnessMonitor:
         else:
             self.unique_frames += 1
             self.current_repeat_run = 0
-            if self.previous_unique_timestamp_ms is not None:
-                unique_delta_ms = timestamp_ms - self.previous_unique_timestamp_ms
-                if unique_delta_ms > 0.0:
-                    self.current_unique_fps = 1000.0 / unique_delta_ms
-            self.previous_unique_timestamp_ms = timestamp_ms
             self.recent_unique_timestamps_ms.append(timestamp_ms)
             while self.recent_unique_timestamps_ms and self.recent_unique_timestamps_ms[0] < cutoff_ms:
                 self.recent_unique_timestamps_ms.popleft()
@@ -123,30 +126,26 @@ class _FrameFreshnessMonitor:
             while self.recent_unique_timestamps_ms and self.recent_unique_timestamps_ms[0] < cutoff_ms:
                 self.recent_unique_timestamps_ms.popleft()
 
-        if self.last_timestamp_ms is not None:
-            delivered_delta_ms = timestamp_ms - self.last_timestamp_ms
-            if delivered_delta_ms > 0.0:
-                self.current_delivered_fps = 1000.0 / delivered_delta_ms
-        self.last_timestamp_ms = timestamp_ms
-
         self.previous_sample = np.array(sample, copy=True)
 
-        delivered_fps = None
-        unique_fps = None
-        if len(self.recent_frame_timestamps_ms) >= 2:
-            delivered_elapsed_ms = self.recent_frame_timestamps_ms[-1] - self.recent_frame_timestamps_ms[0]
-            if delivered_elapsed_ms > 0.0:
-                delivered_fps = (len(self.recent_frame_timestamps_ms) - 1) * 1000.0 / delivered_elapsed_ms
-        if len(self.recent_unique_timestamps_ms) >= 2:
-            unique_elapsed_ms = self.recent_unique_timestamps_ms[-1] - self.recent_unique_timestamps_ms[0]
-            if unique_elapsed_ms > 0.0:
-                unique_fps = (len(self.recent_unique_timestamps_ms) - 1) * 1000.0 / unique_elapsed_ms
+        current_delivered_fps = _fps_from_timestamp_window(
+            self.recent_frame_timestamps_ms,
+            timestamp_ms,
+            CURRENT_FRESHNESS_WINDOW_MS,
+        )
+        delivered_fps = _fps_from_timestamp_window(self.recent_frame_timestamps_ms, timestamp_ms, FRESHNESS_WINDOW_MS)
+        current_unique_fps = _fps_from_timestamp_window(
+            self.recent_unique_timestamps_ms,
+            timestamp_ms,
+            CURRENT_FRESHNESS_WINDOW_MS,
+        )
+        unique_fps = _fps_from_timestamp_window(self.recent_unique_timestamps_ms, timestamp_ms, FRESHNESS_WINDOW_MS)
 
         repeat_ratio = (self.repeated_frames / self.total_frames) if self.total_frames else None
         return {
-            "current_delivered_fps": None if self.current_delivered_fps is None else round(float(self.current_delivered_fps), 2),
+            "current_delivered_fps": None if current_delivered_fps is None else round(float(current_delivered_fps), 2),
             "delivered_fps": None if delivered_fps is None else round(float(delivered_fps), 2),
-            "current_unique_fps": None if self.current_unique_fps is None else round(float(self.current_unique_fps), 2),
+            "current_unique_fps": None if current_unique_fps is None else round(float(current_unique_fps), 2),
             "unique_fps": None if unique_fps is None else round(float(unique_fps), 2),
             "total_frames": int(self.total_frames),
             "unique_frames": int(self.unique_frames),

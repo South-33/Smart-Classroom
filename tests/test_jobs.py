@@ -76,6 +76,18 @@ def make_record(tmp_path) -> JobRecord:
     )
 
 
+def test_record_frame_metrics_uses_recent_window_for_current_values(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+
+    for processing_ms in (30.0, 32.0, 31.0, 1.0):
+        manager._record_frame_metrics(record, processing_ms, {"detect_ms": processing_ms, "render_ms": 1.0})
+
+    assert record.metrics["current_processing_ms"] > 20.0
+    assert record.metrics["current_processed_fps"] < 50.0
+    assert record.metrics["current_detect_ms"] > 20.0
+
+
 def test_start_enrollment_session_creates_collecting_state(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     record = make_record(tmp_path)

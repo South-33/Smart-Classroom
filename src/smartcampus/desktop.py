@@ -67,22 +67,30 @@ def _index_to_bool(index: int) -> bool | None:
 
 
 PREVIEW_FRESHNESS_WINDOW_MS = 10_000.0
+PREVIEW_CURRENT_WINDOW_MS = 2_000.0
 TERMINAL_JOB_STATUSES = {"completed", "failed", "stopped"}
+
+
+def _fps_from_timestamp_window(timestamps_ms: deque[float], current_timestamp_ms: float, window_ms: float) -> float | None:
+    cutoff_ms = current_timestamp_ms - window_ms
+    values = [timestamp for timestamp in timestamps_ms if timestamp >= cutoff_ms]
+    if len(values) < 2:
+        return None
+    elapsed_ms = values[-1] - values[0]
+    if elapsed_ms <= 0.0:
+        return None
+    return (len(values) - 1) * 1000.0 / elapsed_ms
 
 
 class _PreviewFreshnessMonitor:
     def __init__(self) -> None:
         self.previous_frame_sequence: int | None = None
         self.previous_sample: np.ndarray | None = None
-        self.last_timestamp_ms: float | None = None
-        self.previous_unique_timestamp_ms: float | None = None
         self.total_frames = 0
         self.unique_frames = 0
         self.repeated_frames = 0
         self.current_repeat_run = 0
         self.max_repeat_run = 0
-        self.current_delivered_fps: float | None = None
-        self.current_unique_fps: float | None = None
         self.recent_frame_timestamps_ms: deque[float] = deque()
         self.recent_unique_timestamps_ms: deque[float] = deque()
 
@@ -112,41 +120,41 @@ class _PreviewFreshnessMonitor:
         else:
             self.unique_frames += 1
             self.current_repeat_run = 0
-            if self.previous_unique_timestamp_ms is not None:
-                unique_delta_ms = timestamp_ms - self.previous_unique_timestamp_ms
-                if unique_delta_ms > 0.0:
-                    self.current_unique_fps = 1000.0 / unique_delta_ms
-            self.previous_unique_timestamp_ms = timestamp_ms
             self.recent_unique_timestamps_ms.append(timestamp_ms)
 
         while self.recent_unique_timestamps_ms and self.recent_unique_timestamps_ms[0] < cutoff_ms:
             self.recent_unique_timestamps_ms.popleft()
 
-        if self.last_timestamp_ms is not None:
-            delivered_delta_ms = timestamp_ms - self.last_timestamp_ms
-            if delivered_delta_ms > 0.0:
-                self.current_delivered_fps = 1000.0 / delivered_delta_ms
-        self.last_timestamp_ms = timestamp_ms
         self.previous_sample = np.array(sample, copy=True)
         self.previous_frame_sequence = None if frame_sequence is None else int(frame_sequence)
 
-        delivered_fps = None
-        unique_fps = None
-        if len(self.recent_frame_timestamps_ms) >= 2:
-            delivered_elapsed_ms = self.recent_frame_timestamps_ms[-1] - self.recent_frame_timestamps_ms[0]
-            if delivered_elapsed_ms > 0.0:
-                delivered_fps = (len(self.recent_frame_timestamps_ms) - 1) * 1000.0 / delivered_elapsed_ms
-        if len(self.recent_unique_timestamps_ms) >= 2:
-            unique_elapsed_ms = self.recent_unique_timestamps_ms[-1] - self.recent_unique_timestamps_ms[0]
-            if unique_elapsed_ms > 0.0:
-                unique_fps = (len(self.recent_unique_timestamps_ms) - 1) * 1000.0 / unique_elapsed_ms
+        current_delivered_fps = _fps_from_timestamp_window(
+            self.recent_frame_timestamps_ms,
+            timestamp_ms,
+            PREVIEW_CURRENT_WINDOW_MS,
+        )
+        delivered_fps = _fps_from_timestamp_window(
+            self.recent_frame_timestamps_ms,
+            timestamp_ms,
+            PREVIEW_FRESHNESS_WINDOW_MS,
+        )
+        current_unique_fps = _fps_from_timestamp_window(
+            self.recent_unique_timestamps_ms,
+            timestamp_ms,
+            PREVIEW_CURRENT_WINDOW_MS,
+        )
+        unique_fps = _fps_from_timestamp_window(
+            self.recent_unique_timestamps_ms,
+            timestamp_ms,
+            PREVIEW_FRESHNESS_WINDOW_MS,
+        )
 
         repeat_ratio = (self.repeated_frames / self.total_frames) if self.total_frames else None
         return {
             "is_repeated": bool(repeated),
-            "current_delivered_fps": None if self.current_delivered_fps is None else round(float(self.current_delivered_fps), 2),
+            "current_delivered_fps": None if current_delivered_fps is None else round(float(current_delivered_fps), 2),
             "delivered_fps": None if delivered_fps is None else round(float(delivered_fps), 2),
-            "current_unique_fps": None if self.current_unique_fps is None else round(float(self.current_unique_fps), 2),
+            "current_unique_fps": None if current_unique_fps is None else round(float(current_unique_fps), 2),
             "unique_fps": None if unique_fps is None else round(float(unique_fps), 2),
             "repeated_frames": int(self.repeated_frames),
             "repeat_ratio": None if repeat_ratio is None else round(float(repeat_ratio), 4),
@@ -676,19 +684,19 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_reported_fps_title = QLabel("Camera FPS")
         self.metric_reported_fps_title.setObjectName("muted")
 
-        # col headers
-        for col, txt in ((1, "NOW"), (2, "AVG")):
+        # RECENT is a short rolling window; AVG is the longer operator trend.
+        for col, txt in ((1, "RECENT"), (2, "AVG")):
             hdr = QLabel(txt)
             hdr.setObjectName("muted")
             hdr.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             metrics_layout.addWidget(hdr, 0, col)
 
-        # rows: label | now | avg
+        # rows: label | recent | avg
         rows = [
             (self.metric_source_fps_title,    self.metric_source_fps_current,    self.metric_source_fps_average),
             (QLabel("Fresh FPS"),              self.metric_unique_fps_current,    self.metric_unique_fps_average),
             (self.metric_reported_fps_title,  self.metric_reported_fps_current,  self.metric_reported_fps_average),
-            (QLabel("Pipeline FPS"),           self.metric_processed_fps_current, self.metric_processed_fps_average),
+            (QLabel("Pipe cap"),               self.metric_processed_fps_current, self.metric_processed_fps_average),
             (QLabel("Latency"),                self.metric_latency_current,       self.metric_latency_average),
             (QLabel("Tracks"),                 self.metric_track_count,           None),
         ]
@@ -1442,7 +1450,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if source_fps is not None:
             parts.append(f"delivered {source_fps:.1f} FPS")
         if pipeline_fps is not None:
-            parts.append(f"pipe {pipeline_fps:.1f} FPS")
+            parts.append(f"cap {pipeline_fps:.1f} FPS")
         if reported_fps is not None:
             parts.append(f"camera {reported_fps:.1f} FPS")
         parts.append(track_summary)
@@ -1553,7 +1561,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 if source_fps is not None:
                     parts.append(f"in {source_fps:.1f} FPS")
                 if pipeline_fps is not None:
-                    parts.append(f"pipe {pipeline_fps:.1f}")
+                    parts.append(f"cap {pipeline_fps:.1f}")
                 parts.append(track_summary)
             elif metrics:
                 parts = ["preview"]
@@ -2054,7 +2062,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if fresh_fps is not None:
                 summary_parts.append(f"fresh {fresh_fps:.1f} FPS")
             if processed_fps is not None:
-                summary_parts.append(f"pipe {processed_fps:.1f} FPS")
+                summary_parts.append(f"cap {processed_fps:.1f} FPS")
             self.stage_meta_labels[slot_id].setText(" | ".join(summary_parts))
             if payload.get("status") in TERMINAL_JOB_STATUSES:
                 finished_running.append((slot_id, payload))
@@ -2210,7 +2218,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_unique_fps_average.setText(format_metric_value(metrics.get("unique_fps"), decimals=2))
         self.metric_processed_fps_current.setText(format_metric_value(metrics.get("current_processed_fps", metrics.get("processed_fps")), decimals=2))
         self.metric_processed_fps_average.setText(format_metric_value(metrics.get("processed_fps"), decimals=2))
-        self.metric_latency_current.setText(format_metric_value(metrics.get("last_processing_ms"), decimals=1, suffix=" ms"))
+        self.metric_latency_current.setText(format_metric_value(metrics.get("current_processing_ms", metrics.get("last_processing_ms")), decimals=1, suffix=" ms"))
         self.metric_latency_average.setText(format_metric_value(metrics.get("average_processing_ms"), decimals=1, suffix=" ms"))
         dropped = int(metrics.get("dropped_frames") or 0)
         repeated_frames = metrics.get("repeated_frames")
@@ -2228,10 +2236,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if dropped:
                 pacing += f" | drop {dropped}"
             self.metric_pacing.setText(pacing)
-        detect_ms = metrics.get("detect_ms")
-        face_ms = metrics.get("face_ms")
-        render_ms = metrics.get("render_ms")
-        other_ms = metrics.get("other_ms")
+        detect_ms = metrics.get("current_detect_ms", metrics.get("detect_ms"))
+        face_ms = metrics.get("current_face_ms", metrics.get("face_ms"))
+        render_ms = metrics.get("current_render_ms", metrics.get("render_ms"))
+        other_ms = metrics.get("current_other_ms", metrics.get("other_ms"))
         average_detect_ms = metrics.get("average_detect_ms")
         average_face_ms = metrics.get("average_face_ms")
         average_render_ms = metrics.get("average_render_ms")

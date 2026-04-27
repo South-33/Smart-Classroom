@@ -36,6 +36,7 @@ ENROLLMENT_DUPLICATE_SIMILARITY = 0.985
 ENROLLMENT_BUCKET_DIVERSITY_SIMILARITY = 0.975
 ENROLLMENT_OUTLIER_SIMILARITY = 0.85
 ROLLING_METRIC_WINDOW_SECONDS = 10.0
+CURRENT_METRIC_WINDOW_SECONDS = 2.0
 DUAL_CAMERA_BATCH_WAIT_SECONDS = 0.012
 
 
@@ -164,6 +165,7 @@ class JobRecord:
         "processed_fps": None,
         "current_processed_fps": None,
         "last_processing_ms": None,
+        "current_processing_ms": None,
         "average_processing_ms": None,
         "dropped_frames": 0,
         "processed_frames": 0,
@@ -174,12 +176,16 @@ class JobRecord:
         "repeat_ratio": None,
         "max_repeat_run": 0,
         "detect_ms": None,
+        "current_detect_ms": None,
         "average_detect_ms": None,
         "face_ms": None,
+        "current_face_ms": None,
         "average_face_ms": None,
         "render_ms": None,
+        "current_render_ms": None,
         "average_render_ms": None,
         "other_ms": None,
+        "current_other_ms": None,
         "average_other_ms": None,
         "tracked_persons": 0,
         "locked_skip_tracks": 0,
@@ -857,7 +863,6 @@ class JobManager:
             processed_frames = int(record.metrics.get("processed_frames", 0)) + 1
             record.metrics["processed_frames"] = processed_frames
             record.metrics["last_processing_ms"] = round(float(processing_ms), 2)
-            record.metrics["current_processed_fps"] = round(1000.0 / float(processing_ms), 2) if processing_ms > 0 else None
             detect_ms = None if not freshness_metrics else freshness_metrics.get("detect_ms")
             face_ms = None if not freshness_metrics else freshness_metrics.get("face_ms")
             render_ms = None if not freshness_metrics else freshness_metrics.get("render_ms")
@@ -888,12 +893,33 @@ class JobManager:
                 record.timing_samples.popleft()
 
             processing_values = [float(sample["processing_ms"] or 0.0) for sample in record.timing_samples]
+            recent_cutoff = now - CURRENT_METRIC_WINDOW_SECONDS
+            recent_processing_values = [
+                float(sample["processing_ms"] or 0.0)
+                for sample in record.timing_samples
+                if float(sample["timestamp"] or 0.0) >= recent_cutoff
+            ]
+            current_average = (
+                float(sum(recent_processing_values) / len(recent_processing_values))
+                if recent_processing_values
+                else float(processing_ms)
+            )
+            record.metrics["current_processing_ms"] = round(current_average, 2)
+            if current_average > 0:
+                record.metrics["current_processed_fps"] = round(1000.0 / current_average, 2)
             average = float(sum(processing_values) / len(processing_values)) if processing_values else float(processing_ms)
             record.metrics["average_processing_ms"] = round(average, 2)
             if average > 0:
                 record.metrics["processed_fps"] = round(1000.0 / average, 2)
 
             for key in ("detect_ms", "face_ms", "render_ms", "other_ms"):
+                recent_values = [
+                    float(sample[key])
+                    for sample in record.timing_samples
+                    if sample.get(key) is not None and float(sample["timestamp"] or 0.0) >= recent_cutoff
+                ]
+                current_key = f"current_{key}"
+                record.metrics[current_key] = None if not recent_values else round(sum(recent_values) / len(recent_values), 2)
                 values = [
                     float(sample[key])
                     for sample in record.timing_samples
