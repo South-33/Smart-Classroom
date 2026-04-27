@@ -36,6 +36,7 @@ ENROLLMENT_DUPLICATE_SIMILARITY = 0.985
 ENROLLMENT_BUCKET_DIVERSITY_SIMILARITY = 0.975
 ENROLLMENT_OUTLIER_SIMILARITY = 0.85
 ROLLING_METRIC_WINDOW_SECONDS = 10.0
+DUAL_CAMERA_BATCH_WAIT_SECONDS = 0.012
 
 
 @dataclass(slots=True)
@@ -195,6 +196,15 @@ class JobRecord:
     @property
     def persists_frame_history(self) -> bool:
         return self.source_kind == "video"
+
+
+@dataclass(slots=True)
+class _CameraReadState:
+    frame: np.ndarray | None = None
+    timestamp_ms: float = 0.0
+    frame_index: int = -1
+    error: str | None = None
+    ended: bool = False
 
 
 class JobManager:
@@ -574,29 +584,117 @@ class JobManager:
                 self._record_source_info(record, float(fps), width, height, capture_info)
 
             pipeline_wall_start = time.monotonic()
-            frame_index = 0
+            read_condition = threading.Condition()
+            stop_readers = threading.Event()
+            read_states = {
+                slot_id: _CameraReadState(
+                    frame=first_frames[slot_id],
+                    timestamp_ms=0.0,
+                    frame_index=0,
+                )
+                for slot_id in ordered_slots
+            }
+            reader_threads: list[threading.Thread] = []
+
+            def _reader(slot_id: str) -> None:
+                capture = captures[slot_id]
+                config = configs[slot_id]
+                next_frame_index = 1
+                try:
+                    while not stop_readers.is_set() and not records[slot_id].stop_event.is_set():
+                        ok, frame = capture.read()
+                        if not ok or frame is None or frame.size == 0:
+                            with read_condition:
+                                read_states[slot_id].error = f"Unable to read frames from source: {camera_indices[slot_id]}"
+                                read_states[slot_id].ended = True
+                                read_condition.notify_all()
+                            return
+                        frame = normalize_camera_frame(frame, config.camera)
+                        timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
+                        with read_condition:
+                            read_states[slot_id] = _CameraReadState(
+                                frame=frame,
+                                timestamp_ms=timestamp_ms,
+                                frame_index=next_frame_index,
+                            )
+                            read_condition.notify_all()
+                        next_frame_index += 1
+                except Exception as exc:
+                    with read_condition:
+                        read_states[slot_id].error = str(exc)
+                        read_states[slot_id].ended = True
+                        read_condition.notify_all()
+                    return
+                with read_condition:
+                    read_states[slot_id].ended = True
+                    read_condition.notify_all()
+
+            for slot_id in ordered_slots:
+                reader = threading.Thread(target=_reader, args=(slot_id,), daemon=True)
+                reader_threads.append(reader)
+                reader.start()
+
+            last_processed_indices = {slot_id: -1 for slot_id in ordered_slots}
+            stream_indices_by_slot = {slot_id: index for index, slot_id in enumerate(ordered_slots)}
+
+            def _ready_slots_locked() -> list[str]:
+                return [
+                    slot_id
+                    for slot_id in ordered_slots
+                    if (
+                        read_states[slot_id].frame is not None
+                        and read_states[slot_id].frame_index > last_processed_indices[slot_id]
+                    )
+                ]
+
             while True:
                 if any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots):
                     break
 
-                cycle_timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
-                frames: dict[str, np.ndarray] = {}
-                freshness_payloads: dict[str, dict] = {}
-                for slot_id in ordered_slots:
-                    if frame_index == 0:
-                        frame = first_frames[slot_id]
-                    else:
-                        ok, frame = captures[slot_id].read()
-                        if not ok or frame is None or frame.size == 0:
-                            raise RuntimeError(f"Unable to read frames from source: {camera_indices[slot_id]}")
-                        frame = normalize_camera_frame(frame, configs[slot_id].camera)
-                    frames[slot_id] = frame
-                    freshness_payloads[slot_id] = freshness_monitors[slot_id].update(frame, cycle_timestamp_ms)
+                with read_condition:
+                    read_condition.wait_for(
+                        lambda: (
+                            bool(_ready_slots_locked())
+                            or any(read_states[slot_id].error for slot_id in ordered_slots)
+                            or all(read_states[slot_id].ended for slot_id in ordered_slots)
+                            or any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots)
+                        ),
+                        timeout=0.25,
+                    )
+                    for slot_id in ordered_slots:
+                        if read_states[slot_id].error:
+                            raise RuntimeError(str(read_states[slot_id].error))
+                    ready_slots = _ready_slots_locked()
+                    if not ready_slots and all(read_states[slot_id].ended for slot_id in ordered_slots):
+                        break
+                    if len(ready_slots) == 1:
+                        read_condition.wait(timeout=DUAL_CAMERA_BATCH_WAIT_SECONDS)
+                        for slot_id in ordered_slots:
+                            if read_states[slot_id].error:
+                                raise RuntimeError(str(read_states[slot_id].error))
+                        ready_slots = _ready_slots_locked()
+                    state_snapshot = {slot_id: read_states[slot_id] for slot_id in ready_slots}
+
+                if not ready_slots:
+                    continue
+
+                frames = {
+                    slot_id: np.asarray(state_snapshot[slot_id].frame).copy()
+                    for slot_id in ready_slots
+                    if state_snapshot[slot_id].frame is not None
+                }
+                freshness_payloads = {
+                    slot_id: freshness_monitors[slot_id].update(frames[slot_id], state_snapshot[slot_id].timestamp_ms)
+                    for slot_id in ready_slots
+                }
 
                 detect_started = time.perf_counter()
-                batch_results = detector.track_frames([frames[slot_id] for slot_id in ordered_slots])
-                detect_pair_ms = (time.perf_counter() - detect_started) * 1000.0
-                shared_detect_ms = detect_pair_ms / float(len(ordered_slots))
+                batch_results = detector.track_frames(
+                    [frames[slot_id] for slot_id in ready_slots],
+                    stream_indices=[stream_indices_by_slot[slot_id] for slot_id in ready_slots],
+                )
+                detect_batch_ms = (time.perf_counter() - detect_started) * 1000.0
+                shared_detect_ms = detect_batch_ms / float(len(ready_slots))
 
                 rendered_frames: dict[str, np.ndarray] = {}
                 snapshots_by_slot: dict[str, list[TrackSnapshot]] = {}
@@ -606,10 +704,11 @@ class JobManager:
                 def _worker(slot_id: str, result_index: int) -> None:
                     pipeline = pipelines[slot_id]
                     frame_started = time.perf_counter()
+                    frame_state = state_snapshot[slot_id]
                     rendered, snapshots, events = pipeline.process_frame_with_tracks(
                         frames[slot_id],
-                        frame_index,
-                        cycle_timestamp_ms,
+                        frame_state.frame_index,
+                        frame_state.timestamp_ms,
                         batch_results[result_index].person_tracks,
                         non_person_detections=batch_results[result_index].non_person_detections,
                         detect_ms=shared_detect_ms,
@@ -621,28 +720,28 @@ class JobManager:
 
                 workers = [
                     threading.Thread(target=_worker, args=(slot_id, result_index), daemon=False)
-                    for result_index, slot_id in enumerate(ordered_slots)
+                    for result_index, slot_id in enumerate(ready_slots)
                 ]
                 for worker in workers:
                     worker.start()
                 for worker in workers:
                     worker.join()
 
-                for result_index, slot_id in enumerate(ordered_slots):
+                for slot_id in ready_slots:
                     pipeline = pipelines[slot_id]
+                    frame_state = state_snapshot[slot_id]
                     frame_writers[slot_id](
                         rendered_frames[slot_id],
                         snapshots_by_slot[slot_id],
                         events_by_slot[slot_id],
-                        frame_index,
-                        cycle_timestamp_ms,
+                        frame_state.frame_index,
+                        frame_state.timestamp_ms,
                     )
                     timing_payload = dict(freshness_payloads[slot_id])
                     if pipeline.last_frame_breakdown:
                         timing_payload.update(pipeline.last_frame_breakdown)
                     self._record_frame_metrics(records[slot_id], processing_ms_by_slot[slot_id], timing_payload)
-
-                frame_index += 1
+                    last_processed_indices[slot_id] = frame_state.frame_index
 
             with self._lock:
                 for slot_id, record in records.items():
@@ -656,8 +755,17 @@ class JobManager:
                         record.status = "failed"
                         record.error = str(exc)
         finally:
+            if "stop_readers" in locals():
+                stop_readers.set()
+            if "read_condition" in locals():
+                with read_condition:
+                    read_condition.notify_all()
+            for reader in locals().get("reader_threads", []):
+                reader.join(timeout=0.5)
             for capture in captures.values():
                 capture.release()
+            for reader in locals().get("reader_threads", []):
+                reader.join(timeout=1.0)
             for slot_id, frame_log_file in frame_log_files.items():
                 if frame_log_file is not None:
                     frame_log_file.close()

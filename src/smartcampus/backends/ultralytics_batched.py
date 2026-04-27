@@ -41,9 +41,17 @@ class UltralyticsBatchedByteTracker:
         self.confidence = confidence
         self.detector_max_side = detector_max_side
 
-    def track_frames(self, frames: list[np.ndarray]) -> list[BatchedTrackResult]:
+    def track_frames(
+        self,
+        frames: list[np.ndarray],
+        stream_indices: list[int] | None = None,
+    ) -> list[BatchedTrackResult]:
         if not frames:
             return []
+        if stream_indices is None:
+            stream_indices = list(range(len(frames)))
+        if len(stream_indices) != len(frames):
+            raise ValueError("stream_indices must match frames length")
         detector_imgszs = [detector_imgsz_for_shape(frame.shape, self.detector_max_side) for frame in frames]
         predict_kwargs: dict[str, Any] = {
             "conf": self.confidence,
@@ -56,8 +64,8 @@ class UltralyticsBatchedByteTracker:
             predict_kwargs["imgsz"] = int(self.detector_max_side)
         results = self.model.predict(frames, **predict_kwargs)
         output: list[BatchedTrackResult] = []
-        for stream_index, (frame, result, detector_imgsz) in enumerate(zip(frames, results, detector_imgszs, strict=True)):
-            tracker = self.trackers[min(stream_index, len(self.trackers) - 1)]
+        for stream_index, frame, result, detector_imgsz in zip(stream_indices, frames, results, detector_imgszs, strict=True):
+            tracker = self.trackers[min(int(stream_index), len(self.trackers) - 1)]
             tracked = tracker.update(result.boxes.cpu(), img=frame)
             person_tracks: list[PersonTrack] = []
             non_person_detections: list[SceneDetection] = []
