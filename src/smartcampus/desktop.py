@@ -696,7 +696,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             (self.metric_source_fps_title,    self.metric_source_fps_current,    self.metric_source_fps_average),
             (QLabel("Fresh FPS"),              self.metric_unique_fps_current,    self.metric_unique_fps_average),
             (self.metric_reported_fps_title,  self.metric_reported_fps_current,  self.metric_reported_fps_average),
-            (QLabel("Pipe cap"),               self.metric_processed_fps_current, self.metric_processed_fps_average),
+            (QLabel("Compute cap"),            self.metric_processed_fps_current, self.metric_processed_fps_average),
             (QLabel("Latency"),                self.metric_latency_current,       self.metric_latency_average),
             (QLabel("Tracks"),                 self.metric_track_count,           None),
         ]
@@ -1448,9 +1448,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 source_text += f"/{fourcc}"
             parts.append(source_text)
         if source_fps is not None:
-            parts.append(f"delivered {source_fps:.1f} FPS")
+            parts.append(f"processed {source_fps:.1f} FPS")
         if pipeline_fps is not None:
-            parts.append(f"cap {pipeline_fps:.1f} FPS")
+            processing_ms = 1000.0 / pipeline_fps if pipeline_fps > 0 else None
+            if processing_ms is not None:
+                parts.append(f"lat {processing_ms:.1f} ms")
         if reported_fps is not None:
             parts.append(f"camera {reported_fps:.1f} FPS")
         parts.append(track_summary)
@@ -1559,9 +1561,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 track_summary = f"{visible_faces} face / {len(tracks)} track" + ("" if len(tracks) == 1 else "s")
                 parts = [str(payload.get("status") or "run")]
                 if source_fps is not None:
-                    parts.append(f"in {source_fps:.1f} FPS")
+                    parts.append(f"processed {source_fps:.1f} FPS")
                 if pipeline_fps is not None:
-                    parts.append(f"cap {pipeline_fps:.1f}")
+                    processing_ms = 1000.0 / pipeline_fps if pipeline_fps > 0 else None
+                    if processing_ms is not None:
+                        parts.append(f"lat {processing_ms:.1f} ms")
                 parts.append(track_summary)
             elif metrics:
                 parts = ["preview"]
@@ -1586,7 +1590,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.metric_source_fps_title.setText("Display FPS")
             self.metric_reported_fps_title.setText("Camera FPS")
             return
-        self.metric_source_fps_title.setText("Delivered FPS")
+        self.metric_source_fps_title.setText("Processed FPS")
         self.metric_reported_fps_title.setText("Camera FPS")
 
     def _sync_focused_stream(self) -> None:
@@ -2062,7 +2066,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if fresh_fps is not None:
                 summary_parts.append(f"fresh {fresh_fps:.1f} FPS")
             if processed_fps is not None:
-                summary_parts.append(f"cap {processed_fps:.1f} FPS")
+                processing_ms = 1000.0 / processed_fps if processed_fps > 0 else None
+                if processing_ms is not None:
+                    summary_parts.append(f"lat {processing_ms:.1f} ms")
             self.stage_meta_labels[slot_id].setText(" | ".join(summary_parts))
             if payload.get("status") in TERMINAL_JOB_STATUSES:
                 finished_running.append((slot_id, payload))
