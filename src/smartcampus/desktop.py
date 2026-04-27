@@ -67,6 +67,7 @@ def _index_to_bool(index: int) -> bool | None:
 
 
 PREVIEW_FRESHNESS_WINDOW_MS = 10_000.0
+TERMINAL_JOB_STATUSES = {"completed", "failed", "stopped"}
 
 
 class _PreviewFreshnessMonitor:
@@ -1608,7 +1609,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._sync_camera_ui_state()
 
     def _preview_selected_camera(self, _slot_id: str) -> None:
-        if self.source_mode.currentText() != "Camera" or self.current_job_id is not None or self.active_camera_job_ids:
+        if (
+            self.source_mode.currentText() != "Camera"
+            or self.current_job_id is not None
+            or self.active_camera_job_ids
+            or self.stopping_camera_job_ids
+        ):
             return
         selected_cameras = self._selected_cameras_for_run()
         self.preview_active = bool(selected_cameras)
@@ -1885,6 +1891,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         )
 
     def _toggle_run(self) -> None:
+        if self.stopping_camera_job_ids or self.stopping_job_id is not None:
+            return
         if self.active_camera_job_ids or self.current_job_id is not None:
             self._stop_run()
         else:
@@ -1895,10 +1903,28 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.run_toggle_button.setObjectName("dangerBtn")
         self.run_toggle_button.setStyleSheet("")
 
+    def _set_run_button_starting(self) -> None:
+        self.run_toggle_button.setText("■  TERMINATE")
+        self.run_toggle_button.setObjectName("dangerBtn")
+        self.run_toggle_button.setStyleSheet("")
+
     def _set_run_button_idle(self) -> None:
         self.run_toggle_button.setText("▶  INITIATE")
         self.run_toggle_button.setObjectName("primaryBtn")
         self.run_toggle_button.setStyleSheet("")
+
+    def _reset_camera_run_state(self) -> None:
+        self.active_camera_job_ids = {}
+        self.stopping_camera_job_ids = {}
+        self.camera_job_payloads = {}
+        self.live_last_seen_stage_frame_index_by_slot = {
+            slot: None for slot in self.CAMERA_SLOT_IDS
+        }
+        self.current_job_id = None
+        self.current_job_payload = None
+        self.status_chip.setText("IDLE")
+        self._set_metric_mode("idle")
+        self._set_run_button_idle()
 
     def _start_run(self) -> None:
         try:
@@ -1914,6 +1940,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 selected_indices = [int(camera["index"]) for camera in selected_cameras.values()]
                 if len(selected_indices) != len(set(selected_indices)):
                     raise ValueError("Choose two different cameras for A and B")
+                self.status_chip.setText("STARTING")
+                self._set_run_button_starting()
+                QApplication.processEvents()
                 self._stop_camera_preview()
                 self.active_camera_job_ids = {}
                 self.camera_job_payloads = {}
@@ -1945,6 +1974,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self._sync_camera_ui_state()
                 return
         except Exception as exc:  # pragma: no cover - UI surface
+            if self.source_mode.currentText() == "Camera":
+                self._reset_camera_run_state()
+                self._preview_selected_camera("A")
             self._show_error(str(exc))
             return
 
@@ -2024,7 +2056,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if processed_fps is not None:
                 summary_parts.append(f"pipe {processed_fps:.1f} FPS")
             self.stage_meta_labels[slot_id].setText(" | ".join(summary_parts))
-            if payload.get("status") in {"completed", "failed", "stopped"}:
+            if payload.get("status") in TERMINAL_JOB_STATUSES:
                 finished_running.append((slot_id, payload))
 
         for slot_id, job_id in list(self.stopping_camera_job_ids.items()):
@@ -2033,7 +2065,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             except KeyError:
                 self.stopping_camera_job_ids.pop(slot_id, None)
                 continue
-            if payload.get("status") in {"completed", "failed", "stopped"}:
+            if payload.get("status") in TERMINAL_JOB_STATUSES:
                 finished_stopping.append((slot_id, payload))
 
         if self.active_camera_job_ids:
@@ -2045,7 +2077,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.current_job_id = focused_job_id
             self.current_job_payload = focused_payload
             if focused_payload is not None:
-                self.status_chip.setText(f"RUNNING x{len(self.active_camera_job_ids)}")
+                statuses = {
+                    str(payload.get("status") or "queued")
+                    for payload in self.camera_job_payloads.values()
+                }
+                label = "STARTING" if statuses and statuses <= {"queued"} else "RUNNING"
+                self.status_chip.setText(f"{label} x{len(self.active_camera_job_ids)}")
+                if label == "STARTING":
+                    self._set_run_button_starting()
+                else:
+                    self._set_run_button_running()
                 self._set_metric_mode("run")
                 self._update_metrics(focused_payload.get("metrics") or {})
                 self._update_tracks(focused_payload.get("tracks") or [])
@@ -2058,7 +2099,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.current_job_payload = None
 
         for slot_id, payload in running_payloads.items():
-            if payload.get("status") == "running":
+            if payload.get("status") not in TERMINAL_JOB_STATUSES:
                 continue
             self.active_camera_job_ids.pop(slot_id, None)
             self.camera_job_payloads.pop(slot_id, None)
@@ -2139,7 +2180,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self.stopping_job_id = None
             return
         if self.current_job_id is None:
-            if payload["status"] in {"completed", "failed", "stopped"}:
+            if payload["status"] in TERMINAL_JOB_STATUSES:
                 self._finalize_stopping_job(payload)
             return
         self.current_job_payload = payload
@@ -2156,7 +2197,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.frame_slider.setMaximum(max(0, len(self.frame_history) - 1))
             if self.frame_history:
                 self._select_frame_index(0)
-        if payload["status"] in {"completed", "failed", "stopped"}:
+        if payload["status"] in TERMINAL_JOB_STATUSES:
             self._finalize_active_job(payload)
             return
 

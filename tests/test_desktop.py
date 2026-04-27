@@ -18,6 +18,7 @@ class _FakeDesktopRuntime:
     def __init__(self) -> None:
         self.created_jobs: list[tuple[int, dict]] = []
         self.created_job_pairs: list[tuple[dict[str, int], dict]] = []
+        self.jobs_by_id: dict[str, dict] = {}
         self.config_path = None
         self.stage_frame_index = 0
 
@@ -97,16 +98,23 @@ class _FakeDesktopRuntime:
 
     def create_camera_job(self, camera_index: int, config: dict):
         self.created_jobs.append((camera_index, config))
-        return {"job_id": f"job-{camera_index}", "status": "running"}
+        payload = {"job_id": f"job-{camera_index}", "status": "running", "metrics": {}, "tracks": [], "events": []}
+        self.jobs_by_id[payload["job_id"]] = payload
+        return payload
 
     def create_camera_job_pair(self, camera_indices: dict[str, int], config: dict):
         self.created_job_pairs.append((camera_indices, config))
-        return {
-            "jobs": {
-                slot_id: {"job_id": f"job-{camera_index}", "status": "running"}
-                for slot_id, camera_index in camera_indices.items()
-            }
+        jobs = {
+            slot_id: {"job_id": f"job-{camera_index}", "status": "running", "metrics": {}, "tracks": [], "events": []}
+            for slot_id, camera_index in camera_indices.items()
         }
+        self.jobs_by_id.update({payload["job_id"]: payload for payload in jobs.values()})
+        return {
+            "jobs": jobs
+        }
+
+    def get_job(self, job_id: str):
+        return self.jobs_by_id[job_id]
 
     def get_latest_stage_frame(self, job_id: str):
         frame_value = 50 if job_id.endswith("0") else 80
@@ -210,6 +218,26 @@ def test_desktop_start_run_creates_two_camera_jobs_and_focuses_first_slot() -> N
     assert window.active_camera_job_ids == {"A": "job-0", "B": "job-1"}
     assert window.focused_stream_slot == "A"
     assert window.current_job_id == "job-0"
+
+    window.close()
+
+
+def test_desktop_refresh_keeps_queued_camera_jobs_active() -> None:
+    _app()
+    runtime = _FakeDesktopRuntime()
+    runtime.jobs_by_id = {
+        "job-0": {"job_id": "job-0", "status": "queued", "metrics": {}, "tracks": [], "events": []},
+        "job-1": {"job_id": "job-1", "status": "queued", "metrics": {}, "tracks": [], "events": []},
+    }
+    window = DesktopWindow(runtime)
+    window.active_camera_job_ids = {"A": "job-0", "B": "job-1"}
+    window.focused_stream_slot = "A"
+
+    window._refresh_camera_job_group()
+
+    assert window.active_camera_job_ids == {"A": "job-0", "B": "job-1"}
+    assert window.current_job_id == "job-0"
+    assert window.run_toggle_button.text() != "▶  INITIATE"
 
     window.close()
 
