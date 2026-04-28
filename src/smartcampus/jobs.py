@@ -641,6 +641,9 @@ class JobManager:
                 reader.start()
 
             last_processed_indices = {slot_id: -1 for slot_id in ordered_slots}
+            slot_busy = {slot_id: False for slot_id in ordered_slots}
+            downstream_errors: dict[str, str] = {}
+            downstream_workers: list[threading.Thread] = []
             stream_indices_by_slot = {slot_id: index for index, slot_id in enumerate(ordered_slots)}
 
             def _ready_slots_locked() -> list[str]:
@@ -650,18 +653,21 @@ class JobManager:
                     if (
                         read_states[slot_id].frame is not None
                         and read_states[slot_id].frame_index > last_processed_indices[slot_id]
+                        and not slot_busy[slot_id]
                     )
                 ]
 
             while True:
                 if any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots):
                     break
+                downstream_workers = [worker for worker in downstream_workers if worker.is_alive()]
 
                 with read_condition:
                     read_condition.wait_for(
                         lambda: (
                             bool(_ready_slots_locked())
                             or any(read_states[slot_id].error for slot_id in ordered_slots)
+                            or bool(downstream_errors)
                             or all(read_states[slot_id].ended for slot_id in ordered_slots)
                             or any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots)
                         ),
@@ -670,16 +676,28 @@ class JobManager:
                     for slot_id in ordered_slots:
                         if read_states[slot_id].error:
                             raise RuntimeError(str(read_states[slot_id].error))
+                    if downstream_errors:
+                        slot_id, message = next(iter(downstream_errors.items()))
+                        raise RuntimeError(f"Camera {slot_id} downstream processing failed: {message}")
                     ready_slots = _ready_slots_locked()
                     if not ready_slots and all(read_states[slot_id].ended for slot_id in ordered_slots):
+                        if any(slot_busy.values()):
+                            read_condition.wait(timeout=0.05)
+                            continue
                         break
                     if len(ready_slots) == 1:
                         read_condition.wait(timeout=DUAL_CAMERA_BATCH_WAIT_SECONDS)
                         for slot_id in ordered_slots:
                             if read_states[slot_id].error:
                                 raise RuntimeError(str(read_states[slot_id].error))
+                        if downstream_errors:
+                            slot_id, message = next(iter(downstream_errors.items()))
+                            raise RuntimeError(f"Camera {slot_id} downstream processing failed: {message}")
                         ready_slots = _ready_slots_locked()
                     state_snapshot = {slot_id: read_states[slot_id] for slot_id in ready_slots}
+                    for slot_id in ready_slots:
+                        slot_busy[slot_id] = True
+                        last_processed_indices[slot_id] = state_snapshot[slot_id].frame_index
 
                 if not ready_slots:
                     continue
@@ -702,52 +720,47 @@ class JobManager:
                 detect_batch_ms = (time.perf_counter() - detect_started) * 1000.0
                 shared_detect_ms = detect_batch_ms / float(len(ready_slots))
 
-                rendered_frames: dict[str, np.ndarray] = {}
-                snapshots_by_slot: dict[str, list[TrackSnapshot]] = {}
-                events_by_slot: dict[str, list] = {}
-                processing_ms_by_slot: dict[str, float] = {}
-
                 def _worker(slot_id: str, result_index: int) -> None:
-                    pipeline = pipelines[slot_id]
-                    frame_started = time.perf_counter()
-                    frame_state = state_snapshot[slot_id]
-                    rendered, snapshots, events = pipeline.process_frame_with_tracks(
-                        frames[slot_id],
-                        frame_state.frame_index,
-                        frame_state.timestamp_ms,
-                        batch_results[result_index].person_tracks,
-                        non_person_detections=batch_results[result_index].non_person_detections,
-                        detect_ms=shared_detect_ms,
-                    )
-                    processing_ms_by_slot[slot_id] = ((time.perf_counter() - frame_started) * 1000.0) + shared_detect_ms
-                    rendered_frames[slot_id] = rendered
-                    snapshots_by_slot[slot_id] = snapshots
-                    events_by_slot[slot_id] = events
+                    try:
+                        pipeline = pipelines[slot_id]
+                        frame_started = time.perf_counter()
+                        frame_state = state_snapshot[slot_id]
+                        rendered, snapshots, events = pipeline.process_frame_with_tracks(
+                            frames[slot_id],
+                            frame_state.frame_index,
+                            frame_state.timestamp_ms,
+                            batch_results[result_index].person_tracks,
+                            non_person_detections=batch_results[result_index].non_person_detections,
+                            detect_ms=shared_detect_ms,
+                        )
+                        processing_ms = ((time.perf_counter() - frame_started) * 1000.0) + shared_detect_ms
+                        frame_writers[slot_id](
+                            rendered,
+                            snapshots,
+                            events,
+                            frame_state.frame_index,
+                            frame_state.timestamp_ms,
+                        )
+                        timing_payload = dict(freshness_payloads[slot_id])
+                        if pipeline.last_frame_breakdown:
+                            timing_payload.update(pipeline.last_frame_breakdown)
+                        self._record_frame_metrics(records[slot_id], processing_ms, timing_payload)
+                    except Exception as exc:
+                        with read_condition:
+                            downstream_errors[slot_id] = str(exc)
+                            read_condition.notify_all()
+                    finally:
+                        with read_condition:
+                            slot_busy[slot_id] = False
+                            read_condition.notify_all()
 
                 workers = [
                     threading.Thread(target=_worker, args=(slot_id, result_index), daemon=False)
                     for result_index, slot_id in enumerate(ready_slots)
                 ]
+                downstream_workers.extend(workers)
                 for worker in workers:
                     worker.start()
-                for worker in workers:
-                    worker.join()
-
-                for slot_id in ready_slots:
-                    pipeline = pipelines[slot_id]
-                    frame_state = state_snapshot[slot_id]
-                    frame_writers[slot_id](
-                        rendered_frames[slot_id],
-                        snapshots_by_slot[slot_id],
-                        events_by_slot[slot_id],
-                        frame_state.frame_index,
-                        frame_state.timestamp_ms,
-                    )
-                    timing_payload = dict(freshness_payloads[slot_id])
-                    if pipeline.last_frame_breakdown:
-                        timing_payload.update(pipeline.last_frame_breakdown)
-                    self._record_frame_metrics(records[slot_id], processing_ms_by_slot[slot_id], timing_payload)
-                    last_processed_indices[slot_id] = frame_state.frame_index
 
             with self._lock:
                 for slot_id, record in records.items():
@@ -766,6 +779,8 @@ class JobManager:
             if "read_condition" in locals():
                 with read_condition:
                     read_condition.notify_all()
+            for worker in locals().get("downstream_workers", []):
+                worker.join(timeout=1.0)
             for reader in locals().get("reader_threads", []):
                 reader.join(timeout=0.5)
             for capture in captures.values():

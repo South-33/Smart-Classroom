@@ -228,6 +228,7 @@ The desktop harness is intentionally scoped to **two** live camera slots. When b
 
 - independent per-camera capture readers so a slow camera does not block the other stream
 - opportunistic shared YOLO micro-batches when fresh frames from both cameras line up
+- per-camera downstream workers after YOLO, so slow face/draw work on one stream does not block the next detector cycle for the other stream
 - separate ByteTrack state per stream
 - separate face/PAD/identity/doorway state per stream
 
