@@ -5,6 +5,8 @@ import importlib.util
 from pathlib import Path
 import sys
 
+import numpy as np
+
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _MODULE_PATH = _PROJECT_ROOT / "tools" / "evaluate_pad_models.py"
@@ -16,6 +18,8 @@ _SPEC.loader.exec_module(_MODULE)
 
 FixtureSpec = _MODULE.FixtureSpec
 Prediction = _MODULE.Prediction
+_apply_stress = _MODULE._apply_stress
+_build_evaluation_cases = _MODULE._build_evaluation_cases
 _load_fixture_manifest = _MODULE._load_fixture_manifest
 _summarize_predictions = _MODULE._summarize_predictions
 
@@ -151,3 +155,41 @@ def test_summarize_predictions_breaks_down_by_scenario_and_pose() -> None:
             "tags": ["local", "webcam", "profile"],
         }
     ]
+
+
+def test_build_evaluation_cases_adds_synthetic_fixture_metadata() -> None:
+    fixture = FixtureSpec(
+        file="front.png",
+        label="live",
+        scenario="webcam_real_dim",
+        lighting="dim",
+        tags=("local", "webcam"),
+    )
+    image = np.full((8, 8, 3), 120, dtype=np.uint8)
+
+    cases = _build_evaluation_cases(fixture, image, ["low-light", "compression"])
+
+    assert [case.fixture.file for case in cases] == [
+        "front.png",
+        "front.png::low-light",
+        "front.png::compression",
+    ]
+    assert cases[0].stress is None
+    assert cases[1].stress == "low-light"
+    assert cases[1].fixture.scenario == "webcam_real_dim__low-light"
+    assert cases[1].fixture.lighting == "low-light"
+    assert "synthetic" in cases[1].fixture.tags
+    assert "stress:low-light" in cases[1].fixture.tags
+    assert cases[2].fixture.lighting == "dim"
+
+
+def test_apply_stress_is_deterministic_and_preserves_shape() -> None:
+    image = np.arange(12 * 10 * 3, dtype=np.uint8).reshape(12, 10, 3)
+
+    first = _apply_stress(image, "low-light-noise")
+    second = _apply_stress(image, "low-light-noise")
+
+    assert first.shape == image.shape
+    assert first.dtype == np.uint8
+    assert np.array_equal(first, second)
+    assert not np.array_equal(first, image)

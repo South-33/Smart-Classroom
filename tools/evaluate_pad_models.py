@@ -40,6 +40,13 @@ _FIXTURE_GROUP_FIELDS = ("label", "scenario", "pose", "lighting", "capture", "at
 _DEFAULT_MN3_PATH = _PROJECT_ROOT / "tmp" / "kprokofi_downloads" / "spf_models" / "anti-spoof-mn3.onnx"
 _DEFAULT_CVPR24_FACE_SWIN_PATH = _PROJECT_ROOT / "tmp" / "cvpr24_fas" / "face_swin_v2_base.pth"
 _DEFAULT_CVPR24_REPO_PATH = _PROJECT_ROOT / "tmp" / "cvpr24_fas"
+_STRESS_PRESETS = (
+    "low-light",
+    "low-light-noise",
+    "motion-blur",
+    "glare",
+    "compression",
+)
 
 
 @dataclass(frozen=True)
@@ -82,6 +89,14 @@ class Prediction:
     raw_output: list[float]
     threshold: float
     details: dict[str, object]
+
+
+@dataclass(frozen=True)
+class EvaluationCase:
+    fixture: FixtureSpec
+    image: np.ndarray
+    source_file: str
+    stress: str | None = None
 
 
 def _load_fixture_manifest(path: Path) -> list[FixtureSpec]:
@@ -187,6 +202,77 @@ def _expand_bbox_pixels(
     return clamp_box((x1 - margin, y1 - margin, x2 + margin, y2 + margin), w, h)
 
 
+def _apply_stress(image: np.ndarray, stress: str) -> np.ndarray:
+    """Deterministic image stressors for sensitivity testing, not ground truth."""
+    if stress == "low-light":
+        return np.clip(image.astype(np.float32) * 0.45, 0, 255).astype(np.uint8)
+    if stress == "low-light-noise":
+        dark = np.clip(image.astype(np.float32) * 0.38, 0, 255)
+        rng = np.random.default_rng(1729)
+        noise = rng.normal(0.0, 8.0, image.shape).astype(np.float32)
+        return np.clip(dark + noise, 0, 255).astype(np.uint8)
+    if stress == "motion-blur":
+        kernel_size = 9
+        kernel = np.zeros((kernel_size, kernel_size), dtype=np.float32)
+        kernel[kernel_size // 2, :] = 1.0 / kernel_size
+        return cv2.filter2D(image, -1, kernel)
+    if stress == "glare":
+        stressed = image.astype(np.float32).copy()
+        h, w = image.shape[:2]
+        cx, cy = int(w * 0.64), int(h * 0.34)
+        radius = max(16, min(w, h) // 7)
+        yy, xx = np.ogrid[:h, :w]
+        dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+        mask = np.clip(1.0 - dist / radius, 0.0, 1.0) ** 2
+        stressed += mask[..., np.newaxis] * 105.0
+        return np.clip(stressed, 0, 255).astype(np.uint8)
+    if stress == "compression":
+        ok, encoded = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_JPEG_QUALITY), 35])
+        if not ok:
+            return image.copy()
+        decoded = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
+        return image.copy() if decoded is None else decoded
+    raise ValueError(f"Unknown stress preset: {stress}")
+
+
+def _fixture_for_case(fixture: FixtureSpec, stress: str | None) -> FixtureSpec:
+    if stress is None:
+        return fixture
+    tags = tuple(dict.fromkeys((*fixture.tags, "synthetic", f"stress:{stress}")))
+    notes = (fixture.notes or "").strip()
+    suffix = f"Synthetic stress variant: {stress}."
+    return FixtureSpec(
+        file=f"{fixture.file}::{stress}",
+        label=fixture.label,
+        scenario=f"{fixture.scenario}__{stress}",
+        pose=fixture.pose,
+        lighting=stress if stress in {"low-light", "low-light-noise", "glare"} else fixture.lighting,
+        capture=fixture.capture,
+        attack_type=fixture.attack_type,
+        subject=fixture.subject,
+        notes=f"{notes} {suffix}".strip(),
+        tags=tags,
+    )
+
+
+def _build_evaluation_cases(
+    fixture: FixtureSpec,
+    image: np.ndarray,
+    stress_presets: list[str],
+) -> list[EvaluationCase]:
+    cases = [EvaluationCase(fixture=fixture, image=image, source_file=fixture.file)]
+    for stress in stress_presets:
+        cases.append(
+            EvaluationCase(
+                fixture=_fixture_for_case(fixture, stress),
+                image=_apply_stress(image, stress),
+                source_file=fixture.file,
+                stress=stress,
+            )
+        )
+    return cases
+
+
 class BaseRunner:
     name: str
     threshold: float
@@ -266,6 +352,83 @@ class FaceNoxSmartCampusRunner(BaseRunner):
             raw_output=np.round(raw[:2], 6).tolist(),
             threshold=self.threshold,
             details={"crop_mode": "landmark_pad_bbox_square_expand", "input_size": 128},
+        )
+
+
+class FaceNoxCropPolicyRunner(BaseRunner):
+    """FaceNox crop ablation runner for SmartCampus PAD geometry experiments."""
+
+    threshold = 0.55
+
+    def __init__(self, model_path: Path, policy: str) -> None:
+        import onnxruntime as ort
+
+        self.policy = policy
+        self.name = f"FaceNox({policy})"
+        self._adapter = FaceNoxAdapter()
+        self._session = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+        self._input_name = self._session.get_inputs()[0].name
+
+    def _score_crop(self, image: np.ndarray, bbox: tuple[int, int, int, int], expand: float) -> tuple[float, list[float]]:
+        crop = self._adapter.crop(image, bbox, expand=expand)
+        assert crop is not None and crop.size > 0
+        tensor = self._adapter.preprocess(crop, 128)
+        raw = np.asarray(self._session.run(None, {self._input_name: tensor})[0]).flatten()
+        return float(self._adapter.interpret(raw)), np.round(raw[:2], 6).tolist()
+
+    def _policy_scores(self, image: np.ndarray, det: DetectionBundle) -> list[tuple[str, float, list[float]]]:
+        if self.policy == "raw-tight":
+            score, raw = self._score_crop(image, det.raw_bbox, 1.1)
+            return [("raw_bbox_square_expand_1.1", score, raw)]
+        if self.policy == "raw-native":
+            score, raw = self._score_crop(image, det.raw_bbox, 1.5)
+            return [("raw_bbox_square_expand_1.5", score, raw)]
+        if self.policy == "raw-loose":
+            score, raw = self._score_crop(image, det.raw_bbox, 2.2)
+            return [("raw_bbox_square_expand_2.2", score, raw)]
+        if self.policy == "pad-current":
+            score, raw = self._score_crop(image, det.pad_bbox, 1.5)
+            return [("landmark_pad_bbox_square_expand_1.5", score, raw)]
+        if self.policy == "pad-loose":
+            score, raw = self._score_crop(image, det.pad_bbox, 2.2)
+            return [("landmark_pad_bbox_square_expand_2.2", score, raw)]
+        if self.policy == "pad-current-or-raw-native":
+            pad_score, pad_raw = self._score_crop(image, det.pad_bbox, 1.5)
+            raw_score, raw_raw = self._score_crop(image, det.raw_bbox, 1.5)
+            return [
+                ("landmark_pad_bbox_square_expand_1.5", pad_score, pad_raw),
+                ("raw_bbox_square_expand_1.5", raw_score, raw_raw),
+            ]
+        if self.policy == "pad-current-or-raw-loose":
+            pad_score, pad_raw = self._score_crop(image, det.pad_bbox, 1.5)
+            loose_score, loose_raw = self._score_crop(image, det.raw_bbox, 2.2)
+            return [
+                ("landmark_pad_bbox_square_expand_1.5", pad_score, pad_raw),
+                ("raw_bbox_square_expand_2.2", loose_score, loose_raw),
+            ]
+        raise ValueError(f"Unknown FaceNox crop policy: {self.policy}")
+
+    def predict(self, image: np.ndarray, det: DetectionBundle) -> Prediction:
+        scores = self._policy_scores(image, det)
+        selected = max(scores, key=lambda item: item[1])
+        live_prob = selected[1]
+        return Prediction(
+            runner=self.name,
+            image_name=det.image_name,
+            expected_live=False,
+            predicted_live=live_prob >= self.threshold,
+            live_score=live_prob,
+            raw_output=selected[2],
+            threshold=self.threshold,
+            details={
+                "policy": self.policy,
+                "crop_mode": selected[0],
+                "all_scores": [
+                    {"crop_mode": mode, "live_score": round(score, 6), "raw_output": raw}
+                    for mode, score, raw in scores
+                ],
+                "input_size": 128,
+            },
         )
 
 
@@ -606,6 +769,23 @@ def main() -> None:
         default=None,
         help="Optional JSON output path for the full report",
     )
+    parser.add_argument(
+        "--stress",
+        action="append",
+        choices=_STRESS_PRESETS,
+        default=[],
+        help="Add a deterministic synthetic stress variant for every fixture",
+    )
+    parser.add_argument(
+        "--facenox-crop-ablation",
+        action="store_true",
+        help="Add experimental FaceNox crop policy runners",
+    )
+    parser.add_argument(
+        "--facenox-only",
+        action="store_true",
+        help="Only run FaceNox runners; useful for crop/stress experiments",
+    )
     args = parser.parse_args()
 
     fixture_dir = Path(args.fixtures_dir)
@@ -629,29 +809,44 @@ def main() -> None:
 
     _try_add("FaceNox(native)", lambda: FaceNoxNativeRunner(Path(args.facenox)))
     _try_add("FaceNox(smartcampus)", lambda: FaceNoxSmartCampusRunner(Path(args.facenox)))
-    mn3_path = Path(args.mn3)
-    if mn3_path.exists():
-        _try_add("MN3(native)", lambda: MN3NativeRunner(mn3_path))
-    else:
-        _skip_optional("MN3(native)", f"missing asset: {mn3_path}")
-    _try_add("CVPR24(full_resnet50)", lambda: CVPR24FullResNetRunner(Path(args.cvpr24)))
-    cvpr24_face_swin_path = Path(args.cvpr24_face_swin)
-    cvpr24_repo_path = Path(args.cvpr24_repo)
-    if not cvpr24_face_swin_path.exists():
-        _skip_optional(
-            "CVPR24(face_swin_v2_base)",
-            f"missing asset: {cvpr24_face_swin_path}",
-        )
-    elif not cvpr24_repo_path.exists():
-        _skip_optional(
-            "CVPR24(face_swin_v2_base)",
-            f"missing repo clone: {cvpr24_repo_path}",
-        )
-    else:
-        _try_add(
-            "CVPR24(face_swin_v2_base)",
-            lambda: CVPR24FaceSwinRunner(cvpr24_face_swin_path, cvpr24_repo_path),
-        )
+    if args.facenox_crop_ablation:
+        for policy in (
+            "raw-tight",
+            "raw-native",
+            "raw-loose",
+            "pad-current",
+            "pad-loose",
+            "pad-current-or-raw-native",
+            "pad-current-or-raw-loose",
+        ):
+            _try_add(
+                f"FaceNox({policy})",
+                lambda policy=policy: FaceNoxCropPolicyRunner(Path(args.facenox), policy),
+            )
+    if not args.facenox_only:
+        mn3_path = Path(args.mn3)
+        if mn3_path.exists():
+            _try_add("MN3(native)", lambda: MN3NativeRunner(mn3_path))
+        else:
+            _skip_optional("MN3(native)", f"missing asset: {mn3_path}")
+        _try_add("CVPR24(full_resnet50)", lambda: CVPR24FullResNetRunner(Path(args.cvpr24)))
+        cvpr24_face_swin_path = Path(args.cvpr24_face_swin)
+        cvpr24_repo_path = Path(args.cvpr24_repo)
+        if not cvpr24_face_swin_path.exists():
+            _skip_optional(
+                "CVPR24(face_swin_v2_base)",
+                f"missing asset: {cvpr24_face_swin_path}",
+            )
+        elif not cvpr24_repo_path.exists():
+            _skip_optional(
+                "CVPR24(face_swin_v2_base)",
+                f"missing repo clone: {cvpr24_repo_path}",
+            )
+        else:
+            _try_add(
+                "CVPR24(face_swin_v2_base)",
+                lambda: CVPR24FaceSwinRunner(cvpr24_face_swin_path, cvpr24_repo_path),
+            )
 
     if not runners:
         raise SystemExit("No PAD runners available; check configured model paths.")
@@ -660,36 +855,46 @@ def main() -> None:
     evaluated_fixtures: list[FixtureSpec] = []
     skipped: list[dict[str, str]] = []
 
+    stress_presets = list(dict.fromkeys(args.stress))
+
     for fixture in fixtures:
         path = fixture_dir / fixture.file
         if not path.exists():
             skipped.append({"file": fixture.file, "reason": "missing_file"})
             continue
         image = _load_bgr_image(path)
-        det, rejection = embedder.detect_best(image)  # type: ignore[attr-defined]
-        if det is None:
-            print(f"{fixture.file}: detect_best failed ({rejection})")
-            skipped.append({"file": fixture.file, "reason": f"detect_best_failed:{rejection or 'unknown'}"})
-            continue
+        for case in _build_evaluation_cases(fixture, image, stress_presets):
+            det, rejection = embedder.detect_best(case.image)  # type: ignore[attr-defined]
+            if det is None:
+                print(f"{case.fixture.file}: detect_best failed ({rejection})")
+                skipped.append(
+                    {
+                        "file": case.fixture.file,
+                        "source_file": case.source_file,
+                        "stress": case.stress or "",
+                        "reason": f"detect_best_failed:{rejection or 'unknown'}",
+                    }
+                )
+                continue
 
-        evaluated_fixtures.append(fixture)
-        bundle = DetectionBundle(
-            image_name=fixture.file,
-            raw_bbox=det.bbox,
-            pad_bbox=det.pad_bbox,
-            frame_shape=image.shape[:2],
-        )
-
-        print(fixture.file)
-        for runner in runners:
-            pred = _prediction_with_expected(runner.predict(image, bundle), fixture.expected_live)
-            report.append(pred)
-            print(
-                f"  {runner.name:<22} live={pred.live_score:.4f} "
-                f"pred={'LIVE' if pred.predicted_live else 'SPOOF'} "
-                f"expected={'LIVE' if fixture.expected_live else 'SPOOF'} "
-                f"raw={pred.raw_output}"
+            evaluated_fixtures.append(case.fixture)
+            bundle = DetectionBundle(
+                image_name=case.fixture.file,
+                raw_bbox=det.bbox,
+                pad_bbox=det.pad_bbox,
+                frame_shape=case.image.shape[:2],
             )
+
+            print(case.fixture.file)
+            for runner in runners:
+                pred = _prediction_with_expected(runner.predict(case.image, bundle), case.fixture.expected_live)
+                report.append(pred)
+                print(
+                    f"  {runner.name:<30} live={pred.live_score:.4f} "
+                    f"pred={'LIVE' if pred.predicted_live else 'SPOOF'} "
+                    f"expected={'LIVE' if case.fixture.expected_live else 'SPOOF'} "
+                    f"raw={pred.raw_output}"
+                )
 
     summary = _summarize_predictions(evaluated_fixtures, report)
     _print_summary(summary)
@@ -711,6 +916,7 @@ def main() -> None:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "manifest": str(manifest_path),
+            "stress_presets": stress_presets,
             "fixtures": [asdict(fixture) for fixture in evaluated_fixtures],
             "unavailable_optional_runners": unavailable_optional_runners,
             "runner_init_failures": runner_init_failures,
