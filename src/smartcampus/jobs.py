@@ -148,6 +148,14 @@ class JobRecord:
     metrics: dict = field(default_factory=lambda: {
         "source_fps": None,
         "current_source_fps": None,
+        "capture_source_fps": None,
+        "current_capture_source_fps": None,
+        "capture_unique_fps": None,
+        "current_capture_unique_fps": None,
+        "ai_input_fps": None,
+        "current_ai_input_fps": None,
+        "ai_input_unique_fps": None,
+        "current_ai_input_unique_fps": None,
         "reported_source_fps": None,
         "current_reported_source_fps": None,
         "unique_fps": None,
@@ -517,6 +525,7 @@ class JobManager:
         captures: dict[str, cv2.VideoCapture] = {}
         first_frames: dict[str, np.ndarray] = {}
         freshness_monitors: dict[str, _FrameFreshnessMonitor] = {}
+        capture_freshness_monitors: dict[str, _FrameFreshnessMonitor] = {}
         frame_writers: dict[str, Callable] = {}
 
         try:
@@ -555,6 +564,7 @@ class JobManager:
                 pipelines[slot_id] = pipeline
                 frame_writers[slot_id] = self._make_frame_bundle_writer(record, events_file, frame_log_file, pipeline)
                 freshness_monitors[slot_id] = _FrameFreshnessMonitor()
+                capture_freshness_monitors[slot_id] = _FrameFreshnessMonitor()
 
                 capture, capture_negotiation = open_video_capture(camera_indices[slot_id], config.camera)
                 if not capture.isOpened():
@@ -569,6 +579,10 @@ class JobManager:
                     raise RuntimeError(f"Camera opened without a valid signal: {camera_indices[slot_id]}")
                 first_frames[slot_id] = probe
                 captures[slot_id] = capture
+                self._record_capture_freshness_metrics(
+                    record,
+                    capture_freshness_monitors[slot_id].update(probe, 0.0),
+                )
 
                 reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
                 width = int(probe.shape[1])
@@ -617,6 +631,8 @@ class JobManager:
                             return
                         frame = normalize_camera_frame(frame, config.camera)
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
+                        capture_freshness = capture_freshness_monitors[slot_id].update(frame, timestamp_ms)
+                        self._record_capture_freshness_metrics(records[slot_id], capture_freshness)
                         with read_condition:
                             read_states[slot_id] = _CameraReadState(
                                 frame=frame,
@@ -894,6 +910,20 @@ class JobManager:
                 record.metrics["requested_fps"] = capture_info.get("requested_fps")
                 record.metrics["camera_profile_id"] = capture_info.get("profile_id")
 
+    def _record_capture_freshness_metrics(self, record: JobRecord, freshness_metrics: dict | None) -> None:
+        if not freshness_metrics:
+            return
+        with self._lock:
+            record.metrics["current_capture_source_fps"] = freshness_metrics.get("current_delivered_fps")
+            record.metrics["capture_source_fps"] = freshness_metrics.get("delivered_fps")
+            record.metrics["current_capture_unique_fps"] = freshness_metrics.get("current_unique_fps")
+            record.metrics["capture_unique_fps"] = freshness_metrics.get("unique_fps")
+            record.metrics["capture_total_frames"] = int(freshness_metrics.get("total_frames") or 0)
+            record.metrics["capture_unique_frames"] = int(freshness_metrics.get("unique_frames") or 0)
+            record.metrics["capture_repeated_frames"] = int(freshness_metrics.get("repeated_frames") or 0)
+            record.metrics["capture_repeat_ratio"] = freshness_metrics.get("repeat_ratio")
+            record.metrics["capture_max_repeat_run"] = int(freshness_metrics.get("max_repeat_run") or 0)
+
     def _record_frame_metrics(
         self,
         record: JobRecord,
@@ -969,6 +999,10 @@ class JobManager:
                 average_key = f"average_{key}"
                 record.metrics[average_key] = None if not values else round(sum(values) / len(values), 2)
             if freshness_metrics:
+                record.metrics["current_ai_input_fps"] = freshness_metrics.get("current_delivered_fps")
+                record.metrics["ai_input_fps"] = freshness_metrics.get("delivered_fps")
+                record.metrics["current_ai_input_unique_fps"] = freshness_metrics.get("current_unique_fps")
+                record.metrics["ai_input_unique_fps"] = freshness_metrics.get("unique_fps")
                 record.metrics["current_source_fps"] = freshness_metrics.get("current_delivered_fps")
                 record.metrics["source_fps"] = freshness_metrics.get("delivered_fps")
                 record.metrics["current_unique_fps"] = freshness_metrics.get("current_unique_fps")

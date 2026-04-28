@@ -358,6 +358,49 @@ def test_job_metrics_record_dual_camera_batch_shape(tmp_path) -> None:
     assert metrics["dual_single_frame_batch"] is True
 
 
+def test_job_metrics_separate_capture_and_ai_input_fps(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+
+    manager._record_capture_freshness_metrics(
+        record,
+        {
+            "current_delivered_fps": 30.0,
+            "delivered_fps": 29.8,
+            "current_unique_fps": 29.7,
+            "unique_fps": 29.5,
+            "total_frames": 60,
+            "unique_frames": 59,
+            "repeated_frames": 1,
+            "repeat_ratio": 0.0167,
+            "max_repeat_run": 1,
+        },
+    )
+    manager._record_frame_metrics(
+        record,
+        50.0,
+        {
+            "current_delivered_fps": 14.0,
+            "delivered_fps": 15.0,
+            "current_unique_fps": 14.0,
+            "unique_fps": 15.0,
+            "total_frames": 30,
+            "unique_frames": 30,
+            "repeated_frames": 0,
+            "repeat_ratio": 0.0,
+            "max_repeat_run": 0,
+        },
+    )
+
+    metrics = manager.get_metrics(record)
+
+    assert metrics["current_capture_unique_fps"] == 29.7
+    assert metrics["capture_unique_fps"] == 29.5
+    assert metrics["current_ai_input_unique_fps"] == 14.0
+    assert metrics["ai_input_unique_fps"] == 15.0
+    assert metrics["current_unique_fps"] == 14.0
+
+
 def test_stop_marks_running_job_as_stopping(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     record = make_record(tmp_path)

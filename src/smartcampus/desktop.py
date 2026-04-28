@@ -681,6 +681,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_resolution = QLabel("--")
         self.metric_source_fps_title = QLabel("Delivered FPS")
         self.metric_source_fps_title.setObjectName("muted")
+        self.metric_unique_fps_title = QLabel("Fresh FPS")
+        self.metric_unique_fps_title.setObjectName("muted")
         self.metric_reported_fps_title = QLabel("Camera FPS")
         self.metric_reported_fps_title.setObjectName("muted")
 
@@ -694,7 +696,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         # rows: label | recent | avg
         rows = [
             (self.metric_source_fps_title,    self.metric_source_fps_current,    self.metric_source_fps_average),
-            (QLabel("Fresh FPS"),              self.metric_unique_fps_current,    self.metric_unique_fps_average),
+            (self.metric_unique_fps_title,    self.metric_unique_fps_current,    self.metric_unique_fps_average),
             (self.metric_reported_fps_title,  self.metric_reported_fps_current,  self.metric_reported_fps_average),
             (QLabel("Compute cap"),            self.metric_processed_fps_current, self.metric_processed_fps_average),
             (QLabel("Latency"),                self.metric_latency_current,       self.metric_latency_average),
@@ -1430,7 +1432,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _set_camera_slot_run_hint(self, slot_id: str, camera: dict | None, payload: dict) -> None:
         metrics = payload.get("metrics") or {}
-        source_fps = metrics.get("current_source_fps", metrics.get("source_fps"))
+        ai_input_fps = metrics.get("current_ai_input_unique_fps", metrics.get("ai_input_unique_fps"))
+        capture_fps = metrics.get("current_capture_unique_fps", metrics.get("capture_unique_fps"))
         pipeline_fps = metrics.get("current_processed_fps", metrics.get("processed_fps"))
         reported_fps = metrics.get("current_reported_source_fps", metrics.get("reported_source_fps"))
         width = metrics.get("source_width")
@@ -1449,8 +1452,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if fourcc:
                 source_text += f"/{fourcc}"
             parts.append(source_text)
-        if source_fps is not None:
-            parts.append(f"processed {source_fps:.1f} FPS")
+        if capture_fps is not None:
+            parts.append(f"camera fresh {capture_fps:.1f} FPS")
+        if ai_input_fps is not None:
+            parts.append(f"AI fresh {ai_input_fps:.1f} FPS")
         if pipeline_fps is not None:
             processing_ms = 1000.0 / pipeline_fps if pipeline_fps > 0 else None
             if processing_ms is not None:
@@ -1552,6 +1557,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             payload = self.camera_job_payloads.get(slot_id)
             metrics = (payload or {}).get("metrics") or self.preview_metrics_by_slot.get(slot_id) or {}
             source_fps = metrics.get("current_source_fps", metrics.get("source_fps"))
+            capture_fps = metrics.get("current_capture_unique_fps", metrics.get("capture_unique_fps"))
+            ai_input_fps = metrics.get("current_ai_input_unique_fps", metrics.get("ai_input_unique_fps"))
             pipeline_fps = metrics.get("current_processed_fps", metrics.get("processed_fps"))
             width = metrics.get("source_width")
             height = metrics.get("source_height")
@@ -1562,8 +1569,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 visible_faces = sum(1 for track in tracks if track.get("face_bbox"))
                 track_summary = f"{visible_faces} face / {len(tracks)} track" + ("" if len(tracks) == 1 else "s")
                 parts = [str(payload.get("status") or "run")]
-                if source_fps is not None:
-                    parts.append(f"processed {source_fps:.1f} FPS")
+                if capture_fps is not None:
+                    parts.append(f"cam fresh {capture_fps:.1f} FPS")
+                if ai_input_fps is not None:
+                    parts.append(f"AI fresh {ai_input_fps:.1f} FPS")
                 if pipeline_fps is not None:
                     processing_ms = 1000.0 / pipeline_fps if pipeline_fps > 0 else None
                     if processing_ms is not None:
@@ -1590,9 +1599,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _set_metric_mode(self, mode: str) -> None:
         if mode == "preview":
             self.metric_source_fps_title.setText("Display FPS")
+            self.metric_unique_fps_title.setText("Fresh FPS")
             self.metric_reported_fps_title.setText("Camera FPS")
             return
-        self.metric_source_fps_title.setText("Processed FPS")
+        self.metric_source_fps_title.setText("AI Input FPS")
+        self.metric_unique_fps_title.setText("AI Fresh FPS")
         self.metric_reported_fps_title.setText("Camera FPS")
 
     def _sync_focused_stream(self) -> None:
@@ -2059,14 +2070,17 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             metrics = payload.get("metrics") or {}
             width = metrics.get("source_width")
             height = metrics.get("source_height")
-            fresh_fps = metrics.get("unique_fps")
+            ai_fresh_fps = metrics.get("ai_input_unique_fps", metrics.get("unique_fps"))
+            capture_fresh_fps = metrics.get("capture_unique_fps")
             processed_fps = metrics.get("processed_fps")
             status = str(payload.get("status") or "unknown").upper()
             summary_parts = [status]
             if width and height:
                 summary_parts.append(f"{width}x{height}")
-            if fresh_fps is not None:
-                summary_parts.append(f"fresh {fresh_fps:.1f} FPS")
+            if capture_fresh_fps is not None:
+                summary_parts.append(f"camera fresh {capture_fresh_fps:.1f} FPS")
+            if ai_fresh_fps is not None:
+                summary_parts.append(f"AI fresh {ai_fresh_fps:.1f} FPS")
             if processed_fps is not None:
                 processing_ms = 1000.0 / processed_fps if processed_fps > 0 else None
                 if processing_ms is not None:
@@ -2218,12 +2232,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
 
     def _update_metrics(self, metrics: dict) -> None:
-        self.metric_source_fps_current.setText(format_metric_value(metrics.get("current_source_fps", metrics.get("source_fps")), decimals=2))
-        self.metric_source_fps_average.setText(format_metric_value(metrics.get("source_fps"), decimals=2))
+        self.metric_source_fps_current.setText(format_metric_value(metrics.get("current_ai_input_fps", metrics.get("current_source_fps", metrics.get("source_fps"))), decimals=2))
+        self.metric_source_fps_average.setText(format_metric_value(metrics.get("ai_input_fps", metrics.get("source_fps")), decimals=2))
         self.metric_reported_fps_current.setText(format_metric_value(metrics.get("current_reported_source_fps", metrics.get("reported_source_fps")), decimals=2))
         self.metric_reported_fps_average.setText(format_metric_value(metrics.get("reported_source_fps"), decimals=2))
-        self.metric_unique_fps_current.setText(format_metric_value(metrics.get("current_unique_fps", metrics.get("unique_fps")), decimals=2))
-        self.metric_unique_fps_average.setText(format_metric_value(metrics.get("unique_fps"), decimals=2))
+        self.metric_unique_fps_current.setText(format_metric_value(metrics.get("current_ai_input_unique_fps", metrics.get("current_unique_fps", metrics.get("unique_fps"))), decimals=2))
+        self.metric_unique_fps_average.setText(format_metric_value(metrics.get("ai_input_unique_fps", metrics.get("unique_fps")), decimals=2))
         self.metric_processed_fps_current.setText(format_metric_value(metrics.get("current_processed_fps", metrics.get("processed_fps")), decimals=2))
         self.metric_processed_fps_average.setText(format_metric_value(metrics.get("processed_fps"), decimals=2))
         self.metric_latency_current.setText(format_metric_value(metrics.get("current_processing_ms", metrics.get("last_processing_ms")), decimals=1, suffix=" ms"))
@@ -2233,6 +2247,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         repeat_ratio = metrics.get("repeat_ratio")
         max_repeat_run = metrics.get("max_repeat_run")
         dual_batch_size = metrics.get("dual_batch_size")
+        capture_unique_fps = metrics.get("current_capture_unique_fps", metrics.get("capture_unique_fps"))
         if repeated_frames is None and dropped == 0:
             pacing = "--"
         else:
@@ -2246,6 +2261,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 pacing += f" | drop {dropped}"
         if dual_batch_size:
             pacing = f"{pacing} | batch {int(dual_batch_size)}"
+        if capture_unique_fps is not None:
+            pacing = f"{pacing} | cam fresh {float(capture_unique_fps):.1f}"
         self.metric_pacing.setText(pacing)
         detect_ms = metrics.get("current_detect_ms", metrics.get("detect_ms"))
         face_ms = metrics.get("current_face_ms", metrics.get("face_ms"))
