@@ -37,6 +37,7 @@ ENROLLMENT_BUCKET_DIVERSITY_SIMILARITY = 0.975
 ENROLLMENT_OUTLIER_SIMILARITY = 0.85
 ROLLING_METRIC_WINDOW_SECONDS = 10.0
 CURRENT_METRIC_WINDOW_SECONDS = 2.0
+DUAL_CAMERA_BATCH_WAIT_SECONDS = 0.012
 
 
 @dataclass(slots=True)
@@ -684,6 +685,15 @@ class JobManager:
                             read_condition.wait(timeout=0.05)
                             continue
                         break
+                    if len(ready_slots) == 1:
+                        read_condition.wait(timeout=DUAL_CAMERA_BATCH_WAIT_SECONDS)
+                        for slot_id in ordered_slots:
+                            if read_states[slot_id].error:
+                                raise RuntimeError(str(read_states[slot_id].error))
+                        if downstream_errors:
+                            slot_id, message = next(iter(downstream_errors.items()))
+                            raise RuntimeError(f"Camera {slot_id} downstream processing failed: {message}")
+                        ready_slots = _ready_slots_locked()
                     state_snapshot = {slot_id: read_states[slot_id] for slot_id in ready_slots}
                     for slot_id in ready_slots:
                         slot_busy[slot_id] = True

@@ -2232,8 +2232,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         repeated_frames = metrics.get("repeated_frames")
         repeat_ratio = metrics.get("repeat_ratio")
         max_repeat_run = metrics.get("max_repeat_run")
+        dual_batch_size = metrics.get("dual_batch_size")
         if repeated_frames is None and dropped == 0:
-            self.metric_pacing.setText("--")
+            pacing = "--"
         else:
             if repeat_ratio is None:
                 pacing = f"dupes {repeated_frames or 0}"
@@ -2243,7 +2244,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 pacing += f" | run {max_repeat_run}"
             if dropped:
                 pacing += f" | drop {dropped}"
-            self.metric_pacing.setText(pacing)
+        if dual_batch_size:
+            pacing = f"{pacing} | batch {int(dual_batch_size)}"
+        self.metric_pacing.setText(pacing)
         detect_ms = metrics.get("current_detect_ms", metrics.get("detect_ms"))
         face_ms = metrics.get("current_face_ms", metrics.get("face_ms"))
         render_ms = metrics.get("current_render_ms", metrics.get("render_ms"))
