@@ -37,7 +37,6 @@ ENROLLMENT_BUCKET_DIVERSITY_SIMILARITY = 0.975
 ENROLLMENT_OUTLIER_SIMILARITY = 0.85
 ROLLING_METRIC_WINDOW_SECONDS = 10.0
 CURRENT_METRIC_WINDOW_SECONDS = 2.0
-DUAL_CAMERA_BATCH_WAIT_SECONDS = 0.012
 
 
 @dataclass(slots=True)
@@ -685,15 +684,6 @@ class JobManager:
                             read_condition.wait(timeout=0.05)
                             continue
                         break
-                    if len(ready_slots) == 1:
-                        read_condition.wait(timeout=DUAL_CAMERA_BATCH_WAIT_SECONDS)
-                        for slot_id in ordered_slots:
-                            if read_states[slot_id].error:
-                                raise RuntimeError(str(read_states[slot_id].error))
-                        if downstream_errors:
-                            slot_id, message = next(iter(downstream_errors.items()))
-                            raise RuntimeError(f"Camera {slot_id} downstream processing failed: {message}")
-                        ready_slots = _ready_slots_locked()
                     state_snapshot = {slot_id: read_states[slot_id] for slot_id in ready_slots}
                     for slot_id in ready_slots:
                         slot_busy[slot_id] = True
@@ -711,6 +701,9 @@ class JobManager:
                     slot_id: freshness_monitors[slot_id].update(frames[slot_id], state_snapshot[slot_id].timestamp_ms)
                     for slot_id in ready_slots
                 }
+                for payload in freshness_payloads.values():
+                    payload["dual_batch_size"] = len(ready_slots)
+                    payload["dual_single_frame_batch"] = len(ready_slots) == 1
 
                 detect_started = time.perf_counter()
                 batch_results = detector.track_frames(
@@ -989,6 +982,9 @@ class JobManager:
                 ):
                     if key in freshness_metrics:
                         record.metrics[key] = int(freshness_metrics.get(key) or 0)
+                if "dual_batch_size" in freshness_metrics:
+                    record.metrics["dual_batch_size"] = int(freshness_metrics.get("dual_batch_size") or 0)
+                    record.metrics["dual_single_frame_batch"] = bool(freshness_metrics.get("dual_single_frame_batch"))
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
         if first_timestamp_ms is None or frame_count <= 1:

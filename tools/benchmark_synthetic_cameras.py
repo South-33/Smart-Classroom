@@ -262,7 +262,12 @@ def run_async_microbatch(args: argparse.Namespace, specs: tuple[SyntheticCameraS
     }
 
 
-def run_async_microbatch_with_downstream(args: argparse.Namespace, specs: tuple[SyntheticCameraSpec, SyntheticCameraSpec]) -> dict[str, Any]:
+def run_async_microbatch_with_downstream(
+    args: argparse.Namespace,
+    specs: tuple[SyntheticCameraSpec, SyntheticCameraSpec],
+    *,
+    wait_for_pair: bool,
+) -> dict[str, Any]:
     """Simulate the live scheduler, including per-stream work after shared detection."""
     detector = _new_tracker(args)
     _warmup(detector, specs, args.warmup)
@@ -346,7 +351,7 @@ def run_async_microbatch_with_downstream(args: argparse.Namespace, specs: tuple[
                     condition.wait(timeout=0.05)
                     continue
                 break
-            if len(ready) == 1:
+            if wait_for_pair and len(ready) == 1:
                 condition.wait(timeout=args.microbatch_wait_ms / 1000.0)
                 ready = [
                     index
@@ -383,8 +388,9 @@ def run_async_microbatch_with_downstream(args: argparse.Namespace, specs: tuple[
         worker.join(timeout=1.0)
 
     elapsed = time.perf_counter() - started
+    strategy = "async_microbatch_wait_per_slot_downstream" if wait_for_pair else "freshness_first_per_slot_downstream"
     return {
-        "strategy": "async_microbatch_per_slot_downstream",
+        "strategy": strategy,
         "elapsed_seconds": round(elapsed, 3),
         "stream_fps": {
             "a": round(stream_counts[0] / elapsed, 2),
@@ -460,18 +466,21 @@ def main() -> None:
     )
     lockstep = run_lockstep(args, specs)
     async_result = run_async_microbatch(args, specs)
-    downstream_result = run_async_microbatch_with_downstream(args, specs)
+    downstream_wait_result = run_async_microbatch_with_downstream(args, specs, wait_for_pair=True)
+    freshness_first_result = run_async_microbatch_with_downstream(args, specs, wait_for_pair=False)
     result = {
         "specs": [asdict(spec) for spec in specs],
         "model": args.model,
         "detector_max_side": args.detector_max_side,
         "microbatch_wait_ms": args.microbatch_wait_ms,
-        "results": [lockstep, async_result, downstream_result],
+        "results": [lockstep, async_result, downstream_wait_result, freshness_first_result],
         "improvement_percent": {
             "stream_a_fps": _improvement(async_result["stream_fps"]["a"], lockstep["stream_fps"]["a"]),
             "stream_b_fps": _improvement(async_result["stream_fps"]["b"], lockstep["stream_fps"]["b"]),
-            "stream_a_fps_with_downstream": _improvement(downstream_result["stream_fps"]["a"], lockstep["stream_fps"]["a"]),
-            "stream_b_fps_with_downstream": _improvement(downstream_result["stream_fps"]["b"], lockstep["stream_fps"]["b"]),
+            "stream_a_fps_with_wait_downstream": _improvement(downstream_wait_result["stream_fps"]["a"], lockstep["stream_fps"]["a"]),
+            "stream_b_fps_with_wait_downstream": _improvement(downstream_wait_result["stream_fps"]["b"], lockstep["stream_fps"]["b"]),
+            "stream_a_fps_freshness_first": _improvement(freshness_first_result["stream_fps"]["a"], lockstep["stream_fps"]["a"]),
+            "stream_b_fps_freshness_first": _improvement(freshness_first_result["stream_fps"]["b"], lockstep["stream_fps"]["b"]),
         },
     }
     args.results.parent.mkdir(parents=True, exist_ok=True)

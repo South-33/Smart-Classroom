@@ -339,6 +339,25 @@ def test_job_metrics_track_rolling_work_split_averages(tmp_path) -> None:
     assert metrics["average_other_ms"] == 6.0
 
 
+def test_job_metrics_record_dual_camera_batch_shape(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+
+    manager._record_frame_metrics(
+        record,
+        20.0,
+        {
+            "dual_batch_size": 1,
+            "dual_single_frame_batch": True,
+        },
+    )
+
+    metrics = manager.get_metrics(record)
+
+    assert metrics["dual_batch_size"] == 1
+    assert metrics["dual_single_frame_batch"] is True
+
+
 def test_stop_marks_running_job_as_stopping(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     record = make_record(tmp_path)
