@@ -683,6 +683,7 @@ class DoorwayPipeline:
             "cadence_skip_tracks": 0,
             "face_checks_scheduled": 0,
             "face_detect_runs": 0,
+            "face_detect_region_runs": 0,
             "antispoof_runs": 0,
             "embed_runs": 0,
             "variance_runs": 0,
@@ -868,6 +869,7 @@ class DoorwayPipeline:
                 best_rejection_reason = "Track crop unavailable"
                 continue
 
+            self._count_face_gate("face_detect_region_runs")
             search_result = self.face_embedder.best_face(crop)
             observation = search_result.observation
             if observation is not None:
@@ -942,6 +944,7 @@ class DoorwayPipeline:
             if crop.size == 0:
                 best_rejection_reason = "Track crop unavailable"
                 continue
+            self._count_face_gate("face_detect_region_runs")
             det, rejection = self.face_embedder.detect_best(crop)  # type: ignore[attr-defined]
             if det is not None:
                 face_x1, face_y1, face_x2, face_y2 = det.bbox

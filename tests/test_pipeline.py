@@ -357,6 +357,7 @@ def test_locked_track_skips_face_pipeline_after_acceptance() -> None:
     assert first["locked_skip_tracks"] == 0
     assert first["face_checks_scheduled"] == 1
     assert first["face_detect_runs"] == 1
+    assert first["face_detect_region_runs"] == 1
     assert first["antispoof_runs"] == 1
     assert first["embed_runs"] == 1
     assert first["variance_runs"] == 1
@@ -366,6 +367,7 @@ def test_locked_track_skips_face_pipeline_after_acceptance() -> None:
     assert second["locked_skip_tracks"] == 1
     assert second["face_checks_scheduled"] == 0
     assert second["face_detect_runs"] == 0
+    assert second["face_detect_region_runs"] == 0
     assert second["antispoof_runs"] == 0
     assert second["embed_runs"] == 0
     assert second["variance_runs"] == 0

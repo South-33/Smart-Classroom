@@ -292,6 +292,7 @@ def test_desktop_metrics_show_face_gate_counters() -> None:
     window._update_metrics(
         {
             "face_detect_runs": 2,
+            "face_detect_region_runs": 3,
             "antispoof_runs": 2,
             "embed_runs": 0,
             "match_runs": 0,
@@ -299,7 +300,7 @@ def test_desktop_metrics_show_face_gate_counters() -> None:
         }
     )
 
-    assert window.metric_face_gate.text() == "det 2 | pad 2 | emb 0 | match 0 | skip 1"
+    assert window.metric_face_gate.text() == "det 2 | pad 2 | emb 0 | match 0 | scrfd 3 | skip 1"
 
     window.close()
 

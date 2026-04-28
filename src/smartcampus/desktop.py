@@ -2278,6 +2278,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         skipped_tracks = int(metrics.get("locked_skip_tracks") or 0)
         cadence_skips = int(metrics.get("cadence_skip_tracks") or 0)
         max_check_skips = int(metrics.get("max_face_checks_skip_tracks") or 0)
+        face_detect_region_runs = int(metrics.get("face_detect_region_runs") or 0)
         if any((face_detect_runs, antispoof_runs, embed_runs, match_runs, skipped_tracks, cadence_skips, max_check_skips)):
             gate_parts = [
                 f"det {face_detect_runs}",
@@ -2285,6 +2286,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 f"emb {embed_runs}",
                 f"match {match_runs}",
             ]
+            if face_detect_region_runs and face_detect_region_runs != face_detect_runs:
+                gate_parts.append(f"scrfd {face_detect_region_runs}")
             skip_count = skipped_tracks + cadence_skips + max_check_skips
             if skip_count:
                 gate_parts.append(f"skip {skip_count}")
