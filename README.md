@@ -235,7 +235,8 @@ The desktop harness is intentionally scoped to **two** live camera slots. When b
 Current benchmark takeaways:
 
 - `tools/benchmark_dual_stream.py`: on same-shape OBS `1080p + 1080p` pairs, shared batched detection roughly doubles full-pipeline dual-stream throughput versus two separate parallel pipelines
-- `tools/benchmark_synthetic_cameras.py`: with fake `30 FPS + 10 FPS` cameras, the old lockstep scheduler processed both at about `10 FPS`; the async micro-batch scheduler kept the fast stream near `28 FPS` while the slow stream stayed near its real `10 FPS`
+- `tools/benchmark_synthetic_cameras.py`: with fake `30 FPS + 10 FPS` cameras, the old lockstep scheduler processed both at about `10 FPS`; the async micro-batch scheduler kept the fast stream near `30 FPS` while the slow stream stayed near its real `10 FPS`
+  - The harness can also add per-stream downstream delay; with an artificial `80 ms` slow-stream downstream delay, per-slot downstream workers still kept the fast stream near `30 FPS`.
 - vertically stacked frames can be close on throughput, but they do not beat batched detection cleanly enough to justify coupling both streams into one fake canvas
 - on mixed-shape pairs, stacked frames can look faster partly because they yield slightly fewer person detections/tracks, so **do not** treat stacking as the default architecture without validating track yield and identity behavior
 
@@ -415,7 +416,7 @@ Recent harness work established a few durable rules:
 - For dual-stream detector work, prefer async per-camera readers with opportunistic true batched inference, and treat stacked/tiled frames as a secondary experiment rather than the default plan.
   - `tools/benchmark_dual_stream.py` compares serial separate calls, true batched `predict`, vertically stacked frames, and a detector-only `separate_parallel` baseline that mirrors two runtime threads.
   - On the measured 1080p OBS pairs, batched `predict` stayed fastest, `separate_parallel` was materially slower, and stacked landed close to batch but with slightly lower person-box yield on the mixed-shape pair.
-  - `tools/benchmark_synthetic_cameras.py` compares old lockstep batching against the live async micro-batch scheduler without real cameras; use it when hardware is unplugged or second-camera specs are still assumed.
+  - `tools/benchmark_synthetic_cameras.py` compares old lockstep batching against the live async micro-batch scheduler without real cameras, including optional per-stream downstream delay; use it when hardware is unplugged or second-camera specs are still assumed.
 - The tuned 16MP Windows camera profile now prefers `2320x1744` first, then falls back through `2048x1536 -> 1600x1200 -> 1280x960 -> 1920x1080 -> 1280x720`.
   - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
 - Desktop diagnostics intentionally use rolling windows instead of single-frame instant rates.

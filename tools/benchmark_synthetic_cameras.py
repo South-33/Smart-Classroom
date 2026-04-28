@@ -262,6 +262,145 @@ def run_async_microbatch(args: argparse.Namespace, specs: tuple[SyntheticCameraS
     }
 
 
+def run_async_microbatch_with_downstream(args: argparse.Namespace, specs: tuple[SyntheticCameraSpec, SyntheticCameraSpec]) -> dict[str, Any]:
+    """Simulate the live scheduler, including per-stream work after shared detection."""
+    detector = _new_tracker(args)
+    _warmup(detector, specs, args.warmup)
+    cameras = [SyntheticTimedCamera(specs[0], seed=55), SyntheticTimedCamera(specs[1], seed=66)]
+    states = [ReadState(), ReadState()]
+    condition = threading.Condition()
+    stop = threading.Event()
+    detector_times: list[float] = []
+    batch_sizes: list[int] = []
+    stream_counts = [0, 0]
+    last_processed = [-1, -1]
+    slot_busy = [False, False]
+    downstream_workers: list[threading.Thread] = []
+    errors: list[str] = []
+    downstream_delays = [args.cam_a_downstream_ms / 1000.0, args.cam_b_downstream_ms / 1000.0]
+    started = time.perf_counter()
+    deadline = started + args.seconds
+
+    def reader(stream_index: int) -> None:
+        frame_index = 0
+        try:
+            while not stop.is_set() and time.perf_counter() < deadline:
+                ok, frame = cameras[stream_index].read()
+                if not ok:
+                    raise RuntimeError("Synthetic camera read failed")
+                with condition:
+                    states[stream_index] = ReadState(frame=frame, frame_index=frame_index, timestamp=time.perf_counter())
+                    condition.notify_all()
+                frame_index += 1
+        except Exception as exc:
+            with condition:
+                errors.append(str(exc))
+                states[stream_index].ended = True
+                condition.notify_all()
+            return
+        with condition:
+            states[stream_index].ended = True
+            condition.notify_all()
+
+    def downstream(stream_index: int) -> None:
+        try:
+            delay = downstream_delays[stream_index]
+            if delay > 0:
+                time.sleep(delay)
+            stream_counts[stream_index] += 1
+        except Exception as exc:
+            with condition:
+                errors.append(str(exc))
+                condition.notify_all()
+        finally:
+            with condition:
+                slot_busy[stream_index] = False
+                condition.notify_all()
+
+    readers = [threading.Thread(target=reader, args=(index,), daemon=True) for index in range(2)]
+    for thread in readers:
+        thread.start()
+
+    while time.perf_counter() < deadline:
+        downstream_workers = [worker for worker in downstream_workers if worker.is_alive()]
+        with condition:
+            condition.wait_for(
+                lambda: (
+                    any(states[index].frame_index > last_processed[index] and not slot_busy[index] for index in range(2))
+                    or bool(errors)
+                    or all(state.ended for state in states)
+                ),
+                timeout=0.25,
+            )
+            if errors:
+                raise RuntimeError("; ".join(errors))
+            ready = [
+                index
+                for index in range(2)
+                if states[index].frame is not None
+                and states[index].frame_index > last_processed[index]
+                and not slot_busy[index]
+            ]
+            if not ready and all(state.ended for state in states):
+                if any(slot_busy):
+                    condition.wait(timeout=0.05)
+                    continue
+                break
+            if len(ready) == 1:
+                condition.wait(timeout=args.microbatch_wait_ms / 1000.0)
+                ready = [
+                    index
+                    for index in range(2)
+                    if states[index].frame is not None
+                    and states[index].frame_index > last_processed[index]
+                    and not slot_busy[index]
+                ]
+            snapshots = {index: states[index] for index in ready}
+            for index in ready:
+                slot_busy[index] = True
+                last_processed[index] = snapshots[index].frame_index
+        if not ready:
+            continue
+
+        frames = [np.asarray(snapshots[index].frame).copy() for index in ready]
+        _synchronize_cuda()
+        detect_started = time.perf_counter()
+        detector.track_frames(frames, stream_indices=ready)
+        _synchronize_cuda()
+        detector_times.append((time.perf_counter() - detect_started) * 1000.0)
+        batch_sizes.append(len(ready))
+        workers = [threading.Thread(target=downstream, args=(index,), daemon=True) for index in ready]
+        downstream_workers.extend(workers)
+        for worker in workers:
+            worker.start()
+
+    stop.set()
+    with condition:
+        condition.notify_all()
+    for thread in readers:
+        thread.join(timeout=1.0)
+    for worker in downstream_workers:
+        worker.join(timeout=1.0)
+
+    elapsed = time.perf_counter() - started
+    return {
+        "strategy": "async_microbatch_per_slot_downstream",
+        "elapsed_seconds": round(elapsed, 3),
+        "stream_fps": {
+            "a": round(stream_counts[0] / elapsed, 2),
+            "b": round(stream_counts[1] / elapsed, 2),
+        },
+        "detector": _summary(detector_times),
+        "avg_batch_size": round(float(statistics.fmean(batch_sizes)), 2) if batch_sizes else None,
+        "single_frame_batches": int(sum(1 for size in batch_sizes if size == 1)),
+        "two_frame_batches": int(sum(1 for size in batch_sizes if size == 2)),
+        "downstream_ms": {
+            "a": args.cam_a_downstream_ms,
+            "b": args.cam_b_downstream_ms,
+        },
+    }
+
+
 def _improvement(new: float, old: float) -> float | None:
     if old <= 0:
         return None
@@ -291,6 +430,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cam-b-jitter-ms", type=float, default=4.0)
     parser.add_argument("--cam-b-stall-every", type=int, default=37)
     parser.add_argument("--cam-b-stall-ms", type=float, default=28.0)
+    parser.add_argument("--cam-a-downstream-ms", type=float, default=0.0)
+    parser.add_argument("--cam-b-downstream-ms", type=float, default=0.0)
     parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS_PATH)
     return parser.parse_args()
 
@@ -319,15 +460,18 @@ def main() -> None:
     )
     lockstep = run_lockstep(args, specs)
     async_result = run_async_microbatch(args, specs)
+    downstream_result = run_async_microbatch_with_downstream(args, specs)
     result = {
         "specs": [asdict(spec) for spec in specs],
         "model": args.model,
         "detector_max_side": args.detector_max_side,
         "microbatch_wait_ms": args.microbatch_wait_ms,
-        "results": [lockstep, async_result],
+        "results": [lockstep, async_result, downstream_result],
         "improvement_percent": {
             "stream_a_fps": _improvement(async_result["stream_fps"]["a"], lockstep["stream_fps"]["a"]),
             "stream_b_fps": _improvement(async_result["stream_fps"]["b"], lockstep["stream_fps"]["b"]),
+            "stream_a_fps_with_downstream": _improvement(downstream_result["stream_fps"]["a"], lockstep["stream_fps"]["a"]),
+            "stream_b_fps_with_downstream": _improvement(downstream_result["stream_fps"]["b"], lockstep["stream_fps"]["b"]),
         },
     }
     args.results.parent.mkdir(parents=True, exist_ok=True)
