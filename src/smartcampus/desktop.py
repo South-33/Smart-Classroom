@@ -666,6 +666,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_latency_average = QLabel("--")
         self.metric_track_count = QLabel("--")
         self.metric_pacing = QLabel("--")
+        self.metric_face_gate = QLabel("--")
         self.metric_worksplit_current_labels = {
             "Detect": _make_worksplit_value_label(),
             "Face": _make_worksplit_value_label(),
@@ -718,6 +719,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         metrics_layout.addWidget(pac_lbl, 7, 0)
         metrics_layout.addWidget(self.metric_pacing, 7, 1, 1, 2)
 
+        gate_lbl = QLabel("Face gate")
+        gate_lbl.setObjectName("muted")
+        metrics_layout.addWidget(gate_lbl, 8, 0)
+        metrics_layout.addWidget(self.metric_face_gate, 8, 1, 1, 2)
+
         # worksplit row
         ws_lbl = QLabel("Work split")
         ws_lbl.setObjectName("muted")
@@ -743,15 +749,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             worksplit_avg_layout.addWidget(value_label, row, 1)
         worksplit_layout.setColumnStretch(1, 1)
         worksplit_avg_layout.setColumnStretch(1, 1)
-        metrics_layout.addWidget(ws_lbl, 8, 0)
-        metrics_layout.addWidget(worksplit_widget, 8, 1)
-        metrics_layout.addWidget(worksplit_avg_widget, 8, 2)
+        metrics_layout.addWidget(ws_lbl, 9, 0)
+        metrics_layout.addWidget(worksplit_widget, 9, 1)
+        metrics_layout.addWidget(worksplit_avg_widget, 9, 2)
 
         # resolution row
         res_lbl = QLabel("Source")
         res_lbl.setObjectName("muted")
-        metrics_layout.addWidget(res_lbl, 9, 0)
-        metrics_layout.addWidget(self.metric_resolution, 9, 1, 1, 2)
+        metrics_layout.addWidget(res_lbl, 10, 0)
+        metrics_layout.addWidget(self.metric_resolution, 10, 1, 1, 2)
 
         metrics_layout.setColumnStretch(0, 2)
         metrics_layout.setColumnStretch(1, 1)
@@ -768,6 +774,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             metric_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.metric_track_count.setObjectName("metricValue")
         self.metric_pacing.setObjectName("metricValue")
+        self.metric_face_gate.setObjectName("metricValue")
         metrics_group_layout.addWidget(metrics_grid)
         layout.addWidget(metrics_group)
 
@@ -2264,6 +2271,26 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if capture_unique_fps is not None:
             pacing = f"{pacing} | cam fresh {float(capture_unique_fps):.1f}"
         self.metric_pacing.setText(pacing)
+        face_detect_runs = int(metrics.get("face_detect_runs") or 0)
+        antispoof_runs = int(metrics.get("antispoof_runs") or 0)
+        embed_runs = int(metrics.get("embed_runs") or 0)
+        match_runs = int(metrics.get("match_runs") or 0)
+        skipped_tracks = int(metrics.get("locked_skip_tracks") or 0)
+        cadence_skips = int(metrics.get("cadence_skip_tracks") or 0)
+        max_check_skips = int(metrics.get("max_face_checks_skip_tracks") or 0)
+        if any((face_detect_runs, antispoof_runs, embed_runs, match_runs, skipped_tracks, cadence_skips, max_check_skips)):
+            gate_parts = [
+                f"det {face_detect_runs}",
+                f"pad {antispoof_runs}",
+                f"emb {embed_runs}",
+                f"match {match_runs}",
+            ]
+            skip_count = skipped_tracks + cadence_skips + max_check_skips
+            if skip_count:
+                gate_parts.append(f"skip {skip_count}")
+            self.metric_face_gate.setText(" | ".join(gate_parts))
+        else:
+            self.metric_face_gate.setText("--")
         detect_ms = metrics.get("current_detect_ms", metrics.get("detect_ms"))
         face_ms = metrics.get("current_face_ms", metrics.get("face_ms"))
         render_ms = metrics.get("current_render_ms", metrics.get("render_ms"))

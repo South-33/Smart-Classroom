@@ -285,6 +285,25 @@ def test_desktop_refresh_keeps_queued_camera_jobs_active() -> None:
     window.close()
 
 
+def test_desktop_metrics_show_face_gate_counters() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+
+    window._update_metrics(
+        {
+            "face_detect_runs": 2,
+            "antispoof_runs": 2,
+            "embed_runs": 0,
+            "match_runs": 0,
+            "cadence_skip_tracks": 1,
+        }
+    )
+
+    assert window.metric_face_gate.text() == "det 2 | pad 2 | emb 0 | match 0 | skip 1"
+
+    window.close()
+
+
 def test_live_stage_only_repaints_on_new_frame_index() -> None:
     _app()
     runtime = _FakeDesktopRuntime()
