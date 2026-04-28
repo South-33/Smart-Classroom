@@ -1656,46 +1656,69 @@ class DoorwayPipeline:
         return open_video_capture(source, self.config.camera)
 
     @staticmethod
-    def _put_text_outlined(
+    def _put_text_plate(
         frame: np.ndarray,
-        text: str,
-        pos: tuple[int, int],
+        lines: list[str],
+        anchor: tuple[int, int],
         font_scale: float,
-        thickness: int
+        thickness: int,
+        *,
+        color: tuple[int, int, int] = (245, 248, 250),
+        background: tuple[int, int, int] = (20, 24, 28),
     ) -> None:
-        """Draw text with a black outline so it reads clearly on any background."""
-        cv2.putText(frame, text, pos, cv2.FONT_HERSHEY_SIMPLEX, font_scale, (0, 0, 0), thickness + 3, cv2.LINE_AA)
-        cv2.putText(frame, text, pos, cv2.FONT_HERSHEY_SIMPLEX, font_scale, (255, 255, 255), thickness, cv2.LINE_AA)
+        if not lines:
+            return
+        height, width = frame.shape[:2]
+        line_sizes = [
+            cv2.getTextSize(line, cv2.FONT_HERSHEY_SIMPLEX, font_scale, thickness)[0]
+            for line in lines
+        ]
+        pad_x = max(8, int(round(9 * font_scale)))
+        pad_y = max(6, int(round(8 * font_scale)))
+        gap = max(5, int(round(7 * font_scale)))
+        text_width = max(size[0] for size in line_sizes)
+        text_height = max(size[1] for size in line_sizes)
+        plate_width = text_width + pad_x * 2
+        plate_height = text_height * len(lines) + gap * (len(lines) - 1) + pad_y * 2
+        x = min(max(0, int(anchor[0])), max(0, width - plate_width - 1))
+        y = min(max(0, int(anchor[1])), max(0, height - plate_height - 1))
+        overlay = frame.copy()
+        cv2.rectangle(overlay, (x, y), (x + plate_width, y + plate_height), background, -1)
+        cv2.addWeighted(overlay, 0.78, frame, 0.22, 0, dst=frame)
+        baseline_y = y + pad_y + text_height
+        for index, line in enumerate(lines):
+            line_y = baseline_y + index * (text_height + gap)
+            cv2.putText(
+                frame,
+                line,
+                (x + pad_x, line_y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                font_scale,
+                color,
+                thickness,
+                cv2.LINE_AA,
+            )
 
     @staticmethod
     def _overlay_scale(frame: np.ndarray) -> float:
         if len(frame.shape) < 2:
             return 1.0
         height, width = frame.shape[:2]
-        return max(1.0, min(2.25, max(float(width), float(height)) / 1280.0))
+        return max(1.15, min(2.6, max(float(width), float(height)) / 1120.0))
 
     def _draw_track(self, frame: np.ndarray, track: PersonTrack, label: str, *, face_score: float | None = None) -> None:
         x1, y1, x2, y2 = track.bbox
         scale = self._overlay_scale(frame)
         line_thickness = max(2, int(round(2 * scale)))
-        text_thickness = max(2, int(round(2 * scale)))
+        text_thickness = max(2, int(round(1.4 * scale)))
         cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 200, 255), line_thickness)
-        # Line 1 (top): identity label + track id
-        self._put_text_outlined(
-            frame,
-            f"{label} \u0023{track.track_id}",
-            (x1, max(int(round(36 * scale)), y1 - int(round(44 * scale)))),
-            font_scale=0.72 * scale,
-            thickness=text_thickness
-        )
-        # Line 2 (just above box): det conf (YOLO person) and face id score — same size as line 1
         det_str = f"det:{track.confidence:.2f}" if track.confidence is not None else "det:?"
         id_str = f"id:{face_score:.2f}" if face_score is not None else "id:--"
-        self._put_text_outlined(
+        self._put_text_plate(
             frame,
-            f"{det_str}  {id_str}",
-            (x1, max(int(round(68 * scale)), y1 - int(round(10 * scale)))),
-            font_scale=0.72 * scale,
+            [f"{label} #{track.track_id}", f"{det_str}  {id_str}"],
+            (x1, y1 - int(round(86 * scale))),
+            font_scale=0.84 * scale,
             thickness=text_thickness
         )
 
@@ -1726,12 +1749,13 @@ class DoorwayPipeline:
             else:
                 # show spoof confidence = 1 - live_score
                 label = f"spoof: {(1.0 - liveness_score) * 100:.1f}%"
-            self._put_text_outlined(
+            self._put_text_plate(
                 frame,
-                label,
+                [label],
                 (x1, max(int(round(22 * scale)), y1 - int(round(6 * scale)))),
-                font_scale=0.55 * scale,
+                font_scale=0.62 * scale,
                 thickness=max(1, int(round(scale))),
+                background=(24, 34, 28) if liveness_status == "live" else (36, 22, 24),
             )
 
     def _draw_scene_detection(self, frame: np.ndarray, detection: SceneDetection) -> None:
@@ -1742,11 +1766,11 @@ class DoorwayPipeline:
         label = detection.class_name or f"class:{detection.class_id}" if detection.class_id is not None else "object"
         conf = f"{detection.confidence:.2f}" if detection.confidence is not None else "?"
         track = f" #{detection.track_id}" if detection.track_id is not None else ""
-        self._put_text_outlined(
+        self._put_text_plate(
             frame,
-            f"{label}{track} {conf}",
+            [f"{label}{track} {conf}"],
             (x1, max(int(round(36 * scale)), y1 - int(round(10 * scale)))),
-            font_scale=0.62 * scale,
+            font_scale=0.68 * scale,
             thickness=max(2, int(round(2 * scale)))
         )
 
