@@ -189,6 +189,10 @@ class LivenessConfig:
     # FaceNox and MN3 both use index 0 = real/live.
     antispoof_live_index: int = 0
     antispoof_threshold: float = 0.55      # live-score >= this → passes
+    # Scores below this are confirmed spoof; scores between this value and
+    # antispoof_threshold are uncertain/deferred, not accepted as live.
+    antispoof_defer_enabled: bool = True
+    antispoof_defer_threshold: float = 0.10
     antispoof_bbox_expand: float = 1.5     # wide context crop multiplier
     antispoof_smoothing_window: int = 5    # median-vote over N frames
     antispoof_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
@@ -389,6 +393,10 @@ def _validate_config(config: AppConfig) -> AppConfig:
     lv = config.liveness
     if not 0.0 <= lv.antispoof_threshold <= 1.0:
         raise ValueError("liveness.antispoof_threshold must be between 0 and 1")
+    if not 0.0 <= lv.antispoof_defer_threshold <= 1.0:
+        raise ValueError("liveness.antispoof_defer_threshold must be between 0 and 1")
+    if lv.antispoof_defer_threshold > lv.antispoof_threshold:
+        raise ValueError("liveness.antispoof_defer_threshold must be <= liveness.antispoof_threshold")
     if lv.antispoof_input_size < 32:
         raise ValueError("liveness.antispoof_input_size must be >= 32")
     if lv.antispoof_bbox_expand < 1.0:
@@ -547,6 +555,8 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             ),
             antispoof_live_index=int(lv.get("antispoof_live_index", defaults.liveness.antispoof_live_index)),
             antispoof_threshold=float(lv.get("antispoof_threshold", defaults.liveness.antispoof_threshold)),
+            antispoof_defer_enabled=bool(lv.get("antispoof_defer_enabled", defaults.liveness.antispoof_defer_enabled)),
+            antispoof_defer_threshold=float(lv.get("antispoof_defer_threshold", defaults.liveness.antispoof_defer_threshold)),
             antispoof_bbox_expand=float(lv.get("antispoof_bbox_expand", defaults.liveness.antispoof_bbox_expand)),
             antispoof_smoothing_window=max(1, int(lv.get("antispoof_smoothing_window", defaults.liveness.antispoof_smoothing_window))),
             antispoof_providers=tuple(

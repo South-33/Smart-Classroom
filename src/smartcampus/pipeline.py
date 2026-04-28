@@ -161,6 +161,13 @@ def _frame_has_signal(frame: np.ndarray | None) -> bool:
     return bool(frame.max() > 4 or frame.mean() > 1.0)
 
 
+def _liveness_rejection_label(status: str, reason: str | None, *, pre_embed: bool = False) -> str:
+    prefix = "Liveness uncertain" if status == "uncertain" else "Spoof detected"
+    if pre_embed:
+        prefix = f"{prefix} (pre-embed)"
+    return f"{prefix}: {reason}" if reason else prefix
+
+
 def normalize_camera_frame(frame: np.ndarray, camera_cfg: "CameraConfig") -> np.ndarray:
     profile = camera_cfg.active_profile()
     if profile.flip_vertical:
@@ -1150,8 +1157,10 @@ class DoorwayPipeline:
             state.last_liveness_score = antispoof.antispoof_score
             state.last_liveness_variance = None
             if not antispoof.is_live:
-                state.last_face_rejection_reason = (
-                    f"Spoof detected (pre-embed): {antispoof.reason}"
+                state.last_face_rejection_reason = _liveness_rejection_label(
+                    antispoof.status,
+                    antispoof.reason,
+                    pre_embed=True,
                 )
                 return state.guest_label  # ← AdaFace GPU skipped
 
@@ -1178,7 +1187,10 @@ class DoorwayPipeline:
             state.last_liveness_status = variance.status
             state.last_liveness_variance = variance.variance
             if not variance.is_live:
-                state.last_face_rejection_reason = f"Spoof detected: {variance.reason}"
+                state.last_face_rejection_reason = _liveness_rejection_label(
+                    variance.status,
+                    variance.reason,
+                )
                 return state.guest_label
 
             embedding = observation.embedding
@@ -1219,7 +1231,10 @@ class DoorwayPipeline:
                 state.last_liveness_score = liveness.antispoof_score
                 state.last_liveness_variance = liveness.variance
                 if not liveness.is_live:
-                    state.last_face_rejection_reason = f"Spoof detected: {liveness.reason}"
+                    state.last_face_rejection_reason = _liveness_rejection_label(
+                        liveness.status,
+                        liveness.reason,
+                    )
                     return state.guest_label
 
             embedding = observation.embedding
@@ -1313,7 +1328,11 @@ class DoorwayPipeline:
             state.last_liveness_score = antispoof.antispoof_score
             state.last_liveness_variance = None
             if not antispoof.is_live:
-                state.last_face_rejection_reason = f"Spoof detected (pre-embed): {antispoof.reason}"
+                state.last_face_rejection_reason = _liveness_rejection_label(
+                    antispoof.status,
+                    antispoof.reason,
+                    pre_embed=True,
+                )
                 labels[track.track_id] = state.guest_label
                 continue
 
@@ -1351,7 +1370,10 @@ class DoorwayPipeline:
             state.last_liveness_status = variance.status
             state.last_liveness_variance = variance.variance
             if not variance.is_live:
-                state.last_face_rejection_reason = f"Spoof detected: {variance.reason}"
+                state.last_face_rejection_reason = _liveness_rejection_label(
+                    variance.status,
+                    variance.reason,
+                )
                 labels[track.track_id] = state.guest_label
                 continue
 
@@ -1735,31 +1757,38 @@ class DoorwayPipeline:
         liveness_score: float | None = None,
     ) -> None:
         x1, y1, x2, y2 = face_bbox
-        # Box color: green = live, red = spoof, teal = not enough data yet
+        # Box color: green = live, red = spoof, amber = uncertain, teal = disabled/warmup
         if liveness_status == "live":
             box_color = (30, 200, 60)    # green (BGR)
         elif liveness_status == "spoof":
             box_color = (30, 30, 220)    # red (BGR)
+        elif liveness_status == "uncertain":
+            box_color = (35, 165, 235)   # amber (BGR)
         else:
             box_color = (255, 80, 80)    # teal — disabled / warming up
         scale = self._overlay_scale(frame)
         line_thickness = max(2, int(round(2 * scale)))
         cv2.rectangle(frame, (x1, y1), (x2, y2), box_color, line_thickness)
 
-        # Label: "live: 99.8%"  or  "spoof: 99.0%"
-        if liveness_score is not None and liveness_status in {"live", "spoof"}:
+        # Label: "live: 99.8%", "spoof: 99.0%", or "uncertain: 42.0%"
+        if liveness_score is not None and liveness_status in {"live", "spoof", "uncertain"}:
             if liveness_status == "live":
                 label = f"live: {liveness_score * 100:.1f}%"
-            else:
+                background = (24, 34, 28)
+            elif liveness_status == "spoof":
                 # show spoof confidence = 1 - live_score
                 label = f"spoof: {(1.0 - liveness_score) * 100:.1f}%"
+                background = (36, 22, 24)
+            else:
+                label = f"uncertain: {liveness_score * 100:.1f}%"
+                background = (42, 34, 20)
             self._put_text_plate(
                 frame,
                 [label],
                 (x1, max(int(round(22 * scale)), y1 - int(round(6 * scale)))),
                 font_scale=0.62 * scale,
                 thickness=max(1, int(round(scale))),
-                background=(24, 34, 28) if liveness_status == "live" else (36, 22, 24),
+                background=background,
             )
 
     def _draw_scene_detection(self, frame: np.ndarray, detection: SceneDetection) -> None:

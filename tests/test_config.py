@@ -38,6 +38,20 @@ def test_default_config_payload_matches_default_app_config() -> None:
     assert round_tripped == defaults
 
 
+def test_liveness_defer_config_round_trips() -> None:
+    config = load_config_payload(
+        {
+            "liveness": {
+                "antispoof_defer_enabled": False,
+                "antispoof_defer_threshold": 0.22,
+            }
+        }
+    )
+
+    assert config.liveness.antispoof_defer_enabled is False
+    assert config.liveness.antispoof_defer_threshold == 0.22
+
+
 def test_camera_profile_can_override_capture_preferences() -> None:
     config = load_config_payload(
         {
@@ -214,6 +228,18 @@ def test_config_rejects_tiny_detector_max_side() -> None:
             {
                 "model": {
                     "detector_max_side": 16,
+                }
+            }
+        )
+
+
+def test_config_rejects_invalid_liveness_defer_threshold() -> None:
+    with pytest.raises(ValueError):
+        load_config_payload(
+            {
+                "liveness": {
+                    "antispoof_threshold": 0.55,
+                    "antispoof_defer_threshold": 0.70,
                 }
             }
         )

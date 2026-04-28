@@ -30,7 +30,7 @@ Frame
               -> Quality gates (face size, blur, brightness)
               -> SCRFD -> face bbox + keypoints               ~6ms  CPU
               -> PAD anti-spoof check                        ~3ms   CPU
-                 -> SPOOF -> reject; AdaFace skipped entirely
+                 -> SPOOF/UNCERTAIN -> reject or defer; AdaFace skipped entirely
               -> AdaFace IR101 -> 512-d embedding            ~25ms  GPU
                  -> only runs if PAD passed
               -> Embedding variance gate                     ~0ms   CPU
@@ -56,6 +56,7 @@ Current active path:
 - Resize: upstream FaceNox path (`INTER_LANCZOS4` upsample / `INTER_AREA` downsample)
 - Input normalization: `/255` only
 - Threshold: `live_prob >= 0.55`
+- Gray zone: `0.10 <= live_prob < 0.55` returns `uncertain` instead of confirmed `spoof`
 - Smoothing: median over 5 frames
 
 Two passive gates run on every face observation before identity matching:

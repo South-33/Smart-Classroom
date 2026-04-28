@@ -45,3 +45,47 @@ def test_antispoof_recovers_quickly_after_two_strong_live_frames(monkeypatch: py
     assert result.is_live is True
     assert result.antispoof_score is not None
     assert result.antispoof_score >= 0.74
+
+
+def test_antispoof_gray_zone_defers_instead_of_confirming_spoof(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        liveness_mod,
+        "AntiSpoofModel",
+        lambda config: _FakeAntiSpoofModel([0.21]),
+    )
+    gate = LivenessGate(
+        LivenessConfig(
+            antispoof_threshold=0.55,
+            antispoof_defer_enabled=True,
+            antispoof_defer_threshold=0.10,
+            variance_enabled=False,
+        )
+    )
+
+    result = gate.check_antispoof(np.zeros((10, 10, 3), dtype=np.uint8), (0, 0, 10, 10), track_id=1)
+
+    assert result.is_live is False
+    assert result.status == "uncertain"
+    assert result.reason is not None
+    assert "uncertain" in result.reason
+
+
+def test_antispoof_below_gray_zone_is_confirmed_spoof(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        liveness_mod,
+        "AntiSpoofModel",
+        lambda config: _FakeAntiSpoofModel([0.04]),
+    )
+    gate = LivenessGate(
+        LivenessConfig(
+            antispoof_threshold=0.55,
+            antispoof_defer_enabled=True,
+            antispoof_defer_threshold=0.10,
+            variance_enabled=False,
+        )
+    )
+
+    result = gate.check_antispoof(np.zeros((10, 10, 3), dtype=np.uint8), (0, 0, 10, 10), track_id=1)
+
+    assert result.is_live is False
+    assert result.status == "spoof"

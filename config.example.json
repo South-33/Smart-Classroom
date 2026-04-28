@@ -32,6 +32,8 @@
   },
   "liveness": {
     "antispoof_bbox_expand": 1.5,
+    "antispoof_defer_enabled": true,
+    "antispoof_defer_threshold": 0.1,
     "antispoof_debug": true,
     "antispoof_smoothing_window": 1
   },

@@ -101,7 +101,7 @@ _DEBUG_CROP_DIR = Path(__file__).resolve().parents[2] / "output" / "antispoof_de
 class LivenessResult:
     """Immutable result from one liveness check."""
     is_live: bool
-    status: str                    # "live" | "spoof" | "disabled"
+    status: str                    # "live" | "spoof" | "uncertain" | "disabled"
     antispoof_score: float | None  # smoothed live-class probability [0, 1]
     variance: float | None         # mean pairwise cosine dissimilarity
     reason: str | None             # rejection detail when not live
@@ -926,6 +926,22 @@ class LivenessGate:
                 is_live=True, status="live",
                 antispoof_score=antispoof_score, variance=None, reason=None,
             )
+        if (
+            self._config.antispoof_defer_enabled
+            and antispoof_score is not None
+            and antispoof_score >= self._config.antispoof_defer_threshold
+        ):
+            return LivenessResult(
+                is_live=False,
+                status="uncertain",
+                antispoof_score=antispoof_score,
+                variance=None,
+                reason=(
+                    f"anti-spoof uncertain {antispoof_score:.3f} "
+                    f"between {self._config.antispoof_defer_threshold:.2f} "
+                    f"and {self._config.antispoof_threshold:.2f}"
+                ),
+            )
         reason = (
             f"anti-spoof {antispoof_score:.3f} < {self._config.antispoof_threshold:.2f}"
             if antispoof_score is not None else "anti-spoof check failed"
@@ -1005,8 +1021,9 @@ class LivenessGate:
             parts.append(pre.reason)
         if not final.is_live and final.reason is not None:
             parts.append(final.reason)
+        status = "uncertain" if pre.status == "uncertain" and final.is_live else "spoof"
         return LivenessResult(
-            is_live=False, status="spoof",
+            is_live=False, status=status,
             antispoof_score=pre.antispoof_score,
             variance=final.variance,
             reason="; ".join(parts) or "liveness check failed",
