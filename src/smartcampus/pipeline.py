@@ -1682,9 +1682,10 @@ class DoorwayPipeline:
         plate_height = text_height * len(lines) + gap * (len(lines) - 1) + pad_y * 2
         x = min(max(0, int(anchor[0])), max(0, width - plate_width - 1))
         y = min(max(0, int(anchor[1])), max(0, height - plate_height - 1))
-        overlay = frame.copy()
-        cv2.rectangle(overlay, (x, y), (x + plate_width, y + plate_height), background, -1)
-        cv2.addWeighted(overlay, 0.78, frame, 0.22, 0, dst=frame)
+        roi = frame[y : y + plate_height, x : x + plate_width]
+        overlay = roi.copy()
+        cv2.rectangle(overlay, (0, 0), (plate_width, plate_height), background, -1)
+        cv2.addWeighted(overlay, 0.78, roi, 0.22, 0, dst=roi)
         baseline_y = y + pad_y + text_height
         for index, line in enumerate(lines):
             line_y = baseline_y + index * (text_height + gap)

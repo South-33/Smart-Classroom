@@ -1358,6 +1358,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 )
         else:
             self.status_message.setText("No native camera inputs found.")
+        if cameras:
+            self._preview_selected_camera("A")
 
     def _refresh_active_enrollment(self) -> None:
         backend_id = self._selected_backend_id()

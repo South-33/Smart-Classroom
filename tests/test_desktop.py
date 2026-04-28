@@ -220,6 +220,29 @@ def test_desktop_camera_slots_default_to_first_two_devices() -> None:
     window.close()
 
 
+def test_desktop_refresh_starts_preview_for_default_camera() -> None:
+    _app()
+    runtime = _FakeDesktopRuntime()
+    runtime.runtime_cameras = lambda: {  # type: ignore[method-assign]
+        "cameras": [
+            {"index": 0, "name": "Integrated Camera"},
+            {"index": 1, "name": "16MP USB Camera"},
+        ]
+    }
+    window = DesktopWindow(runtime)
+    synced: list[dict[str, dict]] = []
+    window._sync_preview_workers = lambda selected_cameras=None: synced.append(selected_cameras or {})  # type: ignore[method-assign]
+    window._tick_camera_preview = lambda: None  # type: ignore[method-assign]
+
+    window._refresh_cameras()
+
+    assert window.camera_slot_combos["A"].currentData() == 0
+    assert window.preview_active is True
+    assert synced[-1]["A"]["index"] == 0
+
+    window.close()
+
+
 def test_desktop_start_run_creates_two_camera_jobs_and_focuses_first_slot() -> None:
     _app()
     runtime = _FakeDesktopRuntime()
