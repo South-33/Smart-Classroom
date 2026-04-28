@@ -9,7 +9,7 @@ from statistics import median
 import shutil
 import threading
 import time
-from typing import Callable
+from typing import Any, Callable
 import uuid
 
 import cv2
@@ -720,44 +720,67 @@ class JobManager:
                 detect_batch_ms = (time.perf_counter() - detect_started) * 1000.0
                 shared_detect_ms = detect_batch_ms / float(len(ready_slots))
 
-                def _worker(slot_id: str, result_index: int) -> None:
+                def _worker(
+                    slot_id: str,
+                    pipeline: DoorwayPipeline,
+                    frame: np.ndarray,
+                    frame_state: _CameraReadState,
+                    batch_result: Any,
+                    detect_ms_for_frame: float,
+                    freshness_payload: dict[str, Any],
+                    record: JobRecord,
+                    frame_writer: Callable[..., None],
+                ) -> None:
                     try:
-                        pipeline = pipelines[slot_id]
                         frame_started = time.perf_counter()
-                        frame_state = state_snapshot[slot_id]
                         rendered, snapshots, events = pipeline.process_frame_with_tracks(
-                            frames[slot_id],
+                            frame,
                             frame_state.frame_index,
                             frame_state.timestamp_ms,
-                            batch_results[result_index].person_tracks,
-                            non_person_detections=batch_results[result_index].non_person_detections,
-                            detect_ms=shared_detect_ms,
+                            batch_result.person_tracks,
+                            non_person_detections=batch_result.non_person_detections,
+                            detect_ms=detect_ms_for_frame,
                         )
-                        processing_ms = ((time.perf_counter() - frame_started) * 1000.0) + shared_detect_ms
-                        frame_writers[slot_id](
+                        processing_ms = ((time.perf_counter() - frame_started) * 1000.0) + detect_ms_for_frame
+                        frame_writer(
                             rendered,
                             snapshots,
                             events,
                             frame_state.frame_index,
                             frame_state.timestamp_ms,
                         )
-                        timing_payload = dict(freshness_payloads[slot_id])
+                        timing_payload = dict(freshness_payload)
                         if pipeline.last_frame_breakdown:
                             timing_payload.update(pipeline.last_frame_breakdown)
-                        self._record_frame_metrics(records[slot_id], processing_ms, timing_payload)
+                        self._record_frame_metrics(record, processing_ms, timing_payload)
                     except Exception as exc:
                         with read_condition:
-                            downstream_errors[slot_id] = str(exc)
+                            downstream_errors[slot_id] = f"{type(exc).__name__}: {exc}"
                             read_condition.notify_all()
                     finally:
                         with read_condition:
                             slot_busy[slot_id] = False
                             read_condition.notify_all()
 
-                workers = [
-                    threading.Thread(target=_worker, args=(slot_id, result_index), daemon=False)
-                    for result_index, slot_id in enumerate(ready_slots)
-                ]
+                workers = []
+                for result_index, slot_id in enumerate(ready_slots):
+                    workers.append(
+                        threading.Thread(
+                            target=_worker,
+                            args=(
+                                slot_id,
+                                pipelines[slot_id],
+                                frames[slot_id],
+                                state_snapshot[slot_id],
+                                batch_results[result_index],
+                                shared_detect_ms,
+                                dict(freshness_payloads[slot_id]),
+                                records[slot_id],
+                                frame_writers[slot_id],
+                            ),
+                            daemon=False,
+                        )
+                    )
                 downstream_workers.extend(workers)
                 for worker in workers:
                     worker.start()
