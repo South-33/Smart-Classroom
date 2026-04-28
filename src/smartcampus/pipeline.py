@@ -1421,7 +1421,7 @@ class DoorwayPipeline:
         face_ms = (perf_counter() - face_started) * 1000.0
 
         render_started = perf_counter()
-        rendered = frame.copy()
+        rendered = frame
         snapshots: list[TrackSnapshot] = []
         events: list[DoorEvent] = []
 
@@ -1667,16 +1667,26 @@ class DoorwayPipeline:
         cv2.putText(frame, text, pos, cv2.FONT_HERSHEY_SIMPLEX, font_scale, (0, 0, 0), thickness + 3, cv2.LINE_AA)
         cv2.putText(frame, text, pos, cv2.FONT_HERSHEY_SIMPLEX, font_scale, (255, 255, 255), thickness, cv2.LINE_AA)
 
+    @staticmethod
+    def _overlay_scale(frame: np.ndarray) -> float:
+        if len(frame.shape) < 2:
+            return 1.0
+        height, width = frame.shape[:2]
+        return max(1.0, min(2.25, max(float(width), float(height)) / 1280.0))
+
     def _draw_track(self, frame: np.ndarray, track: PersonTrack, label: str, *, face_score: float | None = None) -> None:
         x1, y1, x2, y2 = track.bbox
-        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 200, 255), 2)
+        scale = self._overlay_scale(frame)
+        line_thickness = max(2, int(round(2 * scale)))
+        text_thickness = max(2, int(round(2 * scale)))
+        cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 200, 255), line_thickness)
         # Line 1 (top): identity label + track id
         self._put_text_outlined(
             frame,
             f"{label} \u0023{track.track_id}",
-            (x1, max(26, y1 - 32)),
-            font_scale=0.72,
-            thickness=2
+            (x1, max(int(round(36 * scale)), y1 - int(round(44 * scale)))),
+            font_scale=0.72 * scale,
+            thickness=text_thickness
         )
         # Line 2 (just above box): det conf (YOLO person) and face id score — same size as line 1
         det_str = f"det:{track.confidence:.2f}" if track.confidence is not None else "det:?"
@@ -1684,9 +1694,9 @@ class DoorwayPipeline:
         self._put_text_outlined(
             frame,
             f"{det_str}  {id_str}",
-            (x1, max(52, y1 - 6)),
-            font_scale=0.72,
-            thickness=2
+            (x1, max(int(round(68 * scale)), y1 - int(round(10 * scale)))),
+            font_scale=0.72 * scale,
+            thickness=text_thickness
         )
 
     def _draw_face_box(
@@ -1705,7 +1715,9 @@ class DoorwayPipeline:
             box_color = (30, 30, 220)    # red (BGR)
         else:
             box_color = (255, 80, 80)    # teal — disabled / warming up
-        cv2.rectangle(frame, (x1, y1), (x2, y2), box_color, 2)
+        scale = self._overlay_scale(frame)
+        line_thickness = max(2, int(round(2 * scale)))
+        cv2.rectangle(frame, (x1, y1), (x2, y2), box_color, line_thickness)
 
         # Label: "live: 99.8%"  or  "spoof: 99.0%"
         if liveness_score is not None and liveness_status in {"live", "spoof"}:
@@ -1717,23 +1729,25 @@ class DoorwayPipeline:
             self._put_text_outlined(
                 frame,
                 label,
-                (x1, max(16, y1 - 4)),
-                font_scale=0.55,
-                thickness=1,
+                (x1, max(int(round(22 * scale)), y1 - int(round(6 * scale)))),
+                font_scale=0.55 * scale,
+                thickness=max(1, int(round(scale))),
             )
 
     def _draw_scene_detection(self, frame: np.ndarray, detection: SceneDetection) -> None:
         x1, y1, x2, y2 = detection.bbox
-        cv2.rectangle(frame, (x1, y1), (x2, y2), (190, 120, 40), 2)
+        scale = self._overlay_scale(frame)
+        line_thickness = max(2, int(round(2 * scale)))
+        cv2.rectangle(frame, (x1, y1), (x2, y2), (190, 120, 40), line_thickness)
         label = detection.class_name or f"class:{detection.class_id}" if detection.class_id is not None else "object"
         conf = f"{detection.confidence:.2f}" if detection.confidence is not None else "?"
         track = f" #{detection.track_id}" if detection.track_id is not None else ""
         self._put_text_outlined(
             frame,
             f"{label}{track} {conf}",
-            (x1, max(26, y1 - 8)),
-            font_scale=0.62,
-            thickness=2
+            (x1, max(int(round(36 * scale)), y1 - int(round(10 * scale)))),
+            font_scale=0.62 * scale,
+            thickness=max(2, int(round(2 * scale)))
         )
 
     def _draw_zones(self, frame: np.ndarray) -> None:
@@ -1743,12 +1757,13 @@ class DoorwayPipeline:
         pass  # occupancy overlay removed — shown in the UI event stream instead
 
     def _draw_event(self, frame: np.ndarray, event: DoorEvent) -> None:
+        scale = self._overlay_scale(frame)
         cv2.putText(
             frame,
             f"{event.direction.upper()}: {event.label}",
-            (20, 65),
+            (int(round(20 * scale)), int(round(65 * scale))),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.8,
+            0.8 * scale,
             (0, 180, 255),
-            2
+            max(2, int(round(2 * scale)))
         )
