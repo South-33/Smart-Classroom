@@ -23,3 +23,5 @@ web/skills-lock.json
 web/convex/_generated/ai/
 student-app/node_modules/
 .expo/
+
+.vercel
