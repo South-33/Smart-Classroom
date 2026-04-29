@@ -18,10 +18,10 @@ echo Put this Laptop API in the phone app:
 echo   http://%LAPTOP_IP%:%API_PORT%
 echo.
 
-start "SmartCampus API" powershell -NoExit -Command "Set-Location -LiteralPath '%ROOT%'; python -m uvicorn src.smartcampus.server:app --host 0.0.0.0 --port %API_PORT%"
+start "SmartCampus API" /min powershell -NoExit -Command "Set-Location -LiteralPath '%ROOT%'; python -m uvicorn src.smartcampus.server:app --host 0.0.0.0 --port %API_PORT%"
 timeout /t 3 /nobreak >nul
 
-start "Enrollment Station" powershell -NoExit -Command "Set-Location -LiteralPath '%ROOT%web'; pnpm dev -- --host 0.0.0.0 --port %WEB_PORT%"
+start "Enrollment Station" /min powershell -NoExit -Command "Set-Location -LiteralPath '%ROOT%web'; pnpm dev -- --host 0.0.0.0 --port %WEB_PORT%"
 timeout /t 2 /nobreak >nul
 
 start "Expo Student App" powershell -NoExit -Command "Set-Location -LiteralPath '%ROOT%student-app'; pnpm start -- --host lan"

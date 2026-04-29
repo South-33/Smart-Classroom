@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import shutil
+import socket
 import tempfile
 
 import cv2
@@ -95,6 +96,23 @@ async def load_upload_store(
 @app.get("/api/health")
 def health() -> dict:
     return {"ok": True}
+
+
+@app.get("/api/student-enrollment/client-config")
+def student_enrollment_client_config() -> dict:
+    addresses: list[str] = []
+    try:
+        hostname = socket.gethostname()
+        for address in socket.gethostbyname_ex(hostname)[2]:
+            if address and not address.startswith("127.") and address not in addresses:
+                addresses.append(address)
+    except OSError:
+        pass
+    api_bases = [f"http://{address}:8000" for address in addresses]
+    return {
+        "api_bases": api_bases,
+        "recommended_api_base": api_bases[0] if api_bases else "http://YOUR_LAPTOP_IP:8000",
+    }
 
 
 @app.get("/api/enrollment")

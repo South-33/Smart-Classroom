@@ -299,6 +299,18 @@ export default function App() {
   }
 
   async function checkBackend() {
+    if (/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(apiBase.trim())) {
+      setBackendReady(false);
+      setPreflight({
+        ok: false,
+        status: "bad",
+        prompt: "Use the laptop Wi-Fi IP from the station screen, not 127.0.0.1.",
+        reason: "127.0.0.1 points to this phone, not the laptop.",
+        quality_score: null,
+        metrics: {}
+      });
+      return;
+    }
     try {
       const response = await fetch(`${apiBase.replace(/\/$/, "")}/api/health`);
       setBackendReady(response.ok);

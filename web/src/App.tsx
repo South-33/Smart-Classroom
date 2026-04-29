@@ -27,6 +27,7 @@ type StudentEnrollmentSession = {
 };
 
 type HealthState = "checking" | "ready" | "offline";
+type ClientConfig = { recommended_api_base?: string; api_bases?: string[] };
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://127.0.0.1:8000";
 
@@ -67,6 +68,7 @@ export default function App() {
   const [health, setHealth] = useState<HealthState>("checking");
   const [sessions, setSessions] = useState<StudentEnrollmentSession[]>([]);
   const [lastRefresh, setLastRefresh] = useState<string | null>(null);
+  const [phoneApiBase, setPhoneApiBase] = useState("Detecting laptop IP...");
 
   const activeSession = useMemo(
     () => sessions.find((session) => ["processing", "waiting_for_video"].includes(session.status)) ?? sessions[0] ?? null,
@@ -75,11 +77,16 @@ export default function App() {
 
   async function refresh() {
     try {
-      const [healthResponse, sessionsResponse] = await Promise.all([
+      const [healthResponse, sessionsResponse, configResponse] = await Promise.all([
         fetch(`${API_BASE}/api/health`),
-        fetch(`${API_BASE}/api/student-enrollment/sessions`)
+        fetch(`${API_BASE}/api/student-enrollment/sessions`),
+        fetch(`${API_BASE}/api/student-enrollment/client-config`)
       ]);
       setHealth(healthResponse.ok ? "ready" : "offline");
+      if (configResponse.ok) {
+        const config = (await configResponse.json()) as ClientConfig;
+        setPhoneApiBase(config.recommended_api_base ?? "http://YOUR_LAPTOP_IP:8000");
+      }
       if (sessionsResponse.ok) {
         const payload = (await sessionsResponse.json()) as { sessions?: StudentEnrollmentSession[] };
         setSessions(payload.sessions ?? []);
@@ -114,8 +121,8 @@ export default function App() {
       <section className="hero-panel">
         <div>
           <span className="eyebrow">Phone app target</span>
-          <strong>{API_BASE}</strong>
-          <p>Students open Expo Go, enter this laptop API address, complete the Face ID-style guide, and this station shows the real server processing state.</p>
+          <strong>{phoneApiBase}</strong>
+          <p>Put this exact Laptop API into the Expo phone app. Do not use 127.0.0.1 on the phone because that points back to the phone, not this laptop.</p>
         </div>
         <button className="refresh-button" onClick={() => void refresh()}>Refresh</button>
       </section>
