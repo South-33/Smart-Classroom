@@ -27,9 +27,9 @@ timeout /t 2 /nobreak >nul
 start "Expo Student App" powershell -NoExit -Command "Set-Location -LiteralPath '%ROOT%student-app'; pnpm start -- --host lan"
 timeout /t 2 /nobreak >nul
 
-start "" "http://127.0.0.1:%WEB_PORT%"
-
 echo Started.
 echo Keep the API, Enrollment Station, and Expo windows open while demoing.
+echo Open the enrollment station manually if needed:
+echo   http://127.0.0.1:%WEB_PORT%
 echo.
 timeout /t 8 /nobreak >nul
