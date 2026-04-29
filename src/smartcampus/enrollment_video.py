@@ -202,6 +202,56 @@ def video_enrollment_result_payload(result: VideoEnrollmentResult, store: Enroll
     }
 
 
+def enrollment_frame_preflight(
+    *,
+    frame: np.ndarray,
+    config: AppConfig,
+    embedder: Any,
+    target_bucket: str = "frontal",
+) -> dict[str, Any]:
+    det, rejection = embedder.detect_best(frame)
+    if det is None:
+        return {
+            "ok": False,
+            "status": "bad",
+            "prompt": _friendly_rejection(rejection or "No usable face detected"),
+            "reason": rejection or "No usable face detected",
+            "quality_score": None,
+            "metrics": {},
+        }
+
+    quality_score, face_size = _detection_quality_score(config, det)
+    pose_ok = _pose_matches_target(det.pose, target_bucket)
+    prompt = "Looks good. Hold steady and start registration."
+    ok = True
+    if quality_score < MIN_QUALITY_SCORE:
+        ok = False
+        prompt = "Improve lighting and hold the phone steady."
+    elif not pose_ok:
+        ok = False
+        prompt = _pose_rejection(det.pose, target_bucket)
+
+    pose = det.pose
+    return {
+        "ok": ok,
+        "status": "ready" if ok else "adjust",
+        "prompt": prompt,
+        "reason": None if ok else prompt,
+        "quality_score": round(float(quality_score), 3),
+        "metrics": {
+            "face_confidence": round(float(det.confidence), 4),
+            "blur_score": round(float(det.blur_score), 2),
+            "brightness_score": round(float(det.brightness_score), 1),
+            "face_size": int(face_size),
+            "pose_bucket": None if pose is None else pose.bucket,
+            "pose_verified": False if pose is None else bool(pose.verified),
+            "pose_yaw_deg": None if pose is None or pose.yaw_deg is None else round(float(pose.yaw_deg), 2),
+            "pose_pitch_deg": None if pose is None or pose.pitch_deg is None else round(float(pose.pitch_deg), 2),
+            "pose_roll_deg": None if pose is None or pose.roll_deg is None else round(float(pose.roll_deg), 2),
+        },
+    }
+
+
 def _normalized_timeline(
     challenge_timeline: list[dict[str, Any]] | None,
     duration_seconds: float,
@@ -351,6 +401,38 @@ def _quality_score(config: AppConfig, observation: FaceObservation) -> tuple[flo
     brightness_score = max(0.0, 1.0 - (abs(observation.brightness_score - 135.0) / 135.0))
     total = confidence_score * 0.30 + blur_score * 0.25 + size_score * 0.25 + brightness_score * 0.20
     return float(total), int(face_size)
+
+
+def _detection_quality_score(config: AppConfig, det: Any) -> tuple[float, int]:
+    x1, y1, x2, y2 = det.bbox
+    face_size = max(0, min(x2 - x1, y2 - y1))
+    size_score = min(1.0, face_size / max(float(config.face.min_face_size * 2), 1.0))
+    confidence_score = max(
+        0.0,
+        min(1.0, (det.confidence - config.face.min_det_score) / max(1e-6, 1.0 - config.face.min_det_score)),
+    )
+    blur_score_value = max(
+        0.0,
+        min(1.0, (det.blur_score - config.face.min_blur_score) / max(1.0, config.face.min_blur_score * 2.0)),
+    )
+    brightness_score_value = max(0.0, 1.0 - (abs(det.brightness_score - 135.0) / 135.0))
+    total = confidence_score * 0.30 + blur_score_value * 0.25 + size_score * 0.25 + brightness_score_value * 0.20
+    return float(total), int(face_size)
+
+
+def _friendly_rejection(reason: str) -> str:
+    lowered = reason.lower()
+    if "too dark" in lowered:
+        return "Move toward brighter, even light."
+    if "blurry" in lowered:
+        return "Hold still. The face is too blurry."
+    if "too small" in lowered:
+        return "Move the phone a little closer."
+    if "no face" in lowered:
+        return "Center your face inside the circle."
+    if "confidence" in lowered:
+        return "Face the camera clearly."
+    return reason
 
 
 def _is_duplicate(

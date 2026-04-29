@@ -203,6 +203,23 @@ type EnrollmentCommitResponse = EnrollmentResponse & {
   saved_embeddings: number;
 };
 
+type StudentEnrollmentStationSession = {
+  session_id: string;
+  label: string;
+  status: string;
+  source_name: string | null;
+  device_label: string | null;
+  video_bytes: number;
+  accepted_count: number;
+  target_count: number;
+  saved_embedding_count: number;
+  template_embedding_count: number;
+  quality_score: number | null;
+  latest_rejection_reason: string | null;
+  error: string | null;
+  coverage: Array<{ bucket: string; accepted: number; target: number; completed: boolean }>;
+};
+
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://127.0.0.1:8000";
 const LEGACY_INSIGHTFACE_BACKEND = "insightface-buffalo_l";
 const ADAFACE_BACKEND = "adaface-scrfd-ir101-ms1mv2";
@@ -508,6 +525,7 @@ export default function App() {
   const [selectedFrameIndex, setSelectedFrameIndex] = useState(0);
   const [processedFrameReady, setProcessedFrameReady] = useState(false);
   const [stageView, setStageView] = useState<"source" | "processed">("source");
+  const [studentEnrollmentSessions, setStudentEnrollmentSessions] = useState<StudentEnrollmentStationSession[]>([]);
   const [isPending, startUiTransition] = useTransition();
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const reviewVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -787,6 +805,13 @@ export default function App() {
     });
   }
 
+  async function refreshStudentEnrollmentSessions() {
+    const response = await fetch(`${API_BASE}/api/student-enrollment/sessions`);
+    if (!response.ok) return;
+    const payload = (await response.json()) as { sessions?: StudentEnrollmentStationSession[] };
+    startTransition(() => setStudentEnrollmentSessions((payload.sessions ?? []).slice(0, 8)));
+  }
+
   async function refreshPresets() {
     const response = await fetch(`${API_BASE}/api/model-presets`);
     if (!response.ok) throw new Error(`Unable to load model presets (${response.status}).`);
@@ -839,7 +864,15 @@ export default function App() {
   useEffect(() => {
     refreshPresets().catch((error) => setErrorMessage(error instanceof Error ? error.message : "Unable to load model presets."));
     refreshBackendState().catch(() => setBackendReady(false));
+    refreshStudentEnrollmentSessions().catch(() => undefined);
     refreshBrowserDevices().catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      refreshStudentEnrollmentSessions().catch(() => undefined);
+    }, 1200);
+    return () => window.clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -1411,6 +1444,63 @@ export default function App() {
           <StatCard label="Runtime" value={runtime?.torch_cuda_available ? "CUDA" : "CPU"} />
           <StatCard label="Preset" value={selectedPreset ? selectedPreset.label : "--"} />
           <StatCard label="Events" value={String(events.length)} />
+        </section>
+
+        <section className="student-enrollment-station panel">
+          <div className="panel-head compact-head">
+            <div>
+              <p className="panel-kicker">Student Phone Registration</p>
+              <h2>Enrollment station</h2>
+            </div>
+            <button className="button subtle" onClick={() => refreshStudentEnrollmentSessions()}>
+              Refresh
+            </button>
+          </div>
+          {studentEnrollmentSessions.length ? (
+            <div className="student-session-grid">
+              {studentEnrollmentSessions.map((session) => (
+                <article key={session.session_id} className={`student-session-card ${session.status}`}>
+                  <div className="student-session-head">
+                    <div>
+                      <span>{session.session_id}</span>
+                      <strong>{session.label}</strong>
+                    </div>
+                    <em>{session.status.replaceAll("_", " ")}</em>
+                  </div>
+                  <div className="student-session-metrics">
+                    <div>
+                      <span>Accepted</span>
+                      <strong>{session.accepted_count}/{session.target_count}</strong>
+                    </div>
+                    <div>
+                      <span>Saved</span>
+                      <strong>{session.saved_embedding_count}</strong>
+                    </div>
+                    <div>
+                      <span>Video</span>
+                      <strong>{Math.round(session.video_bytes / 1024)} KB</strong>
+                    </div>
+                    <div>
+                      <span>Quality</span>
+                      <strong>{session.quality_score ?? "--"}</strong>
+                    </div>
+                  </div>
+                  <div className="student-session-coverage">
+                    {session.coverage.length
+                      ? session.coverage.map((bucket) => (
+                          <span key={bucket.bucket} className={bucket.completed ? "complete" : ""}>
+                            {bucket.bucket} {bucket.accepted}/{bucket.target}
+                          </span>
+                        ))
+                      : <span>waiting for processed coverage</span>}
+                  </div>
+                  <p>{session.error ?? session.latest_rejection_reason ?? `${session.source_name ?? "phone"} ${session.device_label ?? ""}`}</p>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="empty-state">No phone enrollment sessions yet. Start registration in Expo Go and this panel will show the upload and processing state.</div>
+          )}
         </section>
 
         <section className="workspace">

@@ -8,7 +8,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -42,6 +41,38 @@ type EnrollmentResult = {
   quality_score: number | null;
   latest_rejection_reason: string | null;
   coverage: EnrollmentCoverage[];
+};
+
+type EnrollmentSession = {
+  session_id: string;
+  label: string;
+  status: "waiting_for_video" | "processing" | "completed" | "failed" | string;
+  video_bytes: number;
+  accepted_count: number;
+  target_count: number;
+  saved_embedding_count: number;
+  template_embedding_count: number;
+  quality_score: number | null;
+  latest_rejection_reason: string | null;
+  error: string | null;
+  coverage: EnrollmentCoverage[];
+  result: EnrollmentResult | null;
+};
+
+type PreflightResult = {
+  ok: boolean;
+  status: "ready" | "adjust" | "bad";
+  prompt: string;
+  reason: string | null;
+  quality_score: number | null;
+  metrics: {
+    face_confidence?: number;
+    blur_score?: number;
+    brightness_score?: number;
+    face_size?: number;
+    pose_bucket?: string | null;
+    pose_verified?: boolean;
+  };
 };
 
 const CAPTURE_STEPS: CaptureStep[] = [
@@ -86,6 +117,10 @@ export default function App() {
   const [apiBase, setApiBase] = useState(DEFAULT_API_BASE);
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [checkingFrame, setCheckingFrame] = useState(false);
+  const [backendReady, setBackendReady] = useState(false);
+  const [preflight, setPreflight] = useState<PreflightResult | null>(null);
+  const [session, setSession] = useState<EnrollmentSession | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [result, setResult] = useState<EnrollmentResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +148,27 @@ export default function App() {
 
   useEffect(() => () => stopTimer(), []);
 
+  useEffect(() => {
+    void checkBackend();
+  }, [apiBase]);
+
+  useEffect(() => {
+    if (!permission?.granted || recording || uploading) return;
+    void checkCurrentFrame();
+    const interval = setInterval(() => {
+      void checkCurrentFrame();
+    }, 2200);
+    return () => clearInterval(interval);
+  }, [permission?.granted, recording, uploading, apiBase]);
+
+  useEffect(() => {
+    if (!session || !["waiting_for_video", "processing"].includes(session.status)) return;
+    const interval = setInterval(() => {
+      void refreshSession(session.session_id);
+    }, 1200);
+    return () => clearInterval(interval);
+  }, [session?.session_id, session?.status, apiBase]);
+
   function stopTimer() {
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -134,6 +190,14 @@ export default function App() {
 
   async function startRecording() {
     if (!cameraRef.current || recording || uploading) return;
+    if (!backendReady) {
+      setError("Laptop API is not reachable. Check the IP address and that FastAPI is running on port 8000.");
+      return;
+    }
+    if (!preflight?.ok) {
+      setError(preflight?.prompt ?? "Center your face and wait for the live check to pass.");
+      return;
+    }
     setResult(null);
     setError(null);
     setElapsedMs(0);
@@ -143,6 +207,7 @@ export default function App() {
     startTimer();
 
     try {
+      await new Promise((resolve) => setTimeout(resolve, 250));
       const video = await cameraRef.current.recordAsync({
         maxDuration: Math.ceil((totalDurationMs + 800) / 1000)
       });
@@ -169,25 +234,41 @@ export default function App() {
     setUploading(true);
     setError(null);
     const trimmedId = studentId.trim() || "demo-student";
-    const form = new FormData();
-    form.append("label", trimmedId);
-    form.append("challenge_timeline_json", JSON.stringify(timelineRef.current));
-    form.append("video", {
-      uri,
-      name: `${trimmedId}-enrollment.mp4`,
-      type: "video/mp4"
-    } as unknown as Blob);
 
     try {
-      const response = await fetch(`${apiBase.replace(/\/$/, "")}/api/student-enrollment/video`, {
+      const base = apiBase.replace(/\/$/, "");
+      const sessionForm = new FormData();
+      sessionForm.append("label", trimmedId);
+      sessionForm.append("source_name", "Expo Go student app");
+      sessionForm.append("device_label", Platform.OS);
+      const sessionResponse = await fetch(`${base}/api/student-enrollment/sessions`, {
         method: "POST",
-        body: form
+        body: sessionForm
       });
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload.detail ?? "Server rejected enrollment");
+      const sessionPayload = await sessionResponse.json();
+      if (!sessionResponse.ok) {
+        throw new Error(sessionPayload.detail ?? "Could not create enrollment session");
       }
-      setResult(payload as EnrollmentResult);
+      const createdSession = sessionPayload.session as EnrollmentSession;
+      setSession(createdSession);
+
+      const videoForm = new FormData();
+      videoForm.append("challenge_timeline_json", JSON.stringify(timelineRef.current));
+      videoForm.append("video", {
+        uri,
+        name: `${trimmedId}-enrollment.mp4`,
+        type: "video/mp4"
+      } as unknown as Blob);
+      const uploadResponse = await fetch(`${base}/api/student-enrollment/sessions/${createdSession.session_id}/video`, {
+        method: "POST",
+        body: videoForm
+      });
+      const uploadPayload = await uploadResponse.json();
+      if (!uploadResponse.ok) {
+        throw new Error(uploadPayload.detail ?? "Server rejected enrollment video");
+      }
+      setSession(uploadPayload.session as EnrollmentSession);
+      await refreshSession(createdSession.session_id);
     } catch (exc) {
       const message = exc instanceof Error ? exc.message : "Upload failed";
       setError(message);
@@ -196,54 +277,139 @@ export default function App() {
     }
   }
 
+  async function refreshSession(sessionId: string) {
+    try {
+      const response = await fetch(`${apiBase.replace(/\/$/, "")}/api/student-enrollment/sessions/${sessionId}`);
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail ?? "Could not load enrollment session");
+      }
+      const nextSession = payload.session as EnrollmentSession;
+      setSession(nextSession);
+      if (nextSession.result) {
+        setResult(nextSession.result);
+      }
+      if (nextSession.status === "failed") {
+        setError(nextSession.error ?? nextSession.latest_rejection_reason ?? "Enrollment failed on the laptop.");
+      }
+    } catch (exc) {
+      const message = exc instanceof Error ? exc.message : "Could not refresh session";
+      setError(message);
+    }
+  }
+
+  async function checkBackend() {
+    try {
+      const response = await fetch(`${apiBase.replace(/\/$/, "")}/api/health`);
+      setBackendReady(response.ok);
+      if (!response.ok) {
+        setError("Laptop API did not respond healthy.");
+      }
+    } catch {
+      setBackendReady(false);
+    }
+  }
+
+  async function checkCurrentFrame() {
+    if (!cameraRef.current || recording || uploading || checkingFrame) return;
+    setCheckingFrame(true);
+    try {
+      const picture = await cameraRef.current.takePictureAsync({
+        quality: 0.45,
+        skipProcessing: true
+      });
+      if (!picture?.uri) return;
+      const form = new FormData();
+      form.append("target_bucket", "frontal");
+      form.append("frame", {
+        uri: picture.uri,
+        name: "preflight.jpg",
+        type: "image/jpeg"
+      } as unknown as Blob);
+      const response = await fetch(`${apiBase.replace(/\/$/, "")}/api/student-enrollment/preflight-frame`, {
+        method: "POST",
+        body: form
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail ?? "Live frame check failed");
+      }
+      setPreflight(payload as PreflightResult);
+      setBackendReady(true);
+      if (error?.startsWith("Laptop API") || error?.startsWith("Live frame")) {
+        setError(null);
+      }
+    } catch (exc) {
+      const message = exc instanceof Error ? exc.message : "Live frame check failed";
+      setPreflight({
+        ok: false,
+        status: "bad",
+        prompt: "Live check is not connected to the laptop.",
+        reason: message,
+        quality_score: null,
+        metrics: {}
+      });
+    } finally {
+      setCheckingFrame(false);
+    }
+  }
+
   if (!permission) {
     return (
-      <SafeAreaView style={styles.loadingShell}>
+      <View style={styles.loadingShell}>
         <ActivityIndicator color="#6DFF8D" />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (!permission.granted) {
     return (
-      <SafeAreaView style={styles.permissionShell}>
+      <View style={styles.permissionShell}>
         <StatusBar style="light" />
         <Text style={styles.permissionTitle}>Camera access required</Text>
         <Text style={styles.permissionCopy}>SmartCampus ID needs the front camera to record your guided enrollment clip.</Text>
         <Pressable style={styles.primaryButton} onPress={requestPermission}>
           <Text style={styles.primaryButtonText}>Allow camera</Text>
         </Pressable>
-      </SafeAreaView>
+      </View>
     );
   }
 
   const instructionTitle = uploading
-    ? "Verifying enrollment"
+    ? session?.status === "processing" ? "Processing on laptop" : "Uploading video"
     : result
       ? result.ok
         ? "Enrollment complete"
         : "Try again"
-      : activeStep.step.title;
+      : recording
+        ? activeStep.step.title
+        : preflight?.ok
+          ? "Ready to register"
+          : "Live check";
   const instructionCopy = uploading
-    ? "Your laptop is checking pose, liveness, and AdaFace templates"
+    ? session?.session_id
+      ? `Session ${session.session_id} is ${session.status}`
+      : "Sending the guided clip to the laptop"
     : result
       ? result.ok
         ? `${result.saved_embedding_count} templates saved for ${result.registered_label}`
         : result.latest_rejection_reason ?? "The server could not collect enough accepted samples"
-      : activeStep.step.instruction;
+      : recording
+        ? activeStep.step.instruction
+        : preflight?.prompt ?? "Center your face while the laptop checks this camera frame";
 
   return (
     <KeyboardAvoidingView style={styles.shell} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <StatusBar style="light" />
       <View style={styles.cameraStage}>
-        <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="front" mode="video" />
+        <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="front" mode={recording ? "video" : "picture"} />
         <View style={styles.shadowMask} />
-        <SafeAreaView style={styles.topBar}>
+        <View style={styles.topBar}>
           <Pressable onPress={() => Alert.alert("Cancel enrollment", "Close Expo Go or restart the capture when ready.")}>
             <Text style={styles.cancelText}>Cancel</Text>
           </Pressable>
           <Text style={styles.brandText}>SmartCampus ID</Text>
-        </SafeAreaView>
+        </View>
 
         <View style={[styles.faceGuide, { width: GUIDE_SIZE, height: GUIDE_SIZE, borderRadius: GUIDE_SIZE / 2 }]}>
           <View style={[styles.faceGuideInner, recording && styles.faceGuideRecording, { borderRadius: GUIDE_SIZE / 2 }]} />
@@ -268,6 +434,13 @@ export default function App() {
         </View>
 
         <View style={styles.instructions}>
+          {!recording && !uploading ? (
+            <View style={[styles.livePill, preflight?.ok ? styles.livePillReady : styles.livePillBad]}>
+              <Text style={[styles.livePillText, preflight?.ok && styles.livePillTextReady]}>
+                {checkingFrame ? "Checking live frame" : preflight?.ok ? "Live frame accepted" : "Adjust camera"}
+              </Text>
+            </View>
+          ) : null}
           <Text style={styles.instructionTitle}>{instructionTitle}</Text>
           <Text style={styles.instructionCopy}>{instructionCopy}</Text>
           {recording ? (
@@ -319,6 +492,33 @@ export default function App() {
 
         {error ? <Text style={styles.alertBox}>{error}</Text> : null}
 
+        {session ? (
+          <View style={styles.sessionCard}>
+            <Text style={styles.sessionTitle}>Session {session.session_id}</Text>
+            <Text style={styles.sessionCopy}>
+              {session.status} · {Math.round(session.video_bytes / 1024)} KB · {session.accepted_count}/{session.target_count} accepted
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={[styles.preflightCard, preflight?.ok ? styles.preflightReady : styles.preflightBad]}>
+          <View>
+            <Text style={styles.preflightTitle}>{backendReady ? "Laptop connected" : "Laptop disconnected"}</Text>
+            <Text style={styles.preflightCopy}>
+              {preflight?.prompt ?? "Waiting for first real frame check from the SmartCampus backend"}
+            </Text>
+          </View>
+          <View style={styles.preflightMetrics}>
+            <Text style={styles.metricText}>Q {preflight?.quality_score ?? "--"}</Text>
+            <Text style={styles.metricText}>Light {preflight?.metrics.brightness_score ?? "--"}</Text>
+            <Text style={styles.metricText}>Blur {preflight?.metrics.blur_score ?? "--"}</Text>
+            <Text style={styles.metricText}>Face {preflight?.metrics.face_size ?? "--"}</Text>
+          </View>
+          <Pressable style={styles.checkButton} onPress={checkCurrentFrame} disabled={checkingFrame || recording || uploading}>
+            <Text style={styles.checkButtonText}>{checkingFrame ? "Checking" : "Check now"}</Text>
+          </Pressable>
+        </View>
+
         {result ? (
           <View style={[styles.resultCard, result.ok ? styles.resultOk : styles.resultFailed]}>
             <View style={styles.resultMetric}>
@@ -344,8 +544,8 @@ export default function App() {
         ) : null}
 
         <Pressable
-          style={[styles.primaryButton, (!permission.granted || uploading) && styles.primaryDisabled]}
-          disabled={!permission.granted || uploading}
+          style={[styles.primaryButton, (!permission.granted || uploading || (!recording && !preflight?.ok)) && styles.primaryDisabled]}
+          disabled={!permission.granted || uploading || (!recording && !preflight?.ok)}
           onPress={recording ? stopRecording : startRecording}
         >
           {uploading ? <ActivityIndicator color="#050505" /> : null}
@@ -554,6 +754,99 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,117,91,0.12)",
     borderWidth: 1,
     borderColor: "rgba(255,117,91,0.34)"
+  },
+  sessionCard: {
+    gap: 4,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(112,188,255,0.28)",
+    backgroundColor: "rgba(112,188,255,0.08)"
+  },
+  sessionTitle: {
+    color: "#EAF8FF",
+    fontSize: 14,
+    fontWeight: "900",
+    textTransform: "uppercase"
+  },
+  sessionCopy: {
+    color: "rgba(234,248,255,0.72)",
+    fontSize: 13,
+    lineHeight: 18
+  },
+  livePill: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,117,91,0.18)"
+  },
+  livePillReady: {
+    backgroundColor: "rgba(109,255,141,0.18)"
+  },
+  livePillBad: {
+    backgroundColor: "rgba(255,117,91,0.18)"
+  },
+  livePillText: {
+    color: "#FFD8CF",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+    textTransform: "uppercase"
+  },
+  livePillTextReady: {
+    color: "#D8FFE0"
+  },
+  preflightCard: {
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1
+  },
+  preflightReady: {
+    borderColor: "rgba(109,255,141,0.28)",
+    backgroundColor: "rgba(109,255,141,0.08)"
+  },
+  preflightBad: {
+    borderColor: "rgba(255,117,91,0.28)",
+    backgroundColor: "rgba(255,117,91,0.08)"
+  },
+  preflightTitle: {
+    color: "#F7F3EA",
+    fontSize: 14,
+    fontWeight: "900"
+  },
+  preflightCopy: {
+    color: "rgba(247,243,234,0.72)",
+    fontSize: 13,
+    lineHeight: 18
+  },
+  preflightMetrics: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6
+  },
+  metricText: {
+    overflow: "hidden",
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    color: "rgba(247,243,234,0.78)",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  checkButton: {
+    alignSelf: "flex-start",
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: "rgba(247,243,234,0.12)"
+  },
+  checkButtonText: {
+    color: "#F7F3EA",
+    fontWeight: "900",
+    textTransform: "uppercase",
+    fontSize: 12
   },
   resultCard: {
     flexDirection: "row",

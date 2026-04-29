@@ -1521,6 +1521,129 @@ input[type="range"] {
   }
 }
 
+.student-enrollment-station {
+  display: grid;
+  gap: 1rem;
+}
+
+.student-session-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: .8rem;
+}
+
+.student-session-card {
+  display: grid;
+  gap: .75rem;
+  padding: .95rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 244, 219, .1);
+  background: #fff4db08;
+}
+
+.student-session-card.processing {
+  border-color: rgba(115, 239, 241, .28);
+  background: #73eff10f;
+}
+
+.student-session-card.completed {
+  border-color: rgba(208, 255, 89, .32);
+  background: #d0ff590f;
+}
+
+.student-session-card.failed {
+  border-color: rgba(243, 111, 61, .34);
+  background: #f36f3d12;
+}
+
+.student-session-head {
+  display: flex;
+  justify-content: space-between;
+  gap: .8rem;
+  align-items: flex-start;
+}
+
+.student-session-head span,
+.student-session-metrics span {
+  display: block;
+  color: var(--muted);
+  font-size: .75rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  font-family: Oswald, sans-serif;
+}
+
+.student-session-head strong {
+  display: block;
+  margin-top: .18rem;
+  font-family: Oswald, sans-serif;
+  font-size: 1.1rem;
+  letter-spacing: .04em;
+}
+
+.student-session-head em {
+  padding: .34rem .62rem;
+  border-radius: 999px;
+  color: var(--cyan);
+  background: rgba(115, 239, 241, .12);
+  font-style: normal;
+  font-family: Oswald, sans-serif;
+  font-size: .74rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.student-session-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .55rem;
+}
+
+.student-session-metrics div {
+  padding: .65rem .7rem;
+  border-radius: .8rem;
+  background: rgba(255, 244, 219, .06);
+}
+
+.student-session-metrics strong {
+  display: block;
+  margin-top: .22rem;
+  font-family: Oswald, sans-serif;
+  font-size: 1rem;
+}
+
+.student-session-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .42rem;
+}
+
+.student-session-coverage span {
+  padding: .34rem .55rem;
+  border-radius: 999px;
+  color: var(--muted);
+  background: rgba(255, 244, 219, .07);
+  font-size: .78rem;
+}
+
+.student-session-coverage span.complete {
+  color: #071207;
+  background: var(--lime);
+}
+
+.student-session-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .86rem;
+  line-height: 1.35;
+}
+
+@media (max-width: 720px) {
+  .student-session-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 720px) {
   .shell {
     padding: 1rem;

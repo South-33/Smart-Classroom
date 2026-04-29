@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import shutil
 import tempfile
 
 import cv2
@@ -12,16 +13,35 @@ from fastapi.responses import Response
 import numpy as np
 
 from .backends import backend_id_for_name
+from .backends.factory import create_face_embedder
 from .config import AppConfig, default_config_payload
-from .enrollment_video import enroll_from_video, video_enrollment_result_payload
+from .enrollment_video import enroll_from_video, enrollment_frame_preflight, video_enrollment_result_payload
 from .identity import EnrollmentStore
 from .runtime import SmartCampusRuntime
+from .student_enrollment import StudentEnrollmentManager
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 runtime = SmartCampusRuntime()
 job_manager = runtime.job_manager
 benchmark_manager = runtime.benchmark_manager
+_student_preflight_embedder = None
+_student_preflight_backend = None
+
+
+def default_student_enrollment_config() -> AppConfig:
+    preset_payload = runtime.preset_payload_for_id("yolo26s-bytetrack-adaface-efficient")
+    config_payload = preset_payload["config"] if preset_payload is not None else default_config_payload()
+    return app_config_from_payload(config_payload)
+
+
+student_enrollment_manager = StudentEnrollmentManager(
+    root_dir=ROOT_DIR / "data" / "student_enrollment_sessions",
+    config_factory=default_student_enrollment_config,
+    store_factory=lambda config: runtime.store_for_config(config),
+    save_registry=lambda: runtime.enrollment_registry.save(runtime.enrollment_registry_path),
+    retain_raw_video=False,
+)
 
 app = FastAPI(title="SmartCampus Doorway API")
 app.add_middleware(
@@ -126,6 +146,111 @@ async def enroll_student_from_video(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     finally:
         tmp_path.unlink(missing_ok=True)
+
+
+@app.post("/api/student-enrollment/sessions")
+async def create_student_enrollment_session(
+    label: str = Form(...),
+    source_name: str = Form(default="Expo Go student app"),
+    device_label: str = Form(default="")
+) -> dict:
+    try:
+        session = student_enrollment_manager.create_session(
+            label=label,
+            source_name=source_name or None,
+            device_label=device_label or None,
+        )
+        return {"session": session}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/student-enrollment/sessions")
+def list_student_enrollment_sessions() -> dict:
+    return {"sessions": student_enrollment_manager.list_sessions()}
+
+
+@app.get("/api/student-enrollment/sessions/{session_id}")
+def get_student_enrollment_session(session_id: str) -> dict:
+    session = student_enrollment_manager.get_session(session_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Student enrollment session not found")
+    return {"session": session}
+
+
+@app.post("/api/student-enrollment/sessions/{session_id}/video")
+async def upload_student_enrollment_session_video(
+    session_id: str,
+    video: UploadFile = File(...),
+    challenge_timeline_json: str = Form(default="")
+) -> dict:
+    try:
+        challenge_timeline = json.loads(challenge_timeline_json) if challenge_timeline_json else None
+        if challenge_timeline is not None and not isinstance(challenge_timeline, list):
+            raise ValueError("challenge_timeline_json must decode to a list")
+    except (TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    session_dir = ROOT_DIR / "data" / "student_enrollment_sessions" / session_id
+    session_dir.mkdir(parents=True, exist_ok=True)
+    suffix = Path(video.filename or "student-enrollment.mp4").suffix or ".mp4"
+    video_path = session_dir / f"upload{suffix}"
+    with video_path.open("wb") as out_file:
+        shutil.copyfileobj(video.file, out_file)
+    video_bytes = video_path.stat().st_size
+
+    try:
+        session = student_enrollment_manager.receive_video(
+            session_id=session_id,
+            video_path=video_path,
+            video_bytes=video_bytes,
+            challenge_timeline=challenge_timeline,
+        )
+        return {"session": session}
+    except KeyError as exc:
+        video_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        video_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/student-enrollment/preflight-frame")
+async def student_enrollment_preflight_frame(
+    frame: UploadFile = File(...),
+    target_bucket: str = Form(default="frontal"),
+    config_json: str = Form(default="")
+) -> dict:
+    global _student_preflight_embedder, _student_preflight_backend
+    try:
+        if config_json:
+            config_payload = json.loads(config_json)
+        else:
+            preset_payload = runtime.preset_payload_for_id("yolo26s-bytetrack-adaface-efficient")
+            config_payload = preset_payload["config"] if preset_payload is not None else default_config_payload()
+        config = app_config_from_payload(config_payload)
+    except (TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    payload = np.frombuffer(await frame.read(), dtype=np.uint8)
+    image = cv2.imdecode(payload, cv2.IMREAD_COLOR)
+    if image is None or image.size == 0:
+        raise HTTPException(status_code=400, detail="Unable to decode preflight frame")
+
+    backend_id = backend_id_for_name(config.model.face_backend)
+    if _student_preflight_embedder is None or _student_preflight_backend != backend_id:
+        _student_preflight_embedder = create_face_embedder(config)
+        _student_preflight_backend = backend_id
+
+    try:
+        return enrollment_frame_preflight(
+            frame=image,
+            config=config,
+            embedder=_student_preflight_embedder,
+            target_bucket=target_bucket,
+        )
+    except Exception as exc:  # pragma: no cover - model/runtime surface
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @app.post("/api/enrollment")
