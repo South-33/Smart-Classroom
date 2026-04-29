@@ -312,6 +312,14 @@ button, input { font: inherit; }
   letter-spacing: .1em;
   text-transform: uppercase;
 }
+.student-guidance span.adjust {
+  color: #ffe4d8;
+  background: rgba(140, 72, 48, .72);
+}
+.student-guidance span.ready {
+  color: #dfffe6;
+  background: rgba(37, 113, 58, .72);
+}
 .student-guidance h1 {
   margin: 0;
   color: #fffaf0;
@@ -376,6 +384,20 @@ button, input { font: inherit; }
   background: var(--green);
   border-color: var(--green);
 }
+.guidance-panel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.guidance-panel .metric {
+  min-height: 58px;
+  padding: 10px;
+  border-radius: 12px;
+}
+.guidance-panel .metric strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
 .student-error {
   padding: 13px;
   border: 1px solid rgba(255,119,95,.36);
@@ -419,4 +441,5 @@ button, input { font: inherit; }
   .active-session { grid-template-columns: 1fr; }
   .coverage-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero-side { justify-content: flex-start; }
+  .guidance-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

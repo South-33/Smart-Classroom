@@ -44,6 +44,15 @@ type HealthState = "checking" | "ready" | "offline";
 type ClientConfig = { recommended_api_base?: string; api_bases?: string[] };
 type CapturedFrame = { blob: Blob; step: string; timestampMs: number };
 type CaptureStep = { bucket: string; title: string; instruction: string; durationMs: number };
+type GuidanceSnapshot = {
+  ok: boolean;
+  status: "ready" | "adjust" | "missing_model";
+  prompt: string;
+  brightness: number;
+  sharpness: number;
+  stability: number;
+  model: "basic-camera-quality" | "face-landmarker";
+};
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://127.0.0.1:8000";
 const CAPTURE_STEPS: CaptureStep[] = [
@@ -98,6 +107,61 @@ function getStatusCopy(session: StudentEnrollmentSession): string {
   if (session.status === "completed") return `${session.saved_embedding_count} embeddings saved for this student.`;
   if (session.status === "failed") return session.error ?? session.latest_rejection_reason ?? "Enrollment failed.";
   return session.source_name ?? "Session active.";
+}
+
+function evaluateGuidanceFrame(canvas: HTMLCanvasElement): GuidanceSnapshot {
+  const sampleCanvas = document.createElement("canvas");
+  sampleCanvas.width = 120;
+  sampleCanvas.height = 90;
+  const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
+  if (!sampleContext) {
+    return {
+      ok: false,
+      status: "adjust",
+      prompt: "Camera analysis is unavailable.",
+      brightness: 0,
+      sharpness: 0,
+      stability: 0,
+      model: "basic-camera-quality"
+    };
+  }
+  sampleContext.drawImage(canvas, 0, 0, sampleCanvas.width, sampleCanvas.height);
+  const { data } = sampleContext.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height);
+  let luminanceTotal = 0;
+  let sharpnessTotal = 0;
+  let samples = 0;
+  for (let y = 1; y < sampleCanvas.height; y += 1) {
+    for (let x = 1; x < sampleCanvas.width; x += 1) {
+      const index = (y * sampleCanvas.width + x) * 4;
+      const left = index - 4;
+      const up = index - sampleCanvas.width * 4;
+      const lum = data[index] * 0.299 + data[index + 1] * 0.587 + data[index + 2] * 0.114;
+      const leftLum = data[left] * 0.299 + data[left + 1] * 0.587 + data[left + 2] * 0.114;
+      const upLum = data[up] * 0.299 + data[up + 1] * 0.587 + data[up + 2] * 0.114;
+      luminanceTotal += lum;
+      sharpnessTotal += Math.abs(lum - leftLum) + Math.abs(lum - upLum);
+      samples += 1;
+    }
+  }
+  const brightness = luminanceTotal / Math.max(samples, 1);
+  const sharpness = sharpnessTotal / Math.max(samples, 1);
+  const brightnessOk = brightness >= 55 && brightness <= 215;
+  const sharpnessOk = sharpness >= 7;
+  const ok = brightnessOk && sharpnessOk;
+  const prompt = !brightnessOk
+    ? brightness < 55 ? "Move toward brighter light." : "Move away from harsh light."
+    : !sharpnessOk
+      ? "Hold still. The image is soft."
+      : "Good frame quality. Hold steady.";
+  return {
+    ok,
+    status: ok ? "ready" : "adjust",
+    prompt,
+    brightness: Math.round(brightness),
+    sharpness: Math.round(sharpness * 10) / 10,
+    stability: ok ? 1 : 0,
+    model: "basic-camera-quality"
+  };
 }
 
 export default function App() {
@@ -218,6 +282,8 @@ function StudentCapture({ onNavigate }: { onNavigate: (route: "station" | "stude
   const [elapsedMs, setElapsedMs] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<StudentEnrollmentSession | null>(null);
+  const [guidance, setGuidance] = useState<GuidanceSnapshot | null>(null);
+  const [acceptedFrameCount, setAcceptedFrameCount] = useState(0);
 
   const totalMs = totalCaptureMs();
   const activeStep = useMemo(() => {
@@ -272,6 +338,7 @@ function StudentCapture({ onNavigate }: { onNavigate: (route: "station" | "stude
     framesRef.current = [];
     startedAtRef.current = Date.now();
     setElapsedMs(0);
+    setAcceptedFrameCount(0);
     setSession(null);
     setError(null);
     setCapturing(true);
@@ -294,9 +361,13 @@ function StudentCapture({ onNavigate }: { onNavigate: (route: "station" | "stude
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const nextGuidance = evaluateGuidanceFrame(canvas);
+    setGuidance(nextGuidance);
+    if (!nextGuidance.ok && framesRef.current.length > 0) return;
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
     if (!blob) return;
     framesRef.current.push({ blob, step: activeStep.step.bucket, timestampMs: Date.now() - startedAtRef.current });
+    setAcceptedFrameCount(framesRef.current.length);
   }
 
   async function finishCapture() {
@@ -374,9 +445,11 @@ function StudentCapture({ onNavigate }: { onNavigate: (route: "station" | "stude
           ))}
         </div>
         <div className="student-guidance">
-          <span>{capturing ? "Capturing accepted frames" : cameraReady ? "Camera ready" : "Camera needed"}</span>
+          <span className={guidance?.ok ? "ready" : "adjust"}>
+            {capturing ? guidance?.prompt ?? "Checking frame quality" : cameraReady ? "Camera ready" : "Camera needed"}
+          </span>
           <h1>{capturing ? activeStep.step.title : session?.status === "completed" ? "Enrollment complete" : "Ready to enroll"}</h1>
-          <p>{capturing ? activeStep.step.instruction : session ? getStatusCopy(session) : "Align your face in the oval. Model guidance will plug in here after tracker selection."}</p>
+          <p>{capturing ? activeStep.step.instruction : session ? getStatusCopy(session) : "Align your face in the oval. Today this uses basic lighting/sharpness gates; the face tracker drops into the same guidance adapter."}</p>
           {capturing ? <b style={{ width: `${stepProgress * 100}%` }} /> : null}
         </div>
       </section>
@@ -387,6 +460,12 @@ function StudentCapture({ onNavigate }: { onNavigate: (route: "station" | "stude
         </label>
         <div className="pose-row">
           {CAPTURE_STEPS.map((step) => <em key={step.bucket} className={capturing && activeStep.step.bucket === step.bucket ? "active" : ""}>{formatBucket(step.bucket)}</em>)}
+        </div>
+        <div className="guidance-panel">
+          <Metric label="Frames" value={String(acceptedFrameCount)} />
+          <Metric label="Light" value={guidance ? String(guidance.brightness) : "--"} />
+          <Metric label="Sharp" value={guidance ? String(guidance.sharpness) : "--"} />
+          <Metric label="Guide" value={guidance?.status ?? "standby"} />
         </div>
         {error ? <div className="student-error">{error}</div> : null}
         {session ? <SessionMini session={session} /> : null}
