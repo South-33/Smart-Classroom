@@ -130,6 +130,9 @@ export default function App() {
   const [permission, requestPermission] = useCameraPermissions();
   const [studentId, setStudentId] = useState("demo-student");
   const [apiBase, setApiBase] = useState(DEFAULT_API_BASE);
+  const [cameraMode, setCameraMode] = useState<"picture" | "video">("picture");
+  const [cameraReady, setCameraReady] = useState(false);
+  const [pendingRecordingStart, setPendingRecordingStart] = useState(false);
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [checkingFrame, setCheckingFrame] = useState(false);
@@ -184,6 +187,12 @@ export default function App() {
     return () => clearInterval(interval);
   }, [session?.session_id, session?.status, apiBase]);
 
+  useEffect(() => {
+    if (!pendingRecordingStart || !cameraReady || cameraMode !== "video") return;
+    setPendingRecordingStart(false);
+    void recordGuidedClip();
+  }, [pendingRecordingStart, cameraReady, cameraMode]);
+
   function stopTimer() {
     if (timerRef.current) {
       clearInterval(timerRef.current);
@@ -204,7 +213,7 @@ export default function App() {
   }
 
   async function startRecording() {
-    if (!cameraRef.current || recording || uploading) return;
+    if (!cameraRef.current || recording || uploading || pendingRecordingStart) return;
     if (!backendReady) {
       setError("Laptop API is not reachable. Check the IP address and that FastAPI is running on port 8000.");
       return;
@@ -217,25 +226,35 @@ export default function App() {
     setError(null);
     setElapsedMs(0);
     timelineRef.current = buildTimeline();
+    setCameraReady(false);
+    setCameraMode("video");
+    setPendingRecordingStart(true);
+  }
+
+  async function recordGuidedClip() {
+    if (!cameraRef.current || recording || uploading) return;
     startedAtRef.current = Date.now();
     setRecording(true);
     startTimer();
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 250));
       const video = await cameraRef.current.recordAsync({
         maxDuration: Math.ceil((totalDurationMs + 800) / 1000)
       });
       stopTimer();
       setRecording(false);
+      setCameraReady(false);
+      setCameraMode("picture");
       if (video?.uri) {
         await uploadVideo(video.uri);
       }
     } catch (exc) {
       stopTimer();
       setRecording(false);
+      setCameraReady(false);
+      setCameraMode("picture");
       const message = exc instanceof Error ? exc.message : "Recording failed";
-      setError(message);
+      setError(message.includes("onCameraReady") ? "Camera is switching to video mode. Wait one second and tap Start again." : message);
     }
   }
 
@@ -357,7 +376,7 @@ export default function App() {
   }
 
   async function checkCurrentFrame() {
-    if (!cameraRef.current || recording || uploading || checkingFrame) return;
+    if (!cameraRef.current || !cameraReady || cameraMode !== "picture" || recording || uploading || checkingFrame || pendingRecordingStart) return;
     setCheckingFrame(true);
     try {
       const picture = await cameraRef.current.takePictureAsync({
@@ -427,7 +446,7 @@ export default function App() {
       ? result.ok
         ? "Enrollment complete"
         : "Try again"
-      : recording
+      : recording || pendingRecordingStart
         ? activeStep.step.title
         : preflight?.ok
           ? "Ready to register"
@@ -440,7 +459,9 @@ export default function App() {
       ? result.ok
         ? `${result.saved_embedding_count} templates saved for ${result.registered_label}`
         : result.latest_rejection_reason ?? "The server could not collect enough accepted samples"
-      : recording
+      : pendingRecordingStart
+        ? "Preparing camera for video capture"
+        : recording
         ? activeStep.step.instruction
         : preflight?.prompt ?? "Center your face while the laptop checks this camera frame";
 
@@ -448,7 +469,14 @@ export default function App() {
     <KeyboardAvoidingView style={styles.shell} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <StatusBar style="light" />
       <View style={styles.cameraStage}>
-        <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="front" mode={recording ? "video" : "picture"} />
+        <CameraView
+          ref={cameraRef}
+          key={cameraMode}
+          style={StyleSheet.absoluteFill}
+          facing="front"
+          mode={cameraMode}
+          onCameraReady={() => setCameraReady(true)}
+        />
         <View style={styles.shadowMask} />
         <View style={styles.topBar}>
           <Pressable onPress={() => Alert.alert("Cancel enrollment", "Close Expo Go or restart the capture when ready.")}>
@@ -489,7 +517,7 @@ export default function App() {
           ) : null}
           <Text style={styles.instructionTitle}>{instructionTitle}</Text>
           <Text style={styles.instructionCopy}>{instructionCopy}</Text>
-          {recording ? (
+          {recording || pendingRecordingStart ? (
             <View style={styles.stepBar}>
               <View style={[styles.stepBarFill, { width: `${stepProgress * 100}%` }]} />
             </View>
@@ -595,13 +623,13 @@ export default function App() {
         ) : null}
 
         <Pressable
-          style={[styles.primaryButton, (!permission.granted || uploading || (!recording && !preflight?.ok)) && styles.primaryDisabled]}
-          disabled={!permission.granted || uploading || (!recording && !preflight?.ok)}
+          style={[styles.primaryButton, (!permission.granted || uploading || pendingRecordingStart || (!recording && !preflight?.ok)) && styles.primaryDisabled]}
+          disabled={!permission.granted || uploading || pendingRecordingStart || (!recording && !preflight?.ok)}
           onPress={recording ? stopRecording : startRecording}
         >
           {uploading ? <ActivityIndicator color="#050505" /> : null}
           <Text style={styles.primaryButtonText}>
-            {recording ? "Finish capture" : uploading ? "Uploading" : "Start registration"}
+            {recording ? "Finish capture" : pendingRecordingStart ? "Preparing camera" : uploading ? "Uploading" : "Start registration"}
           </Text>
         </Pressable>
       </ScrollView>
