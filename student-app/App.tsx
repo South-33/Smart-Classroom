@@ -1,4 +1,5 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
+import Constants from "expo-constants";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -83,7 +84,21 @@ const CAPTURE_STEPS: CaptureStep[] = [
   { bucket: "depth", title: "Change distance", instruction: "Move a little closer or farther", durationMs: 1900 }
 ];
 
-const DEFAULT_API_BASE = process.env.EXPO_PUBLIC_API_BASE ?? "http://10.10.12.154:8000";
+function inferApiBaseFromExpo(): string {
+  const configured = process.env.EXPO_PUBLIC_API_BASE;
+  if (configured) return configured;
+  const hostUri =
+    Constants.expoConfig?.hostUri ??
+    Constants.manifest2?.extra?.expoClient?.hostUri ??
+    "";
+  const host = String(hostUri).split(":")[0];
+  if (host && host !== "localhost" && host !== "127.0.0.1") {
+    return `http://${host}:8000`;
+  }
+  return "http://YOUR_LAPTOP_IP:8000";
+}
+
+const DEFAULT_API_BASE = inferApiBaseFromExpo();
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const GUIDE_SIZE = Math.min(SCREEN_WIDTH * 0.76, 330);
 const TICK_COUNT = 64;
@@ -299,6 +314,18 @@ export default function App() {
   }
 
   async function checkBackend() {
+    if (apiBase.includes("YOUR_LAPTOP_IP")) {
+      setBackendReady(false);
+      setPreflight({
+        ok: false,
+        status: "bad",
+        prompt: "Tap Use Expo IP or type the Laptop API from the station screen.",
+        reason: "Laptop API is not configured.",
+        quality_score: null,
+        metrics: {}
+      });
+      return;
+    }
     if (/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(apiBase.trim())) {
       setBackendReady(false);
       setPreflight({
@@ -320,6 +347,13 @@ export default function App() {
     } catch {
       setBackendReady(false);
     }
+  }
+
+  function useExpoInferredApi() {
+    const nextApiBase = inferApiBaseFromExpo();
+    setApiBase(nextApiBase);
+    setError(null);
+    setPreflight(null);
   }
 
   async function checkCurrentFrame() {
@@ -478,7 +512,12 @@ export default function App() {
             />
           </View>
           <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Laptop API</Text>
+            <View style={styles.fieldHeader}>
+              <Text style={styles.fieldLabel}>Laptop API</Text>
+              <Pressable onPress={useExpoInferredApi} disabled={recording || uploading}>
+                <Text style={styles.inlineAction}>Use Expo IP</Text>
+              </Pressable>
+            </View>
             <TextInput
               value={apiBase}
               onChangeText={setApiBase}
@@ -717,11 +756,24 @@ const styles = StyleSheet.create({
   field: {
     gap: 6
   },
+  fieldHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 10,
+    alignItems: "center"
+  },
   fieldLabel: {
     color: "rgba(247,243,234,0.62)",
     fontSize: 12,
     fontWeight: "800",
     letterSpacing: 1,
+    textTransform: "uppercase"
+  },
+  inlineAction: {
+    color: "#70BCFF",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.6,
     textTransform: "uppercase"
   },
   input: {
