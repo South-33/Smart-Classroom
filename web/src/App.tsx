@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type CoverageBucket = {
   bucket: string;
@@ -24,12 +24,35 @@ type StudentEnrollmentSession = {
   latest_rejection_reason: string | null;
   error: string | null;
   coverage: CoverageBucket[];
+  result?: EnrollmentResult | null;
+};
+
+type EnrollmentResult = {
+  ok: boolean;
+  status: string;
+  registered_label: string;
+  accepted_count: number;
+  target_count: number;
+  saved_embedding_count: number;
+  template_embedding_count: number;
+  quality_score: number | null;
+  latest_rejection_reason: string | null;
+  coverage: CoverageBucket[];
 };
 
 type HealthState = "checking" | "ready" | "offline";
 type ClientConfig = { recommended_api_base?: string; api_bases?: string[] };
+type CapturedFrame = { blob: Blob; step: string; timestampMs: number };
+type CaptureStep = { bucket: string; title: string; instruction: string; durationMs: number };
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://127.0.0.1:8000";
+const CAPTURE_STEPS: CaptureStep[] = [
+  { bucket: "frontal", title: "Center", instruction: "Look straight ahead and hold still", durationMs: 2400 },
+  { bucket: "left", title: "Left", instruction: "Turn your head slightly left", durationMs: 2400 },
+  { bucket: "right", title: "Right", instruction: "Turn your head slightly right", durationMs: 2400 },
+  { bucket: "vertical", title: "Tilt", instruction: "Tilt up or down", durationMs: 1800 },
+  { bucket: "depth", title: "Distance", instruction: "Move closer or farther", durationMs: 1800 }
+];
 
 function formatBucket(bucket: string): string {
   if (bucket === "frontal") return "Frontal";
@@ -56,8 +79,21 @@ function statusLabel(status: string): string {
   return status.replaceAll("_", " ");
 }
 
+function buildTimeline(): Array<{ bucket: string; start_ms: number; end_ms: number }> {
+  let cursor = 0;
+  return CAPTURE_STEPS.map((step) => {
+    const startMs = cursor;
+    cursor += step.durationMs;
+    return { bucket: step.bucket, start_ms: startMs, end_ms: cursor };
+  });
+}
+
+function totalCaptureMs() {
+  return CAPTURE_STEPS.reduce((total, step) => total + step.durationMs, 0);
+}
+
 function getStatusCopy(session: StudentEnrollmentSession): string {
-  if (session.status === "waiting_for_video") return "Phone connected. Waiting for the guided clip.";
+  if (session.status === "waiting_for_video") return "Phone connected. Waiting for accepted frames.";
   if (session.status === "processing") return "Laptop is running face detection, PAD, pose checks, and AdaFace embedding.";
   if (session.status === "completed") return `${session.saved_embedding_count} embeddings saved for this student.`;
   if (session.status === "failed") return session.error ?? session.latest_rejection_reason ?? "Enrollment failed.";
@@ -65,10 +101,28 @@ function getStatusCopy(session: StudentEnrollmentSession): string {
 }
 
 export default function App() {
+  const [route, setRoute] = useState(() => window.location.pathname.includes("student") ? "student" : "station");
+
+  function navigate(nextRoute: "station" | "student") {
+    window.history.pushState(null, "", `/${nextRoute}`);
+    setRoute(nextRoute);
+  }
+
+  useEffect(() => {
+    const onPopState = () => setRoute(window.location.pathname.includes("student") ? "student" : "station");
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  return route === "student" ? <StudentCapture onNavigate={navigate} /> : <Station onNavigate={navigate} />;
+}
+
+function Station({ onNavigate }: { onNavigate: (route: "station" | "student") => void }) {
   const [health, setHealth] = useState<HealthState>("checking");
   const [sessions, setSessions] = useState<StudentEnrollmentSession[]>([]);
   const [lastRefresh, setLastRefresh] = useState<string | null>(null);
   const [phoneApiBase, setPhoneApiBase] = useState("Detecting laptop IP...");
+  const studentUrl = `${window.location.origin}/student`;
 
   const activeSession = useMemo(
     () => sessions.find((session) => ["processing", "waiting_for_video"].includes(session.status)) ?? sessions[0] ?? null,
@@ -99,9 +153,7 @@ export default function App() {
 
   useEffect(() => {
     void refresh();
-    const interval = window.setInterval(() => {
-      void refresh();
-    }, 1200);
+    const interval = window.setInterval(() => void refresh(), 1200);
     return () => window.clearInterval(interval);
   }, []);
 
@@ -110,61 +162,31 @@ export default function App() {
       <header className="station-header">
         <div>
           <p>SmartCampus ID</p>
-          <h1>Student Enrollment Station</h1>
+          <h1>Enrollment Station</h1>
         </div>
-        <div className={`health-pill ${health}`}>
-          <span />
-          {health === "ready" ? "Backend ready" : health === "checking" ? "Checking" : "Backend offline"}
+        <div className="header-actions">
+          <button className="ghost-button" onClick={() => onNavigate("student")}>Open student view</button>
+          <div className={`health-pill ${health}`}><span />{health === "ready" ? "Backend ready" : health}</div>
         </div>
       </header>
 
       <section className="hero-panel">
         <div>
-          <span className="eyebrow">Phone app target</span>
-          <strong>{phoneApiBase}</strong>
-          <p>Put this exact Laptop API into the Expo phone app. Do not use 127.0.0.1 on the phone because that points back to the phone, not this laptop.</p>
+          <span className="eyebrow">Student web link</span>
+          <strong>{studentUrl}</strong>
+          <p>Open this on the phone browser for the web enrollment flow. If camera is blocked on iPhone over LAN HTTP, use Expo for the demo or run this through HTTPS/tunnel.</p>
         </div>
-        <button className="refresh-button" onClick={() => void refresh()}>Refresh</button>
+        <div className="hero-side">
+          <span>API</span>
+          <code>{phoneApiBase}</code>
+          <button className="refresh-button" onClick={() => void refresh()}>Refresh</button>
+        </div>
       </section>
 
-      {activeSession ? (
-        <section className={`active-session ${activeSession.status}`}>
-          <div className="session-main">
-            <div className="session-title-row">
-              <div>
-                <span>Current session</span>
-                <h2>{activeSession.label}</h2>
-              </div>
-              <em>{statusLabel(activeSession.status)}</em>
-            </div>
-            <p>{getStatusCopy(activeSession)}</p>
-            <div className="coverage-row">
-              {activeSession.coverage.length ? (
-                activeSession.coverage.map((bucket) => (
-                  <div key={bucket.bucket} className={bucket.completed ? "coverage complete" : "coverage"}>
-                    <span>{formatBucket(bucket.bucket)}</span>
-                    <strong>{bucket.accepted}/{bucket.target}</strong>
-                  </div>
-                ))
-              ) : (
-                <div className="coverage pending">
-                  <span>Coverage</span>
-                  <strong>Waiting</strong>
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="metric-stack">
-            <Metric label="Accepted" value={`${activeSession.accepted_count}/${activeSession.target_count}`} />
-            <Metric label="Saved" value={String(activeSession.saved_embedding_count)} />
-            <Metric label="Quality" value={activeSession.quality_score === null ? "--" : String(activeSession.quality_score)} />
-            <Metric label="Video" value={formatBytes(activeSession.video_bytes)} />
-          </div>
-        </section>
-      ) : (
+      {activeSession ? <ActiveSession session={activeSession} /> : (
         <section className="empty-panel">
-          <h2>Waiting for a phone</h2>
-          <p>Start registration in the Expo student app. The session will appear here as soon as the phone connects.</p>
+          <h2>Waiting for a student</h2>
+          <p>Start enrollment from the student view. Sessions appear here as soon as frames are uploaded.</p>
         </section>
       )}
 
@@ -175,41 +197,268 @@ export default function App() {
         </div>
         {sessions.length ? (
           <div className="session-grid">
-            {sessions.map((session) => (
-              <article key={session.session_id} className={`session-card ${session.status}`}>
-                <div className="card-head">
-                  <div>
-                    <span>{session.session_id}</span>
-                    <strong>{session.label}</strong>
-                  </div>
-                  <em>{statusLabel(session.status)}</em>
-                </div>
-                <div className="card-metrics">
-                  <Metric label="Accepted" value={`${session.accepted_count}/${session.target_count}`} />
-                  <Metric label="Saved" value={String(session.saved_embedding_count)} />
-                  <Metric label="Video" value={formatBytes(session.video_bytes)} />
-                </div>
-                <p>{session.error ?? session.latest_rejection_reason ?? `${session.source_name ?? "phone"} ${session.device_label ?? ""}`}</p>
-                <footer>
-                  <span>Created {formatTime(session.created_at)}</span>
-                  <span>Updated {formatTime(session.updated_at)}</span>
-                </footer>
-              </article>
-            ))}
+            {sessions.map((session) => <SessionCard key={session.session_id} session={session} />)}
           </div>
-        ) : (
-          <div className="empty-list">No enrollment sessions yet.</div>
-        )}
+        ) : <div className="empty-list">No enrollment sessions yet.</div>}
       </section>
     </main>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function StudentCapture({ onNavigate }: { onNavigate: (route: "station" | "student") => void }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const captureTimerRef = useRef<number | null>(null);
+  const startedAtRef = useRef<number>(0);
+  const framesRef = useRef<CapturedFrame[]>([]);
+  const [studentId, setStudentId] = useState("demo-student");
+  const [cameraReady, setCameraReady] = useState(false);
+  const [capturing, setCapturing] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [session, setSession] = useState<StudentEnrollmentSession | null>(null);
+
+  const totalMs = totalCaptureMs();
+  const activeStep = useMemo(() => {
+    let cursor = 0;
+    for (const step of CAPTURE_STEPS) {
+      const endMs = cursor + step.durationMs;
+      if (elapsedMs <= endMs) return { step, startMs: cursor, endMs };
+      cursor = endMs;
+    }
+    const last = CAPTURE_STEPS[CAPTURE_STEPS.length - 1];
+    return { step: last, startMs: totalMs - last.durationMs, endMs: totalMs };
+  }, [elapsedMs, totalMs]);
+  const progress = Math.min(1, elapsedMs / totalMs);
+  const stepProgress = Math.min(1, Math.max(0, (elapsedMs - activeStep.startMs) / activeStep.step.durationMs));
+
+  useEffect(() => {
+    void startCamera();
+    return () => {
+      stopCaptureTimer();
+      const stream = videoRef.current?.srcObject as MediaStream | null;
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  async function startCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setCameraReady(true);
+      setError(null);
+    } catch (exc) {
+      setCameraReady(false);
+      setError(exc instanceof Error ? exc.message : "Camera permission failed. Use HTTPS/tunnel on iPhone if LAN HTTP blocks camera.");
+    }
+  }
+
+  function stopCaptureTimer() {
+    if (captureTimerRef.current !== null) {
+      window.clearInterval(captureTimerRef.current);
+      captureTimerRef.current = null;
+    }
+  }
+
+  function startCapture() {
+    if (!cameraReady || capturing || uploading) return;
+    framesRef.current = [];
+    startedAtRef.current = Date.now();
+    setElapsedMs(0);
+    setSession(null);
+    setError(null);
+    setCapturing(true);
+    void captureFrame();
+    captureTimerRef.current = window.setInterval(() => {
+      const elapsed = Date.now() - startedAtRef.current;
+      setElapsedMs(elapsed);
+      void captureFrame();
+      if (elapsed >= totalMs + 300) void finishCapture();
+    }, 650);
+  }
+
+  async function captureFrame() {
+    const video = videoRef.current;
+    const canvas = canvasRef.current ?? document.createElement("canvas");
+    canvasRef.current = canvas;
+    if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return;
+    canvas.width = Math.min(video.videoWidth, 1280);
+    canvas.height = Math.round(video.videoHeight * (canvas.width / video.videoWidth));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+    if (!blob) return;
+    framesRef.current.push({ blob, step: activeStep.step.bucket, timestampMs: Date.now() - startedAtRef.current });
+  }
+
+  async function finishCapture() {
+    if (!capturing && !framesRef.current.length) return;
+    stopCaptureTimer();
+    setCapturing(false);
+    if (framesRef.current.length < 6) {
+      setError("Not enough frames captured. Hold still and try again.");
+      return;
+    }
+    await uploadFrames(framesRef.current);
+  }
+
+  async function uploadFrames(frames: CapturedFrame[]) {
+    setUploading(true);
+    setError(null);
+    const label = studentId.trim() || "demo-student";
+    try {
+      const sessionForm = new FormData();
+      sessionForm.append("label", label);
+      sessionForm.append("source_name", "Student web app");
+      sessionForm.append("device_label", navigator.userAgent.slice(0, 120));
+      const createResponse = await fetch(`${API_BASE}/api/student-enrollment/sessions`, { method: "POST", body: sessionForm });
+      const createPayload = await createResponse.json();
+      if (!createResponse.ok) throw new Error(createPayload.detail ?? "Could not create session");
+      const created = createPayload.session as StudentEnrollmentSession;
+      setSession(created);
+
+      const frameForm = new FormData();
+      frameForm.append("challenge_timeline_json", JSON.stringify(buildTimeline()));
+      frames.forEach((frame, index) => frameForm.append("frames", frame.blob, `${label}-${String(index).padStart(2, "0")}.jpg`));
+      const uploadResponse = await fetch(`${API_BASE}/api/student-enrollment/sessions/${created.session_id}/frames`, {
+        method: "POST",
+        body: frameForm
+      });
+      const uploadPayload = await uploadResponse.json();
+      if (!uploadResponse.ok) throw new Error(uploadPayload.detail ?? "Could not upload frames");
+      setSession(uploadPayload.session as StudentEnrollmentSession);
+      void pollSession(created.session_id);
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function pollSession(sessionId: string) {
+    for (let attempt = 0; attempt < 90; attempt += 1) {
+      const response = await fetch(`${API_BASE}/api/student-enrollment/sessions/${sessionId}`);
+      if (response.ok) {
+        const payload = await response.json() as { session: StudentEnrollmentSession };
+        setSession(payload.session);
+        if (!["waiting_for_video", "processing"].includes(payload.session.status)) return;
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+    }
+  }
+
   return (
-    <div className="metric">
-      <span>{label}</span>
-      <strong>{value}</strong>
+    <main className="student-shell">
+      <section className="phone-camera">
+        <video ref={videoRef} className="student-video" muted playsInline />
+        <div className="camera-scrim" />
+        <div className="phone-topbar">
+          <button onClick={() => onNavigate("station")}>Station</button>
+          <strong>SmartCampus ID</strong>
+        </div>
+        <div className="face-target">
+          {Array.from({ length: 64 }).map((_, index) => (
+            <i
+              key={index}
+              className={index / 64 <= progress ? "active" : ""}
+              style={{ transform: `rotate(${index * 5.625}deg) translateY(-186px)` }}
+            />
+          ))}
+        </div>
+        <div className="student-guidance">
+          <span>{capturing ? "Capturing accepted frames" : cameraReady ? "Camera ready" : "Camera needed"}</span>
+          <h1>{capturing ? activeStep.step.title : session?.status === "completed" ? "Enrollment complete" : "Ready to enroll"}</h1>
+          <p>{capturing ? activeStep.step.instruction : session ? getStatusCopy(session) : "Align your face in the oval. Model guidance will plug in here after tracker selection."}</p>
+          {capturing ? <b style={{ width: `${stepProgress * 100}%` }} /> : null}
+        </div>
+      </section>
+      <section className="student-sheet">
+        <label>
+          <span>Student ID</span>
+          <input value={studentId} onChange={(event) => setStudentId(event.target.value)} disabled={capturing || uploading} />
+        </label>
+        <div className="pose-row">
+          {CAPTURE_STEPS.map((step) => <em key={step.bucket} className={capturing && activeStep.step.bucket === step.bucket ? "active" : ""}>{formatBucket(step.bucket)}</em>)}
+        </div>
+        {error ? <div className="student-error">{error}</div> : null}
+        {session ? <SessionMini session={session} /> : null}
+        <button className="student-primary" disabled={!cameraReady || uploading} onClick={capturing ? () => void finishCapture() : startCapture}>
+          {capturing ? "Finish capture" : uploading ? "Uploading" : "Start enrollment"}
+        </button>
+      </section>
+    </main>
+  );
+}
+
+function ActiveSession({ session }: { session: StudentEnrollmentSession }) {
+  return (
+    <section className={`active-session ${session.status}`}>
+      <div className="session-main">
+        <div className="session-title-row">
+          <div><span>Current session</span><h2>{session.label}</h2></div>
+          <em>{statusLabel(session.status)}</em>
+        </div>
+        <p>{getStatusCopy(session)}</p>
+        <CoverageRow coverage={session.coverage} />
+      </div>
+      <div className="metric-stack">
+        <Metric label="Accepted" value={`${session.accepted_count}/${session.target_count}`} />
+        <Metric label="Saved" value={String(session.saved_embedding_count)} />
+        <Metric label="Quality" value={session.quality_score === null ? "--" : String(session.quality_score)} />
+        <Metric label="Payload" value={formatBytes(session.video_bytes)} />
+      </div>
+    </section>
+  );
+}
+
+function CoverageRow({ coverage }: { coverage: CoverageBucket[] }) {
+  return (
+    <div className="coverage-row">
+      {coverage.length ? coverage.map((bucket) => (
+        <div key={bucket.bucket} className={bucket.completed ? "coverage complete" : "coverage"}>
+          <span>{formatBucket(bucket.bucket)}</span>
+          <strong>{bucket.accepted}/{bucket.target}</strong>
+        </div>
+      )) : <div className="coverage pending"><span>Coverage</span><strong>Waiting</strong></div>}
     </div>
   );
+}
+
+function SessionCard({ session }: { session: StudentEnrollmentSession }) {
+  return (
+    <article className={`session-card ${session.status}`}>
+      <div className="card-head">
+        <div><span>{session.session_id}</span><strong>{session.label}</strong></div>
+        <em>{statusLabel(session.status)}</em>
+      </div>
+      <div className="card-metrics">
+        <Metric label="Accepted" value={`${session.accepted_count}/${session.target_count}`} />
+        <Metric label="Saved" value={String(session.saved_embedding_count)} />
+        <Metric label="Payload" value={formatBytes(session.video_bytes)} />
+      </div>
+      <p>{session.error ?? session.latest_rejection_reason ?? `${session.source_name ?? "phone"} ${session.device_label ?? ""}`}</p>
+      <footer><span>Created {formatTime(session.created_at)}</span><span>Updated {formatTime(session.updated_at)}</span></footer>
+    </article>
+  );
+}
+
+function SessionMini({ session }: { session: StudentEnrollmentSession }) {
+  return (
+    <div className={`session-mini ${session.status}`}>
+      <strong>{statusLabel(session.status)}</strong>
+      <span>{session.accepted_count}/{session.target_count} accepted · {session.saved_embedding_count} saved</span>
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return <div className="metric"><span>{label}</span><strong>{value}</strong></div>;
 }
