@@ -2,6 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
+import {
+  analyzeFaceFrame,
+  getPoseTargets,
+  loadFaceLandmarker,
+  makeTargetPoints,
+  type FaceGuidanceResult,
+  type PoseTarget,
+} from "./faceGuidance";
 
 type CoverageBucket = {
   bucket: string;
@@ -45,34 +53,19 @@ type EnrollmentResult = {
 
 type HealthState = "checking" | "ready" | "offline";
 type ClientConfig = { recommended_api_base?: string; api_bases?: string[] };
-type CapturedFrame = { blob: Blob; step: string; timestampMs: number };
-type CaptureStep = { bucket: string; title: string; instruction: string; durationMs: number };
-type GuidanceSnapshot = {
-  ok: boolean;
-  status: "ready" | "adjust" | "missing_model";
-  prompt: string;
-  brightness: number;
-  sharpness: number;
-  stability: number;
-  model: "basic-camera-quality" | "face-landmarker";
-};
+type CapturedFrame = { blob: Blob; step: string; timestampMs: number; guidance?: FaceGuidanceResult };
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://127.0.0.1:8000";
 const CONVEX_URL = import.meta.env.VITE_CONVEX_URL as string | undefined;
-const CAPTURE_STEPS: CaptureStep[] = [
-  { bucket: "frontal", title: "Center", instruction: "Look straight ahead and hold still", durationMs: 2400 },
-  { bucket: "left", title: "Left", instruction: "Turn your head slightly left", durationMs: 2400 },
-  { bucket: "right", title: "Right", instruction: "Turn your head slightly right", durationMs: 2400 },
-  { bucket: "vertical", title: "Tilt", instruction: "Tilt up or down", durationMs: 1800 },
-  { bucket: "depth", title: "Distance", instruction: "Move closer or farther", durationMs: 1800 }
-];
+const CAPTURE_STEPS = getPoseTargets();
+const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
 
 function formatBucket(bucket: string): string {
   if (bucket === "frontal") return "Frontal";
   if (bucket === "left") return "Left";
   if (bucket === "right") return "Right";
-  if (bucket === "vertical") return "Tilt";
-  if (bucket === "depth") return "Depth";
+  if (bucket === "up") return "Up";
+  if (bucket === "down") return "Down";
   return bucket;
 }
 
@@ -92,19 +85,6 @@ function statusLabel(status: string): string {
   return status.replaceAll("_", " ");
 }
 
-function buildTimeline(): Array<{ bucket: string; start_ms: number; end_ms: number }> {
-  let cursor = 0;
-  return CAPTURE_STEPS.map((step) => {
-    const startMs = cursor;
-    cursor += step.durationMs;
-    return { bucket: step.bucket, start_ms: startMs, end_ms: cursor };
-  });
-}
-
-function totalCaptureMs() {
-  return CAPTURE_STEPS.reduce((total, step) => total + step.durationMs, 0);
-}
-
 function getStatusCopy(session: StudentEnrollmentSession): string {
   if (session.status === "waiting_for_video") return "Phone connected. Waiting for accepted frames.";
   if (session.status === "processing") return "Laptop is running face detection, PAD, pose checks, and AdaFace embedding.";
@@ -113,59 +93,12 @@ function getStatusCopy(session: StudentEnrollmentSession): string {
   return session.source_name ?? "Session active.";
 }
 
-function evaluateGuidanceFrame(canvas: HTMLCanvasElement): GuidanceSnapshot {
-  const sampleCanvas = document.createElement("canvas");
-  sampleCanvas.width = 120;
-  sampleCanvas.height = 90;
-  const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
-  if (!sampleContext) {
-    return {
-      ok: false,
-      status: "adjust",
-      prompt: "Camera analysis is unavailable.",
-      brightness: 0,
-      sharpness: 0,
-      stability: 0,
-      model: "basic-camera-quality"
-    };
-  }
-  sampleContext.drawImage(canvas, 0, 0, sampleCanvas.width, sampleCanvas.height);
-  const { data } = sampleContext.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height);
-  let luminanceTotal = 0;
-  let sharpnessTotal = 0;
-  let samples = 0;
-  for (let y = 1; y < sampleCanvas.height; y += 1) {
-    for (let x = 1; x < sampleCanvas.width; x += 1) {
-      const index = (y * sampleCanvas.width + x) * 4;
-      const left = index - 4;
-      const up = index - sampleCanvas.width * 4;
-      const lum = data[index] * 0.299 + data[index + 1] * 0.587 + data[index + 2] * 0.114;
-      const leftLum = data[left] * 0.299 + data[left + 1] * 0.587 + data[left + 2] * 0.114;
-      const upLum = data[up] * 0.299 + data[up + 1] * 0.587 + data[up + 2] * 0.114;
-      luminanceTotal += lum;
-      sharpnessTotal += Math.abs(lum - leftLum) + Math.abs(lum - upLum);
-      samples += 1;
-    }
-  }
-  const brightness = luminanceTotal / Math.max(samples, 1);
-  const sharpness = sharpnessTotal / Math.max(samples, 1);
-  const brightnessOk = brightness >= 55 && brightness <= 215;
-  const sharpnessOk = sharpness >= 7;
-  const ok = brightnessOk && sharpnessOk;
-  const prompt = !brightnessOk
-    ? brightness < 55 ? "Move toward brighter light." : "Move away from harsh light."
-    : !sharpnessOk
-      ? "Hold still. The image is soft."
-      : "Good frame quality. Hold steady.";
-  return {
-    ok,
-    status: ok ? "ready" : "adjust",
-    prompt,
-    brightness: Math.round(brightness),
-    sharpness: Math.round(sharpness * 10) / 10,
-    stability: ok ? 1 : 0,
-    model: "basic-camera-quality"
-  };
+function buildTimelineFromFrames(frames: CapturedFrame[]): Array<{ bucket: string; start_ms: number; end_ms: number }> {
+  return frames.map((frame, index) => ({
+    bucket: frame.step,
+    start_ms: Math.max(0, frame.timestampMs - 700),
+    end_ms: index < frames.length - 1 ? frames[index + 1].timestampMs : frame.timestampMs + 700,
+  }));
 }
 
 export default function App() {
@@ -219,7 +152,7 @@ function mapConvexSession(session: any): StudentEnrollmentSession {
     device_label: session.deviceLabel ?? null,
     video_bytes: 0,
     accepted_count: session.acceptedCount ?? 0,
-    target_count: session.targetCount ?? 8,
+    target_count: session.targetCount ?? TARGET_FRAME_COUNT,
     saved_embedding_count: session.savedEmbeddingCount ?? 0,
     template_embedding_count: session.templateEmbeddingCount ?? 0,
     quality_score: session.qualityScore ?? null,
@@ -239,7 +172,7 @@ function ConvexStudentCapture({ onNavigate }: { onNavigate: (route: "station" | 
       studentId: label,
       sourceName: "Student web app",
       deviceLabel: navigator.userAgent.slice(0, 120),
-      targetCount: 8,
+      targetCount: TARGET_FRAME_COUNT,
     });
     const baseSession: StudentEnrollmentSession = {
       session_id: sessionId,
@@ -251,7 +184,7 @@ function ConvexStudentCapture({ onNavigate }: { onNavigate: (route: "station" | 
       device_label: navigator.userAgent.slice(0, 120),
       video_bytes: 0,
       accepted_count: 0,
-      target_count: 8,
+      target_count: TARGET_FRAME_COUNT,
       saved_embedding_count: 0,
       template_embedding_count: 0,
       quality_score: null,
@@ -396,37 +329,42 @@ function StudentCapture({
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const captureTimerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
   const startedAtRef = useRef<number>(0);
+  const previousLandmarksRef = useRef<any[] | null>(null);
+  const stableSinceRef = useRef<number | null>(null);
+  const capturedBucketsRef = useRef<Set<string>>(new Set());
+  const activeStepIndexRef = useRef(0);
+  const landmarkerRef = useRef<Awaited<ReturnType<typeof loadFaceLandmarker>> | null>(null);
   const framesRef = useRef<CapturedFrame[]>([]);
   const [studentId, setStudentId] = useState("demo-student");
   const [cameraReady, setCameraReady] = useState(false);
+  const [modelReady, setModelReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [elapsedMs, setElapsedMs] = useState(0);
+  const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<StudentEnrollmentSession | null>(null);
-  const [guidance, setGuidance] = useState<GuidanceSnapshot | null>(null);
+  const [guidance, setGuidance] = useState<FaceGuidanceResult | null>(null);
   const [acceptedFrameCount, setAcceptedFrameCount] = useState(0);
 
-  const totalMs = totalCaptureMs();
-  const activeStep = useMemo(() => {
-    let cursor = 0;
-    for (const step of CAPTURE_STEPS) {
-      const endMs = cursor + step.durationMs;
-      if (elapsedMs <= endMs) return { step, startMs: cursor, endMs };
-      cursor = endMs;
-    }
-    const last = CAPTURE_STEPS[CAPTURE_STEPS.length - 1];
-    return { step: last, startMs: totalMs - last.durationMs, endMs: totalMs };
-  }, [elapsedMs, totalMs]);
-  const progress = Math.min(1, elapsedMs / totalMs);
-  const stepProgress = Math.min(1, Math.max(0, (elapsedMs - activeStep.startMs) / activeStep.step.durationMs));
+  const activeStep = CAPTURE_STEPS[Math.min(activeStepIndex, CAPTURE_STEPS.length - 1)];
+  const progress = Math.min(1, (acceptedFrameCount + (guidance?.holdProgress ?? 0)) / TARGET_FRAME_COUNT);
+  const targetPoints = guidance?.targetPoints ?? makeTargetPoints(activeStep);
 
   useEffect(() => {
     void startCamera();
+    void loadFaceLandmarker()
+      .then((landmarker) => {
+        landmarkerRef.current = landmarker;
+        setModelReady(true);
+      })
+      .catch((exc) => {
+        setModelReady(false);
+        setError(exc instanceof Error ? `Face guidance model failed to load: ${exc.message}` : "Face guidance model failed to load.");
+      });
     return () => {
-      stopCaptureTimer();
+      stopGuidanceLoop();
       const stream = videoRef.current?.srcObject as MediaStream | null;
       stream?.getTracks().forEach((track) => track.stop());
     };
@@ -450,32 +388,66 @@ function StudentCapture({
     }
   }
 
-  function stopCaptureTimer() {
-    if (captureTimerRef.current !== null) {
-      window.clearInterval(captureTimerRef.current);
-      captureTimerRef.current = null;
+  function stopGuidanceLoop() {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
   }
 
   function startCapture() {
-    if (!cameraReady || capturing || uploading) return;
+    if (!cameraReady || !modelReady || capturing || uploading) return;
     framesRef.current = [];
+    capturedBucketsRef.current = new Set();
+    activeStepIndexRef.current = 0;
+    previousLandmarksRef.current = null;
+    stableSinceRef.current = null;
     startedAtRef.current = Date.now();
-    setElapsedMs(0);
+    setActiveStepIndex(0);
     setAcceptedFrameCount(0);
     setSession(null);
     setError(null);
     setCapturing(true);
-    void captureFrame();
-    captureTimerRef.current = window.setInterval(() => {
-      const elapsed = Date.now() - startedAtRef.current;
-      setElapsedMs(elapsed);
-      void captureFrame();
-      if (elapsed >= totalMs + 300) void finishCapture();
-    }, 650);
+    rafRef.current = window.requestAnimationFrame(guidanceLoop);
   }
 
-  async function captureFrame() {
+  async function guidanceLoop(now: number) {
+    const video = videoRef.current;
+    const landmarker = landmarkerRef.current;
+    const target = CAPTURE_STEPS[activeStepIndexRef.current];
+    if (!video || !landmarker || !target || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+      rafRef.current = window.requestAnimationFrame(guidanceLoop);
+      return;
+    }
+    const analysis = analyzeFaceFrame(
+      landmarker,
+      video,
+      target,
+      previousLandmarksRef.current,
+      stableSinceRef.current,
+      now
+    );
+    previousLandmarksRef.current = analysis.landmarks;
+    stableSinceRef.current = analysis.stableSince;
+    setGuidance(analysis.result);
+
+    if (analysis.result.ok && !capturedBucketsRef.current.has(target.bucket)) {
+      capturedBucketsRef.current.add(target.bucket);
+      await captureAcceptedFrame(target, analysis.result);
+      const nextIndex = activeStepIndexRef.current + 1;
+      activeStepIndexRef.current = nextIndex;
+      previousLandmarksRef.current = null;
+      stableSinceRef.current = null;
+      setActiveStepIndex(Math.min(nextIndex, CAPTURE_STEPS.length - 1));
+      if (nextIndex >= CAPTURE_STEPS.length) {
+        void finishCapture();
+        return;
+      }
+    }
+    rafRef.current = window.requestAnimationFrame(guidanceLoop);
+  }
+
+  async function captureAcceptedFrame(step: PoseTarget, result: FaceGuidanceResult) {
     const video = videoRef.current;
     const canvas = canvasRef.current ?? document.createElement("canvas");
     canvasRef.current = canvas;
@@ -485,21 +457,18 @@ function StudentCapture({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const nextGuidance = evaluateGuidanceFrame(canvas);
-    setGuidance(nextGuidance);
-    if (!nextGuidance.ok && framesRef.current.length > 0) return;
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
     if (!blob) return;
-    framesRef.current.push({ blob, step: activeStep.step.bucket, timestampMs: Date.now() - startedAtRef.current });
+    framesRef.current.push({ blob, step: step.bucket, timestampMs: Date.now() - startedAtRef.current, guidance: result });
     setAcceptedFrameCount(framesRef.current.length);
   }
 
   async function finishCapture() {
     if (!capturing && !framesRef.current.length) return;
-    stopCaptureTimer();
+    stopGuidanceLoop();
     setCapturing(false);
-    if (framesRef.current.length < 6) {
-      setError("Not enough frames captured. Hold still and try again.");
+    if (framesRef.current.length < TARGET_FRAME_COUNT) {
+      setError(`Captured ${framesRef.current.length}/${TARGET_FRAME_COUNT} required poses. Try again and hold each pose until the ring fills.`);
       return;
     }
     if (storageMode === "convex-r2") {
@@ -536,7 +505,7 @@ function StudentCapture({
       setSession(created);
 
       const frameForm = new FormData();
-      frameForm.append("challenge_timeline_json", JSON.stringify(buildTimeline()));
+      frameForm.append("challenge_timeline_json", JSON.stringify(buildTimelineFromFrames(frames)));
       frames.forEach((frame, index) => frameForm.append("frames", frame.blob, `${label}-${String(index).padStart(2, "0")}.jpg`));
       const uploadResponse = await fetch(`${API_BASE}/api/student-enrollment/sessions/${created.session_id}/frames`, {
         method: "POST",
@@ -583,13 +552,21 @@ function StudentCapture({
             />
           ))}
         </div>
+        <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {targetPoints.map((point, index) => (
+            <circle key={`target-${index}`} className="target-dot" cx={point.x * 100} cy={point.y * 100} r="0.92" />
+          ))}
+          {guidance?.livePoints.map((point, index) => (
+            <circle key={`live-${index}`} className="live-dot" cx={point.x * 100} cy={point.y * 100} r="1.05" />
+          ))}
+        </svg>
         <div className="student-guidance">
           <span className={guidance?.ok ? "ready" : "adjust"}>
-            {capturing ? guidance?.prompt ?? "Checking frame quality" : cameraReady ? "Camera ready" : "Camera needed"}
+            {capturing ? guidance?.prompt ?? "Loading face tracker" : modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed"}
           </span>
-          <h1>{capturing ? activeStep.step.title : session?.status === "completed" ? "Enrollment complete" : "Ready to enroll"}</h1>
-          <p>{capturing ? activeStep.step.instruction : session ? getStatusCopy(session) : storageMode === "convex-r2" ? "Convex/R2 mode is selected. Set R2 env vars before direct uploads." : "Align your face in the oval. Today this uses basic lighting/sharpness gates; the face tracker drops into the same guidance adapter."}</p>
-          {capturing ? <b style={{ width: `${stepProgress * 100}%` }} /> : null}
+          <h1>{capturing ? activeStep.title : session?.status === "completed" ? "Enrollment complete" : "Ready to enroll"}</h1>
+          <p>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Match the live face dots to the guide. Capture happens automatically when each pose is stable."}</p>
+          {capturing ? <b style={{ width: `${(guidance?.holdProgress ?? 0) * 100}%` }} /> : null}
         </div>
       </section>
       <section className="student-sheet">
@@ -598,18 +575,18 @@ function StudentCapture({
           <input value={studentId} onChange={(event) => setStudentId(event.target.value)} disabled={capturing || uploading} />
         </label>
         <div className="pose-row">
-          {CAPTURE_STEPS.map((step) => <em key={step.bucket} className={capturing && activeStep.step.bucket === step.bucket ? "active" : ""}>{formatBucket(step.bucket)}</em>)}
+          {CAPTURE_STEPS.map((step, index) => <em key={step.bucket} className={capturing && activeStep.bucket === step.bucket ? "active" : index < acceptedFrameCount ? "done" : ""}>{formatBucket(step.bucket)}</em>)}
         </div>
         <div className="guidance-panel">
-          <Metric label="Frames" value={String(acceptedFrameCount)} />
-          <Metric label="Light" value={guidance ? String(guidance.brightness) : "--"} />
-          <Metric label="Sharp" value={guidance ? String(guidance.sharpness) : "--"} />
-          <Metric label="Guide" value={guidance?.status ?? "standby"} />
+          <Metric label="Frames" value={`${acceptedFrameCount}/${TARGET_FRAME_COUNT}`} />
+          <Metric label="Yaw" value={guidance ? String(Math.round(guidance.yaw)) : "--"} />
+          <Metric label="Light" value={guidance ? String(guidance.brightnessMean) : "--"} />
+          <Metric label="Blur" value={guidance ? String(guidance.blurScore) : "--"} />
         </div>
         {error ? <div className="student-error">{error}</div> : null}
         {session ? <SessionMini session={session} /> : null}
-        <button className="student-primary" disabled={!cameraReady || uploading} onClick={capturing ? () => void finishCapture() : startCapture}>
-          {capturing ? "Finish capture" : uploading ? "Uploading" : "Start enrollment"}
+        <button className="student-primary" disabled={!cameraReady || !modelReady || uploading} onClick={capturing ? () => void finishCapture() : startCapture}>
+          {capturing ? "Finish capture" : uploading ? "Uploading" : modelReady ? "Start enrollment" : "Loading tracker"}
         </button>
       </section>
     </main>
