@@ -8,7 +8,7 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from .config import AppConfig
-from .enrollment_video import VideoEnrollmentResult, enroll_from_video, video_enrollment_result_payload
+from .enrollment_video import VideoEnrollmentResult, enroll_from_frame_files, enroll_from_video, video_enrollment_result_payload
 from .identity import EnrollmentStore
 
 
@@ -140,6 +140,39 @@ class StudentEnrollmentManager:
         worker.start()
         return payload
 
+    def receive_frames(
+        self,
+        *,
+        session_id: str,
+        frame_paths: list[str | Path],
+        total_bytes: int,
+        challenge_timeline: list[dict[str, Any]] | None,
+    ) -> dict[str, Any]:
+        with self._lock:
+            session = self._sessions.get(session_id)
+            if session is None:
+                raise KeyError("Student enrollment session not found")
+            if session.status in {"processing", "completed"}:
+                raise ValueError("Session already has frames queued or processed")
+            session.video_path = str(Path(frame_paths[0]).parent) if frame_paths else None
+            session.video_bytes = int(total_bytes)
+            session.status = "processing"
+            session.processing_started_at = utc_now_iso()
+            session.updated_at = session.processing_started_at
+            payload = session.payload()
+
+        worker = Thread(
+            target=self._process_frames,
+            kwargs={
+                "session_id": session_id,
+                "frame_paths": [Path(path) for path in frame_paths],
+                "challenge_timeline": challenge_timeline,
+            },
+            daemon=True,
+        )
+        worker.start()
+        return payload
+
     def _process_video(
         self,
         *,
@@ -166,6 +199,34 @@ class StudentEnrollmentManager:
         finally:
             if not self.retain_raw_video:
                 video_path.unlink(missing_ok=True)
+
+    def _process_frames(
+        self,
+        *,
+        session_id: str,
+        frame_paths: list[Path],
+        challenge_timeline: list[dict[str, Any]] | None,
+    ) -> None:
+        try:
+            config = self.config_factory()
+            store = self.store_factory(config)
+            result = enroll_from_frame_files(
+                frame_paths=frame_paths,
+                label=self._label_for(session_id),
+                config=config,
+                store=store,
+                challenge_timeline=challenge_timeline,
+            )
+            if result.status == "completed":
+                self.save_registry()
+            payload = video_enrollment_result_payload(result, store)
+            self._complete_session(session_id, result, payload)
+        except Exception as exc:  # pragma: no cover - model/runtime surface
+            self._fail_session(session_id, str(exc))
+        finally:
+            if not self.retain_raw_video:
+                for frame_path in frame_paths:
+                    frame_path.unlink(missing_ok=True)
 
     def _label_for(self, session_id: str) -> str:
         with self._lock:

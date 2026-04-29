@@ -76,6 +76,11 @@ type PreflightResult = {
   };
 };
 
+type CapturedEnrollmentFrame = {
+  uri: string;
+  timestampMs: number;
+};
+
 const CAPTURE_STEPS: CaptureStep[] = [
   { bucket: "frontal", title: "Center your face", instruction: "Look forward and hold steady", durationMs: 2600 },
   { bucket: "left", title: "Turn left", instruction: "Move your head slowly to the left", durationMs: 2600 },
@@ -124,16 +129,17 @@ function buildTimeline(): Array<{ bucket: string; start_ms: number; end_ms: numb
 export default function App() {
   const cameraRef = useRef<CameraView | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const captureIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const recordingRef = useRef(false);
+  const finishingRef = useRef(false);
+  const capturedFramesRef = useRef<CapturedEnrollmentFrame[]>([]);
   const timelineRef = useRef(buildTimeline());
 
   const [permission, requestPermission] = useCameraPermissions();
   const [studentId, setStudentId] = useState("demo-student");
   const [apiBase, setApiBase] = useState(DEFAULT_API_BASE);
-  const [cameraMode, setCameraMode] = useState<"picture" | "video">("picture");
   const [cameraReady, setCameraReady] = useState(false);
-  const [pendingRecordingStart, setPendingRecordingStart] = useState(false);
   const [recording, setRecording] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [checkingFrame, setCheckingFrame] = useState(false);
@@ -188,16 +194,17 @@ export default function App() {
     return () => clearInterval(interval);
   }, [session?.session_id, session?.status, apiBase]);
 
-  useEffect(() => {
-    if (!pendingRecordingStart || !cameraReady || cameraMode !== "video") return;
-    setPendingRecordingStart(false);
-    void recordGuidedClip();
-  }, [pendingRecordingStart, cameraReady, cameraMode]);
-
   function stopTimer() {
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
+    }
+  }
+
+  function stopFrameCapture() {
+    if (captureIntervalRef.current) {
+      clearInterval(captureIntervalRef.current);
+      captureIntervalRef.current = null;
     }
   }
 
@@ -208,13 +215,13 @@ export default function App() {
       const nextElapsed = Date.now() - startedAtRef.current;
       setElapsedMs(nextElapsed);
       if (nextElapsed >= totalDurationMs + 350) {
-        finishRecording();
+        void finishRecording();
       }
     }, 80);
   }
 
   async function startRecording() {
-    if (!cameraRef.current || recordingRef.current || uploading || pendingRecordingStart) return;
+    if (!cameraRef.current || !cameraReady || recordingRef.current || uploading) return;
     if (!backendReady) {
       setError("Laptop API is not reachable. Check the IP address and that FastAPI is running on port 8000.");
       return;
@@ -227,48 +234,53 @@ export default function App() {
     setError(null);
     setElapsedMs(0);
     timelineRef.current = buildTimeline();
-    setCameraReady(false);
-    setCameraMode("video");
-    setPendingRecordingStart(true);
-  }
-
-  async function recordGuidedClip() {
-    if (!cameraRef.current || recordingRef.current || uploading) return;
+    capturedFramesRef.current = [];
+    finishingRef.current = false;
     startedAtRef.current = Date.now();
     recordingRef.current = true;
     setRecording(true);
     startTimer();
+    await captureEnrollmentFrame();
+    captureIntervalRef.current = setInterval(() => {
+      void captureEnrollmentFrame();
+    }, 650);
+  }
 
+  async function captureEnrollmentFrame() {
+    if (!cameraRef.current || !recordingRef.current || !cameraReady || finishingRef.current) return;
     try {
-      const video = await cameraRef.current.recordAsync({
-        maxDuration: Math.ceil((totalDurationMs + 800) / 1000)
+      const picture = await cameraRef.current.takePictureAsync({
+        quality: 0.78,
+        skipProcessing: true
       });
-      stopTimer();
-      recordingRef.current = false;
-      setRecording(false);
-      setCameraReady(false);
-      setCameraMode("picture");
-      if (video?.uri) {
-        await uploadVideo(video.uri);
+      if (picture?.uri && startedAtRef.current !== null) {
+        capturedFramesRef.current.push({
+          uri: picture.uri,
+          timestampMs: Date.now() - startedAtRef.current
+        });
       }
-    } catch (exc) {
-      stopTimer();
-      recordingRef.current = false;
-      setRecording(false);
-      setCameraReady(false);
-      setCameraMode("picture");
-      const message = exc instanceof Error ? exc.message : "Recording failed";
-      setError(message.includes("onCameraReady") ? "Camera is switching to video mode. Wait one second and tap Start again." : message);
+    } catch {
+      // Keep the guided pass moving; the next interval usually succeeds.
     }
   }
 
-  function finishRecording() {
-    if (!recordingRef.current) return;
-    cameraRef.current?.stopRecording();
+  async function finishRecording() {
+    if (!recordingRef.current || finishingRef.current) return;
+    finishingRef.current = true;
+    stopFrameCapture();
     stopTimer();
+    recordingRef.current = false;
+    setRecording(false);
+    if (capturedFramesRef.current.length < 6) {
+      setError("Not enough frames captured. Hold the phone steady and try again.");
+      finishingRef.current = false;
+      return;
+    }
+    await uploadFrames(capturedFramesRef.current);
+    finishingRef.current = false;
   }
 
-  async function uploadVideo(uri: string) {
+  async function uploadFrames(frames: CapturedEnrollmentFrame[]) {
     setUploading(true);
     setError(null);
     const trimmedId = studentId.trim() || "demo-student";
@@ -290,20 +302,22 @@ export default function App() {
       const createdSession = sessionPayload.session as EnrollmentSession;
       setSession(createdSession);
 
-      const videoForm = new FormData();
-      videoForm.append("challenge_timeline_json", JSON.stringify(timelineRef.current));
-      videoForm.append("video", {
-        uri,
-        name: `${trimmedId}-enrollment.mp4`,
-        type: "video/mp4"
-      } as unknown as Blob);
-      const uploadResponse = await fetch(`${base}/api/student-enrollment/sessions/${createdSession.session_id}/video`, {
+      const frameForm = new FormData();
+      frameForm.append("challenge_timeline_json", JSON.stringify(timelineRef.current));
+      frames.forEach((frame, index) => {
+        frameForm.append("frames", {
+          uri: frame.uri,
+          name: `${trimmedId}-frame-${String(index).padStart(2, "0")}.jpg`,
+          type: "image/jpeg"
+        } as unknown as Blob);
+      });
+      const uploadResponse = await fetch(`${base}/api/student-enrollment/sessions/${createdSession.session_id}/frames`, {
         method: "POST",
-        body: videoForm
+        body: frameForm
       });
       const uploadPayload = await uploadResponse.json();
       if (!uploadResponse.ok) {
-        throw new Error(uploadPayload.detail ?? "Server rejected enrollment video");
+        throw new Error(uploadPayload.detail ?? "Server rejected enrollment frames");
       }
       setSession(uploadPayload.session as EnrollmentSession);
       await refreshSession(createdSession.session_id);
@@ -380,7 +394,7 @@ export default function App() {
   }
 
   async function checkCurrentFrame() {
-    if (!cameraRef.current || !cameraReady || cameraMode !== "picture" || recording || uploading || checkingFrame || pendingRecordingStart) return;
+    if (!cameraRef.current || !cameraReady || recording || uploading || checkingFrame) return;
     setCheckingFrame(true);
     try {
       const picture = await cameraRef.current.takePictureAsync({
@@ -450,7 +464,7 @@ export default function App() {
       ? result.ok
         ? "Enrollment complete"
         : "Try again"
-      : recording || pendingRecordingStart
+      : recording
         ? activeStep.step.title
         : preflight?.ok
           ? "Ready to register"
@@ -463,9 +477,7 @@ export default function App() {
       ? result.ok
         ? `${result.saved_embedding_count} templates saved for ${result.registered_label}`
         : result.latest_rejection_reason ?? "The server could not collect enough accepted samples"
-      : pendingRecordingStart
-        ? "Preparing camera for video capture"
-        : recording
+      : recording
         ? activeStep.step.instruction
         : preflight?.prompt ?? "Center your face while the laptop checks this camera frame";
 
@@ -475,10 +487,9 @@ export default function App() {
       <View style={styles.cameraStage}>
         <CameraView
           ref={cameraRef}
-          key={cameraMode}
           style={StyleSheet.absoluteFill}
           facing="front"
-          mode={cameraMode}
+          mode="picture"
           onCameraReady={() => setCameraReady(true)}
         />
         <View style={styles.shadowMask} />
@@ -521,7 +532,7 @@ export default function App() {
           ) : null}
           <Text style={styles.instructionTitle}>{instructionTitle}</Text>
           <Text style={styles.instructionCopy}>{instructionCopy}</Text>
-          {recording || pendingRecordingStart ? (
+          {recording ? (
             <View style={styles.stepBar}>
               <View style={[styles.stepBarFill, { width: `${stepProgress * 100}%` }]} />
             </View>
@@ -627,13 +638,13 @@ export default function App() {
         ) : null}
 
         <Pressable
-          style={[styles.primaryButton, (!permission.granted || uploading || pendingRecordingStart || (!recording && !preflight?.ok)) && styles.primaryDisabled]}
-          disabled={!permission.granted || uploading || pendingRecordingStart || (!recording && !preflight?.ok)}
+          style={[styles.primaryButton, (!permission.granted || uploading || (!recording && (!preflight?.ok || !cameraReady))) && styles.primaryDisabled]}
+          disabled={!permission.granted || uploading || (!recording && (!preflight?.ok || !cameraReady))}
           onPress={recording ? finishRecording : startRecording}
         >
           {uploading ? <ActivityIndicator color="#050505" /> : null}
           <Text style={styles.primaryButtonText}>
-            {recording ? "Finish capture" : pendingRecordingStart ? "Preparing camera" : uploading ? "Uploading" : "Start registration"}
+            {recording ? "Finish capture" : uploading ? "Uploading" : cameraReady ? "Start registration" : "Preparing camera"}
           </Text>
         </Pressable>
       </ScrollView>

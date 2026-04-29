@@ -153,30 +153,75 @@ def enroll_from_video(
     finally:
         capture.release()
 
-    selected = _select_samples(bucket_candidates)
-    result.accepted_samples = selected
-    result.coverage = _coverage_payload(bucket_candidates, selected)
-    if selected:
-        result.quality_score = float(sum(sample.quality_score for sample in selected) / len(selected))
+    return _finalize_enrollment_result(result, bucket_candidates, store)
 
-    if not _has_required_coverage(selected):
-        result.status = "failed"
-        if result.latest_rejection_reason is None:
-            result.latest_rejection_reason = "Not enough accepted samples for every capture prompt"
-        return result
 
-    curated_embeddings, template_count = _build_curated_embeddings(selected)
-    if not curated_embeddings:
-        result.status = "failed"
-        result.latest_rejection_reason = "Accepted samples were pruned as unusable outliers"
-        return result
+def enroll_from_frame_files(
+    *,
+    frame_paths: list[str | Path],
+    label: str,
+    config: AppConfig,
+    store: EnrollmentStore,
+    challenge_timeline: list[dict[str, Any]] | None = None,
+) -> VideoEnrollmentResult:
+    label = label.strip()
+    if not label:
+        raise ValueError("Enrollment label cannot be empty")
+    if not frame_paths:
+        raise ValueError("No enrollment frames were uploaded")
 
-    store.upsert_embeddings(label, curated_embeddings, embedder.backend_id)
-    result.status = "completed"
-    result.saved_embedding_count = len(curated_embeddings)
-    result.template_embedding_count = template_count
-    result.latest_rejection_reason = None
-    return result
+    embedder = create_face_embedder(config)
+    liveness_gate = LivenessGate(config.liveness) if config.liveness.enabled else None
+    duration_seconds = max(1.0, len(frame_paths) * MIN_SAMPLE_GAP_SECONDS)
+    timeline = _normalized_timeline(challenge_timeline, duration_seconds)
+    result = VideoEnrollmentResult(
+        status="failed",
+        label=label,
+        embedding_backend=embedder.backend_id,
+        duration_seconds=float(duration_seconds),
+        frame_count=len(frame_paths),
+    )
+    bucket_candidates: dict[str, list[VideoEnrollmentSample]] = {
+        bucket: [] for bucket, _target, _instruction in CAPTURE_PLAN
+    }
+    last_accepted_at: dict[str, float] = {}
+
+    for frame_index, frame_path in enumerate(frame_paths):
+        frame = cv2.imread(str(frame_path))
+        if frame is None or frame.size == 0:
+            _reject(result, "Unable to decode uploaded frame")
+            continue
+        timestamp_ms = (frame_index / max(len(frame_paths) - 1, 1)) * duration_seconds * 1000.0
+        bucket = _bucket_for_timestamp(timestamp_ms, timeline, duration_seconds)
+        if bucket is None:
+            _reject(result, "Frame outside capture prompts")
+            continue
+        result.sampled_frame_count += 1
+        if _bucket_is_full(bucket_candidates, bucket):
+            continue
+        if timestamp_ms - last_accepted_at.get(bucket, -999_999.0) < MIN_SAMPLE_GAP_SECONDS * 1000.0:
+            _reject(result, "Sample arrived too soon after previous candidate")
+            continue
+
+        sample = _evaluate_frame(
+            frame=frame,
+            frame_index=frame_index,
+            timestamp_ms=timestamp_ms,
+            target_bucket=bucket,
+            config=config,
+            embedder=embedder,
+            liveness_gate=liveness_gate,
+            result=result,
+        )
+        if sample is None:
+            continue
+        if _is_duplicate(sample, bucket_candidates):
+            _reject(result, "Near-duplicate enrollment sample")
+            continue
+        bucket_candidates[bucket].append(sample)
+        last_accepted_at[bucket] = timestamp_ms
+
+    return _finalize_enrollment_result(result, bucket_candidates, store)
 
 
 def video_enrollment_result_payload(result: VideoEnrollmentResult, store: EnrollmentStore) -> dict[str, Any]:
@@ -456,6 +501,37 @@ def _select_samples(bucket_candidates: dict[str, list[VideoEnrollmentSample]]) -
         candidates = sorted(bucket_candidates.get(bucket, []), key=lambda sample: sample.quality_score, reverse=True)
         selected.extend(candidates[:target])
     return selected
+
+
+def _finalize_enrollment_result(
+    result: VideoEnrollmentResult,
+    bucket_candidates: dict[str, list[VideoEnrollmentSample]],
+    store: EnrollmentStore,
+) -> VideoEnrollmentResult:
+    selected = _select_samples(bucket_candidates)
+    result.accepted_samples = selected
+    result.coverage = _coverage_payload(bucket_candidates, selected)
+    if selected:
+        result.quality_score = float(sum(sample.quality_score for sample in selected) / len(selected))
+
+    if not _has_required_coverage(selected):
+        result.status = "failed"
+        if result.latest_rejection_reason is None:
+            result.latest_rejection_reason = "Not enough accepted samples for every capture prompt"
+        return result
+
+    curated_embeddings, template_count = _build_curated_embeddings(selected)
+    if not curated_embeddings:
+        result.status = "failed"
+        result.latest_rejection_reason = "Accepted samples were pruned as unusable outliers"
+        return result
+
+    store.upsert_embeddings(result.label, curated_embeddings, result.embedding_backend)
+    result.status = "completed"
+    result.saved_embedding_count = len(curated_embeddings)
+    result.template_embedding_count = template_count
+    result.latest_rejection_reason = None
+    return result
 
 
 def _has_required_coverage(samples: list[VideoEnrollmentSample]) -> bool:

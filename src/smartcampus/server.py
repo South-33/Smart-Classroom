@@ -233,6 +233,50 @@ async def upload_student_enrollment_session_video(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.post("/api/student-enrollment/sessions/{session_id}/frames")
+async def upload_student_enrollment_session_frames(
+    session_id: str,
+    frames: list[UploadFile] = File(...),
+    challenge_timeline_json: str = Form(default="")
+) -> dict:
+    try:
+        challenge_timeline = json.loads(challenge_timeline_json) if challenge_timeline_json else None
+        if challenge_timeline is not None and not isinstance(challenge_timeline, list):
+            raise ValueError("challenge_timeline_json must decode to a list")
+    except (TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if not frames:
+        raise HTTPException(status_code=400, detail="No enrollment frames uploaded")
+
+    session_dir = ROOT_DIR / "data" / "student_enrollment_sessions" / session_id / "frames"
+    session_dir.mkdir(parents=True, exist_ok=True)
+    frame_paths: list[Path] = []
+    total_bytes = 0
+    try:
+        for index, frame in enumerate(frames):
+            frame_path = session_dir / f"frame_{index:03d}.jpg"
+            with frame_path.open("wb") as out_file:
+                shutil.copyfileobj(frame.file, out_file)
+            total_bytes += frame_path.stat().st_size
+            frame_paths.append(frame_path)
+        session = student_enrollment_manager.receive_frames(
+            session_id=session_id,
+            frame_paths=frame_paths,
+            total_bytes=total_bytes,
+            challenge_timeline=challenge_timeline,
+        )
+        return {"session": session}
+    except KeyError as exc:
+        for frame_path in frame_paths:
+            frame_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        for frame_path in frame_paths:
+            frame_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/api/student-enrollment/preflight-frame")
 async def student_enrollment_preflight_frame(
     frame: UploadFile = File(...),
