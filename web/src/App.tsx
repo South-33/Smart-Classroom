@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
+import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
 
 type CoverageBucket = {
   bucket: string;
@@ -55,6 +58,7 @@ type GuidanceSnapshot = {
 };
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://127.0.0.1:8000";
+const CONVEX_URL = import.meta.env.VITE_CONVEX_URL as string | undefined;
 const CAPTURE_STEPS: CaptureStep[] = [
   { bucket: "frontal", title: "Center", instruction: "Look straight ahead and hold still", durationMs: 2400 },
   { bucket: "left", title: "Left", instruction: "Turn your head slightly left", durationMs: 2400 },
@@ -165,6 +169,17 @@ function evaluateGuidanceFrame(canvas: HTMLCanvasElement): GuidanceSnapshot {
 }
 
 export default function App() {
+  if (CONVEX_URL) {
+    return (
+      <ConvexProvider client={new ConvexReactClient(CONVEX_URL)}>
+        <RoutedApp storageMode="convex-r2" />
+      </ConvexProvider>
+    );
+  }
+  return <RoutedApp storageMode="fastapi" />;
+}
+
+function RoutedApp({ storageMode }: { storageMode: "fastapi" | "convex-r2" }) {
   const [route, setRoute] = useState(() => window.location.pathname.includes("student") ? "student" : "station");
 
   function navigate(nextRoute: "station" | "student") {
@@ -178,10 +193,108 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  return route === "student" ? <StudentCapture onNavigate={navigate} /> : <Station onNavigate={navigate} />;
+  return route === "student"
+    ? storageMode === "convex-r2"
+      ? <ConvexStudentCapture onNavigate={navigate} />
+      : <StudentCapture onNavigate={navigate} storageMode="fastapi" />
+    : <Station onNavigate={navigate} storageMode={storageMode} />;
 }
 
-function Station({ onNavigate }: { onNavigate: (route: "station" | "student") => void }) {
+function ConvexStationBridge({ setSessions }: { setSessions: (sessions: StudentEnrollmentSession[]) => void }) {
+  const convexSessions = useQuery(api.enrollment.listSessions, { limit: 30 });
+  useEffect(() => {
+    if (convexSessions) setSessions(convexSessions.map(mapConvexSession));
+  }, [convexSessions, setSessions]);
+  return null;
+}
+
+function mapConvexSession(session: any): StudentEnrollmentSession {
+  return {
+    session_id: session._id,
+    label: session.studentId,
+    status: session.status,
+    created_at: new Date(session.createdAt).toISOString(),
+    updated_at: new Date(session.updatedAt).toISOString(),
+    source_name: session.sourceName ?? null,
+    device_label: session.deviceLabel ?? null,
+    video_bytes: 0,
+    accepted_count: session.acceptedCount ?? 0,
+    target_count: session.targetCount ?? 8,
+    saved_embedding_count: session.savedEmbeddingCount ?? 0,
+    template_embedding_count: session.templateEmbeddingCount ?? 0,
+    quality_score: session.qualityScore ?? null,
+    latest_rejection_reason: session.latestRejectionReason ?? null,
+    error: session.error ?? null,
+    coverage: [],
+  };
+}
+
+function ConvexStudentCapture({ onNavigate }: { onNavigate: (route: "station" | "student") => void }) {
+  const createSession = useMutation(api.enrollment.createSession);
+  const createUploadUrls = useAction(api.r2.createFrameUploadUrls);
+  const markFramesUploaded = useMutation(api.enrollment.markFramesUploaded);
+
+  async function uploadFrames(frames: CapturedFrame[], label: string, setSession: (session: StudentEnrollmentSession | null) => void) {
+    const sessionId = await createSession({
+      studentId: label,
+      sourceName: "Student web app",
+      deviceLabel: navigator.userAgent.slice(0, 120),
+      targetCount: 8,
+    });
+    const baseSession: StudentEnrollmentSession = {
+      session_id: sessionId,
+      label,
+      status: "uploading",
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      source_name: "Student web app",
+      device_label: navigator.userAgent.slice(0, 120),
+      video_bytes: 0,
+      accepted_count: 0,
+      target_count: 8,
+      saved_embedding_count: 0,
+      template_embedding_count: 0,
+      quality_score: null,
+      latest_rejection_reason: null,
+      error: null,
+      coverage: [],
+    };
+    setSession(baseSession);
+    const uploadPlan = await createUploadUrls({
+      sessionId: sessionId as Id<"enrollmentSessions">,
+      frames: frames.map((frame) => ({
+        contentType: frame.blob.type || "image/jpeg",
+        poseBucket: frame.step,
+        timestampMs: frame.timestampMs,
+      })),
+    });
+    await Promise.all(uploadPlan.uploads.map(async (upload, index) => {
+      const response = await fetch(upload.url, {
+        method: "PUT",
+        headers: { "Content-Type": upload.contentType },
+        body: frames[index].blob,
+      });
+      if (!response.ok) throw new Error(`R2 upload failed for frame ${index + 1}`);
+    }));
+    await markFramesUploaded({
+      sessionId: sessionId as Id<"enrollmentSessions">,
+      frames: uploadPlan.uploads.map((upload, index) => ({
+        objectKey: upload.objectKey,
+        sizeBytes: frames[index].blob.size,
+      })),
+    });
+    setSession({
+      ...baseSession,
+      status: "uploaded",
+      video_bytes: frames.reduce((total, frame) => total + frame.blob.size, 0),
+      updated_at: new Date().toISOString(),
+    });
+  }
+
+  return <StudentCapture onNavigate={onNavigate} storageMode="convex-r2" uploadFramesOverride={uploadFrames} />;
+}
+
+function Station({ onNavigate, storageMode }: { onNavigate: (route: "station" | "student") => void; storageMode: "fastapi" | "convex-r2" }) {
   const [health, setHealth] = useState<HealthState>("checking");
   const [sessions, setSessions] = useState<StudentEnrollmentSession[]>([]);
   const [lastRefresh, setLastRefresh] = useState<string | null>(null);
@@ -223,6 +336,7 @@ function Station({ onNavigate }: { onNavigate: (route: "station" | "student") =>
 
   return (
     <main className="station-shell">
+      {storageMode === "convex-r2" ? <ConvexStationBridge setSessions={setSessions} /> : null}
       <header className="station-header">
         <div>
           <p>SmartCampus ID</p>
@@ -230,7 +344,9 @@ function Station({ onNavigate }: { onNavigate: (route: "station" | "student") =>
         </div>
         <div className="header-actions">
           <button className="ghost-button" onClick={() => onNavigate("student")}>Open student view</button>
-          <div className={`health-pill ${health}`}><span />{health === "ready" ? "Backend ready" : health}</div>
+          <div className={`health-pill ${storageMode === "convex-r2" ? "ready" : health}`}>
+            <span />{storageMode === "convex-r2" ? "Convex ready" : health === "ready" ? "Backend ready" : health}
+          </div>
         </div>
       </header>
 
@@ -238,11 +354,11 @@ function Station({ onNavigate }: { onNavigate: (route: "station" | "student") =>
         <div>
           <span className="eyebrow">Student web link</span>
           <strong>{studentUrl}</strong>
-          <p>Open this on the phone browser for the web enrollment flow. If camera is blocked on iPhone over LAN HTTP, use Expo for the demo or run this through HTTPS/tunnel.</p>
+          <p>Open this on the phone browser for the web enrollment flow. Use the Vercel HTTPS URL once deployed; local LAN HTTP can block iPhone camera.</p>
         </div>
         <div className="hero-side">
-          <span>API</span>
-          <code>{phoneApiBase}</code>
+          <span>{storageMode === "convex-r2" ? "Storage" : "API"}</span>
+          <code>{storageMode === "convex-r2" ? "Convex + R2 direct upload" : phoneApiBase}</code>
           <button className="refresh-button" onClick={() => void refresh()}>Refresh</button>
         </div>
       </section>
@@ -269,7 +385,15 @@ function Station({ onNavigate }: { onNavigate: (route: "station" | "student") =>
   );
 }
 
-function StudentCapture({ onNavigate }: { onNavigate: (route: "station" | "student") => void }) {
+function StudentCapture({
+  onNavigate,
+  storageMode,
+  uploadFramesOverride,
+}: {
+  onNavigate: (route: "station" | "student") => void;
+  storageMode: "fastapi" | "convex-r2";
+  uploadFramesOverride?: (frames: CapturedFrame[], label: string, setSession: (session: StudentEnrollmentSession | null) => void) => Promise<void>;
+}) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const captureTimerRef = useRef<number | null>(null);
@@ -378,6 +502,21 @@ function StudentCapture({ onNavigate }: { onNavigate: (route: "station" | "stude
       setError("Not enough frames captured. Hold still and try again.");
       return;
     }
+    if (storageMode === "convex-r2") {
+      if (!uploadFramesOverride) {
+        setError("Convex/R2 upload mode is not ready.");
+        return;
+      }
+      setUploading(true);
+      try {
+        await uploadFramesOverride(framesRef.current, studentId.trim() || "demo-student", setSession);
+      } catch (exc) {
+        setError(exc instanceof Error ? exc.message : "Convex/R2 upload failed");
+      } finally {
+        setUploading(false);
+      }
+      return;
+    }
     await uploadFrames(framesRef.current);
   }
 
@@ -449,7 +588,7 @@ function StudentCapture({ onNavigate }: { onNavigate: (route: "station" | "stude
             {capturing ? guidance?.prompt ?? "Checking frame quality" : cameraReady ? "Camera ready" : "Camera needed"}
           </span>
           <h1>{capturing ? activeStep.step.title : session?.status === "completed" ? "Enrollment complete" : "Ready to enroll"}</h1>
-          <p>{capturing ? activeStep.step.instruction : session ? getStatusCopy(session) : "Align your face in the oval. Today this uses basic lighting/sharpness gates; the face tracker drops into the same guidance adapter."}</p>
+          <p>{capturing ? activeStep.step.instruction : session ? getStatusCopy(session) : storageMode === "convex-r2" ? "Convex/R2 mode is selected. Set R2 env vars before direct uploads." : "Align your face in the oval. Today this uses basic lighting/sharpness gates; the face tracker drops into the same guidance adapter."}</p>
           {capturing ? <b style={{ width: `${stepProgress * 100}%` }} /> : null}
         </div>
       </section>

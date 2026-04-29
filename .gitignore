@@ -17,5 +17,8 @@ Liveness test/
 yolo11n.pt
 web/node_modules/
 web/dist/
+web/.agents/
+web/.claude/
+web/skills-lock.json
 student-app/node_modules/
 .expo/
