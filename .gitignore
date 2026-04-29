@@ -20,5 +20,6 @@ web/dist/
 web/.agents/
 web/.claude/
 web/skills-lock.json
+web/convex/_generated/ai/
 student-app/node_modules/
 .expo/
