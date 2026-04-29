@@ -12,7 +12,8 @@ from fastapi.responses import Response
 import numpy as np
 
 from .backends import backend_id_for_name
-from .config import AppConfig
+from .config import AppConfig, default_config_payload
+from .enrollment_video import enroll_from_video, video_enrollment_result_payload
 from .identity import EnrollmentStore
 from .runtime import SmartCampusRuntime
 
@@ -26,6 +27,7 @@ app = FastAPI(title="SmartCampus Doorway API")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+):5173",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"]
@@ -78,6 +80,52 @@ def health() -> dict:
 @app.get("/api/enrollment")
 def get_active_enrollment(embedding_backend: str) -> dict:
     return enrollment_response(backend_store_for_id(embedding_backend))
+
+
+@app.post("/api/student-enrollment/video")
+async def enroll_student_from_video(
+    video: UploadFile = File(...),
+    label: str = Form(...),
+    challenge_timeline_json: str = Form(default=""),
+    config_json: str = Form(default="")
+) -> dict:
+    try:
+        if config_json:
+            config_payload = json.loads(config_json)
+        else:
+            preset_payload = runtime.preset_payload_for_id("yolo26s-bytetrack-adaface-efficient")
+            config_payload = preset_payload["config"] if preset_payload is not None else default_config_payload()
+        config = app_config_from_payload(config_payload)
+        store = store_for_config(config)
+        challenge_timeline = json.loads(challenge_timeline_json) if challenge_timeline_json else None
+        if challenge_timeline is not None and not isinstance(challenge_timeline, list):
+            raise ValueError("challenge_timeline_json must decode to a list")
+    except (TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    suffix = Path(video.filename or "student-enrollment.webm").suffix or ".webm"
+    with tempfile.NamedTemporaryFile("wb", suffix=suffix, delete=False) as tmp_file:
+        tmp_path = Path(tmp_file.name)
+        tmp_file.write(await video.read())
+
+    try:
+        result = enroll_from_video(
+            video_path=tmp_path,
+            label=label,
+            config=config,
+            store=store,
+            challenge_timeline=challenge_timeline,
+        )
+        if result.status == "completed":
+            with runtime.enrollment_lock:
+                runtime.enrollment_registry.save(runtime.enrollment_registry_path)
+        return video_enrollment_result_payload(result, store)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # pragma: no cover - model/runtime surface
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 
 @app.post("/api/enrollment")

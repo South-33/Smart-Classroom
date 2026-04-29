@@ -1,5 +1,6 @@
 import { startTransition, useDeferredValue, useEffect, useRef, useState, useTransition } from "react";
 import { BenchmarkLab } from "./BenchmarkLab";
+import { StudentEnroll } from "./StudentEnroll";
 
 type JobStatus = "idle" | "queued" | "running" | "completed" | "failed";
 type SourceMode = "video" | "camera";
@@ -454,6 +455,10 @@ function buildPreviewConstraints(previewDeviceId: string): MediaTrackConstraints
 }
 
 export default function App() {
+  if (window.location.pathname === "/student-enroll") {
+    return <StudentEnroll />;
+  }
+
   const [sourceMode, setSourceMode] = useState<SourceMode>("video");
   const [axis, setAxis] = useState<Axis>("x");
   const [outsideMax, setOutsideMax] = useState(0.4);
