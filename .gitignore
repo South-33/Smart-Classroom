@@ -11,3 +11,5 @@ Liveness test/
 yolo11n.pt
 web/node_modules/
 web/dist/
+student-app/node_modules/
+.expo/
