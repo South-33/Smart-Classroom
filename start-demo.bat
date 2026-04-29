@@ -7,13 +7,15 @@ set API_PORT=8000
 
 echo SmartCampus student enrollment demo
 echo.
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -Command "$ip=(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1 -ExpandProperty IPAddress); if ($ip) { $ip } else { 'YOUR_LAPTOP_IP' }"`) do set LAPTOP_IP=%%I
+
 echo This starts:
 echo   1. FastAPI backend on http://0.0.0.0:%API_PORT%
 echo   2. Enrollment station on http://127.0.0.1:%WEB_PORT%
 echo   3. Expo Go student app
 echo.
-echo Use your laptop Wi-Fi IPv4 in the phone app, for example:
-echo   http://YOUR_LAPTOP_IP:%API_PORT%
+echo Put this Laptop API in the phone app:
+echo   http://%LAPTOP_IP%:%API_PORT%
 echo.
 
 start "SmartCampus API" powershell -NoExit -Command "Set-Location -LiteralPath '%ROOT%'; python -m uvicorn src.smartcampus.server:app --host 0.0.0.0 --port %API_PORT%"
@@ -27,6 +29,7 @@ timeout /t 2 /nobreak >nul
 
 start "" "http://127.0.0.1:%WEB_PORT%"
 
-echo Started. Keep the three command windows open while demoing.
+echo Started.
+echo Keep the API, Enrollment Station, and Expo windows open while demoing.
 echo.
-pause
+timeout /t 8 /nobreak >nul
