@@ -125,6 +125,7 @@ export default function App() {
   const cameraRef = useRef<CameraView | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startedAtRef = useRef<number | null>(null);
+  const recordingRef = useRef(false);
   const timelineRef = useRef(buildTimeline());
 
   const [permission, requestPermission] = useCameraPermissions();
@@ -207,13 +208,13 @@ export default function App() {
       const nextElapsed = Date.now() - startedAtRef.current;
       setElapsedMs(nextElapsed);
       if (nextElapsed >= totalDurationMs + 350) {
-        void stopRecording();
+        finishRecording();
       }
     }, 80);
   }
 
   async function startRecording() {
-    if (!cameraRef.current || recording || uploading || pendingRecordingStart) return;
+    if (!cameraRef.current || recordingRef.current || uploading || pendingRecordingStart) return;
     if (!backendReady) {
       setError("Laptop API is not reachable. Check the IP address and that FastAPI is running on port 8000.");
       return;
@@ -232,8 +233,9 @@ export default function App() {
   }
 
   async function recordGuidedClip() {
-    if (!cameraRef.current || recording || uploading) return;
+    if (!cameraRef.current || recordingRef.current || uploading) return;
     startedAtRef.current = Date.now();
+    recordingRef.current = true;
     setRecording(true);
     startTimer();
 
@@ -242,6 +244,7 @@ export default function App() {
         maxDuration: Math.ceil((totalDurationMs + 800) / 1000)
       });
       stopTimer();
+      recordingRef.current = false;
       setRecording(false);
       setCameraReady(false);
       setCameraMode("picture");
@@ -250,6 +253,7 @@ export default function App() {
       }
     } catch (exc) {
       stopTimer();
+      recordingRef.current = false;
       setRecording(false);
       setCameraReady(false);
       setCameraMode("picture");
@@ -258,8 +262,8 @@ export default function App() {
     }
   }
 
-  async function stopRecording() {
-    if (!recording) return;
+  function finishRecording() {
+    if (!recordingRef.current) return;
     cameraRef.current?.stopRecording();
     stopTimer();
   }
@@ -625,7 +629,7 @@ export default function App() {
         <Pressable
           style={[styles.primaryButton, (!permission.granted || uploading || pendingRecordingStart || (!recording && !preflight?.ok)) && styles.primaryDisabled]}
           disabled={!permission.granted || uploading || pendingRecordingStart || (!recording && !preflight?.ok)}
-          onPress={recording ? stopRecording : startRecording}
+          onPress={recording ? finishRecording : startRecording}
         >
           {uploading ? <ActivityIndicator color="#050505" /> : null}
           <Text style={styles.primaryButtonText}>
