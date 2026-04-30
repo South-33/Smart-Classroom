@@ -64,8 +64,8 @@ function formatBucket(bucket: string): string {
   if (bucket === "frontal") return "Frontal";
   if (bucket === "left") return "Left";
   if (bucket === "right") return "Right";
-  if (bucket === "leftStrong") return "Left+";
-  if (bucket === "rightStrong") return "Right+";
+  if (bucket === "up") return "Up";
+  if (bucket === "down") return "Down";
   return bucket;
 }
 
@@ -120,24 +120,6 @@ function mapCoverPoint(
   return {
     x: point.x,
     y: (point.y * renderedHeight - cropY) / container.clientHeight,
-  };
-}
-
-function mapCoverPointToGuide(
-  point: { x: number; y: number },
-  video: HTMLVideoElement | null,
-  container: HTMLElement | null,
-  guide: HTMLElement | null
-): { x: number; y: number } {
-  const coverPoint = mapCoverPoint(point, video, container);
-  if (!container || !guide || !container.clientWidth || !container.clientHeight || !guide.clientWidth || !guide.clientHeight) {
-    return coverPoint;
-  }
-  const guideLeft = guide.offsetLeft;
-  const guideTop = guide.offsetTop;
-  return {
-    x: (coverPoint.x * container.clientWidth - guideLeft) / guide.clientWidth,
-    y: (coverPoint.y * container.clientHeight - guideTop) / guide.clientHeight,
   };
 }
 
@@ -403,7 +385,7 @@ function StudentCapture({
   const targetPaths = guidance?.targetPaths ?? makeTargetPaths(activeStep);
   const livePaths = guidance?.livePaths.map((path) => ({
     ...path,
-    points: path.points.map((point) => mapCoverPointToGuide(point, videoRef.current, cameraRef.current, faceTargetRef.current)),
+    points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
   })) ?? [];
   const captureLabel = capturing ? guidance?.prompt ?? "Loading face tracker" : modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed";
 
@@ -599,22 +581,18 @@ function StudentCapture({
           <strong>SmartCampus ID</strong>
         </div>
         <div className="face-target" ref={faceTargetRef}>
-          {Array.from({ length: 64 }).map((_, index) => (
-            <i
-              key={index}
-              className={index / 64 <= progress ? "active" : ""}
-              style={{ transform: `rotate(${index * 5.625}deg) translateY(var(--ring-radius))` }}
-            />
-          ))}
-          <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <div className="hold-progress" style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
+          <svg className="target-overlay" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
             {targetPaths.map((path) => (
               <polyline key={`target-${path.id}`} className="target-line" points={toSvgPoints(path.points)} />
             ))}
+          </svg>
+        </div>
+        <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             {livePaths.map((path) => (
               <polyline key={`live-${path.id}`} className="live-line" points={toSvgPoints(path.points)} />
             ))}
-          </svg>
-        </div>
+        </svg>
         <div className={capturing ? "student-guidance active" : "student-guidance idle"}>
           <span className={guidance?.ok ? "ready" : "adjust"}>
             {captureLabel}
@@ -627,7 +605,7 @@ function StudentCapture({
       <section className="student-sheet">
         <div className="student-status-copy">
           <strong>{session?.status === "completed" ? "Enrollment complete" : capturing ? activeStep.title : "Ready to enroll"}</strong>
-          <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Align the live green face outline with the white guide. The app captures automatically after each stable pose."}</span>
+          <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Align the live green face outline with the white guide. Distance is checked continuously; the app captures each pose automatically when stable."}</span>
         </div>
         <label>
           <span>Student ID</span>
@@ -639,8 +617,8 @@ function StudentCapture({
         <div className="guidance-panel">
           <Metric label="Frames" value={`${acceptedFrameCount}/${TARGET_FRAME_COUNT}`} />
           <Metric label="Yaw" value={guidance ? String(Math.round(guidance.yaw)) : "--"} />
-          <Metric label="Light" value={guidance ? String(guidance.brightnessMean) : "--"} />
-          <Metric label="Blur" value={guidance ? String(guidance.blurScore) : "--"} />
+          <Metric label="Pitch" value={guidance ? String(Math.round(guidance.pitch)) : "--"} />
+          <Metric label="Distance" value={guidance ? String(guidance.scale.toFixed(2)) : "--"} />
         </div>
         {error ? <div className="student-error">{error}</div> : null}
         {session ? <SessionMini session={session} /> : null}

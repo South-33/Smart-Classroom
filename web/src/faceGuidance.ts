@@ -1,6 +1,6 @@
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 
-export type PoseBucket = "frontal" | "left" | "right" | "leftStrong" | "rightStrong";
+export type PoseBucket = "frontal" | "left" | "right" | "up" | "down";
 
 export type PoseTarget = {
   bucket: PoseBucket;
@@ -98,8 +98,8 @@ const POSE_TARGETS: PoseTarget[] = [
   { bucket: "frontal", title: "Look straight", instruction: "Align the face outline and hold still", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
   { bucket: "left", title: "Turn left", instruction: "Use a gentle three-quarter turn", yaw: [-34, -16], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "right", title: "Turn right", instruction: "Use a gentle three-quarter turn", yaw: [16, 34], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "leftStrong", title: "Turn left more", instruction: "Keep both eyes mostly visible", yaw: [-48, -30], pitch: [-18, 18], roll: [-13, 13] },
-  { bucket: "rightStrong", title: "Turn right more", instruction: "Keep both eyes mostly visible", yaw: [30, 48], pitch: [-18, 18], roll: [-13, 13] },
+  { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [12, 28], roll: [-12, 12] },
+  { bucket: "down", title: "Lower chin", instruction: "Look slightly down without hiding your face", yaw: [-16, 16], pitch: [-28, -12], roll: [-12, 12] },
 ];
 
 const HOLD_MS = 700;
@@ -145,15 +145,20 @@ export function makeTargetPoints(target: PoseTarget): GuidePoint[] {
 }
 
 export function makeTargetPaths(target: PoseTarget): GuidePath[] {
-  const yaw = target.bucket === "left" ? -25 : target.bucket === "right" ? 25 : target.bucket === "leftStrong" ? -40 : target.bucket === "rightStrong" ? 40 : 0;
+  const yaw = target.bucket === "left" ? -25 : target.bucket === "right" ? 25 : 0;
+  const pitch = target.bucket === "up" ? 18 : target.bucket === "down" ? -18 : 0;
   const projected = new Map<number, { x: number; y: number }>();
   const yawRad = yaw * Math.PI / 180;
+  const pitchRad = pitch * Math.PI / 180;
   for (const path of FACE_WIREFRAME) {
     for (const index of path.indices) {
       const vertex = CANONICAL_FACE_VERTICES[index];
       if (!vertex || projected.has(index)) continue;
       const [x, y, z] = vertex;
-      projected.set(index, { x: x * Math.cos(yawRad) + z * Math.sin(yawRad), y: -y });
+      const yawX = x * Math.cos(yawRad) + z * Math.sin(yawRad);
+      const yawZ = -x * Math.sin(yawRad) + z * Math.cos(yawRad);
+      const pitchY = y * Math.cos(pitchRad) - yawZ * Math.sin(pitchRad);
+      projected.set(index, { x: yawX, y: -pitchY });
     }
   }
   const all = Array.from(projected.values());
@@ -170,8 +175,8 @@ export function makeTargetPaths(target: PoseTarget): GuidePath[] {
       .map((index) => projected.get(index))
       .filter(Boolean)
       .map((point) => ({
-        x: TARGET_CENTER.x + ((point.x - centerX) / scale) * 0.72,
-        y: TARGET_CENTER.y + ((point.y - centerY) / scale) * 0.82,
+        x: TARGET_CENTER.x + ((point.x - centerX) / scale) * 0.66,
+        y: TARGET_CENTER.y + ((point.y - centerY) / scale) * 0.76,
         kind: "target",
       })),
   }));
@@ -413,8 +418,8 @@ function guidancePrompt(input: {
   if (!input.poseOk) {
     if (input.target.bucket === "left") return input.yaw > input.target.yaw[1] ? "Turn farther left." : "Turn slightly back.";
     if (input.target.bucket === "right") return input.yaw < input.target.yaw[0] ? "Turn farther right." : "Turn slightly back.";
-    if (input.target.bucket === "leftStrong") return input.yaw > input.target.yaw[1] ? "Turn left a bit more." : "Turn slightly back.";
-    if (input.target.bucket === "rightStrong") return input.yaw < input.target.yaw[0] ? "Turn right a bit more." : "Turn slightly back.";
+    if (input.target.bucket === "up") return input.pitch < input.target.pitch[0] ? "Lift your chin." : "Lower slightly.";
+    if (input.target.bucket === "down") return input.pitch > input.target.pitch[1] ? "Lower your chin." : "Lift slightly.";
     return "Look straight ahead.";
   }
   if (!input.stable) return "Hold still.";
