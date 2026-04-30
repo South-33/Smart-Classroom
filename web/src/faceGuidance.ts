@@ -94,6 +94,58 @@ const CANONICAL_FACE_VERTICES: Record<number, [number, number, number]> = {
   405: [1.3251, -5.1065, 5.205], 409: [2.2853, -4.0512, 4.5824], 454: [7.6642, 0.6731, -2.4359],
 };
 
+type StaticGuidePath = { id: string; points: Array<[number, number]> };
+
+function mirrorGuide(paths: StaticGuidePath[]): StaticGuidePath[] {
+  return paths.map((path) => ({
+    id: path.id,
+    points: path.points.map(([x, y]) => [1 - x, y]),
+  }));
+}
+
+const FRONTAL_GUIDE: StaticGuidePath[] = [
+  { id: "outline", points: [[0.25, 0.25], [0.2, 0.38], [0.21, 0.54], [0.27, 0.7], [0.38, 0.82], [0.5, 0.86], [0.62, 0.82], [0.73, 0.7], [0.79, 0.54], [0.8, 0.38], [0.75, 0.25]] },
+  { id: "left-brow", points: [[0.27, 0.28], [0.36, 0.25], [0.45, 0.27]] },
+  { id: "right-brow", points: [[0.55, 0.27], [0.64, 0.25], [0.73, 0.28]] },
+  { id: "left-eye", points: [[0.3, 0.38], [0.37, 0.35], [0.44, 0.38], [0.37, 0.41], [0.3, 0.38]] },
+  { id: "right-eye", points: [[0.56, 0.38], [0.63, 0.35], [0.7, 0.38], [0.63, 0.41], [0.56, 0.38]] },
+  { id: "nose", points: [[0.5, 0.37], [0.48, 0.5], [0.46, 0.59], [0.5, 0.62], [0.54, 0.59]] },
+  { id: "mouth", points: [[0.37, 0.7], [0.45, 0.67], [0.55, 0.67], [0.63, 0.7], [0.55, 0.74], [0.45, 0.74], [0.37, 0.7]] },
+];
+
+const LEFT_GUIDE: StaticGuidePath[] = [
+  { id: "profile", points: [[0.59, 0.22], [0.49, 0.25], [0.4, 0.35], [0.36, 0.5], [0.39, 0.64], [0.47, 0.78], [0.58, 0.85], [0.7, 0.8], [0.78, 0.68], [0.83, 0.53], [0.82, 0.37], [0.75, 0.27], [0.66, 0.23], [0.59, 0.22]] },
+  { id: "brow", points: [[0.39, 0.31], [0.49, 0.27], [0.6, 0.3]] },
+  { id: "eye-near", points: [[0.42, 0.39], [0.5, 0.36], [0.59, 0.39], [0.5, 0.42], [0.42, 0.39]] },
+  { id: "eye-far", points: [[0.66, 0.39], [0.71, 0.37], [0.76, 0.39], [0.71, 0.41], [0.66, 0.39]] },
+  { id: "nose", points: [[0.56, 0.38], [0.5, 0.51], [0.41, 0.55], [0.49, 0.58], [0.57, 0.56]] },
+  { id: "mouth", points: [[0.44, 0.68], [0.53, 0.65], [0.64, 0.67], [0.56, 0.72], [0.47, 0.71], [0.44, 0.68]] },
+];
+
+const UP_GUIDE: StaticGuidePath[] = [
+  { id: "outline", points: [[0.24, 0.29], [0.2, 0.44], [0.24, 0.62], [0.34, 0.77], [0.5, 0.85], [0.66, 0.77], [0.76, 0.62], [0.8, 0.44], [0.76, 0.29]] },
+  { id: "brows", points: [[0.28, 0.29], [0.39, 0.26], [0.5, 0.28], [0.61, 0.26], [0.72, 0.29]] },
+  { id: "eyes", points: [[0.31, 0.39], [0.39, 0.37], [0.47, 0.39], [0.53, 0.39], [0.61, 0.37], [0.69, 0.39]] },
+  { id: "nose", points: [[0.5, 0.38], [0.43, 0.55], [0.5, 0.61], [0.57, 0.55], [0.5, 0.38]] },
+  { id: "mouth", points: [[0.36, 0.7], [0.45, 0.67], [0.55, 0.67], [0.64, 0.7], [0.55, 0.75], [0.45, 0.75], [0.36, 0.7]] },
+];
+
+const DOWN_GUIDE: StaticGuidePath[] = [
+  { id: "outline", points: [[0.25, 0.2], [0.2, 0.33], [0.21, 0.5], [0.29, 0.67], [0.4, 0.78], [0.5, 0.82], [0.6, 0.78], [0.71, 0.67], [0.79, 0.5], [0.8, 0.33], [0.75, 0.2]] },
+  { id: "brows", points: [[0.28, 0.34], [0.39, 0.3], [0.5, 0.32], [0.61, 0.3], [0.72, 0.34]] },
+  { id: "eyes", points: [[0.31, 0.45], [0.39, 0.43], [0.47, 0.45], [0.53, 0.45], [0.61, 0.43], [0.69, 0.45]] },
+  { id: "nose", points: [[0.5, 0.43], [0.48, 0.56], [0.46, 0.63], [0.5, 0.66], [0.54, 0.63]] },
+  { id: "mouth", points: [[0.38, 0.7], [0.46, 0.68], [0.54, 0.68], [0.62, 0.7]] },
+];
+
+const POSE_GUIDE_PATHS: Record<PoseBucket, StaticGuidePath[]> = {
+  frontal: FRONTAL_GUIDE,
+  left: LEFT_GUIDE,
+  right: mirrorGuide(LEFT_GUIDE),
+  up: UP_GUIDE,
+  down: DOWN_GUIDE,
+};
+
 const POSE_TARGETS: PoseTarget[] = [
   { bucket: "frontal", title: "Look straight", instruction: "Face the guide and hold still", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
   { bucket: "left", title: "Turn left", instruction: "Use a gentle three-quarter turn", yaw: [-34, -16], pitch: [-16, 16], roll: [-12, 12] },
@@ -145,40 +197,10 @@ export function makeTargetPoints(target: PoseTarget): GuidePoint[] {
 }
 
 export function makeTargetPaths(target: PoseTarget): GuidePath[] {
-  const yaw = target.bucket === "left" ? -25 : target.bucket === "right" ? 25 : 0;
-  const pitch = target.bucket === "up" ? 18 : target.bucket === "down" ? -18 : 0;
-  const projected = new Map<number, { x: number; y: number }>();
-  const yawRad = yaw * Math.PI / 180;
-  const pitchRad = pitch * Math.PI / 180;
-  for (const path of FACE_WIREFRAME) {
-    for (const index of path.indices) {
-      const vertex = CANONICAL_FACE_VERTICES[index];
-      if (!vertex || projected.has(index)) continue;
-      const [x, y, z] = vertex;
-      const yawX = x * Math.cos(yawRad) + z * Math.sin(yawRad);
-      const yawZ = -x * Math.sin(yawRad) + z * Math.cos(yawRad);
-      const pitchY = y * Math.cos(pitchRad) - yawZ * Math.sin(pitchRad);
-      projected.set(index, { x: yawX, y: -pitchY });
-    }
-  }
-  const all = Array.from(projected.values());
-  const minX = Math.min(...all.map((point) => point.x));
-  const maxX = Math.max(...all.map((point) => point.x));
-  const minY = Math.min(...all.map((point) => point.y));
-  const maxY = Math.max(...all.map((point) => point.y));
-  const centerX = (minX + maxX) / 2;
-  const centerY = (minY + maxY) / 2;
-  const scale = Math.max(maxX - minX, maxY - minY);
-  return FACE_WIREFRAME.map((path) => ({
+  const paths = POSE_GUIDE_PATHS[target.bucket] ?? POSE_GUIDE_PATHS.frontal;
+  return paths.map((path) => ({
     id: path.id,
-    points: path.indices
-      .map((index) => projected.get(index))
-      .filter(Boolean)
-      .map((point) => ({
-        x: TARGET_CENTER.x + ((point.x - centerX) / scale) * 0.66,
-        y: TARGET_CENTER.y + ((point.y - centerY) / scale) * 0.76,
-        kind: "target",
-      })),
+    points: path.points.map(([x, y]) => ({ x, y, kind: "target" })),
   }));
 }
 
