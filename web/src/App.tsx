@@ -6,7 +6,7 @@ import {
   analyzeFaceFrame,
   getPoseTargets,
   loadFaceLandmarker,
-  makeTargetPoints,
+  makeTargetPaths,
   type FaceGuidanceResult,
   type PoseTarget,
 } from "./faceGuidance";
@@ -64,8 +64,8 @@ function formatBucket(bucket: string): string {
   if (bucket === "frontal") return "Frontal";
   if (bucket === "left") return "Left";
   if (bucket === "right") return "Right";
-  if (bucket === "up") return "Up";
-  if (bucket === "down") return "Down";
+  if (bucket === "leftStrong") return "Left+";
+  if (bucket === "rightStrong") return "Right+";
   return bucket;
 }
 
@@ -91,6 +91,36 @@ function getStatusCopy(session: StudentEnrollmentSession): string {
   if (session.status === "completed") return `${session.saved_embedding_count} embeddings saved for this student.`;
   if (session.status === "failed") return session.error ?? session.latest_rejection_reason ?? "Enrollment failed.";
   return session.source_name ?? "Session active.";
+}
+
+function toSvgPoints(points: Array<{ x: number; y: number }>): string {
+  return points.map((point) => `${(point.x * 100).toFixed(2)},${(point.y * 100).toFixed(2)}`).join(" ");
+}
+
+function mapCoverPoint(
+  point: { x: number; y: number },
+  video: HTMLVideoElement | null,
+  container: HTMLElement | null
+): { x: number; y: number } {
+  if (!video || !container || !video.videoWidth || !video.videoHeight || !container.clientWidth || !container.clientHeight) {
+    return point;
+  }
+  const videoAspect = video.videoWidth / video.videoHeight;
+  const containerAspect = container.clientWidth / container.clientHeight;
+  if (videoAspect > containerAspect) {
+    const renderedWidth = container.clientHeight * videoAspect;
+    const cropX = (renderedWidth - container.clientWidth) / 2;
+    return {
+      x: (point.x * renderedWidth - cropX) / container.clientWidth,
+      y: point.y,
+    };
+  }
+  const renderedHeight = container.clientWidth / videoAspect;
+  const cropY = (renderedHeight - container.clientHeight) / 2;
+  return {
+    x: point.x,
+    y: (point.y * renderedHeight - cropY) / container.clientHeight,
+  };
 }
 
 function buildTimelineFromFrames(frames: CapturedFrame[]): Array<{ bucket: string; start_ms: number; end_ms: number }> {
@@ -328,6 +358,7 @@ function StudentCapture({
   uploadFramesOverride?: (frames: CapturedFrame[], label: string, setSession: (session: StudentEnrollmentSession | null) => void) => Promise<void>;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const cameraRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const startedAtRef = useRef<number>(0);
@@ -350,7 +381,12 @@ function StudentCapture({
 
   const activeStep = CAPTURE_STEPS[Math.min(activeStepIndex, CAPTURE_STEPS.length - 1)];
   const progress = Math.min(1, (acceptedFrameCount + (guidance?.holdProgress ?? 0)) / TARGET_FRAME_COUNT);
-  const targetPoints = guidance?.targetPoints ?? makeTargetPoints(activeStep);
+  const targetPaths = guidance?.targetPaths ?? makeTargetPaths(activeStep);
+  const livePaths = guidance?.livePaths.map((path) => ({
+    ...path,
+    points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
+  })) ?? [];
+  const captureLabel = capturing ? guidance?.prompt ?? "Loading face tracker" : modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed";
 
   useEffect(() => {
     void startCamera();
@@ -536,7 +572,7 @@ function StudentCapture({
 
   return (
     <main className="student-shell">
-      <section className="phone-camera">
+      <section className="phone-camera" ref={cameraRef}>
         <video ref={videoRef} className="student-video" muted playsInline />
         <div className="camera-scrim" />
         <div className="phone-topbar">
@@ -548,28 +584,32 @@ function StudentCapture({
             <i
               key={index}
               className={index / 64 <= progress ? "active" : ""}
-              style={{ transform: `rotate(${index * 5.625}deg) translateY(-186px)` }}
+              style={{ transform: `rotate(${index * 5.625}deg) translateY(var(--ring-radius))` }}
             />
           ))}
         </div>
         <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {targetPoints.map((point, index) => (
-            <circle key={`target-${index}`} className="target-dot" cx={point.x * 100} cy={point.y * 100} r="0.92" />
+          {targetPaths.map((path) => (
+            <polyline key={`target-${path.id}`} className="target-line" points={toSvgPoints(path.points)} />
           ))}
-          {guidance?.livePoints.map((point, index) => (
-            <circle key={`live-${index}`} className="live-dot" cx={point.x * 100} cy={point.y * 100} r="1.05" />
+          {livePaths.map((path) => (
+            <polyline key={`live-${path.id}`} className="live-line" points={toSvgPoints(path.points)} />
           ))}
         </svg>
-        <div className="student-guidance">
+        <div className={capturing ? "student-guidance active" : "student-guidance idle"}>
           <span className={guidance?.ok ? "ready" : "adjust"}>
-            {capturing ? guidance?.prompt ?? "Loading face tracker" : modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed"}
+            {captureLabel}
           </span>
-          <h1>{capturing ? activeStep.title : session?.status === "completed" ? "Enrollment complete" : "Ready to enroll"}</h1>
-          <p>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Match the live face dots to the guide. Capture happens automatically when each pose is stable."}</p>
+          {capturing ? <h1>{activeStep.title}</h1> : null}
+          {capturing ? <p>{activeStep.instruction}</p> : null}
           {capturing ? <b style={{ width: `${(guidance?.holdProgress ?? 0) * 100}%` }} /> : null}
         </div>
       </section>
       <section className="student-sheet">
+        <div className="student-status-copy">
+          <strong>{session?.status === "completed" ? "Enrollment complete" : capturing ? activeStep.title : "Ready to enroll"}</strong>
+          <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Align the live green face outline with the white guide. The app captures automatically after each stable pose."}</span>
+        </div>
         <label>
           <span>Student ID</span>
           <input value={studentId} onChange={(event) => setStudentId(event.target.value)} disabled={capturing || uploading} />
