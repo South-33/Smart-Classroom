@@ -64,6 +64,36 @@ const FACE_WIREFRAME = [
   { id: "jaw", indices: [234, 93, 132, 58, 172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288, 361, 323, 454] },
 ];
 
+// Subset of MediaPipe's canonical face model vertices for the visible guide paths.
+// Source: google-ai-edge/mediapipe canonical_face_model.obj.
+const CANONICAL_FACE_VERTICES: Record<number, [number, number, number]> = {
+  0: [0, -3.4064, 5.9795], 1: [0, -1.1269, 7.4756], 2: [0, -2.089, 6.0583],
+  4: [0, -0.4632, 7.5866], 5: [0, 0.3657, 7.2429], 6: [0, 2.4733, 5.7886],
+  17: [0, -5.3651, 5.5354], 33: [-4.4459, 2.664, 3.1734], 37: [-0.7115, -3.3294, 5.877],
+  39: [-1.4316, -3.501, 5.4962], 40: [-1.9149, -3.8031, 5.0289], 58: [-6.7197, -4.7886, -1.7454],
+  61: [-2.4562, -4.3426, 4.2839], 63: [-4.9859, 4.8025, 3.752], 66: [-2.7603, 5.101, 5.016],
+  70: [-5.721, 4.2546, 2.8309], 84: [-0.6996, -5.2919, 5.4483], 91: [-1.8386, -4.8287, 4.8237],
+  93: [-7.5422, -1.0493, -2.4313], 97: [-0.5974, -2.0137, 5.8665], 98: [-1.4056, -1.7142, 5.2411],
+  105: [-3.9866, 5.1095, 4.4663], 107: [-1.3956, 5.012, 5.316], 132: [-7.2709, -2.8909, -2.2525],
+  133: [-1.8564, 2.5852, 3.7579], 136: [-5.0853, -7.1786, 0.7147], 144: [-3.6701, 2.3602, 3.6352],
+  146: [-2.1961, -4.5983, 4.4798], 148: [-1.2929, -9.2959, 4.0941], 149: [-3.2107, -8.5333, 2.802],
+  150: [-4.0689, -7.9931, 1.9251], 152: [0, -9.4034, 4.2645], 153: [-2.724, 2.3158, 3.7772],
+  158: [-2.724, 2.9618, 3.8718], 160: [-3.6701, 2.9277, 3.7243], 168: [0, 3.271, 5.236],
+  172: [-5.9405, -6.2236, -0.6315], 176: [-2.309, -8.9742, 3.6091], 181: [-1.3251, -5.1065, 5.205],
+  185: [-2.2853, -4.0512, 4.5824], 195: [0, 1.0594, 6.7746], 197: [0, 1.7284, 6.3167],
+  234: [-7.6642, 0.6731, -2.4359], 263: [4.4459, 2.664, 3.1734], 267: [0.7115, -3.3294, 5.877],
+  269: [1.4316, -3.501, 5.4962], 270: [1.9149, -3.8031, 5.0289], 288: [6.7197, -4.7886, -1.7454],
+  291: [2.4562, -4.3426, 4.2839], 293: [4.9859, 4.8025, 3.752], 296: [2.7603, 5.101, 5.016],
+  300: [5.721, 4.2546, 2.8309], 314: [0.6996, -5.2919, 5.4483], 321: [1.8386, -4.8287, 4.8237],
+  323: [7.5422, -1.0493, -2.4313], 326: [0.5974, -2.0137, 5.8665], 327: [1.4056, -1.7142, 5.2411],
+  334: [3.9866, 5.1095, 4.4663], 336: [1.3956, 5.012, 5.316], 361: [7.2709, -2.8909, -2.2525],
+  362: [1.8564, 2.5852, 3.7579], 365: [5.0853, -7.1786, 0.7147], 373: [3.6701, 2.3602, 3.6352],
+  375: [2.1961, -4.5983, 4.4798], 377: [1.2929, -9.2959, 4.0941], 378: [3.2107, -8.5333, 2.802],
+  379: [4.0689, -7.9931, 1.9251], 380: [2.724, 2.3158, 3.7772], 385: [2.724, 2.9618, 3.8718],
+  387: [3.6701, 2.9277, 3.7243], 397: [5.9405, -6.2236, -0.6315], 400: [2.309, -8.9742, 3.6091],
+  405: [1.3251, -5.1065, 5.205], 409: [2.2853, -4.0512, 4.5824], 454: [7.6642, 0.6731, -2.4359],
+};
+
 const POSE_TARGETS: PoseTarget[] = [
   { bucket: "frontal", title: "Look straight", instruction: "Align the face outline and hold still", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
   { bucket: "left", title: "Turn left", instruction: "Use a gentle three-quarter turn", yaw: [-34, -16], pitch: [-16, 16], roll: [-12, 12] },
@@ -74,7 +104,6 @@ const POSE_TARGETS: PoseTarget[] = [
 
 const HOLD_MS = 700;
 const TARGET_CENTER = { x: 0.5, y: 0.42 };
-const TARGET_SCALE = 0.34;
 
 let landmarkerPromise: Promise<FaceLandmarker> | null = null;
 
@@ -116,24 +145,36 @@ export function makeTargetPoints(target: PoseTarget): GuidePoint[] {
 }
 
 export function makeTargetPaths(target: PoseTarget): GuidePath[] {
-  const yawShift = target.bucket === "left" ? -0.035 : target.bucket === "right" ? 0.035 : target.bucket === "leftStrong" ? -0.055 : target.bucket === "rightStrong" ? 0.055 : 0;
-  const squash = target.bucket === "leftStrong" || target.bucket === "rightStrong" ? 0.68 : target.bucket === "left" || target.bucket === "right" ? 0.82 : 1;
-  const side = target.bucket === "left" || target.bucket === "leftStrong" ? -1 : target.bucket === "right" || target.bucket === "rightStrong" ? 1 : 0;
-  const pathSpecs = [
-    { id: "left-brow", points: [[-0.3, -0.16], [-0.19, -0.19], [-0.07, -0.15]] },
-    { id: "right-brow", points: [[0.07, -0.15], [0.19, -0.19], [0.3, -0.16]] },
-    { id: "left-eye", points: [[-0.29, -0.05], [-0.19, -0.09], [-0.08, -0.05], [-0.19, -0.015], [-0.29, -0.05]] },
-    { id: "right-eye", points: [[0.08, -0.05], [0.19, -0.09], [0.29, -0.05], [0.19, -0.015], [0.08, -0.05]] },
-    { id: "nose", points: [[0, -0.14], [-0.055 + side * 0.03, 0.02], [-0.035 + side * 0.05, 0.16], [0.07 + side * 0.04, 0.13]] },
-    { id: "mouth", points: [[-0.18, 0.24], [-0.07, 0.285], [0.07, 0.285], [0.18, 0.24]] },
-    { id: "jaw", points: [[-0.35, -0.02], [-0.3, 0.17], [-0.19, 0.33], [-0.06, 0.43], [0.06, 0.43], [0.19, 0.33], [0.3, 0.17], [0.35, -0.02]] },
-  ];
-  const mapPoint = ([x, y]: number[]): GuidePoint => ({
-    x: TARGET_CENTER.x + yawShift + x * TARGET_SCALE * squash,
-    y: TARGET_CENTER.y + y * TARGET_SCALE * 1.08,
-    kind: "target",
-  });
-  return pathSpecs.map((path) => ({ id: path.id, points: path.points.map(mapPoint) }));
+  const yaw = target.bucket === "left" ? -25 : target.bucket === "right" ? 25 : target.bucket === "leftStrong" ? -40 : target.bucket === "rightStrong" ? 40 : 0;
+  const projected = new Map<number, { x: number; y: number }>();
+  const yawRad = yaw * Math.PI / 180;
+  for (const path of FACE_WIREFRAME) {
+    for (const index of path.indices) {
+      const vertex = CANONICAL_FACE_VERTICES[index];
+      if (!vertex || projected.has(index)) continue;
+      const [x, y, z] = vertex;
+      projected.set(index, { x: x * Math.cos(yawRad) + z * Math.sin(yawRad), y: -y });
+    }
+  }
+  const all = Array.from(projected.values());
+  const minX = Math.min(...all.map((point) => point.x));
+  const maxX = Math.max(...all.map((point) => point.x));
+  const minY = Math.min(...all.map((point) => point.y));
+  const maxY = Math.max(...all.map((point) => point.y));
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  const scale = Math.max(maxX - minX, maxY - minY);
+  return FACE_WIREFRAME.map((path) => ({
+    id: path.id,
+    points: path.indices
+      .map((index) => projected.get(index))
+      .filter(Boolean)
+      .map((point) => ({
+        x: TARGET_CENTER.x + ((point.x - centerX) / scale) * 0.72,
+        y: TARGET_CENTER.y + ((point.y - centerY) / scale) * 0.82,
+        kind: "target",
+      })),
+  }));
 }
 
 export function analyzeFaceFrame(

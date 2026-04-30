@@ -123,6 +123,24 @@ function mapCoverPoint(
   };
 }
 
+function mapCoverPointToGuide(
+  point: { x: number; y: number },
+  video: HTMLVideoElement | null,
+  container: HTMLElement | null,
+  guide: HTMLElement | null
+): { x: number; y: number } {
+  const coverPoint = mapCoverPoint(point, video, container);
+  if (!container || !guide || !container.clientWidth || !container.clientHeight || !guide.clientWidth || !guide.clientHeight) {
+    return coverPoint;
+  }
+  const guideLeft = guide.offsetLeft;
+  const guideTop = guide.offsetTop;
+  return {
+    x: (coverPoint.x * container.clientWidth - guideLeft) / guide.clientWidth,
+    y: (coverPoint.y * container.clientHeight - guideTop) / guide.clientHeight,
+  };
+}
+
 function buildTimelineFromFrames(frames: CapturedFrame[]): Array<{ bucket: string; start_ms: number; end_ms: number }> {
   return frames.map((frame, index) => ({
     bucket: frame.step,
@@ -359,6 +377,7 @@ function StudentCapture({
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraRef = useRef<HTMLElement | null>(null);
+  const faceTargetRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const startedAtRef = useRef<number>(0);
@@ -384,7 +403,7 @@ function StudentCapture({
   const targetPaths = guidance?.targetPaths ?? makeTargetPaths(activeStep);
   const livePaths = guidance?.livePaths.map((path) => ({
     ...path,
-    points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
+    points: path.points.map((point) => mapCoverPointToGuide(point, videoRef.current, cameraRef.current, faceTargetRef.current)),
   })) ?? [];
   const captureLabel = capturing ? guidance?.prompt ?? "Loading face tracker" : modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed";
 
@@ -579,7 +598,7 @@ function StudentCapture({
           <button onClick={() => onNavigate("station")}>Station</button>
           <strong>SmartCampus ID</strong>
         </div>
-        <div className="face-target">
+        <div className="face-target" ref={faceTargetRef}>
           {Array.from({ length: 64 }).map((_, index) => (
             <i
               key={index}
@@ -587,15 +606,15 @@ function StudentCapture({
               style={{ transform: `rotate(${index * 5.625}deg) translateY(var(--ring-radius))` }}
             />
           ))}
+          <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            {targetPaths.map((path) => (
+              <polyline key={`target-${path.id}`} className="target-line" points={toSvgPoints(path.points)} />
+            ))}
+            {livePaths.map((path) => (
+              <polyline key={`live-${path.id}`} className="live-line" points={toSvgPoints(path.points)} />
+            ))}
+          </svg>
         </div>
-        <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {targetPaths.map((path) => (
-            <polyline key={`target-${path.id}`} className="target-line" points={toSvgPoints(path.points)} />
-          ))}
-          {livePaths.map((path) => (
-            <polyline key={`live-${path.id}`} className="live-line" points={toSvgPoints(path.points)} />
-          ))}
-        </svg>
         <div className={capturing ? "student-guidance active" : "student-guidance idle"}>
           <span className={guidance?.ok ? "ready" : "adjust"}>
             {captureLabel}
