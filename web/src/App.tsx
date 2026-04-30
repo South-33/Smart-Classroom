@@ -581,7 +581,6 @@ function StudentCapture({
           <strong>SmartCampus ID</strong>
         </div>
         <div className="face-target" ref={faceTargetRef}>
-          {capturing ? <div className="hold-progress" style={{ transform: `scaleX(${Math.max(0, progress)})` }} /> : null}
           <svg className="target-overlay" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
             {targetPaths.map((path) => (
               <polyline key={`target-${path.id}`} className="target-line" points={toSvgPoints(path.points)} />
@@ -605,7 +604,7 @@ function StudentCapture({
       <section className="student-sheet">
         <div className="student-status-copy">
           <strong>{session?.status === "completed" ? "Enrollment complete" : capturing ? activeStep.title : "Ready to enroll"}</strong>
-          <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Align the live green face outline with the white guide. Distance is checked continuously; the app captures each pose automatically when stable."}</span>
+          <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Use the guide for pose and distance. The app captures automatically when the frame is stable and usable."}</span>
         </div>
         <label>
           <span>Student ID</span>

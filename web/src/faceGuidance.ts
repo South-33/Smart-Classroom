@@ -95,7 +95,7 @@ const CANONICAL_FACE_VERTICES: Record<number, [number, number, number]> = {
 };
 
 const POSE_TARGETS: PoseTarget[] = [
-  { bucket: "frontal", title: "Look straight", instruction: "Align the face outline and hold still", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
+  { bucket: "frontal", title: "Look straight", instruction: "Face the guide and hold still", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
   { bucket: "left", title: "Turn left", instruction: "Use a gentle three-quarter turn", yaw: [-34, -16], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "right", title: "Turn right", instruction: "Use a gentle three-quarter turn", yaw: [16, 34], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [12, 28], roll: [-12, 12] },
@@ -218,8 +218,8 @@ export function analyzeFaceFrame(
   const holdProgress = nextStableSince ? Math.min(1, (now - nextStableSince) / HOLD_MS) : 0;
 
   const poseOk = inRange(yaw, target.yaw) && inRange(pitch, target.pitch) && inRange(roll, target.roll);
-  const centerOk = centerOffset < (target.bucket === "frontal" ? 0.12 : 0.16);
-  const scaleOk = scale >= 0.13 && scale <= 0.33;
+  const centerOk = centerOffset < 0.22;
+  const scaleOk = scale >= 0.11 && scale <= 0.37;
   const lightOk = quality.brightnessMean >= 65 && quality.brightnessMean <= 215 && quality.brightnessStd >= 18;
   const blurOk = quality.blurScore >= 28;
   const ok = poseOk && centerOk && scaleOk && lightOk && blurOk && holdProgress >= 1;
@@ -413,7 +413,7 @@ function guidancePrompt(input: {
     return "Face the light source.";
   }
   if (!input.blurOk) return "Hold still. The frame is soft.";
-  if (!input.scaleOk) return input.scale < 0.13 ? "Move closer." : "Move back.";
+  if (!input.scaleOk) return input.scale < 0.11 ? "Move closer." : "Move back.";
   if (!input.centerOk) return "Move your face into the guide.";
   if (!input.poseOk) {
     if (input.target.bucket === "left") return input.yaw > input.target.yaw[1] ? "Turn farther left." : "Turn slightly back.";
