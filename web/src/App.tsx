@@ -581,7 +581,7 @@ function StudentCapture({
           <strong>SmartCampus ID</strong>
         </div>
         <div className="face-target" ref={faceTargetRef}>
-          <div className="hold-progress" style={{ transform: `scaleX(${Math.max(0.04, progress)})` }} />
+          {capturing ? <div className="hold-progress" style={{ transform: `scaleX(${Math.max(0, progress)})` }} /> : null}
           <svg className="target-overlay" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
             {targetPaths.map((path) => (
               <polyline key={`target-${path.id}`} className="target-line" points={toSvgPoints(path.points)} />
