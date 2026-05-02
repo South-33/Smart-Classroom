@@ -295,8 +295,20 @@ button, input { font: inherit; }
   stroke-dasharray: 9 12;
 }
 .live-line {
-  stroke: rgba(100, 242, 140, .76);
-  stroke-width: 2px;
+  stroke: rgba(100, 242, 140, .13);
+  stroke-width: 1px;
+  stroke-dasharray: 1 7;
+}
+.tracker-dot {
+  fill: rgba(100, 242, 140, .32);
+  stroke: none;
+}
+.tracker-anchor {
+  fill: rgba(100, 242, 140, .95);
+  stroke: rgba(5, 20, 10, .5);
+  stroke-width: .22;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 5px rgba(100, 242, 140, .65));
 }
 .student-guidance {
   position: absolute;

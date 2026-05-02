@@ -15,6 +15,7 @@ export type GuidePoint = {
   x: number;
   y: number;
   kind: "target" | "live";
+  emphasis?: "dust" | "anchor";
 };
 
 export type GuidePath = {
@@ -63,6 +64,26 @@ const FACE_WIREFRAME = [
   { id: "mouth", indices: [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146, 61] },
   { id: "jaw", indices: [234, 93, 132, 58, 172, 136, 150, 149, 176, 148, 152, 377, 400, 378, 379, 365, 397, 288, 361, 323, 454] },
 ];
+
+const TRACKER_DUST_LANDMARKS = [
+  168, 6, 197, 195, 5, 4, 1, 2, 0, 17, 152
+];
+
+const TRACKER_LEFT_LANDMARKS = [
+  70, 63, 105, 66, 107, 33, 160, 158, 133, 153, 144,
+  61, 185, 40, 39, 37, 84, 181, 91, 146,
+  234, 93, 132, 58, 172, 136, 150, 149, 176, 148
+];
+
+const TRACKER_RIGHT_LANDMARKS = [
+  336, 296, 334, 293, 300, 362, 385, 387, 263, 373, 380,
+  267, 269, 270, 409, 291, 375, 321, 405, 314,
+  377, 400, 378, 379, 365, 397, 288, 361, 323, 454
+];
+
+const TRACKER_ANCHOR_CENTER = [10, 1, 152];
+const TRACKER_ANCHOR_LEFT = [33, 133, 61, 234];
+const TRACKER_ANCHOR_RIGHT = [362, 263, 291, 454];
 
 // Subset of MediaPipe's canonical face model vertices for the visible guide paths.
 // Source: google-ai-edge/mediapipe canonical_face_model.obj.
@@ -229,8 +250,8 @@ export function analyzeFaceFrame(
   const matrix = detection.facialTransformationMatrixes?.[0];
   const { yaw, pitch, roll } = extractEulerAngles(matrix);
   const quality = computeFaceQuality(video, landmarks);
-  const livePaths = landmarkPaths(landmarks);
-  const livePoints = livePaths.flatMap((path) => path.points);
+  const livePaths = [];
+  const livePoints = trackerPoints(landmarks, yaw);
   const scale = interEyeDistance(landmarks);
   const faceCenter = faceBoundingCenter(landmarks);
   const centerOffset = Math.hypot(faceCenter.x - TARGET_CENTER.x, faceCenter.y - TARGET_CENTER.y);
@@ -304,6 +325,30 @@ function landmarkPaths(landmarks: Landmark[]): GuidePath[] {
       .filter(Boolean)
       .map((point) => ({ x: 1 - point.x, y: point.y, kind: "live" })),
   })).filter((path) => path.points.length > 1);
+}
+
+function trackerPoints(landmarks: Landmark[], yaw: number): GuidePoint[] {
+  const showLeft = yaw <= 18;
+  const showRight = yaw >= -18;
+  const dustIndices = [
+    ...TRACKER_DUST_LANDMARKS,
+    ...(showLeft ? TRACKER_LEFT_LANDMARKS : []),
+    ...(showRight ? TRACKER_RIGHT_LANDMARKS : []),
+  ];
+  const anchorIndices = [
+    ...TRACKER_ANCHOR_CENTER,
+    ...(showLeft ? TRACKER_ANCHOR_LEFT : []),
+    ...(showRight ? TRACKER_ANCHOR_RIGHT : []),
+  ];
+  const dust = dustIndices
+    .map((index) => landmarks[index])
+    .filter(Boolean)
+    .map((point) => ({ x: 1 - point.x, y: point.y, kind: "live" as const, emphasis: "dust" as const }));
+  const anchors = anchorIndices
+    .map((index) => landmarks[index])
+    .filter(Boolean)
+    .map((point) => ({ x: 1 - point.x, y: point.y, kind: "live" as const, emphasis: "anchor" as const }));
+  return [...dust, ...anchors];
 }
 
 function faceBoundingCenter(landmarks: Landmark[]): { x: number; y: number } {
