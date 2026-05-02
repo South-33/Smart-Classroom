@@ -71,19 +71,27 @@ const TRACKER_DUST_LANDMARKS = [
 
 const TRACKER_LEFT_LANDMARKS = [
   70, 63, 105, 66, 107, 33, 160, 158, 133, 153, 144,
-  61, 185, 40, 39, 37, 84, 181, 91, 146,
-  234, 93, 132, 58, 172, 136, 150, 149, 176, 148
+  61, 185, 40, 39, 37, 84, 181, 91, 146
 ];
 
 const TRACKER_RIGHT_LANDMARKS = [
   336, 296, 334, 293, 300, 362, 385, 387, 263, 373, 380,
-  267, 269, 270, 409, 291, 375, 321, 405, 314,
+  267, 269, 270, 409, 291, 375, 321, 405, 314
+];
+
+const TRACKER_LEFT_OUTER_LANDMARKS = [
+  234, 93, 132, 58, 172, 136, 150, 149, 176, 148
+];
+
+const TRACKER_RIGHT_OUTER_LANDMARKS = [
   377, 400, 378, 379, 365, 397, 288, 361, 323, 454
 ];
 
 const TRACKER_ANCHOR_CENTER = [10, 1, 152];
-const TRACKER_ANCHOR_LEFT = [33, 133, 61, 234];
-const TRACKER_ANCHOR_RIGHT = [362, 263, 291, 454];
+const TRACKER_ANCHOR_LEFT = [33, 133, 61];
+const TRACKER_ANCHOR_RIGHT = [362, 263, 291];
+const TRACKER_ANCHOR_LEFT_OUTER = [234];
+const TRACKER_ANCHOR_RIGHT_OUTER = [454];
 
 // Subset of MediaPipe's canonical face model vertices for the visible guide paths.
 // Source: google-ai-edge/mediapipe canonical_face_model.obj.
@@ -328,17 +336,21 @@ function landmarkPaths(landmarks: Landmark[]): GuidePath[] {
 }
 
 function trackerPoints(landmarks: Landmark[], yaw: number): GuidePoint[] {
-  const showLeft = yaw <= 18;
-  const showRight = yaw >= -18;
+  const showLeftOuter = yaw < 34;
+  const showRightOuter = yaw > -34;
   const dustIndices = [
     ...TRACKER_DUST_LANDMARKS,
-    ...(showLeft ? TRACKER_LEFT_LANDMARKS : []),
-    ...(showRight ? TRACKER_RIGHT_LANDMARKS : []),
+    ...TRACKER_LEFT_LANDMARKS,
+    ...TRACKER_RIGHT_LANDMARKS,
+    ...(showLeftOuter ? TRACKER_LEFT_OUTER_LANDMARKS : []),
+    ...(showRightOuter ? TRACKER_RIGHT_OUTER_LANDMARKS : []),
   ];
   const anchorIndices = [
     ...TRACKER_ANCHOR_CENTER,
-    ...(showLeft ? TRACKER_ANCHOR_LEFT : []),
-    ...(showRight ? TRACKER_ANCHOR_RIGHT : []),
+    ...TRACKER_ANCHOR_LEFT,
+    ...TRACKER_ANCHOR_RIGHT,
+    ...(showLeftOuter ? TRACKER_ANCHOR_LEFT_OUTER : []),
+    ...(showRightOuter ? TRACKER_ANCHOR_RIGHT_OUTER : []),
   ];
   const dust = dustIndices
     .map((index) => landmarks[index])
