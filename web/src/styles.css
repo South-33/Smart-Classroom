@@ -296,23 +296,24 @@ button, input { font: inherit; }
 }
 .tessellation-mesh {
   fill: none;
-  stroke: rgba(120, 199, 255, .15);
-  stroke-width: .15px;
+  stroke: rgba(120, 199, 255, .05);
+  stroke-width: .1px;
+  stroke-dasharray: 1 4;
   vector-effect: non-scaling-stroke;
 }
 .live-line {
-  stroke: rgba(120, 199, 255, .25);
-  stroke-width: .6px;
-  stroke-dasharray: 1 4;
+  stroke: rgba(120, 199, 255, .15);
+  stroke-width: .4px;
+  stroke-dasharray: 1 5;
 }
 .tracker-dot {
-  fill: rgba(120, 199, 255, .45);
+  fill: rgba(120, 199, 255, .25);
   stroke: none;
 }
 .tracker-anchor {
-  fill: #fff;
-  stroke: rgba(120, 199, 255, .8);
-  stroke-width: .15;
+  fill: rgba(255, 255, 255, .6);
+  stroke: rgba(120, 199, 255, .4);
+  stroke-width: .1;
   vector-effect: non-scaling-stroke;
 }
 .student-guidance {

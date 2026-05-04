@@ -628,7 +628,7 @@ function StudentCapture({
               className={point.emphasis === "anchor" ? "tracker-anchor" : "tracker-dot"}
               cx={point.x * 100}
               cy={point.y * 100}
-              r={point.emphasis === "anchor" ? 0.18 : 0.08}
+              r={point.emphasis === "anchor" ? 0.12 : 0.05}
             />
           ))}
         </svg>
