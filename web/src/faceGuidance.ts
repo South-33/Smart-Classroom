@@ -14,8 +14,9 @@ export type PoseTarget = {
 export type GuidePoint = {
   x: number;
   y: number;
+  z?: number;
   kind: "target" | "live";
-  emphasis?: "dust" | "anchor";
+  emphasis?: "dust" | "anchor" | "mesh";
 };
 
 export type GuidePath = {
@@ -43,6 +44,7 @@ export type FaceGuidanceResult = {
   livePaths: GuidePath[];
   targetPaths: GuidePath[];
   meshPaths: GuidePath[];
+  allLandmarks: GuidePoint[];
 };
 
 type Landmark = { x: number; y: number; z?: number };
@@ -197,6 +199,10 @@ export function getHoldMs(): number {
   return HOLD_MS;
 }
 
+export function getFaceTessellation(): Array<{ start: number; end: number }> {
+  return FaceLandmarker.FACE_LANDMARKS_TESSELATION;
+}
+
 export async function loadFaceLandmarker(): Promise<FaceLandmarker> {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
@@ -262,6 +268,24 @@ export function analyzeFaceFrame(
   const livePaths = landmarkPaths(landmarks);
   const meshPaths = livePaths;
   const livePoints = trackerPoints(landmarks, yaw);
+  
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const pt of landmarks) {
+    if (pt.z !== undefined) {
+      if (pt.z < minZ) minZ = pt.z;
+      if (pt.z > maxZ) maxZ = pt.z;
+    }
+  }
+  const zRange = maxZ - minZ || 1;
+  const allLandmarks = landmarks.map((point) => ({
+    x: 1 - point.x,
+    y: point.y,
+    z: point.z !== undefined ? (point.z - minZ) / zRange : 0.5,
+    kind: "live" as const,
+    emphasis: "mesh" as const,
+  }));
+  
   const scale = interEyeDistance(landmarks);
   const faceCenter = faceBoundingCenter(landmarks);
   const centerOffset = Math.hypot(faceCenter.x - TARGET_CENTER.x, faceCenter.y - TARGET_CENTER.y);
@@ -301,6 +325,7 @@ export function analyzeFaceFrame(
       livePaths: [],
       targetPaths,
       meshPaths,
+      allLandmarks,
     },
   };
 }
@@ -326,6 +351,7 @@ function emptyGuidance(target: PoseTarget, targetPoints: GuidePoint[], targetPat
     livePaths: [],
     targetPaths,
     meshPaths: [],
+    allLandmarks: [],
   };
 }
 
