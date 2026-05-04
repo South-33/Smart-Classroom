@@ -410,6 +410,11 @@ function StudentCapture({
     ...path,
     points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
   })) ?? [];
+
+  const trackerPoints = guidance?.livePoints.map((point) => ({
+    ...mapCoverPoint(point, videoRef.current, cameraRef.current),
+    emphasis: point.emphasis,
+  })) ?? [];
   const captureLabel = capturing ? guidance?.prompt ?? "Loading face tracker" : modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed";
 
   useEffect(() => {
@@ -617,20 +622,15 @@ function StudentCapture({
           {livePaths.map((path) => (
             <polyline key={`live-${path.id}`} className="live-line" points={toSvgPoints(path.points)} />
           ))}
-          {allLandmarks.map((point, index) => {
-            const z = point.z ?? 0.5;
-            const closeness = 1 - z;
-            return (
-              <circle
-                key={`lm-${index}`}
-                className="point-cloud-dot"
-                cx={point.x * 100}
-                cy={point.y * 100}
-                r={0.06 + (closeness * 0.16)}
-                style={{ opacity: 0.1 + closeness * 0.9 }}
-              />
-            );
-          })}
+          {trackerPoints.map((point, index) => (
+            <circle
+              key={`tracker-${index}`}
+              className={point.emphasis === "anchor" ? "tracker-anchor" : "tracker-dot"}
+              cx={point.x * 100}
+              cy={point.y * 100}
+              r={point.emphasis === "anchor" ? 0.18 : 0.08}
+            />
+          ))}
         </svg>
         <div className={capturing ? "student-guidance active" : "student-guidance idle"}>
           <span className={guidance?.ok ? "ready" : "adjust"}>

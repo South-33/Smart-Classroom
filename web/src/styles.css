@@ -305,9 +305,15 @@ button, input { font: inherit; }
   stroke-width: .6px;
   stroke-dasharray: 1 4;
 }
-.point-cloud-dot {
-  fill: #fff;
+.tracker-dot {
+  fill: rgba(120, 199, 255, .45);
   stroke: none;
+}
+.tracker-anchor {
+  fill: #fff;
+  stroke: rgba(120, 199, 255, .8);
+  stroke-width: .15;
+  vector-effect: non-scaling-stroke;
 }
 .student-guidance {
   position: absolute;
