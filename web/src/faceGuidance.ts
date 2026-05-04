@@ -14,9 +14,8 @@ export type PoseTarget = {
 export type GuidePoint = {
   x: number;
   y: number;
-  z?: number;
   kind: "target" | "live";
-  emphasis?: "dust" | "anchor" | "mesh";
+  emphasis?: "dust" | "anchor";
 };
 
 export type GuidePath = {
@@ -44,7 +43,7 @@ export type FaceGuidanceResult = {
   livePaths: GuidePath[];
   targetPaths: GuidePath[];
   meshPaths: GuidePath[];
-  allLandmarks: GuidePoint[];
+  allLandmarks: Array<{ x: number; y: number }>;
 };
 
 type Landmark = { x: number; y: number; z?: number };
@@ -268,24 +267,7 @@ export function analyzeFaceFrame(
   const livePaths = landmarkPaths(landmarks);
   const meshPaths = livePaths;
   const livePoints = trackerPoints(landmarks, yaw);
-  
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  for (const pt of landmarks) {
-    if (pt.z !== undefined) {
-      if (pt.z < minZ) minZ = pt.z;
-      if (pt.z > maxZ) maxZ = pt.z;
-    }
-  }
-  const zRange = maxZ - minZ || 1;
-  const allLandmarks = landmarks.map((point) => ({
-    x: 1 - point.x,
-    y: point.y,
-    z: point.z !== undefined ? (point.z - minZ) / zRange : 0.5,
-    kind: "live" as const,
-    emphasis: "mesh" as const,
-  }));
-  
+  const allLandmarks = landmarks.map((pt) => ({ x: 1 - pt.x, y: pt.y }));
   const scale = interEyeDistance(landmarks);
   const faceCenter = faceBoundingCenter(landmarks);
   const centerOffset = Math.hypot(faceCenter.x - TARGET_CENTER.x, faceCenter.y - TARGET_CENTER.y);

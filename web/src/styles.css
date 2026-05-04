@@ -261,14 +261,53 @@ button, input { font: inherit; }
   letter-spacing: .08em;
 }
 .face-target {
-  --ring-size: min(62vw, 380px);
+  /*
+   * This box = the desired on-screen size of the FACE SKETCH LINES.
+   * The PNG has transparent padding — the actual face drawing is ~58% of
+   * the PNG canvas. The img is scaled up below to compensate.
+   */
+  --face-w: min(74vw, 52vh, 480px);
   position: absolute;
   z-index: 3;
   left: 50%;
-  top: 43%;
-  width: var(--ring-size);
-  height: var(--ring-size);
+  top: 44%;
+  width: var(--face-w);
+  height: calc(var(--face-w) * 1.3);
   transform: translate(-50%, -50%);
+  overflow: visible;
+}
+.pose-guide-img {
+  /*
+   * Scale up ~1.75× so the drawn face fills .face-target.
+   * Transparent PNG padding overflows harmlessly outside.
+   */
+  position: absolute;
+  width: 175%;
+  height: 175%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  mix-blend-mode: screen;
+  opacity: 0.3;
+  pointer-events: none;
+  animation: pose-fade-in 0.35s ease;
+}
+@keyframes pose-fade-in {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.97); }
+  to   { opacity: 0.3; transform: translate(-50%, -50%) scale(1); }
+}
+/* Landscape: height-constrained (tablet/laptop) */
+@media (orientation: landscape) {
+  .face-target {
+    --face-w: min(38vw, 66vh, 440px);
+  }
+}
+/* Larger portrait screens (tablet portrait, big phones) */
+@media (min-width: 430px) and (orientation: portrait) {
+  .face-target {
+    --face-w: min(68vw, 50vh, 500px);
+  }
 }
 .target-overlay,
 .tracker-overlay {
@@ -296,24 +335,29 @@ button, input { font: inherit; }
 }
 .tessellation-mesh {
   fill: none;
-  stroke: rgba(120, 199, 255, .05);
-  stroke-width: .1px;
-  stroke-dasharray: 1 4;
+  stroke: rgba(120, 199, 255, .08);
+  stroke-width: .2px;
   vector-effect: non-scaling-stroke;
 }
-.live-line {
-  stroke: rgba(120, 199, 255, .15);
+.mesh-line {
+  stroke: rgba(120, 199, 255, .25);
   stroke-width: .4px;
-  stroke-dasharray: 1 5;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 2 4;
+}
+.live-line {
+  stroke: rgba(120, 199, 255, .1);
+  stroke-width: .8px;
+  stroke-dasharray: 1 6;
 }
 .tracker-dot {
-  fill: rgba(120, 199, 255, .25);
+  fill: rgba(120, 199, 255, .45);
   stroke: none;
 }
 .tracker-anchor {
-  fill: rgba(255, 255, 255, .6);
-  stroke: rgba(120, 199, 255, .4);
-  stroke-width: .1;
+  fill: #fff;
+  stroke: rgba(120, 199, 255, .8);
+  stroke-width: .15;
   vector-effect: non-scaling-stroke;
 }
 .student-guidance {

@@ -61,6 +61,13 @@ const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http:
 const CONVEX_URL = import.meta.env.VITE_CONVEX_URL as string | undefined;
 const CAPTURE_STEPS = getPoseTargets();
 const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
+const POSE_PNG: Record<string, string> = {
+  frontal: "Straight.png",
+  left:    "TurnLeft.png",
+  right:   "TurnRight.png",
+  up:      "TiltUp.png",
+  down:    "TiltDown.png",
+};
 
 function formatBucket(bucket: string): string {
   if (bucket === "frontal") return "Frontal";
@@ -385,36 +392,34 @@ function StudentCapture({
   const activeStep = CAPTURE_STEPS[Math.min(activeStepIndex, CAPTURE_STEPS.length - 1)];
   const progress = Math.min(1, (acceptedFrameCount + (guidance?.holdProgress ?? 0)) / TARGET_FRAME_COUNT);
   const targetPaths = guidance?.targetPaths ?? makeTargetPaths(activeStep);
-  const allLandmarks = useMemo(() => {
-    return (guidance?.allLandmarks ?? []).map((point) => ({
-      ...point,
-      ...mapCoverPoint(point, videoRef.current, cameraRef.current)
-    }));
-  }, [guidance?.allLandmarks]);
+  const livePaths = guidance?.livePaths.map((path) => ({
+    ...path,
+    points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
+  })) ?? [];
+  const meshPaths = (guidance?.meshPaths ?? []).map((path: GuidePath) => ({
+    ...path,
+    points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
+  }));
+  const trackerPoints = guidance?.livePoints.map((point) => ({
+    ...mapCoverPoint(point, videoRef.current, cameraRef.current),
+    emphasis: point.emphasis,
+  })) ?? [];
+
+  const allLandmarks = useMemo(() =>
+    (guidance?.allLandmarks ?? []).map((pt) => mapCoverPoint(pt, videoRef.current, cameraRef.current)),
+  [guidance?.allLandmarks]);
 
   const tessellationPathD = useMemo(() => {
     if (!allLandmarks.length) return "";
     const edges = getFaceTessellation();
     let d = "";
     for (const edge of edges) {
-      const start = allLandmarks[edge.start];
-      const end = allLandmarks[edge.end];
-      if (start && end) {
-        d += `M ${(start.x * 100).toFixed(2)} ${(start.y * 100).toFixed(2)} L ${(end.x * 100).toFixed(2)} ${(end.y * 100).toFixed(2)} `;
-      }
+      const a = allLandmarks[edge.start];
+      const b = allLandmarks[edge.end];
+      if (a && b) d += `M${(a.x*100).toFixed(2)} ${(a.y*100).toFixed(2)}L${(b.x*100).toFixed(2)} ${(b.y*100).toFixed(2)}`;
     }
     return d;
   }, [allLandmarks]);
-
-  const livePaths = guidance?.livePaths.map((path) => ({
-    ...path,
-    points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
-  })) ?? [];
-
-  const trackerPoints = guidance?.livePoints.map((point) => ({
-    ...mapCoverPoint(point, videoRef.current, cameraRef.current),
-    emphasis: point.emphasis,
-  })) ?? [];
   const captureLabel = capturing ? guidance?.prompt ?? "Loading face tracker" : modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed";
 
   useEffect(() => {
@@ -609,16 +614,19 @@ function StudentCapture({
           <strong>SmartCampus ID</strong>
         </div>
         <div className="face-target" ref={faceTargetRef}>
-          <svg className="target-overlay" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-            {targetPaths.map((path) => (
-              <polyline key={`target-${path.id}`} className="target-line" points={toSvgPoints(path.points)} />
-            ))}
-          </svg>
+          <img
+            key={activeStep.bucket}
+            className="pose-guide-img"
+            src={`/poses/${POSE_PNG[activeStep.bucket]}`}
+            alt={activeStep.title}
+            aria-hidden="true"
+          />
         </div>
         <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {tessellationPathD ? (
-            <path d={tessellationPathD} className="tessellation-mesh" />
-          ) : null}
+          {tessellationPathD ? <path d={tessellationPathD} className="tessellation-mesh" /> : null}
+          {meshPaths.map((path) => (
+            <polyline key={`mesh-${path.id}`} className="mesh-line" points={toSvgPoints(path.points)} />
+          ))}
           {livePaths.map((path) => (
             <polyline key={`live-${path.id}`} className="live-line" points={toSvgPoints(path.points)} />
           ))}
@@ -628,7 +636,7 @@ function StudentCapture({
               className={point.emphasis === "anchor" ? "tracker-anchor" : "tracker-dot"}
               cx={point.x * 100}
               cy={point.y * 100}
-              r={point.emphasis === "anchor" ? 0.12 : 0.05}
+              r={point.emphasis === "anchor" ? 0.18 : 0.08}
             />
           ))}
         </svg>
