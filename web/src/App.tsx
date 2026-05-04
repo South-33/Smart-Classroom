@@ -9,6 +9,7 @@ import {
   makeTargetPaths,
   type FaceGuidanceResult,
   type PoseTarget,
+  type GuidePath,
 } from "./faceGuidance";
 
 type CoverageBucket = {
@@ -387,6 +388,10 @@ function StudentCapture({
     ...path,
     points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
   })) ?? [];
+  const meshPaths = (guidance?.meshPaths ?? []).map((path: GuidePath) => ({
+    ...path,
+    points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
+  }));
   const trackerPoints = guidance?.livePoints.map((point) => ({
     ...mapCoverPoint(point, videoRef.current, cameraRef.current),
     emphasis: point.emphasis,
@@ -592,6 +597,9 @@ function StudentCapture({
           </svg>
         </div>
         <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {meshPaths.map((path) => (
+            <polyline key={`mesh-${path.id}`} className="mesh-line" points={toSvgPoints(path.points)} />
+          ))}
           {livePaths.map((path) => (
             <polyline key={`live-${path.id}`} className="live-line" points={toSvgPoints(path.points)} />
           ))}
@@ -601,7 +609,7 @@ function StudentCapture({
               className={point.emphasis === "anchor" ? "tracker-anchor" : "tracker-dot"}
               cx={point.x * 100}
               cy={point.y * 100}
-              r={point.emphasis === "anchor" ? 1.12 : 0.32}
+              r={point.emphasis === "anchor" ? 0.55 : 0.18}
             />
           ))}
         </svg>

@@ -42,6 +42,7 @@ export type FaceGuidanceResult = {
   targetPoints: GuidePoint[];
   livePaths: GuidePath[];
   targetPaths: GuidePath[];
+  meshPaths: GuidePath[];
 };
 
 type Landmark = { x: number; y: number; z?: number };
@@ -258,7 +259,8 @@ export function analyzeFaceFrame(
   const matrix = detection.facialTransformationMatrixes?.[0];
   const { yaw, pitch, roll } = extractEulerAngles(matrix);
   const quality = computeFaceQuality(video, landmarks);
-  const livePaths = [];
+  const livePaths = landmarkPaths(landmarks);
+  const meshPaths = livePaths;
   const livePoints = trackerPoints(landmarks, yaw);
   const scale = interEyeDistance(landmarks);
   const faceCenter = faceBoundingCenter(landmarks);
@@ -296,8 +298,9 @@ export function analyzeFaceFrame(
       faceCount,
       livePoints,
       targetPoints,
-      livePaths,
+      livePaths: [],
       targetPaths,
+      meshPaths,
     },
   };
 }
@@ -322,6 +325,7 @@ function emptyGuidance(target: PoseTarget, targetPoints: GuidePoint[], targetPat
     targetPoints,
     livePaths: [],
     targetPaths,
+    meshPaths: [],
   };
 }
 
@@ -331,7 +335,7 @@ function landmarkPaths(landmarks: Landmark[]): GuidePath[] {
     points: path.indices
       .map((index) => landmarks[index])
       .filter(Boolean)
-      .map((point) => ({ x: 1 - point.x, y: point.y, kind: "live" })),
+      .map((point) => ({ x: 1 - point.x, y: point.y, kind: "live" as const })),
   })).filter((path) => path.points.length > 1);
 }
 
