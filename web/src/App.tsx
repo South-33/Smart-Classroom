@@ -594,6 +594,7 @@ function StudentCapture({
             {targetPaths.map((path) => (
               <polyline key={`target-${path.id}`} className="target-line" points={toSvgPoints(path.points)} />
             ))}
+            <path className="target-brackets" d="M 20 30 L 20 20 L 30 20 M 70 20 L 80 20 L 80 30 M 80 70 L 80 80 L 70 80 M 30 80 L 20 80 L 20 70" />
           </svg>
         </div>
         <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -603,15 +604,28 @@ function StudentCapture({
           {livePaths.map((path) => (
             <polyline key={`live-${path.id}`} className="live-line" points={toSvgPoints(path.points)} />
           ))}
-          {trackerPoints.map((point, index) => (
-            <circle
-              key={`tracker-${index}`}
-              className={point.emphasis === "anchor" ? "tracker-anchor" : "tracker-dot"}
-              cx={point.x * 100}
-              cy={point.y * 100}
-              r={point.emphasis === "anchor" ? 0.18 : 0.08}
-            />
-          ))}
+          {trackerPoints.map((point, index) => {
+            const x = point.x * 100;
+            const y = point.y * 100;
+            if (point.emphasis === "anchor") {
+              return (
+                <g key={`tracker-${index}`} className="tracker-anchor-group">
+                  <line x1={x - 1.2} y1={y} x2={x + 1.2} y2={y} />
+                  <line x1={x} y1={y - 1.2} x2={x} y2={y + 1.2} />
+                  <circle cx={x} cy={y} r={0.3} />
+                </g>
+              );
+            }
+            return (
+              <circle
+                key={`tracker-${index}`}
+                className="tracker-dot"
+                cx={x}
+                cy={y}
+                r={0.08}
+              />
+            );
+          })}
         </svg>
         <div className={capturing ? "student-guidance active" : "student-guidance idle"}>
           <span className={guidance?.ok ? "ready" : "adjust"}>

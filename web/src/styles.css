@@ -290,15 +290,30 @@ button, input { font: inherit; }
   vector-effect: non-scaling-stroke;
 }
 .target-line {
-  stroke: rgba(255, 250, 240, .42);
-  stroke-width: 1.35px;
-  stroke-dasharray: 9 12;
+  stroke: rgba(120, 199, 255, .3);
+  stroke-width: 1.5px;
+  stroke-dasharray: 8 16;
+  animation: rotate-dash 12s linear infinite;
+}
+.target-brackets {
+  fill: none;
+  stroke: rgba(120, 199, 255, .8);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 6px rgba(120, 199, 255, .6));
 }
 .mesh-line {
   stroke: rgba(120, 199, 255, .25);
   stroke-width: .4px;
   vector-effect: non-scaling-stroke;
   stroke-dasharray: 2 4;
+  animation: flow-dash 1s linear infinite;
+}
+@keyframes flow-dash {
+  to { stroke-dashoffset: -6; }
+}
+@keyframes rotate-dash {
+  to { stroke-dashoffset: -240; }
 }
 .live-line {
   stroke: rgba(120, 199, 255, .1);
@@ -309,10 +324,15 @@ button, input { font: inherit; }
   fill: rgba(120, 199, 255, .45);
   stroke: none;
 }
-.tracker-anchor {
-  fill: #fff;
-  stroke: rgba(120, 199, 255, .8);
-  stroke-width: .15;
+.tracker-anchor-group line {
+  stroke: #fff;
+  stroke-width: 0.15px;
+  vector-effect: non-scaling-stroke;
+}
+.tracker-anchor-group circle {
+  fill: transparent;
+  stroke: rgba(120, 199, 255, 0.9);
+  stroke-width: 0.2px;
   vector-effect: non-scaling-stroke;
 }
 .student-guidance {
