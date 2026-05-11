@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+import sys
+
+import pytest
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load_tool_module(name: str):
+    module_path = PROJECT_ROOT / "tools" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, module_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not load tool module: {module_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+benchmark_yolo_only = _load_tool_module("benchmark_yolo_only")
+benchmark_full_pipeline = _load_tool_module("benchmark_full_pipeline")
+tune_detector_max_side = _load_tool_module("tune_detector_max_side")
+evaluate_pad_models = _load_tool_module("evaluate_pad_models")
+evaluate_passage_counter = _load_tool_module("evaluate_passage_counter")
+benchmark_face_detector = _load_tool_module("benchmark_face_detector")
+
+
+def test_yolo_benchmark_resolves_models_without_duplicates() -> None:
+    models = benchmark_yolo_only._resolve_models(
+        {"model": {"yolo_model": "yolo26s.pt"}},
+        requested_models=None,
+    )
+
+    assert models == ["yolo26n.pt", "yolo26s.pt"]
+
+
+def test_yolo_benchmark_prefers_requested_models_verbatim() -> None:
+    models = benchmark_yolo_only._resolve_models(
+        {"model": {"yolo_model": "yolo26s.pt"}},
+        requested_models=["custom.pt", "yolo26s.pt"],
+    )
+
+    assert models == ["custom.pt", "yolo26s.pt"]
+
+
+@pytest.mark.parametrize(
+    "module",
+    [benchmark_yolo_only, benchmark_full_pipeline, tune_detector_max_side],
+)
+def test_default_video_discovery_fails_clearly_when_no_sources_exist(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, module) -> None:
+    monkeypatch.setattr(module, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(
+        module,
+        "DEFAULT_VIDEOS",
+        (tmp_path / "missing-a.mp4", tmp_path / "missing-b.mov"),
+    )
+
+    with pytest.raises(FileNotFoundError, match="No local benchmark videos were found"):
+        module._default_videos()
+
+
+def test_default_video_discovery_falls_back_to_largest_job_video(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    small = tmp_path / "data" / "jobs" / "job-a" / "input" / "small.mp4"
+    large = tmp_path / "data" / "jobs" / "job-b" / "input" / "large.mov"
+    small.parent.mkdir(parents=True)
+    large.parent.mkdir(parents=True)
+    small.write_bytes(b"small")
+    large.write_bytes(b"larger-video")
+    monkeypatch.setattr(benchmark_yolo_only, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(benchmark_yolo_only, "DEFAULT_VIDEOS", (tmp_path / "missing.mp4",))
+
+    assert benchmark_yolo_only._default_videos() == [large]
+
+
+def test_full_pipeline_default_video_discovery_falls_back_to_largest_job_video(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    small = tmp_path / "data" / "jobs" / "job-a" / "input" / "small.mp4"
+    large = tmp_path / "data" / "jobs" / "job-b" / "input" / "large.mkv"
+    small.parent.mkdir(parents=True)
+    large.parent.mkdir(parents=True)
+    small.write_bytes(b"small")
+    large.write_bytes(b"larger-video")
+    monkeypatch.setattr(benchmark_full_pipeline, "ROOT_DIR", tmp_path)
+    monkeypatch.setattr(benchmark_full_pipeline, "DEFAULT_VIDEOS", (tmp_path / "missing.mp4",))
+
+    assert benchmark_full_pipeline._default_videos() == [large]
+
+
+def test_pad_crop_guard_raises_clear_runtime_error() -> None:
+    with pytest.raises(RuntimeError, match="empty PAD crop"):
+        evaluate_pad_models._require_non_empty_crop(None, "fixture-a")
+
+
+def test_face_detector_size_parser_accepts_square_and_rectangular_sizes() -> None:
+    assert benchmark_face_detector._parse_sizes("320,416x512, 640") == [
+        (320, 320),
+        (416, 512),
+        (640, 640),
+    ]
+
+
+def test_face_detector_size_parser_rejects_empty_input() -> None:
+    with pytest.raises(ValueError, match="At least one detector size"):
+        benchmark_face_detector._parse_sizes(" , ")
+
+
+@pytest.mark.parametrize(
+    ("base_expected", "variant", "expected"),
+    [
+        ("entry", "original", "entry"),
+        ("entry", "reverse", "exit"),
+        ("exit", "reverse-mirror", "entry"),
+        ("none", "reverse", "none"),
+    ],
+)
+def test_passage_counter_expected_direction_tracks_reverse_variants(
+    base_expected: str,
+    variant: str,
+    expected: str,
+) -> None:
+    assert evaluate_passage_counter.expected_direction_for_variant(base_expected, variant) == expected
+    assert evaluate_passage_counter.expected_predictions(expected) == ([] if expected == "none" else [expected])

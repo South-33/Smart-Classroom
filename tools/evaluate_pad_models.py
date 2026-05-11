@@ -91,6 +91,12 @@ class Prediction:
     details: dict[str, object]
 
 
+def _require_non_empty_crop(crop: np.ndarray | None, context: str) -> np.ndarray:
+    if crop is None or crop.size == 0:
+        raise RuntimeError(f"{context} produced an empty PAD crop")
+    return crop
+
+
 @dataclass(frozen=True)
 class EvaluationCase:
     fixture: FixtureSpec
@@ -302,8 +308,10 @@ class FaceNoxNativeRunner(BaseRunner):
         self._input_name = self._session.get_inputs()[0].name
 
     def predict(self, image: np.ndarray, det: DetectionBundle) -> Prediction:
-        crop = self._adapter.crop(image, det.raw_bbox, expand=1.5)
-        assert crop is not None and crop.size > 0
+        crop = _require_non_empty_crop(
+            self._adapter.crop(image, det.raw_bbox, expand=1.5),
+            f"{self.name} {det.image_name}",
+        )
         tensor = self._adapter.preprocess(crop, 128)
         raw = np.asarray(self._session.run(None, {self._input_name: tensor})[0]).flatten()
         live_prob = self._adapter.interpret(raw)
@@ -338,8 +346,10 @@ class FaceNoxSmartCampusRunner(BaseRunner):
         self._input_name = self._session.get_inputs()[0].name
 
     def predict(self, image: np.ndarray, det: DetectionBundle) -> Prediction:
-        crop = self._adapter.crop(image, det.pad_bbox, expand=1.5)
-        assert crop is not None and crop.size > 0
+        crop = _require_non_empty_crop(
+            self._adapter.crop(image, det.pad_bbox, expand=1.5),
+            f"{self.name} {det.image_name}",
+        )
         tensor = self._adapter.preprocess(crop, 128)
         raw = np.asarray(self._session.run(None, {self._input_name: tensor})[0]).flatten()
         live_prob = self._adapter.interpret(raw)
@@ -370,8 +380,10 @@ class FaceNoxCropPolicyRunner(BaseRunner):
         self._input_name = self._session.get_inputs()[0].name
 
     def _score_crop(self, image: np.ndarray, bbox: tuple[int, int, int, int], expand: float) -> tuple[float, list[float]]:
-        crop = self._adapter.crop(image, bbox, expand=expand)
-        assert crop is not None and crop.size > 0
+        crop = _require_non_empty_crop(
+            self._adapter.crop(image, bbox, expand=expand),
+            f"{self.name} bbox={bbox} expand={expand}",
+        )
         tensor = self._adapter.preprocess(crop, 128)
         raw = np.asarray(self._session.run(None, {self._input_name: tensor})[0]).flatten()
         return float(self._adapter.interpret(raw)), np.round(raw[:2], 6).tolist()
@@ -461,7 +473,7 @@ class MN3NativeRunner(BaseRunner):
             expand_y=1.05,
         )
         crop = image[y1:y2, x1:x2]
-        assert crop.size > 0
+        crop = _require_non_empty_crop(crop, f"{self.name} {det.image_name}")
         rgb = cv2.cvtColor(
             cv2.resize(crop, (128, 128), interpolation=cv2.INTER_CUBIC),
             cv2.COLOR_BGR2RGB,
@@ -572,7 +584,7 @@ class CVPR24FaceSwinRunner(BaseRunner):
     def predict(self, image: np.ndarray, det: DetectionBundle) -> Prediction:
         x1, y1, x2, y2 = _expand_bbox_pixels(det.raw_bbox, det.frame_shape, margin=20)
         crop = image[y1:y2, x1:x2]
-        assert crop.size > 0
+        crop = _require_non_empty_crop(crop, f"{self.name} {det.image_name}")
         rgb = cv2.cvtColor(
             cv2.resize(crop, (224, 224), interpolation=cv2.INTER_LINEAR),
             cv2.COLOR_BGR2RGB,

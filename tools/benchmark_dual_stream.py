@@ -523,10 +523,12 @@ def run_pipeline_strategies(
                 else:
                     detect_started = time.perf_counter()
                     if strategy == "batched_detector_parallel":
-                        assert detector is not None
+                        if detector is None:
+                            raise RuntimeError("batched_detector_parallel requires an initialized batched detector")
                         batch_results = detector.track_frames([frame_a, frame_b])
                     else:
-                        assert stacked_model is not None and stacked_tracker is not None
+                        if stacked_model is None or stacked_tracker is None:
+                            raise RuntimeError("stacked_detector_parallel requires initialized stacked model and tracker")
                         stacked_frame, layout = _stack_frames_with_layout(frame_a, frame_b)
                         stacked_kwargs: dict[str, Any] = {
                             "conf": float(config_payload.get("model", {}).get("person_confidence") or 0.3),

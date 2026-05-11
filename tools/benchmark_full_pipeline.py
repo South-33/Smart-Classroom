@@ -47,6 +47,17 @@ def _default_videos() -> list[Path]:
     )
     if fallbacks:
         return fallbacks
+    job_fallbacks = sorted(
+        (
+            path
+            for path in ROOT_DIR.glob("data/jobs/*/input/*")
+            if path.suffix.lower() in {".mp4", ".mov", ".avi", ".mkv"}
+        ),
+        key=lambda path: path.stat().st_size,
+        reverse=True,
+    )
+    if job_fallbacks:
+        return [job_fallbacks[0]]
     raise FileNotFoundError("No local benchmark videos were found.")
 
 

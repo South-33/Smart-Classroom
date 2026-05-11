@@ -180,7 +180,8 @@ def run_tracks(
             }
         )
         if writer is not None:
-            assert frames is not None
+            if frames is None:
+                raise RuntimeError("Video writer requested but source frames were not loaded")
             frame = frames[frame_index]
             annotated = frame.copy()
             for track in tracks:
@@ -191,7 +192,8 @@ def run_tracks(
     flushed = counter.flush()
     events.extend(flushed)
     if writer is not None:
-        assert frames is not None
+        if frames is None:
+            raise RuntimeError("Video writer requested but source frames were not loaded")
         final = frames[-1].copy()
         draw_counter_state(final, counter, events, variant)
         for _ in range(max(5, int(round(fps * 0.5)))):
