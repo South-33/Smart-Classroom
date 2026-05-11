@@ -42,6 +42,14 @@ Operational camera behavior we care about:
 - Backlight / HDR / exposure behavior matters more than small FOV differences once coverage is already reasonable.
 - Prefer official vendor pages, official datasheets, and official sensor docs over reseller comparison blogs when specs conflict.
 - Do not choose based on sensor specs alone; the camera has to work as a deployed terminal camera system, including focus behavior, power, thermal load, and light environmental exposure.
+- Avoid the indoor shutter-speed trap: a camera only passes if it produces bright-enough face crops at motion-safe fixed exposure times; auto-exposure preview brightness is not evidence because it may simply lengthen shutter/integration time and smear walking faces.
+
+### Shutter-Speed Failure Memory
+
+- The current ELP IMX298 indoor camera is acceptable in casing, FOV, focus, and resolution, but fails when indoor brightness requires long exposure; raising exposure makes faces brighter while lowering effective shutter speed enough to blur walking users.
+- Root cause is photon budget, not megapixels: IMX298 has 1.12 um pixels on a 16MP 1/2.8 inch sensor, so each pixel gathers far less light than 2MP low-light sensors with 2.9-4.0 um pixels.
+- Frame rate is not the same as exposure time: a 30 fps camera can still expose each frame for roughly 1/30 s in dim light, and that is too slow for sharp face crops on moving people.
+- Future indoor camera filters should require large pixels or strong binning, fast lens aperture, manual exposure/gain control, and useful 1080p60 or 720p60+ modes; reject cameras that only look bright by using long exposure, heavy gain, or compressed 1080p30.
 
 ### Focus Requirement Memory
 
@@ -142,6 +150,22 @@ If we replace the ELP, the replacement should win mainly on:
 
 ### Current Serious Contenders
 
+#### Arducam B0496 / B0496C / IMX462
+
+Why it is on the list:
+- Best current indoor dim-light value candidate for the exact ELP failure mode
+- 2MP Sony IMX462 with 2.9 um pixels, USB 3 class transport, and uncompressed YUY2 path
+- Listed 1920 x 1080 at 60 fps and 1280 x 720 at 80 fps over USB 3
+- Listed 85 degree HFOV, F1.0 M12 lens, manual focus, and visible-light IR-cut configuration
+- Official Arducam listing observed around USD 135.99 without enclosure in May 2026; B0496C is the enclosed variant and can price higher by seller
+
+What to remember:
+- Treat this as the first value test when the real problem is indoor darkness forcing long exposure, not primarily harsh outdoor backlight
+- It should beat the ELP on usable shutter-speed brightness because IMX462 pixels have about 6.7x the area of IMX298 pixels before sensor-generation/ISP differences
+- The tradeoff is only 2MP, so it may lose face-pixel margin near the full 3 m envelope compared with IMX678
+- Do not confuse this with IMX662; the official B0496 datasheet says IMX462
+- Best validation role: low-blur / low-noise / short-exposure reference against B0497C, not guaranteed final production pick
+
 #### Arducam B0498 / IMX585
 
 Why it is on the list:
@@ -164,11 +188,12 @@ Why it is on the list:
 - STARVIS 2 class sensor with stronger HDR story than the ELP baseline
 - More compact sensor format than IMX585, which may fit the terminal design better
 - USB 3 class transport
+- Official listing observed around USD 159.99 without enclosure in May 2026
 
 What to remember:
-- Strong candidate if terminal compactness and M12-style integration matter more than maximizing raw shadow SNR
-- Likely the best compact/value serious upgrade over the ELP if the claims hold up
-- Needs direct validation against IMX585 in the actual doorway because smaller pixels may still lose on hardest backlit faces
+- Strong candidate if terminal compactness, 80-90 degree framing, and 2-3 m face-pixel margin matter more than maximizing raw short-exposure brightness
+- Likely the best compact all-around doorway upgrade over the ELP if the claims hold up
+- Needs direct validation against B0496 / IMX462 in the actual doorway because smaller pixels may still lose on the darkest walking faces
 
 #### e-con See3CAM_CU81 / AR0821 HDR
 
@@ -269,6 +294,8 @@ Exception:
 Keep prices with source/date confidence instead of treating them as exact:
 
 - ELP-USB16MP01-BV100 baseline: about USD 60 from marketplace discussion; low-confidence retail baseline, but good enough for value comparison
+- Arducam B0496 / IMX462: official Arducam listing observed around USD 135.99 without enclosure in May 2026; B0496C is the enclosed variant and can be higher by seller; medium confidence as sample-buy pricing
+- Arducam B0497 / IMX678: official Arducam listing observed around USD 159.99 without enclosure in May 2026; medium confidence as sample-buy pricing
 - Arducam B0498 / IMX585: observed around EUR 279 retail from reseller listings in late 2025 / early 2026; medium confidence as sample-buy pricing, not volume pricing
 - Arducam B0497C / IMX678: observed around EUR 199 to EUR 221 retail from reseller listings in late 2025 / early 2026; medium confidence as sample-buy pricing
 - e-con See3CAM_CU81 / AR0821: observed around USD 249 sample pricing with stronger vendor confidence than reseller-only prices
@@ -277,14 +304,16 @@ Keep prices with source/date confidence instead of treating them as exact:
 Price rule:
 - Record currency, observation date, and whether the number is vendor, distributor, reseller, or estimate
 - Do not normalize EUR or other currencies into USD unless the conversion date is explicit
+- Every camera recommendation should include the last observed price, source, date, and whether it includes enclosure/lens/cable; if price is missing or stale, say so instead of implying value confidence
 
 ### Value Judgment
 
 - ELP-USB16MP01-BV100 is still the best cheap baseline because it is compact, manual/fixed focus, low power, and good enough to prove the doorway concept cheaply
-- Arducam B0497C / IMX678 is the best value serious upgrade for this job because it directly targets the real weakness of the ELP baseline: backlight/HDR/interface quality, while still staying compact and terminal-friendly
+- For a mostly indoor doorway where the ELP is acceptable except too dark at motion-safe exposure, Arducam B0496 / IMX462 is the best current value test because it prioritizes large pixels, F1.0 optics, USB3, and 1080p60 over megapixels
+- Arducam B0497C / IMX678 is the best compact all-around upgrade for mixed indoor/backlit doorway use because it keeps more face-pixel margin at 2-3 m while still improving low-light/interface quality over IMX298
 - Arducam B0498 / IMX585 is the image-first step-up, but not the best value first buy because the bundled lens is wrong for this doorway and the larger-sensor wide-lens path adds bulk and integration cost
 - RouteCAM_CU86 is the ruggedized system option, not the best value compact-terminal option
-- If the goal is a real terminal improvement rather than the cheapest working camera, B0497C is the current best spend
+- If buying one camera to answer the indoor dimness/motion-blur question, buy/test B0496 first; if buying one camera to cover indoor plus doorway backlight and distance margin, buy/test B0497C first
 
 ### Research Benchmark Score
 
@@ -366,6 +395,97 @@ Current buy/test order:
 - Buy/test first: Arducam B0497C / IMX678 if the goal is the best compact terminal-fit upgrade with strong HDR upside and lower cost than IMX585
 - Buy/test second: Arducam B0498 / IMX585 if the IMX678 still leaves too much shadow noise or face loss in the hardest backlit frames
 - Treat this as procurement priority, not final proof that IMX678 is universally better than IMX585
+
+### Indoor Value Research Pass - May 2026
+
+Current indoor-only framing:
+- The ELP-USB16MP01-BV100 is not failing because resolution is too low; it is failing because the scene gets too dark at motion-safe shutter/exposure settings.
+- For a mostly indoor terminal, prioritize short-exposure brightness, low noise, stable manual/fixed focus, 24/7 UVC behavior, and enough face pixels over rugged outdoor packaging or maximum HDR.
+- The first bakeoff should compare B0496 / IMX462 against the existing ELP at fixed exposure settings before buying bulk or moving to larger/bulkier cameras.
+
+Best current indoor value candidate:
+- Arducam B0496 / B0496C, official listing: https://www.arducam.com/arducam-2mp-imx462-manual-focus-usb-3-0-camera-module.html
+- Why: IMX462, 2.9 um pixels, F1.0 lens, USB 3.2 Gen 1, YUY2, 1080p60, 720p80, 85 degree HFOV, manual/fixed focus, Windows/Linux UVC controls.
+- Price memory: Arducam official listing observed at about USD 135.99 without enclosure in May 2026; B0496C is the enclosure variant and seller listings can be closer to USD 180-190.
+- Role: best value test for indoor dimness + motion blur; it is not automatically the best final camera if 3 m face-pixel margin matters.
+
+How the previous USD 160-ish pick stacks up:
+- Arducam B0497 / B0497C, official listing: https://www.arducam.com/product/arducam-8-3mp-imx678-manual-focus-usb-3-0-camera-module/
+- Ordered outdoor/doorway test unit: Arducam B0497C enclosed IMX678 listing observed at USD 174.99 in May 2026: https://www.arducam.com/arducam-8-3mp-sony-starvis-2-imx678-ultra-low-light-manual-focus-usb-3-0-camera-module-with-enclosure.html
+- Why it was selected before: IMX678 STARVIS 2, 8.3MP, USB3/YUY2, 1080p60, 720p90, 88 degree HFOV, better mixed doorway/backlight and 2-3 m face-size margin than 2MP modules.
+- Indoor-only concern: IMX678 has 2.0 um pixels, so B0496 / IMX462 has the stronger pure low-light photon budget at the same shutter time.
+- Decision rule: B0497 is the better one-camera all-around doorway pick; B0496 is the better value pick if the problem is simply indoor darkness causing exposure-driven blur.
+
+Cheap near-ELP-price alternatives found:
+- ELP-USB1080P03-F1L4 / SmartSens SC2210, vendor page: https://www.webcamerausb.com/elp-starvis-low-light-camera-module-00001lux-h264-30fps-1080p-usb-camera-100db-snr-for-uavsvehicles-p-554.html
+- Why it matters: about USD 62.37, 2MP, 1/1.8 inch SC2210, 4.0 um pixels, F1.0 lens, low power, 38 x 38 mm board, optional FOV/lens paths.
+- Risk: USB2, 1080p YUY2 only 5 fps, practical 1080p path is MJPEG/H.264 at 30 fps, generic low-cost ISP/listing confidence; it may be a cheap brightness experiment, not a trusted production pick yet.
+- Spinel UC20MPI / IMX327, vendor page: https://www.spinelelectronics.com/product/uc20mpi/
+- Why it matters: about USD 58-64, Sony IMX327, 2.9 um pixels, manual focus, 2MP 1080p, UVC, low power, selectable M12 lenses.
+- Risk: USB2 and 1080p YUY2 only 5 fps / 720p YUY2 10 fps, so the real path is MJPEG 30 fps; older STARVIS generation than IMX462/IMX662.
+
+Industrial / support alternatives:
+- e-con See3CAM_CU27 / IMX462: strong USB3 industrial-support version of the 2.9 um low-light path, with 1080p60 UYVY and 1080p100 MJPEG, but the default 102.69 degree HFOV is wider than ideal for recognition-first doorway use.
+- e-con e-CAM212_USB / IMX662: compact IP55 USB2 IMX662 option with HDR and 2.9 um pixels, but 1080p30 compressed formats and very wide 140.5 degree HFOV make it less clean for this terminal without customization.
+
+Current indoor bakeoff recommendation:
+- Minimum spend test: existing ELP vs ELP SC2210 or Spinel IMX327 if the goal is to stay near USD 60 and accept risk.
+- Best value serious test: existing ELP vs Arducam B0496 / IMX462.
+- Best all-around doorway comparison: add Arducam B0497 / IMX678 beside B0496 to decide whether 2MP low-light or 8MP distance margin wins in the real doorway.
+- Test with fixed exposure first, not auto exposure: if a camera only looks good by dropping shutter to motion-blur territory, it fails this job even if the preview looks bright.
+
+### Indoor Replacement Report - May 2026
+
+Source report:
+- `D:/Download/Indoor Camera Replacement Research for SmartCampus Face Recognition.pdf`
+
+Durable conclusions:
+- Best serious indoor value remains Arducam B0496 / B0496C IMX462, not the outdoor/reference B0497C, because it is the cheapest complete product found with IMX462 2.9 um pixels, F1.0 lens, about 85 degree HFOV, M12 manual focus, USB3/UVC, and real 1080p60 plus 720p80 YUY2.
+- The report observed B0496 board-only around USD 143.99 on Arducam official in May 2026; use board-only plus a simple project enclosure if indoor value matters more than seller-bundled casing.
+- Best near-USD-60 experiment is Arducam B0576 / B0576C IMX662, but only as a screening test because the off-the-shelf unit is fixed focus from 3 m to infinity and practical 1080p is MJPG/H.264 at 30 fps with YUV only at small AI-oriented resolutions.
+- B0588 / IMX662 is a strong USB3 alternative but weaker value than B0496 for this deployment because seller snapshots put it near USD 148, suggest compressed high-rate modes, and show 3 m-infinity fixed-focus behavior.
+- See3CAM_CU27 / IMX462 is the best industrial-support option under the indoor ceiling, with UYVY 1080p60, but the stock 102.69 degree HFOV wastes face pixels versus the 80-90 degree target unless a lens/customization path is accepted.
+- USB3 and uncompressed YUY2/UYVY are image-quality budget for this pipeline: compressed 1080p30 and slow YUY2 modes can look bright in preview but still feed smeared/blocky crops to SCRFD, PAD, and AdaFace.
+- With 1920 horizontal pixels and 85 degree HFOV, a 16 cm face is roughly 335 px wide at 0.5 m, 168 px at 1 m, 84 px at 2 m, and 56 px at 3 m; 2MP is comfortable to about 2 m and starts getting marginal near 3 m.
+- Visible fill light should be tested with the camera upgrade, not used as a reason to stay on the current IMX298 ELP; NIR needs explicit SCRFD/PAD/AdaFace validation before relying on it.
+
+Report ranking to remember:
+- 87: Arducam B0496 / B0496C IMX462 - best serious indoor value and best under-USD-150 pick
+- 79: Arducam B0588 IMX662 - strong USB3 alternative, but focus/compression tradeoffs
+- 78: e-con See3CAM_CU27 IMX462 - best industrial-support option, but stock FOV too wide
+- 75: Spinel UC20MPJ IMX462 - cheaper manual-focus IMX462 board, but USB2 and slow YUY2
+- 73: Arducam B0576 / B0576C IMX662 - best near-USD-60 screening experiment
+- 71: Waveshare SC2210 - cheap large-pixel runner-up, but weak practical transport path
+- 69: ELP SC2210 - plausible optical fix but likely compression false economy
+- 68: Spinel UC20MPI IMX327 - cheap manual-focus older STARVIS option with slow YUY2
+
+Deep-research prompt rule:
+- For indoor camera procurement prompts, lead with the real failure mode and value decision, then provide known research as starting context; ask the researcher to find better complete products rather than re-evaluate only the named candidates or produce a test plan.
+
+### Indoor Procurement Report - May 2026
+
+Source report:
+- `D:/Download/SmartCampus Indoor Camera Procurement Research.pdf`
+
+Durable conclusions:
+- B0496 / IMX462 still stands as the best serious indoor value after broader procurement research; official Arducam listings on 2026-05-07 showed USD 135.99 to USD 143.99 for the base product.
+- The report's useful new cheaper spoiler is ELP-SUSB1080P01-L29 / IMX291 USB3 at USD 60.90 from ELP/WebCameraUSB in May 2026: USB3, YUY2 1080p50, 2.9 um pixels, M12 lens path, and exposure/gain controls.
+- Treat ELP-SUSB1080P01-L29 as the cheapest technically credible gamble, not the serious recommendation: the page says 2.9 mm fixed-focus interchangeable M12 lens, cable included, adjustable exposure/gain, USB3, and 1080p50 YUY2, but does not clearly publish HFOV or F-number and has lower complete-product/support confidence than B0496.
+- Do not confuse ELP-SUSB1080P01-L29 / IMX291 USB3 with Arducam's IMX291 low-light USB2 webcam boards; same Sony sensor does not mean same product, and Arducam's 100 degree IMX291 page reports USB2 with YUY2 only 1080p5 / 720p10, making it a poor fit for the indoor motion-blur problem.
+- e-con See3CAM_CU27 / IMX462 looked attractive at USD 89 sample pricing with USB3.1 and UYVY 1080p60, but loses as a complete indoor product because stock optics are F2.8, 102.69 degree HFOV, and fixed focus; compared with B0496 F1.0, it gives away too much light and face-pixel density unless re-lensed.
+- B0496's 2.9 um / F1.0 stack has roughly 5.7x the native per-pixel exposure-headroom proxy of B0497C's 2.0 um / F1.65 stack, so B0497C remains the better general/reference camera but not the more indoor-targeted blur fix.
+
+Procurement ranking to remember:
+- 87.5: B0496 / IMX462, USD 135.99-143.99 - best serious indoor value
+- 73.5: ELP-SUSB1080P01-L29 / IMX291 USB3, USD 60.90 - best cheap technically credible gamble
+- 71.0: B0497C / IMX678, USD 159.99-174.99 - excellent reference/general camera, not the indoor value winner
+- 70.8: B0588 / IMX662, USD 139.99-147.99 - too close to B0496 while giving up too much on high-rate uncompressed path/focus confidence
+- 69.8: ELP SC2210, USD 62.37 - brightness-first bargain but USB2 transport makes the practical path weak
+
+ELP newer/adjacent product check:
+- ELP's USB3.0 camera category in May 2026 mostly lists variants of the same IMX291 USB3 1080p50/YUY2 core with different lenses, not a newer low-light sensor that obviously beats the SUSB1080P01 family.
+- Notable same-core variants: LC1100/no-distortion lens at USD 60.90, L80/8mm lens at USD 58.80, MFV(2.8-12)/CS varifocal at USD 72.40, and 170 degree/fisheye variants around USD 63; choose lens/FOV fit over assuming a different SKU is newer.
+- ELP global-shutter 5MP OX05B1S options around USD 150 exist and help motion geometry, but they are not the indoor value default because price approaches B0496/B0497 territory and the low-light/face-ID value is less clear than the IMX291/B0496 path.
 
 ### Update Rule
 

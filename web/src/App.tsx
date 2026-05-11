@@ -56,10 +56,43 @@ type EnrollmentResult = {
 type HealthState = "checking" | "ready" | "offline";
 type ClientConfig = { recommended_api_base?: string; api_bases?: string[] };
 type CapturedFrame = { blob: Blob; step: string; timestampMs: number; guidance?: FaceGuidanceResult };
+type CaptureStep = PoseTarget & {
+  id: string;
+  uploadBucket: "frontal" | "left" | "right" | "vertical" | "depth";
+};
 
-const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://127.0.0.1:8000";
+function inferApiBase(): string {
+  const configured = import.meta.env.VITE_API_BASE as string | undefined;
+  if (configured) return configured.replace(/\/$/, "");
+  const queryBase = new URLSearchParams(window.location.search).get("apiBase");
+  if (queryBase) {
+    window.localStorage.setItem("smartcampus.apiBase", queryBase);
+    return queryBase.replace(/\/$/, "");
+  }
+  const savedBase = window.localStorage.getItem("smartcampus.apiBase");
+  if (savedBase) return savedBase.replace(/\/$/, "");
+  const host = window.location.hostname;
+  if (host && host !== "localhost" && host !== "127.0.0.1") {
+    return `${window.location.protocol}//${host}:8000`;
+  }
+  return "http://127.0.0.1:8000";
+}
+
+const API_BASE = inferApiBase();
 const CONVEX_URL = import.meta.env.VITE_CONVEX_URL as string | undefined;
-const CAPTURE_STEPS = getPoseTargets();
+const ENROLLMENT_STORAGE = import.meta.env.VITE_ENROLLMENT_STORAGE as string | undefined;
+const BASE_POSE_TARGETS = getPoseTargets();
+const POSE_TARGET_BY_BUCKET = Object.fromEntries(BASE_POSE_TARGETS.map((target) => [target.bucket, target])) as Record<string, PoseTarget>;
+const CAPTURE_STEPS: CaptureStep[] = [
+  { ...POSE_TARGET_BY_BUCKET.frontal, id: "frontal-1", uploadBucket: "frontal", title: "Look straight", instruction: "Face the guide and hold still" },
+  { ...POSE_TARGET_BY_BUCKET.frontal, id: "frontal-2", uploadBucket: "frontal", title: "Look straight again", instruction: "Hold the same clear front-facing pose" },
+  { ...POSE_TARGET_BY_BUCKET.left, id: "left-1", uploadBucket: "left", title: "Turn left", instruction: "Use a gentle three-quarter turn" },
+  { ...POSE_TARGET_BY_BUCKET.left, id: "left-2", uploadBucket: "left", title: "Hold left", instruction: "Keep the same left turn steady" },
+  { ...POSE_TARGET_BY_BUCKET.right, id: "right-1", uploadBucket: "right", title: "Turn right", instruction: "Use a gentle three-quarter turn" },
+  { ...POSE_TARGET_BY_BUCKET.right, id: "right-2", uploadBucket: "right", title: "Hold right", instruction: "Keep the same right turn steady" },
+  { ...POSE_TARGET_BY_BUCKET.up, id: "vertical-1", uploadBucket: "vertical", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly" },
+  { ...POSE_TARGET_BY_BUCKET.frontal, id: "depth-1", uploadBucket: "depth", title: "Move closer", instruction: "Move slightly closer while keeping your face centered" },
+];
 const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
 const POSE_PNG: Record<string, string> = {
   frontal: "Straight.png",
@@ -141,7 +174,7 @@ function buildTimelineFromFrames(frames: CapturedFrame[]): Array<{ bucket: strin
 }
 
 export default function App() {
-  if (CONVEX_URL) {
+  if (CONVEX_URL && ENROLLMENT_STORAGE === "convex-r2") {
     return (
       <ConvexProvider client={new ConvexReactClient(CONVEX_URL)}>
         <RoutedApp storageMode="convex-r2" />
@@ -374,7 +407,6 @@ function StudentCapture({
   const startedAtRef = useRef<number>(0);
   const previousLandmarksRef = useRef<any[] | null>(null);
   const stableSinceRef = useRef<number | null>(null);
-  const capturedBucketsRef = useRef<Set<string>>(new Set());
   const activeStepIndexRef = useRef(0);
   const landmarkerRef = useRef<Awaited<ReturnType<typeof loadFaceLandmarker>> | null>(null);
   const framesRef = useRef<CapturedFrame[]>([]);
@@ -468,7 +500,6 @@ function StudentCapture({
   function startCapture() {
     if (!cameraReady || !modelReady || capturing || uploading) return;
     framesRef.current = [];
-    capturedBucketsRef.current = new Set();
     activeStepIndexRef.current = 0;
     previousLandmarksRef.current = null;
     stableSinceRef.current = null;
@@ -501,8 +532,7 @@ function StudentCapture({
     stableSinceRef.current = analysis.stableSince;
     setGuidance(analysis.result);
 
-    if (analysis.result.ok && !capturedBucketsRef.current.has(target.bucket)) {
-      capturedBucketsRef.current.add(target.bucket);
+    if (analysis.result.ok) {
       await captureAcceptedFrame(target, analysis.result);
       const nextIndex = activeStepIndexRef.current + 1;
       activeStepIndexRef.current = nextIndex;
@@ -517,7 +547,7 @@ function StudentCapture({
     rafRef.current = window.requestAnimationFrame(guidanceLoop);
   }
 
-  async function captureAcceptedFrame(step: PoseTarget, result: FaceGuidanceResult) {
+  async function captureAcceptedFrame(step: CaptureStep, result: FaceGuidanceResult) {
     const video = videoRef.current;
     const canvas = canvasRef.current ?? document.createElement("canvas");
     canvasRef.current = canvas;
@@ -529,7 +559,7 @@ function StudentCapture({
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
     if (!blob) return;
-    framesRef.current.push({ blob, step: step.bucket, timestampMs: Date.now() - startedAtRef.current, guidance: result });
+    framesRef.current.push({ blob, step: step.uploadBucket, timestampMs: Date.now() - startedAtRef.current, guidance: result });
     setAcceptedFrameCount(framesRef.current.length);
   }
 
@@ -615,7 +645,7 @@ function StudentCapture({
         </div>
         <div className="face-target" ref={faceTargetRef}>
           <img
-            key={activeStep.bucket}
+            key={activeStep.id}
             className="pose-guide-img"
             src={`/poses/${POSE_PNG[activeStep.bucket]}`}
             alt={activeStep.title}
@@ -659,7 +689,7 @@ function StudentCapture({
           <input value={studentId} onChange={(event) => setStudentId(event.target.value)} disabled={capturing || uploading} />
         </label>
         <div className="pose-row">
-          {CAPTURE_STEPS.map((step, index) => <em key={step.bucket} className={capturing && activeStep.bucket === step.bucket ? "active" : index < acceptedFrameCount ? "done" : ""}>{formatBucket(step.bucket)}</em>)}
+          {CAPTURE_STEPS.map((step, index) => <em key={step.id} className={capturing && activeStep.id === step.id ? "active" : index < acceptedFrameCount ? "done" : ""}>{formatBucket(step.uploadBucket)}</em>)}
         </div>
         <div className="guidance-panel">
           <Metric label="Frames" value={`${acceptedFrameCount}/${TARGET_FRAME_COUNT}`} />
