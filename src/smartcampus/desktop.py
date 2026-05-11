@@ -1971,9 +1971,6 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 selected_cameras = self._selected_cameras_for_run()
                 if not selected_cameras:
                     raise ValueError("Choose at least one camera")
-                selected_indices = [int(camera["index"]) for camera in selected_cameras.values()]
-                if len(selected_indices) != len(set(selected_indices)):
-                    raise ValueError("Choose two different cameras for A and B")
                 self.status_chip.setText("STARTING")
                 self._set_run_button_starting()
                 QApplication.processEvents()

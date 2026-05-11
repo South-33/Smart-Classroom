@@ -528,6 +528,12 @@ class JobManager:
         freshness_monitors: dict[str, _FrameFreshnessMonitor] = {}
         capture_freshness_monitors: dict[str, _FrameFreshnessMonitor] = {}
         frame_writers: dict[str, Callable] = {}
+        source_slots: dict[int, list[str]] = {}
+        source_captures: dict[int, cv2.VideoCapture] = {}
+        source_configs: dict[int, AppConfig] = {}
+        source_capture_infos: dict[int, dict | None] = {}
+        source_reported_fps: dict[int, float | None] = {}
+        source_dimensions: dict[int, tuple[int, int]] = {}
 
         try:
             with self._lock:
@@ -566,20 +572,37 @@ class JobManager:
                 frame_writers[slot_id] = self._make_frame_bundle_writer(record, events_file, frame_log_file, pipeline)
                 freshness_monitors[slot_id] = _FrameFreshnessMonitor()
                 capture_freshness_monitors[slot_id] = _FrameFreshnessMonitor()
+                camera_index = camera_indices[slot_id]
+                source_slots.setdefault(camera_index, []).append(slot_id)
 
-                capture, capture_negotiation = open_video_capture(camera_indices[slot_id], config.camera)
+                if camera_index in source_captures:
+                    first_frames[slot_id] = np.asarray(first_frames[source_slots[camera_index][0]]).copy()
+                    capture_freshness = capture_freshness_monitors[slot_id].update(first_frames[slot_id], 0.0)
+                    self._record_capture_freshness_metrics(record, capture_freshness)
+                    self._record_source_info(
+                        record,
+                        source_reported_fps.get(camera_index),
+                        source_dimensions.get(camera_index, (first_frames[slot_id].shape[1], first_frames[slot_id].shape[0]))[0],
+                        source_dimensions.get(camera_index, (first_frames[slot_id].shape[1], first_frames[slot_id].shape[0]))[1],
+                        source_capture_infos.get(camera_index),
+                    )
+                    continue
+
+                capture, capture_negotiation = open_video_capture(camera_index, config.camera)
                 if not capture.isOpened():
-                    raise RuntimeError(f"Unable to open source: {camera_indices[slot_id]}")
+                    raise RuntimeError(f"Unable to open source: {camera_index}")
                 ok, probe = capture.read()
                 if not ok or probe is None or probe.size == 0:
                     capture.release()
-                    raise RuntimeError(f"Unable to read frames from source: {camera_indices[slot_id]}")
+                    raise RuntimeError(f"Unable to read frames from source: {camera_index}")
                 probe = normalize_camera_frame(probe, config.camera)
                 if not _frame_has_signal(probe):
                     capture.release()
-                    raise RuntimeError(f"Camera opened without a valid signal: {camera_indices[slot_id]}")
+                    raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
                 first_frames[slot_id] = probe
                 captures[slot_id] = capture
+                source_captures[camera_index] = capture
+                source_configs[camera_index] = config
                 self._record_capture_freshness_metrics(
                     record,
                     capture_freshness_monitors[slot_id].update(probe, 0.0),
@@ -602,6 +625,9 @@ class JobManager:
                     capture_negotiation.delivered_width = width
                     capture_negotiation.delivered_height = height
                     capture_info = asdict(capture_negotiation)
+                source_capture_infos[camera_index] = capture_info
+                source_reported_fps[camera_index] = float(fps) if fps is not None else None
+                source_dimensions[camera_index] = (width, height)
                 self._record_source_info(record, float(fps), width, height, capture_info)
 
             pipeline_wall_start = time.monotonic()
@@ -617,43 +643,48 @@ class JobManager:
             }
             reader_threads: list[threading.Thread] = []
 
-            def _reader(slot_id: str) -> None:
-                capture = captures[slot_id]
-                config = configs[slot_id]
+            def _reader(camera_index: int, slots: list[str]) -> None:
+                capture = source_captures[camera_index]
+                config = source_configs[camera_index]
                 next_frame_index = 1
                 try:
-                    while not stop_readers.is_set() and not records[slot_id].stop_event.is_set():
+                    while not stop_readers.is_set() and not any(records[slot_id].stop_event.is_set() for slot_id in slots):
                         ok, frame = capture.read()
                         if not ok or frame is None or frame.size == 0:
                             with read_condition:
-                                read_states[slot_id].error = f"Unable to read frames from source: {camera_indices[slot_id]}"
-                                read_states[slot_id].ended = True
+                                for slot_id in slots:
+                                    read_states[slot_id].error = f"Unable to read frames from source: {camera_index}"
+                                    read_states[slot_id].ended = True
                                 read_condition.notify_all()
                             return
                         frame = normalize_camera_frame(frame, config.camera)
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
-                        capture_freshness = capture_freshness_monitors[slot_id].update(frame, timestamp_ms)
-                        self._record_capture_freshness_metrics(records[slot_id], capture_freshness)
                         with read_condition:
-                            read_states[slot_id] = _CameraReadState(
-                                frame=frame,
-                                timestamp_ms=timestamp_ms,
-                                frame_index=next_frame_index,
-                            )
+                            for slot_id in slots:
+                                slot_frame = np.asarray(frame).copy()
+                                capture_freshness = capture_freshness_monitors[slot_id].update(slot_frame, timestamp_ms)
+                                self._record_capture_freshness_metrics(records[slot_id], capture_freshness)
+                                read_states[slot_id] = _CameraReadState(
+                                    frame=slot_frame,
+                                    timestamp_ms=timestamp_ms,
+                                    frame_index=next_frame_index,
+                                )
                             read_condition.notify_all()
                         next_frame_index += 1
                 except Exception as exc:
                     with read_condition:
-                        read_states[slot_id].error = str(exc)
-                        read_states[slot_id].ended = True
+                        for slot_id in slots:
+                            read_states[slot_id].error = str(exc)
+                            read_states[slot_id].ended = True
                         read_condition.notify_all()
                     return
                 with read_condition:
-                    read_states[slot_id].ended = True
+                    for slot_id in slots:
+                        read_states[slot_id].ended = True
                     read_condition.notify_all()
 
-            for slot_id in ordered_slots:
-                reader = threading.Thread(target=_reader, args=(slot_id,), daemon=True)
+            for camera_index, slots in source_slots.items():
+                reader = threading.Thread(target=_reader, args=(camera_index, list(slots)), daemon=True)
                 reader_threads.append(reader)
                 reader.start()
 
@@ -826,7 +857,7 @@ class JobManager:
                 worker.join(timeout=1.0)
             for reader in locals().get("reader_threads", []):
                 reader.join(timeout=0.5)
-            for capture in captures.values():
+            for capture in source_captures.values():
                 capture.release()
             for reader in locals().get("reader_threads", []):
                 reader.join(timeout=1.0)
