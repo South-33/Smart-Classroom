@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+from smartcampus.passage_counter import DoorPassageCounter, PassageCounterConfig
+from smartcampus.types import PersonTrack
+
+
+def _track(track_id: int, bbox: tuple[int, int, int, int]) -> PersonTrack:
+    return PersonTrack(track_id=track_id, bbox=bbox, confidence=0.9)
+
+
+def test_passage_counter_counts_approach_then_near_disappearance_as_entry() -> None:
+    counter = DoorPassageCounter(PassageCounterConfig(min_track_frames=5, lost_frames=2, near_area_fraction=0.08))
+    boxes = [
+        (500, 320, 620, 560),
+        (470, 280, 650, 660),
+        (420, 220, 720, 820),
+        (330, 130, 860, 930),
+        (240, 80, 1040, 944),
+    ]
+    events = []
+    for frame_index, bbox in enumerate(boxes):
+        events.extend(
+            counter.update(
+                tracks=[_track(1, bbox)],
+                frame_width=1280,
+                frame_height=944,
+                frame_index=frame_index,
+                timestamp_ms=frame_index * 33.3,
+            )
+        )
+    for frame_index in range(len(boxes), len(boxes) + 3):
+        events.extend(
+            counter.update(
+                tracks=[],
+                frame_width=1280,
+                frame_height=944,
+                frame_index=frame_index,
+                timestamp_ms=frame_index * 33.3,
+            )
+        )
+
+    assert [event.direction for event in events] == ["entry"]
+
+
+def test_passage_counter_ignores_approach_then_walk_away() -> None:
+    counter = DoorPassageCounter(PassageCounterConfig(min_track_frames=6, lost_frames=2, near_area_fraction=0.08))
+    boxes = [
+        (500, 320, 620, 560),
+        (470, 280, 650, 660),
+        (420, 220, 720, 820),
+        (470, 280, 650, 660),
+        (500, 320, 620, 560),
+        (530, 340, 610, 520),
+    ]
+    events = []
+    for frame_index, bbox in enumerate(boxes):
+        events.extend(
+            counter.update(
+                tracks=[_track(1, bbox)],
+                frame_width=1280,
+                frame_height=944,
+                frame_index=frame_index,
+                timestamp_ms=frame_index * 33.3,
+            )
+        )
+    events.extend(counter.flush())
+
+    assert events == []
+    assert counter.decisions[-1].direction is None
+
+
+def test_passage_counter_counts_reverse_pattern_as_exit() -> None:
+    counter = DoorPassageCounter(PassageCounterConfig(min_track_frames=5, lost_frames=2, near_area_fraction=0.08))
+    boxes = [
+        (240, 80, 1040, 944),
+        (330, 130, 860, 930),
+        (420, 220, 720, 820),
+        (470, 280, 650, 660),
+        (500, 320, 620, 560),
+    ]
+    events = []
+    for frame_index, bbox in enumerate(boxes):
+        events.extend(
+            counter.update(
+                tracks=[_track(1, bbox)],
+                frame_width=1280,
+                frame_height=944,
+                frame_index=frame_index,
+                timestamp_ms=frame_index * 33.3,
+            )
+        )
+    events.extend(counter.flush())
+
+    assert [event.direction for event in events] == ["exit"]
