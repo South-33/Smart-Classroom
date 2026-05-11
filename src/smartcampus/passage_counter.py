@@ -13,9 +13,12 @@ class PassageCounterConfig:
     lost_frames: int = 8
     edge_margin: float = 0.08
     near_area_fraction: float = 0.08
+    min_final_area_fraction: float = 0.10
     approach_growth_ratio: float = 1.7
     exit_shrink_ratio: float = 1.7
+    reversal_tolerance: float = 0.75
     min_progress_ratio: float = 0.08
+    min_secondary_progress_ratio: float = 0.08
     stable_window_fraction: float = 0.25
 
 
@@ -49,8 +52,12 @@ class PassageDecision:
     last_area: float
     growth_ratio: float
     shrink_ratio: float
+    peak_area: float
+    peak_to_last_ratio: float
+    first_to_peak_ratio: float
     x_progress: float
     y_progress: float
+    secondary_progress: float
     near_edge: bool
     frame_index: int
     timestamp_ms: float
@@ -184,20 +191,43 @@ class DoorPassageCounter:
         first_area = median(sample.area_fraction for sample in first_window)
         last_area = median(sample.area_fraction for sample in last_window)
         max_area = max(sample.area_fraction for sample in samples)
+        peak_index = max(range(len(samples)), key=lambda index: samples[index].area_fraction)
+        near_tail_start = max(window, peak_index - window + 1)
+        near_tail = samples[near_tail_start:peak_index + 1] or last_window
+        near_area = median(sample.area_fraction for sample in near_tail)
+        peak_to_last_ratio = last_area / max(max_area, 1e-6)
+        first_to_peak_ratio = first_area / max(max_area, 1e-6)
+        first_peak_ratio = max(sample.area_fraction for sample in first_window) / max(max_area, 1e-6)
         growth_ratio = last_area / max(first_area, 1e-6)
+        approach_ratio = near_area / max(first_area, 1e-6)
         shrink_ratio = first_area / max(last_area, 1e-6)
         x_progress = samples[-1].cx - samples[0].cx
         y_progress = samples[-1].cy - samples[0].cy
-        near_edge = any(sample.touches_edge for sample in last_window) or max_area >= self.config.near_area_fraction
+        near_edge = any(sample.touches_edge for sample in near_tail) or max_area >= self.config.near_area_fraction
         progress = max(abs(x_progress), abs(y_progress))
+        secondary_progress = min(abs(x_progress), abs(y_progress))
+        has_path_progress = (
+            progress >= self.config.min_progress_ratio
+            and secondary_progress >= self.config.min_secondary_progress_ratio
+        )
 
-        if growth_ratio >= self.config.approach_growth_ratio and near_edge:
-            confidence = min(1.0, 0.45 + 0.2 * growth_ratio + 2.0 * max_area + progress)
+        if (
+            approach_ratio >= self.config.approach_growth_ratio
+            and near_edge
+            and near_area >= self.config.min_final_area_fraction
+            and peak_index >= window
+            and peak_to_last_ratio >= self.config.reversal_tolerance
+            and has_path_progress
+        ):
+            confidence = min(1.0, 0.45 + 0.2 * approach_ratio + 2.0 * max_area + progress)
             return self._decision(track_id, state, "entry", "scale grew into near/edge region", confidence)
 
         if (
             shrink_ratio >= self.config.exit_shrink_ratio
             and any(sample.touches_edge for sample in first_window)
+            and first_area >= self.config.min_final_area_fraction
+            and first_peak_ratio >= self.config.reversal_tolerance
+            and has_path_progress
         ):
             confidence = min(1.0, 0.45 + 0.2 * shrink_ratio + 2.0 * first_area + progress)
             return self._decision(track_id, state, "exit", "scale shrank away from near edge", confidence)
@@ -216,10 +246,11 @@ class DoorPassageCounter:
     ) -> PassageDecision:
         samples = state.samples
         if not samples:
-            return PassageDecision(track_id, direction, reason, confidence, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, False, -1, 0.0)
+            return PassageDecision(track_id, direction, reason, confidence, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, False, -1, 0.0)
         window = max(1, int(round(len(samples) * self.config.stable_window_fraction)))
         first_area = median(sample.area_fraction for sample in samples[:window])
         last_area = median(sample.area_fraction for sample in samples[-window:])
+        peak_area = max(sample.area_fraction for sample in samples)
         return PassageDecision(
             track_id=track_id,
             direction=direction,
@@ -229,8 +260,12 @@ class DoorPassageCounter:
             last_area=float(last_area),
             growth_ratio=float(last_area / max(first_area, 1e-6)),
             shrink_ratio=float(first_area / max(last_area, 1e-6)),
+            peak_area=float(peak_area),
+            peak_to_last_ratio=float(last_area / max(peak_area, 1e-6)),
+            first_to_peak_ratio=float(first_area / max(peak_area, 1e-6)),
             x_progress=float(samples[-1].cx - samples[0].cx),
             y_progress=float(samples[-1].cy - samples[0].cy),
+            secondary_progress=float(min(abs(samples[-1].cx - samples[0].cx), abs(samples[-1].cy - samples[0].cy))),
             near_edge=bool(any(sample.touches_edge for sample in samples[-window:])),
             frame_index=samples[-1].frame_index,
             timestamp_ms=samples[-1].timestamp_ms,

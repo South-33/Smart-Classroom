@@ -9,7 +9,16 @@ def _track(track_id: int, bbox: tuple[int, int, int, int]) -> PersonTrack:
 
 
 def test_passage_counter_counts_approach_then_near_disappearance_as_entry() -> None:
-    counter = DoorPassageCounter(PassageCounterConfig(min_track_frames=5, lost_frames=2, near_area_fraction=0.08))
+    counter = DoorPassageCounter(
+        PassageCounterConfig(
+            min_track_frames=5,
+            lost_frames=2,
+            near_area_fraction=0.08,
+            min_final_area_fraction=0.08,
+            min_progress_ratio=0.0,
+            min_secondary_progress_ratio=0.0,
+        )
+    )
     boxes = [
         (500, 320, 620, 560),
         (470, 280, 650, 660),
@@ -43,7 +52,16 @@ def test_passage_counter_counts_approach_then_near_disappearance_as_entry() -> N
 
 
 def test_passage_counter_ignores_approach_then_walk_away() -> None:
-    counter = DoorPassageCounter(PassageCounterConfig(min_track_frames=6, lost_frames=2, near_area_fraction=0.08))
+    counter = DoorPassageCounter(
+        PassageCounterConfig(
+            min_track_frames=6,
+            lost_frames=2,
+            near_area_fraction=0.08,
+            min_final_area_fraction=0.08,
+            min_progress_ratio=0.0,
+            min_secondary_progress_ratio=0.0,
+        )
+    )
     boxes = [
         (500, 320, 620, 560),
         (470, 280, 650, 660),
@@ -70,7 +88,16 @@ def test_passage_counter_ignores_approach_then_walk_away() -> None:
 
 
 def test_passage_counter_counts_reverse_pattern_as_exit() -> None:
-    counter = DoorPassageCounter(PassageCounterConfig(min_track_frames=5, lost_frames=2, near_area_fraction=0.08))
+    counter = DoorPassageCounter(
+        PassageCounterConfig(
+            min_track_frames=5,
+            lost_frames=2,
+            near_area_fraction=0.08,
+            min_final_area_fraction=0.08,
+            min_progress_ratio=0.0,
+            min_secondary_progress_ratio=0.0,
+        )
+    )
     boxes = [
         (240, 80, 1040, 944),
         (330, 130, 860, 930),
