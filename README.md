@@ -430,11 +430,42 @@ Recent harness work established a few durable rules:
 
 ---
 
-## Web Console (Frozen)
+## Phone Enrollment Demo
 
-`web/` contains a browser debug console. It is not the active benchmark surface; the desktop app is. The web UI is kept for convenience workflows only and does not receive new features.
+The active demo path is: desktop Python app for camera/pipeline testing, hosted Vercel phone web app for guided student capture, Convex for session state, R2 for frame blobs, and a local Python worker that turns uploaded phone frames into the same local enrollment registry used by the desktop camera run.
 
-Start backend:
+For the hosted Vercel flow, set frontend env:
+
+```bash
+VITE_CONVEX_URL=https://YOUR_DEPLOYMENT.convex.cloud
+VITE_ENROLLMENT_STORAGE=convex-r2
+```
+
+Set Convex env for R2 and worker status updates:
+
+```bash
+cd web
+pnpm convex env set R2_ACCOUNT_ID ...
+pnpm convex env set R2_BUCKET ...
+pnpm convex env set R2_ACCESS_KEY_ID ...
+pnpm convex env set R2_SECRET_ACCESS_KEY ...
+pnpm convex env set MODEL_WORKER_TOKEN ...
+pnpm convex deploy
+```
+
+Run the desktop app, then run the local enrollment worker in another terminal:
+
+```bash
+$env:CONVEX_URL="https://YOUR_DEPLOYMENT.convex.cloud"
+$env:MODEL_WORKER_TOKEN="same-token-as-convex"
+python tools/process_convex_enrollments.py
+```
+
+Open the hosted Vercel `/student` route on the phone, enter the student name/ID, and complete the guided capture. The worker downloads the frames, runs the same local AdaFace/PAD enrollment code, saves `data/runtime/enrollment_registry.json`, and updates Convex to `completed` or `failed`.
+
+Restart the camera run after the worker reports `completed`; new runs reload the registry before starting, so the Python app can identify the newly enrolled person.
+
+For local LAN-only testing, run the FastAPI path instead:
 
 ```bash
 python -m uvicorn smartcampus.server:app --reload --port 8000

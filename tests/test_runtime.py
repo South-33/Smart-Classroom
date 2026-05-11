@@ -57,6 +57,38 @@ def test_runtime_can_import_and_export_backend_store(tmp_path) -> None:
     assert exported.summaries() == [{"label": "South", "embedding_count": 1}]
 
 
+def test_runtime_reloads_registry_when_worker_updates_file(tmp_path) -> None:
+    registry_path = tmp_path / "runtime" / "registry.json"
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=registry_path,
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    assert runtime.get_active_enrollment("adaface-scrfd-ir101-ms1mv2")["identities"] == []
+
+    registry_path.write_text(
+        json.dumps(
+            {
+                "stores": [
+                    {
+                        "embedding_backend": "adaface-scrfd-ir101-ms1mv2",
+                        "identities": [{"label": "PhoneStudent", "embeddings": [[1.0, 0.0, 0.0]]}],
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    runtime._enrollment_registry_mtime = None
+
+    assert runtime.get_active_enrollment("adaface-scrfd-ir101-ms1mv2")["identities"] == [
+        {"label": "PhoneStudent", "embedding_count": 1}
+    ]
+
+
 def test_runtime_probe_camera_config_uses_project_config(tmp_path) -> None:
     config_path = tmp_path / "config.json"
     config_path.write_text(

@@ -1,4 +1,4 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { v } from "convex/values";
 import { action, internalMutation } from "./_generated/server";
@@ -98,5 +98,39 @@ export const createFrameUploadUrls = action({
     }));
 
     return { uploads };
+  },
+});
+
+export const createFrameDownloadUrls = action({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    objectKeys: v.array(v.string()),
+    workerToken: v.optional(v.string()),
+  },
+  handler: async (_ctx, args) => {
+    const expectedToken = process.env.MODEL_WORKER_TOKEN;
+    if (expectedToken && args.workerToken !== expectedToken) {
+      throw new Error("Invalid worker token");
+    }
+    if (!args.objectKeys.length) throw new Error("At least one frame is required");
+    const bucket = requireEnv("R2_BUCKET");
+    const expiresIn = Number(process.env.R2_PRESIGN_EXPIRES_SECONDS ?? "300");
+    const client = r2Client();
+    const prefix = `enrollment/${args.sessionId}/`;
+    const downloads = await Promise.all(args.objectKeys.map(async (objectKey) => {
+      if (!objectKey.startsWith(prefix)) {
+        throw new Error("Frame object key does not belong to the requested session");
+      }
+      const command = new GetObjectCommand({
+        Bucket: bucket,
+        Key: objectKey,
+      });
+      return {
+        objectKey,
+        url: await getSignedUrl(client, command, { expiresIn }),
+        expiresIn,
+      };
+    }));
+    return { downloads };
   },
 });

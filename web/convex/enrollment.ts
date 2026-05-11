@@ -48,6 +48,49 @@ export const getSession = query({
   },
 });
 
+export const listUploadedSessionsForWorker = query({
+  args: {
+    workerToken: v.optional(v.string()),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const expectedToken = process.env.MODEL_WORKER_TOKEN;
+    if (expectedToken && args.workerToken !== expectedToken) {
+      throw new Error("Invalid worker token");
+    }
+    return await ctx.db
+      .query("enrollmentSessions")
+      .withIndex("by_status", (q) => q.eq("status", "uploaded"))
+      .order("asc")
+      .take(Math.max(1, Math.min(args.limit ?? 5, 20)));
+  },
+});
+
+export const getSessionForWorker = query({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    workerToken: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const expectedToken = process.env.MODEL_WORKER_TOKEN;
+    if (expectedToken && args.workerToken !== expectedToken) {
+      throw new Error("Invalid worker token");
+    }
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) return null;
+    const frames = await ctx.db
+      .query("enrollmentFrames")
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    return {
+      ...session,
+      frames: frames
+        .filter((frame) => frame.uploaded)
+        .sort((a, b) => (a.timestampMs ?? 0) - (b.timestampMs ?? 0)),
+    };
+  },
+});
+
 export const markFramesUploaded = mutation({
   args: {
     sessionId: v.id("enrollmentSessions"),

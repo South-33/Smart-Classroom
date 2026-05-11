@@ -51,6 +51,7 @@ class SmartCampusRuntime:
             self.enrollment_registry_path,
             legacy_path=self.legacy_active_enrollment_path
         )
+        self._enrollment_registry_mtime = self._registry_mtime()
         self.job_manager = JobManager(self.jobs_dir)
         self.benchmark_manager = BenchmarkManager(self.benchmarks_dir, self.job_manager)
 
@@ -212,7 +213,24 @@ class SmartCampusRuntime:
 
     def backend_store_for_id(self, embedding_backend: str) -> EnrollmentStore:
         with self.enrollment_lock:
+            self._reload_enrollment_registry_if_changed_locked()
             return self.enrollment_registry.get_store(embedding_backend)
+
+    def _registry_mtime(self) -> float | None:
+        try:
+            return self.enrollment_registry_path.stat().st_mtime
+        except OSError:
+            return None
+
+    def _reload_enrollment_registry_if_changed_locked(self) -> None:
+        current_mtime = self._registry_mtime()
+        if current_mtime == self._enrollment_registry_mtime:
+            return
+        self.enrollment_registry = EnrollmentRegistry.load(
+            self.enrollment_registry_path,
+            legacy_path=self.legacy_active_enrollment_path,
+        )
+        self._enrollment_registry_mtime = current_mtime
 
     def store_for_config(self, config: AppConfig) -> EnrollmentStore:
         return self.backend_store_for_id(backend_id_for_name(config.model.face_backend))
