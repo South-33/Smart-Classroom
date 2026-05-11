@@ -1,0 +1,328 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import tempfile
+import threading
+import time
+from typing import Any, Callable
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from .config import default_config_payload
+from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
+from .runtime import SmartCampusRuntime
+
+
+class ConvexHttpClient:
+    def __init__(self, url: str) -> None:
+        self.url = url.rstrip("/")
+
+    def query(self, path: str, args: dict[str, Any]) -> Any:
+        return self._call("query", path, args)
+
+    def mutation(self, path: str, args: dict[str, Any]) -> Any:
+        return self._call("mutation", path, args)
+
+    def action(self, path: str, args: dict[str, Any]) -> Any:
+        return self._call("action", path, args)
+
+    def _call(self, function_type: str, path: str, args: dict[str, Any]) -> Any:
+        body = json.dumps({"path": path, "args": args, "format": "json"}).encode("utf-8")
+        request = Request(
+            f"{self.url}/api/{function_type}",
+            data=body,
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=30) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except (HTTPError, URLError, TimeoutError) as exc:
+            raise RuntimeError(f"Convex {function_type} {path} failed: {exc}") from exc
+        if payload.get("status") != "success":
+            raise RuntimeError(str(payload.get("errorMessage") or f"Convex {function_type} {path} failed"))
+        return payload.get("value")
+
+
+def default_enrollment_config(runtime: SmartCampusRuntime):
+    preset_payload = runtime.preset_payload_for_id("yolo26s-bytetrack-adaface-efficient")
+    config_payload = preset_payload["config"] if preset_payload is not None else default_config_payload()
+    return runtime.app_config_from_payload(config_payload)
+
+
+def worker_args(token: str | None) -> dict[str, str]:
+    return {} if not token else {"workerToken": token}
+
+
+def download_frame(url: str, target: Path) -> None:
+    try:
+        with urlopen(url, timeout=30) as response:
+            target.write_bytes(response.read())
+    except (HTTPError, URLError, TimeoutError) as exc:
+        raise RuntimeError(f"Unable to download enrollment frame: {exc}") from exc
+
+
+def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    timeline: list[dict[str, Any]] = []
+    sorted_frames = sorted(frames, key=lambda frame: float(frame.get("timestampMs") or 0.0))
+    for index, frame in enumerate(sorted_frames):
+        timestamp_ms = float(frame.get("timestampMs") or 0.0)
+        next_timestamp_ms = (
+            float(sorted_frames[index + 1].get("timestampMs") or timestamp_ms + 700.0)
+            if index < len(sorted_frames) - 1
+            else timestamp_ms + 700.0
+        )
+        bucket = str(frame.get("poseBucket") or "").strip()
+        if not bucket:
+            continue
+        timeline.append(
+            {
+                "bucket": bucket,
+                "start_ms": max(0.0, timestamp_ms - 350.0),
+                "end_ms": max(timestamp_ms + 350.0, next_timestamp_ms),
+            }
+        )
+    return timeline
+
+
+def update_processing_status(
+    client: ConvexHttpClient,
+    *,
+    session_id: str,
+    token: str | None,
+    status: str,
+    accepted_count: int | None = None,
+    saved_embedding_count: int | None = None,
+    template_embedding_count: int | None = None,
+    quality_score: float | None = None,
+    latest_rejection_reason: str | None = None,
+    error: str | None = None,
+) -> None:
+    payload: dict[str, Any] = {
+        "sessionId": session_id,
+        "status": status,
+        **worker_args(token),
+    }
+    if accepted_count is not None:
+        payload["acceptedCount"] = accepted_count
+    if saved_embedding_count is not None:
+        payload["savedEmbeddingCount"] = saved_embedding_count
+    if template_embedding_count is not None:
+        payload["templateEmbeddingCount"] = template_embedding_count
+    if quality_score is not None:
+        payload["qualityScore"] = quality_score
+    if latest_rejection_reason is not None:
+        payload["latestRejectionReason"] = latest_rejection_reason
+    if error is not None:
+        payload["error"] = error
+    client.mutation("enrollment:updateProcessingStatus", payload)
+
+
+def process_uploaded_session(client: ConvexHttpClient, runtime: SmartCampusRuntime, session_id: str, token: str | None) -> dict[str, Any]:
+    session = client.query(
+        "enrollment:getSessionForWorker",
+        {"sessionId": session_id, **worker_args(token)},
+    )
+    if session is None:
+        raise RuntimeError(f"Convex session {session_id} was not found")
+    frames = [frame for frame in session.get("frames", []) if frame.get("uploaded")]
+    if not frames:
+        raise RuntimeError("Uploaded session has no uploaded frame records")
+
+    update_processing_status(client, session_id=session_id, token=token, status="processing")
+    downloads = client.action(
+        "r2:createFrameDownloadUrls",
+        {
+            "sessionId": session_id,
+            "objectKeys": [frame["objectKey"] for frame in frames],
+            **worker_args(token),
+        },
+    )
+
+    with tempfile.TemporaryDirectory(prefix=f"smartcampus-enroll-{session_id}-") as temp_dir:
+        temp_path = Path(temp_dir)
+        frame_paths: list[Path] = []
+        for index, download in enumerate(downloads["downloads"]):
+            frame_path = temp_path / f"frame_{index:03d}.jpg"
+            download_frame(download["url"], frame_path)
+            frame_paths.append(frame_path)
+
+        config = default_enrollment_config(runtime)
+        store = runtime.store_for_config(config)
+        result = enroll_from_frame_files(
+            frame_paths=frame_paths,
+            label=str(session["studentId"]),
+            config=config,
+            store=store,
+            challenge_timeline=timeline_from_frames(frames),
+        )
+        if result.status == "completed":
+            with runtime.enrollment_lock:
+                runtime.enrollment_registry.save(runtime.enrollment_registry_path)
+        payload = video_enrollment_result_payload(result, store)
+
+    update_processing_status(
+        client,
+        session_id=session_id,
+        token=token,
+        status=result.status,
+        accepted_count=result.accepted_count,
+        saved_embedding_count=result.saved_embedding_count,
+        template_embedding_count=result.template_embedding_count,
+        quality_score=payload.get("quality_score"),
+        latest_rejection_reason=result.latest_rejection_reason,
+        error=None if result.status == "completed" else result.latest_rejection_reason,
+    )
+    return payload
+
+
+def poll_uploaded_sessions(client: ConvexHttpClient, runtime: SmartCampusRuntime, token: str | None, limit: int) -> int:
+    sessions = client.query(
+        "enrollment:listUploadedSessionsForWorker",
+        {"limit": limit, **worker_args(token)},
+    )
+    processed = 0
+    for session in sessions:
+        session_id = session["_id"]
+        try:
+            payload = process_uploaded_session(client, runtime, session_id, token)
+            print(
+                f"[convex-enrollment] {session_id} {payload['status']} "
+                f"label={payload['registered_label']} saved={payload['saved_embedding_count']}"
+            )
+        except Exception as exc:
+            update_processing_status(
+                client,
+                session_id=session_id,
+                token=token,
+                status="failed",
+                latest_rejection_reason=str(exc),
+                error=str(exc),
+            )
+            print(f"[convex-enrollment] {session_id} failed: {exc}")
+        processed += 1
+    return processed
+
+
+class HostedEnrollmentPuller:
+    def __init__(
+        self,
+        *,
+        runtime: SmartCampusRuntime,
+        convex_url: str,
+        worker_token: str | None = None,
+        poll_seconds: float = 2.0,
+        limit: int = 3,
+        logger: Callable[[str], None] | None = None,
+    ) -> None:
+        self.runtime = runtime
+        self.convex_url = convex_url.rstrip("/")
+        self.worker_token = worker_token
+        self.poll_seconds = max(0.5, float(poll_seconds))
+        self.limit = max(1, int(limit))
+        self.logger = logger or print
+        self.client = ConvexHttpClient(self.convex_url)
+        self._thread: threading.Thread | None = None
+        self._stop_event = threading.Event()
+        self._state_lock = threading.Lock()
+        self._running = False
+        self._last_error: str | None = None
+        self._last_result: str = "idle"
+        self._last_processed_count = 0
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.convex_url)
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._state_lock:
+            return {
+                "running": self._running,
+                "last_error": self._last_error,
+                "last_result": self._last_result,
+                "last_processed_count": self._last_processed_count,
+                "convex_url": self.convex_url,
+            }
+
+    def status_text(self) -> str:
+        state = self.snapshot()
+        if not state["running"]:
+            return "Hosted enrollment sync idle"
+        if state["last_error"]:
+            return f"Hosted enrollment sync error: {state['last_error']}"
+        if state["last_result"] == "processed":
+            count = int(state["last_processed_count"])
+            suffix = "" if count == 1 else "s"
+            return f"Hosted enrollment sync processed {count} session{suffix}"
+        return "Hosted enrollment sync ready"
+
+    def start(self) -> None:
+        if self._thread is not None:
+            return
+        self._stop_event.clear()
+        with self._state_lock:
+            self._running = True
+            self._last_error = None
+            self._last_result = "starting"
+            self._last_processed_count = 0
+        self._thread = threading.Thread(target=self._run, name="HostedEnrollmentPuller", daemon=True)
+        self._thread.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        self._stop_event.set()
+        thread = self._thread
+        if thread is not None:
+            thread.join(timeout=max(0.0, timeout))
+        self._thread = None
+        with self._state_lock:
+            self._running = False
+
+    def poll_once(self) -> int:
+        return poll_uploaded_sessions(self.client, self.runtime, self.worker_token, self.limit)
+
+    def _run(self) -> None:
+        self.logger(f"[convex-enrollment] connected to {self.convex_url}")
+        try:
+            while not self._stop_event.is_set():
+                try:
+                    processed = self.poll_once()
+                except Exception as exc:
+                    with self._state_lock:
+                        self._last_error = str(exc)
+                        self._last_result = "error"
+                        self._last_processed_count = 0
+                    self.logger(f"[convex-enrollment] poll failed: {exc}")
+                    self._stop_event.wait(self.poll_seconds)
+                    continue
+
+                with self._state_lock:
+                    self._last_error = None
+                    self._last_result = "processed" if processed > 0 else "idle"
+                    self._last_processed_count = processed
+                if processed == 0:
+                    self._stop_event.wait(self.poll_seconds)
+        finally:
+            with self._state_lock:
+                self._running = False
+
+
+def hosted_enrollment_puller_from_env(
+    runtime: SmartCampusRuntime,
+    *,
+    poll_seconds: float = 2.0,
+    limit: int = 3,
+    logger: Callable[[str], None] | None = None,
+) -> HostedEnrollmentPuller | None:
+    convex_url = os.getenv("CONVEX_URL") or os.getenv("VITE_CONVEX_URL")
+    if not convex_url:
+        return None
+    return HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url=convex_url,
+        worker_token=os.getenv("MODEL_WORKER_TOKEN"),
+        poll_seconds=poll_seconds,
+        limit=limit,
+        logger=logger,
+    )

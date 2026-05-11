@@ -12,6 +12,7 @@ import numpy as np
 
 from .backends import backend_id_for_name
 from .config import default_app_config, default_config_payload
+from .hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env
 from .runtime import SmartCampusRuntime
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
@@ -308,9 +309,10 @@ def _make_worksplit_value_label() -> QLabel:
 class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desktop runs
     CAMERA_SLOT_IDS = ("A", "B")
 
-    def __init__(self, runtime: SmartCampusRuntime) -> None:
+    def __init__(self, runtime: SmartCampusRuntime, *, hosted_enrollment_puller: HostedEnrollmentPuller | None = None) -> None:
         super().__init__()
         self.runtime = runtime
+        self.hosted_enrollment_puller = hosted_enrollment_puller
         self.presets: list[dict] = []
         self.events: list[dict] = []
         self.suites: list[dict] = []
@@ -2201,6 +2203,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self._preview_selected_camera("A")
 
     def _refresh_loop(self) -> None:
+        self._refresh_hosted_enrollment_status()
         self._refresh_benchmarks()
         if self.active_camera_job_ids or self.stopping_camera_job_ids:
             self._refresh_camera_job_group()
@@ -2335,8 +2338,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _flush_ui_fps(self) -> None:
         self.ui_refresh_frames = 0
 
+    def _refresh_hosted_enrollment_status(self) -> None:
+        if self.hosted_enrollment_puller is None:
+            self.status_message.setText("READY")
+            return
+        self.status_message.setText(self.hosted_enrollment_puller.status_text())
+
     def closeEvent(self, event) -> None:  # pragma: no cover - UI surface
         self._stop_camera_preview()
+        if self.hosted_enrollment_puller is not None:
+            self.hosted_enrollment_puller.stop()
         return super().closeEvent(event)
 
     def _update_tracks(self, tracks: list[dict]) -> None:
@@ -2734,7 +2745,11 @@ def main() -> None:  # pragma: no cover - exercised manually when desktop deps a
         raise RuntimeError("PySide6 is not installed. Run: pip install -e .[desktop]")
     app = QApplication(sys.argv)
     app.setApplicationName("SmartCampus Desktop")
-    window = DesktopWindow(SmartCampusRuntime())
+    runtime = SmartCampusRuntime()
+    hosted_enrollment_puller = hosted_enrollment_puller_from_env(runtime)
+    if hosted_enrollment_puller is not None:
+        hosted_enrollment_puller.start()
+    window = DesktopWindow(runtime, hosted_enrollment_puller=hosted_enrollment_puller)
     window.show()
     sys.exit(app.exec())
 

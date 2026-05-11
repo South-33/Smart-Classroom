@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import cv2
 import numpy as np
@@ -8,6 +9,7 @@ import pytest
 
 from smartcampus.desktop import build_run_config_from_preset
 from smartcampus.desktop import main as desktop_main
+from smartcampus.hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env
 from smartcampus.identity import EnrollmentStore
 from smartcampus.runtime import SmartCampusRuntime
 
@@ -87,6 +89,69 @@ def test_runtime_reloads_registry_when_worker_updates_file(tmp_path) -> None:
     assert runtime.get_active_enrollment("adaface-scrfd-ir101-ms1mv2")["identities"] == [
         {"label": "PhoneStudent", "embedding_count": 1}
     ]
+
+
+def test_hosted_enrollment_puller_from_env_reads_convex_settings(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    monkeypatch.delenv("CONVEX_URL", raising=False)
+    monkeypatch.delenv("VITE_CONVEX_URL", raising=False)
+    monkeypatch.delenv("MODEL_WORKER_TOKEN", raising=False)
+
+    assert hosted_enrollment_puller_from_env(runtime) is None
+
+    monkeypatch.setenv("CONVEX_URL", "https://example.convex.cloud")
+    monkeypatch.setenv("MODEL_WORKER_TOKEN", "secret-token")
+    puller = hosted_enrollment_puller_from_env(runtime, limit=7, logger=lambda _message: None)
+
+    assert puller is not None
+    assert puller.convex_url == "https://example.convex.cloud"
+    assert puller.worker_token == "secret-token"
+    assert puller.limit == 7
+
+
+def test_hosted_enrollment_puller_background_loop_processes_sessions(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    puller = HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="secret-token",
+        poll_seconds=0.5,
+        limit=2,
+        logger=lambda _message: None,
+    )
+    calls: list[tuple[str, str | None, int]] = []
+
+    def fake_poll(client, runtime_arg, token, limit):
+        assert runtime_arg is runtime
+        calls.append((client.url, token, limit))
+        puller._stop_event.set()
+        return 2
+
+    monkeypatch.setattr("smartcampus.hosted_enrollment.poll_uploaded_sessions", fake_poll)
+
+    puller.start()
+    deadline = time.time() + 2.0
+    while puller.snapshot()["running"] and time.time() < deadline:
+        time.sleep(0.05)
+    puller.stop()
+
+    assert calls == [("https://example.convex.cloud", "secret-token", 2)]
+    assert puller.snapshot()["last_result"] == "processed"
+    assert puller.snapshot()["last_processed_count"] == 2
 
 
 def test_runtime_probe_camera_config_uses_project_config(tmp_path) -> None:

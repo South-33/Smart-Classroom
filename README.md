@@ -432,7 +432,7 @@ Recent harness work established a few durable rules:
 
 ## Phone Enrollment Demo
 
-The active demo path is: desktop Python app for camera/pipeline testing, hosted Vercel phone web app for guided student capture, Convex for session state, R2 for frame blobs, and a local Python worker that turns uploaded phone frames into the same local enrollment registry used by the desktop camera run.
+The active demo path is: desktop Python app for camera/pipeline testing, hosted Vercel phone web app for guided student capture, Convex for session state, and R2 for frame blobs. When the desktop app starts with the Convex worker env configured, it now auto-pulls uploaded phone sessions into the same local enrollment registry used by the desktop camera run.
 
 For the hosted Vercel flow, set frontend env:
 
@@ -453,17 +453,23 @@ pnpm convex env set MODEL_WORKER_TOKEN ...
 pnpm convex deploy
 ```
 
-Run the desktop app, then run the local enrollment worker in another terminal:
+Set the same Convex worker env on the laptop before launching the desktop app:
 
 ```bash
 $env:CONVEX_URL="https://YOUR_DEPLOYMENT.convex.cloud"
 $env:MODEL_WORKER_TOKEN="same-token-as-convex"
+python -m smartcampus.desktop
+```
+
+Open the hosted Vercel `/student` route on the phone, enter the student name/ID, and complete the guided capture. The desktop app's background sync downloads the frames, runs the same local AdaFace/PAD enrollment code, saves `data/runtime/enrollment_registry.json`, and updates Convex to `completed` or `failed`.
+
+If you want the same sync without the UI open, the manual fallback still exists:
+
+```bash
 python tools/process_convex_enrollments.py
 ```
 
-Open the hosted Vercel `/student` route on the phone, enter the student name/ID, and complete the guided capture. The worker downloads the frames, runs the same local AdaFace/PAD enrollment code, saves `data/runtime/enrollment_registry.json`, and updates Convex to `completed` or `failed`.
-
-Restart the camera run after the worker reports `completed`; new runs reload the registry before starting, so the Python app can identify the newly enrolled person.
+New camera runs reload the registry before starting, so the Python app can identify the newly enrolled person as soon as the hosted session finishes processing.
 
 For local LAN-only testing, run the FastAPI path instead:
 
