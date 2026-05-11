@@ -1,6 +1,6 @@
 {
-  "installCommand": "cd web && pnpm install --no-frozen-lockfile",
-  "buildCommand": "cd web && pnpm build",
+  "installCommand": "cd web && npm install",
+  "buildCommand": "cd web && npm run build",
   "outputDirectory": "web/dist",
   "rewrites": [
     {
