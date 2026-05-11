@@ -70,6 +70,8 @@ def _index_to_bool(index: int) -> bool | None:
 PREVIEW_FRESHNESS_WINDOW_MS = 10_000.0
 PREVIEW_CURRENT_WINDOW_MS = 2_000.0
 TERMINAL_JOB_STATUSES = {"completed", "failed", "stopped"}
+DIAGNOSTIC_HISTORY_SECONDS = 30.0
+SPARKLINE_BLOCKS = "12345678"
 
 
 def _fps_from_timestamp_window(timestamps_ms: deque[float], current_timestamp_ms: float, window_ms: float) -> float | None:
@@ -285,6 +287,44 @@ def format_metric_value(value: Any, *, decimals: int = 2, suffix: str = "") -> s
         return "--"
 
 
+def _coerce_float(value: Any) -> float | None:
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not np.isfinite(number):
+        return None
+    return number
+
+
+def format_metric_summary(values: list[float], *, decimals: int = 1, suffix: str = "") -> str:
+    if not values:
+        return "--"
+    clean = [value for value in values if np.isfinite(value)]
+    if not clean:
+        return "--"
+    recent = clean[-1]
+    average = sum(clean) / len(clean)
+    return f"now {recent:.{decimals}f}{suffix} | avg {average:.{decimals}f}{suffix} | min {min(clean):.{decimals}f} | max {max(clean):.{decimals}f}"
+
+
+def format_sparkline(values: list[float], *, width: int = 28) -> str:
+    if not values:
+        return "--"
+    clean = [value for value in values if np.isfinite(value)]
+    if not clean:
+        return "--"
+    samples = clean[-width:]
+    low = min(samples)
+    high = max(samples)
+    if high <= low:
+        return SPARKLINE_BLOCKS[-1] * len(samples)
+    scale = len(SPARKLINE_BLOCKS) - 1
+    return "".join(SPARKLINE_BLOCKS[int(round(((value - low) / (high - low)) * scale))] for value in samples)
+
+
 def format_work_split_parts(detect_ms: Any, face_ms: Any, render_ms: Any, other_ms: Any) -> tuple[str, str, str, str]:
     def _part(label: str, value: Any) -> str:
         if value is None:
@@ -361,6 +401,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.display_fps_cap: int | None = None
         self.ui_refresh_frames = 0
         self.last_selected_case_id: str | None = None
+        self.diagnostic_history: deque[tuple[float, dict[str, float]]] = deque()
+        self.diagnostic_history_key: str | None = None
 
         self.setWindowTitle("SmartCampus Desktop Harness")
         self.resize(1680, 980)
@@ -669,6 +711,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_track_count = QLabel("--")
         self.metric_pacing = QLabel("--")
         self.metric_face_gate = QLabel("--")
+        self.metric_trend = QLabel("--")
+        self.metric_trend.setWordWrap(False)
+        self.metric_trend.setMinimumHeight(64)
+        self.metric_trend.setMaximumHeight(64)
+        self.metric_trend.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.metric_worksplit_current_labels = {
             "Detect": _make_worksplit_value_label(),
             "Face": _make_worksplit_value_label(),
@@ -777,6 +824,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_track_count.setObjectName("metricValue")
         self.metric_pacing.setObjectName("metricValue")
         self.metric_face_gate.setObjectName("metricValue")
+        self.metric_trend.setObjectName("muted")
+        for diagnostic_label in (self.metric_track_count, self.metric_pacing, self.metric_face_gate):
+            diagnostic_label.setMinimumHeight(24)
+            diagnostic_label.setMaximumHeight(24)
+            diagnostic_label.setWordWrap(False)
+            diagnostic_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        trend_lbl = QLabel("Trend")
+        trend_lbl.setObjectName("muted")
+        metrics_layout.addWidget(trend_lbl, 11, 0)
+        metrics_layout.addWidget(self.metric_trend, 11, 1, 1, 2)
         metrics_group_layout.addWidget(metrics_grid)
         layout.addWidget(metrics_group)
 
@@ -1893,6 +1950,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.preview_timer.stop()
         self._set_metric_mode("run" if self.active_camera_job_ids or self.current_job_id is not None else "idle")
         if not self.active_camera_job_ids and self.current_job_id is None:
+            self.diagnostic_history.clear()
+            self.diagnostic_history_key = None
             self._update_metrics({})
         self._sync_camera_ui_state()
 
@@ -1957,6 +2016,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.current_job_id = None
         self.current_job_payload = None
         self.status_chip.setText("IDLE")
+        self.diagnostic_history.clear()
+        self.diagnostic_history_key = None
         self._set_metric_mode("idle")
         self._set_run_button_idle()
 
@@ -2239,15 +2300,20 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
 
     def _update_metrics(self, metrics: dict) -> None:
-        self.metric_source_fps_current.setText(format_metric_value(metrics.get("current_ai_input_fps", metrics.get("current_source_fps", metrics.get("source_fps"))), decimals=2))
-        self.metric_source_fps_average.setText(format_metric_value(metrics.get("ai_input_fps", metrics.get("source_fps")), decimals=2))
+        source_current = metrics.get("current_ai_input_fps", metrics.get("current_source_fps", metrics.get("source_fps")))
+        source_average = metrics.get("ai_input_fps", metrics.get("source_fps"))
+        unique_current = metrics.get("current_ai_input_unique_fps", metrics.get("current_unique_fps", metrics.get("unique_fps")))
+        latency_current = metrics.get("current_processing_ms", metrics.get("last_processing_ms"))
+        self._record_diagnostic_sample(metrics, source_current=source_current, unique_current=unique_current, latency_current=latency_current)
+        self.metric_source_fps_current.setText(format_metric_value(source_current, decimals=2))
+        self.metric_source_fps_average.setText(format_metric_value(source_average, decimals=2))
         self.metric_reported_fps_current.setText(format_metric_value(metrics.get("current_reported_source_fps", metrics.get("reported_source_fps")), decimals=2))
         self.metric_reported_fps_average.setText(format_metric_value(metrics.get("reported_source_fps"), decimals=2))
-        self.metric_unique_fps_current.setText(format_metric_value(metrics.get("current_ai_input_unique_fps", metrics.get("current_unique_fps", metrics.get("unique_fps"))), decimals=2))
+        self.metric_unique_fps_current.setText(format_metric_value(unique_current, decimals=2))
         self.metric_unique_fps_average.setText(format_metric_value(metrics.get("ai_input_unique_fps", metrics.get("unique_fps")), decimals=2))
         self.metric_processed_fps_current.setText(format_metric_value(metrics.get("current_processed_fps", metrics.get("processed_fps")), decimals=2))
         self.metric_processed_fps_average.setText(format_metric_value(metrics.get("processed_fps"), decimals=2))
-        self.metric_latency_current.setText(format_metric_value(metrics.get("current_processing_ms", metrics.get("last_processing_ms")), decimals=1, suffix=" ms"))
+        self.metric_latency_current.setText(format_metric_value(latency_current, decimals=1, suffix=" ms"))
         self.metric_latency_average.setText(format_metric_value(metrics.get("average_processing_ms"), decimals=1, suffix=" ms"))
         dropped = int(metrics.get("dropped_frames") or 0)
         repeated_frames = metrics.get("repeated_frames")
@@ -2258,18 +2324,20 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if repeated_frames is None and dropped == 0:
             pacing = "--"
         else:
+            pacing_parts = []
             if repeat_ratio is None:
-                pacing = f"dupes {repeated_frames or 0}"
+                pacing_parts.append(f"dup {repeated_frames or 0}")
             else:
-                pacing = f"dupes {repeat_ratio * 100:.1f}%"
+                pacing_parts.append(f"dup {repeat_ratio * 100:.1f}%")
             if max_repeat_run:
-                pacing += f" | run {max_repeat_run}"
+                pacing_parts.append(f"run {max_repeat_run}")
             if dropped:
-                pacing += f" | drop {dropped}"
+                pacing_parts.append(f"drop {dropped}")
+            pacing = " | ".join(pacing_parts)
         if dual_batch_size:
-            pacing = f"{pacing} | batch {int(dual_batch_size)}"
+            pacing = f"{pacing} | b{int(dual_batch_size)}" if pacing != "--" else f"b{int(dual_batch_size)}"
         if capture_unique_fps is not None:
-            pacing = f"{pacing} | cam fresh {float(capture_unique_fps):.1f}"
+            pacing = f"{pacing} | cam {float(capture_unique_fps):.1f}" if pacing != "--" else f"cam {float(capture_unique_fps):.1f}"
         self.metric_pacing.setText(pacing)
         face_detect_runs = int(metrics.get("face_detect_runs") or 0)
         antispoof_runs = int(metrics.get("antispoof_runs") or 0)
@@ -2331,6 +2399,47 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     requested += f"@{requested_fps:g}"
                 parts.append(requested)
             self.metric_resolution.setText(" | ".join(parts))
+        self._update_diagnostic_trend()
+
+    def _record_diagnostic_sample(self, metrics: dict, *, source_current: Any, unique_current: Any, latency_current: Any) -> None:
+        key = self.current_job_id or ("preview:" + self.focused_stream_slot if self.preview_active else "idle")
+        if key != self.diagnostic_history_key:
+            self.diagnostic_history_key = key
+            self.diagnostic_history.clear()
+        sample = {
+            "input_fps": _coerce_float(source_current),
+            "fresh_fps": _coerce_float(unique_current),
+            "latency_ms": _coerce_float(latency_current),
+            "detect_ms": _coerce_float(metrics.get("current_detect_ms", metrics.get("detect_ms"))),
+            "face_ms": _coerce_float(metrics.get("current_face_ms", metrics.get("face_ms"))),
+        }
+        compact_sample = {key: value for key, value in sample.items() if value is not None}
+        if not compact_sample:
+            return
+        now = time.monotonic()
+        self.diagnostic_history.append((now, compact_sample))
+        cutoff = now - DIAGNOSTIC_HISTORY_SECONDS
+        while self.diagnostic_history and self.diagnostic_history[0][0] < cutoff:
+            self.diagnostic_history.popleft()
+
+    def _history_values(self, metric_name: str) -> list[float]:
+        return [sample[metric_name] for _timestamp, sample in self.diagnostic_history if metric_name in sample]
+
+    def _update_diagnostic_trend(self) -> None:
+        fresh_values = self._history_values("fresh_fps")
+        latency_values = self._history_values("latency_ms")
+        detect_values = self._history_values("detect_ms")
+        face_values = self._history_values("face_ms")
+        trend_parts = [
+            f"fresh {format_metric_summary(fresh_values, decimals=1)} [{format_sparkline(fresh_values)}]",
+        ]
+        if latency_values:
+            trend_parts.append(f"lat {format_metric_summary(latency_values, decimals=1, suffix='ms')}")
+        if detect_values or face_values:
+            trend_parts.append(
+                f"det {format_metric_summary(detect_values, decimals=1, suffix='ms')} | face {format_metric_summary(face_values, decimals=1, suffix='ms')}"
+            )
+        self.metric_trend.setText("\n".join(trend_parts))
 
     def _flush_ui_fps(self) -> None:
         self.ui_refresh_frames = 0
