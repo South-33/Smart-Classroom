@@ -1,2 +1,0 @@
-picture of man.jpg: FAILED
-man on monitor taken on iphone.jpg: 706 312 1014 729
