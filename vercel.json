@@ -1,5 +1,5 @@
 {
-  "installCommand": "cd web && pnpm install --frozen-lockfile",
+  "installCommand": "cd web && pnpm install --no-frozen-lockfile",
   "buildCommand": "cd web && pnpm build",
   "outputDirectory": "web/dist",
   "rewrites": [
