@@ -4,9 +4,10 @@ import json
 import time
 
 import numpy as np
+import pytest
 
 from smartcampus.identity import EnrollmentStore
-from smartcampus.jobs import EnrollmentAcceptedSample, JobManager, JobRecord
+from smartcampus.jobs import EnrollmentAcceptedSample, JobManager, JobRecord, dual_camera_batch_wait_seconds
 from smartcampus.types import TrackSnapshot
 
 
@@ -349,6 +350,7 @@ def test_job_metrics_record_dual_camera_batch_shape(tmp_path) -> None:
         {
             "dual_batch_size": 1,
             "dual_single_frame_batch": True,
+            "dual_batch_wait_ms": 12.5,
         },
     )
 
@@ -356,6 +358,19 @@ def test_job_metrics_record_dual_camera_batch_shape(tmp_path) -> None:
 
     assert metrics["dual_batch_size"] == 1
     assert metrics["dual_single_frame_batch"] is True
+    assert metrics["dual_batch_wait_ms"] == 12.5
+
+
+def test_dual_camera_batch_wait_scales_with_fastest_camera_period() -> None:
+    assert dual_camera_batch_wait_seconds((60.0, 60.0)) == pytest.approx(0.0125)
+    assert dual_camera_batch_wait_seconds((30.0, 10.0)) == pytest.approx(0.025)
+    assert dual_camera_batch_wait_seconds((90.0, 60.0)) == pytest.approx(1.0 / 90.0 * 0.75)
+
+
+def test_dual_camera_batch_wait_is_bounded_for_missing_or_slow_rates() -> None:
+    assert dual_camera_batch_wait_seconds((None, 0.0)) == pytest.approx(0.050)
+    assert dual_camera_batch_wait_seconds((5.0, 10.0)) == pytest.approx(0.050)
+    assert dual_camera_batch_wait_seconds((1000.0, 60.0)) == pytest.approx(0.004)
 
 
 def test_job_metrics_separate_capture_and_ai_input_fps(tmp_path) -> None:

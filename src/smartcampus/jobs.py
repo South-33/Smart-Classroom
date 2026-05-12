@@ -37,7 +37,20 @@ ENROLLMENT_BUCKET_DIVERSITY_SIMILARITY = 0.975
 ENROLLMENT_OUTLIER_SIMILARITY = 0.85
 ROLLING_METRIC_WINDOW_SECONDS = 10.0
 CURRENT_METRIC_WINDOW_SECONDS = 2.0
-DUAL_CAMERA_BATCH_WAIT_SECONDS = 0.012
+DUAL_CAMERA_BATCH_WAIT_MIN_SECONDS = 0.004
+DUAL_CAMERA_BATCH_WAIT_MAX_SECONDS = 0.050
+DUAL_CAMERA_BATCH_WAIT_FRACTION = 0.75
+
+
+def dual_camera_batch_wait_seconds(fps_values: list[float | None] | tuple[float | None, ...]) -> float:
+    valid_fps = [float(fps) for fps in fps_values if fps is not None and float(fps) > 0.0]
+    if not valid_fps:
+        return DUAL_CAMERA_BATCH_WAIT_MAX_SECONDS
+    fastest_period_seconds = 1.0 / max(valid_fps)
+    return max(
+        DUAL_CAMERA_BATCH_WAIT_MIN_SECONDS,
+        min(DUAL_CAMERA_BATCH_WAIT_MAX_SECONDS, fastest_period_seconds * DUAL_CAMERA_BATCH_WAIT_FRACTION),
+    )
 
 
 @dataclass(slots=True)
@@ -630,6 +643,11 @@ class JobManager:
                 source_dimensions[camera_index] = (width, height)
                 self._record_source_info(record, float(fps), width, height, capture_info)
 
+            batch_wait_seconds = dual_camera_batch_wait_seconds(tuple(source_reported_fps.values()))
+            with self._lock:
+                for record in records.values():
+                    record.metrics["dual_batch_wait_ms"] = round(batch_wait_seconds * 1000.0, 2)
+
             pipeline_wall_start = time.monotonic()
             read_condition = threading.Condition()
             stop_readers = threading.Event()
@@ -734,7 +752,7 @@ class JobManager:
                             continue
                         break
                     if len(ready_slots) == 1:
-                        read_condition.wait(timeout=DUAL_CAMERA_BATCH_WAIT_SECONDS)
+                        read_condition.wait(timeout=batch_wait_seconds)
                         for slot_id in ordered_slots:
                             if read_states[slot_id].error:
                                 raise RuntimeError(str(read_states[slot_id].error))
@@ -762,6 +780,7 @@ class JobManager:
                 for payload in freshness_payloads.values():
                     payload["dual_batch_size"] = len(ready_slots)
                     payload["dual_single_frame_batch"] = len(ready_slots) == 1
+                    payload["dual_batch_wait_ms"] = round(batch_wait_seconds * 1000.0, 2)
 
                 detect_started = time.perf_counter()
                 batch_results = detector.track_frames(
@@ -1062,6 +1081,8 @@ class JobManager:
                 if "dual_batch_size" in freshness_metrics:
                     record.metrics["dual_batch_size"] = int(freshness_metrics.get("dual_batch_size") or 0)
                     record.metrics["dual_single_frame_batch"] = bool(freshness_metrics.get("dual_single_frame_batch"))
+                if "dual_batch_wait_ms" in freshness_metrics:
+                    record.metrics["dual_batch_wait_ms"] = freshness_metrics.get("dual_batch_wait_ms")
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
         if first_timestamp_ms is None or frame_count <= 1:
