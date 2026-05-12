@@ -71,7 +71,6 @@ PREVIEW_FRESHNESS_WINDOW_MS = 10_000.0
 PREVIEW_CURRENT_WINDOW_MS = 2_000.0
 TERMINAL_JOB_STATUSES = {"completed", "failed", "stopped"}
 DIAGNOSTIC_HISTORY_SECONDS = 30.0
-SPARKLINE_BLOCKS = "12345678"
 
 
 def _fps_from_timestamp_window(timestamps_ms: deque[float], current_timestamp_ms: float, window_ms: float) -> float | None:
@@ -299,7 +298,7 @@ def _coerce_float(value: Any) -> float | None:
     return number
 
 
-def format_metric_summary(values: list[float], *, decimals: int = 1, suffix: str = "") -> str:
+def format_metric_trend(values: list[float], *, decimals: int = 1, suffix: str = "") -> str:
     if not values:
         return "--"
     clean = [value for value in values if np.isfinite(value)]
@@ -307,22 +306,13 @@ def format_metric_summary(values: list[float], *, decimals: int = 1, suffix: str
         return "--"
     recent = clean[-1]
     average = sum(clean) / len(clean)
-    return f"now {recent:.{decimals}f}{suffix} | avg {average:.{decimals}f}{suffix} | min {min(clean):.{decimals}f} | max {max(clean):.{decimals}f}"
-
-
-def format_sparkline(values: list[float], *, width: int = 28) -> str:
-    if not values:
-        return "--"
-    clean = [value for value in values if np.isfinite(value)]
-    if not clean:
-        return "--"
-    samples = clean[-width:]
-    low = min(samples)
-    high = max(samples)
-    if high <= low:
-        return SPARKLINE_BLOCKS[-1] * len(samples)
-    scale = len(SPARKLINE_BLOCKS) - 1
-    return "".join(SPARKLINE_BLOCKS[int(round(((value - low) / (high - low)) * scale))] for value in samples)
+    return (
+        f"now {recent:.{decimals}f}{suffix}  "
+        f"avg {average:.{decimals}f}{suffix}  "
+        f"min {min(clean):.{decimals}f}{suffix}  "
+        f"max {max(clean):.{decimals}f}{suffix}  "
+        f"n {len(clean)}"
+    )
 
 
 def format_work_split_parts(detect_ms: Any, face_ms: Any, render_ms: Any, other_ms: Any) -> tuple[str, str, str, str]:
@@ -443,7 +433,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         root_layout.setSpacing(0)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.setHandleWidth(1)
+        splitter.setHandleWidth(8)
+        splitter.setChildrenCollapsible(False)
         root_layout.addWidget(splitter)
 
         stage_panel = QWidget()
@@ -475,7 +466,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             stage_label = QLabel("NO ACTIVE SESSION")
             stage_label.setObjectName("stageLabel")
             stage_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            stage_label.setMinimumSize(420, 260)
+            stage_label.setMinimumSize(320, 220)
             stage_card_layout.addWidget(stage_label, 1)
             slot_meta = QLabel("No frame selected")
             slot_meta.setObjectName("muted")
@@ -501,7 +492,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         side_layout = QVBoxLayout(side_panel)
         side_layout.setContentsMargins(0, 0, 0, 0)
         side_layout.setSpacing(0)
-        side_panel.setMinimumWidth(400)
+        side_panel.setMinimumWidth(520)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._wrap_tab_content(self._build_run_tab()), "RUN")
@@ -509,9 +500,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.tabs.addTab(self._wrap_tab_content(self._build_benchmark_tab()), "BENCH")
         side_layout.addWidget(self.tabs)
         splitter.addWidget(side_panel)
-        splitter.setStretchFactor(0, 5)
+        splitter.setStretchFactor(0, 4)
         splitter.setStretchFactor(1, 3)
-        splitter.setSizes([950, 580])
+        splitter.setSizes([860, 720])
 
         self.setCentralWidget(root)
         status_bar = QStatusBar()
@@ -522,6 +513,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _wrap_tab_content(self, content: QWidget) -> QScrollArea:
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         scroll.setWidget(content)
         return scroll
@@ -712,9 +704,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_pacing = QLabel("--")
         self.metric_face_gate = QLabel("--")
         self.metric_trend = QLabel("--")
-        self.metric_trend.setWordWrap(False)
-        self.metric_trend.setMinimumHeight(64)
-        self.metric_trend.setMaximumHeight(64)
+        self.metric_trend.setWordWrap(True)
+        self.metric_trend.setMinimumHeight(54)
+        self.metric_trend.setMaximumHeight(86)
         self.metric_trend.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.metric_worksplit_current_labels = {
             "Detect": _make_worksplit_value_label(),
@@ -841,16 +833,17 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         tracks_group = QGroupBox("TRACKS")
         tracks_layout = QVBoxLayout(tracks_group)
         tracks_layout.setContentsMargins(6, 12, 6, 6)
-        self.track_table = QTableWidget(0, 8)
-        self.track_table.setHorizontalHeaderLabels(["#", "Label", "Decision", "Candidate", "Score", "Fresh", "Usable", "Reason"])
+        self.track_table = QTableWidget(0, 6)
+        self.track_table.setHorizontalHeaderLabels(["#", "Label", "Decision", "Score", "Face", "Reason"])
         self.track_table.verticalHeader().setVisible(False)
         self.track_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.track_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.track_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.track_table.setMinimumHeight(110)
         self.track_table.setMaximumHeight(180)
-        for i in range(7):
+        for i in range(5):
             self.track_table.horizontalHeader().setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
-        self.track_table.horizontalHeader().setSectionResizeMode(7, QHeaderView.ResizeMode.Stretch)
+        self.track_table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
         self.track_table.itemSelectionChanged.connect(self._sync_selected_track)
         tracks_layout.addWidget(self.track_table)
         layout.addWidget(tracks_group)
@@ -2438,14 +2431,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         detect_values = self._history_values("detect_ms")
         face_values = self._history_values("face_ms")
         trend_parts = [
-            f"fresh {format_metric_summary(fresh_values, decimals=1)} [{format_sparkline(fresh_values)}]",
+            f"fresh {format_metric_trend(fresh_values, decimals=1)}",
         ]
         if latency_values:
-            trend_parts.append(f"lat {format_metric_summary(latency_values, decimals=1, suffix='ms')}")
+            trend_parts.append(f"lat {format_metric_trend(latency_values, decimals=1, suffix='ms')}")
         if detect_values or face_values:
             trend_parts.append(
-                f"det {format_metric_summary(detect_values, decimals=1, suffix='ms')} | face {format_metric_summary(face_values, decimals=1, suffix='ms')}"
+                f"det {format_metric_trend(detect_values, decimals=1, suffix='ms')}"
             )
+        if face_values:
+            trend_parts.append(f"face {format_metric_trend(face_values, decimals=1, suffix='ms')}")
         self.metric_trend.setText("\n".join(trend_parts))
 
     def _flush_ui_fps(self) -> None:
@@ -2474,15 +2469,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             _set_table_item(self.track_table, row, 0, track["track_id"])
             _set_table_item(self.track_table, row, 1, track["label"])
             _set_table_item(self.track_table, row, 2, track["decision_status"])
-            _set_table_item(self.track_table, row, 3, track["candidate_label"])
             score_value = track["candidate_score"] if track["candidate_score"] is not None else track["decision_score"]
-            _set_table_item(self.track_table, row, 4, f"{score_value:.2f}" if score_value is not None else None)
-            _set_table_item(self.track_table, row, 5, track["sample_state"])
-            _set_table_item(self.track_table, row, 6, f"{track['face_hits']}/{track['face_checks']}")
+            _set_table_item(self.track_table, row, 3, f"{score_value:.2f}" if score_value is not None else None)
+            _set_table_item(self.track_table, row, 4, f"{track['sample_state']} {track['face_hits']}/{track['face_checks']}")
             reason_text = track["face_rejection_reason"] or track["decision_reason"] or ""
             reason_item = QTableWidgetItem(reason_text)
             reason_item.setToolTip(reason_text)
-            self.track_table.setItem(row, 7, reason_item)
+            self.track_table.setItem(row, 5, reason_item)
             self.enrollment_track.addItem(f"Track {track['track_id']} | {track['label']}", track["track_id"])
         if selected_track_id is not None:
             selected_index = self.enrollment_track.findData(selected_track_id)

@@ -305,6 +305,54 @@ def test_desktop_metrics_show_face_gate_counters() -> None:
     window.close()
 
 
+def test_desktop_metrics_trend_is_text_stats_without_sparkline() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+
+    window._update_metrics({"current_ai_input_unique_fps": 22.7, "current_processing_ms": 38.2})
+    window._update_metrics({"current_ai_input_unique_fps": 29.4, "current_processing_ms": 31.8})
+
+    trend_text = window.metric_trend.text()
+    assert "fresh now" in trend_text
+    assert "avg" in trend_text
+    assert "min" in trend_text
+    assert "max" in trend_text
+    assert "[" not in trend_text
+    assert "]" not in trend_text
+
+    window.close()
+
+
+def test_desktop_track_table_uses_compact_columns() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+
+    window._update_tracks(
+        [
+            {
+                "track_id": 385,
+                "label": "South",
+                "decision_status": "accepted",
+                "decision_label": "South",
+                "candidate_label": "South",
+                "candidate_score": 0.75,
+                "decision_score": None,
+                "sample_state": "stale",
+                "face_hits": 3,
+                "face_checks": 3,
+                "face_rejection_reason": "",
+                "decision_reason": "Accepted after repeated match",
+            }
+        ]
+    )
+
+    assert window.track_table.columnCount() == 6
+    assert window.track_table.horizontalHeaderItem(4).text() == "Face"
+    assert window.track_table.item(0, 4).text() == "stale 3/3"
+
+    window.close()
+
+
 def test_live_stage_only_repaints_on_new_frame_index() -> None:
     _app()
     runtime = _FakeDesktopRuntime()
