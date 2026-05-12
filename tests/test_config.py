@@ -171,6 +171,7 @@ def test_camera_device_profiles_can_select_arducam_b0497_profile() -> None:
                         "prefer_mjpeg": False,
                         "fps": 60,
                         "backlight_compensation": 1,
+                        "flip_vertical": True,
                     }
                 },
             }
@@ -186,6 +187,7 @@ def test_camera_device_profiles_can_select_arducam_b0497_profile() -> None:
     assert profile.prefer_mjpeg is False
     assert profile.fps == 60.0
     assert profile.backlight_compensation == 1.0
+    assert profile.flip_vertical is True
 
 
 def test_config_rejects_unknown_camera_device_profile_target() -> None:

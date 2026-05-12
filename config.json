@@ -64,7 +64,7 @@
         "forced_fps": null,
         "exposure": null,
         "backlight_compensation": 1,
-        "flip_vertical": false
+        "flip_vertical": true
       },
       "webcam_2k_4_3": {
         "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],
