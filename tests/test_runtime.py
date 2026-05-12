@@ -11,6 +11,7 @@ from smartcampus.desktop import build_run_config_from_preset
 from smartcampus.desktop import main as desktop_main
 from smartcampus.hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env
 from smartcampus.identity import EnrollmentStore
+import smartcampus.runtime as runtime_module
 from smartcampus.runtime import SmartCampusRuntime
 
 
@@ -512,6 +513,62 @@ def test_runtime_cameras_resolve_device_specific_profile_ids(tmp_path, monkeypat
 
     assert payload["cameras"][0]["profile_id"] == "default"
     assert payload["cameras"][1]["profile_id"] == "webcam_2k_4_3"
+
+
+def test_named_windows_default_camera_uses_directshow_index_order(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    monkeypatch.setattr(runtime_module.sys, "platform", "win32")
+    monkeypatch.setattr(runtime, "_windows_camera_name_hints", lambda: ["Integrated Camera", "Arducam B0497"])
+
+    camera_config = runtime._resolved_camera_config_for_index(0)
+
+    assert camera_config.profile_id == "default"
+    assert camera_config.active_profile().preferred_backend_order == ("DSHOW",)
+
+
+def test_named_windows_device_profile_keeps_explicit_backend_order(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profile_id": "default",
+                    "device_profiles": {"Arducam B0497": "arducam_b0497_1080p60"},
+                    "profiles": {
+                        "arducam_b0497_1080p60": {
+                            "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],
+                            "preferred_resolutions": [[1920, 1080]],
+                            "preferred_fps": [60],
+                        }
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        config_path=config_path,
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    monkeypatch.setattr(runtime_module.sys, "platform", "win32")
+    monkeypatch.setattr(runtime, "_windows_camera_name_hints", lambda: ["Integrated Camera", "Arducam B0497"])
+
+    camera_config = runtime._resolved_camera_config_for_index(1)
+
+    assert camera_config.profile_id == "arducam_b0497_1080p60"
+    assert camera_config.active_profile().preferred_backend_order == ("DSHOW", "MSMF", "DEFAULT")
 
 
 def test_build_run_config_from_preset_keeps_project_camera_config() -> None:

@@ -4,6 +4,7 @@ from dataclasses import replace
 import json
 from pathlib import Path
 import subprocess
+import sys
 import threading
 import tempfile
 
@@ -165,7 +166,13 @@ class SmartCampusRuntime:
     def _resolved_camera_config_for_index(self, camera_index: int) -> CameraConfig:
         camera_cfg = self._load_probe_camera_config()
         name_hint = self._camera_name_hint_for_index(camera_index)
-        return camera_cfg.resolved_for_device(name_hint)
+        resolved = camera_cfg.resolved_for_device(name_hint)
+        if sys.platform == "win32" and name_hint and resolved.profile_id == "default":
+            # Windows device names come from DirectShow enumeration. MSMF can
+            # use a different numeric order, so a named default camera must use
+            # DirectShow too or the UI label can point at the wrong device.
+            return replace(resolved, preferred_backend_order=("DSHOW",))
+        return resolved
 
     def _capture_report_payload(self, negotiation) -> dict | None:
         if negotiation is None:
