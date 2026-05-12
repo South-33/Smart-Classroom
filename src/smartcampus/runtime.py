@@ -164,8 +164,15 @@ class SmartCampusRuntime:
         return None
 
     def _resolved_camera_config_for_index(self, camera_index: int) -> CameraConfig:
-        camera_cfg = self._load_probe_camera_config()
-        name_hint = self._camera_name_hint_for_index(camera_index)
+        return self._resolve_camera_config_for_name(
+            self._load_probe_camera_config(),
+            self._camera_name_hint_for_index(camera_index),
+        )
+
+    def _resolved_camera_config_for_payload(self, camera_index: int, config: AppConfig) -> CameraConfig:
+        return self._resolve_camera_config_for_name(config.camera, self._camera_name_hint_for_index(camera_index))
+
+    def _resolve_camera_config_for_name(self, camera_cfg: CameraConfig, name_hint: str | None) -> CameraConfig:
         resolved = camera_cfg.resolved_for_device(name_hint)
         if sys.platform == "win32" and name_hint and resolved.profile_id == "default":
             # Windows device names come from DirectShow enumeration. MSMF can
@@ -360,14 +367,15 @@ class SmartCampusRuntime:
         enrollment_store: EnrollmentStore | None = None
     ) -> dict:
         config = self.app_config_from_payload(config_payload)
-        resolved_camera_config = config.camera.resolved_for_device(self._camera_name_hint_for_index(camera_index))
-        if resolved_camera_config.profile_id != config.camera.profile_id:
+        resolved_camera_config = self._resolved_camera_config_for_payload(camera_index, config)
+        if resolved_camera_config != config.camera:
             config = replace(config, camera=resolved_camera_config)
             config_payload = {
                 **config_payload,
                 "camera": {
                     **dict(config_payload.get("camera") or {}),
                     "profile_id": resolved_camera_config.profile_id,
+                    "preferred_backend_order": list(resolved_camera_config.active_profile().preferred_backend_order),
                 },
             }
         active_store = self.store_for_config(config)
@@ -393,13 +401,14 @@ class SmartCampusRuntime:
 
         for slot_id, camera_index in camera_indices.items():
             config = self.app_config_from_payload(config_payload)
-            resolved_camera_config = config.camera.resolved_for_device(self._camera_name_hint_for_index(camera_index))
+            resolved_camera_config = self._resolved_camera_config_for_payload(camera_index, config)
             slot_payload = json.loads(json.dumps(config_payload))
-            if resolved_camera_config.profile_id != config.camera.profile_id:
+            if resolved_camera_config != config.camera:
                 config = replace(config, camera=resolved_camera_config)
                 slot_payload["camera"] = {
                     **dict(slot_payload.get("camera") or {}),
                     "profile_id": resolved_camera_config.profile_id,
+                    "preferred_backend_order": list(resolved_camera_config.active_profile().preferred_backend_order),
                 }
             active_store = self.store_for_config(config)
             resolved_store = enrollment_store or active_store
