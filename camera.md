@@ -194,6 +194,7 @@ What to remember:
 - Strong candidate if terminal compactness, 80-90 degree framing, and 2-3 m face-pixel margin matter more than maximizing raw short-exposure brightness
 - Likely the best compact all-around doorway upgrade over the ELP if the claims hold up
 - Needs direct validation against B0496 / IMX462 in the actual doorway because smaller pixels may still lose on the darkest walking faces
+- Arrival probe on Windows confirmed the practical SmartCampus profile: DirectShow/YUY2 `1920 x 1080 @ 60 fps` with Arducam ultra-low-light enabled through UVC backlight compensation `1`; `3840 x 2160 @ 15` and `1280 x 720 @ 90` also work, while `2560 x 1440 @ 30` is not exposed and falls back to 1080p.
 
 #### e-con See3CAM_CU81 / AR0821 HDR
 

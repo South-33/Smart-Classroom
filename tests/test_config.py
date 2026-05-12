@@ -17,6 +17,7 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.camera.preferred_backend_order == ("MSMF", "DEFAULT", "DSHOW")
     assert config.camera.prefer_mjpeg is False
     assert config.camera.exposure is None
+    assert config.camera.backlight_compensation is None
     assert config.camera.flip_vertical is False
 
 
@@ -69,6 +70,7 @@ def test_camera_profile_can_override_capture_preferences() -> None:
                         "prefer_mjpeg": True,
                         "fps": 25,
                         "exposure": -6,
+                        "backlight_compensation": 1,
                         "flip_vertical": True,
                     }
                 },
@@ -84,6 +86,7 @@ def test_camera_profile_can_override_capture_preferences() -> None:
     assert active_profile.preferred_fps == (30.0, 15.0)
     assert active_profile.fps == 25.0
     assert active_profile.exposure == -6.0
+    assert active_profile.backlight_compensation == 1.0
     assert active_profile.flip_vertical is True
     assert config.camera.preferred_resolutions == ((1920, 1080),)
 
@@ -112,6 +115,7 @@ def test_camera_profile_inherits_root_camera_controls_when_unspecified() -> None
 
     assert active_profile.fps == 24.0
     assert active_profile.exposure == -7.0
+    assert active_profile.backlight_compensation is None
     assert active_profile.flip_vertical is False
 
 
@@ -132,6 +136,7 @@ def test_camera_device_profiles_can_override_profile_by_name() -> None:
                         "prefer_mjpeg": True,
                         "fps": 30,
                         "exposure": -5,
+                        "backlight_compensation": 1,
                         "flip_vertical": True,
                     }
                 },
@@ -147,7 +152,40 @@ def test_camera_device_profiles_can_override_profile_by_name() -> None:
     assert default_profile.flip_vertical is False
     assert usb_profile.preferred_resolutions == ((2048, 1536),)
     assert usb_profile.exposure == -5.0
+    assert usb_profile.backlight_compensation == 1.0
     assert usb_profile.flip_vertical is True
+
+
+def test_camera_device_profiles_can_select_arducam_b0497_profile() -> None:
+    config = load_config_payload(
+        {
+            "camera": {
+                "device_profiles": {
+                    "Arducam B0497": "arducam_b0497_1080p60",
+                },
+                "profiles": {
+                    "arducam_b0497_1080p60": {
+                        "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],
+                        "preferred_resolutions": [[1920, 1080], [1280, 720], [3840, 2160]],
+                        "preferred_fps": [60, 90, 15],
+                        "prefer_mjpeg": False,
+                        "fps": 60,
+                        "backlight_compensation": 1,
+                    }
+                },
+            }
+        }
+    )
+
+    profile = config.camera.active_profile("Arducam B0497 (USB3 8.3MP)")
+
+    assert config.camera.resolved_profile_id("Arducam B0497 (USB3 8.3MP)") == "arducam_b0497_1080p60"
+    assert profile.preferred_backend_order == ("DSHOW", "MSMF", "DEFAULT")
+    assert profile.preferred_resolutions == ((1920, 1080), (1280, 720), (3840, 2160))
+    assert profile.preferred_fps == (60.0, 90.0, 15.0)
+    assert profile.prefer_mjpeg is False
+    assert profile.fps == 60.0
+    assert profile.backlight_compensation == 1.0
 
 
 def test_config_rejects_unknown_camera_device_profile_target() -> None:

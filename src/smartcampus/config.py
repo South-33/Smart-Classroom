@@ -77,6 +77,7 @@ class CameraProfile:
     fps: float | None = 30.0
     forced_fps: float | None = None
     exposure: float | None = None
+    backlight_compensation: float | None = None
     flip_vertical: bool = False
 
 
@@ -112,6 +113,7 @@ class CameraConfig:
     # None = measure actual FPS automatically for live sources.
     forced_fps: float | None = None
     exposure: float | None = None
+    backlight_compensation: float | None = None
     # Flip native camera frames vertically after read(); useful when the module
     # is mounted upside down in the terminal enclosure.
     flip_vertical: bool = False
@@ -150,6 +152,7 @@ class CameraConfig:
                 fps=self.fps,
                 forced_fps=self.forced_fps,
                 exposure=self.exposure,
+                backlight_compensation=self.backlight_compensation,
                 flip_vertical=self.flip_vertical,
             )
         profile = self.profiles.get(resolved_profile_id)
@@ -297,6 +300,9 @@ def _parse_camera_profile(
         ),
         exposure=default.exposure if "exposure" not in value else (
             float(value["exposure"]) if value["exposure"] is not None else None
+        ),
+        backlight_compensation=default.backlight_compensation if "backlight_compensation" not in value else (
+            float(value["backlight_compensation"]) if value["backlight_compensation"] is not None else None
         ),
         flip_vertical=default.flip_vertical if "flip_vertical" not in value else bool(value["flip_vertical"]),
     )
@@ -457,6 +463,11 @@ def load_config_payload(payload: dict | None) -> AppConfig:
     camera_fps = float(camera["fps"]) if camera.get("fps") is not None else defaults.camera.fps
     camera_forced_fps = float(camera["forced_fps"]) if camera.get("forced_fps") is not None else None
     camera_exposure = float(camera["exposure"]) if camera.get("exposure") is not None else defaults.camera.exposure
+    camera_backlight_compensation = (
+        float(camera["backlight_compensation"])
+        if camera.get("backlight_compensation") is not None
+        else defaults.camera.backlight_compensation
+    )
     camera_flip_vertical = bool(camera.get("flip_vertical", defaults.camera.flip_vertical))
 
     default_camera_profile = CameraProfile(
@@ -467,6 +478,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         fps=camera_fps,
         forced_fps=camera_forced_fps,
         exposure=camera_exposure,
+        backlight_compensation=camera_backlight_compensation,
         flip_vertical=camera_flip_vertical,
     )
     camera_profiles = {
@@ -538,6 +550,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             fps=camera_fps,
             forced_fps=camera_forced_fps,
             exposure=camera_exposure,
+            backlight_compensation=camera_backlight_compensation,
             flip_vertical=camera_flip_vertical,
             profiles=camera_profiles,
             device_profiles=camera_device_profiles,

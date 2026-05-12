@@ -179,6 +179,8 @@ def _apply_camera_controls(capture: cv2.VideoCapture, camera_cfg: "CameraConfig"
     profile = camera_cfg.active_profile()
     if profile.fps is not None:
         capture.set(cv2.CAP_PROP_FPS, float(profile.fps))
+    if profile.backlight_compensation is not None:
+        capture.set(cv2.CAP_PROP_BACKLIGHT, float(profile.backlight_compensation))
     if profile.exposure is not None and sys.platform != "win32":
         capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)
         capture.set(cv2.CAP_PROP_EXPOSURE, float(profile.exposure))

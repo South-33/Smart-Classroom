@@ -436,6 +436,43 @@ def test_open_video_capture_skips_msmf_fallback_for_windows_mjpeg_cameras(monkey
     assert calls == [(1, getattr(pipeline_module.cv2, "CAP_DSHOW", None)), (None, None)]
 
 
+def test_configure_camera_capture_applies_backlight_compensation() -> None:
+    cfg = CameraConfig(
+        preferred_resolutions=((1920, 1080),),
+        preferred_fps=(60.0,),
+        fps=60.0,
+        backlight_compensation=1.0,
+    )
+
+    class FakeCapture:
+        def __init__(self) -> None:
+            self.values: dict[int, float] = {}
+
+        def set(self, prop_id: int, value: float) -> bool:
+            self.values[prop_id] = value
+            return True
+
+        def read(self):
+            return True, np.full((1080, 1920, 3), 127, dtype=np.uint8)
+
+        def get(self, prop_id: int) -> float:
+            if prop_id == pipeline_module.cv2.CAP_PROP_FRAME_WIDTH:
+                return 1920.0
+            if prop_id == pipeline_module.cv2.CAP_PROP_FRAME_HEIGHT:
+                return 1080.0
+            if prop_id == pipeline_module.cv2.CAP_PROP_FPS:
+                return 60.0
+            return 0.0
+
+    capture = FakeCapture()
+
+    negotiation = pipeline_module.configure_camera_capture(capture, cfg)  # type: ignore[arg-type]
+
+    assert negotiation.delivered_width == 1920
+    assert negotiation.delivered_height == 1080
+    assert capture.values[pipeline_module.cv2.CAP_PROP_BACKLIGHT] == 1.0
+
+
 def test_process_source_reports_negotiated_camera_fps_not_startup_burst(tmp_path) -> None:
     class FakeCapture:
         def __init__(self) -> None:
