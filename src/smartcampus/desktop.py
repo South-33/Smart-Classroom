@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import cv2
 
 from .backends import backend_id_for_name
 from .config import default_app_config, default_config_payload
@@ -329,6 +330,21 @@ def format_work_split_parts(detect_ms: Any, face_ms: Any, render_ms: Any, other_
     )
 
 
+def fit_frame_to_size(frame: np.ndarray, target_width: int, target_height: int) -> np.ndarray:
+    if frame is None or frame.size == 0 or target_width <= 0 or target_height <= 0:
+        return frame
+    height, width = frame.shape[:2]
+    if width <= 0 or height <= 0:
+        return frame
+    scale = min(float(target_width) / float(width), float(target_height) / float(height), 1.0)
+    if scale >= 1.0:
+        return frame
+    resized_width = max(1, int(round(float(width) * scale)))
+    resized_height = max(1, int(round(float(height) * scale)))
+    interpolation = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_LINEAR
+    return cv2.resize(frame, (resized_width, resized_height), interpolation=interpolation)
+
+
 def _make_worksplit_value_label() -> QLabel:
     label = QLabel("--")
     label.setObjectName("metricValue")
@@ -366,6 +382,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.preview_frame_times_by_slot: dict[str, list[float]] = {
             slot_id: [] for slot_id in self.CAMERA_SLOT_IDS
         }
+        self.preview_last_render_time_by_slot: dict[str, float | None] = {
+            slot_id: None for slot_id in self.CAMERA_SLOT_IDS
+        }
         self.preview_payloads_by_slot: dict[str, dict | None] = {
             slot_id: None for slot_id in self.CAMERA_SLOT_IDS
         }
@@ -376,6 +395,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             slot_id: None for slot_id in self.CAMERA_SLOT_IDS
         }
         self.live_last_seen_stage_frame_index_by_slot: dict[str, int | None] = {
+            slot_id: None for slot_id in self.CAMERA_SLOT_IDS
+        }
+        self.live_last_render_time_by_slot: dict[str, float | None] = {
             slot_id: None for slot_id in self.CAMERA_SLOT_IDS
         }
         self.preview_freshness_by_slot: dict[str, _PreviewFreshnessMonitor] = {
@@ -1562,6 +1584,30 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._apply_display_timer_policy()
         for slot_id in self.CAMERA_SLOT_IDS:
             self.preview_frame_times_by_slot[slot_id].clear()
+            self.preview_last_render_time_by_slot[slot_id] = None
+            self.live_last_render_time_by_slot[slot_id] = None
+
+    def _display_interval_seconds(self, *, stream_count: int) -> float:
+        if self.display_fps_cap is not None and self.display_fps_cap > 0:
+            return 1.0 / float(self.display_fps_cap)
+        return 1.0 / (30.0 if stream_count > 1 else 60.0)
+
+    def _should_render_slot(
+        self,
+        slot_id: str,
+        last_render_times: dict[str, float | None],
+        *,
+        stream_count: int,
+        now: float,
+    ) -> bool:
+        last_render_time = last_render_times.get(slot_id)
+        if last_render_time is None:
+            last_render_times[slot_id] = now
+            return True
+        if now - last_render_time >= self._display_interval_seconds(stream_count=stream_count):
+            last_render_times[slot_id] = now
+            return True
+        return False
 
     def _sync_camera_ui_state(self) -> None:
         selected_slots = {slot_id for slot_id in self.CAMERA_SLOT_IDS if self._selected_camera(slot_id) is not None}
@@ -1812,6 +1858,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
         self._sync_preview_workers()
         any_preview = False
+        preview_stream_count = max(1, len(self._selected_cameras_for_run()))
         for slot_id in self.CAMERA_SLOT_IDS:
             camera = self._selected_camera(slot_id)
             if camera is None:
@@ -1840,11 +1887,17 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if sequence != self.preview_last_seen_sequence_by_slot.get(slot_id):
                 self.preview_last_seen_sequence_by_slot[slot_id] = sequence
                 now = time.perf_counter()
-                frame_times = self.preview_frame_times_by_slot[slot_id]
-                frame_times.append(now)
-                cutoff = now - 1.5
-                self.preview_frame_times_by_slot[slot_id] = [stamp for stamp in frame_times if stamp >= cutoff]
-                self._set_stage_from_frame(payload["frame"], slot_id=slot_id)
+                if self._should_render_slot(
+                    slot_id,
+                    self.preview_last_render_time_by_slot,
+                    stream_count=preview_stream_count,
+                    now=now,
+                ):
+                    frame_times = self.preview_frame_times_by_slot[slot_id]
+                    frame_times.append(now)
+                    cutoff = now - 1.5
+                    self.preview_frame_times_by_slot[slot_id] = [stamp for stamp in frame_times if stamp >= cutoff]
+                    self._set_stage_from_frame(payload["frame"], slot_id=slot_id)
             frame_times = self.preview_frame_times_by_slot[slot_id]
             preview_fps = None
             current_preview_fps = None
@@ -1920,6 +1973,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _tick_live_stage(self) -> None:
         if not self.active_camera_job_ids:
             return
+        stream_count = max(1, len(self.active_camera_job_ids))
+        now = time.perf_counter()
         for slot_id, job_id in list(self.active_camera_job_ids.items()):
             payload = self.camera_job_payloads.get(slot_id)
             if payload is None or payload.get("status") != "running":
@@ -1930,6 +1985,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 continue
             frame_index = int(stage_payload.get("frame_index", -1))
             if self.live_last_seen_stage_frame_index_by_slot.get(slot_id) == frame_index:
+                continue
+            if not self._should_render_slot(
+                slot_id,
+                self.live_last_render_time_by_slot,
+                stream_count=stream_count,
+                now=now,
+            ):
                 continue
             self.live_last_seen_stage_frame_index_by_slot[slot_id] = frame_index
             frame = stage_payload.get("frame")
@@ -2006,6 +2068,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.live_last_seen_stage_frame_index_by_slot = {
             slot: None for slot in self.CAMERA_SLOT_IDS
         }
+        self.live_last_render_time_by_slot = {
+            slot: None for slot in self.CAMERA_SLOT_IDS
+        }
         self.current_job_id = None
         self.current_job_payload = None
         self.status_chip.setText("IDLE")
@@ -2032,6 +2097,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self.active_camera_job_ids = {}
                 self.camera_job_payloads = {}
                 self.live_last_seen_stage_frame_index_by_slot = {
+                    slot: None for slot in self.CAMERA_SLOT_IDS
+                }
+                self.live_last_render_time_by_slot = {
                     slot: None for slot in self.CAMERA_SLOT_IDS
                 }
                 if len(selected_cameras) == 2 and hasattr(self.runtime, "create_camera_job_pair"):
@@ -2087,6 +2155,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.active_camera_job_ids = {}
             self.camera_job_payloads = {}
             self.live_last_seen_stage_frame_index_by_slot = {
+                slot: None for slot in self.CAMERA_SLOT_IDS
+            }
+            self.live_last_render_time_by_slot = {
                 slot: None for slot in self.CAMERA_SLOT_IDS
             }
             self.current_job_id = None
@@ -2194,6 +2265,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.active_camera_job_ids.pop(slot_id, None)
             self.camera_job_payloads.pop(slot_id, None)
             self.live_last_seen_stage_frame_index_by_slot[slot_id] = None
+            self.live_last_render_time_by_slot[slot_id] = None
             terminal_status = payload.get("status") or "completed"
             if terminal_status == "failed":
                 self._show_error(f"Camera {slot_id} failed: {payload.get('error') or 'Run failed'}")
@@ -2203,6 +2275,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         for slot_id, payload in finished_stopping:
             self.stopping_camera_job_ids.pop(slot_id, None)
             self.live_last_seen_stage_frame_index_by_slot[slot_id] = None
+            self.live_last_render_time_by_slot[slot_id] = None
             terminal_status = payload.get("status") or "completed"
             if terminal_status == "failed":
                 self._show_error(f"Camera {slot_id} failed while stopping: {payload.get('error') or 'Run failed'}")
@@ -2543,6 +2616,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _set_stage_from_frame(self, frame, *, slot_id: str = "A") -> None:
         if frame is None:
             return
+        target_label = self.stage_labels.get(slot_id)
+        if target_label is not None:
+            frame = fit_frame_to_size(frame, target_label.width(), target_label.height())
         frame = np.ascontiguousarray(frame)
         height, width = frame.shape[:2]
         bytes_per_line = int(frame.strides[0])

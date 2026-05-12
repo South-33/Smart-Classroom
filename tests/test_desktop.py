@@ -3,7 +3,13 @@ from __future__ import annotations
 from PySide6.QtWidgets import QApplication
 import numpy as np
 
-from smartcampus.desktop import _PreviewFreshnessMonitor, format_enrollment_session_summary, format_metric_value, format_work_split_parts
+from smartcampus.desktop import (
+    _PreviewFreshnessMonitor,
+    fit_frame_to_size,
+    format_enrollment_session_summary,
+    format_metric_value,
+    format_work_split_parts,
+)
 from smartcampus.desktop import DesktopWindow
 
 
@@ -153,6 +159,16 @@ def test_format_work_split_parts_use_fixed_short_segments() -> None:
     assert format_work_split_parts(33.8, None, 2.6, 1.2) == ("det 33.8", "face --", "draw 2.6", "other 1.2")
 
 
+def test_fit_frame_to_size_downscales_without_upscaling() -> None:
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+
+    downscaled = fit_frame_to_size(frame, 960, 540)
+    unchanged = fit_frame_to_size(frame, 4000, 3000)
+
+    assert downscaled.shape == (540, 960, 3)
+    assert unchanged is frame
+
+
 def test_preview_freshness_monitor_tracks_unique_frames() -> None:
     monitor = _PreviewFreshnessMonitor()
     frame_a = np.zeros((32, 32, 3), dtype=np.uint8)
@@ -239,6 +255,22 @@ def test_desktop_refresh_starts_preview_for_default_camera() -> None:
     assert window.camera_slot_combos["A"].currentData() == 0
     assert window.preview_active is True
     assert synced[-1]["A"]["index"] == 0
+
+    window.close()
+
+
+def test_desktop_auto_display_interval_caps_multi_stream_preview() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+    window._populate_camera_list(
+        [
+            {"index": 0, "name": "Integrated Camera"},
+            {"index": 1, "name": "16MP USB Camera"},
+        ]
+    )
+
+    assert window._display_interval_seconds(stream_count=1) == 1.0 / 60.0
+    assert window._display_interval_seconds(stream_count=2) == 1.0 / 30.0
 
     window.close()
 
@@ -367,6 +399,8 @@ def test_live_stage_only_repaints_on_new_frame_index() -> None:
     window._tick_live_stage()
     window._tick_live_stage()
     runtime.stage_frame_index = 8
+    window._tick_live_stage()
+    window.live_last_render_time_by_slot["A"] = None
     window._tick_live_stage()
 
     assert paints == ["A", "A"]
