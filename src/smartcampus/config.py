@@ -198,7 +198,7 @@ class LivenessConfig:
     antispoof_defer_threshold: float = 0.10
     antispoof_bbox_expand: float = 1.5     # wide context crop multiplier
     antispoof_smoothing_window: int = 5    # median-vote over N frames
-    antispoof_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
+    antispoof_providers: tuple[str, ...] = ("CPUExecutionProvider",)
     # Debug mode: save per-frame crops + log raw ONNX output vectors.
     # Enable via config JSON { "liveness": { "antispoof_debug": true } }
     # or environment variable ANTISPOOF_DEBUG=1.

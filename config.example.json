@@ -34,7 +34,8 @@
     "antispoof_bbox_expand": 1.5,
     "antispoof_defer_enabled": true,
     "antispoof_defer_threshold": 0.1,
-    "antispoof_debug": true,
+    "antispoof_providers": ["CPUExecutionProvider"],
+    "antispoof_debug": false,
     "antispoof_smoothing_window": 1
   },
   "camera": {

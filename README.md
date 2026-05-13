@@ -119,6 +119,8 @@ Model family is auto-detected from the filename:
 
 Enable debug crop/output logging with `"antispoof_debug": true` or `ANTISPOOF_DEBUG=1`. Crops are saved to `output/antispoof_debug/`.
 
+Keep FaceNox PAD on `CPUExecutionProvider` by default. The model is small enough that CPU inference is faster and more stable than the observed CUDA path on this workstation, while SCRFD/AdaFace still use CUDA.
+
 ---
 
 ## Anti-Spoofing Model Registry
@@ -421,8 +423,11 @@ Recent harness work established a few durable rules:
   - `tools/benchmark_synthetic_cameras.py` compares old lockstep batching against the live async micro-batch scheduler without real cameras, including optional per-stream downstream delay; use it when hardware is unplugged or second-camera specs are still assumed.
 - AdaFace face-ID embedding is already batched inside a frame after PAD filters out spoof/uncertain candidates.
   - `tools/benchmark_adaface_batch.py` isolates the embedding step using aligned crops from local `Liveness test/` fixtures.
-  - On the current CUDA setup, sequential vs batched AdaFace IR101 embedding was roughly `2.05x` faster at batch size `2`, `3.99x` faster at batch size `4`, and `7.67x` faster at batch size `8`; batch size `1` is basically neutral.
+  - On the current CUDA setup, sequential vs batched AdaFace IR101 embedding was roughly `1.9x` faster at batch size `2`, `4.1x` faster at batch size `4`, and `8.0x` faster at batch size `8`; batch size `1` is basically neutral.
   - Practical implication: batching is good when multiple live candidates are ready together, but there is no reason to delay a single face just to manufacture a batch in the live path.
+- FaceNox PAD should stay on CPU unless a fresh benchmark proves otherwise.
+  - `tools/benchmark_adaface_batch.py --pad-providers CPUExecutionProvider` showed stable PAD model-step batching, while the CUDA PAD path had severe repeated-small-call spikes.
+  - In full-pipeline live-like benches with debug off, CPU PAD improved `phone_backlit_close_walk.MOV` from `28.6 FPS` to `33.3 FPS` and `phone_indoor_fullbody_walk.MOV` from `66.5 FPS` to `80.2 FPS`.
 - The tuned 16MP Windows camera profile now prefers `2320x1744` first, then falls back through `2048x1536 -> 1600x1200 -> 1280x960 -> 1920x1080 -> 1280x720`.
   - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
 - Desktop diagnostics intentionally use rolling windows instead of single-frame instant rates.

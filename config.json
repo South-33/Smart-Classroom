@@ -32,7 +32,8 @@
   },
   "liveness": {
     "antispoof_bbox_expand": 1.5,
-    "antispoof_debug": true,
+    "antispoof_providers": ["CPUExecutionProvider"],
+    "antispoof_debug": false,
     "antispoof_smoothing_window": 5
   },
   "camera": {

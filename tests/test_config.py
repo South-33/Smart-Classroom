@@ -14,6 +14,7 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.model.detector_max_side == 640
     assert config.face.max_face_checks_per_track is None
     assert config.face.enrollment_pose.enabled is True
+    assert config.liveness.antispoof_providers == ("CPUExecutionProvider",)
     assert config.camera.preferred_backend_order == ("MSMF", "DEFAULT", "DSHOW")
     assert config.camera.prefer_mjpeg is False
     assert config.camera.exposure is None
