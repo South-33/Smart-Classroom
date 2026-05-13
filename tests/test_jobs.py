@@ -6,6 +6,7 @@ import time
 import numpy as np
 import pytest
 
+from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 from smartcampus.identity import EnrollmentStore
 from smartcampus.jobs import EnrollmentAcceptedSample, JobManager, JobRecord, dual_camera_batch_wait_seconds
 from smartcampus.types import TrackSnapshot
@@ -371,6 +372,123 @@ def test_dual_camera_batch_wait_is_bounded_for_missing_or_slow_rates() -> None:
     assert dual_camera_batch_wait_seconds((None, 0.0)) == pytest.approx(0.050)
     assert dual_camera_batch_wait_seconds((5.0, 10.0)) == pytest.approx(0.050)
     assert dual_camera_batch_wait_seconds((1000.0, 60.0)) == pytest.approx(0.004)
+
+
+def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_moving(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import smartcampus.backends.ultralytics_batched as batched_backend
+    import smartcampus.jobs as jobs_module
+    import smartcampus.pipeline as pipeline_module
+
+    manager = JobManager(tmp_path / "jobs")
+    records: dict[str, JobRecord] = {}
+    for slot_id, camera_index in {"A": 0, "B": 1}.items():
+        job_dir = tmp_path / slot_id
+        (job_dir / "output").mkdir(parents=True)
+        records[slot_id] = JobRecord(
+            job_id=f"job-{slot_id}",
+            input_source_name=f"camera:{camera_index}",
+            config={},
+            job_dir=job_dir,
+            source_kind="camera",
+        )
+
+    configs = {
+        slot_id: AppConfig(
+            model=ModelConfig(),
+            doorway=DoorwayConfig(),
+            face=FaceConfig(),
+            camera=CameraConfig(camera_role=slot_id, fps=30.0),
+        )
+        for slot_id in records
+    }
+    frame_a0 = np.full((24, 32, 3), 10, dtype=np.uint8)
+    frame_a1 = np.full((24, 32, 3), 20, dtype=np.uint8)
+    frame_b0 = np.full((24, 32, 3), 30, dtype=np.uint8)
+    stop_events = [record.stop_event for record in records.values()]
+
+    class FakeCapture:
+        def __init__(self, frames: list[np.ndarray]) -> None:
+            self.frames = list(frames)
+            self.opened = True
+
+        def isOpened(self) -> bool:
+            return self.opened
+
+        def read(self) -> tuple[bool, np.ndarray]:
+            if self.frames:
+                return True, self.frames.pop(0).copy()
+            time.sleep(0.01)
+            return True, np.full((24, 32, 3), 40, dtype=np.uint8)
+
+        def get(self, _prop: int) -> float:
+            return 30.0
+
+        def release(self) -> None:
+            self.opened = False
+
+    captures = {
+        0: FakeCapture([frame_a0, frame_a1, frame_a1, frame_a1]),
+        1: FakeCapture([frame_b0, frame_b0, frame_b0]),
+    }
+
+    def fake_open_video_capture(camera_index: int, _camera_config: CameraConfig):
+        return captures[camera_index], None
+
+    class FakePipeline:
+        def __init__(self, config: AppConfig, _enrollment_store: EnrollmentStore) -> None:
+            self.slot_id = config.camera.camera_role
+            self.last_frame_breakdown = {"detect_ms": 0.0, "face_ms": 0.0, "render_ms": 0.0}
+            self.active_enrollment_track_ids: set[int] = set()
+
+        def process_frame_with_tracks(self, frame, *_args, **_kwargs):
+            if self.slot_id == "B":
+                time.sleep(0.05)
+            return frame, [], []
+
+    class FakeBatchedDetector:
+        calls: list[tuple[int, ...]] = []
+
+        def __init__(self, **_kwargs) -> None:
+            pass
+
+        def track_frames(self, frames, stream_indices=None):
+            indices = tuple(stream_indices or range(len(frames)))
+            self.calls.append(indices)
+            if len(indices) == 1 and indices == (0,):
+                for stop_event in stop_events:
+                    stop_event.set()
+            return [
+                type(
+                    "FakeBatchedResult",
+                    (),
+                    {"person_tracks": [], "non_person_detections": []},
+                )()
+                for _frame in frames
+            ]
+
+    monkeypatch.setattr(pipeline_module, "open_video_capture", fake_open_video_capture)
+    monkeypatch.setattr(pipeline_module, "normalize_camera_frame", lambda frame, _cfg: frame)
+    monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
+    monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
+    monkeypatch.setattr(batched_backend, "UltralyticsBatchedByteTracker", FakeBatchedDetector)
+    monkeypatch.setattr(jobs_module, "DUAL_CAMERA_BATCH_WAIT_MIN_SECONDS", 0.001)
+    monkeypatch.setattr(jobs_module, "DUAL_CAMERA_BATCH_WAIT_MAX_SECONDS", 0.005)
+
+    manager._run_camera_job_pair(
+        records,
+        {"A": 0, "B": 1},
+        configs,
+        {"A": EnrollmentStore([]), "B": EnrollmentStore([])},
+    )
+
+    assert FakeBatchedDetector.calls[0] == (0, 1)
+    assert (0,) in FakeBatchedDetector.calls
+    assert records["A"].metrics["dual_batch_size"] == 1
+    assert records["A"].status == "stopped"
+    assert records["B"].status == "stopped"
 
 
 def test_job_metrics_separate_capture_and_ai_input_fps(tmp_path) -> None:
