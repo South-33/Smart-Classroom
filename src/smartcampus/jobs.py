@@ -826,12 +826,14 @@ class JobManager:
                             continue
                         break
                     if len(ready_slots) == 1:
-                        adaptive_wait_seconds = dual_camera_adaptive_batch_wait_seconds(
+                        adaptive_wait_budget_seconds = dual_camera_adaptive_batch_wait_seconds(
                             ready_slots,
                             read_states,
                             batch_wait_seconds,
                         )
-                        read_condition.wait(timeout=adaptive_wait_seconds)
+                        wait_started = time.perf_counter()
+                        read_condition.wait(timeout=adaptive_wait_budget_seconds)
+                        adaptive_wait_seconds = time.perf_counter() - wait_started
                         for slot_id in ordered_slots:
                             if read_states[slot_id].error:
                                 raise RuntimeError(str(read_states[slot_id].error))
