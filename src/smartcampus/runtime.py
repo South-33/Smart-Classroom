@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import tempfile
+import time
 
 import cv2
 import numpy as np
@@ -713,13 +714,17 @@ class SmartCampusRuntime:
         if capture is None:
             raise RuntimeError("Camera preview is unavailable")
 
+        read_started = time.perf_counter()
         ok, frame = capture.read()
+        read_ms = (time.perf_counter() - read_started) * 1000.0
         if not ok or frame is None or frame.size == 0:
             with self.preview_lock:
                 self._release_preview_capture_locked(camera_index)
             raise RuntimeError("Camera preview frame is unavailable")
         camera_cfg = session.get("config") or self._resolved_camera_config_for_index(camera_index)
+        normalize_started = time.perf_counter()
         frame = np.ascontiguousarray(normalize_camera_frame(frame, camera_cfg))
+        normalize_ms = (time.perf_counter() - normalize_started) * 1000.0
 
         width = int(frame.shape[1])
         height = int(frame.shape[0])
@@ -746,6 +751,8 @@ class SmartCampusRuntime:
             "auto_exposure": auto_exposure,
             "frame_sequence": None if frame_sequence is None else int(frame_sequence),
             "frame_timestamp_ms": None if frame_timestamp_ms is None else round(float(frame_timestamp_ms), 2),
+            "read_ms": round(float(read_ms), 3),
+            "normalize_ms": round(float(normalize_ms), 3),
         }
 
     def stop_camera_preview(self, camera_index: int | None = None) -> None:

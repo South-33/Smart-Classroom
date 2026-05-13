@@ -438,6 +438,8 @@ Recent harness work established a few durable rules:
   - In full-pipeline live-like benches with debug off, CPU PAD improved `phone_backlit_close_walk.MOV` from `28.6 FPS` to `33.3 FPS` and `phone_indoor_fullbody_walk.MOV` from `66.5 FPS` to `80.2 FPS`.
 - The tuned 16MP Windows camera profile now prefers `2320x1744` first, then falls back through `2048x1536 -> 1600x1200 -> 1280x960 -> 1920x1080 -> 1280x720`.
   - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
+- Arducam B0497 1080p60 should use the explicit DirectShow callback path for `YUY2`, not OpenCV's `VideoCapture.read()` DSHOW path.
+  - `tools/camera_diagnostics.py --camera 1 --preview-frames 300 --warmup-frames 20 --log-every 0` measured the callback path at about `16.66 ms` average, `18.45 ms` p95, and `60.03 delivered FPS`; the OpenCV DSHOW path previously showed about `21.36 ms` average with `43.85 ms` p95 stalls.
 - Desktop diagnostics intentionally use rolling windows instead of single-frame instant rates.
   - `RECENT` is about `2s`, `AVG` is about `10s`, and `Per-cam cap` is latency-derived per-camera equivalent compute capacity rather than camera-delivered FPS or summed dual-stream FPS.
   - During live AI runs, `Processed FPS` is the cadence of frames that actually reached the pipeline; use preview `Fresh FPS` to validate raw camera delivery before AI backpressure.

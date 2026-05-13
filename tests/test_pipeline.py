@@ -436,6 +436,41 @@ def test_open_video_capture_skips_msmf_fallback_for_windows_mjpeg_cameras(monkey
     assert calls == [(1, getattr(pipeline_module.cv2, "CAP_DSHOW", None)), (None, None)]
 
 
+def test_open_video_capture_uses_explicit_dshow_for_yuy2_profiles(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = CameraConfig(
+        preferred_backend_order=("DSHOW", "MSMF", "DEFAULT"),
+        preferred_resolutions=((1920, 1080),),
+        preferred_fps=(60.0,),
+        fps=60.0,
+        prefer_mjpeg=False,
+    )
+
+    class FakeDirectShowCapture:
+        selected_format = {
+            "media_type_str": "YUY2",
+            "width": 1920,
+            "height": 1080,
+            "max_framerate": 60.0,
+        }
+
+        def get(self, prop_id: int) -> float:
+            if prop_id == pipeline_module.cv2.CAP_PROP_FPS:
+                return 60.0
+            return 0.0
+
+    monkeypatch.setattr(pipeline_module.sys, "platform", "win32")
+    monkeypatch.setattr(pipeline_module, "DirectShowCameraCapture", lambda *_args, **_kwargs: FakeDirectShowCapture())
+
+    capture, negotiation = pipeline_module.open_video_capture(1, cfg)
+
+    assert isinstance(capture, FakeDirectShowCapture)
+    assert negotiation is not None
+    assert negotiation.delivered_backend == "DSHOW"
+    assert negotiation.delivered_fourcc == "YUY2"
+    assert negotiation.delivered_width == 1920
+    assert negotiation.delivered_height == 1080
+
+
 def test_configure_camera_capture_applies_backlight_compensation() -> None:
     cfg = CameraConfig(
         preferred_resolutions=((1920, 1080),),

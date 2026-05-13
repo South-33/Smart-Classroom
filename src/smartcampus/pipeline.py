@@ -589,7 +589,7 @@ def open_video_capture(
     }
 
     for backend_name in profile.preferred_backend_order:
-        if backend_name == "DSHOW" and sys.platform == "win32" and profile.prefer_mjpeg:
+        if backend_name == "DSHOW" and sys.platform == "win32":
             try:
                 capture = DirectShowCameraCapture(source, cfg)  # type: ignore[assignment]
             except Exception as exc:
@@ -600,7 +600,7 @@ def open_video_capture(
                 negotiation = CaptureNegotiation(
                     requested_backend="DSHOW",
                     delivered_backend="DSHOW",
-                    requested_fourcc="MJPG" if profile.prefer_mjpeg else None,
+                    requested_fourcc=str(selected.get("media_type_str") or "") or ("MJPG" if profile.prefer_mjpeg else None),
                     delivered_fourcc=str(selected.get("media_type_str") or "") or None,
                     requested_width=int(selected.get("width") or 0) or None,
                     requested_height=int(selected.get("height") or 0) or None,
