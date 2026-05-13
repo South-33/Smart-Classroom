@@ -18,7 +18,7 @@ from .runtime import SmartCampusRuntime
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
     from PySide6.QtCore import Qt, QTimer
-    from PySide6.QtGui import QAction, QImage, QPixmap
+    from PySide6.QtGui import QAction, QImage, QPainter, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
         QComboBox,
@@ -210,6 +210,38 @@ class _IntSlider(_FloatSlider):  # pragma: no cover - exercised in manual deskto
 
     def set_value(self, value: int) -> None:
         super().set_value(float(value))
+
+
+class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual desktop runs
+    def __init__(self, text: str = "") -> None:
+        super().__init__(text)
+        self._frame_image: QImage | None = None
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt API
+        self._frame_image = None
+        super().setText(text)
+
+    def setPixmap(self, pixmap: QPixmap) -> None:  # noqa: N802 - Qt API
+        self._frame_image = None
+        super().setPixmap(pixmap)
+
+    def setFrameImage(self, image: QImage) -> None:  # noqa: N802 - Qt API
+        was_showing_frame = self._frame_image is not None
+        self._frame_image = image
+        if not was_showing_frame:
+            if self.text():
+                super().setText("")
+            super().setPixmap(QPixmap())
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().paintEvent(event)
+        if self._frame_image is None or self._frame_image.isNull():
+            return
+        x = max(0, (self.width() - self._frame_image.width()) // 2)
+        y = max(0, (self.height() - self._frame_image.height()) // 2)
+        painter = QPainter(self)
+        painter.drawImage(x, y, self._frame_image)
 
 
 def _set_table_item(table: QTableWidget, row: int, column: int, value: Any) -> None:
@@ -488,7 +520,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             slot_title = QLabel("PRIMARY FEED" if slot_id == "A" else "SECOND FEED")
             slot_title.setObjectName("muted")
             stage_card_layout.addWidget(slot_title)
-            stage_label = QLabel("NO ACTIVE SESSION")
+            stage_label = _VideoStageLabel("NO ACTIVE SESSION")
             stage_label.setObjectName("stageLabel")
             stage_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             stage_label.setMinimumSize(320, 220)
@@ -2646,10 +2678,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         height, width = frame.shape[:2]
         bytes_per_line = int(frame.strides[0])
         image = QImage(frame.data, width, height, bytes_per_line, QImage.Format.Format_BGR888).copy()
-        pixmap = QPixmap.fromImage(image)
         if target_label is None:
             return
-        target_label.setPixmap(pixmap)
+        if hasattr(target_label, "setFrameImage"):
+            target_label.setFrameImage(image)
+        else:
+            target_label.setPixmap(QPixmap.fromImage(image))
         self.ui_refresh_frames += 1
 
     def _set_stage_from_pixmap(self, pixmap: QPixmap, *, slot_id: str = "A") -> None:
