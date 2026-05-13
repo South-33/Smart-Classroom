@@ -289,6 +289,7 @@ tools/
   benchmark_dual_stream.py   - dual-camera strategy harness (separate vs batched vs stacked shared detection)
   benchmark_synthetic_cameras.py - hardware-free fake-camera scheduler harness
   benchmark_adaface_batch.py - isolated AdaFace face-ID sequential-vs-batched embedding harness
+  benchmark_cross_stream_faceid.py - split-stream vs shared cross-stream AdaFace face-ID batching harness
   calibrate_face_quality_gate.py - offline blur calibration against the real AdaFace/PAD path
   test_antispoof.py          - debug harness: run exact crop/preprocess/infer on a saved frame
 
@@ -425,6 +426,10 @@ Recent harness work established a few durable rules:
   - `tools/benchmark_adaface_batch.py` isolates the embedding step using aligned crops from local `Liveness test/` fixtures.
   - On the current CUDA setup, sequential vs batched AdaFace IR101 embedding was roughly `1.9x` faster at batch size `2`, `4.1x` faster at batch size `4`, and `8.0x` faster at batch size `8`; batch size `1` is basically neutral.
   - Practical implication: batching is good when multiple live candidates are ready together, but there is no reason to delay a single face just to manufacture a batch in the live path.
+- Cross-stream AdaFace batching is worth a production prototype, but is not implemented yet.
+  - `tools/benchmark_cross_stream_faceid.py --synthetic-faceid` simulates synchronized Camera A/B live candidates from real aligned liveness crops.
+  - Current split-stream face-ID calls versus one shared cross-stream call measured about `2.0x` faster for `1+1` candidates, `2.1x` for `2+2`, and `1.8x` for `4+4`.
+  - The real paired-video harness showed current fixtures rarely produce simultaneous usable faces, so the production win depends on true multi-person or two-camera live traffic.
 - FaceNox PAD should stay on CPU unless a fresh benchmark proves otherwise.
   - `tools/benchmark_adaface_batch.py --pad-providers CPUExecutionProvider` showed stable PAD model-step batching, while the CUDA PAD path had severe repeated-small-call spikes.
   - In full-pipeline live-like benches with debug off, CPU PAD improved `phone_backlit_close_walk.MOV` from `28.6 FPS` to `33.3 FPS` and `phone_indoor_fullbody_walk.MOV` from `66.5 FPS` to `80.2 FPS`.
