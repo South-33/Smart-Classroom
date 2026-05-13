@@ -337,6 +337,27 @@ def test_desktop_metrics_show_face_gate_counters() -> None:
     window.close()
 
 
+def test_desktop_metrics_show_dual_batch_adaptive_wait_and_cross_stream_faceid() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+
+    window._update_metrics(
+        {
+            "repeat_ratio": 0.0,
+            "dual_batch_size": 2,
+            "dual_batch_wait_ms": 25.0,
+            "dual_adaptive_batch_wait_ms": 8.0,
+            "cross_stream_faceid_batch": True,
+            "cross_stream_faceid_candidates": 4,
+            "current_capture_unique_fps": 29.8,
+        }
+    )
+
+    assert window.metric_pacing.text() == "b2 | wait 25ms | aw 8ms | xid 4 | cam 29.8"
+
+    window.close()
+
+
 def test_desktop_metrics_trend_is_text_stats_without_sparkline() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())

@@ -2387,6 +2387,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         max_repeat_run = metrics.get("max_repeat_run")
         dual_batch_size = metrics.get("dual_batch_size")
         dual_batch_wait_ms = metrics.get("dual_batch_wait_ms")
+        dual_adaptive_batch_wait_ms = metrics.get("dual_adaptive_batch_wait_ms")
+        cross_stream_faceid_batch = bool(metrics.get("cross_stream_faceid_batch"))
+        cross_stream_faceid_candidates = int(metrics.get("cross_stream_faceid_candidates") or 0)
         capture_unique_fps = metrics.get("current_capture_unique_fps", metrics.get("capture_unique_fps"))
         if repeated_frames is None and dropped == 0:
             pacing = "--"
@@ -2409,6 +2412,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 if pacing != "--"
                 else f"wait {float(dual_batch_wait_ms):.0f}ms"
             )
+        if dual_adaptive_batch_wait_ms is not None and float(dual_adaptive_batch_wait_ms) > 0.0:
+            pacing = (
+                f"{pacing} | aw {float(dual_adaptive_batch_wait_ms):.0f}ms"
+                if pacing != "--"
+                else f"aw {float(dual_adaptive_batch_wait_ms):.0f}ms"
+            )
+        if cross_stream_faceid_batch:
+            faceid_text = f"xid {cross_stream_faceid_candidates}" if cross_stream_faceid_candidates else "xid"
+            pacing = f"{pacing} | {faceid_text}" if pacing != "--" else faceid_text
         if capture_unique_fps is not None:
             pacing = f"{pacing} | cam {float(capture_unique_fps):.1f}" if pacing != "--" else f"cam {float(capture_unique_fps):.1f}"
         self.metric_pacing.setText(pacing)
