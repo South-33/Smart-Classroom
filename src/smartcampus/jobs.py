@@ -1027,11 +1027,11 @@ class JobManager:
             for worker in locals().get("downstream_workers", []):
                 worker.join(timeout=1.0)
             for reader in locals().get("reader_threads", []):
-                reader.join(timeout=0.5)
-            for capture in source_captures.values():
-                capture.release()
-            for reader in locals().get("reader_threads", []):
                 reader.join(timeout=1.0)
+            reader_threads = locals().get("reader_threads", [])
+            if not any(reader.is_alive() for reader in reader_threads):
+                for capture in source_captures.values():
+                    capture.release()
             for slot_id, frame_log_file in frame_log_files.items():
                 if frame_log_file is not None:
                     frame_log_file.close()
