@@ -358,6 +358,17 @@ def test_desktop_metrics_show_dual_batch_adaptive_wait_and_cross_stream_faceid()
     window.close()
 
 
+def test_desktop_metrics_keep_dual_batch_fields_visible_when_missing() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+
+    window._update_metrics({})
+
+    assert window.metric_pacing.text() == "b-- | wait -- | aw -- | xid 0"
+
+    window.close()
+
+
 def test_desktop_metrics_trend_is_text_stats_without_sparkline() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())

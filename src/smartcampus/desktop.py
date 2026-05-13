@@ -2404,23 +2404,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if dropped:
                 pacing_parts.append(f"drop {dropped}")
             pacing = " | ".join(pacing_parts)
-        if dual_batch_size:
-            pacing = f"{pacing} | b{int(dual_batch_size)}" if pacing != "--" else f"b{int(dual_batch_size)}"
-        if dual_batch_wait_ms is not None:
-            pacing = (
-                f"{pacing} | wait {float(dual_batch_wait_ms):.0f}ms"
-                if pacing != "--"
-                else f"wait {float(dual_batch_wait_ms):.0f}ms"
-            )
-        if dual_adaptive_batch_wait_ms is not None and float(dual_adaptive_batch_wait_ms) > 0.0:
-            pacing = (
-                f"{pacing} | aw {float(dual_adaptive_batch_wait_ms):.0f}ms"
-                if pacing != "--"
-                else f"aw {float(dual_adaptive_batch_wait_ms):.0f}ms"
-            )
-        if cross_stream_faceid_batch:
-            faceid_text = f"xid {cross_stream_faceid_candidates}" if cross_stream_faceid_candidates else "xid"
-            pacing = f"{pacing} | {faceid_text}" if pacing != "--" else faceid_text
+        dual_text = f"b{int(dual_batch_size)}" if dual_batch_size is not None else "b--"
+        wait_text = f"wait {float(dual_batch_wait_ms):.0f}ms" if dual_batch_wait_ms is not None else "wait --"
+        adaptive_wait_text = (
+            f"aw {float(dual_adaptive_batch_wait_ms):.0f}ms"
+            if dual_adaptive_batch_wait_ms is not None
+            else "aw --"
+        )
+        faceid_text = f"xid {cross_stream_faceid_candidates}" if cross_stream_faceid_batch else "xid 0"
+        dual_pacing = " | ".join((dual_text, wait_text, adaptive_wait_text, faceid_text))
+        pacing = f"{pacing} | {dual_pacing}" if pacing != "--" else dual_pacing
         if capture_unique_fps is not None:
             pacing = f"{pacing} | cam {float(capture_unique_fps):.1f}" if pacing != "--" else f"cam {float(capture_unique_fps):.1f}"
         self.metric_pacing.setText(pacing)
