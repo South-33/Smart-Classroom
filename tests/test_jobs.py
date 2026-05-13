@@ -8,7 +8,14 @@ import pytest
 
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 from smartcampus.identity import EnrollmentStore
-from smartcampus.jobs import EnrollmentAcceptedSample, JobManager, JobRecord, dual_camera_batch_wait_seconds
+from smartcampus.jobs import (
+    EnrollmentAcceptedSample,
+    JobManager,
+    JobRecord,
+    _CameraReadState,
+    dual_camera_adaptive_batch_wait_seconds,
+    dual_camera_batch_wait_seconds,
+)
 from smartcampus.types import PersonTrack, TrackSnapshot
 
 
@@ -352,6 +359,7 @@ def test_job_metrics_record_dual_camera_batch_shape(tmp_path) -> None:
             "dual_batch_size": 1,
             "dual_single_frame_batch": True,
             "dual_batch_wait_ms": 12.5,
+            "dual_adaptive_batch_wait_ms": 4.0,
         },
     )
 
@@ -360,6 +368,7 @@ def test_job_metrics_record_dual_camera_batch_shape(tmp_path) -> None:
     assert metrics["dual_batch_size"] == 1
     assert metrics["dual_single_frame_batch"] is True
     assert metrics["dual_batch_wait_ms"] == 12.5
+    assert metrics["dual_adaptive_batch_wait_ms"] == 4.0
 
 
 def test_dual_camera_batch_wait_scales_with_fastest_camera_period() -> None:
@@ -372,6 +381,28 @@ def test_dual_camera_batch_wait_is_bounded_for_missing_or_slow_rates() -> None:
     assert dual_camera_batch_wait_seconds((None, 0.0)) == pytest.approx(0.050)
     assert dual_camera_batch_wait_seconds((5.0, 10.0)) == pytest.approx(0.050)
     assert dual_camera_batch_wait_seconds((1000.0, 60.0)) == pytest.approx(0.004)
+
+
+def test_dual_camera_adaptive_batch_wait_predicts_missing_frame_due_soon() -> None:
+    states = {
+        "A": _CameraReadState(frame=np.zeros((1, 1, 3), dtype=np.uint8), frame_index=10, timestamp_ms=1000.0, period_seconds=1.0 / 30.0),
+        "B": _CameraReadState(frame=np.zeros((1, 1, 3), dtype=np.uint8), frame_index=9, timestamp_ms=973.0, period_seconds=1.0 / 30.0),
+    }
+
+    wait = dual_camera_adaptive_batch_wait_seconds(["A"], states, 0.025)
+
+    assert wait == pytest.approx(0.01133, abs=0.001)
+
+
+def test_dual_camera_adaptive_batch_wait_caps_when_missing_frame_is_late() -> None:
+    states = {
+        "A": _CameraReadState(frame=np.zeros((1, 1, 3), dtype=np.uint8), frame_index=10, timestamp_ms=1000.0, period_seconds=1.0 / 30.0),
+        "B": _CameraReadState(frame=np.zeros((1, 1, 3), dtype=np.uint8), frame_index=5, timestamp_ms=900.0, period_seconds=1.0 / 30.0),
+    }
+
+    wait = dual_camera_adaptive_batch_wait_seconds(["A"], states, 0.025)
+
+    assert wait == pytest.approx(0.004)
 
 
 def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_moving(

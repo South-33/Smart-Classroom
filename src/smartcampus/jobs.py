@@ -40,6 +40,9 @@ CURRENT_METRIC_WINDOW_SECONDS = 2.0
 DUAL_CAMERA_BATCH_WAIT_MIN_SECONDS = 0.004
 DUAL_CAMERA_BATCH_WAIT_MAX_SECONDS = 0.050
 DUAL_CAMERA_BATCH_WAIT_FRACTION = 0.75
+DUAL_CAMERA_BATCH_WAIT_SLACK_FRACTION = 0.15
+DUAL_CAMERA_BATCH_WAIT_MIN_SLACK_SECONDS = 0.001
+DUAL_CAMERA_BATCH_WAIT_MAX_SLACK_SECONDS = 0.006
 
 
 def dual_camera_batch_wait_seconds(fps_values: list[float | None] | tuple[float | None, ...]) -> float:
@@ -50,6 +53,48 @@ def dual_camera_batch_wait_seconds(fps_values: list[float | None] | tuple[float 
     return max(
         DUAL_CAMERA_BATCH_WAIT_MIN_SECONDS,
         min(DUAL_CAMERA_BATCH_WAIT_MAX_SECONDS, fastest_period_seconds * DUAL_CAMERA_BATCH_WAIT_FRACTION),
+    )
+
+
+def dual_camera_adaptive_batch_wait_seconds(
+    ready_slots: list[str] | tuple[str, ...],
+    read_states: dict[str, "_CameraReadState"],
+    fallback_wait_seconds: float,
+    *,
+    now_ms: float | None = None,
+) -> float:
+    """Return a bounded wait that predicts whether the missing camera is almost due.
+
+    The live scheduler only calls this when exactly one slot is ready. The policy
+    stays intentionally small: estimate the other camera's next frame from its
+    observed period, add a little slack for jitter, and never exceed the existing
+    FPS-derived max queue delay.
+    """
+    if len(ready_slots) != 1:
+        return 0.0
+    ready_slot = ready_slots[0]
+    ready_state = read_states.get(ready_slot)
+    if ready_state is None:
+        return fallback_wait_seconds
+    reference_now_ms = ready_state.timestamp_ms if now_ms is None else now_ms
+    waits: list[float] = []
+    for slot_id, state in read_states.items():
+        if slot_id == ready_slot or state.frame is None:
+            continue
+        period_seconds = state.period_seconds
+        if period_seconds is None or period_seconds <= 0.0:
+            continue
+        elapsed_since_other_seconds = max(0.0, (reference_now_ms - state.timestamp_ms) / 1000.0)
+        slack_seconds = max(
+            DUAL_CAMERA_BATCH_WAIT_MIN_SLACK_SECONDS,
+            min(DUAL_CAMERA_BATCH_WAIT_MAX_SLACK_SECONDS, period_seconds * DUAL_CAMERA_BATCH_WAIT_SLACK_FRACTION),
+        )
+        waits.append(max(0.0, period_seconds - elapsed_since_other_seconds + slack_seconds))
+    if not waits:
+        return fallback_wait_seconds
+    return max(
+        DUAL_CAMERA_BATCH_WAIT_MIN_SECONDS,
+        min(fallback_wait_seconds, DUAL_CAMERA_BATCH_WAIT_MAX_SECONDS, min(waits)),
     )
 
 
@@ -211,6 +256,7 @@ class JobRecord:
         "dual_batch_size": None,
         "dual_single_frame_batch": None,
         "dual_batch_wait_ms": None,
+        "dual_adaptive_batch_wait_ms": None,
         "cross_stream_faceid_batch": None,
         "cross_stream_faceid_candidates": None,
         "tracked_persons": 0,
@@ -236,6 +282,7 @@ class _CameraReadState:
     frame: np.ndarray | None = None
     timestamp_ms: float = 0.0
     frame_index: int = -1
+    period_seconds: float | None = None
     error: str | None = None
     ended: bool = False
 
@@ -661,6 +708,12 @@ class JobManager:
                     frame=first_frames[slot_id],
                     timestamp_ms=0.0,
                     frame_index=0,
+                    period_seconds=(
+                        1.0 / source_reported_fps[camera_indices[slot_id]]
+                        if source_reported_fps.get(camera_indices[slot_id]) is not None
+                        and float(source_reported_fps[camera_indices[slot_id]] or 0.0) > 0.0
+                        else None
+                    ),
                 )
                 for slot_id in ordered_slots
             }
@@ -670,6 +723,12 @@ class JobManager:
                 capture = source_captures[camera_index]
                 config = source_configs[camera_index]
                 next_frame_index = 1
+                previous_timestamp_ms: float | None = None
+                observed_period_seconds = (
+                    1.0 / source_reported_fps[camera_index]
+                    if source_reported_fps.get(camera_index) is not None and float(source_reported_fps[camera_index] or 0.0) > 0.0
+                    else None
+                )
                 try:
                     while not stop_readers.is_set() and not any(records[slot_id].stop_event.is_set() for slot_id in slots):
                         ok, frame = capture.read()
@@ -687,12 +746,21 @@ class JobManager:
                                 slot_frame = np.asarray(frame).copy()
                                 capture_freshness = capture_freshness_monitors[slot_id].update(slot_frame, timestamp_ms)
                                 self._record_capture_freshness_metrics(records[slot_id], capture_freshness)
+                                if previous_timestamp_ms is not None:
+                                    interval_seconds = max(0.001, (timestamp_ms - previous_timestamp_ms) / 1000.0)
+                                    observed_period_seconds = (
+                                        interval_seconds
+                                        if observed_period_seconds is None
+                                        else (observed_period_seconds * 0.8) + (interval_seconds * 0.2)
+                                    )
                                 read_states[slot_id] = _CameraReadState(
                                     frame=slot_frame,
                                     timestamp_ms=timestamp_ms,
                                     frame_index=next_frame_index,
+                                    period_seconds=observed_period_seconds,
                                 )
                             read_condition.notify_all()
+                        previous_timestamp_ms = timestamp_ms
                         next_frame_index += 1
                 except Exception as exc:
                     with read_condition:
@@ -751,13 +819,19 @@ class JobManager:
                         slot_id, message = next(iter(downstream_errors.items()))
                         raise RuntimeError(f"Camera {slot_id} downstream processing failed: {message}")
                     ready_slots = _ready_slots_locked()
+                    adaptive_wait_seconds = 0.0
                     if not ready_slots and all(read_states[slot_id].ended for slot_id in ordered_slots):
                         if any(slot_busy.values()):
                             read_condition.wait(timeout=0.05)
                             continue
                         break
                     if len(ready_slots) == 1:
-                        read_condition.wait(timeout=batch_wait_seconds)
+                        adaptive_wait_seconds = dual_camera_adaptive_batch_wait_seconds(
+                            ready_slots,
+                            read_states,
+                            batch_wait_seconds,
+                        )
+                        read_condition.wait(timeout=adaptive_wait_seconds)
                         for slot_id in ordered_slots:
                             if read_states[slot_id].error:
                                 raise RuntimeError(str(read_states[slot_id].error))
@@ -786,6 +860,7 @@ class JobManager:
                     payload["dual_batch_size"] = len(ready_slots)
                     payload["dual_single_frame_batch"] = len(ready_slots) == 1
                     payload["dual_batch_wait_ms"] = round(batch_wait_seconds * 1000.0, 2)
+                    payload["dual_adaptive_batch_wait_ms"] = round(adaptive_wait_seconds * 1000.0, 2)
 
                 detect_started = time.perf_counter()
                 batch_results = detector.track_frames(
@@ -1158,6 +1233,8 @@ class JobManager:
                     record.metrics["dual_single_frame_batch"] = bool(freshness_metrics.get("dual_single_frame_batch"))
                 if "dual_batch_wait_ms" in freshness_metrics:
                     record.metrics["dual_batch_wait_ms"] = freshness_metrics.get("dual_batch_wait_ms")
+                if "dual_adaptive_batch_wait_ms" in freshness_metrics:
+                    record.metrics["dual_adaptive_batch_wait_ms"] = freshness_metrics.get("dual_adaptive_batch_wait_ms")
                 if "cross_stream_faceid_batch" in freshness_metrics:
                     record.metrics["cross_stream_faceid_batch"] = bool(freshness_metrics.get("cross_stream_faceid_batch"))
                 if "cross_stream_faceid_candidates" in freshness_metrics:

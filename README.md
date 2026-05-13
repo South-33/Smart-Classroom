@@ -288,6 +288,7 @@ tools/
   benchmark_full_pipeline.py - live-like whole-pipeline harness (benchmark with persist_video off first)
   benchmark_dual_stream.py   - dual-camera strategy harness (separate vs batched vs stacked shared detection)
   benchmark_synthetic_cameras.py - hardware-free fake-camera scheduler harness
+  benchmark_dual_scheduler_sim.py - fast scheduler simulation for random-FPS paired cameras
   benchmark_adaface_batch.py - isolated AdaFace face-ID sequential-vs-batched embedding harness
   benchmark_cross_stream_faceid.py - split-stream vs shared cross-stream AdaFace face-ID batching harness
   calibrate_face_quality_gate.py - offline blur calibration against the real AdaFace/PAD path
@@ -422,6 +423,7 @@ Recent harness work established a few durable rules:
   - `tools/benchmark_dual_stream.py` compares serial separate calls, true batched `predict`, vertically stacked frames, and a detector-only `separate_parallel` baseline that mirrors two runtime threads.
   - On the measured 1080p OBS pairs, batched `predict` stayed fastest, `separate_parallel` was materially slower, and stacked landed close to batch but with slightly lower person-box yield on the mixed-shape pair.
   - `tools/benchmark_synthetic_cameras.py` compares old lockstep batching against the live async micro-batch scheduler without real cameras, including optional per-stream downstream delay; use it when hardware is unplugged or second-camera specs are still assumed.
+  - `tools/benchmark_dual_scheduler_sim.py` is the fast random-FPS scheduler simulator. For `25-30 FPS` cameras with jitter, adaptive wait kept a high two-frame batch ratio (`0.904`) while slightly improving processed FPS and p95/max latency versus fixed wait; for wider `20-40 FPS` jitter, fixed wait maximizes batch ratio while adaptive wait trades some batching for lower tail latency.
 - AdaFace face-ID embedding is already batched inside a frame after PAD filters out spoof/uncertain candidates.
   - `tools/benchmark_adaface_batch.py` isolates the embedding step using aligned crops from local `Liveness test/` fixtures.
   - On the current CUDA setup, sequential vs batched AdaFace IR101 embedding was roughly `1.9x` faster at batch size `2`, `4.1x` faster at batch size `4`, and `8.0x` faster at batch size `8`; batch size `1` is basically neutral.
