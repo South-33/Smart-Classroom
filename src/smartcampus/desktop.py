@@ -1636,9 +1636,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _display_interval_seconds(self, *, stream_count: int) -> float:
         if self.display_fps_cap is not None and self.display_fps_cap > 0:
             return 1.0 / float(self.display_fps_cap)
-        if stream_count <= 1:
-            return 0.0
-        return 1.0 / 30.0
+        return 0.0
 
     def _should_render_slot(
         self,

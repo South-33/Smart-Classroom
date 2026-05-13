@@ -262,7 +262,7 @@ def test_desktop_refresh_starts_preview_for_default_camera() -> None:
     window.close()
 
 
-def test_desktop_auto_display_interval_caps_multi_stream_preview() -> None:
+def test_desktop_auto_display_interval_renders_each_fresh_preview_frame() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())
     window._populate_camera_list(
@@ -273,7 +273,7 @@ def test_desktop_auto_display_interval_caps_multi_stream_preview() -> None:
     )
 
     assert window._display_interval_seconds(stream_count=1) == 0.0
-    assert window._display_interval_seconds(stream_count=2) == 1.0 / 30.0
+    assert window._display_interval_seconds(stream_count=2) == 0.0
     assert window.preview_timer.interval() < int(round(1000.0 / 60.0))
 
     window.close()
@@ -326,7 +326,7 @@ def test_preview_duplicate_camera_selection_uses_one_worker() -> None:
     window.close()
 
 
-def test_multi_preview_does_not_mark_frame_seen_when_render_gate_skips() -> None:
+def test_capped_multi_preview_does_not_mark_frame_seen_when_render_gate_skips() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())
     window._sync_preview_workers = lambda selected_cameras=None: None  # type: ignore[method-assign]
@@ -338,6 +338,7 @@ def test_multi_preview_does_not_mark_frame_seen_when_render_gate_skips() -> None
     rendered: list[str] = []
     window._set_stage_from_frame = lambda frame, *, slot_id="A": rendered.append(slot_id)  # type: ignore[method-assign]
     window.preview_active = True
+    window.display_fps_cap = 30
     window.preview_payloads_by_slot["A"] = {
         "frame": np.zeros((32, 32, 3), dtype=np.uint8),
         "width": 32,

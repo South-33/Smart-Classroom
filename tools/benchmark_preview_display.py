@@ -75,12 +75,16 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
     root.setWindowTitle("SmartCampus Preview Display Benchmark")
     layout = QVBoxLayout(root)
     layout.setContentsMargins(8, 8, 8, 8)
-    stage = _VideoStageLabel("synthetic preview")
-    stage.setObjectName("stageLabel")
-    stage.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    stage.setFixedSize(args.stage_width, args.stage_height)
+    stages: list[_VideoStageLabel] = []
+    for stream_index in range(args.streams):
+        stage = _VideoStageLabel(f"synthetic preview {stream_index + 1}")
+        stage.setObjectName("stageLabel")
+        stage.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        stage.setFixedSize(args.stage_width, args.stage_height)
+        stages.append(stage)
     metric_label = QLabel("starting")
-    layout.addWidget(stage)
+    for stage in stages:
+        layout.addWidget(stage)
     layout.addWidget(metric_label)
     root.show()
     app.processEvents()
@@ -91,6 +95,7 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
     next_metrics_at = time.perf_counter()
     generated = 0
     displayed = 0
+    source_frames = 0
     late_frames = 0
     resize_ms: list[float] = []
     qimage_ms: list[float] = []
@@ -113,20 +118,22 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
         stage_start = time.perf_counter()
         frame = reused_frame if reused_frame is not None else _make_frame(args.width, args.height, generated)
         generate_ms.append((time.perf_counter() - stage_start) * 1000.0)
-        generated += 1
+        source_frames += 1
 
-        stage_start = time.perf_counter()
-        fitted = fit_frame_to_size(frame, stage.width(), stage.height())
-        resize_ms.append((time.perf_counter() - stage_start) * 1000.0)
+        for stage in stages:
+            stage_start = time.perf_counter()
+            fitted = fit_frame_to_size(frame, stage.width(), stage.height())
+            resize_ms.append((time.perf_counter() - stage_start) * 1000.0)
 
-        stage_start = time.perf_counter()
-        image = _qimage_from_frame(fitted)
-        qimage_ms.append((time.perf_counter() - stage_start) * 1000.0)
+            stage_start = time.perf_counter()
+            image = _qimage_from_frame(fitted)
+            qimage_ms.append((time.perf_counter() - stage_start) * 1000.0)
 
-        stage_start = time.perf_counter()
-        stage.setFrameImage(image)
-        displayed += 1
-        paint_submit_ms.append((time.perf_counter() - stage_start) * 1000.0)
+            stage_start = time.perf_counter()
+            stage.setFrameImage(image)
+            displayed += 1
+            paint_submit_ms.append((time.perf_counter() - stage_start) * 1000.0)
+        generated += args.streams
 
         now = time.perf_counter()
         if now >= next_metrics_at:
@@ -149,12 +156,16 @@ def run_benchmark(args: argparse.Namespace) -> dict[str, Any]:
             "duration_seconds": args.duration,
             "diagnostics_hz": args.diagnostics_hz,
             "reuse_frame": args.reuse_frame,
+            "streams": args.streams,
         },
+        "source_frames": source_frames,
         "generated_frames": generated,
         "displayed_frames": displayed,
         "late_frames": late_frames,
+        "source_fps": round(source_frames / elapsed, 2),
         "generated_fps": round(generated / elapsed, 2),
         "displayed_fps": round(displayed / elapsed, 2),
+        "displayed_fps_per_stream": round((displayed / elapsed) / float(args.streams), 2),
         "stages": [
             _summarize_stage("synthetic_frame", generate_ms),
             _summarize_stage("resize_fit_frame_to_size", resize_ms),
@@ -176,6 +187,7 @@ def main() -> None:
     parser.add_argument("--stage-height", type=int, default=620)
     parser.add_argument("--diagnostics-hz", type=float, default=4.0)
     parser.add_argument("--reuse-frame", action="store_true", help="Reuse one source frame to isolate display work.")
+    parser.add_argument("--streams", type=int, default=1, help="Number of preview surfaces to update per source tick.")
     parser.add_argument("--json", action="store_true", help="Print JSON instead of a compact text summary.")
     args = parser.parse_args()
     result = run_benchmark(args)
@@ -185,7 +197,7 @@ def main() -> None:
     print(
         f"synthetic {result['config']['source']} -> stage {result['config']['stage']} "
         f"displayed={result['displayed_fps']:.2f} FPS generated={result['generated_fps']:.2f} FPS "
-        f"late={result['late_frames']}"
+        f"per_stream={result['displayed_fps_per_stream']:.2f} FPS late={result['late_frames']}"
     )
     for stage in result["stages"]:
         if not stage.get("count"):
