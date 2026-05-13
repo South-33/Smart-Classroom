@@ -442,6 +442,7 @@ Recent harness work established a few durable rules:
   - `RECENT` is about `2s`, `AVG` is about `10s`, and `Per-cam cap` is latency-derived per-camera equivalent compute capacity rather than camera-delivered FPS or summed dual-stream FPS.
   - During live AI runs, `Processed FPS` is the cadence of frames that actually reached the pipeline; use preview `Fresh FPS` to validate raw camera delivery before AI backpressure.
   - Use preview `Fresh FPS` to judge actual camera cadence; a low `Fresh FPS` with high duplicate percentage means the capture feed is repeating frames even when the driver advertises `30 FPS`.
+  - `tools/benchmark_preview_display.py --reuse-frame` isolates the desktop preview display surface from camera/driver behavior; use it before blaming Qt paint, resize, or diagnostics updates for a preview FPS gap.
 - Treat motion-specific blur as an offline calibration topic, not a live hard gate.
   - `tools/calibrate_face_quality_gate.py` is useful for comparing Gaussian blur vs directional motion blur on real face-in-context regions.
   - The current evidence was not clean enough to justify a new always-on runtime motion-blur gate beyond the existing generic blur gate.

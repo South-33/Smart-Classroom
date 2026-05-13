@@ -17,7 +17,7 @@ from .hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_
 from .runtime import SmartCampusRuntime
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
-    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtCore import QObject, Qt, QTimer, Signal
     from PySide6.QtGui import QAction, QImage, QPainter, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
@@ -244,6 +244,10 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
         painter.drawImage(x, y, self._frame_image)
 
 
+class _PreviewNotifier(QObject):  # pragma: no cover - exercised in manual desktop runs
+    frame_ready = Signal()
+
+
 def _set_table_item(table: QTableWidget, row: int, column: int, value: Any) -> None:
     table.setItem(row, column, QTableWidgetItem("" if value is None else str(value)))
 
@@ -440,6 +444,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         }
         self.preview_workers_by_slot: dict[str, dict[str, Any]] = {}
         self.preview_state_lock = threading.RLock()
+        self.preview_notifier = _PreviewNotifier()
+        self.preview_notifier.frame_ready.connect(self._tick_camera_preview)
         self.camera_slot_combos: dict[str, QComboBox] = {}
         self.camera_slot_hints: dict[str, QLabel] = {}
         self.stage_cards: dict[str, QWidget] = {}
@@ -1860,6 +1866,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     "_preview_sequence": sequence,
                 }
                 self.preview_errors_by_slot[slot_id] = None
+            self.preview_notifier.frame_ready.emit()
             if bool(freshness.get("is_repeated")):
                 reported_fps = payload.get("fps")
                 if reported_fps is not None:
