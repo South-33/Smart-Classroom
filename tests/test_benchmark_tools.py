@@ -4,6 +4,7 @@ import importlib.util
 from pathlib import Path
 import sys
 
+import numpy as np
 import pytest
 
 
@@ -27,6 +28,7 @@ tune_detector_max_side = _load_tool_module("tune_detector_max_side")
 evaluate_pad_models = _load_tool_module("evaluate_pad_models")
 evaluate_passage_counter = _load_tool_module("evaluate_passage_counter")
 benchmark_face_detector = _load_tool_module("benchmark_face_detector")
+benchmark_adaface_batch = _load_tool_module("benchmark_adaface_batch")
 
 
 def test_yolo_benchmark_resolves_models_without_duplicates() -> None:
@@ -108,6 +110,17 @@ def test_face_detector_size_parser_accepts_square_and_rectangular_sizes() -> Non
 def test_face_detector_size_parser_rejects_empty_input() -> None:
     with pytest.raises(ValueError, match="At least one detector size"):
         benchmark_face_detector._parse_sizes(" , ")
+
+
+def test_adaface_batch_cycle_repeats_crops_to_requested_batch_size() -> None:
+    crops = [
+        np.full((2, 2, 3), 1, dtype=np.uint8),
+        np.full((2, 2, 3), 2, dtype=np.uint8),
+    ]
+
+    batch = benchmark_adaface_batch._cycle_batch(crops, start=1, batch_size=4)
+
+    assert [int(crop[0, 0, 0]) for crop in batch] == [2, 1, 2, 1]
 
 
 @pytest.mark.parametrize(

@@ -42,7 +42,7 @@ Frame
 
 Identity is decided at **track level**, not frame level: the pipeline accumulates quality-gated face observations across frames before locking a label. A track cannot be locked `accepted` if any observation fails the liveness gate.
 
-The active PAD check runs **before** AdaFace so that confirmed spoof frames never pay the GPU embedding cost.
+The active PAD check runs **before** AdaFace so that confirmed spoof frames never pay the GPU embedding cost. When multiple tracks in the same frame pass PAD, AdaFace embedding is already batched with one face-ID forward pass for all live survivors.
 
 ---
 
@@ -286,6 +286,7 @@ tools/
   benchmark_full_pipeline.py - live-like whole-pipeline harness (benchmark with persist_video off first)
   benchmark_dual_stream.py   - dual-camera strategy harness (separate vs batched vs stacked shared detection)
   benchmark_synthetic_cameras.py - hardware-free fake-camera scheduler harness
+  benchmark_adaface_batch.py - isolated AdaFace face-ID sequential-vs-batched embedding harness
   calibrate_face_quality_gate.py - offline blur calibration against the real AdaFace/PAD path
   test_antispoof.py          - debug harness: run exact crop/preprocess/infer on a saved frame
 
@@ -418,6 +419,10 @@ Recent harness work established a few durable rules:
   - `tools/benchmark_dual_stream.py` compares serial separate calls, true batched `predict`, vertically stacked frames, and a detector-only `separate_parallel` baseline that mirrors two runtime threads.
   - On the measured 1080p OBS pairs, batched `predict` stayed fastest, `separate_parallel` was materially slower, and stacked landed close to batch but with slightly lower person-box yield on the mixed-shape pair.
   - `tools/benchmark_synthetic_cameras.py` compares old lockstep batching against the live async micro-batch scheduler without real cameras, including optional per-stream downstream delay; use it when hardware is unplugged or second-camera specs are still assumed.
+- AdaFace face-ID embedding is already batched inside a frame after PAD filters out spoof/uncertain candidates.
+  - `tools/benchmark_adaface_batch.py` isolates the embedding step using aligned crops from local `Liveness test/` fixtures.
+  - On the current CUDA setup, sequential vs batched AdaFace IR101 embedding was roughly `2.05x` faster at batch size `2`, `3.99x` faster at batch size `4`, and `7.67x` faster at batch size `8`; batch size `1` is basically neutral.
+  - Practical implication: batching is good when multiple live candidates are ready together, but there is no reason to delay a single face just to manufacture a batch in the live path.
 - The tuned 16MP Windows camera profile now prefers `2320x1744` first, then falls back through `2048x1536 -> 1600x1200 -> 1280x960 -> 1920x1080 -> 1280x720`.
   - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
 - Desktop diagnostics intentionally use rolling windows instead of single-frame instant rates.
