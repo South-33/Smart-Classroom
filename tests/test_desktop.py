@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 from PySide6.QtWidgets import QApplication
 import numpy as np
 
@@ -272,6 +274,39 @@ def test_desktop_auto_display_interval_caps_multi_stream_preview() -> None:
     assert window._display_interval_seconds(stream_count=1) == 1.0 / 60.0
     assert window._display_interval_seconds(stream_count=2) == 1.0 / 30.0
     assert window.preview_timer.interval() < int(round(1000.0 / 60.0))
+
+    window.close()
+
+
+def test_preview_does_not_mark_frame_seen_when_render_gate_skips() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+    window._populate_camera_list([{"index": 0, "name": "Integrated Camera"}])
+    window._sync_preview_workers = lambda selected_cameras=None: None  # type: ignore[method-assign]
+    rendered: list[str] = []
+    window._set_stage_from_frame = lambda frame, *, slot_id="A": rendered.append(slot_id)  # type: ignore[method-assign]
+    window.preview_active = True
+    window.preview_payloads_by_slot["A"] = {
+        "frame": np.zeros((32, 32, 3), dtype=np.uint8),
+        "width": 32,
+        "height": 32,
+        "fps": 60.0,
+        "current_unique_fps": 60.0,
+        "unique_fps": 60.0,
+        "_preview_sequence": 1,
+    }
+    window.preview_last_render_time_by_slot["A"] = time.perf_counter()
+
+    window._tick_camera_preview()
+
+    assert rendered == []
+    assert window.preview_last_seen_sequence_by_slot["A"] is None
+
+    window.preview_last_render_time_by_slot["A"] = time.perf_counter() - 1.0
+    window._tick_camera_preview()
+
+    assert rendered == ["A"]
+    assert window.preview_last_seen_sequence_by_slot["A"] == 1
 
     window.close()
 

@@ -1894,7 +1894,6 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             sequence = int(payload.get("_preview_sequence") or 0)
             rendered_frame = False
             if sequence != self.preview_last_seen_sequence_by_slot.get(slot_id):
-                self.preview_last_seen_sequence_by_slot[slot_id] = sequence
                 if self._should_render_slot(
                     slot_id,
                     self.preview_last_render_time_by_slot,
@@ -1906,6 +1905,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     cutoff = tick_now - 1.5
                     self.preview_frame_times_by_slot[slot_id] = [stamp for stamp in frame_times if stamp >= cutoff]
                     self._set_stage_from_frame(payload["frame"], slot_id=slot_id)
+                    self.preview_last_seen_sequence_by_slot[slot_id] = sequence
                     rendered_frame = True
             frame_times = self.preview_frame_times_by_slot[slot_id]
             preview_fps = None
