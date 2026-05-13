@@ -9,7 +9,7 @@ import pytest
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 from smartcampus.identity import EnrollmentStore
 from smartcampus.jobs import EnrollmentAcceptedSample, JobManager, JobRecord, dual_camera_batch_wait_seconds
-from smartcampus.types import TrackSnapshot
+from smartcampus.types import PersonTrack, TrackSnapshot
 
 
 def make_track(
@@ -489,6 +489,174 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
     assert records["A"].metrics["dual_batch_size"] == 1
     assert records["A"].status == "stopped"
     assert records["B"].status == "stopped"
+
+
+def test_dual_camera_pair_scheduler_batches_face_id_across_ready_streams(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import smartcampus.backends.ultralytics_batched as batched_backend
+    import smartcampus.jobs as jobs_module
+    import smartcampus.pipeline as pipeline_module
+
+    manager = JobManager(tmp_path / "jobs")
+    records: dict[str, JobRecord] = {}
+    for slot_id, camera_index in {"A": 0, "B": 1}.items():
+        job_dir = tmp_path / slot_id
+        (job_dir / "output").mkdir(parents=True)
+        records[slot_id] = JobRecord(
+            job_id=f"job-{slot_id}",
+            input_source_name=f"camera:{camera_index}",
+            config={},
+            job_dir=job_dir,
+            source_kind="camera",
+        )
+    configs = {
+        slot_id: AppConfig(
+            model=ModelConfig(),
+            doorway=DoorwayConfig(),
+            face=FaceConfig(),
+            camera=CameraConfig(camera_role=slot_id, fps=30.0),
+        )
+        for slot_id in records
+    }
+    stop_events = [record.stop_event for record in records.values()]
+
+    class FakeCapture:
+        def __init__(self, value: int) -> None:
+            self.frame = np.full((24, 32, 3), value, dtype=np.uint8)
+
+        def isOpened(self) -> bool:
+            return True
+
+        def read(self) -> tuple[bool, np.ndarray]:
+            return True, self.frame.copy()
+
+        def get(self, _prop: int) -> float:
+            return 30.0
+
+        def release(self) -> None:
+            pass
+
+    captures = {0: FakeCapture(20), 1: FakeCapture(40)}
+
+    def fake_open_video_capture(camera_index: int, _camera_config: CameraConfig):
+        return captures[camera_index], None
+
+    class FakeEmbedder:
+        calls: list[list[str]] = []
+
+        def embed_detections_batch(self, raw_dets):
+            self.calls.append(list(raw_dets))
+            return [
+                type(
+                    "FakeObservation",
+                    (),
+                    {
+                        "embedding": np.array([1.0], dtype=np.float32),
+                        "pose": None,
+                    },
+                )()
+                for _raw_det in raw_dets
+            ]
+
+    shared_embedder = FakeEmbedder()
+
+    class FakePipeline:
+        def __init__(self, config: AppConfig, _enrollment_store: EnrollmentStore) -> None:
+            self.slot_id = config.camera.camera_role
+            self.face_embedder = shared_embedder
+            self.last_frame_breakdown = {"detect_ms": 0.0, "face_ms": 0.0, "render_ms": 0.0}
+            self.active_enrollment_track_ids: set[int] = set()
+
+        def can_batch_identity_embeddings(self) -> bool:
+            return True
+
+        def prepare_identity_frame(self, _frame_index, tracks, _non_person_detections=None):
+            return {track.track_id for track in tracks}
+
+        def begin_batched_identity_resolution(self, _frame, tracks, _frame_index):
+            labels = {track.track_id: f"guest-{self.slot_id}" for track in tracks}
+            pending = [
+                type(
+                    "FakeCandidate",
+                    (),
+                    {
+                        "track": track,
+                        "pre": type("FakePre", (), {"raw_det": f"{self.slot_id}:{track.track_id}"})(),
+                        "antispoof": object(),
+                    },
+                )()
+                for track in tracks
+            ]
+            return labels, pending
+
+        def _count_face_gate(self, *_args, **_kwargs):
+            pass
+
+        def finish_batched_identity_resolution(self, labels, pending, _observations):
+            for candidate in pending:
+                labels[candidate.track.track_id] = f"known-{self.slot_id}"
+
+        def render_frame_with_resolved_identities(
+            self,
+            frame,
+            frame_index,
+            _timestamp_ms,
+            _tracks,
+            _labels,
+            **_kwargs,
+        ):
+            self.last_frame_breakdown = {"detect_ms": 1.0, "face_ms": 2.0, "render_ms": 1.0}
+            return frame, [], []
+
+    class FakeBatchedDetector:
+        def __init__(self, **_kwargs) -> None:
+            pass
+
+        def track_frames(self, frames, stream_indices=None):
+            indices = tuple(stream_indices or range(len(frames)))
+            if indices == (0, 1):
+                for stop_event in stop_events:
+                    stop_event.set()
+            return [
+                type(
+                    "FakeBatchedResult",
+                    (),
+                    {
+                        "person_tracks": [
+                            PersonTrack(
+                                track_id=int(index) + 1,
+                                bbox=(1, 1, 10, 10),
+                                confidence=0.9,
+                                class_id=0,
+                                class_name="person",
+                            )
+                        ],
+                        "non_person_detections": [],
+                    },
+                )()
+                for index, _frame in zip(indices, frames, strict=True)
+            ]
+
+    monkeypatch.setattr(pipeline_module, "open_video_capture", fake_open_video_capture)
+    monkeypatch.setattr(pipeline_module, "normalize_camera_frame", lambda frame, _cfg: frame)
+    monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
+    monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
+    monkeypatch.setattr(batched_backend, "UltralyticsBatchedByteTracker", FakeBatchedDetector)
+
+    manager._run_camera_job_pair(
+        records,
+        {"A": 0, "B": 1},
+        configs,
+        {"A": EnrollmentStore([]), "B": EnrollmentStore([])},
+    )
+
+    assert FakeEmbedder.calls == [["A:1", "B:2"]]
+    assert records["A"].metrics["cross_stream_faceid_batch"] is True
+    assert records["A"].metrics["cross_stream_faceid_candidates"] == 2
+    assert records["B"].metrics["cross_stream_faceid_batch"] is True
+    assert records["B"].metrics["cross_stream_faceid_candidates"] == 2
 
 
 def test_job_metrics_separate_capture_and_ai_input_fps(tmp_path) -> None:

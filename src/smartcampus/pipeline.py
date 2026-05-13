@@ -65,6 +65,12 @@ class _PreDetectResult:
     raw_det: object        # _FaceDetection (opaque; passed to embed_detection())
 
 
+@dataclass(slots=True)
+class _IdentityBatchCandidate:
+    track: PersonTrack
+    pre: _PreDetectResult
+    antispoof: object
+
 
 @dataclass(slots=True)
 class RecentGuestTrack:
@@ -1273,9 +1279,23 @@ class DoorwayPipeline:
         Phase 2 (GPU, one call):  AdaFace embedding for all survivors.
         Phase 3 (CPU, per-track): embedding variance gate + identity match.
         """
+        labels, pending = self.begin_batched_identity_resolution(frame, tracks, frame_index)
+        if pending:
+            self._count_face_gate("embed_runs", len(pending))
+            observations = self.face_embedder.embed_detections_batch(  # type: ignore[attr-defined]
+                [candidate.pre.raw_det for candidate in pending]
+            )
+            self.finish_batched_identity_resolution(labels, pending, observations)
+        return labels
+
+    def begin_batched_identity_resolution(
+        self,
+        frame: np.ndarray,
+        tracks: list[PersonTrack],
+        frame_index: int,
+    ) -> tuple[dict[int, str], list[_IdentityBatchCandidate]]:
         labels: dict[int, str] = {}
-        # (track, pre_detect, antispoof_result) for tracks that passed phases 1+2
-        pending: list[tuple[PersonTrack, _PreDetectResult, object]] = []
+        pending: list[_IdentityBatchCandidate] = []
 
         # ── Phase 1: per-track CPU work ───────────────────────────────────────
         for track in tracks:
@@ -1338,19 +1358,20 @@ class DoorwayPipeline:
                 labels[track.track_id] = state.guest_label
                 continue
 
-            pending.append((track, pre, antispoof))
+            pending.append(_IdentityBatchCandidate(track=track, pre=pre, antispoof=antispoof))
 
-        if not pending:
-            return labels
+        return labels, pending
 
-        # ── Phase 2: single batched AdaFace GPU forward pass ─────────────────
-        self._count_face_gate("embed_runs", len(pending))
-        observations = self.face_embedder.embed_detections_batch(  # type: ignore[attr-defined]
-            [p[1].raw_det for p in pending]
-        )
 
-        # ── Phase 3: per-track variance gate + identity match ─────────────────
-        for (track, _pre, antispoof), observation in zip(pending, observations):
+    def finish_batched_identity_resolution(
+        self,
+        labels: dict[int, str],
+        pending: list[_IdentityBatchCandidate],
+        observations: list[object],
+    ) -> None:
+        for candidate, observation in zip(pending, observations):
+            track = candidate.track
+            antispoof = candidate.antispoof
             state = self._identity_state(track.track_id)
             state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
             state.last_face_pose = observation.pose
@@ -1395,8 +1416,6 @@ class DoorwayPipeline:
             self._update_decision_from_match(state, match)
             labels[track.track_id] = state.locked_label or state.guest_label
 
-        return labels
-
     def process_frame(
         self,
         frame: np.ndarray,
@@ -1419,6 +1438,36 @@ class DoorwayPipeline:
         non_person_detections: list[SceneDetection] | None = None,
         detect_ms: float = 0.0,
     ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
+        current_track_ids = self.prepare_identity_frame(frame_index, tracks, non_person_detections)
+        face_started = perf_counter()
+        if self.can_batch_identity_embeddings():
+            track_labels = self._batch_process_identities(frame, tracks, frame_index)
+        else:
+            track_labels = {
+                track.track_id: self._update_identity(frame, track, frame_index)
+                for track in tracks
+            }
+        face_ms = (perf_counter() - face_started) * 1000.0
+        return self.render_frame_with_resolved_identities(
+            frame,
+            frame_index,
+            timestamp_ms,
+            tracks,
+            track_labels,
+            detect_ms=detect_ms,
+            face_ms=face_ms,
+            current_track_ids=current_track_ids,
+        )
+
+    def can_batch_identity_embeddings(self) -> bool:
+        return self.liveness_gate is not None and hasattr(self.face_embedder, "embed_detections_batch")
+
+    def prepare_identity_frame(
+        self,
+        frame_index: int,
+        tracks: list[PersonTrack],
+        non_person_detections: list[SceneDetection] | None = None,
+    ) -> set[int]:
         self._ensure_runtime_state()
         if hasattr(self.tracker, "last_non_person_detections"):
             self.tracker.last_non_person_detections = list(non_person_detections or [])
@@ -1430,22 +1479,20 @@ class DoorwayPipeline:
         for track in tracks:
             self._maybe_reuse_recent_guest_state(track, frame_index)
         self._reset_frame_face_gate_counts(len(tracks))
+        return current_track_ids
 
-        # Use the batched GPU path when AdaFace + liveness gate are both active.
-        # Falls back to the per-track sequential path for other backends.
-        use_batch = (
-            self.liveness_gate is not None
-            and hasattr(self.face_embedder, "embed_detections_batch")
-        )
-        face_started = perf_counter()
-        if use_batch:
-            track_labels = self._batch_process_identities(frame, tracks, frame_index)
-        else:
-            track_labels = {
-                track.track_id: self._update_identity(frame, track, frame_index)
-                for track in tracks
-            }
-        face_ms = (perf_counter() - face_started) * 1000.0
+    def render_frame_with_resolved_identities(
+        self,
+        frame: np.ndarray,
+        frame_index: int,
+        timestamp_ms: float,
+        tracks: list[PersonTrack],
+        track_labels: dict[int, str],
+        *,
+        detect_ms: float,
+        face_ms: float,
+        current_track_ids: set[int],
+    ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
 
         render_started = perf_counter()
         rendered = frame

@@ -208,6 +208,11 @@ class JobRecord:
         "other_ms": None,
         "current_other_ms": None,
         "average_other_ms": None,
+        "dual_batch_size": None,
+        "dual_single_frame_batch": None,
+        "dual_batch_wait_ms": None,
+        "cross_stream_faceid_batch": None,
+        "cross_stream_faceid_candidates": None,
         "tracked_persons": 0,
         "locked_skip_tracks": 0,
         "max_face_checks_skip_tracks": 0,
@@ -789,6 +794,58 @@ class JobManager:
                 )
                 detect_batch_ms = (time.perf_counter() - detect_started) * 1000.0
                 shared_detect_ms = detect_batch_ms / float(len(ready_slots))
+                use_shared_faceid = (
+                    len(ready_slots) > 1
+                    and all(
+                        hasattr(pipelines[slot_id], "can_batch_identity_embeddings")
+                        and pipelines[slot_id].can_batch_identity_embeddings()
+                        for slot_id in ready_slots
+                    )
+                )
+                resolved_identity_payloads: dict[str, dict[str, Any]] = {}
+                shared_face_ms: float | None = None
+                if use_shared_faceid:
+                    face_started = time.perf_counter()
+                    pending_entries: list[tuple[str, Any]] = []
+                    for result_index, slot_id in enumerate(ready_slots):
+                        pipeline = pipelines[slot_id]
+                        current_track_ids = pipeline.prepare_identity_frame(
+                            state_snapshot[slot_id].frame_index,
+                            batch_results[result_index].person_tracks,
+                            batch_results[result_index].non_person_detections,
+                        )
+                        labels, pending = pipeline.begin_batched_identity_resolution(
+                            frames[slot_id],
+                            batch_results[result_index].person_tracks,
+                            state_snapshot[slot_id].frame_index,
+                        )
+                        if pending:
+                            pipeline._count_face_gate("embed_runs", len(pending))
+                        resolved_identity_payloads[slot_id] = {
+                            "labels": labels,
+                            "pending": pending,
+                            "current_track_ids": current_track_ids,
+                        }
+                        pending_entries.extend((slot_id, candidate) for candidate in pending)
+                    if pending_entries:
+                        shared_embedder = pipelines[ready_slots[0]].face_embedder
+                        observations = shared_embedder.embed_detections_batch(
+                            [candidate.pre.raw_det for _slot_id, candidate in pending_entries]
+                        )
+                        observations_by_slot: dict[str, list[Any]] = {slot_id: [] for slot_id in ready_slots}
+                        for (slot_id, _candidate), observation in zip(pending_entries, observations, strict=True):
+                            observations_by_slot[slot_id].append(observation)
+                        for slot_id in ready_slots:
+                            payload = resolved_identity_payloads[slot_id]
+                            pipelines[slot_id].finish_batched_identity_resolution(
+                                payload["labels"],
+                                payload["pending"],
+                                observations_by_slot[slot_id],
+                            )
+                    shared_face_ms = (time.perf_counter() - face_started) * 1000.0
+                    for payload in freshness_payloads.values():
+                        payload["cross_stream_faceid_batch"] = bool(pending_entries)
+                        payload["cross_stream_faceid_candidates"] = len(pending_entries)
 
                 def _worker(
                     slot_id: str,
@@ -803,15 +860,33 @@ class JobManager:
                 ) -> None:
                     try:
                         frame_started = time.perf_counter()
-                        rendered, snapshots, events = pipeline.process_frame_with_tracks(
-                            frame,
-                            frame_state.frame_index,
-                            frame_state.timestamp_ms,
-                            batch_result.person_tracks,
-                            non_person_detections=batch_result.non_person_detections,
-                            detect_ms=detect_ms_for_frame,
-                        )
-                        processing_ms = ((time.perf_counter() - frame_started) * 1000.0) + detect_ms_for_frame
+                        if slot_id in resolved_identity_payloads and shared_face_ms is not None:
+                            payload = resolved_identity_payloads[slot_id]
+                            rendered, snapshots, events = pipeline.render_frame_with_resolved_identities(
+                                frame,
+                                frame_state.frame_index,
+                                frame_state.timestamp_ms,
+                                batch_result.person_tracks,
+                                payload["labels"],
+                                detect_ms=detect_ms_for_frame,
+                                face_ms=shared_face_ms / float(len(ready_slots)),
+                                current_track_ids=payload["current_track_ids"],
+                            )
+                            processing_ms = (
+                                ((time.perf_counter() - frame_started) * 1000.0)
+                                + detect_ms_for_frame
+                                + (shared_face_ms / float(len(ready_slots)))
+                            )
+                        else:
+                            rendered, snapshots, events = pipeline.process_frame_with_tracks(
+                                frame,
+                                frame_state.frame_index,
+                                frame_state.timestamp_ms,
+                                batch_result.person_tracks,
+                                non_person_detections=batch_result.non_person_detections,
+                                detect_ms=detect_ms_for_frame,
+                            )
+                            processing_ms = ((time.perf_counter() - frame_started) * 1000.0) + detect_ms_for_frame
                         frame_writer(
                             rendered,
                             snapshots,
@@ -1083,6 +1158,12 @@ class JobManager:
                     record.metrics["dual_single_frame_batch"] = bool(freshness_metrics.get("dual_single_frame_batch"))
                 if "dual_batch_wait_ms" in freshness_metrics:
                     record.metrics["dual_batch_wait_ms"] = freshness_metrics.get("dual_batch_wait_ms")
+                if "cross_stream_faceid_batch" in freshness_metrics:
+                    record.metrics["cross_stream_faceid_batch"] = bool(freshness_metrics.get("cross_stream_faceid_batch"))
+                if "cross_stream_faceid_candidates" in freshness_metrics:
+                    record.metrics["cross_stream_faceid_candidates"] = int(
+                        freshness_metrics.get("cross_stream_faceid_candidates") or 0
+                    )
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
         if first_timestamp_ms is None or frame_count <= 1:
