@@ -445,6 +445,7 @@ Recent harness work established a few durable rules:
   - During live AI runs, `Processed FPS` is the cadence of frames that actually reached the pipeline; use preview `Fresh FPS` to validate raw camera delivery before AI backpressure.
   - Use preview `Fresh FPS` to judge actual camera cadence; a low `Fresh FPS` with high duplicate percentage means the capture feed is repeating frames even when the driver advertises `30 FPS`.
   - `tools/benchmark_preview_display.py --reuse-frame` isolates the desktop preview display surface from camera/driver behavior; use it before blaming Qt paint, resize, or diagnostics updates for a preview FPS gap.
+  - Desktop preview fans out one reader when both slots select the same camera index, so duplicate selection should no longer split one physical camera's frames between two preview workers.
 - Treat motion-specific blur as an offline calibration topic, not a live hard gate.
   - `tools/calibrate_face_quality_gate.py` is useful for comparing Gaussian blur vs directional motion blur on real face-in-context regions.
   - The current evidence was not clean enough to justify a new always-on runtime motion-blur gate beyond the existing generic blur gate.

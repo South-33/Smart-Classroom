@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+import threading
 
 from PySide6.QtWidgets import QApplication
 import numpy as np
@@ -271,18 +272,69 @@ def test_desktop_auto_display_interval_caps_multi_stream_preview() -> None:
         ]
     )
 
-    assert window._display_interval_seconds(stream_count=1) == 1.0 / 60.0
+    assert window._display_interval_seconds(stream_count=1) == 0.0
     assert window._display_interval_seconds(stream_count=2) == 1.0 / 30.0
     assert window.preview_timer.interval() < int(round(1000.0 / 60.0))
 
     window.close()
 
 
-def test_preview_does_not_mark_frame_seen_when_render_gate_skips() -> None:
+def test_preview_single_stream_auto_renders_each_fresh_frame() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())
-    window._populate_camera_list([{"index": 0, "name": "Integrated Camera"}])
+    last_render = time.perf_counter()
+    render_times = {"A": last_render}
+
+    assert window._should_render_slot("A", render_times, stream_count=1, now=last_render + 0.001) is True
+
+    window.close()
+
+
+def test_preview_duplicate_camera_selection_uses_one_worker() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+    started: list[tuple[str, int]] = []
+
+    class FakeThread:
+        def __init__(self, *, target, args, daemon) -> None:
+            self.target = target
+            self.args = args
+            self.daemon = daemon
+
+        def start(self) -> None:
+            started.append((self.args[0], self.args[1]))
+
+        def join(self, timeout=None) -> None:
+            return None
+
+    original_thread = threading.Thread
+    threading.Thread = FakeThread  # type: ignore[assignment]
+    try:
+        window._sync_preview_workers(
+            {
+                "A": {"index": 1, "name": "Arducam"},
+                "B": {"index": 1, "name": "Arducam"},
+            }
+        )
+    finally:
+        threading.Thread = original_thread  # type: ignore[assignment]
+
+    assert started == [("A", 1)]
+    assert sorted(window.preview_workers_by_slot) == ["A"]
+    assert window.preview_slots_by_camera_index == {1: ("A", "B")}
+
+    window.close()
+
+
+def test_multi_preview_does_not_mark_frame_seen_when_render_gate_skips() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
     window._sync_preview_workers = lambda selected_cameras=None: None  # type: ignore[method-assign]
+    window._selected_camera = lambda slot_id: {"index": 0 if slot_id == "A" else 1, "name": f"Camera {slot_id}"}  # type: ignore[method-assign]
+    window._selected_cameras_for_run = lambda: {  # type: ignore[method-assign]
+        "A": {"index": 0, "name": "Camera A"},
+        "B": {"index": 1, "name": "Camera B"},
+    }
     rendered: list[str] = []
     window._set_stage_from_frame = lambda frame, *, slot_id="A": rendered.append(slot_id)  # type: ignore[method-assign]
     window.preview_active = True

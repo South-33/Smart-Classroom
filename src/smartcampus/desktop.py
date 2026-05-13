@@ -443,6 +443,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             slot_id: _PreviewFreshnessMonitor() for slot_id in self.CAMERA_SLOT_IDS
         }
         self.preview_workers_by_slot: dict[str, dict[str, Any]] = {}
+        self.preview_slots_by_camera_index: dict[int, tuple[str, ...]] = {}
+        self.preview_camera_index_by_slot: dict[str, int | None] = {
+            slot_id: None for slot_id in self.CAMERA_SLOT_IDS
+        }
         self.preview_state_lock = threading.RLock()
         self.preview_notifier = _PreviewNotifier()
         self.preview_notifier.frame_ready.connect(self._tick_camera_preview)
@@ -1632,7 +1636,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _display_interval_seconds(self, *, stream_count: int) -> float:
         if self.display_fps_cap is not None and self.display_fps_cap > 0:
             return 1.0 / float(self.display_fps_cap)
-        return 1.0 / (30.0 if stream_count > 1 else 60.0)
+        if stream_count <= 1:
+            return 0.0
+        return 1.0 / 30.0
 
     def _should_render_slot(
         self,
@@ -1646,7 +1652,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if last_render_time is None:
             last_render_times[slot_id] = now
             return True
-        if now - last_render_time >= self._display_interval_seconds(stream_count=stream_count):
+        interval_seconds = self._display_interval_seconds(stream_count=stream_count)
+        if interval_seconds <= 0.0 or now - last_render_time >= interval_seconds:
             last_render_times[slot_id] = now
             return True
         return False
@@ -1803,14 +1810,35 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _sync_preview_workers(self, selected_cameras: dict[str, dict] | None = None) -> None:
         desired = selected_cameras or self._selected_cameras_for_run()
         desired_by_slot = {slot_id: int(camera["index"]) for slot_id, camera in desired.items()}
+        slots_by_camera_index: dict[int, list[str]] = {}
+        for slot_id, camera_index in desired_by_slot.items():
+            slots_by_camera_index.setdefault(camera_index, []).append(slot_id)
+        owner_slots = {slots[0] for slots in slots_by_camera_index.values() if slots}
+        with self.preview_state_lock:
+            self.preview_slots_by_camera_index = {
+                camera_index: tuple(slots) for camera_index, slots in slots_by_camera_index.items()
+            }
+            for slot_id in self.CAMERA_SLOT_IDS:
+                desired_index = desired_by_slot.get(slot_id)
+                if self.preview_camera_index_by_slot.get(slot_id) == desired_index:
+                    continue
+                self.preview_camera_index_by_slot[slot_id] = desired_index
+                self.preview_freshness_by_slot[slot_id] = _PreviewFreshnessMonitor()
+                self.preview_payloads_by_slot[slot_id] = None
+                self.preview_errors_by_slot[slot_id] = None
+                self.preview_last_seen_sequence_by_slot[slot_id] = None
+                self.preview_frame_times_by_slot[slot_id].clear()
+                self.preview_last_text_update_time_by_slot[slot_id] = None
 
         for slot_id, worker in list(self.preview_workers_by_slot.items()):
             desired_index = desired_by_slot.get(slot_id)
-            if desired_index is not None and desired_index == worker.get("camera_index"):
+            if slot_id in owner_slots and desired_index is not None and desired_index == worker.get("camera_index"):
                 continue
             self._stop_preview_worker(slot_id)
 
         for slot_id, camera_index in desired_by_slot.items():
+            if slot_id not in owner_slots:
+                continue
             existing = self.preview_workers_by_slot.get(slot_id)
             if existing is not None and existing.get("camera_index") == camera_index:
                 continue
@@ -1828,12 +1856,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             worker["thread"] = thread
             self.preview_workers_by_slot[slot_id] = worker
             with self.preview_state_lock:
-                self.preview_freshness_by_slot[slot_id] = _PreviewFreshnessMonitor()
-                self.preview_payloads_by_slot[slot_id] = None
-                self.preview_errors_by_slot[slot_id] = None
-                self.preview_last_seen_sequence_by_slot[slot_id] = None
-                self.preview_frame_times_by_slot[slot_id].clear()
-                self.preview_last_text_update_time_by_slot[slot_id] = None
+                for target_slot_id in self.preview_slots_by_camera_index.get(camera_index, (slot_id,)):
+                    self.preview_freshness_by_slot[target_slot_id] = _PreviewFreshnessMonitor()
+                    self.preview_payloads_by_slot[target_slot_id] = None
+                    self.preview_errors_by_slot[target_slot_id] = None
+                    self.preview_last_seen_sequence_by_slot[target_slot_id] = None
+                    self.preview_frame_times_by_slot[target_slot_id].clear()
+                    self.preview_last_text_update_time_by_slot[target_slot_id] = None
             thread.start()
 
     def _preview_worker_loop(self, slot_id: str, camera_index: int, stop_event: threading.Event) -> None:
@@ -1851,23 +1880,34 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 if worker is None or worker.get("camera_index") != camera_index:
                     break
                 frame_timestamp_ms = payload.get("frame_timestamp_ms")
-                freshness = self.preview_freshness_by_slot[slot_id].update(
+                target_slots = self.preview_slots_by_camera_index.get(camera_index, (slot_id,))
+                timestamp_ms = float(frame_timestamp_ms) if frame_timestamp_ms is not None else (time.perf_counter() * 1000.0)
+                sequence = int(worker.get("sequence", 0))
+                owner_freshness = self.preview_freshness_by_slot[slot_id].update(
                     payload["frame"],
-                    float(frame_timestamp_ms) if frame_timestamp_ms is not None else (time.perf_counter() * 1000.0),
+                    timestamp_ms,
                     frame_sequence=payload.get("frame_sequence"),
                 )
-                sequence = int(worker.get("sequence", 0))
-                if not bool(freshness.get("is_repeated")):
+                if not bool(owner_freshness.get("is_repeated")):
                     sequence += 1
                 worker["sequence"] = sequence
-                self.preview_payloads_by_slot[slot_id] = {
-                    **payload,
-                    **freshness,
-                    "_preview_sequence": sequence,
-                }
-                self.preview_errors_by_slot[slot_id] = None
+                for target_slot_id in target_slots:
+                    if target_slot_id == slot_id:
+                        freshness = owner_freshness
+                    else:
+                        freshness = self.preview_freshness_by_slot[target_slot_id].update(
+                            payload["frame"],
+                            timestamp_ms,
+                            frame_sequence=payload.get("frame_sequence"),
+                        )
+                    self.preview_payloads_by_slot[target_slot_id] = {
+                        **payload,
+                        **freshness,
+                        "_preview_sequence": sequence,
+                    }
+                    self.preview_errors_by_slot[target_slot_id] = None
             self.preview_notifier.frame_ready.emit()
-            if bool(freshness.get("is_repeated")):
+            if bool(owner_freshness.get("is_repeated")):
                 reported_fps = payload.get("fps")
                 if reported_fps is not None:
                     try:
@@ -1894,6 +1934,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.preview_payloads_by_slot[slot_id] = None
             self.preview_errors_by_slot[slot_id] = None
             self.preview_last_seen_sequence_by_slot[slot_id] = None
+            self.preview_camera_index_by_slot[slot_id] = None
         self.preview_metrics_by_slot[slot_id] = {}
         self.preview_frame_times_by_slot[slot_id].clear()
         self.preview_last_text_update_time_by_slot[slot_id] = None
