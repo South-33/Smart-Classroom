@@ -429,7 +429,8 @@ Recent harness work established a few durable rules:
 - Cross-stream AdaFace batching is worth a production prototype, but is not implemented yet.
   - `tools/benchmark_cross_stream_faceid.py --synthetic-faceid` simulates synchronized Camera A/B live candidates from real aligned liveness crops.
   - Current split-stream face-ID calls versus one shared cross-stream call measured about `2.0x` faster for `1+1` candidates, `2.1x` for `2+2`, and `1.8x` for `4+4`.
-  - The real paired-video harness showed current fixtures rarely produce simultaneous usable faces, so the production win depends on true multi-person or two-camera live traffic.
+  - The real paired-video harness can use the same clip twice to simulate synchronized dual-camera candidates; `phone_indoor_fullbody_walk.MOV` as A+B produced `2.0` live candidates/pair, reduced face-ID from `45.6 ms` split-stream to `19.6 ms` shared, and reduced the measured detect+SCRFD/PAD+face-ID path from `111.2 ms` to `85.2 ms`.
+  - Production work should batch only candidates from the same already-synchronized YOLO batch, then split identity/doorway state updates back per stream.
 - FaceNox PAD should stay on CPU unless a fresh benchmark proves otherwise.
   - `tools/benchmark_adaface_batch.py --pad-providers CPUExecutionProvider` showed stable PAD model-step batching, while the CUDA PAD path had severe repeated-small-call spikes.
   - In full-pipeline live-like benches with debug off, CPU PAD improved `phone_backlit_close_walk.MOV` from `28.6 FPS` to `33.3 FPS` and `phone_indoor_fullbody_walk.MOV` from `66.5 FPS` to `80.2 FPS`.
