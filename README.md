@@ -439,7 +439,7 @@ Recent harness work established a few durable rules:
 - The tuned 16MP Windows camera profile now prefers `2320x1744` first, then falls back through `2048x1536 -> 1600x1200 -> 1280x960 -> 1920x1080 -> 1280x720`.
   - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
 - Desktop diagnostics intentionally use rolling windows instead of single-frame instant rates.
-  - `RECENT` is about `2s`, `AVG` is about `10s`, and `Compute cap` is latency-derived compute capacity rather than camera-delivered FPS.
+  - `RECENT` is about `2s`, `AVG` is about `10s`, and `Per-cam cap` is latency-derived per-camera equivalent compute capacity rather than camera-delivered FPS or summed dual-stream FPS.
   - During live AI runs, `Processed FPS` is the cadence of frames that actually reached the pipeline; use preview `Fresh FPS` to validate raw camera delivery before AI backpressure.
   - Use preview `Fresh FPS` to judge actual camera cadence; a low `Fresh FPS` with high duplicate percentage means the capture feed is repeating frames even when the driver advertises `30 FPS`.
 - Treat motion-specific blur as an offline calibration topic, not a live hard gate.

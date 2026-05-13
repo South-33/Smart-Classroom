@@ -762,7 +762,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             (self.metric_source_fps_title,    self.metric_source_fps_current,    self.metric_source_fps_average),
             (self.metric_unique_fps_title,    self.metric_unique_fps_current,    self.metric_unique_fps_average),
             (self.metric_reported_fps_title,  self.metric_reported_fps_current,  self.metric_reported_fps_average),
-            (QLabel("Compute cap"),            self.metric_processed_fps_current, self.metric_processed_fps_average),
+            (QLabel("Per-cam cap"),            self.metric_processed_fps_current, self.metric_processed_fps_average),
             (QLabel("Latency"),                self.metric_latency_current,       self.metric_latency_average),
             (QLabel("Tracks"),                 self.metric_track_count,           None),
         ]
@@ -2405,7 +2405,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 pacing_parts.append(f"drop {dropped}")
             pacing = " | ".join(pacing_parts)
         dual_text = f"b{int(dual_batch_size)}" if dual_batch_size is not None else "b--"
-        wait_text = f"wait {float(dual_batch_wait_ms):.0f}ms" if dual_batch_wait_ms is not None else "wait --"
+        wait_text = f"cap {float(dual_batch_wait_ms):.0f}ms" if dual_batch_wait_ms is not None else "cap --"
         adaptive_wait_text = (
             f"aw {float(dual_adaptive_batch_wait_ms):.0f}ms"
             if dual_adaptive_batch_wait_ms is not None
