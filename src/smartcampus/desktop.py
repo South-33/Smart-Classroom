@@ -1949,8 +1949,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             fourcc_label = payload.get("fourcc") or "?"
             last_text_update = self.preview_last_text_update_time_by_slot.get(slot_id)
             should_update_text = (
-                rendered_frame
-                or last_text_update is None
+                last_text_update is None
                 or tick_now - last_text_update >= 0.25
             )
             if should_update_text:
