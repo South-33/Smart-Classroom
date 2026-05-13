@@ -1576,7 +1576,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _apply_display_timer_policy(self) -> None:
         if self.display_fps_cap is None or self.display_fps_cap <= 0:
-            interval_ms = 16
+            interval_ms = 8
         else:
             interval_ms = max(1, int(round(1000.0 / float(self.display_fps_cap))))
         self.preview_timer.setInterval(interval_ms)
@@ -2648,7 +2648,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         bytes_per_line = int(frame.strides[0])
         image = QImage(frame.data, width, height, bytes_per_line, QImage.Format.Format_BGR888).copy()
         pixmap = QPixmap.fromImage(image)
-        self._set_stage_from_pixmap(pixmap, slot_id=slot_id)
+        if target_label is None:
+            return
+        target_label.setPixmap(pixmap)
+        self.ui_refresh_frames += 1
 
     def _set_stage_from_pixmap(self, pixmap: QPixmap, *, slot_id: str = "A") -> None:
         transform_mode = Qt.TransformationMode.SmoothTransformation

@@ -271,6 +271,7 @@ def test_desktop_auto_display_interval_caps_multi_stream_preview() -> None:
 
     assert window._display_interval_seconds(stream_count=1) == 1.0 / 60.0
     assert window._display_interval_seconds(stream_count=2) == 1.0 / 30.0
+    assert window.preview_timer.interval() < int(round(1000.0 / 60.0))
 
     window.close()
 
