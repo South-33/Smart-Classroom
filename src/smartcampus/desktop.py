@@ -385,6 +385,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.preview_last_render_time_by_slot: dict[str, float | None] = {
             slot_id: None for slot_id in self.CAMERA_SLOT_IDS
         }
+        self.preview_last_text_update_time_by_slot: dict[str, float | None] = {
+            slot_id: None for slot_id in self.CAMERA_SLOT_IDS
+        }
         self.preview_payloads_by_slot: dict[str, dict | None] = {
             slot_id: None for slot_id in self.CAMERA_SLOT_IDS
         }
@@ -1585,6 +1588,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         for slot_id in self.CAMERA_SLOT_IDS:
             self.preview_frame_times_by_slot[slot_id].clear()
             self.preview_last_render_time_by_slot[slot_id] = None
+            self.preview_last_text_update_time_by_slot[slot_id] = None
             self.live_last_render_time_by_slot[slot_id] = None
 
     def _display_interval_seconds(self, *, stream_count: int) -> float:
@@ -1791,6 +1795,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self.preview_errors_by_slot[slot_id] = None
                 self.preview_last_seen_sequence_by_slot[slot_id] = None
                 self.preview_frame_times_by_slot[slot_id].clear()
+                self.preview_last_text_update_time_by_slot[slot_id] = None
             thread.start()
 
     def _preview_worker_loop(self, slot_id: str, camera_index: int, stop_event: threading.Event) -> None:
@@ -1852,12 +1857,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.preview_last_seen_sequence_by_slot[slot_id] = None
         self.preview_metrics_by_slot[slot_id] = {}
         self.preview_frame_times_by_slot[slot_id].clear()
+        self.preview_last_text_update_time_by_slot[slot_id] = None
 
     def _tick_camera_preview(self) -> None:
         if not self.preview_active or self.current_job_id is not None or self.active_camera_job_ids:
             return
         self._sync_preview_workers()
         any_preview = False
+        metrics_ui_due = False
+        tick_now = time.perf_counter()
         preview_stream_count = max(1, len(self._selected_cameras_for_run()))
         for slot_id in self.CAMERA_SLOT_IDS:
             camera = self._selected_camera(slot_id)
@@ -1884,20 +1892,21 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     self.stage_labels[slot_id].setText("STARTING PREVIEW")
                 continue
             sequence = int(payload.get("_preview_sequence") or 0)
+            rendered_frame = False
             if sequence != self.preview_last_seen_sequence_by_slot.get(slot_id):
                 self.preview_last_seen_sequence_by_slot[slot_id] = sequence
-                now = time.perf_counter()
                 if self._should_render_slot(
                     slot_id,
                     self.preview_last_render_time_by_slot,
                     stream_count=preview_stream_count,
-                    now=now,
+                    now=tick_now,
                 ):
                     frame_times = self.preview_frame_times_by_slot[slot_id]
-                    frame_times.append(now)
-                    cutoff = now - 1.5
+                    frame_times.append(tick_now)
+                    cutoff = tick_now - 1.5
                     self.preview_frame_times_by_slot[slot_id] = [stamp for stamp in frame_times if stamp >= cutoff]
                     self._set_stage_from_frame(payload["frame"], slot_id=slot_id)
+                    rendered_frame = True
             frame_times = self.preview_frame_times_by_slot[slot_id]
             preview_fps = None
             current_preview_fps = None
@@ -1938,16 +1947,25 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             reported_fps_label = "?" if payload["fps"] is None else f"{payload['fps']:.1f}"
             backend_label = payload.get("backend") or "unknown"
             fourcc_label = payload.get("fourcc") or "?"
-            self.camera_slot_hints[slot_id].setText(
-                f"Camera {slot_id}: {camera['name']} | {payload['width']}x{payload['height']} | "
-                f"display {sample_fps_label} FPS | fresh {format_metric_value(payload.get('current_unique_fps', payload.get('unique_fps')), decimals=1)} | "
-                f"driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
+            last_text_update = self.preview_last_text_update_time_by_slot.get(slot_id)
+            should_update_text = (
+                rendered_frame
+                or last_text_update is None
+                or tick_now - last_text_update >= 0.25
             )
-            self.stage_meta_labels[slot_id].setText(
-                f"{camera['name']} | {payload['width']}x{payload['height']} | display {sample_fps_label} FPS | "
-                f"fresh {format_metric_value(payload.get('current_unique_fps', payload.get('unique_fps')), decimals=1)} | "
-                f"driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
-            )
+            if should_update_text:
+                self.preview_last_text_update_time_by_slot[slot_id] = tick_now
+                metrics_ui_due = True
+                self.camera_slot_hints[slot_id].setText(
+                    f"Camera {slot_id}: {camera['name']} | {payload['width']}x{payload['height']} | "
+                    f"display {sample_fps_label} FPS | fresh {format_metric_value(payload.get('current_unique_fps', payload.get('unique_fps')), decimals=1)} | "
+                    f"driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
+                )
+                self.stage_meta_labels[slot_id].setText(
+                    f"{camera['name']} | {payload['width']}x{payload['height']} | display {sample_fps_label} FPS | "
+                    f"fresh {format_metric_value(payload.get('current_unique_fps', payload.get('unique_fps')), decimals=1)} | "
+                    f"driver {reported_fps_label} FPS | {backend_label}/{fourcc_label}"
+                )
         self.preview_active = any_preview
         if not any_preview:
             self._stop_camera_preview()
@@ -1958,17 +1976,18 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     self.focused_stream_slot = slot_id
                     self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(slot_id))
                     break
-        self._set_metric_mode("preview")
-        focused_metrics = self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}
-        self._update_metrics(focused_metrics)
-        focused_camera = self._selected_camera(self.focused_stream_slot)
-        if focused_camera is not None:
-            self.camera_hint.setText(
-                f"Focused stream: Camera {self.focused_stream_slot} ({focused_camera['name']}). "
-                "Use Focus Stream to drive diagnostics and enrollment."
-            )
-        self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
-        self._sync_camera_ui_state()
+        if metrics_ui_due:
+            self._set_metric_mode("preview")
+            focused_metrics = self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}
+            self._update_metrics(focused_metrics)
+            focused_camera = self._selected_camera(self.focused_stream_slot)
+            if focused_camera is not None:
+                self.camera_hint.setText(
+                    f"Focused stream: Camera {self.focused_stream_slot} ({focused_camera['name']}). "
+                    "Use Focus Stream to drive diagnostics and enrollment."
+                )
+                self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+            self._sync_camera_ui_state()
 
     def _tick_live_stage(self) -> None:
         if not self.active_camera_job_ids:
