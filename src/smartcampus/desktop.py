@@ -1865,7 +1865,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.metric_unique_fps_title.setText("Fresh FPS")
             self.metric_reported_fps_title.setText("Driver FPS")
             return
-        self.metric_source_fps_title.setText("AI Received FPS")
+        self.metric_source_fps_title.setText("AI Used FPS")
         self.metric_unique_fps_title.setText("AI Unique FPS")
         self.metric_reported_fps_title.setText("Driver FPS")
 
