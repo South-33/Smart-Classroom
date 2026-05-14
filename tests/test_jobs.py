@@ -552,8 +552,6 @@ def test_dual_camera_metrics_use_full_shared_batch_latency(
         )
         for slot_id in records
     }
-    stop_events = [record.stop_event for record in records.values()]
-
     class FakeCapture:
         def __init__(self, value: int) -> None:
             self.value = value
@@ -565,7 +563,7 @@ def test_dual_camera_metrics_use_full_shared_batch_latency(
 
         def read(self) -> tuple[bool, np.ndarray]:
             self.reads += 1
-            return True, np.full((24, 32, 3), self.value + self.reads, dtype=np.uint8)
+            return True, np.full((24, 32, 3), (self.value + self.reads) % 255, dtype=np.uint8)
 
         def get(self, _prop: int) -> float:
             return 60.0
@@ -591,8 +589,8 @@ def test_dual_camera_metrics_use_full_shared_batch_latency(
         def process_frame_with_tracks(self, frame, *_args, detect_ms=None, **_kwargs):
             FakePipeline.calls += 1
             if FakePipeline.calls >= 2:
-                for stop_event in stop_events:
-                    stop_event.set()
+                for record in records.values():
+                    record.stop_event.set()
             self.last_frame_breakdown = {"detect_ms": round(float(detect_ms or 0.0), 2), "face_ms": 0.0, "render_ms": 0.0}
             return frame, [], []
 

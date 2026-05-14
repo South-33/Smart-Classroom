@@ -390,6 +390,7 @@ def _make_worksplit_value_label() -> QLabel:
 
 class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desktop runs
     CAMERA_SLOT_IDS = ("A", "B")
+    ALL_STREAMS_FOCUS = "ALL"
 
     def __init__(self, runtime: SmartCampusRuntime, *, hosted_enrollment_puller: HostedEnrollmentPuller | None = None) -> None:
         super().__init__()
@@ -407,7 +408,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.active_camera_job_ids: dict[str, str] = {}
         self.stopping_camera_job_ids: dict[str, str] = {}
         self.camera_job_payloads: dict[str, dict] = {}
-        self.focused_stream_slot = "A"
+        self.focused_stream_slot = self.ALL_STREAMS_FOCUS
         self.current_frame_index = 0
         self.current_video_path: str | None = None
         self.current_camera_devices: list[dict] = []
@@ -690,6 +691,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         focus_lbl.setObjectName("muted")
         self.focus_stream_label = focus_lbl
         self.stream_focus_combo = QComboBox()
+        self.stream_focus_combo.addItem("All streams", self.ALL_STREAMS_FOCUS)
         self.stream_focus_combo.addItem("Camera A", "A")
         self.stream_focus_combo.addItem("Camera B", "B")
         self.stream_focus_combo.currentIndexChanged.connect(self._sync_focused_stream)
@@ -1669,9 +1671,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             card.setVisible(slot_id in visible_slots)
         focusable_slots = set(selected_slots)
         focusable_slots.update(self.active_camera_job_ids.keys())
-        if self.focused_stream_slot not in focusable_slots:
-            self.focused_stream_slot = "A"
-            focus_index = self.stream_focus_combo.findData("A")
+        if len(focusable_slots) > 1:
+            valid_focuses = set(focusable_slots)
+            valid_focuses.add(self.ALL_STREAMS_FOCUS)
+            default_focus = self.ALL_STREAMS_FOCUS
+        else:
+            valid_focuses = set(focusable_slots)
+            default_focus = next(iter(focusable_slots), "A")
+        if self.focused_stream_slot not in valid_focuses:
+            self.focused_stream_slot = default_focus
+            focus_index = self.stream_focus_combo.findData(self.focused_stream_slot)
             if focus_index >= 0:
                 self.stream_focus_combo.setCurrentIndex(focus_index)
         show_focus = len(focusable_slots) > 1
@@ -1748,41 +1757,159 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 parts.append(source_text)
             value_label.setText(" | ".join(parts))
 
+    def _aggregate_camera_payloads(self) -> dict:
+        payloads = {
+            slot_id: payload
+            for slot_id, payload in self.camera_job_payloads.items()
+            if slot_id in self.active_camera_job_ids and payload is not None
+        }
+        if not payloads:
+            return {}
+
+        def sum_metric(*names: str) -> float | None:
+            total = 0.0
+            found = False
+            for payload in payloads.values():
+                metrics = payload.get("metrics") or {}
+                value = None
+                for name in names:
+                    if metrics.get(name) is not None:
+                        value = metrics.get(name)
+                        break
+                coerced = _coerce_float(value)
+                if coerced is None:
+                    continue
+                total += coerced
+                found = True
+            return round(total, 2) if found else None
+
+        def max_metric(*names: str) -> float | None:
+            values: list[float] = []
+            for payload in payloads.values():
+                metrics = payload.get("metrics") or {}
+                value = None
+                for name in names:
+                    if metrics.get(name) is not None:
+                        value = metrics.get(name)
+                        break
+                coerced = _coerce_float(value)
+                if coerced is not None:
+                    values.append(coerced)
+            return round(max(values), 2) if values else None
+
+        first_metrics = next(iter(payloads.values())).get("metrics") or {}
+        total_faces = 0
+        total_tracks = 0
+        for payload in payloads.values():
+            tracks = payload.get("tracks") or []
+            total_tracks += len(tracks)
+            total_faces += sum(1 for track in tracks if track.get("face_bbox"))
+
+        aggregate = dict(first_metrics)
+        aggregate.update(
+            {
+                "diagnostic_scope": "all",
+                "active_stream_count": len(payloads),
+                "current_capture_unique_fps": sum_metric("current_capture_unique_fps", "capture_unique_fps"),
+                "capture_unique_fps": sum_metric("capture_unique_fps"),
+                "current_ai_input_fps": sum_metric("current_ai_input_fps", "current_source_fps", "source_fps"),
+                "ai_input_fps": sum_metric("ai_input_fps", "source_fps"),
+                "current_ai_input_unique_fps": sum_metric("current_ai_input_unique_fps", "current_unique_fps", "unique_fps"),
+                "ai_input_unique_fps": sum_metric("ai_input_unique_fps", "unique_fps"),
+                "current_reported_source_fps": sum_metric("current_reported_source_fps", "reported_source_fps"),
+                "reported_source_fps": sum_metric("reported_source_fps"),
+                "current_processed_fps": sum_metric("current_processed_fps", "processed_fps"),
+                "processed_fps": sum_metric("processed_fps"),
+                "current_processing_ms": max_metric("current_processing_ms", "last_processing_ms"),
+                "average_processing_ms": max_metric("average_processing_ms"),
+                "current_detect_ms": max_metric("current_detect_ms", "detect_ms"),
+                "average_detect_ms": max_metric("average_detect_ms"),
+                "current_face_ms": max_metric("current_face_ms", "face_ms"),
+                "average_face_ms": max_metric("average_face_ms"),
+                "current_render_ms": max_metric("current_render_ms", "render_ms"),
+                "average_render_ms": max_metric("average_render_ms"),
+                "current_other_ms": max_metric("current_other_ms", "other_ms"),
+                "average_other_ms": max_metric("average_other_ms"),
+                "visible_faces": total_faces,
+                "visible_tracks": total_tracks,
+            }
+        )
+        return aggregate
+
     def _set_metric_mode(self, mode: str) -> None:
         if mode == "preview":
             self.metric_source_fps_title.setText("Display FPS")
             self.metric_unique_fps_title.setText("Fresh FPS")
-            self.metric_reported_fps_title.setText("Camera FPS")
+            self.metric_reported_fps_title.setText("Driver FPS")
             return
         self.metric_source_fps_title.setText("AI Input FPS")
         self.metric_unique_fps_title.setText("AI Fresh FPS")
-        self.metric_reported_fps_title.setText("Camera FPS")
+        self.metric_reported_fps_title.setText("Driver FPS")
 
     def _sync_focused_stream(self) -> None:
         selected_slot = self.stream_focus_combo.currentData()
-        self.focused_stream_slot = "A" if selected_slot not in self.CAMERA_SLOT_IDS else str(selected_slot)
+        if selected_slot == self.ALL_STREAMS_FOCUS:
+            self.focused_stream_slot = self.ALL_STREAMS_FOCUS
+        elif selected_slot in self.CAMERA_SLOT_IDS:
+            self.focused_stream_slot = str(selected_slot)
+        else:
+            self.focused_stream_slot = "A"
         if self.active_camera_job_ids:
-            if self.focused_stream_slot not in self.active_camera_job_ids:
-                self.focused_stream_slot = next(iter(self.active_camera_job_ids))
-            focused_payload = self.camera_job_payloads.get(self.focused_stream_slot)
-            self.current_job_id = self.active_camera_job_ids.get(self.focused_stream_slot)
-            self.current_job_payload = focused_payload
-            if focused_payload is not None:
+            if len(self.active_camera_job_ids) > 1 and self.focused_stream_slot == self.ALL_STREAMS_FOCUS:
+                aggregate_metrics = self._aggregate_camera_payloads()
+                self.current_job_id = None
+                self.current_job_payload = None
                 self._set_metric_mode("run")
-                self._update_metrics(focused_payload.get("metrics") or {})
-                self._update_tracks(focused_payload.get("tracks") or [])
-                self._update_events(focused_payload.get("events") or [])
-                self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+                self._update_tracks([])
+                self._update_events([])
+                self._update_metrics(aggregate_metrics)
+                self.frame_summary.setText("All streams")
+            else:
+                if self.focused_stream_slot not in self.active_camera_job_ids:
+                    self.focused_stream_slot = next(iter(self.active_camera_job_ids))
+                    focus_index = self.stream_focus_combo.findData(self.focused_stream_slot)
+                    if focus_index >= 0:
+                        self.stream_focus_combo.setCurrentIndex(focus_index)
+                focused_payload = self.camera_job_payloads.get(self.focused_stream_slot)
+                self.current_job_id = self.active_camera_job_ids.get(self.focused_stream_slot)
+                self.current_job_payload = focused_payload
+                if focused_payload is not None:
+                    self._set_metric_mode("run")
+                    self._update_metrics(focused_payload.get("metrics") or {})
+                    self._update_tracks(focused_payload.get("tracks") or [])
+                    self._update_events(focused_payload.get("events") or [])
+                    self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
         elif self.preview_active:
-            if not (self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}):
-                for slot_id in self.CAMERA_SLOT_IDS:
-                    if self.preview_metrics_by_slot.get(slot_id):
-                        self.focused_stream_slot = slot_id
-                        self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(slot_id))
-                        break
-            self._set_metric_mode("preview")
-            self._update_metrics(self.preview_metrics_by_slot.get(self.focused_stream_slot) or {})
-            self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+            if self.focused_stream_slot == self.ALL_STREAMS_FOCUS and any(self.preview_metrics_by_slot.values()):
+                aggregate_metrics = {}
+                payloads = [metrics for metrics in self.preview_metrics_by_slot.values() if metrics]
+                if payloads:
+                    aggregate_metrics = dict(payloads[0])
+                    aggregate_metrics["current_source_fps"] = sum(
+                        _coerce_float(metrics.get("current_source_fps", metrics.get("source_fps"))) or 0.0
+                        for metrics in payloads
+                    )
+                    aggregate_metrics["current_unique_fps"] = sum(
+                        _coerce_float(metrics.get("current_unique_fps", metrics.get("unique_fps"))) or 0.0
+                        for metrics in payloads
+                    )
+                    aggregate_metrics["reported_source_fps"] = sum(
+                        _coerce_float(metrics.get("reported_source_fps")) or 0.0
+                        for metrics in payloads
+                    )
+                self._set_metric_mode("preview")
+                self._update_metrics(aggregate_metrics)
+                self.frame_summary.setText("All preview streams")
+            else:
+                if not (self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}):
+                    for slot_id in self.CAMERA_SLOT_IDS:
+                        if self.preview_metrics_by_slot.get(slot_id):
+                            self.focused_stream_slot = slot_id
+                            self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(slot_id))
+                            break
+                self._set_metric_mode("preview")
+                self._update_metrics(self.preview_metrics_by_slot.get(self.focused_stream_slot) or {})
+                self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
         self._sync_camera_ui_state()
 
     def _preview_selected_camera(self, _slot_id: str) -> None:
@@ -2047,7 +2174,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if not any_preview:
             self._stop_camera_preview()
             return
-        if not (self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}):
+        if self.focused_stream_slot != self.ALL_STREAMS_FOCUS and not (self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}):
             for slot_id in self.CAMERA_SLOT_IDS:
                 if self.preview_metrics_by_slot.get(slot_id):
                     self.focused_stream_slot = slot_id
@@ -2055,15 +2182,18 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     break
         if metrics_ui_due:
             self._set_metric_mode("preview")
-            focused_metrics = self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}
-            self._update_metrics(focused_metrics)
-            focused_camera = self._selected_camera(self.focused_stream_slot)
-            if focused_camera is not None:
-                self.camera_hint.setText(
-                    f"Focused stream: Camera {self.focused_stream_slot} ({focused_camera['name']}). "
-                    "Use Focus Stream to drive diagnostics and enrollment."
-                )
-                self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+            if self.focused_stream_slot == self.ALL_STREAMS_FOCUS:
+                self._sync_focused_stream()
+            else:
+                focused_metrics = self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}
+                self._update_metrics(focused_metrics)
+                focused_camera = self._selected_camera(self.focused_stream_slot)
+                if focused_camera is not None:
+                    self.camera_hint.setText(
+                        f"Focused stream: Camera {self.focused_stream_slot} ({focused_camera['name']}). "
+                        "Use Focus Stream to drive diagnostics and enrollment."
+                    )
+                    self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
             self._sync_camera_ui_state()
 
     def _tick_live_stage(self) -> None:
@@ -2209,9 +2339,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     for slot_id, camera in selected_cameras.items():
                         payload = self.runtime.create_camera_job(int(camera["index"]), config)
                         self.active_camera_job_ids[slot_id] = payload["job_id"]
-                self.focused_stream_slot = next(iter(self.active_camera_job_ids))
+                self.focused_stream_slot = (
+                    self.ALL_STREAMS_FOCUS if len(self.active_camera_job_ids) > 1 else next(iter(self.active_camera_job_ids))
+                )
                 self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(self.focused_stream_slot))
-                self.current_job_id = self.active_camera_job_ids[self.focused_stream_slot]
+                self.current_job_id = None if self.focused_stream_slot == self.ALL_STREAMS_FOCUS else self.active_camera_job_ids[self.focused_stream_slot]
                 self.current_job_payload = None
                 self.frame_history = []
                 self.frame_cache.clear()
@@ -2326,14 +2458,34 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 finished_stopping.append((slot_id, payload))
 
         if self.active_camera_job_ids:
-            if self.focused_stream_slot not in self.active_camera_job_ids:
-                self.focused_stream_slot = next(iter(self.active_camera_job_ids))
-                self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(self.focused_stream_slot))
-            focused_job_id = self.active_camera_job_ids.get(self.focused_stream_slot)
-            focused_payload = self.camera_job_payloads.get(self.focused_stream_slot)
+            if len(self.active_camera_job_ids) > 1 and self.focused_stream_slot == self.ALL_STREAMS_FOCUS:
+                focused_job_id = None
+                focused_payload = None
+            else:
+                if self.focused_stream_slot not in self.active_camera_job_ids:
+                    self.focused_stream_slot = next(iter(self.active_camera_job_ids))
+                    self.stream_focus_combo.setCurrentIndex(self.stream_focus_combo.findData(self.focused_stream_slot))
+                focused_job_id = self.active_camera_job_ids.get(self.focused_stream_slot)
+                focused_payload = self.camera_job_payloads.get(self.focused_stream_slot)
             self.current_job_id = focused_job_id
             self.current_job_payload = focused_payload
-            if focused_payload is not None:
+            if self.focused_stream_slot == self.ALL_STREAMS_FOCUS and len(self.active_camera_job_ids) > 1:
+                statuses = {
+                    str(payload.get("status") or "queued")
+                    for payload in self.camera_job_payloads.values()
+                }
+                label = "STARTING" if statuses and statuses <= {"queued"} else "RUNNING"
+                self.status_chip.setText(f"{label} x{len(self.active_camera_job_ids)}")
+                if label == "STARTING":
+                    self._set_run_button_starting()
+                else:
+                    self._set_run_button_running()
+                self._set_metric_mode("run")
+                self._update_tracks([])
+                self._update_events([])
+                self._update_metrics(self._aggregate_camera_payloads())
+                self.frame_summary.setText("All streams")
+            elif focused_payload is not None:
                 statuses = {
                     str(payload.get("status") or "queued")
                     for payload in self.camera_job_payloads.values()
@@ -2488,6 +2640,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         cross_stream_faceid_batch = bool(metrics.get("cross_stream_faceid_batch"))
         cross_stream_faceid_candidates = int(metrics.get("cross_stream_faceid_candidates") or 0)
         capture_unique_fps = metrics.get("current_capture_unique_fps", metrics.get("capture_unique_fps"))
+        capture_unique_value = _coerce_float(capture_unique_fps)
+        ai_unique_value = _coerce_float(unique_current)
         if repeated_frames is None and dropped == 0:
             pacing = "--"
         else:
@@ -2501,6 +2655,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if dropped:
                 pacing_parts.append(f"drop {dropped}")
             pacing = " | ".join(pacing_parts)
+        if capture_unique_value is not None and ai_unique_value is not None and capture_unique_value > 0:
+            input_ratio = max(0.0, min(999.0, (ai_unique_value / capture_unique_value) * 100.0))
+            drop_ratio = max(0.0, 100.0 - input_ratio)
+            intake_text = f"input {input_ratio:.0f}% | skip {drop_ratio:.0f}%"
+            pacing = f"{intake_text} | {pacing}" if pacing != "--" else intake_text
         dual_text = f"b{int(dual_batch_size)}" if dual_batch_size is not None else "b--"
         wait_text = f"cap {float(dual_batch_wait_ms):.0f}ms" if dual_batch_wait_ms is not None else "cap --"
         adaptive_wait_text = (
@@ -2510,13 +2669,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         )
         faceid_text = f"xid {cross_stream_faceid_candidates}" if cross_stream_faceid_batch else "xid 0"
         total_ai_input_fps = None
-        if dual_batch_size is not None and unique_current is not None:
-            total_ai_input_fps = float(unique_current) * max(1, int(dual_batch_size))
+        if metrics.get("diagnostic_scope") == "all" and ai_unique_value is not None:
+            total_ai_input_fps = ai_unique_value
+        elif dual_batch_size is not None and ai_unique_value is not None:
+            total_ai_input_fps = ai_unique_value * max(1, int(dual_batch_size))
         total_ai_text = "ai total --" if total_ai_input_fps is None else f"ai total {total_ai_input_fps:.1f}"
         dual_pacing = " | ".join((dual_text, wait_text, adaptive_wait_text, faceid_text, total_ai_text))
         pacing = f"{pacing} | {dual_pacing}" if pacing != "--" else dual_pacing
-        if capture_unique_fps is not None:
-            pacing = f"{pacing} | cam {float(capture_unique_fps):.1f}" if pacing != "--" else f"cam {float(capture_unique_fps):.1f}"
+        if capture_unique_value is not None:
+            pacing = f"{pacing} | cam {capture_unique_value:.1f}" if pacing != "--" else f"cam {capture_unique_value:.1f}"
         self.metric_pacing.setText(pacing)
         face_detect_runs = int(metrics.get("face_detect_runs") or 0)
         antispoof_runs = int(metrics.get("antispoof_runs") or 0)
@@ -2541,6 +2702,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.metric_face_gate.setText(" | ".join(gate_parts))
         else:
             self.metric_face_gate.setText("--")
+        if metrics.get("diagnostic_scope") == "all":
+            visible_faces = int(metrics.get("visible_faces") or 0)
+            visible_tracks = int(metrics.get("visible_tracks") or 0)
+            self.metric_track_count.setText(
+                f"{visible_faces} face / {visible_tracks} track" + ("" if visible_tracks == 1 else "s")
+            )
         detect_ms = metrics.get("current_detect_ms", metrics.get("detect_ms"))
         face_ms = metrics.get("current_face_ms", metrics.get("face_ms"))
         render_ms = metrics.get("current_render_ms", metrics.get("render_ms"))
@@ -2581,7 +2748,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._update_diagnostic_trend()
 
     def _record_diagnostic_sample(self, metrics: dict, *, source_current: Any, unique_current: Any, latency_current: Any) -> None:
-        key = self.current_job_id or ("preview:" + self.focused_stream_slot if self.preview_active else "idle")
+        if metrics.get("diagnostic_scope") == "all":
+            key = "camera:all"
+        else:
+            key = self.current_job_id or ("preview:" + self.focused_stream_slot if self.preview_active else "idle")
         if key != self.diagnostic_history_key:
             self.diagnostic_history_key = key
             self.diagnostic_history.clear()

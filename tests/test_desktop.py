@@ -364,7 +364,7 @@ def test_capped_multi_preview_does_not_mark_frame_seen_when_render_gate_skips() 
     window.close()
 
 
-def test_desktop_start_run_creates_two_camera_jobs_and_focuses_first_slot() -> None:
+def test_desktop_start_run_creates_two_camera_jobs_and_focuses_all_streams() -> None:
     _app()
     runtime = _FakeDesktopRuntime()
     window = DesktopWindow(runtime)
@@ -380,8 +380,8 @@ def test_desktop_start_run_creates_two_camera_jobs_and_focuses_first_slot() -> N
     assert runtime.created_jobs == []
     assert runtime.created_job_pairs == [({"A": 0, "B": 1}, window._build_run_config())]
     assert window.active_camera_job_ids == {"A": "job-0", "B": "job-1"}
-    assert window.focused_stream_slot == "A"
-    assert window.current_job_id == "job-0"
+    assert window.focused_stream_slot == window.ALL_STREAMS_FOCUS
+    assert window.current_job_id is None
 
     window.close()
 
@@ -395,12 +395,12 @@ def test_desktop_refresh_keeps_queued_camera_jobs_active() -> None:
     }
     window = DesktopWindow(runtime)
     window.active_camera_job_ids = {"A": "job-0", "B": "job-1"}
-    window.focused_stream_slot = "A"
+    window.focused_stream_slot = window.ALL_STREAMS_FOCUS
 
     window._refresh_camera_job_group()
 
     assert window.active_camera_job_ids == {"A": "job-0", "B": "job-1"}
-    assert window.current_job_id == "job-0"
+    assert window.current_job_id is None
     assert window.run_toggle_button.text() != "▶  INITIATE"
 
     window.close()
@@ -443,7 +443,64 @@ def test_desktop_metrics_show_dual_batch_adaptive_wait_and_cross_stream_faceid()
         }
     )
 
-    assert window.metric_pacing.text() == "b2 | cap 25ms | aw 8ms | xid 4 | ai total 29.8 | cam 29.8"
+    assert window.metric_pacing.text() == "input 50% | skip 50% | b2 | cap 25ms | aw 8ms | xid 4 | ai total 29.8 | cam 29.8"
+
+    window.close()
+
+
+def test_desktop_all_stream_metrics_sum_camera_and_ai_input() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+    window.active_camera_job_ids = {"A": "job-a", "B": "job-b"}
+    window.camera_job_payloads = {
+        "A": {
+            "job_id": "job-a",
+            "status": "running",
+            "metrics": {
+                "current_capture_unique_fps": 60.0,
+                "current_ai_input_unique_fps": 37.0,
+                "current_ai_input_fps": 37.0,
+                "current_reported_source_fps": 60.0,
+                "current_processed_fps": 46.0,
+                "current_processing_ms": 21.7,
+                "dual_batch_size": 2,
+                "dual_batch_wait_ms": 12.5,
+                "dual_adaptive_batch_wait_ms": 0.0,
+                "repeat_ratio": 0.0,
+            },
+            "tracks": [{"track_id": 1, "face_bbox": (1, 1, 2, 2)}],
+            "events": [],
+        },
+        "B": {
+            "job_id": "job-b",
+            "status": "running",
+            "metrics": {
+                "current_capture_unique_fps": 60.0,
+                "current_ai_input_unique_fps": 37.5,
+                "current_ai_input_fps": 37.5,
+                "current_reported_source_fps": 60.0,
+                "current_processed_fps": 46.5,
+                "current_processing_ms": 21.5,
+                "dual_batch_size": 2,
+                "dual_batch_wait_ms": 12.5,
+                "dual_adaptive_batch_wait_ms": 0.0,
+                "repeat_ratio": 0.0,
+            },
+            "tracks": [{"track_id": 2}],
+            "events": [],
+        },
+    }
+
+    window.focused_stream_slot = window.ALL_STREAMS_FOCUS
+    window.stream_focus_combo.setCurrentIndex(window.stream_focus_combo.findData(window.ALL_STREAMS_FOCUS))
+    window._sync_focused_stream()
+
+    assert window.metric_unique_fps_current.text() == "74.50"
+    assert window.metric_reported_fps_current.text() == "120.00"
+    assert window.metric_track_count.text() == "1 face / 2 tracks"
+    assert "input 62%" in window.metric_pacing.text()
+    assert "ai total 74.5" in window.metric_pacing.text()
+    assert "cam 120.0" in window.metric_pacing.text()
 
     window.close()
 
