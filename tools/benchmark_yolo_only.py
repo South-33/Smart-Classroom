@@ -104,6 +104,7 @@ def run_case(
     model_name: str,
     mode: str,
     confidence: float,
+    detector_iou: float | None,
     detector_max_side: int | None,
     tracker_name: str,
     warmup_frames: int,
@@ -128,6 +129,8 @@ def run_case(
         "conf": confidence,
         "verbose": False,
     }
+    if detector_iou is not None:
+        infer_kwargs["iou"] = float(detector_iou)
     if detector_imgsz is not None:
         infer_kwargs["imgsz"] = detector_imgsz
 
@@ -186,6 +189,7 @@ def run_case(
         "detector_max_side": detector_max_side,
         "detector_imgsz": list(detector_imgsz) if detector_imgsz is not None else None,
         "confidence": confidence,
+        "detector_iou": detector_iou,
         "tracker": tracker_name if mode == "track" else None,
         "average_ms": average_ms,
         "p50_ms": _percentile(frame_times_ms, 50.0),
@@ -236,6 +240,7 @@ def main() -> int:
     videos = args.video or _default_videos()
     models = _resolve_models(config_payload, args.model)
     confidence = float(config_payload.get("model", {}).get("person_confidence") or 0.25)
+    detector_iou = config_payload.get("model", {}).get("detector_iou")
     detector_max_side = config_payload.get("model", {}).get("detector_max_side")
     tracker_name = str(config_payload.get("model", {}).get("tracker") or "bytetrack.yaml")
 
@@ -252,6 +257,7 @@ def main() -> int:
                         model_name=model_name,
                         mode=mode,
                         confidence=confidence,
+                        detector_iou=float(detector_iou) if detector_iou is not None else None,
                         detector_max_side=int(detector_max_side) if detector_max_side is not None else None,
                         tracker_name=tracker_name,
                         warmup_frames=args.warmup_frames,

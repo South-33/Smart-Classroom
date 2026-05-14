@@ -885,6 +885,7 @@ class JobManager:
                 tracker_name=first_config.model.tracker,
                 confidence=first_config.model.person_confidence,
                 detector_max_side=first_config.model.detector_max_side,
+                detector_iou=first_config.model.detector_iou,
                 stream_count=len(ordered_slots),
                 frame_rate=int(round(first_config.camera.active_profile().fps or 30.0)),
                 frame_rates=tracker_frame_rates,

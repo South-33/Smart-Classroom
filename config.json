@@ -5,6 +5,7 @@
     "yolo_model": "yolo26s.pt",
     "tracker": "bytetrack.yaml",
     "person_confidence": 0.3,
+    "detector_iou": 0.7,
     "detector_max_side": 640,
     "face_backend": "adaface",
     "face_det_size": [640, 640],

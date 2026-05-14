@@ -673,6 +673,7 @@ class DoorwayPipeline:
                 tracker_name=config.model.tracker,
                 confidence=config.model.person_confidence,
                 detector_max_side=config.model.detector_max_side,
+                detector_iou=config.model.detector_iou,
             )
             if enable_tracker
             else None

@@ -125,12 +125,14 @@ def track_frames(
     model_name: str,
     tracker_name: str,
     confidence: float,
+    detector_iou: float,
     detector_max_side: int,
 ) -> list[list[PersonTrack]]:
     tracker = UltralyticsTrackerBackend(
         model_name=model_name,
         tracker_name=tracker_name,
         confidence=confidence,
+        detector_iou=detector_iou,
         detector_max_side=detector_max_side,
     )
     return [tracker.track(frame) for frame in frames]
@@ -276,6 +278,7 @@ def main() -> None:
     parser.add_argument("--model", default=defaults.model.yolo_model)
     parser.add_argument("--tracker", default=defaults.model.tracker)
     parser.add_argument("--conf", type=float, default=defaults.model.person_confidence)
+    parser.add_argument("--detector-iou", type=float, default=defaults.model.detector_iou)
     parser.add_argument("--detector-max-side", type=int, default=defaults.model.detector_max_side)
     parser.add_argument("--no-video", action="store_true")
     parser.add_argument("--min-track-frames", type=int, default=8)
@@ -323,6 +326,7 @@ def main() -> None:
                     model_name=args.model,
                     tracker_name=args.tracker,
                     confidence=args.conf,
+                    detector_iou=args.detector_iou,
                     detector_max_side=args.detector_max_side,
                 ),
                 fps,
@@ -389,6 +393,7 @@ def main() -> None:
     report = {
         "model": args.model,
         "tracker": args.tracker,
+        "detector_iou": args.detector_iou,
         "detector_max_side": args.detector_max_side,
         "variants": args.variants,
         "suite_items": [{"name": name, "path": str(path), "expected": expected} for name, path, expected in suite_items],

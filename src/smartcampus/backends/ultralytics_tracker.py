@@ -29,7 +29,14 @@ def detector_imgsz_for_shape(frame_shape: tuple[int, ...], max_side: int | None)
 
 
 class UltralyticsTrackerBackend:
-    def __init__(self, model_name: str, tracker_name: str, confidence: float, detector_max_side: int | None = None) -> None:
+    def __init__(
+        self,
+        model_name: str,
+        tracker_name: str,
+        confidence: float,
+        detector_max_side: int | None = None,
+        detector_iou: float | None = None,
+    ) -> None:
         try:
             from ultralytics import YOLO
         except ImportError as exc:
@@ -39,6 +46,7 @@ class UltralyticsTrackerBackend:
         self.tracker_name = tracker_name
         self.confidence = confidence
         self.detector_max_side = detector_max_side
+        self.detector_iou = detector_iou
         self.last_non_person_detections: list[SceneDetection] = []
 
     def track(self, frame: np.ndarray) -> list[PersonTrack]:
@@ -49,6 +57,8 @@ class UltralyticsTrackerBackend:
             "conf": self.confidence,
             "verbose": False,
         }
+        if self.detector_iou is not None:
+            track_kwargs["iou"] = float(self.detector_iou)
         detector_imgsz = detector_imgsz_for_shape(frame.shape, self.detector_max_side)
         if detector_imgsz is not None:
             track_kwargs["imgsz"] = detector_imgsz

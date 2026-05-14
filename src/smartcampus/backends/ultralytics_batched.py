@@ -24,6 +24,7 @@ class UltralyticsBatchedByteTracker:
         tracker_name: str,
         confidence: float,
         detector_max_side: int | None = None,
+        detector_iou: float | None = None,
         stream_count: int = 2,
         frame_rate: int = 30,
         frame_rates: list[float | int | None] | tuple[float | int | None, ...] | None = None,
@@ -55,6 +56,7 @@ class UltralyticsBatchedByteTracker:
         ]
         self.confidence = confidence
         self.detector_max_side = detector_max_side
+        self.detector_iou = detector_iou
         self.frame_rates = tuple(max(1, rate) for rate in resolved_frame_rates)
 
     def track_frames(
@@ -73,6 +75,8 @@ class UltralyticsBatchedByteTracker:
             "conf": self.confidence,
             "verbose": False,
         }
+        if self.detector_iou is not None:
+            predict_kwargs["iou"] = float(self.detector_iou)
         if detector_imgszs and all(size == detector_imgszs[0] for size in detector_imgszs):
             if detector_imgszs[0] is not None:
                 predict_kwargs["imgsz"] = detector_imgszs[0]

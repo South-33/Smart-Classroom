@@ -342,6 +342,7 @@ def main() -> int:
             tracker_name=config.model.tracker,
             confidence=config.model.person_confidence,
             detector_max_side=config.model.detector_max_side,
+            detector_iou=config.model.detector_iou,
             stream_count=2,
             frame_rate=30,
         )

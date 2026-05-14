@@ -431,6 +431,29 @@ def test_pipeline_can_skip_internal_tracker_for_external_track_callers(monkeypat
         pipeline.process_frame(np.zeros((24, 24, 3), dtype=np.uint8), 0, 0.0)
 
 
+def test_pipeline_passes_detector_iou_to_internal_tracker(monkeypatch: pytest.MonkeyPatch) -> None:
+    tracker_kwargs: dict = {}
+
+    class FakeTracker:
+        def __init__(self, **kwargs) -> None:
+            tracker_kwargs.update(kwargs)
+
+    monkeypatch.setattr(pipeline_module, "UltralyticsTrackerBackend", FakeTracker)
+    monkeypatch.setattr(pipeline_module, "create_face_embedder", lambda _config: FakeFaceEmbedder())
+
+    DoorwayPipeline(
+        AppConfig(
+            model=ModelConfig(face_backend="insightface", detector_iou=0.45),
+            doorway=DoorwayConfig(),
+            face=FaceConfig(),
+            camera=CameraConfig(),
+        ),
+        FakeEnrollmentStore(),
+    )
+
+    assert tracker_kwargs["detector_iou"] == 0.45
+
+
 def test_open_video_capture_skips_msmf_fallback_for_windows_mjpeg_cameras(monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = CameraConfig(
         preferred_backend_order=("DSHOW", "MSMF", "DEFAULT"),

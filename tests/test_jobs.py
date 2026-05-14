@@ -552,6 +552,7 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
     assert FakeBatchedDetector.calls[0] == (0, 1)
     assert FakeBatchedDetector.init_kwargs is not None
     assert FakeBatchedDetector.init_kwargs["frame_rates"] == [60.0, 30.0]
+    assert FakeBatchedDetector.init_kwargs["detector_iou"] == pytest.approx(0.7)
     assert FakePipeline.init_kwargs == [{"enable_tracker": False}, {"enable_tracker": False}]
     assert (0,) in FakeBatchedDetector.calls
     assert records["A"].metrics["dual_batch_size"] == 1

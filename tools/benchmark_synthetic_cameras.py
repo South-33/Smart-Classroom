@@ -108,6 +108,7 @@ def _new_tracker(args: argparse.Namespace) -> UltralyticsBatchedByteTracker:
         tracker_name=args.tracker,
         confidence=args.confidence,
         detector_max_side=args.detector_max_side,
+        detector_iou=args.detector_iou,
         stream_count=2,
         frame_rate=int(round(max(args.cam_a_fps, args.cam_b_fps))),
     )
@@ -418,6 +419,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model", default="yolo26s.pt")
     parser.add_argument("--tracker", default="bytetrack.yaml")
     parser.add_argument("--confidence", type=float, default=0.35)
+    parser.add_argument("--detector-iou", type=float, default=0.7)
     parser.add_argument("--detector-max-side", type=int, default=640)
     parser.add_argument("--seconds", type=float, default=8.0)
     parser.add_argument("--warmup", type=int, default=2)
@@ -471,6 +473,7 @@ def main() -> None:
     result = {
         "specs": [asdict(spec) for spec in specs],
         "model": args.model,
+        "detector_iou": args.detector_iou,
         "detector_max_side": args.detector_max_side,
         "microbatch_wait_ms": args.microbatch_wait_ms,
         "results": [lockstep, async_result, downstream_wait_result, freshness_first_result],

@@ -155,6 +155,7 @@ def run_predict_strategies(
     video_b: Path,
     model_name: str,
     confidence: float,
+    detector_iou: float | None,
     detector_max_side: int | None,
     warmup_pairs: int,
     max_pairs: int | None,
@@ -184,6 +185,8 @@ def run_predict_strategies(
         "conf": confidence,
         "verbose": False,
     }
+    if detector_iou is not None:
+        predict_kwargs["iou"] = float(detector_iou)
 
     results: list[dict[str, Any]] = []
     strategies = ("separate", "batch", "stacked")
@@ -253,6 +256,7 @@ def run_predict_strategies(
             metadata=metadata,
             model_name=model_name,
             confidence=confidence,
+            detector_iou=detector_iou,
             detector_imgsz_a=detector_imgsz_a,
             detector_imgsz_b=detector_imgsz_b,
         )
@@ -266,6 +270,7 @@ def _run_parallel_predict_strategy(
     metadata: dict[str, Any],
     model_name: str,
     confidence: float,
+    detector_iou: float | None,
     detector_imgsz_a: tuple[int, int] | None,
     detector_imgsz_b: tuple[int, int] | None,
 ) -> dict[str, Any]:
@@ -278,6 +283,9 @@ def _run_parallel_predict_strategy(
     model_b = YOLO(model_name)
     kwargs_a: dict[str, Any] = {"conf": confidence, "verbose": False}
     kwargs_b: dict[str, Any] = {"conf": confidence, "verbose": False}
+    if detector_iou is not None:
+        kwargs_a["iou"] = float(detector_iou)
+        kwargs_b["iou"] = float(detector_iou)
     if detector_imgsz_a is not None:
         kwargs_a["imgsz"] = detector_imgsz_a
     if detector_imgsz_b is not None:
@@ -470,6 +478,11 @@ def run_pipeline_strategies(
                     tracker_name=config_payload.get("model", {}).get("tracker") or "bytetrack.yaml",
                     confidence=float(config_payload.get("model", {}).get("person_confidence") or 0.3),
                     detector_max_side=int(config_payload.get("model", {}).get("detector_max_side") or 640),
+                    detector_iou=(
+                        float(config_payload.get("model", {}).get("detector_iou"))
+                        if config_payload.get("model", {}).get("detector_iou") is not None
+                        else None
+                    ),
                     stream_count=2,
                     frame_rate=int(round(min(fps_a, fps_b))) if min(fps_a, fps_b) > 0 else 30,
                 )
@@ -534,6 +547,8 @@ def run_pipeline_strategies(
                             "conf": float(config_payload.get("model", {}).get("person_confidence") or 0.3),
                             "verbose": False,
                         }
+                        if config_payload.get("model", {}).get("detector_iou") is not None:
+                            stacked_kwargs["iou"] = float(config_payload.get("model", {}).get("detector_iou"))
                         stacked_imgsz = detector_imgsz_for_shape(
                             stacked_frame.shape,
                             int(config_payload.get("model", {}).get("detector_max_side") or 640),
@@ -652,6 +667,7 @@ def main() -> int:
 
     config_payload = _load_config(args.config)
     confidence = float(config_payload.get("model", {}).get("person_confidence") or 0.25)
+    detector_iou = config_payload.get("model", {}).get("detector_iou")
     detector_max_side = config_payload.get("model", {}).get("detector_max_side")
     model_name = args.model or str(config_payload.get("model", {}).get("yolo_model") or "yolo26s.pt")
 
@@ -664,6 +680,7 @@ def main() -> int:
                 video_b=args.video_b,
                 model_name=model_name,
                 confidence=confidence,
+                detector_iou=float(detector_iou) if detector_iou is not None else None,
                 detector_max_side=int(detector_max_side) if detector_max_side is not None else None,
                 warmup_pairs=args.warmup_pairs,
                 max_pairs=args.max_pairs,

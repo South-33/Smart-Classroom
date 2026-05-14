@@ -263,6 +263,29 @@ def test_config_accepts_explicit_detector_max_side() -> None:
     assert config.model.detector_max_side == 960
 
 
+def test_config_accepts_explicit_detector_iou() -> None:
+    config = load_config_payload(
+        {
+            "model": {
+                "detector_iou": 0.45,
+            }
+        }
+    )
+
+    assert config.model.detector_iou == 0.45
+
+
+def test_config_rejects_invalid_detector_iou() -> None:
+    with pytest.raises(ValueError, match="model.detector_iou"):
+        load_config_payload(
+            {
+                "model": {
+                    "detector_iou": 0.0,
+                }
+            }
+        )
+
+
 def test_config_rejects_tiny_detector_max_side() -> None:
     with pytest.raises(ValueError):
         load_config_payload(
