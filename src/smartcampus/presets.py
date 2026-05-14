@@ -53,7 +53,7 @@ def _build_model_config(
         "preset_label": preset_label,
         "yolo_model": yolo_model,
         "tracker": "bytetrack.yaml",
-        "person_confidence": 0.3,
+        "person_confidence": 0.4,
         "detector_iou": 0.7,
         "face_backend": face_backend,
         "face_det_size": [640, 640],
