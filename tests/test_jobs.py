@@ -522,6 +522,122 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
     assert records["B"].status == "stopped"
 
 
+def test_dual_camera_metrics_use_full_shared_batch_latency(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import smartcampus.backends.ultralytics_batched as batched_backend
+    import smartcampus.jobs as jobs_module
+    import smartcampus.pipeline as pipeline_module
+
+    manager = JobManager(tmp_path / "jobs")
+    records: dict[str, JobRecord] = {}
+    for slot_id, camera_index in {"A": 0, "B": 1}.items():
+        job_dir = tmp_path / f"latency-{slot_id}"
+        (job_dir / "output").mkdir(parents=True)
+        records[slot_id] = JobRecord(
+            job_id=f"job-latency-{slot_id}",
+            input_source_name=f"camera:{camera_index}",
+            config={},
+            job_dir=job_dir,
+            source_kind="camera",
+        )
+
+    configs = {
+        slot_id: AppConfig(
+            model=ModelConfig(),
+            doorway=DoorwayConfig(),
+            face=FaceConfig(),
+            camera=CameraConfig(camera_role=slot_id, fps=60.0),
+        )
+        for slot_id in records
+    }
+    stop_events = [record.stop_event for record in records.values()]
+
+    class FakeCapture:
+        def __init__(self, value: int) -> None:
+            self.value = value
+            self.reads = 0
+            self.opened = True
+
+        def isOpened(self) -> bool:
+            return self.opened
+
+        def read(self) -> tuple[bool, np.ndarray]:
+            self.reads += 1
+            return True, np.full((24, 32, 3), self.value + self.reads, dtype=np.uint8)
+
+        def get(self, _prop: int) -> float:
+            return 60.0
+
+        def release(self) -> None:
+            self.opened = False
+
+    captures = {0: FakeCapture(10), 1: FakeCapture(40)}
+
+    def fake_open_video_capture(camera_index: int, _camera_config: CameraConfig):
+        return captures[camera_index], None
+
+    class FakePipeline:
+        calls = 0
+
+        def __init__(self, _config: AppConfig, _enrollment_store: EnrollmentStore) -> None:
+            self.last_frame_breakdown = {"detect_ms": 0.0, "face_ms": 0.0, "render_ms": 0.0}
+            self.active_enrollment_track_ids: set[int] = set()
+
+        def can_batch_identity_embeddings(self) -> bool:
+            return False
+
+        def process_frame_with_tracks(self, frame, *_args, detect_ms=None, **_kwargs):
+            FakePipeline.calls += 1
+            if FakePipeline.calls >= 2:
+                for stop_event in stop_events:
+                    stop_event.set()
+            self.last_frame_breakdown = {"detect_ms": round(float(detect_ms or 0.0), 2), "face_ms": 0.0, "render_ms": 0.0}
+            return frame, [], []
+
+    class FakeBatchedDetector:
+        def __init__(self, **_kwargs) -> None:
+            pass
+
+        def track_frames(self, frames, stream_indices=None):
+            time.sleep(0.02)
+            return [
+                type(
+                    "FakeBatchedResult",
+                    (),
+                    {"person_tracks": [], "non_person_detections": []},
+                )()
+                for _frame in frames
+            ]
+
+    monkeypatch.setattr(pipeline_module, "open_video_capture", fake_open_video_capture)
+    monkeypatch.setattr(pipeline_module, "normalize_camera_frame", lambda frame, _cfg: frame)
+    monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
+    monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
+    monkeypatch.setattr(batched_backend, "UltralyticsBatchedByteTracker", FakeBatchedDetector)
+
+    manager._run_camera_job_pair(
+        records,
+        {"A": 0, "B": 1},
+        configs,
+        {"A": EnrollmentStore([]), "B": EnrollmentStore([])},
+    )
+
+    detect_values = [
+        float(record.metrics["detect_ms"])
+        for record in records.values()
+        if record.metrics.get("detect_ms") is not None
+    ]
+    processing_values = [
+        float(record.metrics["last_processing_ms"])
+        for record in records.values()
+        if record.metrics.get("last_processing_ms") is not None
+    ]
+    assert detect_values and max(detect_values) >= 18.0
+    assert processing_values and max(processing_values) >= 18.0
+
+
 def test_dual_camera_pair_scheduler_batches_face_id_across_ready_streams(
     tmp_path,
     monkeypatch: pytest.MonkeyPatch,

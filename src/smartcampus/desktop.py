@@ -807,7 +807,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             (self.metric_source_fps_title,    self.metric_source_fps_current,    self.metric_source_fps_average),
             (self.metric_unique_fps_title,    self.metric_unique_fps_current,    self.metric_unique_fps_average),
             (self.metric_reported_fps_title,  self.metric_reported_fps_current,  self.metric_reported_fps_average),
-            (QLabel("Per-cam cap"),            self.metric_processed_fps_current, self.metric_processed_fps_average),
+            (QLabel("AI Process FPS"),         self.metric_processed_fps_current, self.metric_processed_fps_average),
             (QLabel("Latency"),                self.metric_latency_current,       self.metric_latency_average),
             (QLabel("Tracks"),                 self.metric_track_count,           None),
         ]

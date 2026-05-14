@@ -1057,7 +1057,7 @@ class JobManager:
                     stream_indices=[stream_indices_by_slot[slot_id] for slot_id in ready_slots],
                 )
                 detect_batch_ms = (time.perf_counter() - detect_started) * 1000.0
-                shared_detect_ms = detect_batch_ms / float(len(ready_slots))
+                shared_detect_ms = detect_batch_ms
                 use_shared_faceid = (
                     len(ready_slots) > 1
                     and all(
@@ -1133,13 +1133,13 @@ class JobManager:
                                 batch_result.person_tracks,
                                 payload["labels"],
                                 detect_ms=detect_ms_for_frame,
-                                face_ms=shared_face_ms / float(len(ready_slots)),
+                                face_ms=shared_face_ms,
                                 current_track_ids=payload["current_track_ids"],
                             )
                             processing_ms = (
                                 ((time.perf_counter() - frame_started) * 1000.0)
                                 + detect_ms_for_frame
-                                + (shared_face_ms / float(len(ready_slots)))
+                                + shared_face_ms
                             )
                         else:
                             rendered, snapshots, events = pipeline.process_frame_with_tracks(
