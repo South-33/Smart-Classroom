@@ -738,7 +738,7 @@ class DoorwayPipeline:
         for track_id in disappeared_track_ids:
             state = self.identity_states.get(track_id)
             bbox = self.last_track_boxes.get(track_id)
-            if state is None or bbox is None or state.locked_label is not None:
+            if state is None or bbox is None:
                 continue
             self.recent_guest_tracks[track_id] = RecentGuestTrack(
                 track_id=track_id,
@@ -824,7 +824,7 @@ class DoorwayPipeline:
             return
 
         state = self.identity_states.pop(best_candidate.track_id, None)
-        if state is None or state.locked_label is not None:
+        if state is None:
             return
 
         self.identity_states[track.track_id] = state

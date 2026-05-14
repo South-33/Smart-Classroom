@@ -419,9 +419,9 @@ Recent harness work established a few durable rules:
 - Keep `model.detector_max_side=640` as the practical live default.
   - Lowering to `512` was basically noise on the measured clips.
   - Forcing the real 16MP live camera path up to `2048` was much slower, roughly dropping single-stream live throughput from the low-`20s FPS` range into the low-`teens`.
-- Keep `model.person_confidence=0.40` for the current YOLO26s live preset unless a wider local clip suite proves otherwise.
-  - On `Liveness test/ardu cam low light.mkv`, `tools/probe_low_light_person_duplicates.py --max-frames 600 --stride 1 --conf 0.40 --iou 0.70` kept the real person present on every frame and capped person boxes at `2` in both raw predict and batched ByteTrack paths.
-  - Lower `0.30-0.35` confidence kept recall but allowed occasional duplicate/nested person boxes on the same clip; higher `0.45-0.50` started dropping the always-present person in sampled frames.
+- Keep the live YOLO detector input permissive (`model.person_confidence=0.10`) and control new track creation through `configs/bytetrack_live.yaml`.
+  - On `Liveness test/ardu cam low light.mkv`, the explicit `predict -> BYTETracker.update` path with `track_low_thresh=0.10` and `new_track_thresh=0.35` kept the real person present across `1200` frames and stayed at max `3` tracked person boxes.
+  - Raising the detector input threshold to `0.40` reduced duplicate boxes in isolation but starved ByteTrack during weak frames, making short track dropouts more likely.
 - For dual-stream detector work, prefer async per-camera readers with opportunistic true batched inference, and treat stacked/tiled frames as a secondary experiment rather than the default plan.
   - `tools/benchmark_dual_stream.py` compares serial separate calls, true batched `predict`, vertically stacked frames, and a detector-only `separate_parallel` baseline that mirrors two runtime threads.
   - On the measured 1080p OBS pairs, batched `predict` stayed fastest, `separate_parallel` was materially slower, and stacked landed close to batch but with slightly lower person-box yield on the mixed-shape pair.

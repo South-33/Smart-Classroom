@@ -266,6 +266,7 @@ def main() -> int:
     parser.add_argument("--config", type=Path, default=ROOT_DIR / "config.json")
     parser.add_argument("--video", type=Path, default=ROOT_DIR / "Liveness test" / "ardu cam low light.mkv")
     parser.add_argument("--model", default=None)
+    parser.add_argument("--tracker", default=None)
     parser.add_argument("--conf", default="0.30,0.35,0.40,0.45,0.50")
     parser.add_argument("--iou", default="0.70,0.55")
     parser.add_argument("--nms", default="auto", help="Comma list of auto,forced")
@@ -286,7 +287,7 @@ def main() -> int:
 
     config = _load_config(args.config)
     model_name = args.model or str(config.get("model", {}).get("yolo_model") or "yolo26s.pt")
-    tracker_name = str(config.get("model", {}).get("tracker") or "bytetrack.yaml")
+    tracker_name = args.tracker or str(config.get("model", {}).get("tracker") or "bytetrack.yaml")
     detector_max_side = config.get("model", {}).get("detector_max_side")
     detector_max_side = int(detector_max_side) if detector_max_side is not None else None
     confidences = _parse_csv_floats(args.conf)

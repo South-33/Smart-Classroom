@@ -39,11 +39,16 @@ class UltralyticsTrackerBackend:
     ) -> None:
         try:
             from ultralytics import YOLO
+            from ultralytics.trackers.byte_tracker import BYTETracker
+            from ultralytics.trackers.track import YAML, check_yaml
+            from ultralytics.utils import IterableSimpleNamespace
         except ImportError as exc:
             raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
 
         self.model = YOLO(model_name)
         self.tracker_name = tracker_name
+        tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
+        self.tracker = BYTETracker(args=tracker_cfg, frame_rate=30)
         self.confidence = confidence
         self.detector_max_side = detector_max_side
         self.detector_iou = detector_iou
@@ -51,37 +56,32 @@ class UltralyticsTrackerBackend:
 
     def track(self, frame: np.ndarray) -> list[PersonTrack]:
         self.last_non_person_detections = []
-        track_kwargs = {
-            "persist": True,
-            "tracker": self.tracker_name,
+        predict_kwargs = {
             "conf": self.confidence,
             "verbose": False,
         }
         if self.detector_iou is not None:
-            track_kwargs["iou"] = float(self.detector_iou)
+            predict_kwargs["iou"] = float(self.detector_iou)
         detector_imgsz = detector_imgsz_for_shape(frame.shape, self.detector_max_side)
         if detector_imgsz is not None:
-            track_kwargs["imgsz"] = detector_imgsz
-        results = self.model.track(frame, **track_kwargs)
-        result = results[0]
+            predict_kwargs["imgsz"] = detector_imgsz
+        result = self.model.predict(frame, **predict_kwargs)[0]
         boxes = getattr(result, "boxes", None)
-        if boxes is None or boxes.id is None:
+        if boxes is None:
             return []
-
-        xyxy = boxes.xyxy.cpu().numpy().astype(int)
-        confidences = boxes.conf.cpu().numpy()
-        track_ids = boxes.id.int().cpu().tolist()
-        class_ids = boxes.cls.int().cpu().tolist() if getattr(boxes, "cls", None) is not None else [None] * len(track_ids)
+        tracked = self.tracker.update(boxes.cpu(), img=frame)
         names = getattr(result, "names", None)
 
         output: list[PersonTrack] = []
-        for bbox, score, track_id, class_id in zip(xyxy, confidences, track_ids, class_ids, strict=True):
+        for row in tracked:
+            x1, y1, x2, y2, track_id, score, class_id = row[:7]
+            class_id = int(class_id)
             class_name = self._class_name(names, class_id)
-            x1, y1, x2, y2 = bbox.tolist()
+            bbox = (int(round(x1)), int(round(y1)), int(round(x2)), int(round(y2)))
             if not self._is_person(class_id, class_name):
                 self.last_non_person_detections.append(
                     SceneDetection(
-                        bbox=(x1, y1, x2, y2),
+                        bbox=bbox,
                         confidence=float(score),
                         class_id=class_id,
                         class_name=class_name,
@@ -92,7 +92,7 @@ class UltralyticsTrackerBackend:
             output.append(
                 PersonTrack(
                     track_id=int(track_id),
-                    bbox=(x1, y1, x2, y2),
+                    bbox=bbox,
                     confidence=float(score),
                     class_id=class_id,
                     class_name=class_name,

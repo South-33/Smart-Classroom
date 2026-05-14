@@ -378,6 +378,50 @@ def test_locked_track_skips_face_pipeline_after_acceptance() -> None:
     assert pipeline.liveness_gate.variance_calls == 1
 
 
+def test_locked_identity_reuses_state_after_short_tracker_gap() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.1),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
+        camera=CameraConfig(),
+    )
+    pipeline.enrollment_store = AcceptingEnrollmentStore()
+    pipeline.face_embedder = TwoStepFaceEmbedder()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.liveness_gate = FakeLivenessGate()
+    pipeline.last_frame_breakdown = None
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=7, bbox=(20, 20, 120, 180), confidence=0.8)],
+            [],
+            [PersonTrack(track_id=12, bbox=(22, 22, 122, 182), confidence=0.42)],
+        ]
+    )
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+
+    _rendered, first_snapshots, _events = pipeline.process_frame(frame, 0, 0.0)
+    pipeline.process_frame(frame, 1, 33.3)
+    _rendered, resumed_snapshots, _events = pipeline.process_frame(frame, 2, 66.6)
+    resumed_breakdown = dict(pipeline.last_frame_breakdown or {})
+
+    assert first_snapshots[0].label == "South"
+    assert resumed_snapshots[0].track_id == 12
+    assert resumed_snapshots[0].label == "South"
+    assert resumed_snapshots[0].is_known is True
+    assert resumed_breakdown["locked_skip_tracks"] == 1
+    assert resumed_breakdown["face_detect_runs"] == 0
+    assert pipeline.face_embedder.detect_calls == 1
+    assert pipeline.face_embedder.embed_calls == 1
+
+
 def test_face_check_cadence_is_per_track_not_global_modulo() -> None:
     pipeline = DoorwayPipeline(
         AppConfig(
