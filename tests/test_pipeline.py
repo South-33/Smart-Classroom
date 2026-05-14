@@ -499,6 +499,27 @@ def test_open_video_capture_uses_explicit_dshow_for_yuy2_profiles(monkeypatch: p
     assert negotiation.delivered_height == 1080
 
 
+def test_directshow_format_selection_prefers_yuy2_for_non_mjpeg_profiles() -> None:
+    capture = pipeline_module.DirectShowCameraCapture.__new__(pipeline_module.DirectShowCameraCapture)
+    capture.profile = CameraConfig(
+        preferred_resolutions=((1920, 1080),),
+        preferred_fps=(60.0,),
+        fps=60.0,
+        prefer_mjpeg=False,
+    ).active_profile()
+
+    selected = capture._select_format(
+        [
+            {"index": 1, "media_type_str": "I420", "width": 1920, "height": 1080, "max_framerate": 60.0},
+            {"index": 2, "media_type_str": "NV12", "width": 1920, "height": 1080, "max_framerate": 60.0},
+            {"index": 3, "media_type_str": "YUY2", "width": 1920, "height": 1080, "max_framerate": 60.0},
+        ]
+    )
+
+    assert selected is not None
+    assert selected["media_type_str"] == "YUY2"
+
+
 def test_configure_camera_capture_applies_backlight_compensation() -> None:
     cfg = CameraConfig(
         preferred_resolutions=((1920, 1080),),

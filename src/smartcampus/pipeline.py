@@ -318,9 +318,15 @@ class DirectShowCameraCapture:
             self._com_initialized = True
             break
         try:
+            from pygrabber import dshow_graph
             from pygrabber.dshow_graph import FilterGraph
         except Exception as exc:
             raise RuntimeError(f"pygrabber is unavailable for DirectShow capture: {exc}") from exc
+        # Some UVC drivers expose standard pixel formats that older pygrabber
+        # builds do not list. get_formats() indexes this map directly, so patch
+        # known FourCC subtype GUIDs before enumerating device formats.
+        dshow_graph.subtypes.setdefault("{30323449-0000-0010-8000-00AA00389B71}", "I420")
+        dshow_graph.subtypes.setdefault("{3231564E-0000-0010-8000-00AA00389B71}", "NV12")
 
         self.camera_index = camera_index
         self.camera_cfg = camera_cfg
@@ -398,7 +404,14 @@ class DirectShowCameraCapture:
 
         def _score(fmt: dict[str, object]) -> tuple[int, float, float]:
             media = str(fmt.get("media_type_str") or "").upper()
-            media_score = 0 if (self.profile.prefer_mjpeg and media == "MJPG") else 1
+            if self.profile.prefer_mjpeg:
+                preferred_media = ("MJPG", "YUY2", "NV12")
+            else:
+                preferred_media = ("YUY2", "MJPG", "NV12")
+            try:
+                media_score = preferred_media.index(media)
+            except ValueError:
+                media_score = len(preferred_media)
             fmt_fps = self._format_fps(fmt)
             fps_penalty = abs(fmt_fps - desired_fps) if desired_fps else 0.0
             return (media_score, fps_penalty, -fmt_fps)
