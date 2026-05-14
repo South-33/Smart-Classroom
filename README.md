@@ -9,8 +9,8 @@ A real-time camera-based doorway tracking system for campus environments. It det
 | Layer | Component | Notes |
 |---|---|---|
 | **Person detector** | YOLO26s (Ultralytics) | Primary detector family |
-| **Tracker** | ByteTrack | Built into Ultralytics; strong MOT baseline |
-| **Face detector** | SCRFD (InsightFace) | Part of AdaFace backend; aligned 112x112 crop |
+| **Tracker** | ByteTrack | Explicit `predict -> BYTETracker.update` path with `configs/bytetrack_live.yaml` |
+| **Face detector** | SCRFD (InsightFace) | Part of AdaFace backend; CUDA first, CPU fallback; aligned 112x112 crop |
 | **Face recognizer** | AdaFace IR101 (ResNet100) | Quality-adaptive ArcFace; auto-downloads `adaface_ir101_ms1mv2.pt` |
 | **Anti-spoofing (PAD)** | MiniFASNetV2-SE (FaceNox) | ONNX at `data/models/antispoof.onnx`; current best measured local PAD baseline |
 | **Embedding variance** | Built-in passive gate | Catches static-photo attacks without a second model |
@@ -25,17 +25,17 @@ A real-time camera-based doorway tracking system for campus environments. It det
 ```text
 Frame
   -> YOLO26s -> person bboxes
-      -> ByteTrack -> tracked persons
+      -> ByteTrack -> tracked persons                         ~14-25ms detect+track on 1080p live-like clips
           -> (per track, every face_check_interval frames)
               -> Quality gates (face size, blur, brightness)
-              -> SCRFD -> face bbox + keypoints               ~6ms  CPU
-              -> PAD anti-spoof check                        ~3ms   CPU
+              -> SCRFD -> face bbox + keypoints               CUDA first, CPU fallback
+              -> PAD anti-spoof check                        CPU
                  -> SPOOF/UNCERTAIN -> reject or defer; AdaFace skipped entirely
-              -> AdaFace IR101 -> 512-d embedding            ~25ms  GPU
+              -> AdaFace IR101 -> 512-d embedding            GPU, batched when 2+ live faces are ready
                  -> only runs if PAD passed
-              -> Embedding variance gate                     ~0ms   CPU
+              -> Embedding variance gate                     CPU, negligible
                  -> SPOOF -> reject
-              -> Cosine match against enrolled identities    ~0ms   CPU
+              -> Cosine match against enrolled identities    CPU, negligible for current local enrollment size
                  -> accept / hold / unknown decision
                     -> Doorway state machine -> enter/exit event
 ```
@@ -43,6 +43,8 @@ Frame
 Identity is decided at **track level**, not frame level: the pipeline accumulates quality-gated face observations across frames before locking a label. A track cannot be locked `accepted` if any observation fails the liveness gate.
 
 The active PAD check runs **before** AdaFace so that confirmed spoof frames never pay the GPU embedding cost. When multiple tracks in the same frame pass PAD, AdaFace embedding is already batched with one face-ID forward pass for all live survivors.
+
+The timings above are deliberately coarse. Recent local harnesses measured the full live-like path at about `16.2ms` average on `phone_indoor_fullbody_walk.MOV` and `22.4ms` average on `phone_backlit_close_walk.MOV`, with `detect_ms` around `13.8-13.9ms` on those clips. Face work is bursty because the default live preset checks faces every third frame and skips AdaFace entirely for spoof/uncertain PAD results; isolated AdaFace IR101 was about `18ms` for one face or one batched multi-face forward pass on the current CUDA setup.
 
 ---
 

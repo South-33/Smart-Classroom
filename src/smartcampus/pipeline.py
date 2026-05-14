@@ -1167,7 +1167,8 @@ class DoorwayPipeline:
         )
 
         if use_twostep:
-            # 1. SCRFD detect (CPU, fast)
+            # 1. SCRFD detect. The AdaFace backend prefers CUDA and falls
+            # back to CPU through its ONNX provider list.
             self._count_face_gate("face_detect_runs")
             pre, rejection = self._detect_track_face_twostep(frame, track.bbox)
             state.last_face_rejection_reason = rejection
@@ -1180,7 +1181,8 @@ class DoorwayPipeline:
             state.last_face_bbox = pre.full_frame_bbox
             state.last_face_frame_index = frame_index
 
-            # 2. MN3 anti-spoof (CPU, ~12ms) — runs BEFORE AdaFace
+            # 2. FaceNox PAD on CPU. It runs before AdaFace so spoof or
+            # uncertain frames skip the embedding pass.
             self._count_face_gate("antispoof_runs")
             antispoof = self.liveness_gate.check_antispoof(
                 frame, pre.full_frame_pad_bbox, track.track_id
@@ -1196,7 +1198,7 @@ class DoorwayPipeline:
                 )
                 return state.guest_label  # ← AdaFace GPU skipped
 
-            # 3. AdaFace embedding (GPU, ~25ms) — only runs if MN3 passed
+            # 3. AdaFace embedding on GPU; only runs if PAD passed.
             self._count_face_gate("embed_runs")
             observation = self.face_embedder.embed_detection(pre.raw_det)  # type: ignore[attr-defined]
             state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
