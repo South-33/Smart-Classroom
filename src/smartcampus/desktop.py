@@ -2465,6 +2465,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         source_current = metrics.get("current_ai_input_fps", metrics.get("current_source_fps", metrics.get("source_fps")))
         source_average = metrics.get("ai_input_fps", metrics.get("source_fps"))
         unique_current = metrics.get("current_ai_input_unique_fps", metrics.get("current_unique_fps", metrics.get("unique_fps")))
+        unique_average = metrics.get("ai_input_unique_fps", metrics.get("unique_fps"))
         latency_current = metrics.get("current_processing_ms", metrics.get("last_processing_ms"))
         self._record_diagnostic_sample(metrics, source_current=source_current, unique_current=unique_current, latency_current=latency_current)
         self.metric_source_fps_current.setText(format_metric_value(source_current, decimals=2))
@@ -2472,7 +2473,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_reported_fps_current.setText(format_metric_value(metrics.get("current_reported_source_fps", metrics.get("reported_source_fps")), decimals=2))
         self.metric_reported_fps_average.setText(format_metric_value(metrics.get("reported_source_fps"), decimals=2))
         self.metric_unique_fps_current.setText(format_metric_value(unique_current, decimals=2))
-        self.metric_unique_fps_average.setText(format_metric_value(metrics.get("ai_input_unique_fps", metrics.get("unique_fps")), decimals=2))
+        self.metric_unique_fps_average.setText(format_metric_value(unique_average, decimals=2))
         self.metric_processed_fps_current.setText(format_metric_value(metrics.get("current_processed_fps", metrics.get("processed_fps")), decimals=2))
         self.metric_processed_fps_average.setText(format_metric_value(metrics.get("processed_fps"), decimals=2))
         self.metric_latency_current.setText(format_metric_value(latency_current, decimals=1, suffix=" ms"))
@@ -2508,7 +2509,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             else "aw --"
         )
         faceid_text = f"xid {cross_stream_faceid_candidates}" if cross_stream_faceid_batch else "xid 0"
-        dual_pacing = " | ".join((dual_text, wait_text, adaptive_wait_text, faceid_text))
+        total_ai_input_fps = None
+        if dual_batch_size is not None and unique_current is not None:
+            total_ai_input_fps = float(unique_current) * max(1, int(dual_batch_size))
+        total_ai_text = "ai total --" if total_ai_input_fps is None else f"ai total {total_ai_input_fps:.1f}"
+        dual_pacing = " | ".join((dual_text, wait_text, adaptive_wait_text, faceid_text, total_ai_text))
         pacing = f"{pacing} | {dual_pacing}" if pacing != "--" else dual_pacing
         if capture_unique_fps is not None:
             pacing = f"{pacing} | cam {float(capture_unique_fps):.1f}" if pacing != "--" else f"cam {float(capture_unique_fps):.1f}"

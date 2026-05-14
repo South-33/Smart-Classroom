@@ -439,10 +439,11 @@ def test_desktop_metrics_show_dual_batch_adaptive_wait_and_cross_stream_faceid()
             "cross_stream_faceid_batch": True,
             "cross_stream_faceid_candidates": 4,
             "current_capture_unique_fps": 29.8,
+            "current_ai_input_unique_fps": 14.9,
         }
     )
 
-    assert window.metric_pacing.text() == "b2 | cap 25ms | aw 8ms | xid 4 | cam 29.8"
+    assert window.metric_pacing.text() == "b2 | cap 25ms | aw 8ms | xid 4 | ai total 29.8 | cam 29.8"
 
     window.close()
 
@@ -453,7 +454,7 @@ def test_desktop_metrics_keep_dual_batch_fields_visible_when_missing() -> None:
 
     window._update_metrics({})
 
-    assert window.metric_pacing.text() == "b-- | cap -- | aw -- | xid 0"
+    assert window.metric_pacing.text() == "b-- | cap -- | aw -- | xid 0 | ai total --"
 
     window.close()
 
