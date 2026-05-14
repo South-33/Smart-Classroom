@@ -30,6 +30,7 @@ evaluate_passage_counter = _load_tool_module("evaluate_passage_counter")
 benchmark_face_detector = _load_tool_module("benchmark_face_detector")
 benchmark_adaface_batch = _load_tool_module("benchmark_adaface_batch")
 benchmark_cross_stream_faceid = _load_tool_module("benchmark_cross_stream_faceid")
+benchmark_dual_faceid_scheduler_sim = _load_tool_module("benchmark_dual_faceid_scheduler_sim")
 
 
 def test_yolo_benchmark_resolves_models_without_duplicates() -> None:
@@ -132,6 +133,49 @@ def test_cross_stream_faceid_summary_handles_empty_values() -> None:
         "min_ms": None,
         "max_ms": None,
     }
+
+
+def test_dual_faceid_scheduler_sim_exposes_scheduler_thread_blocking() -> None:
+    config = benchmark_dual_faceid_scheduler_sim.SimConfig(
+        seconds=5.0,
+        camera_a_fps=60.0,
+        camera_b_fps=30.0,
+        batch_wait_ms=None,
+        yolo_single_ms=22.0,
+        yolo_batch_ms=30.0,
+        face_prep_ms=25.0,
+        adaface_single_ms=25.0,
+        adaface_batch_ms=26.0,
+        render_ms=4.0,
+    )
+
+    result = benchmark_dual_faceid_scheduler_sim.run(config)
+    by_strategy = {row["strategy"]: row for row in result["results"]}
+
+    assert by_strategy["shared_on_scheduler"]["processed_fps"]["A"] < by_strategy["split_downstream"]["processed_fps"]["A"]
+    assert by_strategy["shared_on_scheduler"]["scheduler_blocked_face_ms"] > 0.0
+    assert by_strategy["shared_worker_barrier"]["processed_fps"]["A"] > by_strategy["shared_on_scheduler"]["processed_fps"]["A"]
+
+
+def test_dual_faceid_scheduler_sim_shows_detector_only_is_not_affected() -> None:
+    config = benchmark_dual_faceid_scheduler_sim.SimConfig(
+        seconds=5.0,
+        camera_a_fps=60.0,
+        camera_b_fps=30.0,
+        batch_wait_ms=None,
+        yolo_single_ms=14.0,
+        yolo_batch_ms=20.0,
+        face_prep_ms=0.0,
+        adaface_single_ms=0.0,
+        adaface_batch_ms=0.0,
+        render_ms=1.0,
+    )
+
+    result = benchmark_dual_faceid_scheduler_sim.run(config)
+    by_strategy = {row["strategy"]: row for row in result["results"]}
+
+    assert by_strategy["shared_on_scheduler"]["processed_fps"] == by_strategy["split_downstream"]["processed_fps"]
+    assert by_strategy["shared_on_scheduler"]["scheduler_blocked_face_ms"] == 0.0
 
 
 @pytest.mark.parametrize(

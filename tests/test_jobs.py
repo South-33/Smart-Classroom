@@ -431,7 +431,7 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
             model=ModelConfig(),
             doorway=DoorwayConfig(),
             face=FaceConfig(),
-            camera=CameraConfig(camera_role=slot_id, fps=30.0),
+            camera=CameraConfig(camera_role=slot_id, fps=60.0 if slot_id == "A" else 30.0),
         )
         for slot_id in records
     }
@@ -441,8 +441,9 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
     stop_events = [record.stop_event for record in records.values()]
 
     class FakeCapture:
-        def __init__(self, frames: list[np.ndarray]) -> None:
+        def __init__(self, frames: list[np.ndarray], fps: float) -> None:
             self.frames = list(frames)
+            self.fps = fps
             self.opened = True
 
         def isOpened(self) -> bool:
@@ -455,14 +456,14 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
             return True, np.full((24, 32, 3), 40, dtype=np.uint8)
 
         def get(self, _prop: int) -> float:
-            return 30.0
+            return self.fps
 
         def release(self) -> None:
             self.opened = False
 
     captures = {
-        0: FakeCapture([frame_a0, frame_a1, frame_a1, frame_a1]),
-        1: FakeCapture([frame_b0, frame_b0, frame_b0]),
+        0: FakeCapture([frame_a0, frame_a1, frame_a1, frame_a1], fps=60.0),
+        1: FakeCapture([frame_b0, frame_b0, frame_b0], fps=30.0),
     }
 
     def fake_open_video_capture(camera_index: int, _camera_config: CameraConfig):
@@ -481,9 +482,10 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
 
     class FakeBatchedDetector:
         calls: list[tuple[int, ...]] = []
+        init_kwargs: dict | None = None
 
         def __init__(self, **_kwargs) -> None:
-            pass
+            self.__class__.init_kwargs = dict(_kwargs)
 
         def track_frames(self, frames, stream_indices=None):
             indices = tuple(stream_indices or range(len(frames)))
@@ -516,6 +518,8 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
     )
 
     assert FakeBatchedDetector.calls[0] == (0, 1)
+    assert FakeBatchedDetector.init_kwargs is not None
+    assert FakeBatchedDetector.init_kwargs["frame_rates"] == [60.0, 30.0]
     assert (0,) in FakeBatchedDetector.calls
     assert records["A"].metrics["dual_batch_size"] == 1
     assert records["A"].status == "stopped"

@@ -26,6 +26,7 @@ class UltralyticsBatchedByteTracker:
         detector_max_side: int | None = None,
         stream_count: int = 2,
         frame_rate: int = 30,
+        frame_rates: list[float | int | None] | tuple[float | int | None, ...] | None = None,
     ) -> None:
         try:
             from ultralytics import YOLO
@@ -37,9 +38,24 @@ class UltralyticsBatchedByteTracker:
 
         self.model = YOLO(model_name)
         tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
-        self.trackers = [BYTETracker(args=tracker_cfg, frame_rate=frame_rate) for _ in range(max(1, int(stream_count)))]
+        tracker_count = max(1, int(stream_count))
+        if frame_rates is None:
+            resolved_frame_rates = [int(frame_rate)] * tracker_count
+        else:
+            resolved_frame_rates = [
+                int(round(float(rate))) if rate is not None and float(rate) > 0.0 else int(frame_rate)
+                for rate in frame_rates
+            ]
+            if len(resolved_frame_rates) < tracker_count:
+                resolved_frame_rates.extend([int(frame_rate)] * (tracker_count - len(resolved_frame_rates)))
+            resolved_frame_rates = resolved_frame_rates[:tracker_count]
+        self.trackers = [
+            BYTETracker(args=tracker_cfg, frame_rate=max(1, rate))
+            for rate in resolved_frame_rates
+        ]
         self.confidence = confidence
         self.detector_max_side = detector_max_side
+        self.frame_rates = tuple(max(1, rate) for rate in resolved_frame_rates)
 
     def track_frames(
         self,

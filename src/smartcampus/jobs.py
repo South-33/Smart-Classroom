@@ -797,16 +797,6 @@ class JobManager:
                     record.metrics["last_processing_ms"] = None
                     record.metrics["average_processing_ms"] = None
 
-            first_config = configs[ordered_slots[0]]
-            detector = UltralyticsBatchedByteTracker(
-                model_name=first_config.model.yolo_model,
-                tracker_name=first_config.model.tracker,
-                confidence=first_config.model.person_confidence,
-                detector_max_side=first_config.model.detector_max_side,
-                stream_count=len(ordered_slots),
-                frame_rate=int(round(first_config.camera.active_profile().fps or 30.0)),
-            )
-
             for slot_id in ordered_slots:
                 record = records[slot_id]
                 config = configs[slot_id]
@@ -881,6 +871,24 @@ class JobManager:
                 source_reported_fps[camera_index] = float(fps) if fps is not None else None
                 source_dimensions[camera_index] = (width, height)
                 self._record_source_info(record, float(fps), width, height, capture_info)
+
+            first_config = configs[ordered_slots[0]]
+            tracker_frame_rates = [
+                source_reported_fps.get(camera_indices[slot_id])
+                or configs[slot_id].camera.active_profile().fps
+                or first_config.camera.active_profile().fps
+                or 30.0
+                for slot_id in ordered_slots
+            ]
+            detector = UltralyticsBatchedByteTracker(
+                model_name=first_config.model.yolo_model,
+                tracker_name=first_config.model.tracker,
+                confidence=first_config.model.person_confidence,
+                detector_max_side=first_config.model.detector_max_side,
+                stream_count=len(ordered_slots),
+                frame_rate=int(round(first_config.camera.active_profile().fps or 30.0)),
+                frame_rates=tracker_frame_rates,
+            )
 
             batch_wait_seconds = dual_camera_batch_wait_seconds(tuple(source_reported_fps.values()))
             with self._lock:
@@ -1066,50 +1074,20 @@ class JobManager:
                         for slot_id in ready_slots
                     )
                 )
-                resolved_identity_payloads: dict[str, dict[str, Any]] = {}
-                shared_face_ms: float | None = None
+                shared_faceid_context: dict[str, Any] | None = None
                 if use_shared_faceid:
-                    face_started = time.perf_counter()
-                    pending_entries: list[tuple[str, Any]] = []
-                    for result_index, slot_id in enumerate(ready_slots):
-                        pipeline = pipelines[slot_id]
-                        current_track_ids = pipeline.prepare_identity_frame(
-                            state_snapshot[slot_id].frame_index,
-                            batch_results[result_index].person_tracks,
-                            batch_results[result_index].non_person_detections,
-                        )
-                        labels, pending = pipeline.begin_batched_identity_resolution(
-                            frames[slot_id],
-                            batch_results[result_index].person_tracks,
-                            state_snapshot[slot_id].frame_index,
-                        )
-                        if pending:
-                            pipeline._count_face_gate("embed_runs", len(pending))
-                        resolved_identity_payloads[slot_id] = {
-                            "labels": labels,
-                            "pending": pending,
-                            "current_track_ids": current_track_ids,
-                        }
-                        pending_entries.extend((slot_id, candidate) for candidate in pending)
-                    if pending_entries:
-                        shared_embedder = pipelines[ready_slots[0]].face_embedder
-                        observations = shared_embedder.embed_detections_batch(
-                            [candidate.pre.raw_det for _slot_id, candidate in pending_entries]
-                        )
-                        observations_by_slot: dict[str, list[Any]] = {slot_id: [] for slot_id in ready_slots}
-                        for (slot_id, _candidate), observation in zip(pending_entries, observations, strict=True):
-                            observations_by_slot[slot_id].append(observation)
-                        for slot_id in ready_slots:
-                            payload = resolved_identity_payloads[slot_id]
-                            pipelines[slot_id].finish_batched_identity_resolution(
-                                payload["labels"],
-                                payload["pending"],
-                                observations_by_slot[slot_id],
-                            )
-                    shared_face_ms = (time.perf_counter() - face_started) * 1000.0
-                    for payload in freshness_payloads.values():
-                        payload["cross_stream_faceid_batch"] = bool(pending_entries)
-                        payload["cross_stream_faceid_candidates"] = len(pending_entries)
+                    shared_faceid_context = {
+                        "condition": threading.Condition(),
+                        "expected": len(ready_slots),
+                        "slot_order": list(ready_slots),
+                        "payloads": {},
+                        "done": False,
+                        "error": None,
+                        "face_started": time.perf_counter(),
+                        "shared_face_ms": None,
+                        "candidate_count": 0,
+                        "batched": False,
+                    }
 
                 def _worker(
                     slot_id: str,
@@ -1121,11 +1099,84 @@ class JobManager:
                     freshness_payload: dict[str, Any],
                     record: JobRecord,
                     frame_writer: Callable[..., None],
+                    shared_context: dict[str, Any] | None,
                 ) -> None:
                     try:
                         frame_started = time.perf_counter()
-                        if slot_id in resolved_identity_payloads and shared_face_ms is not None:
-                            payload = resolved_identity_payloads[slot_id]
+                        if shared_context is not None:
+                            current_track_ids = pipeline.prepare_identity_frame(
+                                frame_state.frame_index,
+                                batch_result.person_tracks,
+                                batch_result.non_person_detections,
+                            )
+                            labels, pending = pipeline.begin_batched_identity_resolution(
+                                frame,
+                                batch_result.person_tracks,
+                                frame_state.frame_index,
+                            )
+                            if pending:
+                                pipeline._count_face_gate("embed_runs", len(pending))
+
+                            condition = shared_context["condition"]
+                            with condition:
+                                shared_context["payloads"][slot_id] = {
+                                    "pipeline": pipeline,
+                                    "labels": labels,
+                                    "pending": pending,
+                                    "current_track_ids": current_track_ids,
+                                }
+                                if len(shared_context["payloads"]) == shared_context["expected"]:
+                                    try:
+                                        pending_entries: list[tuple[str, Any]] = []
+                                        for shared_slot_id in shared_context["slot_order"]:
+                                            payload = shared_context["payloads"][shared_slot_id]
+                                            pending_entries.extend(
+                                                (shared_slot_id, candidate)
+                                                for candidate in payload["pending"]
+                                            )
+                                        if pending_entries:
+                                            shared_embedder = pipelines[shared_context["slot_order"][0]].face_embedder
+                                            observations = shared_embedder.embed_detections_batch(
+                                                [candidate.pre.raw_det for _slot_id, candidate in pending_entries]
+                                            )
+                                            observations_by_slot: dict[str, list[Any]] = {
+                                                shared_slot_id: []
+                                                for shared_slot_id in shared_context["slot_order"]
+                                            }
+                                            for (shared_slot_id, _candidate), observation in zip(
+                                                pending_entries,
+                                                observations,
+                                                strict=True,
+                                            ):
+                                                observations_by_slot[shared_slot_id].append(observation)
+                                            for shared_slot_id in shared_context["slot_order"]:
+                                                payload = shared_context["payloads"][shared_slot_id]
+                                                payload["pipeline"].finish_batched_identity_resolution(
+                                                    payload["labels"],
+                                                    payload["pending"],
+                                                    observations_by_slot[shared_slot_id],
+                                                )
+                                        shared_context["candidate_count"] = len(pending_entries)
+                                        shared_context["batched"] = bool(pending_entries)
+                                        shared_context["shared_face_ms"] = (
+                                            time.perf_counter() - shared_context["face_started"]
+                                        ) * 1000.0
+                                        shared_context["done"] = True
+                                    except Exception as exc:
+                                        shared_context["error"] = exc
+                                        shared_context["done"] = True
+                                    finally:
+                                        condition.notify_all()
+                                else:
+                                    condition.wait_for(lambda: bool(shared_context["done"]))
+                                if shared_context["error"] is not None:
+                                    raise shared_context["error"]
+                                payload = shared_context["payloads"][slot_id]
+                                shared_face_ms = float(shared_context["shared_face_ms"] or 0.0)
+                                freshness_payload["cross_stream_faceid_batch"] = bool(shared_context["batched"])
+                                freshness_payload["cross_stream_faceid_candidates"] = int(
+                                    shared_context["candidate_count"]
+                                )
                             rendered, snapshots, events = pipeline.render_frame_with_resolved_identities(
                                 frame,
                                 frame_state.frame_index,
@@ -1136,7 +1187,6 @@ class JobManager:
                                 face_ms=shared_face_ms,
                                 current_track_ids=payload["current_track_ids"],
                             )
-                            shared_identity_ms = shared_face_ms
                         else:
                             rendered, snapshots, events = pipeline.process_frame_with_tracks(
                                 frame,
@@ -1146,7 +1196,6 @@ class JobManager:
                                 non_person_detections=batch_result.non_person_detections,
                                 detect_ms=detect_ms_for_frame,
                             )
-                            shared_identity_ms = 0.0
                         frame_writer(
                             rendered,
                             snapshots,
@@ -1156,7 +1205,6 @@ class JobManager:
                         )
                         processing_ms = (
                             detect_ms_for_frame
-                            + shared_identity_ms
                             + ((time.perf_counter() - frame_started) * 1000.0)
                         )
                         timing_payload = dict(freshness_payload)
@@ -1164,6 +1212,13 @@ class JobManager:
                             timing_payload.update(pipeline.last_frame_breakdown)
                         self._record_frame_metrics(record, processing_ms, timing_payload)
                     except Exception as exc:
+                        if shared_context is not None:
+                            condition = shared_context["condition"]
+                            with condition:
+                                if shared_context.get("error") is None:
+                                    shared_context["error"] = exc
+                                shared_context["done"] = True
+                                condition.notify_all()
                         with read_condition:
                             downstream_errors[slot_id] = f"{type(exc).__name__}: {exc}"
                             read_condition.notify_all()
@@ -1187,6 +1242,7 @@ class JobManager:
                                 dict(freshness_payloads[slot_id]),
                                 records[slot_id],
                                 frame_writers[slot_id],
+                                shared_faceid_context,
                             ),
                             daemon=False,
                         )
