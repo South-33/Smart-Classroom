@@ -354,8 +354,8 @@ class JobManager:
             self._jobs[job_id] = record
 
         thread = threading.Thread(
-            target=self._run_job,
-            args=(record, config, str(camera_index), enrollment_store, False),
+            target=self._run_camera_job,
+            args=(record, camera_index, config, enrollment_store),
             daemon=True
         )
         thread.start()
@@ -478,6 +478,193 @@ class JobManager:
             with self._lock:
                 record.status = "failed"
                 record.error = str(exc)
+
+    def _run_camera_job(
+        self,
+        record: JobRecord,
+        camera_index: int,
+        config: AppConfig,
+        enrollment_store: EnrollmentStore,
+    ) -> None:
+        from .pipeline import _FrameFreshnessMonitor, _frame_has_signal, normalize_camera_frame, open_video_capture
+
+        with self._lock:
+            record.status = "running"
+            record.metrics["processed_frames"] = 0
+            record.metrics["current_processed_fps"] = None
+            record.metrics["processed_fps"] = None
+            record.metrics["last_processing_ms"] = None
+            record.metrics["average_processing_ms"] = None
+
+        events_path = record.job_dir / "output" / "events.jsonl"
+        frame_log_path = (record.job_dir / "output" / "frames.jsonl") if record.persists_frame_history else None
+        record.events_path = events_path
+        record.frame_log_path = frame_log_path
+
+        capture = None
+        event_file = None
+        frame_log_file = None
+        read_condition = threading.Condition()
+        stop_reader = threading.Event()
+        read_state = _CameraReadState()
+        reader_thread: threading.Thread | None = None
+
+        try:
+            pipeline = DoorwayPipeline(config, enrollment_store)
+            event_file = events_path.open("w", encoding="utf-8")
+            frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
+            frame_writer = self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline)
+            capture, capture_negotiation = open_video_capture(camera_index, config.camera)
+            if not capture.isOpened():
+                raise RuntimeError(f"Unable to open source: {camera_index}")
+            ok, probe = capture.read()
+            if not ok or probe is None or probe.size == 0:
+                raise RuntimeError(f"Unable to read frames from source: {camera_index}")
+            probe = normalize_camera_frame(probe, config.camera)
+            if not _frame_has_signal(probe):
+                raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
+
+            reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
+            active_camera_profile = config.camera.active_profile()
+            if active_camera_profile.forced_fps is not None:
+                fps = active_camera_profile.forced_fps
+            elif capture_negotiation is not None and capture_negotiation.delivered_fps is not None:
+                fps = capture_negotiation.delivered_fps
+            elif capture_negotiation is not None and capture_negotiation.requested_fps is not None:
+                fps = capture_negotiation.requested_fps
+            else:
+                fps = reported_fps
+
+            height, width = probe.shape[:2]
+            capture_info = None
+            if capture_negotiation is not None:
+                capture_negotiation.delivered_width = width
+                capture_negotiation.delivered_height = height
+                capture_info = asdict(capture_negotiation)
+            self._record_source_info(record, float(fps), width, height, capture_info)
+
+            pipeline_wall_start = time.monotonic()
+            capture_freshness_monitor = _FrameFreshnessMonitor()
+            ai_input_freshness_monitor = _FrameFreshnessMonitor()
+            initial_freshness = capture_freshness_monitor.update(probe, 0.0)
+            self._record_capture_freshness_metrics(record, initial_freshness)
+            read_state = _CameraReadState(
+                frame=probe,
+                timestamp_ms=0.0,
+                frame_index=0,
+                period_seconds=(1.0 / float(fps)) if fps is not None and float(fps) > 0.0 else None,
+            )
+
+            def _reader() -> None:
+                nonlocal read_state
+                next_frame_index = 1
+                previous_timestamp_ms: float | None = None
+                observed_period_seconds = read_state.period_seconds
+                try:
+                    while not stop_reader.is_set() and not record.stop_event.is_set():
+                        ok, frame = capture.read()
+                        if not ok or frame is None or frame.size == 0:
+                            with read_condition:
+                                read_state.ended = True
+                                read_condition.notify_all()
+                            return
+                        frame = normalize_camera_frame(frame, config.camera)
+                        timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
+                        if previous_timestamp_ms is not None:
+                            interval_seconds = max(0.001, (timestamp_ms - previous_timestamp_ms) / 1000.0)
+                            observed_period_seconds = (
+                                interval_seconds
+                                if observed_period_seconds is None
+                                else (observed_period_seconds * 0.8) + (interval_seconds * 0.2)
+                            )
+                        capture_freshness = capture_freshness_monitor.update(frame, timestamp_ms)
+                        self._record_capture_freshness_metrics(record, capture_freshness)
+                        with read_condition:
+                            read_state = _CameraReadState(
+                                frame=frame,
+                                timestamp_ms=timestamp_ms,
+                                frame_index=next_frame_index,
+                                period_seconds=observed_period_seconds,
+                            )
+                            read_condition.notify_all()
+                        previous_timestamp_ms = timestamp_ms
+                        next_frame_index += 1
+                except Exception as exc:
+                    with read_condition:
+                        read_state.error = str(exc)
+                        read_state.ended = True
+                        read_condition.notify_all()
+                    return
+                with read_condition:
+                    read_state.ended = True
+                    read_condition.notify_all()
+
+            reader_thread = threading.Thread(target=_reader, daemon=True)
+            reader_thread.start()
+            last_processed_index = -1
+
+            while True:
+                if record.stop_event.is_set():
+                    break
+                with read_condition:
+                    read_condition.wait_for(
+                        lambda: (
+                            read_state.error is not None
+                            or read_state.frame_index > last_processed_index
+                            or read_state.ended
+                            or record.stop_event.is_set()
+                        ),
+                        timeout=0.25,
+                    )
+                    if read_state.error:
+                        raise RuntimeError(str(read_state.error))
+                    if read_state.frame_index <= last_processed_index:
+                        if read_state.ended:
+                            break
+                        continue
+                    frame_state = read_state
+                    last_processed_index = frame_state.frame_index
+
+                if frame_state.frame is None:
+                    if frame_state.ended:
+                        break
+                    continue
+
+                frame = np.asarray(frame_state.frame).copy()
+                freshness_payload = ai_input_freshness_monitor.update(frame, frame_state.timestamp_ms)
+                frame_started = time.perf_counter()
+                rendered, snapshots, events = pipeline.process_frame(
+                    frame,
+                    frame_state.frame_index,
+                    frame_state.timestamp_ms,
+                )
+                frame_writer(rendered, snapshots, events, frame_state.frame_index, frame_state.timestamp_ms)
+                processing_ms = (time.perf_counter() - frame_started) * 1000.0
+                timing_payload = dict(freshness_payload)
+                if pipeline.last_frame_breakdown:
+                    timing_payload.update(pipeline.last_frame_breakdown)
+                self._record_frame_metrics(record, processing_ms, timing_payload)
+
+            with self._lock:
+                record.analysis = self._build_analysis_locked(record)
+                record.status = "stopped" if record.stop_event.is_set() else "completed"
+                record.output_video_name = None
+        except Exception as exc:  # pragma: no cover - runtime surface
+            with self._lock:
+                record.status = "failed"
+                record.error = str(exc)
+        finally:
+            stop_reader.set()
+            with read_condition:
+                read_condition.notify_all()
+            if reader_thread is not None:
+                reader_thread.join(timeout=1.0)
+            if capture is not None:
+                capture.release()
+            if frame_log_file is not None:
+                frame_log_file.close()
+            if event_file is not None:
+                event_file.close()
 
     def _run_preview_stream_job(
         self,

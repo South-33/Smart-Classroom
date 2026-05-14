@@ -440,6 +440,10 @@ Recent harness work established a few durable rules:
   - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
 - Arducam B0497 1080p60 should use the explicit DirectShow callback path for `YUY2`, not OpenCV's `VideoCapture.read()` DSHOW path.
   - `tools/camera_diagnostics.py --camera 1 --preview-frames 300 --warmup-frames 20 --log-every 0` measured the callback path at about `16.66 ms` average, `18.45 ms` p95, and `60.03 delivered FPS`; the OpenCV DSHOW path previously showed about `21.36 ms` average with `43.85 ms` p95 stalls.
+- Native live camera jobs should separate capture freshness from AI input cadence.
+  - Single-camera and dual-camera native runs use background readers with latest-frame handoff, so slow detection/face work drops old frames instead of blocking camera reads.
+  - The regression test `tests/test_jobs.py::test_single_camera_job_uses_latest_frame_reader` simulates a fast camera with slow AI and verifies capture counts advance beyond processed AI frames.
+  - `tools/benchmark_full_pipeline.py --output output/full_pipeline_benchmark_ai_probe.json` measured the current live-like AdaFace stack at `61.9 FPS` on `phone_indoor_fullbody_walk.MOV` and `44.7 FPS` on the harder `phone_backlit_close_walk.MOV`; the harder clip is face/PAD work, not capture starvation.
 - Desktop diagnostics intentionally use rolling windows instead of single-frame instant rates.
   - `RECENT` is about `2s`, `AVG` is about `10s`, and `Per-cam cap` is latency-derived per-camera equivalent compute capacity rather than camera-delivered FPS or summed dual-stream FPS.
   - During live AI runs, `Processed FPS` is the cadence of frames that actually reached the pipeline; use preview `Fresh FPS` to validate raw camera delivery before AI backpressure.

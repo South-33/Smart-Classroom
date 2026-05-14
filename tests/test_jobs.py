@@ -733,6 +733,78 @@ def test_job_metrics_separate_capture_and_ai_input_fps(tmp_path) -> None:
     assert metrics["current_unique_fps"] == 14.0
 
 
+def test_single_camera_job_uses_latest_frame_reader(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import smartcampus.jobs as jobs_module
+    import smartcampus.pipeline as pipeline_module
+
+    manager = JobManager(tmp_path / "jobs")
+    job_dir = tmp_path / "job"
+    (job_dir / "output").mkdir(parents=True)
+    record = JobRecord(
+        job_id="job-single",
+        input_source_name="camera:0",
+        config={},
+        job_dir=job_dir,
+        source_kind="camera",
+    )
+    config = AppConfig(
+        model=ModelConfig(),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(),
+        camera=CameraConfig(fps=60.0),
+    )
+
+    class FakeCapture:
+        def __init__(self) -> None:
+            self.frames = [
+                np.full((24, 32, 3), value, dtype=np.uint8)
+                for value in range(10, 90, 5)
+            ]
+            self.opened = True
+
+        def isOpened(self) -> bool:
+            return self.opened
+
+        def read(self) -> tuple[bool, np.ndarray | None]:
+            if not self.frames:
+                return False, None
+            time.sleep(0.001)
+            return True, self.frames.pop(0).copy()
+
+        def get(self, _prop: int) -> float:
+            return 60.0
+
+        def release(self) -> None:
+            self.opened = False
+
+    def fake_open_video_capture(_camera_index: int, _camera_config: CameraConfig):
+        return FakeCapture(), None
+
+    class FakePipeline:
+        def __init__(self, _config: AppConfig, _enrollment_store: EnrollmentStore) -> None:
+            self.last_frame_breakdown = {"detect_ms": 0.0, "face_ms": 0.0, "render_ms": 0.0}
+            self.active_enrollment_track_ids: set[int] = set()
+
+        def process_frame(self, frame, *_args):
+            time.sleep(0.006)
+            return frame, [], []
+
+    monkeypatch.setattr(pipeline_module, "open_video_capture", fake_open_video_capture)
+    monkeypatch.setattr(pipeline_module, "normalize_camera_frame", lambda frame, _cfg: frame)
+    monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
+    monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
+
+    manager._run_camera_job(record, 0, config, EnrollmentStore([]))
+
+    metrics = manager.get_metrics(record)
+    assert record.status == "completed"
+    assert metrics["capture_total_frames"] > metrics["processed_frames"]
+    assert metrics["capture_unique_frames"] > metrics["unique_frames"]
+
+
 def test_stop_marks_running_job_as_stopping(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     record = make_record(tmp_path)
