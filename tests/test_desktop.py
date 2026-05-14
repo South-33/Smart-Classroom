@@ -443,7 +443,7 @@ def test_desktop_metrics_show_dual_batch_adaptive_wait_and_cross_stream_faceid()
         }
     )
 
-    assert window.metric_pacing.text() == "input 50% | skip 50% | b2 | cap 25ms | aw 8ms | xid 4 | ai total 29.8 | cam 29.8"
+    assert window.metric_pacing.text() == "input 50% | skip 50% | dup 0.0%\nb2 | cap 25ms | aw 8ms | xid 4\nai 29.8 | cam 29.8"
 
     window.close()
 
@@ -499,8 +499,47 @@ def test_desktop_all_stream_metrics_sum_camera_and_ai_input() -> None:
     assert window.metric_reported_fps_current.text() == "120.00"
     assert window.metric_track_count.text() == "1 face / 2 tracks"
     assert "input 62%" in window.metric_pacing.text()
-    assert "ai total 74.5" in window.metric_pacing.text()
+    assert "ai 74.5" in window.metric_pacing.text()
     assert "cam 120.0" in window.metric_pacing.text()
+    assert "All streams" in window.camera_hint.text()
+
+    window.close()
+
+
+def test_desktop_all_preview_metrics_sum_recent_and_average_values() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+    window.preview_active = True
+    window.preview_metrics_by_slot = {
+        "A": {
+            "current_source_fps": 59.8,
+            "source_fps": 60.1,
+            "current_unique_fps": 60.0,
+            "unique_fps": 60.0,
+            "current_reported_source_fps": 60.0,
+            "reported_source_fps": 60.0,
+        },
+        "B": {
+            "current_source_fps": 59.9,
+            "source_fps": 60.2,
+            "current_unique_fps": 60.0,
+            "unique_fps": 60.0,
+            "current_reported_source_fps": 60.0,
+            "reported_source_fps": 60.0,
+        },
+    }
+
+    window.focused_stream_slot = window.ALL_STREAMS_FOCUS
+    window.stream_focus_combo.setCurrentIndex(window.stream_focus_combo.findData(window.ALL_STREAMS_FOCUS))
+    window._sync_focused_stream()
+
+    assert window.metric_source_fps_current.text() == "119.70"
+    assert window.metric_source_fps_average.text() == "120.30"
+    assert window.metric_unique_fps_current.text() == "120.00"
+    assert window.metric_unique_fps_average.text() == "120.00"
+    assert window.metric_reported_fps_current.text() == "120.00"
+    assert window.metric_reported_fps_average.text() == "120.00"
+    assert "All streams" in window.camera_hint.text()
 
     window.close()
 
@@ -511,7 +550,7 @@ def test_desktop_metrics_keep_dual_batch_fields_visible_when_missing() -> None:
 
     window._update_metrics({})
 
-    assert window.metric_pacing.text() == "b-- | cap -- | aw -- | xid 0 | ai total --"
+    assert window.metric_pacing.text() == "b-- | cap -- | aw -- | xid 0\nai --"
 
     window.close()
 

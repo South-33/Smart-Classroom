@@ -14,6 +14,7 @@ import cv2
 from .backends import backend_id_for_name
 from .config import default_app_config, default_config_payload
 from .hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env
+from .jobs import CURRENT_METRIC_WINDOW_SECONDS, ROLLING_METRIC_WINDOW_SECONDS
 from .runtime import SmartCampusRuntime
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
@@ -797,8 +798,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_reported_fps_title = QLabel("Camera FPS")
         self.metric_reported_fps_title.setObjectName("muted")
 
-        # RECENT is a short rolling window; AVG is the longer operator trend.
-        for col, txt in ((1, "RECENT"), (2, "AVG")):
+        # RECENT catches live regressions; AVG filters short scheduler/camera jitter.
+        for col, txt in ((1, f"RECENT {CURRENT_METRIC_WINDOW_SECONDS:g}s"), (2, f"AVG {ROLLING_METRIC_WINDOW_SECONDS:g}s")):
             hdr = QLabel(txt)
             hdr.setObjectName("muted")
             hdr.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -869,7 +870,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         metrics_layout.addWidget(res_lbl, 10, 0)
         metrics_layout.addWidget(self.metric_resolution, 10, 1, 1, 2)
 
-        metrics_layout.setColumnStretch(0, 2)
+        metrics_layout.setColumnMinimumWidth(0, 120)
+        metrics_layout.setColumnMinimumWidth(1, 170)
+        metrics_layout.setColumnMinimumWidth(2, 170)
+        metrics_layout.setColumnStretch(0, 0)
         metrics_layout.setColumnStretch(1, 1)
         metrics_layout.setColumnStretch(2, 1)
 
@@ -886,12 +890,21 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_pacing.setObjectName("metricValue")
         self.metric_face_gate.setObjectName("metricValue")
         self.metric_trend.setObjectName("muted")
-        for diagnostic_label in (self.metric_track_count, self.metric_pacing, self.metric_face_gate):
+        self.metric_pacing.setWordWrap(True)
+        self.metric_pacing.setMinimumHeight(48)
+        self.metric_pacing.setMaximumHeight(62)
+        self.metric_pacing.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.metric_resolution.setWordWrap(True)
+        self.metric_resolution.setMinimumHeight(34)
+        self.metric_resolution.setMaximumHeight(52)
+        self.metric_resolution.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        for diagnostic_label in (self.metric_track_count, self.metric_face_gate):
             diagnostic_label.setMinimumHeight(24)
             diagnostic_label.setMaximumHeight(24)
             diagnostic_label.setWordWrap(False)
             diagnostic_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        trend_lbl = QLabel("Trend")
+        self.metric_pacing.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        trend_lbl = QLabel(f"Trend {DIAGNOSTIC_HISTORY_SECONDS:g}s")
         trend_lbl.setObjectName("muted")
         metrics_layout.addWidget(trend_lbl, 11, 0)
         metrics_layout.addWidget(self.metric_trend, 11, 1, 1, 2)
@@ -1671,6 +1684,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             card.setVisible(slot_id in visible_slots)
         focusable_slots = set(selected_slots)
         focusable_slots.update(self.active_camera_job_ids.keys())
+        focusable_slots.update(
+            slot_id for slot_id in self.CAMERA_SLOT_IDS if bool(self.preview_metrics_by_slot.get(slot_id))
+        )
         if len(focusable_slots) > 1:
             valid_focuses = set(focusable_slots)
             valid_focuses.add(self.ALL_STREAMS_FOCUS)
@@ -1846,6 +1862,25 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_unique_fps_title.setText("AI Fresh FPS")
         self.metric_reported_fps_title.setText("Driver FPS")
 
+    def _set_focus_hint(self) -> None:
+        if self.focused_stream_slot == self.ALL_STREAMS_FOCUS:
+            stream_count = len(self.active_camera_job_ids) or sum(1 for metrics in self.preview_metrics_by_slot.values() if metrics)
+            suffix = f" ({stream_count} streams)" if stream_count > 1 else ""
+            self.camera_hint.setText(
+                f"Focused stream: All streams{suffix}. Totals show combined camera/AI intake; focus Camera A or B for enrollment and per-stream drilldown."
+            )
+            self.metrics_focus_hint.setText(
+                "All streams: FPS totals are summed; latency and work split show the slowest active stream."
+            )
+            return
+        focused_camera = self._selected_camera(self.focused_stream_slot)
+        if focused_camera is not None:
+            self.camera_hint.setText(
+                f"Focused stream: Camera {self.focused_stream_slot} ({focused_camera['name']}). "
+                "Use Focus Stream to drive diagnostics and enrollment."
+            )
+        self.metrics_focus_hint.setText("Focused stream: detailed metrics follow the selected camera.")
+
     def _sync_focused_stream(self) -> None:
         selected_slot = self.stream_focus_combo.currentData()
         if selected_slot == self.ALL_STREAMS_FOCUS:
@@ -1864,6 +1899,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self._update_events([])
                 self._update_metrics(aggregate_metrics)
                 self.frame_summary.setText("All streams")
+                self._set_focus_hint()
             else:
                 if self.focused_stream_slot not in self.active_camera_job_ids:
                     self.focused_stream_slot = next(iter(self.active_camera_job_ids))
@@ -1879,6 +1915,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     self._update_tracks(focused_payload.get("tracks") or [])
                     self._update_events(focused_payload.get("events") or [])
                     self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+                    self._set_focus_hint()
         elif self.preview_active:
             if self.focused_stream_slot == self.ALL_STREAMS_FOCUS and any(self.preview_metrics_by_slot.values()):
                 aggregate_metrics = {}
@@ -1893,6 +1930,18 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                         _coerce_float(metrics.get("current_unique_fps", metrics.get("unique_fps"))) or 0.0
                         for metrics in payloads
                     )
+                    aggregate_metrics["source_fps"] = sum(
+                        _coerce_float(metrics.get("source_fps")) or 0.0
+                        for metrics in payloads
+                    )
+                    aggregate_metrics["unique_fps"] = sum(
+                        _coerce_float(metrics.get("unique_fps")) or 0.0
+                        for metrics in payloads
+                    )
+                    aggregate_metrics["current_reported_source_fps"] = sum(
+                        _coerce_float(metrics.get("current_reported_source_fps", metrics.get("reported_source_fps"))) or 0.0
+                        for metrics in payloads
+                    )
                     aggregate_metrics["reported_source_fps"] = sum(
                         _coerce_float(metrics.get("reported_source_fps")) or 0.0
                         for metrics in payloads
@@ -1900,6 +1949,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self._set_metric_mode("preview")
                 self._update_metrics(aggregate_metrics)
                 self.frame_summary.setText("All preview streams")
+                self._set_focus_hint()
             else:
                 if not (self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}):
                     for slot_id in self.CAMERA_SLOT_IDS:
@@ -1910,6 +1960,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self._set_metric_mode("preview")
                 self._update_metrics(self.preview_metrics_by_slot.get(self.focused_stream_slot) or {})
                 self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+                self._set_focus_hint()
         self._sync_camera_ui_state()
 
     def _preview_selected_camera(self, _slot_id: str) -> None:
@@ -2187,13 +2238,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             else:
                 focused_metrics = self.preview_metrics_by_slot.get(self.focused_stream_slot) or {}
                 self._update_metrics(focused_metrics)
-                focused_camera = self._selected_camera(self.focused_stream_slot)
-                if focused_camera is not None:
-                    self.camera_hint.setText(
-                        f"Focused stream: Camera {self.focused_stream_slot} ({focused_camera['name']}). "
-                        "Use Focus Stream to drive diagnostics and enrollment."
-                    )
-                    self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+                self._set_focus_hint()
+                self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
             self._sync_camera_ui_state()
 
     def _tick_live_stage(self) -> None:
@@ -2642,43 +2688,44 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         capture_unique_fps = metrics.get("current_capture_unique_fps", metrics.get("capture_unique_fps"))
         capture_unique_value = _coerce_float(capture_unique_fps)
         ai_unique_value = _coerce_float(unique_current)
-        if repeated_frames is None and dropped == 0:
-            pacing = "--"
-        else:
-            pacing_parts = []
+        frame_health_parts: list[str] = []
+        if repeat_ratio is not None or repeated_frames is not None or dropped:
             if repeat_ratio is None:
-                pacing_parts.append(f"dup {repeated_frames or 0}")
+                frame_health_parts.append(f"dup {repeated_frames or 0}")
             else:
-                pacing_parts.append(f"dup {repeat_ratio * 100:.1f}%")
+                frame_health_parts.append(f"dup {repeat_ratio * 100:.1f}%")
             if max_repeat_run:
-                pacing_parts.append(f"run {max_repeat_run}")
+                frame_health_parts.append(f"run {max_repeat_run}")
             if dropped:
-                pacing_parts.append(f"drop {dropped}")
-            pacing = " | ".join(pacing_parts)
+                frame_health_parts.append(f"drop {dropped}")
+        intake_parts: list[str] = []
         if capture_unique_value is not None and ai_unique_value is not None and capture_unique_value > 0:
             input_ratio = max(0.0, min(999.0, (ai_unique_value / capture_unique_value) * 100.0))
             drop_ratio = max(0.0, 100.0 - input_ratio)
-            intake_text = f"input {input_ratio:.0f}% | skip {drop_ratio:.0f}%"
-            pacing = f"{intake_text} | {pacing}" if pacing != "--" else intake_text
-        dual_text = f"b{int(dual_batch_size)}" if dual_batch_size is not None else "b--"
-        wait_text = f"cap {float(dual_batch_wait_ms):.0f}ms" if dual_batch_wait_ms is not None else "cap --"
-        adaptive_wait_text = (
-            f"aw {float(dual_adaptive_batch_wait_ms):.0f}ms"
-            if dual_adaptive_batch_wait_ms is not None
-            else "aw --"
-        )
-        faceid_text = f"xid {cross_stream_faceid_candidates}" if cross_stream_faceid_batch else "xid 0"
+            intake_parts.extend((f"input {input_ratio:.0f}%", f"skip {drop_ratio:.0f}%"))
+        scheduler_parts = [
+            f"b{int(dual_batch_size)}" if dual_batch_size is not None else "b--",
+            f"cap {float(dual_batch_wait_ms):.0f}ms" if dual_batch_wait_ms is not None else "cap --",
+            f"aw {float(dual_adaptive_batch_wait_ms):.0f}ms" if dual_adaptive_batch_wait_ms is not None else "aw --",
+            f"xid {cross_stream_faceid_candidates}" if cross_stream_faceid_batch else "xid 0",
+        ]
         total_ai_input_fps = None
         if metrics.get("diagnostic_scope") == "all" and ai_unique_value is not None:
             total_ai_input_fps = ai_unique_value
         elif dual_batch_size is not None and ai_unique_value is not None:
             total_ai_input_fps = ai_unique_value * max(1, int(dual_batch_size))
-        total_ai_text = "ai total --" if total_ai_input_fps is None else f"ai total {total_ai_input_fps:.1f}"
-        dual_pacing = " | ".join((dual_text, wait_text, adaptive_wait_text, faceid_text, total_ai_text))
-        pacing = f"{pacing} | {dual_pacing}" if pacing != "--" else dual_pacing
+        throughput_parts = [
+            "ai --" if total_ai_input_fps is None else f"ai {total_ai_input_fps:.1f}",
+        ]
         if capture_unique_value is not None:
-            pacing = f"{pacing} | cam {capture_unique_value:.1f}" if pacing != "--" else f"cam {capture_unique_value:.1f}"
-        self.metric_pacing.setText(pacing)
+            throughput_parts.append(f"cam {capture_unique_value:.1f}")
+        line_parts = [
+            intake_parts + frame_health_parts,
+            scheduler_parts,
+            throughput_parts,
+        ]
+        pacing_lines = [" | ".join(parts) for parts in line_parts if parts]
+        self.metric_pacing.setText("\n".join(pacing_lines) if pacing_lines else "--")
         face_detect_runs = int(metrics.get("face_detect_runs") or 0)
         antispoof_runs = int(metrics.get("antispoof_runs") or 0)
         embed_runs = int(metrics.get("embed_runs") or 0)
