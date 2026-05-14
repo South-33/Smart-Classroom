@@ -371,6 +371,35 @@ def test_job_metrics_record_dual_camera_batch_shape(tmp_path) -> None:
     assert metrics["dual_adaptive_batch_wait_ms"] == 4.0
 
 
+def test_job_source_info_accepts_capture_negotiation_keys(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+
+    manager._record_source_info(
+        record,
+        60.0,
+        1920,
+        1080,
+        {
+            "requested_backend": "DSHOW",
+            "delivered_backend": "DSHOW",
+            "requested_fourcc": "YUY2",
+            "delivered_fourcc": "YUY2",
+            "requested_width": 1920,
+            "requested_height": 1080,
+            "requested_fps": 60.0,
+            "profile_id": "arducam_b0497_1080p60",
+        },
+    )
+    metrics = manager.get_metrics(record)
+
+    assert metrics["source_backend"] == "DSHOW"
+    assert metrics["source_fourcc"] == "YUY2"
+    assert metrics["requested_backend"] == "DSHOW"
+    assert metrics["requested_fourcc"] == "YUY2"
+    assert metrics["camera_profile_id"] == "arducam_b0497_1080p60"
+
+
 def test_dual_camera_batch_wait_scales_with_fastest_camera_period() -> None:
     assert dual_camera_batch_wait_seconds((60.0, 60.0)) == pytest.approx(0.0125)
     assert dual_camera_batch_wait_seconds((30.0, 10.0)) == pytest.approx(0.025)
@@ -470,7 +499,10 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
         return captures[camera_index], None
 
     class FakePipeline:
-        def __init__(self, config: AppConfig, _enrollment_store: EnrollmentStore) -> None:
+        init_kwargs: list[dict] = []
+
+        def __init__(self, config: AppConfig, _enrollment_store: EnrollmentStore, **_kwargs) -> None:
+            self.__class__.init_kwargs.append(dict(_kwargs))
             self.slot_id = config.camera.camera_role
             self.last_frame_breakdown = {"detect_ms": 0.0, "face_ms": 0.0, "render_ms": 0.0}
             self.active_enrollment_track_ids: set[int] = set()
@@ -520,6 +552,7 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
     assert FakeBatchedDetector.calls[0] == (0, 1)
     assert FakeBatchedDetector.init_kwargs is not None
     assert FakeBatchedDetector.init_kwargs["frame_rates"] == [60.0, 30.0]
+    assert FakePipeline.init_kwargs == [{"enable_tracker": False}, {"enable_tracker": False}]
     assert (0,) in FakeBatchedDetector.calls
     assert records["A"].metrics["dual_batch_size"] == 1
     assert records["A"].status == "stopped"
@@ -583,7 +616,7 @@ def test_dual_camera_metrics_use_full_shared_batch_latency(
     class FakePipeline:
         calls = 0
 
-        def __init__(self, _config: AppConfig, _enrollment_store: EnrollmentStore) -> None:
+        def __init__(self, _config: AppConfig, _enrollment_store: EnrollmentStore, **_kwargs) -> None:
             self.last_frame_breakdown = {"detect_ms": 0.0, "face_ms": 0.0, "render_ms": 0.0}
             self.active_enrollment_track_ids: set[int] = set()
 
@@ -712,7 +745,7 @@ def test_dual_camera_pair_scheduler_batches_face_id_across_ready_streams(
     shared_embedder = FakeEmbedder()
 
     class FakePipeline:
-        def __init__(self, config: AppConfig, _enrollment_store: EnrollmentStore) -> None:
+        def __init__(self, config: AppConfig, _enrollment_store: EnrollmentStore, **_kwargs) -> None:
             self.slot_id = config.camera.camera_role
             self.face_embedder = shared_embedder
             self.last_frame_breakdown = {"detect_ms": 0.0, "face_ms": 0.0, "render_ms": 0.0}
@@ -902,7 +935,7 @@ def test_single_camera_job_uses_latest_frame_reader(
         return FakeCapture(), None
 
     class FakePipeline:
-        def __init__(self, _config: AppConfig, _enrollment_store: EnrollmentStore) -> None:
+        def __init__(self, _config: AppConfig, _enrollment_store: EnrollmentStore, **_kwargs) -> None:
             self.last_frame_breakdown = {"detect_ms": 0.0, "face_ms": 0.0, "render_ms": 0.0}
             self.active_enrollment_track_ids: set[int] = set()
 

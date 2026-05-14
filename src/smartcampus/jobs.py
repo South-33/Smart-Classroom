@@ -809,7 +809,7 @@ class JobManager:
                 frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
                 events_files[slot_id] = events_file
                 frame_log_files[slot_id] = frame_log_file
-                pipeline = DoorwayPipeline(config, enrollment_store)
+                pipeline = DoorwayPipeline(config, enrollment_store, enable_tracker=False)
                 pipelines[slot_id] = pipeline
                 frame_writers[slot_id] = self._make_frame_bundle_writer(record, events_file, frame_log_file, pipeline)
                 freshness_monitors[slot_id] = _FrameFreshnessMonitor()
@@ -1348,8 +1348,8 @@ class JobManager:
             record.metrics["source_width"] = int(width)
             record.metrics["source_height"] = int(height)
             if capture_info:
-                record.metrics["source_backend"] = capture_info.get("backend")
-                record.metrics["source_fourcc"] = capture_info.get("fourcc")
+                record.metrics["source_backend"] = capture_info.get("backend") or capture_info.get("delivered_backend")
+                record.metrics["source_fourcc"] = capture_info.get("fourcc") or capture_info.get("delivered_fourcc")
                 record.metrics["requested_backend"] = capture_info.get("requested_backend")
                 record.metrics["requested_fourcc"] = capture_info.get("requested_fourcc")
                 record.metrics["requested_width"] = capture_info.get("requested_width")

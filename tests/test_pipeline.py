@@ -403,6 +403,34 @@ def test_face_check_cadence_is_per_track_not_global_modulo() -> None:
     assert state.last_face_check_frame_index == 3
 
 
+def test_pipeline_can_skip_internal_tracker_for_external_track_callers(monkeypatch: pytest.MonkeyPatch) -> None:
+    tracker_calls = 0
+
+    class FakeTracker:
+        def __init__(self, *_args, **_kwargs) -> None:
+            nonlocal tracker_calls
+            tracker_calls += 1
+
+    monkeypatch.setattr(pipeline_module, "UltralyticsTrackerBackend", FakeTracker)
+    monkeypatch.setattr(pipeline_module, "create_face_embedder", lambda _config: FakeFaceEmbedder())
+
+    pipeline = DoorwayPipeline(
+        AppConfig(
+            model=ModelConfig(face_backend="insightface"),
+            doorway=DoorwayConfig(),
+            face=FaceConfig(),
+            camera=CameraConfig(),
+        ),
+        FakeEnrollmentStore(),
+        enable_tracker=False,
+    )
+
+    assert pipeline.tracker is None
+    assert tracker_calls == 0
+    with pytest.raises(RuntimeError, match="tracker is disabled"):
+        pipeline.process_frame(np.zeros((24, 24, 3), dtype=np.uint8), 0, 0.0)
+
+
 def test_open_video_capture_skips_msmf_fallback_for_windows_mjpeg_cameras(monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = CameraConfig(
         preferred_backend_order=("DSHOW", "MSMF", "DEFAULT"),

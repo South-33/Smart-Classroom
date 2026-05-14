@@ -645,14 +645,24 @@ def open_video_capture(
 
 
 class DoorwayPipeline:
-    def __init__(self, config: AppConfig, enrollment_store: EnrollmentStore) -> None:
+    def __init__(
+        self,
+        config: AppConfig,
+        enrollment_store: EnrollmentStore,
+        *,
+        enable_tracker: bool = True,
+    ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
-        self.tracker = UltralyticsTrackerBackend(
-            model_name=config.model.yolo_model,
-            tracker_name=config.model.tracker,
-            confidence=config.model.person_confidence,
-            detector_max_side=config.model.detector_max_side,
+        self.tracker = (
+            UltralyticsTrackerBackend(
+                model_name=config.model.yolo_model,
+                tracker_name=config.model.tracker,
+                confidence=config.model.person_confidence,
+                detector_max_side=config.model.detector_max_side,
+            )
+            if enable_tracker
+            else None
         )
         self.face_embedder = create_face_embedder(config)
         self.doorway = DoorwayStateMachine(config.doorway)
@@ -1423,6 +1433,8 @@ class DoorwayPipeline:
         timestamp_ms: float
     ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
         self._ensure_runtime_state()
+        if self.tracker is None:
+            raise RuntimeError("DoorwayPipeline tracker is disabled; use process_frame_with_tracks()")
         detect_started = perf_counter()
         tracks = self.tracker.track(frame)
         detect_ms = (perf_counter() - detect_started) * 1000.0
@@ -1469,7 +1481,7 @@ class DoorwayPipeline:
         non_person_detections: list[SceneDetection] | None = None,
     ) -> set[int]:
         self._ensure_runtime_state()
-        if hasattr(self.tracker, "last_non_person_detections"):
+        if self.tracker is not None and hasattr(self.tracker, "last_non_person_detections"):
             self.tracker.last_non_person_detections = list(non_person_detections or [])
         current_track_ids = {track.track_id for track in tracks}
         disappeared_track_ids = self.last_active_track_ids - current_track_ids
