@@ -416,6 +416,7 @@ How the previous USD 160-ish pick stacks up:
 - Why it was selected before: IMX678 STARVIS 2, 8.3MP, USB3/YUY2, 1080p60, 720p90, 88 degree HFOV, better mixed doorway/backlight and 2-3 m face-size margin than 2MP modules.
 - Indoor-only concern: IMX678 has 2.0 um pixels, so B0496 / IMX462 has the stronger pure low-light photon budget at the same shutter time.
 - Decision rule: B0497 is the better one-camera all-around doorway pick; B0496 is the better value pick if the problem is simply indoor darkness causing exposure-driven blur.
+- Local test note, May 2026: the ordered B0497C / IMX678 performed very well in real testing, including very low light, and appears to switch into a bright low-light mode; treat it as a proven strong reference camera rather than only a paper contender.
 
 Cheap near-ELP-price alternatives found:
 - ELP-USB1080P03-F1L4 / SmartSens SC2210, vendor page: https://www.webcamerausb.com/elp-starvis-low-light-camera-module-00001lux-h264-30fps-1080p-usb-camera-100db-snr-for-uavsvehicles-p-554.html
@@ -487,6 +488,13 @@ ELP newer/adjacent product check:
 - ELP's USB3.0 camera category in May 2026 mostly lists variants of the same IMX291 USB3 1080p50/YUY2 core with different lenses, not a newer low-light sensor that obviously beats the SUSB1080P01 family.
 - Notable same-core variants: LC1100/no-distortion lens at USD 60.90, L80/8mm lens at USD 58.80, MFV(2.8-12)/CS varifocal at USD 72.40, and 170 degree/fisheye variants around USD 63; choose lens/FOV fit over assuming a different SKU is newer.
 - ELP global-shutter 5MP OX05B1S options around USD 150 exist and help motion geometry, but they are not the indoor value default because price approaches B0496/B0497 territory and the low-light/face-ID value is less clear than the IMX291/B0496 path.
+
+ELP vendor reply:
+- Judy from Shenzhen Ailipu / ELP replied on 2026-05-12 that L29 HFOV is about 116 degrees with F2.2 aperture, LC1100 HFOV is about 68 degrees with F2.4 aperture, both default focus ranges are 1-3 m, and both M12 lenses are manually adjustable.
+- ELP recommended LC1100 for 0.5-3 m because it is no-distortion, but its 68 degree HFOV is narrower than the current 80 degree indoor framing and F2.4 is much slower than B0496's F1.0.
+- This reduces the cheap ELP IMX291 value case for the exact low-light blur problem: the sensor/USB3 path is good, but the stock lenses give away about 4.8x (F2.2 L29) to 5.8x (F2.4 LC1100) lens light versus an F1.0 B0496-style lens.
+- AliExpress ELP USB Camera Global Vision listing captured on 2026-05-14 shows the same IMX291 USB3 1080p50/YUY2 product family at USD 58.52-60.61 plus shipping, with lens options including L36 (FOV 90), L29 (FOV 110), L28 (FOV 105), L60 (FOV 55), LC1100 (FOV 65-70), H100 (FOV 95-100), and H120 (FOV 120-125).
+- For the cheap ELP indoor gamble, L36 (FOV 90) is the best listed lens option by framing because it is closest to the current 80 degree target; remaining unknown is L36 aperture / F-number, since Judy only confirmed F-number for L29 and LC1100.
 
 ### Update Rule
 
