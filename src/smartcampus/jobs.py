@@ -1136,11 +1136,7 @@ class JobManager:
                                 face_ms=shared_face_ms,
                                 current_track_ids=payload["current_track_ids"],
                             )
-                            processing_ms = (
-                                ((time.perf_counter() - frame_started) * 1000.0)
-                                + detect_ms_for_frame
-                                + shared_face_ms
-                            )
+                            shared_identity_ms = shared_face_ms
                         else:
                             rendered, snapshots, events = pipeline.process_frame_with_tracks(
                                 frame,
@@ -1150,13 +1146,18 @@ class JobManager:
                                 non_person_detections=batch_result.non_person_detections,
                                 detect_ms=detect_ms_for_frame,
                             )
-                            processing_ms = ((time.perf_counter() - frame_started) * 1000.0) + detect_ms_for_frame
+                            shared_identity_ms = 0.0
                         frame_writer(
                             rendered,
                             snapshots,
                             events,
                             frame_state.frame_index,
                             frame_state.timestamp_ms,
+                        )
+                        processing_ms = (
+                            detect_ms_for_frame
+                            + shared_identity_ms
+                            + ((time.perf_counter() - frame_started) * 1000.0)
                         )
                         timing_payload = dict(freshness_payload)
                         if pipeline.last_frame_breakdown:
@@ -1850,9 +1851,10 @@ class JobManager:
                     + "\n"
                 )
 
+            latest_stage_frame = np.array(rendered_frame, copy=True)
             with self._lock:
                 record.latest_tracks = snapshots
-                record.latest_stage_frame = np.array(rendered_frame, copy=True)
+                record.latest_stage_frame = latest_stage_frame
                 record.latest_stage_frame_index = int(frame_index)
                 record.latest_frame_bytes_dirty = True
                 record.frame_count = frame_index + 1
