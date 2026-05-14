@@ -446,7 +446,8 @@ Recent harness work established a few durable rules:
   - `tools/benchmark_full_pipeline.py --output output/full_pipeline_benchmark_ai_probe.json` measured the current live-like AdaFace stack at `61.9 FPS` on `phone_indoor_fullbody_walk.MOV` and `44.7 FPS` on the harder `phone_backlit_close_walk.MOV`; the harder clip is face/PAD work, not capture starvation.
 - Desktop diagnostics intentionally use rolling windows instead of single-frame instant rates.
   - `RECENT` is about `2s`, `AVG` is about `10s`, and the separate trend row keeps about `30s` of min/max context.
-  - `AI Process FPS` is latency-derived processed-frame capacity rather than camera-delivered FPS or summed dual-stream FPS.
+  - Live `AI Received FPS` is every frame handed into the AI stage, while `AI Unique FPS` excludes repeated/duplicate handoffs; equal values mean the AI handoff is not duplicating frames.
+  - `Process Cap FPS` is latency-derived processed-frame capacity rather than camera-delivered FPS or summed dual-stream FPS.
   - Multi-camera diagnostics default to `All streams`: capture/driver/AI FPS are summed across active streams, while latency and work-split rows use the worst focused-stream value so one slow camera is not hidden. Focus Camera A/B only for enrollment and per-stream drilldown.
   - During live AI runs, `Processed FPS` is the cadence of frames that actually reached the pipeline; use preview `Fresh FPS` to validate raw camera delivery before AI backpressure.
   - Use preview `Fresh FPS` to judge actual camera cadence; a low `Fresh FPS` with high duplicate percentage means the capture feed is repeating frames even when the driver advertises `30 FPS`.

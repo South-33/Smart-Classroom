@@ -410,6 +410,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.stopping_camera_job_ids: dict[str, str] = {}
         self.camera_job_payloads: dict[str, dict] = {}
         self.focused_stream_slot = self.ALL_STREAMS_FOCUS
+        self._last_focusable_stream_count = 0
         self.current_frame_index = 0
         self.current_video_path: str | None = None
         self.current_camera_devices: list[dict] = []
@@ -810,7 +811,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             (self.metric_source_fps_title,    self.metric_source_fps_current,    self.metric_source_fps_average),
             (self.metric_unique_fps_title,    self.metric_unique_fps_current,    self.metric_unique_fps_average),
             (self.metric_reported_fps_title,  self.metric_reported_fps_current,  self.metric_reported_fps_average),
-            (QLabel("AI Process FPS"),         self.metric_processed_fps_current, self.metric_processed_fps_average),
+            (QLabel("Process Cap FPS"),        self.metric_processed_fps_current, self.metric_processed_fps_average),
             (QLabel("Latency"),                self.metric_latency_current,       self.metric_latency_average),
             (QLabel("Tracks"),                 self.metric_track_count,           None),
         ]
@@ -1694,7 +1695,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         else:
             valid_focuses = set(focusable_slots)
             default_focus = next(iter(focusable_slots), "A")
-        if self.focused_stream_slot not in valid_focuses:
+        should_promote_to_all = (
+            len(focusable_slots) > 1
+            and self._last_focusable_stream_count <= 1
+            and self.focused_stream_slot in self.CAMERA_SLOT_IDS
+        )
+        if self.focused_stream_slot not in valid_focuses or should_promote_to_all:
             self.focused_stream_slot = default_focus
             focus_index = self.stream_focus_combo.findData(self.focused_stream_slot)
             if focus_index >= 0:
@@ -1704,6 +1710,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.stream_focus_combo.setVisible(show_focus)
         self.stream_focus_combo.setEnabled(show_focus and self.source_mode.currentText() == "Camera")
         self._refresh_stream_summary(visible_slots, focusable_slots)
+        self._last_focusable_stream_count = len(focusable_slots)
 
     def _refresh_stream_summary(self, visible_slots: set[str], focusable_slots: set[str]) -> None:
         dual_view = len(focusable_slots) > 1
@@ -1858,8 +1865,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.metric_unique_fps_title.setText("Fresh FPS")
             self.metric_reported_fps_title.setText("Driver FPS")
             return
-        self.metric_source_fps_title.setText("AI Input FPS")
-        self.metric_unique_fps_title.setText("AI Fresh FPS")
+        self.metric_source_fps_title.setText("AI Received FPS")
+        self.metric_unique_fps_title.setText("AI Unique FPS")
         self.metric_reported_fps_title.setText("Driver FPS")
 
     def _set_focus_hint(self) -> None:

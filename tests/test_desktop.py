@@ -386,6 +386,30 @@ def test_desktop_start_run_creates_two_camera_jobs_and_focuses_all_streams() -> 
     window.close()
 
 
+def test_desktop_promotes_camera_focus_to_all_when_second_stream_appears() -> None:
+    _app()
+    runtime = _FakeDesktopRuntime()
+    runtime.cameras_payload = {
+        "cameras": [
+            {"index": 0, "name": "Cam A"},
+            {"index": 1, "name": "Cam B"},
+        ]
+    }
+    window = DesktopWindow(runtime)
+    window._populate_camera_list(runtime.cameras_payload["cameras"])
+    window.focused_stream_slot = "A"
+    window.stream_focus_combo.setCurrentIndex(window.stream_focus_combo.findData("A"))
+    window._last_focusable_stream_count = 1
+
+    window.camera_slot_combos["B"].setCurrentIndex(window.camera_slot_combos["B"].findData(1))
+    window._sync_camera_ui_state()
+
+    assert window.focused_stream_slot == window.ALL_STREAMS_FOCUS
+    assert window.stream_focus_combo.currentData() == window.ALL_STREAMS_FOCUS
+
+    window.close()
+
+
 def test_desktop_refresh_keeps_queued_camera_jobs_active() -> None:
     _app()
     runtime = _FakeDesktopRuntime()
