@@ -61,8 +61,8 @@ class FaceQualityConfig:
     min_inter_eye_distance_px: float = 16.0
     max_nose_offset_ratio: float = 0.58
     max_crop_edge_touch_ratio: float = 0.08
-    blur_laplacian_reject_below: float = 12.0
-    blur_laplacian_good_above: float = 80.0
+    blur_laplacian_reject_below: float = 3.5
+    blur_laplacian_good_above: float = 45.0
     mean_luma_reject_below: float = 28.0
     mean_luma_reject_above: float = 242.0
     contrast_std_reject_below: float = 12.0

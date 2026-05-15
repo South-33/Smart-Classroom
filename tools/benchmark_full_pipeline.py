@@ -132,13 +132,18 @@ def run_case(*, video_path: Path, config_payload: dict[str, Any], persist_video:
             if render_ms is not None:
                 render_samples_ms.append(float(render_ms))
                 known_parts.append(float(render_ms))
-            counters = payload.get("face_gate_counts")
-            if isinstance(counters, dict):
-                for key, value in counters.items():
-                    try:
-                        gate_counter_totals[key] = gate_counter_totals.get(key, 0) + int(value)
-                    except (TypeError, ValueError):
-                        continue
+            for key, value in payload.items():
+                if not (
+                    key.endswith("_runs")
+                    or key.endswith("_skips")
+                    or key.startswith("quality_skip_")
+                    or key in {"tracked_persons", "face_checks_scheduled"}
+                ):
+                    continue
+                try:
+                    gate_counter_totals[key] = gate_counter_totals.get(key, 0) + int(value)
+                except (TypeError, ValueError):
+                    continue
             if known_parts:
                 other_samples_ms.append(max(0.0, float(processing_ms) - sum(known_parts)))
 

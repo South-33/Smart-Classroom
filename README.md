@@ -190,6 +190,10 @@ python tools/calibrate_face_quality_gate.py --input "Liveness test" --every 15 -
 
 The tool exports accepted/rejected crop examples, `face_quality_metrics.jsonl`, `face_quality_metrics.csv`, and `summary.json` with pass rates and reason counts. Use this before tightening thresholds; tune for stable AdaFace evidence and enough usable observations per track, not for visually pretty crops.
 
+Current default blur thresholds were calibrated on the real-camera `Liveness test/` `.mkv` clips using `--every 10 --max-frames-per-source 120`, with the iPhone/Telegram clips used only as secondary sanity checks. The initial Laplacian reject threshold of `12.0` over-filtered dim but usable webcam stills and accepted only `118/172` sampled detections from the five dated real-camera clips; the current `3.5` reject / `45.0` good range accepts `154/172` on those clips while still rejecting the tested side/profile stills through landmark geometry.
+
+`ardu cam low light.mkv` is mostly side-profile/cheek crops in the sampled frames. With the tuned gate, calibration accepts `6/119` sampled detections and the live-like benchmark performs only `25` PAD/AdaFace/match calls after `185` quality checks, skipping `160` low-quality observations. That is expected for this clip unless future real-camera data shows those side crops should be trusted for face-ID.
+
 ---
 
 ## Face Recognition Model Registry
