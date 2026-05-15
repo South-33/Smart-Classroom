@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import sys
-from copy import deepcopy
+from collections import Counter, defaultdict
+from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 import cv2
 import numpy as np
@@ -18,205 +20,260 @@ if str(SRC_DIR) not in sys.path:
 
 from smartcampus.backends.factory import create_face_embedder  # noqa: E402
 from smartcampus.config import load_config_payload  # noqa: E402
-from smartcampus.liveness import LivenessGate  # noqa: E402
-from smartcampus.utils import blur_score, brightness_score, clamp_box, motion_anisotropy_score  # noqa: E402
+from smartcampus.face_quality import FaceQualityGate  # noqa: E402
 
 
-DEFAULT_GAUSSIAN_SIGMAS = (0.5, 1.0, 1.5, 2.0, 3.0)
-DEFAULT_MOTION_LENGTHS = (5, 9, 13, 17, 21)
-DEFAULT_MOTION_ANGLES = (0, 45, 90, 135)
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
 
-def _iter_frames(path: Path, max_frames: int):
-    if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".bmp", ".webp"}:
-        frame = cv2.imread(str(path))
-        if frame is None:
-            raise RuntimeError(f"Failed to load image: {path}")
-        yield frame
+def _iter_sources(paths: list[Path]) -> Iterable[Path]:
+    for path in paths:
+        if path.is_dir():
+            for child in sorted(path.rglob("*")):
+                if child.suffix.lower() in IMAGE_SUFFIXES or child.suffix.lower() in {".mp4", ".mov", ".avi", ".mkv"}:
+                    yield child
+        else:
+            yield path
+
+
+def _iter_frames(path: Path, *, every: int, max_frames: int | None) -> Iterable[tuple[int, np.ndarray]]:
+    if path.suffix.lower() in IMAGE_SUFFIXES:
+        frame = cv2.imread(str(path), cv2.IMREAD_COLOR)
+        if frame is not None:
+            yield 0, frame
         return
 
     cap = cv2.VideoCapture(str(path))
     try:
-        for _ in range(max_frames):
+        index = 0
+        emitted = 0
+        while True:
             ok, frame = cap.read()
             if not ok or frame is None:
                 break
-            yield frame
+            if index % every == 0:
+                yield index, frame
+                emitted += 1
+                if max_frames is not None and emitted >= max_frames:
+                    break
+            index += 1
     finally:
         cap.release()
 
 
-def _motion_kernel(length: int, angle_deg: float) -> np.ndarray:
-    length = max(3, int(length))
-    if length % 2 == 0:
-        length += 1
-    kernel = np.zeros((length, length), dtype=np.float32)
-    kernel[length // 2, :] = 1.0
-    center = (length / 2.0 - 0.5, length / 2.0 - 0.5)
-    matrix = cv2.getRotationMatrix2D(center, angle_deg, 1.0)
-    rotated = cv2.warpAffine(kernel, matrix, (length, length))
-    total = float(rotated.sum())
-    if total <= 0.0:
-        rotated[length // 2, length // 2] = 1.0
-        total = 1.0
-    return rotated / total
+def _full_landmarks(det: object) -> np.ndarray | None:
+    landmarks = getattr(det, "landmarks", None)
+    if landmarks is None:
+        return None
+    return np.asarray(landmarks, dtype=np.float32).reshape(-1, 2)
 
 
-def _apply_gaussian(image: np.ndarray, sigma: float) -> np.ndarray:
-    return cv2.GaussianBlur(image, ksize=(0, 0), sigmaX=sigma, sigmaY=sigma)
+def _safe_name(path: Path, frame_index: int) -> str:
+    return f"{path.stem}_f{frame_index:06d}"
 
 
-def _apply_motion(image: np.ndarray, length: int, angle_deg: float) -> np.ndarray:
-    kernel = _motion_kernel(length, angle_deg)
-    return cv2.filter2D(image, -1, kernel)
+def _write_crop(out_dir: Path, name: str, crop: np.ndarray) -> str | None:
+    if crop.size == 0:
+        return None
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / f"{name}.jpg"
+    cv2.imwrite(str(target), crop, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
+    return str(target)
 
 
-def _evaluate_region(face_embedder: Any, liveness_gate: LivenessGate | None, region: np.ndarray) -> dict[str, Any]:
-    metrics = {
-        "blur_score": blur_score(region),
-        "brightness_score": brightness_score(region),
-        "motion_anisotropy_score": motion_anisotropy_score(region),
+def _row_from_result(
+    *,
+    source: Path,
+    frame_index: int,
+    stage: str,
+    rejection: str | None,
+    quality: object | None,
+    crop_path: str | None,
+    embedding_norm: float | None,
+) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "source": str(source),
+        "frame_index": frame_index,
+        "stage": stage,
+        "det_rejection": rejection,
+        "crop_path": crop_path,
+        "embedding_norm": embedding_norm,
     }
-
-    if not hasattr(face_embedder, "detect_best"):
-        raise RuntimeError("This calibration tool currently expects a detect_best()-capable embedder.")
-
-    pre, rejection = face_embedder.detect_best(region)
-    if pre is None:
-        metrics.update({"stage": "detect", "passed": False, "reason": rejection})
-        return metrics
-
-    metrics["det_confidence"] = float(pre.confidence)
-    metrics["passed_detect"] = True
-
-    if liveness_gate is not None:
-        pad_bbox = getattr(pre, "pad_bbox", None) or getattr(pre, "bbox", None)
-        if pad_bbox is None:
-            metrics.update({"stage": "antispoof", "passed": False, "reason": "No PAD bbox"})
-            return metrics
-        live = liveness_gate.check_antispoof(region, pad_bbox, track_id=0)
-        metrics["antispoof_score"] = live.antispoof_score
-        metrics["antispoof_status"] = live.status
-        if not live.is_live:
-            metrics.update({"stage": "antispoof", "passed": False, "reason": live.reason})
-            return metrics
-
-    observation = face_embedder.embed_detection(pre)
-    metrics.update(
+    if quality is None:
+        row.update(
+            {
+                "quality_passed": False,
+                "usable_for_liveness": False,
+                "usable_for_face_id": False,
+                "quality_score": None,
+                "quality_reasons": rejection or "detect_failed",
+            }
+        )
+        return row
+    row.update(
         {
-            "stage": "embed",
-            "passed": True,
-            "embedding_norm": float(np.linalg.norm(observation.embedding)),
-            "embedding_confidence": float(observation.confidence),
+            "quality_passed": bool(quality.passed),
+            "usable_for_liveness": bool(quality.usable_for_liveness),
+            "usable_for_face_id": bool(quality.usable_for_face_id),
+            "quality_score": quality.quality_score,
+            "quality_reasons": "|".join(quality.reasons),
         }
     )
-    return metrics
+    row.update(quality.metrics)
+    return row
 
 
-def _extract_face_region(face_embedder: Any, frame: np.ndarray) -> tuple[np.ndarray, tuple[int, int, int, int]]:
-    if not hasattr(face_embedder, "detect_best"):
-        raise RuntimeError("This calibration tool currently expects a detect_best()-capable embedder.")
-    pre, rejection = face_embedder.detect_best(frame)
-    if pre is None:
-        raise RuntimeError(f"Could not find a usable face in the source frame: {rejection}")
-    x1, y1, x2, y2 = pre.bbox
-    width = x2 - x1
-    height = y2 - y1
-    center_x = x1 + width / 2.0
-    center_y = y1 + height / 2.0
-    region_width = int(round(width * 2.2))
-    region_height = int(round(height * 2.0))
-    rx1 = int(round(center_x - region_width / 2.0))
-    ry1 = int(round(center_y - region_height / 2.0))
-    rx2 = int(round(center_x + region_width / 2.0))
-    ry2 = int(round(center_y + region_height / 2.0))
-    rx1, ry1, rx2, ry2 = clamp_box((rx1, ry1, rx2, ry2), frame.shape[1], frame.shape[0])
-    region = frame[ry1:ry2, rx1:rx2]
-    if region.size == 0:
-        raise RuntimeError("Detected face region is empty.")
-    return region, (rx1, ry1, rx2, ry2)
+def run(
+    *,
+    inputs: list[Path],
+    config_path: Path,
+    output_dir: Path,
+    every: int,
+    max_frames_per_source: int | None,
+    export_crops: bool,
+    embed_accepted: bool,
+) -> dict[str, Any]:
+    payload = json.loads(config_path.read_text(encoding="utf-8"))
+    config = load_config_payload(payload)
+    embedder = create_face_embedder(config)
+    if not hasattr(embedder, "detect_best"):
+        raise RuntimeError("Face quality calibration currently requires a detect_best()-capable face backend.")
+    gate = FaceQualityGate(config.face_quality)
 
+    rows: list[dict[str, Any]] = []
+    source_stats: dict[str, Counter[str]] = defaultdict(Counter)
+    reason_counts: Counter[str] = Counter()
 
-def _find_face_region(face_embedder: Any, path: Path, max_frames: int) -> tuple[np.ndarray, tuple[int, int, int, int], int]:
-    last_error: str | None = None
-    frame_count = 0
-    for frame_count, frame in enumerate(_iter_frames(path, max_frames), start=1):
-        try:
-            region, bbox = _extract_face_region(face_embedder, frame)
-            return region, bbox, frame_count
-        except RuntimeError as exc:
-            last_error = str(exc)
-            continue
-    if frame_count == 0:
-        raise RuntimeError(f"No readable frame found in: {path}")
-    raise RuntimeError(last_error or f"Could not find a usable face in the first {max_frames} frame(s): {path}")
+    crops_root = output_dir / "crops"
+    for source in _iter_sources(inputs):
+        source_key = str(source)
+        for frame_index, frame in _iter_frames(source, every=every, max_frames=max_frames_per_source):
+            source_stats[source_key]["frames"] += 1
+            det, rejection = embedder.detect_best(frame)
+            if det is None:
+                source_stats[source_key]["detect_failed"] += 1
+                rows.append(
+                    _row_from_result(
+                        source=source,
+                        frame_index=frame_index,
+                        stage="detect_failed",
+                        rejection=rejection,
+                        quality=None,
+                        crop_path=None,
+                        embedding_norm=None,
+                    )
+                )
+                reason_counts[rejection or "detect_failed"] += 1
+                continue
 
+            quality = gate.evaluate(
+                frame=frame,
+                face_bbox=det.bbox,
+                face_crop=det.crop,
+                landmarks=_full_landmarks(det),
+            )
+            source_stats[source_key]["quality_runs"] += 1
+            if quality.usable_for_face_id:
+                source_stats[source_key]["accepted"] += 1
+                bucket = Path("accepted")
+            else:
+                source_stats[source_key]["rejected"] += 1
+                bucket = Path("rejected") / Path(quality.reasons[0] if quality.reasons else "low_quality_score")
+                for reason in quality.reasons or ["low_quality_score"]:
+                    reason_counts[reason] += 1
 
-def run_case(path: Path, config_payload: dict[str, Any], max_frames: int) -> dict[str, Any]:
-    config = load_config_payload(config_payload)
-    face_embedder = create_face_embedder(config)
-    liveness_gate = LivenessGate(config.liveness) if config.liveness.enabled else None
+            name = _safe_name(source, frame_index)
+            crop_path = None
+            if export_crops:
+                crop_path = _write_crop(crops_root / bucket, name, det.crop)
 
-    region, bbox, frame_index = _find_face_region(face_embedder, path, max_frames)
-    baseline = _evaluate_region(face_embedder, liveness_gate, region)
+            embedding_norm = None
+            if embed_accepted and quality.usable_for_face_id:
+                observation = embedder.embed_detection(det)
+                embedding_norm = float(np.linalg.norm(observation.embedding))
 
-    gaussian_results = []
-    for sigma in DEFAULT_GAUSSIAN_SIGMAS:
-        gaussian_results.append(
-                {
-                    "sigma": sigma,
-                    **_evaluate_region(face_embedder, liveness_gate, _apply_gaussian(region, sigma)),
-                }
+            rows.append(
+                _row_from_result(
+                    source=source,
+                    frame_index=frame_index,
+                    stage="accepted" if quality.usable_for_face_id else "quality_rejected",
+                    rejection=None,
+                    quality=quality,
+                    crop_path=crop_path,
+                    embedding_norm=embedding_norm,
+                )
             )
 
-    motion_results = []
-    for length in DEFAULT_MOTION_LENGTHS:
-        for angle in DEFAULT_MOTION_ANGLES:
-            motion_results.append(
-                {
-                    "length": length,
-                    "angle_deg": angle,
-                    **_evaluate_region(face_embedder, liveness_gate, _apply_motion(region, length, angle)),
-                }
-            )
+    output_dir.mkdir(parents=True, exist_ok=True)
+    jsonl_path = output_dir / "face_quality_metrics.jsonl"
+    with jsonl_path.open("w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row) + "\n")
 
-    return {
-        "source": str(path),
-        "source_frame_index": frame_index,
-        "region_bbox": bbox,
-        "region_shape": list(region.shape),
-        "baseline": baseline,
-        "gaussian": gaussian_results,
-        "motion": motion_results,
+    csv_path = output_dir / "face_quality_metrics.csv"
+    fieldnames = sorted({key for row in rows for key in row})
+    with csv_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    total_quality = sum(counter["quality_runs"] for counter in source_stats.values())
+    total_accepted = sum(counter["accepted"] for counter in source_stats.values())
+    total_rejected = sum(counter["rejected"] for counter in source_stats.values())
+    summary = {
+        "config": {
+            "face_quality": asdict(config.face_quality),
+        },
+        "totals": {
+            "sources": len(source_stats),
+            "frames": sum(counter["frames"] for counter in source_stats.values()),
+            "quality_runs": total_quality,
+            "accepted": total_accepted,
+            "rejected": total_rejected,
+            "pass_rate": None if total_quality == 0 else round(total_accepted / total_quality, 4),
+        },
+        "reason_counts": dict(reason_counts.most_common()),
+        "per_source": {
+            source: {
+                **dict(counter),
+                "pass_rate": None if counter["quality_runs"] == 0 else round(counter["accepted"] / counter["quality_runs"], 4),
+            }
+            for source, counter in source_stats.items()
+        },
+        "outputs": {
+            "jsonl": str(jsonl_path),
+            "csv": str(csv_path),
+            "crops": str(crops_root) if export_crops else None,
+        },
     }
-
-
-def run_case_safe(path: Path, config_payload: dict[str, Any], max_frames: int) -> dict[str, Any]:
-    try:
-        return run_case(path, config_payload, max_frames)
-    except Exception as exc:
-        return {
-            "source": str(path),
-            "error": str(exc),
-        }
+    summary_path = output_dir / "summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Calibrate current face-quality metrics against synthetic defocus and motion blur using the active face/PAD stack."
+        description="Export face crop quality metrics and accepted/rejected examples for threshold tuning."
     )
     parser.add_argument("--config", type=Path, default=ROOT_DIR / "config.json")
-    parser.add_argument("--input", type=Path, action="append", required=True, help="Image or video to calibrate from.")
-    parser.add_argument("--max-frames", type=int, default=300)
-    parser.add_argument("--output", type=Path, default=ROOT_DIR / "output" / "face_quality_calibration.json")
+    parser.add_argument("--input", type=Path, action="append", required=True, help="Image/video/folder to sample.")
+    parser.add_argument("--output-dir", type=Path, default=ROOT_DIR / "output" / "face_quality_calibration")
+    parser.add_argument("--every", type=int, default=15, help="Sample every Nth video frame.")
+    parser.add_argument("--max-frames-per-source", type=int, default=300)
+    parser.add_argument("--no-crops", action="store_true", help="Do not export accepted/rejected crop images.")
+    parser.add_argument("--embed-accepted", action="store_true", help="Run AdaFace on accepted crops and record embedding norm.")
     args = parser.parse_args()
 
-    config_payload = json.loads(args.config.read_text(encoding="utf-8"))
-    results = [run_case_safe(path, deepcopy(config_payload), args.max_frames) for path in args.input]
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(results, indent=2), encoding="utf-8")
-    print(json.dumps(results, indent=2))
-    print(f"\nSaved results to {args.output}")
+    summary = run(
+        inputs=args.input,
+        config_path=args.config,
+        output_dir=args.output_dir,
+        every=max(1, int(args.every)),
+        max_frames_per_source=max(1, int(args.max_frames_per_source)) if args.max_frames_per_source else None,
+        export_crops=not args.no_crops,
+        embed_accepted=bool(args.embed_accepted),
+    )
+    print(json.dumps(summary, indent=2))
     return 0
 
 

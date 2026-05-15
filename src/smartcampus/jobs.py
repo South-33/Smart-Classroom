@@ -266,6 +266,9 @@ class JobRecord:
         "face_checks_scheduled": 0,
         "face_detect_runs": 0,
         "face_detect_region_runs": 0,
+        "quality_runs": 0,
+        "quality_passes": 0,
+        "quality_skips": 0,
         "antispoof_runs": 0,
         "embed_runs": 0,
         "variance_runs": 0,
@@ -1468,6 +1471,9 @@ class JobManager:
                     "face_checks_scheduled",
                     "face_detect_runs",
                     "face_detect_region_runs",
+                    "quality_runs",
+                    "quality_passes",
+                    "quality_skips",
                     "antispoof_runs",
                     "embed_runs",
                     "variance_runs",
@@ -1475,6 +1481,9 @@ class JobManager:
                 ):
                     if key in freshness_metrics:
                         record.metrics[key] = int(freshness_metrics.get(key) or 0)
+                for key, value in freshness_metrics.items():
+                    if str(key).startswith("quality_skip_"):
+                        record.metrics[str(key)] = int(value or 0)
                 if "dual_batch_size" in freshness_metrics:
                     record.metrics["dual_batch_size"] = int(freshness_metrics.get("dual_batch_size") or 0)
                     record.metrics["dual_single_frame_batch"] = bool(freshness_metrics.get("dual_single_frame_batch"))
@@ -1575,7 +1584,10 @@ class JobManager:
             "embedding_backend": track.embedding_backend,
             "liveness_status": track.liveness_status,
             "liveness_score": track.liveness_score,
-            "liveness_variance": track.liveness_variance
+            "liveness_variance": track.liveness_variance,
+            "face_quality_score": track.face_quality_score,
+            "face_quality_reasons": track.face_quality_reasons,
+            "face_quality_metrics": track.face_quality_metrics,
         }
         if include_session and record is not None:
             payload["enrollment_session"] = self._serialize_enrollment_session(record.enrollment_sessions.get(track.track_id))
@@ -1977,6 +1989,8 @@ class JobManager:
                     "face_blur_score": round(track.face_blur_score, 2),
                     "face_brightness_score": round(track.face_brightness_score, 1),
                     "face_rejection_reason": track.face_rejection_reason,
+                    "face_quality_score": track.face_quality_score,
+                    "face_quality_reasons": track.face_quality_reasons,
                     "pose_bucket": track.pose_bucket,
                     "pose_verified": track.pose_verified,
                     "pose_yaw_deg": track.pose_yaw_deg,

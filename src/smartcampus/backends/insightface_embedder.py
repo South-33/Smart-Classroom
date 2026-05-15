@@ -102,6 +102,7 @@ class InsightFaceEmbedder:
                     crop=crop,
                     pose=pose,
                     pad_bbox=pad_bbox,
+                    landmarks=None if landmarks is None else np.asarray(landmarks, dtype=np.float32),
                 )
             )
 

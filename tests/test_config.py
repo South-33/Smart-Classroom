@@ -14,7 +14,10 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.model.detector_max_side == 640
     assert config.face.max_face_checks_per_track is None
     assert config.face.enrollment_pose.enabled is True
+    assert config.face_quality.enabled is True
+    assert config.face_quality.min_face_box_px == 42
     assert config.liveness.antispoof_providers == ("CPUExecutionProvider",)
+    assert config.liveness.antispoof_blocks_identity is False
     assert config.camera.preferred_backend_order == ("MSMF", "DEFAULT", "DSHOW")
     assert config.camera.prefer_mjpeg is False
     assert config.camera.exposure is None
@@ -29,6 +32,7 @@ def test_empty_payload_uses_same_defaults_as_none() -> None:
     assert empty_config.model == none_config.model
     assert empty_config.doorway == none_config.doorway
     assert empty_config.face == none_config.face
+    assert empty_config.face_quality == none_config.face_quality
     assert empty_config.camera == none_config.camera
     assert empty_config.liveness == none_config.liveness
 
@@ -52,6 +56,32 @@ def test_liveness_defer_config_round_trips() -> None:
 
     assert config.liveness.antispoof_defer_enabled is False
     assert config.liveness.antispoof_defer_threshold == 0.22
+
+
+def test_liveness_antispoof_blocking_config_round_trips() -> None:
+    config = load_config_payload({"liveness": {"antispoof_blocks_identity": True}})
+
+    assert config.liveness.antispoof_blocks_identity is True
+
+
+def test_face_quality_config_round_trips() -> None:
+    config = load_config_payload(
+        {
+            "face_quality": {
+                "enabled": False,
+                "min_face_box_px": 64,
+                "min_inter_eye_distance_px": 22,
+                "max_nose_offset_ratio": 0.44,
+                "min_quality_score_for_face_id": 0.61,
+            }
+        }
+    )
+
+    assert config.face_quality.enabled is False
+    assert config.face_quality.min_face_box_px == 64
+    assert config.face_quality.min_inter_eye_distance_px == 22
+    assert config.face_quality.max_nose_offset_ratio == 0.44
+    assert config.face_quality.min_quality_score_for_face_id == 0.61
 
 
 def test_camera_profile_can_override_capture_preferences() -> None:

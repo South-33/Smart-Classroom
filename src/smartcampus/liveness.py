@@ -877,9 +877,9 @@ class LivenessGate:
         """Run only the ONNX anti-spoof model for this observation.
 
         Use this BEFORE computing the AdaFace embedding (two-step pipeline path).
-        If this returns is_live=False, skip embed_detection() entirely — that is
-        the compute saving: no AdaFace GPU inference on confirmed spoof frames.
-        Follow with check_variance() after embedding if this passes.
+        In the live pipeline this result is advisory by default; set
+        liveness.antispoof_blocks_identity=true to make PAD failures skip
+        embed_detection(). Follow with check_variance() after embedding.
         """
         self._frame_counter[0] += 1
 

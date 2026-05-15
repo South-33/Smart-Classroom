@@ -55,6 +55,28 @@ class FaceConfig:
 
 
 @dataclass(slots=True)
+class FaceQualityConfig:
+    enabled: bool = True
+    min_face_box_px: int = 42
+    min_inter_eye_distance_px: float = 16.0
+    max_nose_offset_ratio: float = 0.58
+    max_crop_edge_touch_ratio: float = 0.08
+    blur_laplacian_reject_below: float = 12.0
+    blur_laplacian_good_above: float = 80.0
+    mean_luma_reject_below: float = 28.0
+    mean_luma_reject_above: float = 242.0
+    contrast_std_reject_below: float = 12.0
+    contrast_std_good_above: float = 38.0
+    black_clip_ratio_reject_above: float = 0.55
+    white_clip_ratio_reject_above: float = 0.45
+    entropy_reject_below: float = 2.4
+    entropy_good_above: float = 5.0
+    min_quality_score_for_liveness: float = 0.45
+    min_quality_score_for_face_id: float = 0.50
+    allow_liveness_when_face_id_borderline: bool = False
+
+
+@dataclass(slots=True)
 class EnrollmentPoseConfig:
     enabled: bool = True
     frontal_yaw_max_deg: float = 12.0
@@ -193,6 +215,9 @@ class LivenessConfig:
     # FaceNox and MN3 both use index 0 = real/live.
     antispoof_live_index: int = 0
     antispoof_threshold: float = 0.55      # live-score >= this → passes
+    # The current live product treats PAD as advisory by default because the
+    # model is too noisy to be the authority for identity matching.
+    antispoof_blocks_identity: bool = False
     # Scores below this are confirmed spoof; scores between this value and
     # antispoof_threshold are uncertain/deferred, not accepted as live.
     antispoof_defer_enabled: bool = True
@@ -218,6 +243,7 @@ class AppConfig:
     doorway: DoorwayConfig
     face: FaceConfig
     camera: CameraConfig
+    face_quality: FaceQualityConfig = field(default_factory=FaceQualityConfig)
     liveness: LivenessConfig = field(default_factory=LivenessConfig)
 
 
@@ -226,6 +252,7 @@ def default_app_config() -> AppConfig:
         model=ModelConfig(),
         doorway=DoorwayConfig(),
         face=FaceConfig(),
+        face_quality=FaceQualityConfig(),
         camera=CameraConfig(),
         liveness=LivenessConfig(),
     )
@@ -366,6 +393,35 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("face.enrollment_pose.depth_face_size_delta_ratio must be between 0 and 1")
     if config.face.enrollment_pose.pose_stability_frames < 1:
         raise ValueError("face.enrollment_pose.pose_stability_frames must be >= 1")
+    fq = config.face_quality
+    if fq.min_face_box_px < 1:
+        raise ValueError("face_quality.min_face_box_px must be >= 1")
+    if fq.min_inter_eye_distance_px < 1.0:
+        raise ValueError("face_quality.min_inter_eye_distance_px must be >= 1")
+    if fq.max_nose_offset_ratio <= 0.0:
+        raise ValueError("face_quality.max_nose_offset_ratio must be > 0")
+    if not 0.0 <= fq.max_crop_edge_touch_ratio <= 1.0:
+        raise ValueError("face_quality.max_crop_edge_touch_ratio must be between 0 and 1")
+    if fq.blur_laplacian_reject_below < 0.0 or fq.blur_laplacian_good_above < fq.blur_laplacian_reject_below:
+        raise ValueError("face_quality blur thresholds must satisfy 0 <= reject <= good")
+    if not 0.0 <= fq.mean_luma_reject_below <= 255.0:
+        raise ValueError("face_quality.mean_luma_reject_below must be between 0 and 255")
+    if not 0.0 <= fq.mean_luma_reject_above <= 255.0:
+        raise ValueError("face_quality.mean_luma_reject_above must be between 0 and 255")
+    if fq.mean_luma_reject_below >= fq.mean_luma_reject_above:
+        raise ValueError("face_quality luma thresholds must satisfy low < high")
+    if fq.contrast_std_reject_below < 0.0 or fq.contrast_std_good_above < fq.contrast_std_reject_below:
+        raise ValueError("face_quality contrast thresholds must satisfy 0 <= reject <= good")
+    if not 0.0 <= fq.black_clip_ratio_reject_above <= 1.0:
+        raise ValueError("face_quality.black_clip_ratio_reject_above must be between 0 and 1")
+    if not 0.0 <= fq.white_clip_ratio_reject_above <= 1.0:
+        raise ValueError("face_quality.white_clip_ratio_reject_above must be between 0 and 1")
+    if fq.entropy_reject_below < 0.0 or fq.entropy_good_above < fq.entropy_reject_below:
+        raise ValueError("face_quality entropy thresholds must satisfy 0 <= reject <= good")
+    if not 0.0 <= fq.min_quality_score_for_liveness <= 1.0:
+        raise ValueError("face_quality.min_quality_score_for_liveness must be between 0 and 1")
+    if not 0.0 <= fq.min_quality_score_for_face_id <= 1.0:
+        raise ValueError("face_quality.min_quality_score_for_face_id must be between 0 and 1")
     if config.camera.camera_role not in {"standalone", "inside_cam", "outside_cam"}:
         raise ValueError("camera.camera_role must be standalone, inside_cam, or outside_cam")
     if not config.camera.profile_id.strip():
@@ -438,12 +494,15 @@ def load_config_payload(payload: dict | None) -> AppConfig:
     model = payload.get("model", {})
     doorway = payload.get("doorway", {})
     face = payload.get("face", {})
+    face_quality = payload.get("face_quality", {})
     camera = payload.get("camera", {})
     lv_raw = payload.get("liveness") or {}
     lv: dict = lv_raw if isinstance(lv_raw, dict) else {}
     face_enrollment_pose = face.get("enrollment_pose") or {}
     if not isinstance(face_enrollment_pose, dict):
         face_enrollment_pose = {}
+    if not isinstance(face_quality, dict):
+        face_quality = {}
     camera_profiles_raw = camera.get("profiles") or {}
     if not isinstance(camera_profiles_raw, dict):
         camera_profiles_raw = {}
@@ -541,6 +600,26 @@ def load_config_payload(payload: dict | None) -> AppConfig:
                 pose_stability_frames=max(1, int(face_enrollment_pose.get("pose_stability_frames", defaults.face.enrollment_pose.pose_stability_frames)))
             )
         ),
+        face_quality=FaceQualityConfig(
+            enabled=bool(face_quality.get("enabled", defaults.face_quality.enabled)),
+            min_face_box_px=int(face_quality.get("min_face_box_px", defaults.face_quality.min_face_box_px)),
+            min_inter_eye_distance_px=float(face_quality.get("min_inter_eye_distance_px", defaults.face_quality.min_inter_eye_distance_px)),
+            max_nose_offset_ratio=float(face_quality.get("max_nose_offset_ratio", defaults.face_quality.max_nose_offset_ratio)),
+            max_crop_edge_touch_ratio=float(face_quality.get("max_crop_edge_touch_ratio", defaults.face_quality.max_crop_edge_touch_ratio)),
+            blur_laplacian_reject_below=float(face_quality.get("blur_laplacian_reject_below", defaults.face_quality.blur_laplacian_reject_below)),
+            blur_laplacian_good_above=float(face_quality.get("blur_laplacian_good_above", defaults.face_quality.blur_laplacian_good_above)),
+            mean_luma_reject_below=float(face_quality.get("mean_luma_reject_below", defaults.face_quality.mean_luma_reject_below)),
+            mean_luma_reject_above=float(face_quality.get("mean_luma_reject_above", defaults.face_quality.mean_luma_reject_above)),
+            contrast_std_reject_below=float(face_quality.get("contrast_std_reject_below", defaults.face_quality.contrast_std_reject_below)),
+            contrast_std_good_above=float(face_quality.get("contrast_std_good_above", defaults.face_quality.contrast_std_good_above)),
+            black_clip_ratio_reject_above=float(face_quality.get("black_clip_ratio_reject_above", defaults.face_quality.black_clip_ratio_reject_above)),
+            white_clip_ratio_reject_above=float(face_quality.get("white_clip_ratio_reject_above", defaults.face_quality.white_clip_ratio_reject_above)),
+            entropy_reject_below=float(face_quality.get("entropy_reject_below", defaults.face_quality.entropy_reject_below)),
+            entropy_good_above=float(face_quality.get("entropy_good_above", defaults.face_quality.entropy_good_above)),
+            min_quality_score_for_liveness=float(face_quality.get("min_quality_score_for_liveness", defaults.face_quality.min_quality_score_for_liveness)),
+            min_quality_score_for_face_id=float(face_quality.get("min_quality_score_for_face_id", defaults.face_quality.min_quality_score_for_face_id)),
+            allow_liveness_when_face_id_borderline=bool(face_quality.get("allow_liveness_when_face_id_borderline", defaults.face_quality.allow_liveness_when_face_id_borderline)),
+        ),
         camera=CameraConfig(
             room_id=str(camera.get("room_id", defaults.camera.room_id)),
             camera_role=str(camera.get("camera_role", defaults.camera.camera_role)),
@@ -572,6 +651,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             ),
             antispoof_live_index=int(lv.get("antispoof_live_index", defaults.liveness.antispoof_live_index)),
             antispoof_threshold=float(lv.get("antispoof_threshold", defaults.liveness.antispoof_threshold)),
+            antispoof_blocks_identity=bool(lv.get("antispoof_blocks_identity", defaults.liveness.antispoof_blocks_identity)),
             antispoof_defer_enabled=bool(lv.get("antispoof_defer_enabled", defaults.liveness.antispoof_defer_enabled)),
             antispoof_defer_threshold=float(lv.get("antispoof_defer_threshold", defaults.liveness.antispoof_defer_threshold)),
             antispoof_bbox_expand=float(lv.get("antispoof_bbox_expand", defaults.liveness.antispoof_bbox_expand)),

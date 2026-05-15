@@ -90,6 +90,7 @@ class OpenCvSFaceEmbedder:
                     crop=crop,
                     pose=pose,
                     pad_bbox=pad_bbox,
+                    landmarks=np.asarray(landmarks, dtype=np.float32),
                 )
             )
 

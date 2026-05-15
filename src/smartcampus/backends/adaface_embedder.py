@@ -39,6 +39,7 @@ class _FaceDetection:
     aligned: np.ndarray    # 112x112 aligned BGR crop (input for AdaFace)
     pose: object           # FacePose | None
     pad_bbox: tuple[int, int, int, int]  # crop-relative PAD box, landmark-guided
+    landmarks: np.ndarray  # crop-relative 5-point landmarks
 
 
 ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_ms1mv2/resolve/main/pretrained_model/model.pt"
@@ -153,6 +154,7 @@ class AdaFaceEmbedder:
                     aligned=aligned,
                     pose=pose,
                     pad_bbox=pad_bbox,
+                    landmarks=np.asarray(landmarks, dtype=np.float32),
                 )
                 best_key = key
 
@@ -170,8 +172,9 @@ class AdaFaceEmbedder:
     def embed_detection(self, det: _FaceDetection) -> FaceObservation:
         """Compute AdaFace embedding from a pre-detected face (the expensive GPU step).
 
-        Call detect_best() first, then only call this if the frame passed
-        the anti-spoof pre-check. That way the GPU cost is skipped on spoofs.
+        Call detect_best() first, then run PAD before this method. The current
+        live pipeline treats PAD as advisory by default, but can opt into
+        skipping this GPU call with liveness.antispoof_blocks_identity=true.
         """
         embedding = self._encode(det.aligned)
         return FaceObservation(
@@ -183,6 +186,7 @@ class AdaFaceEmbedder:
             crop=det.crop,
             pose=det.pose,
             pad_bbox=det.pad_bbox,
+            landmarks=np.asarray(det.landmarks, dtype=np.float32),
         )
 
     def best_face(self, frame: np.ndarray) -> FaceSearchResult:
@@ -313,6 +317,7 @@ class AdaFaceEmbedder:
                 crop=det.crop,
                 pose=det.pose,
                 pad_bbox=det.pad_bbox,
+                landmarks=np.asarray(det.landmarks, dtype=np.float32),
             )
             for det, emb in zip(dets, embeddings)
         ]

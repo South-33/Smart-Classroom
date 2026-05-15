@@ -9,6 +9,7 @@ import numpy as np
 
 from .backends.factory import create_face_embedder
 from .config import AppConfig
+from .face_quality import FaceQualityGate
 from .identity import EnrollmentStore
 from .liveness import LivenessGate
 from .types import FaceObservation
@@ -356,6 +357,18 @@ def _evaluate_frame(
 
     if not _pose_matches_target(det.pose, target_bucket):
         _reject(result, _pose_rejection(det.pose, target_bucket))
+        return None
+
+    quality_gate = FaceQualityGate(config.face_quality)
+    quality = quality_gate.evaluate(
+        frame=frame,
+        face_bbox=det.bbox,
+        face_crop=det.crop,
+        landmarks=getattr(det, "landmarks", None),
+    )
+    if not quality.usable_for_face_id:
+        reason = ", ".join(quality.reasons) if quality.reasons else "low_quality_score"
+        _reject(result, f"Face quality deferred: {reason}")
         return None
 
     pad_bbox = det.pad_bbox

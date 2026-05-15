@@ -2,12 +2,33 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+import cv2
 
-from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
+from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, LivenessConfig, ModelConfig
 from smartcampus.doorway import DoorwayStateMachine
 import smartcampus.pipeline as pipeline_module
 from smartcampus.pipeline import CaptureNegotiation, DoorwayPipeline, _FrameFreshnessMonitor
 from smartcampus.types import FaceObservation, FacePose, FaceSearchResult, MatchResult, PersonTrack
+
+
+def _quality_crop(size: int = 96) -> np.ndarray:
+    rng = np.random.default_rng(1729 + size)
+    gray = rng.integers(45, 215, size=(size, size), dtype=np.uint8)
+    gray = cv2.GaussianBlur(gray, (3, 3), 0)
+    return np.repeat(gray[:, :, None], 3, axis=2)
+
+
+def _quality_landmarks(x: int = 0, y: int = 0) -> np.ndarray:
+    return np.asarray(
+        [
+            (x + 22, y + 28),
+            (x + 58, y + 28),
+            (x + 40, y + 48),
+            (x + 27, y + 70),
+            (x + 55, y + 70),
+        ],
+        dtype=np.float32,
+    )
 
 
 class FakeFaceEmbedder:
@@ -25,7 +46,8 @@ class FakeFaceEmbedder:
                 bbox=(0, 0, 80, 80),
                 blur_score=100.0,
                 brightness_score=128.0,
-                crop=np.zeros((80, 80, 3), dtype=np.uint8)
+                crop=_quality_crop(80),
+                landmarks=_quality_landmarks(),
             ),
             rejection_reason=None
         )
@@ -77,7 +99,8 @@ class HeadFocusedFaceEmbedder:
                 bbox=(10, 20, min(width, 90), min(height, 110)),
                 blur_score=90.0,
                 brightness_score=120.0,
-                crop=np.zeros((80, 80, 3), dtype=np.uint8)
+                crop=_quality_crop(80),
+                landmarks=_quality_landmarks(10, 20),
             ),
             rejection_reason=None
         )
@@ -94,7 +117,7 @@ class PosedFaceEmbedder:
                 bbox=(12, 18, 92, 108),
                 blur_score=110.0,
                 brightness_score=126.0,
-                crop=np.zeros((80, 80, 3), dtype=np.uint8),
+                crop=_quality_crop(80),
                 pose=FacePose(
                     yaw_deg=-17.5,
                     pitch_deg=3.2,
@@ -103,7 +126,8 @@ class PosedFaceEmbedder:
                     bucket="left",
                     verified=True,
                     reason="Left pose verified"
-                )
+                ),
+                landmarks=_quality_landmarks(12, 18),
             ),
             rejection_reason=None
         )
@@ -121,7 +145,8 @@ class PadAwareFaceEmbedder:
                 pad_bbox=(12, 24, 76, 86),
                 blur_score=100.0,
                 brightness_score=128.0,
-                crop=np.zeros((80, 80, 3), dtype=np.uint8),
+                crop=_quality_crop(80),
+                landmarks=_quality_landmarks(10, 20),
             ),
             rejection_reason=None,
         )
@@ -161,16 +186,33 @@ class FakeLivenessGate:
         return None
 
 
+class SpoofingLivenessGate(FakeLivenessGate):
+    def check_antispoof(self, _frame: np.ndarray, face_bbox: tuple[int, int, int, int], _track_id: int):
+        self.antispoof_bboxes.append(face_bbox)
+        return type(
+            "Result",
+            (),
+            {
+                "is_live": False,
+                "status": "spoof",
+                "antispoof_score": 0.03,
+                "variance": None,
+                "reason": "anti-spoof 0.030 < 0.55",
+            },
+        )()
+
+
 class FakeBatchDetection:
     def __init__(self) -> None:
-        self.bbox = (5, 6, 45, 46)
-        self.pad_bbox = (8, 9, 42, 43)
+        self.bbox = (5, 6, 85, 86)
+        self.pad_bbox = (8, 9, 82, 83)
         self.confidence = 0.92
         self.blur_score = 110.0
         self.brightness_score = 126.0
-        self.crop = np.zeros((40, 40, 3), dtype=np.uint8)
+        self.crop = _quality_crop(80)
         self.pose = None
         self.aligned = np.zeros((112, 112, 3), dtype=np.uint8)
+        self.landmarks = _quality_landmarks(5, 6)
 
 
 class BatchFaceEmbedder:
@@ -187,12 +229,30 @@ class BatchFaceEmbedder:
                 bbox=det.bbox,
                 pad_bbox=det.pad_bbox,
                 blur_score=det.blur_score,
-                brightness_score=det.brightness_score,
-                crop=det.crop,
-                pose=det.pose,
-            )
+            brightness_score=det.brightness_score,
+            crop=det.crop,
+            pose=det.pose,
+            landmarks=det.landmarks,
+        )
             for det in dets
         ]
+
+
+class BadThenGoodBatchFaceEmbedder(BatchFaceEmbedder):
+    def __init__(self) -> None:
+        self.detect_calls = 0
+        self.embed_calls = 0
+
+    def detect_best(self, _frame: np.ndarray):
+        self.detect_calls += 1
+        detection = FakeBatchDetection()
+        if self.detect_calls == 1:
+            detection.crop = np.full((80, 80, 3), 8, dtype=np.uint8)
+        return detection, None
+
+    def embed_detections_batch(self, dets: list[FakeBatchDetection]) -> list[FaceObservation]:
+        self.embed_calls += len(dets)
+        return super().embed_detections_batch(dets)
 
 
 class TwoStepFaceEmbedder:
@@ -217,6 +277,7 @@ class TwoStepFaceEmbedder:
             brightness_score=det.brightness_score,
             crop=det.crop,
             pose=det.pose,
+            landmarks=det.landmarks,
         )
 
 
@@ -852,4 +913,135 @@ def test_batched_identity_path_uses_pad_bbox_for_antispoof() -> None:
     frame = np.zeros((220, 220, 3), dtype=np.uint8)
     pipeline.process_frame(frame, 0, 0.0)
 
-    assert pipeline.liveness_gate.antispoof_bboxes == [(18, 19, 52, 53)]
+    assert pipeline.liveness_gate.antispoof_bboxes == [(18, 19, 92, 93)]
+
+
+def test_batched_identity_quality_skip_does_not_block_future_face_checks() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40),
+        camera=CameraConfig(),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = BadThenGoodBatchFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.liveness_gate = FakeLivenessGate()
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=1, bbox=(10, 10, 170, 170), confidence=0.8)],
+            [PersonTrack(track_id=1, bbox=(10, 10, 170, 170), confidence=0.8)],
+        ]
+    )
+
+    frame = np.zeros((220, 220, 3), dtype=np.uint8)
+    _rendered, first_snapshots, _events = pipeline.process_frame(frame, 0, 0.0)
+    first = dict(pipeline.last_frame_breakdown or {})
+    first_state = pipeline._identity_state(1)
+
+    assert first["quality_runs"] == 1
+    assert first["quality_skips"] == 1
+    assert first["quality_skip_too_dark_flat"] == 1
+    assert first["antispoof_runs"] == 0
+    assert first["embed_runs"] == 0
+    assert first["match_runs"] == 0
+    assert first_state.face_checks == 0
+    assert first_snapshots[0].label == "Guest-1"
+
+    _rendered, second_snapshots, _events = pipeline.process_frame(frame, 1, 33.3)
+    second = dict(pipeline.last_frame_breakdown or {})
+    second_state = pipeline._identity_state(1)
+
+    assert second["quality_runs"] == 1
+    assert second["quality_passes"] == 1
+    assert second["antispoof_runs"] == 1
+    assert second["embed_runs"] == 1
+    assert second["match_runs"] == 1
+    assert second_state.face_checks == 1
+    assert second_snapshots[0].label == "Guest-1"
+
+
+def test_batched_identity_path_treats_antispoof_as_advisory_by_default() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40, min_track_face_hits=1),
+        camera=CameraConfig(),
+        liveness=LivenessConfig(),
+    )
+    pipeline.enrollment_store = AcceptingEnrollmentStore()
+    pipeline.face_embedder = BatchFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.liveness_gate = SpoofingLivenessGate()
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = type(
+        "StaticTracker",
+        (),
+        {
+            "last_non_person_detections": [],
+            "track": lambda self, _frame: [PersonTrack(track_id=1, bbox=(10, 10, 170, 170), confidence=0.8)],
+        },
+    )()
+
+    frame = np.zeros((220, 220, 3), dtype=np.uint8)
+    _rendered, snapshots, _events = pipeline.process_frame(frame, 0, 0.0)
+
+    breakdown = dict(pipeline.last_frame_breakdown or {})
+    assert breakdown["antispoof_runs"] == 1
+    assert breakdown["embed_runs"] == 1
+    assert breakdown["match_runs"] == 1
+    assert snapshots[0].label == "South"
+    assert snapshots[0].liveness_status == "spoof"
+    assert snapshots[0].face_rejection_reason == "Spoof detected (pre-embed): anti-spoof 0.030 < 0.55"
+
+
+def test_batched_identity_path_can_block_identity_on_antispoof_failure() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40, min_track_face_hits=1),
+        camera=CameraConfig(),
+        liveness=LivenessConfig(antispoof_blocks_identity=True),
+    )
+    pipeline.enrollment_store = AcceptingEnrollmentStore()
+    pipeline.face_embedder = BatchFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.liveness_gate = SpoofingLivenessGate()
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = type(
+        "StaticTracker",
+        (),
+        {
+            "last_non_person_detections": [],
+            "track": lambda self, _frame: [PersonTrack(track_id=1, bbox=(10, 10, 170, 170), confidence=0.8)],
+        },
+    )()
+
+    frame = np.zeros((220, 220, 3), dtype=np.uint8)
+    _rendered, snapshots, _events = pipeline.process_frame(frame, 0, 0.0)
+
+    breakdown = dict(pipeline.last_frame_breakdown or {})
+    assert breakdown["antispoof_runs"] == 1
+    assert breakdown["embed_runs"] == 0
+    assert breakdown["match_runs"] == 0
+    assert snapshots[0].label == "Guest-1"
+    assert snapshots[0].liveness_status == "spoof"

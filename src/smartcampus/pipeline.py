@@ -18,6 +18,7 @@ from .backends.factory import create_face_embedder
 from .backends.ultralytics_tracker import UltralyticsTrackerBackend
 from .config import AppConfig
 from .doorway import DoorwayStateMachine
+from .face_quality import FaceQualityGate, FaceQualityResult
 from .identity import EnrollmentStore
 from .liveness import LivenessGate
 from .types import DoorEvent, FaceObservation, FaceSearchResult, IdentityState, PersonTrack, SceneDetection, TrackSnapshot
@@ -63,13 +64,15 @@ class _PreDetectResult:
     pose: object           # FacePose | None
     crop: object           # np.ndarray, raw BGR crop
     raw_det: object        # _FaceDetection (opaque; passed to embed_detection())
+    landmarks: np.ndarray | None = None
 
 
 @dataclass(slots=True)
 class _IdentityBatchCandidate:
     track: PersonTrack
     pre: _PreDetectResult
-    antispoof: object
+    antispoof: object | None
+    quality: FaceQualityResult
 
 
 @dataclass(slots=True)
@@ -680,6 +683,7 @@ class DoorwayPipeline:
         )
         self.face_embedder = create_face_embedder(config)
         self.doorway = DoorwayStateMachine(config.doorway)
+        self.face_quality_gate = FaceQualityGate(config.face_quality)
         self.identity_states: dict[int, IdentityState] = {}
         self.next_guest_number = 1
         # Track IDs with an active (collecting) enrollment session — face-check cap is
@@ -709,6 +713,8 @@ class DoorwayPipeline:
             self.recent_guest_tracks = {}
         if not hasattr(self, "liveness_gate"):
             self.liveness_gate = None
+        if not hasattr(self, "face_quality_gate"):
+            self.face_quality_gate = FaceQualityGate(self.config.face_quality)
         if not hasattr(self, "last_frame_breakdown"):
             self.last_frame_breakdown = None
         if not hasattr(self, "_frame_face_gate_counts"):
@@ -723,6 +729,9 @@ class DoorwayPipeline:
             "face_checks_scheduled": 0,
             "face_detect_runs": 0,
             "face_detect_region_runs": 0,
+            "quality_runs": 0,
+            "quality_passes": 0,
+            "quality_skips": 0,
             "antispoof_runs": 0,
             "embed_runs": 0,
             "variance_runs": 0,
@@ -733,6 +742,39 @@ class DoorwayPipeline:
         if self._frame_face_gate_counts is None:
             return
         self._frame_face_gate_counts[key] = int(self._frame_face_gate_counts.get(key, 0)) + int(amount)
+
+    def _record_quality_result(self, state: IdentityState, quality: FaceQualityResult) -> None:
+        state.last_face_quality_score = quality.quality_score
+        state.last_face_quality_reasons = list(quality.reasons)
+        state.last_face_quality_metrics = dict(quality.metrics)
+        self._count_face_gate("quality_runs")
+        if quality.passed:
+            self._count_face_gate("quality_passes")
+            return
+        self._count_face_gate("quality_skips")
+        for reason in quality.reasons:
+            self._count_face_gate(f"quality_skip_{reason}")
+
+    def _evaluate_face_quality(
+        self,
+        frame: np.ndarray,
+        state: IdentityState,
+        *,
+        face_bbox: tuple[int, int, int, int],
+        face_crop: np.ndarray,
+        landmarks: np.ndarray | None,
+    ) -> FaceQualityResult:
+        quality = self.face_quality_gate.evaluate(
+            frame=frame,
+            face_bbox=face_bbox,
+            face_crop=face_crop,
+            landmarks=landmarks,
+        )
+        self._record_quality_result(state, quality)
+        if not quality.passed:
+            reason = ", ".join(quality.reasons) if quality.reasons else "low_quality_score"
+            state.last_face_rejection_reason = f"Face quality deferred: {reason}"
+        return quality
 
     def _remember_recent_guest_tracks(self, disappeared_track_ids: set[int], frame_index: int) -> None:
         for track_id in disappeared_track_ids:
@@ -913,6 +955,11 @@ class DoorwayPipeline:
             observation = search_result.observation
             if observation is not None:
                 face_x1, face_y1, face_x2, face_y2 = observation.bbox
+                landmarks = None
+                if observation.landmarks is not None:
+                    landmarks = np.asarray(observation.landmarks, dtype=np.float32).reshape(-1, 2).copy()
+                    landmarks[:, 0] += float(region_x1)
+                    landmarks[:, 1] += float(region_y1)
                 return FaceSearchResult(
                     observation=FaceObservation(
                         embedding=np.array(observation.embedding, dtype=np.float32, copy=True),
@@ -933,6 +980,7 @@ class DoorwayPipeline:
                             region_x1 + observation.pad_bbox[2],
                             region_y1 + observation.pad_bbox[3],
                         ),
+                        landmarks=landmarks,
                     ),
                     rejection_reason=None
                 )
@@ -954,8 +1002,9 @@ class DoorwayPipeline:
 
         Returns (pre_detect, None) on success or (None, rejection_reason) on failure.
         The caller should then run liveness_gate.check_antispoof() on the returned
-        full_frame_bbox, and only call face_embedder.embed_detection(_raw_det) if
-        the anti-spoof check passes. This avoids running AdaFace on spoof frames.
+        full_frame_bbox. By default PAD is advisory, so AdaFace can still run on
+        PAD-rejected frames; set liveness.antispoof_blocks_identity=true to make
+        PAD reject before embedding.
         """
         frame_height, frame_width = frame.shape[:2]
         regions = self._face_search_regions(bbox, frame_width, frame_height)
@@ -996,6 +1045,12 @@ class DoorwayPipeline:
                     region_x1 + pad_x1, region_y1 + pad_y1,
                     region_x1 + pad_x2, region_y1 + pad_y2,
                 )
+                landmarks = getattr(det, "landmarks", None)
+                full_landmarks = None
+                if landmarks is not None:
+                    full_landmarks = np.asarray(landmarks, dtype=np.float32).reshape(-1, 2).copy()
+                    full_landmarks[:, 0] += float(region_x1)
+                    full_landmarks[:, 1] += float(region_y1)
                 return _PreDetectResult(
                     full_frame_bbox=full_bbox,
                     full_frame_pad_bbox=full_pad_bbox,
@@ -1005,6 +1060,7 @@ class DoorwayPipeline:
                     pose=det.pose,
                     crop=det.crop,
                     raw_det=det,
+                    landmarks=full_landmarks,
                 ), None
             if rejection is not None:
                 if (
@@ -1159,8 +1215,8 @@ class DoorwayPipeline:
 
         # ── Two-step path: detect → antispoof → embed → variance → match ──────
         # Used when the backend supports detect_best() (currently AdaFace only)
-        # and a liveness gate is active. MN3 runs before AdaFace so spoof frames
-        # skip the expensive GPU embedding entirely.
+        # and a liveness gate is active. PAD runs before AdaFace, but is advisory
+        # by default because current PAD models are too noisy to own identity.
         use_twostep = (
             self.liveness_gate is not None
             and hasattr(self.face_embedder, "detect_best")
@@ -1181,29 +1237,48 @@ class DoorwayPipeline:
             state.last_face_bbox = pre.full_frame_bbox
             state.last_face_frame_index = frame_index
 
-            # 2. FaceNox PAD on CPU. It runs before AdaFace so spoof or
-            # uncertain frames skip the embedding pass.
-            self._count_face_gate("antispoof_runs")
-            antispoof = self.liveness_gate.check_antispoof(
-                frame, pre.full_frame_pad_bbox, track.track_id
+            quality = self._evaluate_face_quality(
+                frame,
+                state,
+                face_bbox=pre.full_frame_bbox,
+                face_crop=pre.crop,
+                landmarks=pre.landmarks,
             )
-            state.last_liveness_status = antispoof.status
-            state.last_liveness_score = antispoof.antispoof_score
-            state.last_liveness_variance = None
-            if not antispoof.is_live:
-                state.last_face_rejection_reason = _liveness_rejection_label(
-                    antispoof.status,
-                    antispoof.reason,
-                    pre_embed=True,
-                )
-                return state.guest_label  # ← AdaFace GPU skipped
+            if not quality.usable_for_liveness and not quality.usable_for_face_id:
+                state.face_checks = max(0, state.face_checks - 1)
+                return state.locked_label if state.locked_label is not None else state.guest_label
 
-            # 3. AdaFace embedding on GPU; only runs if PAD passed.
+            # 2. FaceNox PAD on CPU. It runs before AdaFace so the status can be
+            # displayed/recorded; blocking is opt-in via config.
+            antispoof = None
+            if quality.usable_for_liveness:
+                self._count_face_gate("antispoof_runs")
+                antispoof = self.liveness_gate.check_antispoof(
+                    frame, pre.full_frame_pad_bbox, track.track_id
+                )
+                state.last_liveness_status = antispoof.status
+                state.last_liveness_score = antispoof.antispoof_score
+                state.last_liveness_variance = None
+                if not antispoof.is_live:
+                    state.last_face_rejection_reason = _liveness_rejection_label(
+                        antispoof.status,
+                        antispoof.reason,
+                        pre_embed=True,
+                    )
+                    if self.config.liveness.antispoof_blocks_identity:
+                        return state.guest_label  # AdaFace GPU skipped only in blocking mode
+
+            if not quality.usable_for_face_id:
+                state.face_checks = max(0, state.face_checks - 1)
+                return state.locked_label if state.locked_label is not None else state.guest_label
+
+            # 3. AdaFace embedding on GPU. PAD failure does not block by default.
             self._count_face_gate("embed_runs")
             observation = self.face_embedder.embed_detection(pre.raw_det)  # type: ignore[attr-defined]
             state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
             state.last_face_pose = observation.pose
-            state.last_face_rejection_reason = None
+            if antispoof is None or antispoof.is_live:
+                state.last_face_rejection_reason = None
 
             if state.locked_label is not None:  # enrollment-only early return
                 self._set_decision(
@@ -1216,16 +1291,18 @@ class DoorwayPipeline:
             self._count_face_gate("variance_runs")
             variance = self.liveness_gate.check_variance(
                 observation.embedding, track.track_id,
-                antispoof_score=antispoof.antispoof_score
+                antispoof_score=None if antispoof is None else antispoof.antispoof_score
             )
-            state.last_liveness_status = variance.status
             state.last_liveness_variance = variance.variance
             if not variance.is_live:
+                state.last_liveness_status = variance.status
                 state.last_face_rejection_reason = _liveness_rejection_label(
                     variance.status,
                     variance.reason,
                 )
                 return state.guest_label
+            if antispoof is None or antispoof.is_live:
+                state.last_liveness_status = variance.status
 
             embedding = observation.embedding
 
@@ -1247,6 +1324,17 @@ class DoorwayPipeline:
             state.last_face_frame_index = frame_index
             state.last_face_bbox = (face_x1, face_y1, face_x2, face_y2)
 
+            quality = self._evaluate_face_quality(
+                frame,
+                state,
+                face_bbox=(face_x1, face_y1, face_x2, face_y2),
+                face_crop=observation.crop,
+                landmarks=observation.landmarks,
+            )
+            if not quality.usable_for_liveness and not quality.usable_for_face_id:
+                state.face_checks = max(0, state.face_checks - 1)
+                return state.locked_label if state.locked_label is not None else state.guest_label
+
             if state.locked_label is not None:
                 self._set_decision(
                     state, "accepted", state.locked_label, state.locked_score,
@@ -1254,7 +1342,7 @@ class DoorwayPipeline:
                 )
                 return state.locked_label
 
-            if self.liveness_gate is not None:
+            if self.liveness_gate is not None and quality.usable_for_liveness:
                 pad_bbox = observation.pad_bbox or (face_x1, face_y1, face_x2, face_y2)
                 self._count_face_gate("antispoof_runs")
                 liveness = self.liveness_gate.check(
@@ -1269,7 +1357,12 @@ class DoorwayPipeline:
                         liveness.status,
                         liveness.reason,
                     )
-                    return state.guest_label
+                    if self.config.liveness.antispoof_blocks_identity:
+                        return state.guest_label
+
+            if not quality.usable_for_face_id:
+                state.face_checks = max(0, state.face_checks - 1)
+                return state.locked_label if state.locked_label is not None else state.guest_label
 
             embedding = observation.embedding
 
@@ -1301,8 +1394,8 @@ class DoorwayPipeline:
     ) -> dict[int, str]:
         """Two-step identity pipeline with a single batched AdaFace GPU call.
 
-        Phase 1 (CPU, per-track): SCRFD detection + MN3 anti-spoof.
-        Phase 2 (GPU, one call):  AdaFace embedding for all survivors.
+        Phase 1 (CPU, per-track): SCRFD detection + PAD scoring.
+        Phase 2 (GPU, one call):  AdaFace embedding for all scheduled candidates.
         Phase 3 (CPU, per-track): embedding variance gate + identity match.
         """
         labels, pending = self.begin_batched_identity_resolution(frame, tracks, frame_index)
@@ -1368,23 +1461,43 @@ class DoorwayPipeline:
             state.last_face_bbox = pre.full_frame_bbox
             state.last_face_frame_index = frame_index
 
-            self._count_face_gate("antispoof_runs")
-            antispoof = self.liveness_gate.check_antispoof(  # type: ignore[union-attr]
-                frame, pre.full_frame_pad_bbox, track.track_id,
+            quality = self._evaluate_face_quality(
+                frame,
+                state,
+                face_bbox=pre.full_frame_bbox,
+                face_crop=pre.crop,
+                landmarks=pre.landmarks,
             )
-            state.last_liveness_status = antispoof.status
-            state.last_liveness_score = antispoof.antispoof_score
-            state.last_liveness_variance = None
-            if not antispoof.is_live:
-                state.last_face_rejection_reason = _liveness_rejection_label(
-                    antispoof.status,
-                    antispoof.reason,
-                    pre_embed=True,
-                )
-                labels[track.track_id] = state.guest_label
+            if not quality.usable_for_liveness and not quality.usable_for_face_id:
+                state.face_checks = max(0, state.face_checks - 1)
+                labels[track.track_id] = state.locked_label or state.guest_label
                 continue
 
-            pending.append(_IdentityBatchCandidate(track=track, pre=pre, antispoof=antispoof))
+            antispoof = None
+            if quality.usable_for_liveness:
+                self._count_face_gate("antispoof_runs")
+                antispoof = self.liveness_gate.check_antispoof(  # type: ignore[union-attr]
+                    frame, pre.full_frame_pad_bbox, track.track_id,
+                )
+                state.last_liveness_status = antispoof.status
+                state.last_liveness_score = antispoof.antispoof_score
+                state.last_liveness_variance = None
+                if not antispoof.is_live:
+                    state.last_face_rejection_reason = _liveness_rejection_label(
+                        antispoof.status,
+                        antispoof.reason,
+                        pre_embed=True,
+                    )
+                    if self.config.liveness.antispoof_blocks_identity:
+                        labels[track.track_id] = state.guest_label
+                        continue
+
+            if not quality.usable_for_face_id:
+                state.face_checks = max(0, state.face_checks - 1)
+                labels[track.track_id] = state.locked_label or state.guest_label
+                continue
+
+            pending.append(_IdentityBatchCandidate(track=track, pre=pre, antispoof=antispoof, quality=quality))
 
         return labels, pending
 
@@ -1401,7 +1514,8 @@ class DoorwayPipeline:
             state = self._identity_state(track.track_id)
             state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
             state.last_face_pose = observation.pose
-            state.last_face_rejection_reason = None
+            if antispoof is None or antispoof.is_live:
+                state.last_face_rejection_reason = None
 
             if state.locked_label is not None:
                 self._set_decision(
@@ -1414,17 +1528,19 @@ class DoorwayPipeline:
             self._count_face_gate("variance_runs")
             variance = self.liveness_gate.check_variance(  # type: ignore[union-attr]
                 observation.embedding, track.track_id,
-                antispoof_score=antispoof.antispoof_score,
+                antispoof_score=None if antispoof is None else antispoof.antispoof_score,
             )
-            state.last_liveness_status = variance.status
             state.last_liveness_variance = variance.variance
             if not variance.is_live:
+                state.last_liveness_status = variance.status
                 state.last_face_rejection_reason = _liveness_rejection_label(
                     variance.status,
                     variance.reason,
                 )
                 labels[track.track_id] = state.guest_label
                 continue
+            if antispoof is None or antispoof.is_live:
+                state.last_liveness_status = variance.status
 
             self._count_face_gate("match_runs")
             match = self.enrollment_store.match(
@@ -1603,6 +1719,9 @@ class DoorwayPipeline:
                     liveness_status=state.last_liveness_status,
                     liveness_score=state.last_liveness_score,
                     liveness_variance=state.last_liveness_variance,
+                    face_quality_score=state.last_face_quality_score,
+                    face_quality_reasons=list(state.last_face_quality_reasons),
+                    face_quality_metrics=dict(state.last_face_quality_metrics),
                 )
             )
 

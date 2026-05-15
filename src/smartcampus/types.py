@@ -49,6 +49,7 @@ class FaceObservation:
     crop: np.ndarray
     pose: FacePose | None = None
     pad_bbox: tuple[int, int, int, int] | None = None
+    landmarks: np.ndarray | None = None
 
 
 @dataclass(slots=True)
@@ -99,6 +100,9 @@ class IdentityState:
     last_liveness_status: str = "disabled"
     last_liveness_score: float | None = None
     last_liveness_variance: float | None = None
+    last_face_quality_score: float | None = None
+    last_face_quality_reasons: list[str] = field(default_factory=list)
+    last_face_quality_metrics: dict[str, float | int | None] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -151,6 +155,9 @@ class TrackSnapshot:
     liveness_status: str = "disabled"
     liveness_score: float | None = None
     liveness_variance: float | None = None
+    face_quality_score: float | None = None
+    face_quality_reasons: list[str] = field(default_factory=list)
+    face_quality_metrics: dict[str, float | int | None] = field(default_factory=dict)
 
 
 @dataclass(slots=True)

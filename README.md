@@ -1,6 +1,6 @@
 # SmartCampus2 - Doorway Identity Pipeline
 
-A real-time camera-based doorway tracking system for campus environments. It detects people, tracks identities across frames, rejects presentation attacks, and emits structured entry/exit events.
+A real-time camera-based doorway tracking system for campus environments. It detects people, tracks identities across frames, flags presentation-attack signals, and emits structured entry/exit events.
 
 ---
 
@@ -27,12 +27,13 @@ Frame
   -> YOLO26s -> person bboxes
       -> ByteTrack -> tracked persons                         ~14-25ms detect+track on 1080p live-like clips
           -> (per track, every face_check_interval frames)
-              -> Quality gates (face size, blur, brightness)
               -> SCRFD -> face bbox + keypoints               CUDA first, CPU fallback
+              -> FaceQualityGate                              size/landmarks/profile/blur/exposure/entropy
+                 -> BAD CROP -> defer this observation only
               -> PAD anti-spoof check                        CPU
-                 -> SPOOF/UNCERTAIN -> reject or defer; AdaFace skipped entirely
-              -> AdaFace IR101 -> 512-d embedding            GPU, batched when 2+ live faces are ready
-                 -> only runs if PAD passed
+                 -> SPOOF/UNCERTAIN -> record/draw status; face-ID continues by default
+              -> AdaFace IR101 -> 512-d embedding            GPU, batched when 2+ scheduled faces are ready
+                 -> skipped only when antispoof_blocks_identity=true
               -> Embedding variance gate                     CPU, negligible
                  -> SPOOF -> reject
               -> Cosine match against enrolled identities    CPU, negligible for current local enrollment size
@@ -40,11 +41,11 @@ Frame
                     -> Doorway state machine -> enter/exit event
 ```
 
-Identity is decided at **track level**, not frame level: the pipeline accumulates quality-gated face observations across frames before locking a label. A track cannot be locked `accepted` if any observation fails the liveness gate.
+Identity is decided at **track level**, not frame level: the pipeline accumulates quality-gated face observations across frames before locking a label. PAD status is advisory by default because the current model is noisy; set `liveness.antispoof_blocks_identity=true` only when you want PAD failures to block identity.
 
-The active PAD check runs **before** AdaFace so that confirmed spoof frames never pay the GPU embedding cost. When multiple tracks in the same frame pass PAD, AdaFace embedding is already batched with one face-ID forward pass for all live survivors.
+The active PAD check still runs **before** AdaFace so the UI and metrics get a PAD result before identity matching. By default the AdaFace call still runs after a PAD `spoof`/`uncertain` result; blocking mode can skip that GPU work. When multiple tracks in the same frame are scheduled, AdaFace embedding is batched with one face-ID forward pass.
 
-The timings above are deliberately coarse. Recent local harnesses measured the full live-like path at about `16.2ms` average on `phone_indoor_fullbody_walk.MOV` and `22.4ms` average on `phone_backlit_close_walk.MOV`, with `detect_ms` around `13.8-13.9ms` on those clips. Face work is bursty because the default live preset checks faces every third frame and skips AdaFace entirely for spoof/uncertain PAD results; isolated AdaFace IR101 was about `18ms` for one face or one batched multi-face forward pass on the current CUDA setup.
+The timings above are deliberately coarse. Recent local harnesses measured the full live-like path at about `16.2ms` average on `phone_indoor_fullbody_walk.MOV` and `22.4ms` average on `phone_backlit_close_walk.MOV`, with `detect_ms` around `13.8-13.9ms` on those clips. Face work is bursty because the default live preset checks faces every third frame; isolated AdaFace IR101 was about `18ms` for one face or one batched multi-face forward pass on the current CUDA setup.
 
 ---
 
@@ -59,6 +60,7 @@ Current active path:
 - Input normalization: `/255` only
 - Threshold: `live_prob >= 0.55`
 - Gray zone: `0.10 <= live_prob < 0.55` returns `uncertain` instead of confirmed `spoof`
+- Enforcement: advisory by default (`antispoof_blocks_identity=false`), so PAD status is surfaced without blocking AdaFace/matching
 - Smoothing: median over 5 frames
 
 Two passive gates run on every face observation before identity matching:
@@ -159,6 +161,37 @@ Use this harness before changing the active PAD model. Do not replace the model 
 
 ---
 
+## Face Quality Gate
+
+`FaceQualityGate` is a lightweight deterministic gate between SCRFD detection and PAD/AdaFace. It is not an enhancement step and does not try to repair bad crops. It decides whether the current detected face crop is usable enough to send into liveness and identity recognition.
+
+The gate checks:
+
+- original detected face bbox size and inter-eye distance
+- 5-point landmark sanity, including eye separation, nose/mouth ordering, and collapsed landmark spread
+- rough profile/cheek-heavy geometry through nose offset from eye midpoint
+- crop cutoff at the frame edge
+- Laplacian blur, luminance mean/std, black/white clipping, and histogram entropy
+- low-light only fails when it is also flat/low-texture, so dark-but-detailed crops can still pass
+
+Runtime behavior:
+
+- good crop: continue to PAD and AdaFace
+- bad crop: skip/defer only this observation
+- no unknown decision is emitted because of one bad crop
+- the track stays alive and future face checks can still collect better evidence
+- quality failures do not consume the per-track face-check budget, but cadence still prevents hammering every frame
+
+Calibration:
+
+```bash
+python tools/calibrate_face_quality_gate.py --input "Liveness test" --every 15 --output-dir output/face_quality_calibration
+```
+
+The tool exports accepted/rejected crop examples, `face_quality_metrics.jsonl`, `face_quality_metrics.csv`, and `summary.json` with pass rates and reason counts. Use this before tightening thresholds; tune for stable AdaFace evidence and enough usable observations per track, not for visually pretty crops.
+
+---
+
 ## Face Recognition Model Registry
 
 ### Active
@@ -224,6 +257,68 @@ Ultralytics YOLO is AGPL-3.0. Fine for research and self-hosted campus use. It r
 | `yolo26s-bytetrack-adaface` | YOLO26s + ByteTrack + SCRFD + AdaFace | Full-cadence face/PAD/AdaFace on every frame |
 | `yolo26s-bytetrack-adaface-plus` | Same stack, loose face gates | Gate starvation diagnosis |
 | `yolo26s-bytetrack-insightface` | YOLO26s + ByteTrack + SCRFD + ArcFace | Legacy recognition control |
+
+---
+
+## Current AI Pipeline
+
+This section reflects the code path, not the older design notes. The main implementation is in `src/smartcampus/jobs.py`, `src/smartcampus/pipeline.py`, `src/smartcampus/liveness.py`, and the backend wrappers under `src/smartcampus/backends/`.
+
+### Single live camera
+
+`JobManager._run_camera_job()` opens the camera through the shared camera-profile path, then starts a background reader thread. That reader continuously reads and normalizes frames, records raw capture freshness, and overwrites the latest frame state. The AI loop waits for a newer frame index and processes only the latest available frame, so model latency can drop old frames but should not block camera capture.
+
+For each AI frame:
+
+1. `DoorwayPipeline.process_frame()` runs YOLO detection plus ByteTrack tracking on the original frame. Ultralytics receives `imgsz` from `model.detector_max_side`; returned boxes stay in original-frame coordinates.
+2. `process_frame_with_tracks()` prepares per-track identity state and resets per-frame counters.
+3. If liveness is enabled and the face backend supports AdaFace batching, `_batch_process_identities()` runs the identity path in three phases:
+   - per track: skip already locked tracks, tracks over the face-check cap, or tracks inside the face-check cadence window
+   - per scheduled track: SCRFD `detect_best()` on head/full person crop regions
+   - before PAD/AdaFace: `FaceQualityGate` checks bbox size, inter-eye distance, landmark geometry, nose offset, crop cutoff, blur, exposure, contrast, clipping, and entropy; failures defer only that observation
+   - for quality-passed candidates: FaceNox/MN3/CVPR PAD runs through `check_antispoof()`
+   - once per frame: AdaFace `embed_detections_batch()` for scheduled candidates; PAD is advisory by default, so a PAD `spoof`/`uncertain` result is recorded and drawn but does not block face-ID unless `liveness.antispoof_blocks_identity=true`
+   - per embedded candidate: embedding variance gate and enrollment-store match
+4. `render_frame_with_resolved_identities()` updates doorway state, builds snapshots, draws person/face overlays, and records `detect_ms`, `face_ms`, `render_ms`, plus face-gate counters.
+
+Blocking boundaries:
+
+- Camera read is non-blocking with respect to AI because it runs in its own reader thread and uses latest-frame handoff.
+- YOLO is blocking for the current AI frame. No face/PAD/identity work starts for that frame until detector/tracker output exists.
+- SCRFD and `FaceQualityGate` are per-track pre-embedding gates. A quality failure does not mark the identity unknown, kill the track, or consume the face-check budget; it just skips that crop. PAD also runs before AdaFace, but it is advisory by default because the current model is noisy; opt into blocking with `liveness.antispoof_blocks_identity=true`.
+- AdaFace embedding is one blocking batched call per frame for scheduled candidates. The pipeline does not wait to manufacture a larger batch.
+- Rendering, snapshot writing, metrics, and enrollment-session advancement happen after identity resolution for that frame.
+
+### Dual live camera
+
+`JobManager._run_camera_job_pair()` is the exactly-two-camera path. Each physical camera has a reader thread; if both slots select the same camera index, one capture is shared and fanned out to both slots. The scheduler waits only a short FPS-derived/adaptive window for a second ready slot, then sends one or two frames through `UltralyticsBatchedByteTracker.track_frames()`.
+
+After shared YOLO, each ready slot gets a downstream worker. Those workers keep separate ByteTrack stream indices, identity state, liveness state, doorway state, metrics, and output frames. When both streams came from the same YOLO batch and both use the batched AdaFace path, the workers meet at a barrier and share one cross-stream `embed_detections_batch()` call for all scheduled candidates from that synchronized batch. SCRFD/PAD prep still happens inside each slot worker; only the final AdaFace embedding call is shared across streams.
+
+Blocking boundaries:
+
+- Camera A and Camera B capture do not block each other.
+- The detector scheduler may wait up to the bounded pairing window before YOLO, but it does not lockstep the streams.
+- YOLO detection is shared and blocking for the ready batch.
+- Post-YOLO face/PAD/render work runs per slot in downstream workers, so slow downstream work in one slot does not stop capture or detector scheduling for the other slot once that slot is no longer marked busy.
+- Cross-stream AdaFace batching only happens for candidates from the same already-synchronized YOLO batch; there is no extra post-YOLO wait just to create a face-ID batch.
+
+### Video and browser-preview sources
+
+Video jobs still use `DoorwayPipeline.process_source()`, which is a simple read -> process -> write loop. That path is intentionally blocking end to end because offline video review values deterministic output and can persist `output/frames.jsonl`.
+
+Browser-preview ingest uses a bounded queue of size 2. `push_preview_frame()` drops the oldest queued frame when full, then the preview job processes frames serially through the same `DoorwayPipeline.process_frame()` path. This keeps browser uploads from growing unbounded but the AI loop itself is still serial.
+
+### Metrics to use when diagnosing bottlenecks
+
+- `capture_*` metrics: raw camera delivery/freshness from reader threads.
+- `ai_input_*` metrics: frames that reached AI after latest-frame overwrite/backpressure.
+- `detect_ms`: YOLO plus tracking.
+- `face_ms`: face gating, SCRFD, quality, PAD, AdaFace, variance, and identity match.
+- `render_ms`: drawing, doorway update, and snapshot construction.
+- `other_ms`: timed frame remainder outside the three explicit buckets.
+- `locked_skip_tracks`, `cadence_skip_tracks`, `face_detect_runs`, `quality_runs`, `quality_skips`, `antispoof_runs`, `embed_runs`, and `match_runs`: use these before guessing whether the face path actually ran.
+- `dual_batch_size`, `dual_adaptive_batch_wait_ms`, and `cross_stream_faceid_candidates`: use these to tell whether paired-camera batching and cross-stream AdaFace batching are actually active.
 
 ---
 
@@ -293,7 +388,7 @@ tools/
   benchmark_dual_scheduler_sim.py - fast scheduler simulation for random-FPS paired cameras
   benchmark_adaface_batch.py - isolated AdaFace face-ID sequential-vs-batched embedding harness
   benchmark_cross_stream_faceid.py - split-stream vs shared cross-stream AdaFace face-ID batching harness
-  calibrate_face_quality_gate.py - offline blur calibration against the real AdaFace/PAD path
+  calibrate_face_quality_gate.py - export quality-gate crop metrics/reason folders for threshold tuning
   test_antispoof.py          - debug harness: run exact crop/preprocess/infer on a saved frame
 
 web/ - browser debug console (frozen; not the active harness)
@@ -429,12 +524,12 @@ Recent harness work established a few durable rules:
   - On the measured 1080p OBS pairs, batched `predict` stayed fastest, `separate_parallel` was materially slower, and stacked landed close to batch but with slightly lower person-box yield on the mixed-shape pair.
   - `tools/benchmark_synthetic_cameras.py` compares old lockstep batching against the live async micro-batch scheduler without real cameras, including optional per-stream downstream delay; use it when hardware is unplugged or second-camera specs are still assumed.
   - `tools/benchmark_dual_scheduler_sim.py` is the fast random-FPS scheduler simulator. For `25-30 FPS` cameras with jitter, adaptive wait kept a high two-frame batch ratio (`0.904`) while slightly improving processed FPS and p95/max latency versus fixed wait; for wider `20-40 FPS` jitter, fixed wait maximizes batch ratio while adaptive wait trades some batching for lower tail latency.
-- AdaFace face-ID embedding is already batched inside a frame after PAD filters out spoof/uncertain candidates.
+- AdaFace face-ID embedding is already batched inside a frame after SCRFD schedules candidates. PAD results are advisory by default and do not filter out spoof/uncertain candidates unless `liveness.antispoof_blocks_identity=true`.
   - `tools/benchmark_adaface_batch.py` isolates the embedding step using aligned crops from local `Liveness test/` fixtures.
   - On the current CUDA setup, sequential vs batched AdaFace IR101 embedding was roughly `1.9x` faster at batch size `2`, `4.1x` faster at batch size `4`, and `8.0x` faster at batch size `8`; batch size `1` is basically neutral.
-  - Practical implication: batching is good when multiple live candidates are ready together, but there is no reason to delay a single face just to manufacture a batch in the live path.
-- Cross-stream AdaFace batching is now used by the dual-camera live scheduler when both streams came from the same YOLO batch and have pending live face-ID candidates.
-  - `tools/benchmark_cross_stream_faceid.py --synthetic-faceid` simulates synchronized Camera A/B live candidates from real aligned liveness crops.
+  - Practical implication: batching is good when multiple candidates are ready together, but there is no reason to delay a single face just to manufacture a batch in the live path.
+- Cross-stream AdaFace batching is now used by the dual-camera live scheduler when both streams came from the same YOLO batch and have pending face-ID candidates.
+  - `tools/benchmark_cross_stream_faceid.py --synthetic-faceid` simulates synchronized Camera A/B face-ID candidates from real aligned liveness crops.
   - Current split-stream face-ID calls versus one shared cross-stream call measured about `2.0x` faster for `1+1` candidates, `2.1x` for `2+2`, and `1.8x` for `4+4`.
   - The real paired-video harness can use the same clip twice to simulate synchronized dual-camera candidates; `phone_indoor_fullbody_walk.MOV` as A+B produced `2.0` live candidates/pair, reduced face-ID from `45.6 ms` split-stream to `19.6 ms` shared, and reduced the measured detect+SCRFD/PAD+face-ID path from `111.2 ms` to `85.2 ms`.
   - Keep the production path limited to candidates from the same already-synchronized YOLO batch, then split identity/doorway state updates back per stream.
@@ -460,7 +555,7 @@ Recent harness work established a few durable rules:
   - Preview Display Cap `Auto` is fresh-frame-driven rather than an artificial FPS throttle; choose an explicit cap when you want to limit UI work.
   - Desktop preview fans out one reader when both slots select the same camera index, so duplicate selection should no longer split one physical camera's frames between two preview workers.
 - Treat motion-specific blur as an offline calibration topic, not a live hard gate.
-  - `tools/calibrate_face_quality_gate.py` is useful for comparing Gaussian blur vs directional motion blur on real face-in-context regions.
+  - `tools/calibrate_face_quality_gate.py` exports accepted/rejected crops and metrics from real clips for threshold tuning.
   - The current evidence was not clean enough to justify a new always-on runtime motion-blur gate beyond the existing generic blur gate.
 
 ---

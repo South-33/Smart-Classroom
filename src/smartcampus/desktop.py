@@ -2734,6 +2734,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         pacing_lines = [" | ".join(parts) for parts in line_parts if parts]
         self.metric_pacing.setText("\n".join(pacing_lines) if pacing_lines else "--")
         face_detect_runs = int(metrics.get("face_detect_runs") or 0)
+        quality_runs = int(metrics.get("quality_runs") or 0)
+        quality_skips = int(metrics.get("quality_skips") or 0)
         antispoof_runs = int(metrics.get("antispoof_runs") or 0)
         embed_runs = int(metrics.get("embed_runs") or 0)
         match_runs = int(metrics.get("match_runs") or 0)
@@ -2741,13 +2743,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         cadence_skips = int(metrics.get("cadence_skip_tracks") or 0)
         max_check_skips = int(metrics.get("max_face_checks_skip_tracks") or 0)
         face_detect_region_runs = int(metrics.get("face_detect_region_runs") or 0)
-        if any((face_detect_runs, antispoof_runs, embed_runs, match_runs, skipped_tracks, cadence_skips, max_check_skips)):
+        if any((face_detect_runs, quality_runs, antispoof_runs, embed_runs, match_runs, skipped_tracks, cadence_skips, max_check_skips)):
             gate_parts = [
                 f"det {face_detect_runs}",
+                f"qual {quality_runs}",
                 f"pad {antispoof_runs}",
                 f"emb {embed_runs}",
                 f"match {match_runs}",
             ]
+            if quality_skips:
+                gate_parts.append(f"qskip {quality_skips}")
             if face_detect_region_runs and face_detect_region_runs != face_detect_runs:
                 gate_parts.append(f"scrfd {face_detect_region_runs}")
             skip_count = skipped_tracks + cadence_skips + max_check_skips
