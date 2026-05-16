@@ -782,7 +782,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_latency_average = QLabel("--")
         self.metric_track_count = QLabel("--")
         self.metric_pacing = QLabel("--")
-        self.metric_face_gate = QLabel("--")
+        self.metric_face_gate = QLabel("det 0 | qual 0 | pad 0 | scrfd 0\nemb 0 | match 0 | qskip 0 | skip 0")
         self.metric_trend = QLabel("--")
         self.metric_trend.setWordWrap(True)
         self.metric_trend.setMinimumHeight(54)
@@ -908,11 +908,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_resolution.setMinimumHeight(34)
         self.metric_resolution.setMaximumHeight(52)
         self.metric_resolution.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        for diagnostic_label in (self.metric_track_count, self.metric_face_gate):
+        for diagnostic_label in (self.metric_track_count,):
             diagnostic_label.setMinimumHeight(24)
             diagnostic_label.setMaximumHeight(24)
             diagnostic_label.setWordWrap(False)
             diagnostic_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.metric_face_gate.setWordWrap(True)
+        self.metric_face_gate.setMinimumHeight(42)
+        self.metric_face_gate.setMaximumHeight(54)
+        self.metric_face_gate.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.metric_face_gate.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.metric_pacing.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         trend_lbl = QLabel(f"Trend {DIAGNOSTIC_HISTORY_SECONDS:g}s")
         trend_lbl.setObjectName("muted")
@@ -2752,32 +2757,22 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         cadence_skips = int(metrics.get("cadence_skip_tracks") or 0)
         max_check_skips = int(metrics.get("max_face_checks_skip_tracks") or 0)
         face_detect_region_runs = int(metrics.get("face_detect_region_runs") or 0)
-        if any((
-            face_detect_runs,
-            quality_runs,
-            antispoof_runs,
-            embed_runs,
-            match_runs,
-            quality_skips,
-            face_detect_region_runs,
-            skipped_tracks,
-            cadence_skips,
-            max_check_skips,
-        )):
-            skip_count = skipped_tracks + cadence_skips + max_check_skips
-            gate_parts = [
+        skip_count = skipped_tracks + cadence_skips + max_check_skips
+        gate_lines = [
+            " | ".join((
                 f"det {face_detect_runs}",
                 f"qual {quality_runs}",
                 f"pad {antispoof_runs}",
+                f"scrfd {face_detect_region_runs}",
+            )),
+            " | ".join((
                 f"emb {embed_runs}",
                 f"match {match_runs}",
                 f"qskip {quality_skips}",
-                f"scrfd {face_detect_region_runs}",
                 f"skip {skip_count}",
-            ]
-            self.metric_face_gate.setText(" | ".join(gate_parts))
-        else:
-            self.metric_face_gate.setText("--")
+            )),
+        ]
+        self.metric_face_gate.setText("\n".join(gate_lines))
         if metrics.get("diagnostic_scope") == "all":
             visible_faces = int(metrics.get("visible_faces") or 0)
             visible_tracks = int(metrics.get("visible_tracks") or 0)

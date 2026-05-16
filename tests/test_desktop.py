@@ -446,7 +446,20 @@ def test_desktop_metrics_show_face_gate_counters() -> None:
         }
     )
 
-    assert window.metric_face_gate.text() == "det 2 | qual 2 | pad 2 | emb 0 | match 0 | qskip 0 | scrfd 3 | skip 1"
+    assert window.metric_face_gate.text() == "det 2 | qual 2 | pad 2 | scrfd 3\nemb 0 | match 0 | qskip 0 | skip 1"
+
+    window.close()
+
+
+def test_desktop_metrics_keep_face_gate_visible_when_counters_are_zero() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+
+    window._update_metrics({})
+
+    assert window.metric_face_gate.text() == "det 0 | qual 0 | pad 0 | scrfd 0\nemb 0 | match 0 | qskip 0 | skip 0"
+    assert window.metric_face_gate.wordWrap() is True
+    assert window.metric_face_gate.minimumHeight() >= 42
 
     window.close()
 
