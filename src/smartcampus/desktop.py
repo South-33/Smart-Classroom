@@ -18,7 +18,7 @@ from .jobs import CURRENT_METRIC_WINDOW_SECONDS, ROLLING_METRIC_WINDOW_SECONDS
 from .runtime import SmartCampusRuntime
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
-    from PySide6.QtCore import QObject, Qt, QTimer, Signal
+    from PySide6.QtCore import QObject, QRect, Qt, QTimer, Signal
     from PySide6.QtGui import QAction, QImage, QPainter, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
@@ -239,10 +239,19 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
         super().paintEvent(event)
         if self._frame_image is None or self._frame_image.isNull():
             return
-        x = max(0, (self.width() - self._frame_image.width()) // 2)
-        y = max(0, (self.height() - self._frame_image.height()) // 2)
+        image_width = self._frame_image.width()
+        image_height = self._frame_image.height()
+        if image_width <= 0 or image_height <= 0:
+            return
+        scale = min(float(self.width()) / float(image_width), float(self.height()) / float(image_height))
+        target_width = max(1, int(round(float(image_width) * scale)))
+        target_height = max(1, int(round(float(image_height) * scale)))
+        x = max(0, (self.width() - target_width) // 2)
+        y = max(0, (self.height() - target_height) // 2)
+        target = QRect(x, y, target_width, target_height)
         painter = QPainter(self)
-        painter.drawImage(x, y, self._frame_image)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        painter.drawImage(target, self._frame_image, self._frame_image.rect())
 
 
 class _PreviewNotifier(QObject):  # pragma: no cover - exercised in manual desktop runs
@@ -2743,21 +2752,29 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         cadence_skips = int(metrics.get("cadence_skip_tracks") or 0)
         max_check_skips = int(metrics.get("max_face_checks_skip_tracks") or 0)
         face_detect_region_runs = int(metrics.get("face_detect_region_runs") or 0)
-        if any((face_detect_runs, quality_runs, antispoof_runs, embed_runs, match_runs, skipped_tracks, cadence_skips, max_check_skips)):
+        if any((
+            face_detect_runs,
+            quality_runs,
+            antispoof_runs,
+            embed_runs,
+            match_runs,
+            quality_skips,
+            face_detect_region_runs,
+            skipped_tracks,
+            cadence_skips,
+            max_check_skips,
+        )):
+            skip_count = skipped_tracks + cadence_skips + max_check_skips
             gate_parts = [
                 f"det {face_detect_runs}",
                 f"qual {quality_runs}",
                 f"pad {antispoof_runs}",
                 f"emb {embed_runs}",
                 f"match {match_runs}",
+                f"qskip {quality_skips}",
+                f"scrfd {face_detect_region_runs}",
+                f"skip {skip_count}",
             ]
-            if quality_skips:
-                gate_parts.append(f"qskip {quality_skips}")
-            if face_detect_region_runs and face_detect_region_runs != face_detect_runs:
-                gate_parts.append(f"scrfd {face_detect_region_runs}")
-            skip_count = skipped_tracks + cadence_skips + max_check_skips
-            if skip_count:
-                gate_parts.append(f"skip {skip_count}")
             self.metric_face_gate.setText(" | ".join(gate_parts))
         else:
             self.metric_face_gate.setText("--")
@@ -2952,7 +2969,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if frame is None:
             return
         target_label = self.stage_labels.get(slot_id)
-        if target_label is not None:
+        if target_label is not None and not hasattr(target_label, "setFrameImage"):
             frame = fit_frame_to_size(frame, target_label.width(), target_label.height())
         frame = np.ascontiguousarray(frame)
         height, width = frame.shape[:2]

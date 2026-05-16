@@ -106,6 +106,20 @@ class HeadFocusedFaceEmbedder:
         )
 
 
+class NoFaceBatchEmbedder:
+    backend_id = "adaface-ir101"
+
+    def __init__(self) -> None:
+        self.detect_calls = 0
+
+    def detect_best(self, _frame: np.ndarray):
+        self.detect_calls += 1
+        return None, "No face detected in track crop"
+
+    def embed_detections_batch(self, _dets: list[object]) -> list[FaceObservation]:
+        raise AssertionError("No face detections should reach AdaFace embedding")
+
+
 class PosedFaceEmbedder:
     backend_id = "insightface-buffalo_l"
 
@@ -238,6 +252,20 @@ class BatchFaceEmbedder:
         ]
 
 
+class ShapeRecordingBatchEmbedder(BatchFaceEmbedder):
+    def __init__(self) -> None:
+        self.detect_shapes: list[tuple[int, int]] = []
+        self.embed_calls = 0
+
+    def detect_best(self, frame: np.ndarray):
+        self.detect_shapes.append(frame.shape[:2])
+        return FakeBatchDetection(), None
+
+    def embed_detections_batch(self, dets: list[FakeBatchDetection]) -> list[FaceObservation]:
+        self.embed_calls += len(dets)
+        return super().embed_detections_batch(dets)
+
+
 class BadThenGoodBatchFaceEmbedder(BatchFaceEmbedder):
     def __init__(self) -> None:
         self.detect_calls = 0
@@ -290,6 +318,18 @@ class SequenceTracker:
         current = self.frames[min(self.index, len(self.frames) - 1)]
         self.index += 1
         return current
+
+
+class ShapeRecordingTracker:
+    last_non_person_detections: list = []
+
+    def __init__(self, tracks: list[PersonTrack]) -> None:
+        self.tracks = tracks
+        self.shapes: list[tuple[int, int]] = []
+
+    def track(self, frame: np.ndarray) -> list[PersonTrack]:
+        self.shapes.append(frame.shape[:2])
+        return self.tracks
 
 
 def test_frame_freshness_monitor_counts_repeated_frames() -> None:
@@ -966,6 +1006,121 @@ def test_batched_identity_quality_skip_does_not_block_future_face_checks() -> No
     assert second["match_runs"] == 1
     assert second_state.face_checks == 1
     assert second_snapshots[0].label == "Guest-1"
+
+
+def test_batched_identity_quality_skip_does_not_consume_cadence_window() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=3, max_face_checks_per_track=None, min_face_size=40),
+        camera=CameraConfig(),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = BadThenGoodBatchFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.liveness_gate = FakeLivenessGate()
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=1, bbox=(10, 10, 170, 170), confidence=0.8)],
+            [PersonTrack(track_id=1, bbox=(10, 10, 170, 170), confidence=0.8)],
+        ]
+    )
+
+    frame = np.zeros((220, 220, 3), dtype=np.uint8)
+    pipeline.process_frame(frame, 0, 0.0)
+    first_state = pipeline._identity_state(1)
+
+    assert first_state.face_checks == 0
+    assert first_state.last_face_check_frame_index == -1
+
+    pipeline.process_frame(frame, 1, 33.3)
+    second = dict(pipeline.last_frame_breakdown or {})
+    second_state = pipeline._identity_state(1)
+
+    assert second["cadence_skip_tracks"] == 0
+    assert second["quality_runs"] == 1
+    assert second["quality_passes"] == 1
+    assert second["embed_runs"] == 1
+    assert second["match_runs"] == 1
+    assert second_state.face_checks == 1
+    assert second_state.last_face_check_frame_index == 1
+
+
+def test_batched_identity_no_face_uses_one_head_region_probe() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40),
+        camera=CameraConfig(),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = NoFaceBatchEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.liveness_gate = FakeLivenessGate()
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=1, bbox=(10, 10, 170, 210), confidence=0.8)],
+        ]
+    )
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    _rendered, snapshots, _events = pipeline.process_frame(frame, 0, 0.0)
+    breakdown = dict(pipeline.last_frame_breakdown or {})
+
+    assert breakdown["face_detect_runs"] == 1
+    assert breakdown["face_detect_region_runs"] == 1
+    assert breakdown["quality_runs"] == 0
+    assert breakdown["antispoof_runs"] == 0
+    assert breakdown["embed_runs"] == 0
+    assert breakdown["match_runs"] == 0
+    assert pipeline.face_embedder.detect_calls == 1
+    assert snapshots[0].label == "Guest-1"
+    assert snapshots[0].face_rejection_reason == "No face detected in track crop"
+
+
+def test_detector_cap_does_not_downscale_face_pipeline_or_rendered_frame() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3, detector_max_side=640),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40),
+        camera=CameraConfig(),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = ShapeRecordingBatchEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.liveness_gate = FakeLivenessGate()
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = ShapeRecordingTracker(
+        [PersonTrack(track_id=1, bbox=(100, 120, 700, 920), confidence=0.8)]
+    )
+
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    rendered, _snapshots, _events = pipeline.process_frame(frame, 0, 0.0)
+
+    assert pipeline.tracker.shapes == [(1080, 1920)]
+    assert pipeline.face_embedder.detect_shapes == [(576, 600)]
+    assert pipeline.face_embedder.embed_calls == 1
+    assert rendered.shape[:2] == (1080, 1920)
 
 
 def test_batched_identity_path_treats_antispoof_as_advisory_by_default() -> None:

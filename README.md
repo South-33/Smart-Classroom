@@ -278,7 +278,7 @@ For each AI frame:
 2. `process_frame_with_tracks()` prepares per-track identity state and resets per-frame counters.
 3. If liveness is enabled and the face backend supports AdaFace batching, `_batch_process_identities()` runs the identity path in three phases:
    - per track: skip already locked tracks, tracks over the face-check cap, or tracks inside the face-check cadence window
-   - per scheduled track: SCRFD `detect_best()` on head/full person crop regions
+   - per scheduled track: SCRFD `detect_best()` on the head/upper-body crop region from the original frame
    - before PAD/AdaFace: `FaceQualityGate` checks bbox size, inter-eye distance, landmark geometry, nose offset, crop cutoff, blur, exposure, contrast, clipping, and entropy; failures defer only that observation
    - for quality-passed candidates: FaceNox/MN3/CVPR PAD runs through `check_antispoof()`
    - once per frame: AdaFace `embed_detections_batch()` for scheduled candidates; PAD is advisory by default, so a PAD `spoof`/`uncertain` result is recorded and drawn but does not block face-ID unless `liveness.antispoof_blocks_identity=true`

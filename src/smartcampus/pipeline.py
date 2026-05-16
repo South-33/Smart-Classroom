@@ -755,6 +755,11 @@ class DoorwayPipeline:
         for reason in quality.reasons:
             self._count_face_gate(f"quality_skip_{reason}")
 
+    @staticmethod
+    def _restore_face_check_marker(state: IdentityState, previous_frame_index: int) -> None:
+        state.face_checks = max(0, state.face_checks - 1)
+        state.last_face_check_frame_index = previous_frame_index
+
     def _evaluate_face_quality(
         self,
         frame: np.ndarray,
@@ -914,7 +919,8 @@ class DoorwayPipeline:
         )
         if head_region_height < height:
             regions.append((x1, y1, x2, y1 + head_region_height))
-        regions.append((x1, y1, x2, y2))
+        else:
+            regions.append((x1, y1, x2, y2))
         return regions
 
     def _search_track_face(
@@ -1209,6 +1215,7 @@ class DoorwayPipeline:
             self._count_face_gate("cadence_skip_tracks")
             return state.locked_label if state.locked_label is not None else state.guest_label
 
+        previous_face_check_frame_index = state.last_face_check_frame_index
         state.face_checks += 1
         state.last_face_check_frame_index = frame_index
         self._count_face_gate("face_checks_scheduled")
@@ -1245,7 +1252,7 @@ class DoorwayPipeline:
                 landmarks=pre.landmarks,
             )
             if not quality.usable_for_liveness and not quality.usable_for_face_id:
-                state.face_checks = max(0, state.face_checks - 1)
+                self._restore_face_check_marker(state, previous_face_check_frame_index)
                 return state.locked_label if state.locked_label is not None else state.guest_label
 
             # 2. FaceNox PAD on CPU. It runs before AdaFace so the status can be
@@ -1269,7 +1276,7 @@ class DoorwayPipeline:
                         return state.guest_label  # AdaFace GPU skipped only in blocking mode
 
             if not quality.usable_for_face_id:
-                state.face_checks = max(0, state.face_checks - 1)
+                self._restore_face_check_marker(state, previous_face_check_frame_index)
                 return state.locked_label if state.locked_label is not None else state.guest_label
 
             # 3. AdaFace embedding on GPU. PAD failure does not block by default.
@@ -1332,7 +1339,7 @@ class DoorwayPipeline:
                 landmarks=observation.landmarks,
             )
             if not quality.usable_for_liveness and not quality.usable_for_face_id:
-                state.face_checks = max(0, state.face_checks - 1)
+                self._restore_face_check_marker(state, previous_face_check_frame_index)
                 return state.locked_label if state.locked_label is not None else state.guest_label
 
             if state.locked_label is not None:
@@ -1361,7 +1368,7 @@ class DoorwayPipeline:
                         return state.guest_label
 
             if not quality.usable_for_face_id:
-                state.face_checks = max(0, state.face_checks - 1)
+                self._restore_face_check_marker(state, previous_face_check_frame_index)
                 return state.locked_label if state.locked_label is not None else state.guest_label
 
             embedding = observation.embedding
@@ -1444,6 +1451,7 @@ class DoorwayPipeline:
                 labels[track.track_id] = state.locked_label or state.guest_label
                 continue
 
+            previous_face_check_frame_index = state.last_face_check_frame_index
             state.face_checks += 1
             state.last_face_check_frame_index = frame_index
             self._count_face_gate("face_checks_scheduled")
@@ -1469,7 +1477,7 @@ class DoorwayPipeline:
                 landmarks=pre.landmarks,
             )
             if not quality.usable_for_liveness and not quality.usable_for_face_id:
-                state.face_checks = max(0, state.face_checks - 1)
+                self._restore_face_check_marker(state, previous_face_check_frame_index)
                 labels[track.track_id] = state.locked_label or state.guest_label
                 continue
 
@@ -1493,7 +1501,7 @@ class DoorwayPipeline:
                         continue
 
             if not quality.usable_for_face_id:
-                state.face_checks = max(0, state.face_checks - 1)
+                self._restore_face_check_marker(state, previous_face_check_frame_index)
                 labels[track.track_id] = state.locked_label or state.guest_label
                 continue
 

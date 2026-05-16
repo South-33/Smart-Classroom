@@ -446,7 +446,7 @@ def test_desktop_metrics_show_face_gate_counters() -> None:
         }
     )
 
-    assert window.metric_face_gate.text() == "det 2 | qual 2 | pad 2 | emb 0 | match 0 | scrfd 3 | skip 1"
+    assert window.metric_face_gate.text() == "det 2 | qual 2 | pad 2 | emb 0 | match 0 | qskip 0 | scrfd 3 | skip 1"
 
     window.close()
 
