@@ -30,6 +30,7 @@ evaluate_passage_counter = _load_tool_module("evaluate_passage_counter")
 benchmark_face_detector = _load_tool_module("benchmark_face_detector")
 benchmark_adaface_batch = _load_tool_module("benchmark_adaface_batch")
 benchmark_cross_stream_faceid = _load_tool_module("benchmark_cross_stream_faceid")
+benchmark_dual_scheduler_sim = _load_tool_module("benchmark_dual_scheduler_sim")
 benchmark_dual_faceid_scheduler_sim = _load_tool_module("benchmark_dual_faceid_scheduler_sim")
 
 
@@ -133,6 +134,28 @@ def test_cross_stream_faceid_summary_handles_empty_values() -> None:
         "min_ms": None,
         "max_ms": None,
     }
+
+
+def test_dual_scheduler_sim_supports_fixed_mixed_camera_fps() -> None:
+    config = benchmark_dual_scheduler_sim.SimConfig(
+        seconds=5.0,
+        seeds=20,
+        min_fps=30.0,
+        max_fps=30.0,
+        camera_a_fps=60.0,
+        camera_b_fps=30.0,
+        jitter_ms=0.0,
+        single_detect_ms=12.0,
+        batch_detect_ms=18.0,
+        fixed_wait_ms=None,
+    )
+
+    result = benchmark_dual_scheduler_sim.run(config)
+    adaptive = {row["strategy"]: row for row in result["results"]}["adaptive"]
+
+    assert adaptive["processed_fps"]["A"] > adaptive["processed_fps"]["B"]
+    assert adaptive["processed_fps"]["A"] > 35.0
+    assert adaptive["processed_fps"]["B"] > 25.0
 
 
 def test_dual_faceid_scheduler_sim_exposes_scheduler_thread_blocking() -> None:

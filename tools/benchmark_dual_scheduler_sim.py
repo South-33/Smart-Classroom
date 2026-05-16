@@ -35,6 +35,8 @@ class SimConfig:
     seeds: int
     min_fps: float
     max_fps: float
+    camera_a_fps: float | None
+    camera_b_fps: float | None
     jitter_ms: float
     single_detect_ms: float
     batch_detect_ms: float
@@ -55,8 +57,9 @@ def _frame_events(config: SimConfig, seed: int) -> list[FrameEvent]:
     for stream in range(2):
         timestamp_ms = 0.0
         index = 0
+        fixed_fps = config.camera_a_fps if stream == 0 else config.camera_b_fps
         while timestamp_ms < config.seconds * 1000.0:
-            fps = rng.uniform(config.min_fps, config.max_fps)
+            fps = float(fixed_fps) if fixed_fps is not None else rng.uniform(config.min_fps, config.max_fps)
             period_ms = 1000.0 / fps
             jitter_ms = rng.uniform(-config.jitter_ms, config.jitter_ms) if config.jitter_ms else 0.0
             timestamp_ms += max(1.0, period_ms + jitter_ms)
@@ -216,6 +219,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--seeds", type=int, default=200)
     parser.add_argument("--min-fps", type=float, default=20.0)
     parser.add_argument("--max-fps", type=float, default=40.0)
+    parser.add_argument("--camera-a-fps", type=float, default=None, help="Fixed FPS for stream A. Overrides random min/max FPS for A.")
+    parser.add_argument("--camera-b-fps", type=float, default=None, help="Fixed FPS for stream B. Overrides random min/max FPS for B.")
     parser.add_argument("--jitter-ms", type=float, default=5.0)
     parser.add_argument("--single-detect-ms", type=float, default=22.0)
     parser.add_argument("--batch-detect-ms", type=float, default=30.0)
@@ -231,6 +236,8 @@ def main() -> None:
         seeds=args.seeds,
         min_fps=args.min_fps,
         max_fps=args.max_fps,
+        camera_a_fps=args.camera_a_fps,
+        camera_b_fps=args.camera_b_fps,
         jitter_ms=args.jitter_ms,
         single_detect_ms=args.single_detect_ms,
         batch_detect_ms=args.batch_detect_ms,

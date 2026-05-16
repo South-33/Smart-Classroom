@@ -391,6 +391,7 @@ How to read this:
 - This is the best cost allocation if the indoor camera really is easier and does not need the same HDR margin
 - Tradeoff: mixed cameras mean per-camera tuning may matter more, and the indoor camera may still need a different FOV or exposure profile
 - Runtime implication: do not force both cameras into matched FPS/resolution just to batch; preserve each camera's native useful cadence and let the scheduler micro-batch only when frames naturally line up
+- May 2026 synthetic checks confirmed this for Arducam `60 FPS` plus ELP `30 FPS`: exact scheduler simulation processed about `40/30 FPS` versus `30/30 FPS` when capped, and actual synthetic YOLO inference processed about `34/30 FPS` versus `30/30 FPS`; keep Arducam at its useful 60 FPS unless live thermals, USB bandwidth, or operator UI load prove otherwise.
 
 Current buy/test order:
 - Buy/test first: Arducam B0497C / IMX678 if the goal is the best compact terminal-fit upgrade with strong HDR upside and lower cost than IMX585
