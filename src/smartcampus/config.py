@@ -58,10 +58,10 @@ class FaceConfig:
 class FaceQualityConfig:
     enabled: bool = True
     min_face_box_px: int = 42
-    min_inter_eye_distance_px: float = 16.0
+    min_inter_eye_distance_px: float = 24.0
     max_nose_offset_ratio: float = 0.58
     max_crop_edge_touch_ratio: float = 0.08
-    blur_laplacian_reject_below: float = 3.5
+    blur_laplacian_reject_below: float = 3.0
     blur_laplacian_good_above: float = 45.0
     mean_luma_reject_below: float = 28.0
     mean_luma_reject_above: float = 242.0
@@ -72,7 +72,7 @@ class FaceQualityConfig:
     entropy_reject_below: float = 2.4
     entropy_good_above: float = 5.0
     min_quality_score_for_liveness: float = 0.45
-    min_quality_score_for_face_id: float = 0.50
+    min_quality_score_for_face_id: float = 0.60
     allow_liveness_when_face_id_borderline: bool = False
 
 

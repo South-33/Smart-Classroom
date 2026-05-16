@@ -34,10 +34,10 @@
   "face_quality": {
     "enabled": true,
     "min_face_box_px": 42,
-    "min_inter_eye_distance_px": 16.0,
+    "min_inter_eye_distance_px": 24.0,
     "max_nose_offset_ratio": 0.58,
     "max_crop_edge_touch_ratio": 0.08,
-    "blur_laplacian_reject_below": 3.5,
+    "blur_laplacian_reject_below": 3.0,
     "blur_laplacian_good_above": 45.0,
     "mean_luma_reject_below": 28.0,
     "mean_luma_reject_above": 242.0,
@@ -48,7 +48,7 @@
     "entropy_reject_below": 2.4,
     "entropy_good_above": 5.0,
     "min_quality_score_for_liveness": 0.45,
-    "min_quality_score_for_face_id": 0.5,
+    "min_quality_score_for_face_id": 0.6,
     "allow_liveness_when_face_id_borderline": false
   },
   "liveness": {

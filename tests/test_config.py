@@ -16,8 +16,11 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.face.enrollment_pose.enabled is True
     assert config.face_quality.enabled is True
     assert config.face_quality.min_face_box_px == 42
-    assert config.face_quality.blur_laplacian_reject_below == 3.5
+    assert config.face_quality.min_inter_eye_distance_px == 24.0
+    assert config.face_quality.max_nose_offset_ratio == 0.58
+    assert config.face_quality.blur_laplacian_reject_below == 3.0
     assert config.face_quality.blur_laplacian_good_above == 45.0
+    assert config.face_quality.min_quality_score_for_face_id == 0.6
     assert config.liveness.antispoof_providers == ("CPUExecutionProvider",)
     assert config.liveness.antispoof_blocks_identity is False
     assert config.camera.preferred_backend_order == ("MSMF", "DEFAULT", "DSHOW")

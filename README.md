@@ -188,11 +188,13 @@ Calibration:
 python tools/calibrate_face_quality_gate.py --input "Liveness test" --every 15 --output-dir output/face_quality_calibration
 ```
 
-The tool exports accepted/rejected crop examples, `face_quality_metrics.jsonl`, `face_quality_metrics.csv`, and `summary.json` with pass rates and reason counts. Use this before tightening thresholds; tune for stable AdaFace evidence and enough usable observations per track, not for visually pretty crops.
+The tool exports accepted/rejected crop examples, `face_quality_metrics.jsonl`, `face_quality_metrics.csv`, and `summary.json` with pass rates, reason counts, and optional match-all summaries. Use `--match-all --target-label South` to embed every detected crop, including quality rejects, and tune thresholds against actual AdaFace/enrollment outcomes rather than visual guesses.
 
-Current default blur thresholds were calibrated on the real-camera `Liveness test/` `.mkv` clips using `--every 10 --max-frames-per-source 120`, with the iPhone/Telegram clips used only as secondary sanity checks. The initial Laplacian reject threshold of `12.0` over-filtered dim but usable webcam stills and accepted only `118/172` sampled detections from the five dated real-camera clips; the current `3.5` reject / `45.0` good range accepts `154/172` on those clips while still rejecting the tested side/profile stills through landmark geometry.
+Current defaults were calibrated on the real-camera `Liveness test/` `.mkv` clips using `--match-all --target-label South`, with the iPhone/Telegram clips used only as secondary sanity checks. The expanded match-all run included the May 17 far-to-close approach clips and embedded all `426` detected real-camera crops: AdaFace accepted `228` as `South`, and the selected quality settings keep `205/228` target matches with `0` wrong-label keeps while rejecting about `39.7%` of all embedded crops. The selected thresholds are `min_inter_eye_distance_px=24`, `max_nose_offset_ratio=0.58`, `blur_laplacian_reject_below=3.0`, `blur_laplacian_good_above=45.0`, and `min_quality_score_for_face_id=0.60`.
 
-`ardu cam low light.mkv` is mostly side-profile/cheek crops in the sampled frames. With the tuned gate, calibration accepts `6/119` sampled detections and the live-like benchmark performs only `25` PAD/AdaFace/match calls after `185` quality checks, skipping `160` low-quality observations. That is expected for this clip unless future real-camera data shows those side crops should be trusted for face-ID.
+Lowering SCRFD `face.min_det_score` from `0.30` to `0.10` on the May 17 approach clips did not produce more detected crops or more South matches. Lowering `face.min_face_size` from `50` to `32` produced more detections (`305` vs `262`) but no more South matches (`144` either way), so runtime face detection thresholds stayed unchanged and the quality gate owns the crop trust decision.
+
+`ardu cam low light.mkv` is mostly side-profile/cheek crops in the sampled frames. With the tuned gate, calibration accepts only a small minority of sampled detections and the live-like benchmark performs only `25` PAD/AdaFace/match calls after `185` quality checks, skipping `160` low-quality observations. That is expected for this clip unless future real-camera data shows those side crops should be trusted for face-ID.
 
 ---
 
