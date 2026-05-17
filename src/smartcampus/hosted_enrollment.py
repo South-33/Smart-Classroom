@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 
 from .config import default_config_payload
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
-from .runtime import SmartCampusRuntime
+from .runtime import ROOT_DIR, SmartCampusRuntime
 
 
 class ConvexHttpClient:
@@ -54,6 +54,31 @@ def default_enrollment_config(runtime: SmartCampusRuntime):
 
 def worker_args(token: str | None) -> dict[str, str]:
     return {} if not token else {"workerToken": token}
+
+
+def _read_env_file(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if not path.exists():
+        return values
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key:
+            values[key] = value
+    return values
+
+
+def _hosted_enrollment_env(env_paths: list[Path] | None = None) -> dict[str, str]:
+    values: dict[str, str] = {}
+    paths = [ROOT_DIR / ".env.local", ROOT_DIR / "web" / ".env.local"] if env_paths is None else env_paths
+    for path in paths:
+        values.update(_read_env_file(path))
+    values.update({key: value for key, value in os.environ.items() if value})
+    return values
 
 
 def download_frame(url: str, target: Path) -> None:
@@ -314,14 +339,16 @@ def hosted_enrollment_puller_from_env(
     poll_seconds: float = 2.0,
     limit: int = 3,
     logger: Callable[[str], None] | None = None,
+    env_paths: list[Path] | None = None,
 ) -> HostedEnrollmentPuller | None:
-    convex_url = os.getenv("CONVEX_URL") or os.getenv("VITE_CONVEX_URL")
+    env = _hosted_enrollment_env(env_paths)
+    convex_url = env.get("CONVEX_URL") or env.get("VITE_CONVEX_URL")
     if not convex_url:
         return None
     return HostedEnrollmentPuller(
         runtime=runtime,
         convex_url=convex_url,
-        worker_token=os.getenv("MODEL_WORKER_TOKEN"),
+        worker_token=env.get("MODEL_WORKER_TOKEN"),
         poll_seconds=poll_seconds,
         limit=limit,
         logger=logger,

@@ -143,16 +143,46 @@ def test_hosted_enrollment_puller_from_env_reads_convex_settings(tmp_path, monke
     monkeypatch.delenv("VITE_CONVEX_URL", raising=False)
     monkeypatch.delenv("MODEL_WORKER_TOKEN", raising=False)
 
-    assert hosted_enrollment_puller_from_env(runtime) is None
+    assert hosted_enrollment_puller_from_env(runtime, env_paths=[]) is None
 
     monkeypatch.setenv("CONVEX_URL", "https://example.convex.cloud")
     monkeypatch.setenv("MODEL_WORKER_TOKEN", "secret-token")
-    puller = hosted_enrollment_puller_from_env(runtime, limit=7, logger=lambda _message: None)
+    puller = hosted_enrollment_puller_from_env(runtime, limit=7, logger=lambda _message: None, env_paths=[])
 
     assert puller is not None
     assert puller.convex_url == "https://example.convex.cloud"
     assert puller.worker_token == "secret-token"
     assert puller.limit == 7
+
+
+def test_hosted_enrollment_puller_from_env_reads_local_web_env_file(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    env_path = tmp_path / ".env.local"
+    env_path.write_text(
+        "\n".join(
+            [
+                "VITE_CONVEX_URL=https://local-file.convex.cloud",
+                "MODEL_WORKER_TOKEN=file-token",
+                "VITE_ENROLLMENT_STORAGE=convex-r2",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("CONVEX_URL", raising=False)
+    monkeypatch.delenv("VITE_CONVEX_URL", raising=False)
+    monkeypatch.delenv("MODEL_WORKER_TOKEN", raising=False)
+
+    puller = hosted_enrollment_puller_from_env(runtime, logger=lambda _message: None, env_paths=[env_path])
+
+    assert puller is not None
+    assert puller.convex_url == "https://local-file.convex.cloud"
+    assert puller.worker_token == "file-token"
 
 
 def test_hosted_enrollment_puller_background_loop_processes_sessions(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
