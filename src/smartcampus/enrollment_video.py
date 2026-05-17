@@ -123,10 +123,11 @@ def enroll_from_video(
                 continue
 
             timestamp_ms = (frame_index / fps) * 1000.0
-            bucket = _bucket_for_timestamp(timestamp_ms, timeline, duration_seconds)
-            if bucket is None:
+            timeline_item = _timeline_item_for_timestamp(timestamp_ms, timeline, duration_seconds)
+            if timeline_item is None:
                 _reject(result, "Frame outside capture prompts")
                 continue
+            bucket = str(timeline_item["bucket"])
             result.sampled_frame_count += 1
 
             if _bucket_is_full(bucket_candidates, bucket):
@@ -144,6 +145,7 @@ def enroll_from_video(
                 embedder=embedder,
                 liveness_gate=liveness_gate,
                 result=result,
+                trust_target_pose=bool(timeline_item.get("trusted_pose")),
             )
             if sample is None:
                 continue
@@ -165,6 +167,7 @@ def enroll_from_frame_files(
     config: AppConfig,
     store: EnrollmentStore,
     challenge_timeline: list[dict[str, Any]] | None = None,
+    trust_challenge_pose: bool = False,
 ) -> VideoEnrollmentResult:
     label = label.strip()
     if not label:
@@ -175,7 +178,7 @@ def enroll_from_frame_files(
     embedder = create_face_embedder(config)
     liveness_gate = LivenessGate(config.liveness) if config.liveness.enabled else None
     duration_seconds = max(1.0, len(frame_paths) * MIN_SAMPLE_GAP_SECONDS)
-    timeline = _normalized_timeline(challenge_timeline, duration_seconds)
+    timeline = _normalized_timeline(challenge_timeline, duration_seconds, trust_pose_metadata=trust_challenge_pose)
     result = VideoEnrollmentResult(
         status="failed",
         label=label,
@@ -194,10 +197,11 @@ def enroll_from_frame_files(
             _reject(result, "Unable to decode uploaded frame")
             continue
         timestamp_ms = (frame_index / max(len(frame_paths) - 1, 1)) * duration_seconds * 1000.0
-        bucket = _bucket_for_timestamp(timestamp_ms, timeline, duration_seconds)
-        if bucket is None:
+        timeline_item = _timeline_item_for_timestamp(timestamp_ms, timeline, duration_seconds)
+        if timeline_item is None:
             _reject(result, "Frame outside capture prompts")
             continue
+        bucket = str(timeline_item["bucket"])
         result.sampled_frame_count += 1
         if _bucket_is_full(bucket_candidates, bucket):
             continue
@@ -214,6 +218,7 @@ def enroll_from_frame_files(
             embedder=embedder,
             liveness_gate=liveness_gate,
             result=result,
+            trust_target_pose=bool(timeline_item.get("trusted_pose")),
         )
         if sample is None:
             continue
@@ -302,6 +307,8 @@ def enrollment_frame_preflight(
 def _normalized_timeline(
     challenge_timeline: list[dict[str, Any]] | None,
     duration_seconds: float,
+    *,
+    trust_pose_metadata: bool = False,
 ) -> list[dict[str, Any]]:
     if challenge_timeline:
         timeline: list[dict[str, Any]] = []
@@ -312,7 +319,14 @@ def _normalized_timeline(
             start_ms = float(item.get("start_ms") or 0.0)
             end_ms = float(item.get("end_ms") or 0.0)
             if end_ms > start_ms:
-                timeline.append({"bucket": bucket, "start_ms": start_ms, "end_ms": end_ms})
+                timeline.append(
+                    {
+                        "bucket": bucket,
+                        "start_ms": start_ms,
+                        "end_ms": end_ms,
+                        "trusted_pose": bool(trust_pose_metadata and item.get("trusted_pose")),
+                    }
+                )
         if timeline:
             return sorted(timeline, key=lambda item: item["start_ms"])
 
@@ -327,16 +341,16 @@ def _normalized_timeline(
     return generated
 
 
-def _bucket_for_timestamp(
+def _timeline_item_for_timestamp(
     timestamp_ms: float,
     timeline: list[dict[str, Any]],
     duration_seconds: float,
-) -> str | None:
+) -> dict[str, Any] | None:
     for item in timeline:
         if float(item["start_ms"]) <= timestamp_ms <= float(item["end_ms"]):
-            return str(item["bucket"])
+            return item
     if timeline and duration_seconds > 0 and timestamp_ms > timeline[-1]["end_ms"]:
-        return str(timeline[-1]["bucket"])
+        return timeline[-1]
     return None
 
 
@@ -350,13 +364,14 @@ def _evaluate_frame(
     embedder: Any,
     liveness_gate: LivenessGate | None,
     result: VideoEnrollmentResult,
+    trust_target_pose: bool = False,
 ) -> VideoEnrollmentSample | None:
     det, rejection = embedder.detect_best(frame)
     if det is None:
         _reject(result, rejection or "No usable face detected")
         return None
 
-    if not _pose_matches_target(det.pose, target_bucket):
+    if not trust_target_pose and not _pose_matches_target(det.pose, target_bucket):
         _reject(result, _pose_rejection(det.pose, target_bucket))
         return None
 
@@ -403,6 +418,9 @@ def _evaluate_frame(
         return None
 
     pose = observation.pose
+    pose_bucket = None if pose is None else pose.bucket
+    if trust_target_pose and (pose_bucket is None or pose_bucket == "unknown"):
+        pose_bucket = target_bucket
     return VideoEnrollmentSample(
         embedding=np.asarray(observation.embedding, dtype=np.float32),
         bucket=target_bucket,
@@ -417,7 +435,7 @@ def _evaluate_frame(
         liveness_score=antispoof_score,
         liveness_variance=liveness_variance,
         embedding_norm=observation.embedding_norm,
-        pose_bucket=None if pose is None else pose.bucket,
+        pose_bucket=pose_bucket,
         pose_yaw_deg=None if pose is None else pose.yaw_deg,
         pose_pitch_deg=None if pose is None else pose.pitch_deg,
         pose_roll_deg=None if pose is None else pose.roll_deg,

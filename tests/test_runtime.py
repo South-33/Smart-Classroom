@@ -216,6 +216,7 @@ def test_hosted_enrollment_timeline_matches_frame_file_sampling() -> None:
     ]
     for timestamp_ms, item in zip(synthetic_timestamps, timeline):
         assert item["start_ms"] <= timestamp_ms <= item["end_ms"]
+        assert item["trusted_pose"] is True
 
 
 def test_hosted_enrollment_puller_background_loop_processes_sessions(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:

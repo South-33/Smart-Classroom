@@ -119,7 +119,6 @@ export const markFramesUploaded = mutation({
       uploadedAt: now,
       updatedAt: now,
       frameCount: args.frames.length,
-      acceptedCount: args.frames.length,
     });
   },
 });

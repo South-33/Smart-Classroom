@@ -29,6 +29,7 @@ type StudentEnrollmentSession = {
   source_name: string | null;
   device_label: string | null;
   video_bytes: number;
+  frame_count: number;
   accepted_count: number;
   target_count: number;
   saved_embedding_count: number;
@@ -135,6 +136,9 @@ function statusLabel(status: string): string {
 }
 
 function getStatusCopy(session: StudentEnrollmentSession): string {
+  if (session.status === "created") return "Session created. Waiting for phone frames.";
+  if (session.status === "uploading") return "Phone is uploading accepted camera frames.";
+  if (session.status === "uploaded") return `${session.frame_count || session.target_count} frames uploaded. Keep the desktop app open so it can process them.`;
   if (session.status === "waiting_for_video") return "Phone connected. Waiting for accepted frames.";
   if (session.status === "processing") return "Laptop is running face detection, PAD, pose checks, and AdaFace embedding.";
   if (session.status === "completed") return `${session.saved_embedding_count} embeddings saved for this student.`;
@@ -254,6 +258,7 @@ function mapConvexSession(session: any): StudentEnrollmentSession {
     source_name: session.sourceName ?? null,
     device_label: session.deviceLabel ?? null,
     video_bytes: 0,
+    frame_count: session.frameCount ?? 0,
     accepted_count: session.acceptedCount ?? 0,
     target_count: session.targetCount ?? TARGET_FRAME_COUNT,
     saved_embedding_count: session.savedEmbeddingCount ?? 0,
@@ -296,6 +301,7 @@ function ConvexStudentCapture({ onNavigate }: { onNavigate: (route: "station" | 
       source_name: "Student web app",
       device_label: navigator.userAgent.slice(0, 120),
       video_bytes: 0,
+      frame_count: 0,
       accepted_count: 0,
       target_count: TARGET_FRAME_COUNT,
       saved_embedding_count: 0,
@@ -357,6 +363,7 @@ function ConvexStudentCapture({ onNavigate }: { onNavigate: (route: "station" | 
       ...baseSession,
       status: "uploaded",
       video_bytes: frames.reduce((total, frame) => total + frame.blob.size, 0),
+      frame_count: frames.length,
       updated_at: new Date().toISOString(),
     });
     setUploadProgress({
@@ -921,10 +928,17 @@ function SessionCard({ session }: { session: StudentEnrollmentSession }) {
 }
 
 function SessionMini({ session }: { session: StudentEnrollmentSession }) {
+  const uploadedCount = session.frame_count || session.target_count;
+  const detail =
+    session.status === "uploaded"
+      ? `${uploadedCount}/${session.target_count} frames uploaded · waiting for desktop`
+      : session.status === "uploading"
+        ? `${uploadedCount}/${session.target_count} frames reserved`
+        : `${session.accepted_count}/${session.target_count} accepted · ${session.saved_embedding_count} saved`;
   return (
     <div className={`session-mini ${session.status}`}>
       <strong>{statusLabel(session.status)}</strong>
-      <span>{session.accepted_count}/{session.target_count} accepted · {session.saved_embedding_count} saved</span>
+      <span>{detail}</span>
     </div>
   );
 }

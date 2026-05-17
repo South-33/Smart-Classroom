@@ -115,6 +115,7 @@ def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "bucket": bucket,
                 "start_ms": max(0.0, (previous_timestamp_ms + timestamp_ms) / 2.0),
                 "end_ms": max(timestamp_ms + 1.0, (timestamp_ms + next_timestamp_ms) / 2.0),
+                "trusted_pose": True,
             }
         )
     return timeline
@@ -190,6 +191,7 @@ def process_uploaded_session(client: ConvexHttpClient, runtime: SmartCampusRunti
             config=config,
             store=store,
             challenge_timeline=timeline_from_frames(frames),
+            trust_challenge_pose=True,
         )
         if result.status == "completed":
             with runtime.enrollment_lock:
