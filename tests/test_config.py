@@ -1,8 +1,14 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from smartcampus.config import default_app_config, default_config_payload, load_config_payload
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_config_defaults_to_unlimited_face_checks() -> None:
@@ -47,6 +53,29 @@ def test_default_config_payload_matches_default_app_config() -> None:
     round_tripped = load_config_payload(default_config_payload())
 
     assert round_tripped == defaults
+
+
+def test_config_example_keeps_runtime_defaults_aligned() -> None:
+    payload = json.loads((PROJECT_ROOT / "config.example.json").read_text(encoding="utf-8"))
+    example = load_config_payload(payload)
+    defaults = default_app_config()
+
+    assert example.model == defaults.model
+    assert example.doorway == defaults.doorway
+    assert example.face == defaults.face
+    assert example.face_quality == defaults.face_quality
+    assert example.guest_memory == defaults.guest_memory
+    assert example.liveness == defaults.liveness
+
+
+def test_config_example_keeps_documented_camera_profiles() -> None:
+    payload = json.loads((PROJECT_ROOT / "config.example.json").read_text(encoding="utf-8"))
+    example = load_config_payload(payload)
+
+    assert example.camera.resolved_profile_id("Arducam B0497") == "arducam_b0497_1080p60"
+    assert example.camera.active_profile("Arducam B0497").fps == 60.0
+    assert example.camera.resolved_profile_id("16MP USB Camera") == "webcam_2k_4_3"
+    assert example.camera.active_profile("16MP USB Camera").prefer_mjpeg is True
 
 
 def test_liveness_defer_config_round_trips() -> None:

@@ -473,7 +473,7 @@ Key settings in `config.example.json`:
   },
   "liveness": {
     "enabled": true,
-    "antispoof_threshold": 0.50,
+    "antispoof_threshold": 0.55,
     "antispoof_bbox_expand": 1.5,
     "antispoof_smoothing_window": 5,
     "antispoof_debug": false,
