@@ -10,7 +10,7 @@ import numpy as np
 from .backends.factory import create_face_embedder
 from .config import AppConfig
 from .face_quality import FaceQualityGate
-from .identity import EnrollmentStore
+from .identity import EnrollmentSample, EnrollmentStore
 from .liveness import LivenessGate
 from .types import FaceObservation
 from .utils import cosine_similarity, l2_normalize
@@ -46,6 +46,7 @@ class VideoEnrollmentSample:
     liveness_status: str
     liveness_score: float | None
     liveness_variance: float | None
+    embedding_norm: float | None
     pose_bucket: str | None
     pose_yaw_deg: float | None
     pose_pitch_deg: float | None
@@ -415,6 +416,7 @@ def _evaluate_frame(
         liveness_status=liveness_status,
         liveness_score=antispoof_score,
         liveness_variance=liveness_variance,
+        embedding_norm=observation.embedding_norm,
         pose_bucket=None if pose is None else pose.bucket,
         pose_yaw_deg=None if pose is None else pose.yaw_deg,
         pose_pitch_deg=None if pose is None else pose.pitch_deg,
@@ -533,15 +535,15 @@ def _finalize_enrollment_result(
             result.latest_rejection_reason = "Not enough accepted samples for every capture prompt"
         return result
 
-    curated_embeddings, template_count = _build_curated_embeddings(selected)
-    if not curated_embeddings:
+    curated_samples, template_count = _build_curated_samples(selected)
+    if not curated_samples:
         result.status = "failed"
         result.latest_rejection_reason = "Accepted samples were pruned as unusable outliers"
         return result
 
-    store.upsert_embeddings(result.label, curated_embeddings, result.embedding_backend)
+    store.upsert_samples(result.label, curated_samples, result.embedding_backend)
     result.status = "completed"
-    result.saved_embedding_count = len(curated_embeddings)
+    result.saved_embedding_count = len(curated_samples)
     result.template_embedding_count = template_count
     result.latest_rejection_reason = None
     return result
@@ -554,7 +556,7 @@ def _has_required_coverage(samples: list[VideoEnrollmentSample]) -> bool:
     return all(counts.get(bucket, 0) >= target for bucket, target, _instruction in CAPTURE_PLAN)
 
 
-def _build_curated_embeddings(samples: list[VideoEnrollmentSample]) -> tuple[list[np.ndarray], int]:
+def _build_curated_samples(samples: list[VideoEnrollmentSample]) -> tuple[list[EnrollmentSample], int]:
     if not samples:
         return [], 0
     selected_samples = sorted(samples, key=lambda sample: sample.quality_score, reverse=True)
@@ -568,13 +570,44 @@ def _build_curated_embeddings(samples: list[VideoEnrollmentSample]) -> tuple[lis
         if len(pruned_samples) >= max(4, len(selected_samples) - 1):
             selected_samples = pruned_samples
     weights = np.asarray([max(sample.quality_score, 0.05) for sample in selected_samples], dtype=np.float32)
-    embeddings = [np.asarray(sample.embedding, dtype=np.float32) for sample in selected_samples]
+    curated_samples = [_enrollment_sample_from_video_sample(sample, is_template=False) for sample in selected_samples]
     template_count = 0
-    if len(embeddings) > 1:
-        centroid = l2_normalize(np.average(np.stack(embeddings), axis=0, weights=weights))
-        embeddings.append(np.asarray(centroid, dtype=np.float32))
+    if len(curated_samples) > 1:
+        centroid = l2_normalize(np.average(np.stack([sample.embedding for sample in curated_samples]), axis=0, weights=weights))
+        curated_samples.append(
+            EnrollmentSample(
+                embedding=np.asarray(centroid, dtype=np.float32),
+                quality_score=float(np.mean([sample.quality_score or 0.0 for sample in curated_samples])),
+                usefulness=float(np.mean([sample.usefulness or sample.quality_score or 0.0 for sample in curated_samples])),
+                liveness_status="template",
+                pose_bucket="template",
+                bucket="template",
+                is_template=True,
+            )
+        )
         template_count = 1
-    return embeddings, template_count
+    return curated_samples, template_count
+
+
+def _enrollment_sample_from_video_sample(sample: VideoEnrollmentSample, *, is_template: bool) -> EnrollmentSample:
+    return EnrollmentSample(
+        embedding=np.asarray(sample.embedding, dtype=np.float32),
+        quality_score=float(sample.quality_score),
+        usefulness=float(sample.quality_score),
+        liveness_status=sample.liveness_status,
+        liveness_score=sample.liveness_score,
+        embedding_norm=sample.embedding_norm,
+        pose_bucket=sample.pose_bucket or sample.bucket,
+        face_size=sample.face_size,
+        frame_index=sample.frame_index,
+        timestamp_ms=sample.timestamp_ms,
+        source_track_id=None,
+        bucket=sample.bucket,
+        face_confidence=sample.face_confidence,
+        blur_score=sample.blur_score,
+        brightness_score=sample.brightness_score,
+        is_template=is_template,
+    )
 
 
 def _coverage_payload(

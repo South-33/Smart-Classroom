@@ -17,7 +17,7 @@ import numpy as np
 
 from .config import AppConfig
 from .guest_memory import GuestMemoryStore
-from .identity import EnrollmentStore
+from .identity import EnrollmentSample, EnrollmentStore
 from .pipeline import DoorwayPipeline
 from .types import TrackSnapshot
 from .utils import cosine_similarity, l2_normalize
@@ -110,6 +110,11 @@ class EnrollmentAcceptedSample:
     brightness_score: float
     face_size: int
     frame_index: int
+    embedding_norm: float | None = None
+    liveness_status: str = "unknown"
+    liveness_score: float | None = None
+    liveness_variance: float | None = None
+    timestamp_ms: float | None = None
 
 
 @dataclass(slots=True)
@@ -172,11 +177,39 @@ class EnrollmentSessionRecord:
                 face_confidence=0.0,
                 blur_score=0.0,
                 brightness_score=0.0,
+                embedding_norm=None,
+                liveness_status="unknown",
+                liveness_score=None,
+                liveness_variance=None,
                 face_size=0,
-                frame_index=0
+                frame_index=0,
+                timestamp_ms=None,
             )
             for embedding in embeddings
         ]
+
+
+def _enrollment_sample_from_session_sample(sample: EnrollmentAcceptedSample, *, is_template: bool) -> EnrollmentSample:
+    usefulness = max(0.0, min(1.0, (0.85 * sample.quality_score) + (0.15 * sample.diversity_score)))
+    return EnrollmentSample(
+        embedding=np.asarray(sample.embedding, dtype=np.float32),
+        quality_score=float(sample.quality_score),
+        usefulness=usefulness,
+        liveness_status=sample.liveness_status,
+        liveness_score=sample.liveness_score,
+        embedding_norm=sample.embedding_norm,
+        pose_bucket=sample.bucket,
+        face_size=sample.face_size,
+        frame_index=sample.frame_index,
+        timestamp_ms=sample.timestamp_ms,
+        source_track_id=None,
+        bucket=sample.bucket,
+        face_confidence=sample.face_confidence,
+        blur_score=sample.blur_score,
+        brightness_score=sample.brightness_score,
+        diversity_score=sample.diversity_score,
+        is_template=is_template,
+    )
 
 
 @dataclass(slots=True)
@@ -1711,10 +1744,10 @@ class JobManager:
             if session.persisted:
                 return self._serialize_enrollment_session(session)
 
-            curated_embeddings, template_count = self._build_curated_enrollment_embeddings(session)
-            store.upsert_embeddings(session.label, curated_embeddings, session.embedding_backend)
+            curated_samples, template_count = self._build_curated_enrollment_samples(session)
+            store.upsert_samples(session.label, curated_samples, session.embedding_backend)
             session.persisted = True
-            session.saved_embedding_count = len(curated_embeddings)
+            session.saved_embedding_count = len(curated_samples)
             session.template_embedding_count = template_count
             session.instruction = "Enrollment saved"
             session.latest_rejection_reason = None
@@ -1899,7 +1932,7 @@ class JobManager:
         )
         return total, face_size
 
-    def _build_curated_enrollment_embeddings(self, session: EnrollmentSessionRecord) -> tuple[list[np.ndarray], int]:
+    def _build_curated_enrollment_samples(self, session: EnrollmentSessionRecord) -> tuple[list[EnrollmentSample], int]:
         if not session.accepted_samples:
             return [], 0
 
@@ -1913,13 +1946,29 @@ class JobManager:
             ]
             if len(pruned_samples) >= max(4, len(selected_samples) - 1):
                 selected_samples = pruned_samples
-        curated_embeddings = [np.array(sample.embedding, dtype=np.float32, copy=True) for sample in selected_samples]
+        curated_samples = [_enrollment_sample_from_session_sample(sample, is_template=False) for sample in selected_samples]
         template_count = 0
-        if len(curated_embeddings) > 1:
-            centroid = l2_normalize(np.mean(np.stack(curated_embeddings), axis=0))
-            curated_embeddings.append(np.asarray(centroid, dtype=np.float32))
+        if len(curated_samples) > 1:
+            centroid = l2_normalize(np.mean(np.stack([sample.embedding for sample in curated_samples]), axis=0))
+            curated_samples.append(
+                EnrollmentSample(
+                    embedding=np.asarray(centroid, dtype=np.float32),
+                    quality_score=float(np.mean([sample.quality_score or 0.0 for sample in curated_samples])),
+                    usefulness=float(np.mean([sample.usefulness or sample.quality_score or 0.0 for sample in curated_samples])),
+                    liveness_status="template",
+                    liveness_score=None,
+                    embedding_norm=None,
+                    pose_bucket="template",
+                    face_size=None,
+                    frame_index=None,
+                    timestamp_ms=None,
+                    source_track_id=session.track_id,
+                    bucket="template",
+                    is_template=True,
+                )
+            )
             template_count = 1
-        return curated_embeddings, template_count
+        return curated_samples, template_count
 
     def _make_frame_bundle_writer(self, record: JobRecord, event_file, frame_log_file, pipeline: DoorwayPipeline | None = None):
         def writer(rendered_frame: np.ndarray, snapshots: list[TrackSnapshot], events: list[DoorEvent], frame_index: int, timestamp_ms: float) -> None:
@@ -2201,8 +2250,13 @@ class JobManager:
                 face_confidence=track.face_confidence,
                 blur_score=track.face_blur_score,
                 brightness_score=track.face_brightness_score,
+                embedding_norm=track.embedding_norm,
+                liveness_status=track.liveness_status,
+                liveness_score=track.liveness_score,
+                liveness_variance=track.liveness_variance,
                 face_size=face_size,
-                frame_index=track.frame_index
+                frame_index=track.frame_index,
+                timestamp_ms=track.timestamp_ms,
             )
         )
         session.last_sample_at_monotonic = now

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from smartcampus.identity import EnrollmentRegistry, EnrollmentStore
+from smartcampus.identity import EnrollmentRegistry, EnrollmentSample, EnrollmentStore
 
 
 def test_match_without_enrollment_returns_explicit_status() -> None:
@@ -108,3 +108,41 @@ def test_registry_loads_legacy_store_and_persists_multiple_backends(tmp_path) ->
 
     assert reloaded.get_store("insightface-buffalo_l").summaries() == [{"label": "alice", "embedding_count": 1}]
     assert reloaded.get_store("opencv-yunet-sface").summaries() == [{"label": "bob", "embedding_count": 1}]
+
+
+def test_enrollment_store_persists_optional_sample_metadata(tmp_path) -> None:
+    path = tmp_path / "enrollment.json"
+    store = EnrollmentStore([], embedding_backend="adaface-test")
+    store.upsert_samples(
+        "South",
+        [
+            EnrollmentSample(
+                embedding=np.array([1.0, 0.0], dtype=np.float32),
+                quality_score=0.91,
+                usefulness=0.88,
+                liveness_status="live",
+                liveness_score=0.83,
+                embedding_norm=27.5,
+                pose_bucket="frontal",
+                face_size=96,
+                frame_index=12,
+                timestamp_ms=400.0,
+                source_track_id=3,
+                bucket="frontal",
+                face_confidence=0.94,
+                blur_score=120.0,
+                brightness_score=131.0,
+                diversity_score=0.2,
+            )
+        ],
+        "adaface-test",
+    )
+
+    store.save(path)
+    reloaded = EnrollmentStore.load(path)
+    sample = reloaded.records[0].samples[0]
+
+    assert reloaded.records[0].embeddings[0].tolist() == [1.0, 0.0]
+    assert sample.pose_bucket == "frontal"
+    assert sample.embedding_norm == 27.5
+    assert sample.face_size == 96

@@ -79,6 +79,7 @@ class IdentityState:
     best_seen_label: str | None = None
     best_seen_score: float | None = None
     last_face_embedding: np.ndarray | None = None
+    last_face_embedding_norm: float | None = None
     last_face_pose: FacePose | None = None
     last_face_bbox: tuple[int, int, int, int] | None = None
     last_face_confidence: float = 0.0
@@ -160,6 +161,7 @@ class TrackSnapshot:
     face_bbox: tuple[int, int, int, int] | None = None
     embedding_backend: str | None = None
     embedding: np.ndarray | None = None
+    embedding_norm: float | None = None
     liveness_status: str = "disabled"
     liveness_score: float | None = None
     liveness_variance: float | None = None

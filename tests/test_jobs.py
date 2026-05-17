@@ -30,7 +30,8 @@ def make_track(
     pose_pitch_deg: float | None = 0.0,
     pose_roll_deg: float | None = 0.0,
     pose_face_size: int | None = 78,
-    pose_reason: str | None = "Frontal pose verified"
+    pose_reason: str | None = "Frontal pose verified",
+    embedding_norm: float | None = None,
 ) -> TrackSnapshot:
     return TrackSnapshot(
         track_id=1,
@@ -71,7 +72,8 @@ def make_track(
         sample_age_frames=0 if sample_state == "live" else 6,
         face_bbox=(12, 14, 90, 102) if embedding is not None else None,
         embedding_backend=embedding_backend,
-        embedding=embedding
+        embedding=embedding,
+        embedding_norm=embedding_norm,
     )
 
 
@@ -192,6 +194,59 @@ def test_commit_completed_session_persists_all_embeddings(tmp_path) -> None:
     assert payload["saved_embedding_count"] == 9
     assert payload["template_embedding_count"] == 1
     assert store.summaries() == [{"label": "ASouth", "embedding_count": 9}]
+
+
+def test_commit_completed_session_persists_sample_metadata(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    record.latest_tracks = [make_track(np.array([1.0, 0.0], dtype=np.float32), embedding_norm=28.0)]
+    store = EnrollmentStore([], embedding_backend="insightface-buffalo_l")
+
+    manager.start_enrollment_session(record, track_id=1, label="ASouth", embedding_backend="insightface-buffalo_l")
+    session = record.enrollment_sessions[1]
+    session.accepted_samples = [
+        EnrollmentAcceptedSample(
+            embedding=np.array([1.0, 0.0], dtype=np.float32),
+            bucket="frontal",
+            quality_score=0.9,
+            diversity_score=0.0,
+            face_confidence=0.9,
+            blur_score=100.0,
+            brightness_score=128.0,
+            face_size=78,
+            frame_index=11,
+            embedding_norm=28.0,
+            liveness_status="live",
+            liveness_score=0.8,
+            liveness_variance=0.01,
+            timestamp_ms=366.0,
+        ),
+        EnrollmentAcceptedSample(
+            embedding=np.array([0.98, 0.05], dtype=np.float32),
+            bucket="left",
+            quality_score=0.8,
+            diversity_score=0.2,
+            face_confidence=0.88,
+            blur_score=90.0,
+            brightness_score=120.0,
+            face_size=76,
+            frame_index=12,
+            embedding_norm=27.0,
+            liveness_status="live",
+            liveness_score=0.82,
+            liveness_variance=0.02,
+            timestamp_ms=400.0,
+        ),
+    ]
+    session.status = "completed"
+
+    manager.commit_enrollment_session(record, track_id=1, store=store)
+
+    samples = store.records[0].samples
+    assert samples is not None
+    assert samples[0].pose_bucket == "frontal"
+    assert samples[0].embedding_norm == 28.0
+    assert samples[-1].is_template is True
 
 
 def test_frame_history_round_trips_frame_bundles(tmp_path) -> None:

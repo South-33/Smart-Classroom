@@ -265,11 +265,18 @@ The report answers:
 - missing capture goals such as `better_frontal`, `side_or_three_quarter`, `clearer_lighting_or_sharper_crop`
 - nearest competing identity and separation score
 
+Enrollment metadata:
+
+- New guided/live enrollment saves optional `samples` beside legacy `embeddings` in the enrollment registry.
+- Each new sample can carry quality/usefulness, liveness, pose bucket, face size, frame/time, source track, blur/brightness, and AdaFace `embedding_norm`.
+- The old `embeddings` list remains the matching source and backward-compatible import/export shape; `samples` is additive metadata for rating and curation.
+- Quick track registration now also writes one metadata-rich enrollment sample when the current snapshot has the fields.
+
 Current limitations:
 
 - Pose/lighting coverage depends on stored metadata; older guest samples may only have `pose_bucket="unknown"`.
 - AdaFace norm is relative until calibrated on local camera samples.
-- Enrollment JSON stores embeddings only, so enrollment profile reports can assess cohesion/separation but not pose/lighting coverage unless enrollment metadata is added later.
+- Older enrollment JSON/registry entries store embeddings only, so old profiles can assess cohesion/separation but not pose/lighting coverage until they are recaptured or refreshed.
 
 ## Pipeline Integration
 

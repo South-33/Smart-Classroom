@@ -13,9 +13,31 @@ from .utils import cosine_similarity, json_ready_float_list
 
 
 @dataclass(slots=True)
+class EnrollmentSample:
+    embedding: np.ndarray
+    quality_score: float | None = None
+    usefulness: float | None = None
+    liveness_status: str | None = None
+    liveness_score: float | None = None
+    embedding_norm: float | None = None
+    pose_bucket: str | None = None
+    face_size: int | None = None
+    frame_index: int | None = None
+    timestamp_ms: float | None = None
+    source_track_id: int | None = None
+    bucket: str | None = None
+    face_confidence: float | None = None
+    blur_score: float | None = None
+    brightness_score: float | None = None
+    diversity_score: float | None = None
+    is_template: bool = False
+
+
+@dataclass(slots=True)
 class EnrollmentRecord:
     label: str
     embeddings: list[np.ndarray]
+    samples: list[EnrollmentSample] | None = None
 
 
 class EnrollmentStore:
@@ -37,7 +59,8 @@ class EnrollmentStore:
         records = [
             EnrollmentRecord(
                 label=item["label"],
-                embeddings=[np.asarray(embedding, dtype=np.float32) for embedding in item["embeddings"]]
+                embeddings=[np.asarray(embedding, dtype=np.float32) for embedding in item["embeddings"]],
+                samples=_load_samples(item.get("samples")),
             )
             for item in payload.get("identities", [])
         ]
@@ -52,7 +75,8 @@ class EnrollmentStore:
         records = [
             EnrollmentRecord(
                 label=item["label"],
-                embeddings=[np.asarray(embedding, dtype=np.float32) for embedding in item["embeddings"]]
+                embeddings=[np.asarray(embedding, dtype=np.float32) for embedding in item["embeddings"]],
+                samples=_load_samples(item.get("samples")),
             )
             for item in payload.get("identities", [])
         ]
@@ -74,7 +98,8 @@ class EnrollmentStore:
             "identities": [
                 {
                     "label": record.label,
-                    "embeddings": [json_ready_float_list(embedding) for embedding in record.embeddings]
+                    "embeddings": [json_ready_float_list(embedding) for embedding in record.embeddings],
+                    **({"samples": [_sample_to_payload(sample) for sample in record.samples]} if record.samples else {}),
                 }
                 for record in self.records
             ]
@@ -93,6 +118,8 @@ class EnrollmentStore:
                 record = EnrollmentRecord(label=label, embeddings=[])
                 self.records.append(record)
             record.embeddings.append(np.asarray(embedding, dtype=np.float32))
+            if record.samples is not None:
+                record.samples.append(EnrollmentSample(embedding=np.asarray(embedding, dtype=np.float32)))
             return record
 
     def upsert_embeddings(
@@ -107,7 +134,28 @@ class EnrollmentStore:
             if record is None:
                 record = EnrollmentRecord(label=label, embeddings=[])
                 self.records.append(record)
-            record.embeddings.extend(np.asarray(embedding, dtype=np.float32) for embedding in embeddings)
+            copied_embeddings = [np.asarray(embedding, dtype=np.float32) for embedding in embeddings]
+            record.embeddings.extend(copied_embeddings)
+            if record.samples is not None:
+                record.samples.extend(EnrollmentSample(embedding=embedding) for embedding in copied_embeddings)
+            return record
+
+    def upsert_samples(
+        self,
+        label: str,
+        samples: list[EnrollmentSample],
+        embedding_backend: str
+    ) -> EnrollmentRecord:
+        with self._lock:
+            self._ensure_backend_locked(embedding_backend)
+            record = self._find_record(label)
+            if record is None:
+                record = EnrollmentRecord(label=label, embeddings=[], samples=[])
+                self.records.append(record)
+            record.embeddings.extend(np.asarray(sample.embedding, dtype=np.float32) for sample in samples)
+            if record.samples is None:
+                record.samples = []
+            record.samples.extend(_copy_sample(sample) for sample in samples)
             return record
 
     def rename(self, old_label: str, new_label: str) -> bool:
@@ -305,3 +353,82 @@ class EnrollmentRegistry:
         store = self.get_store(embedding_backend)
         store.clear()
         return store
+
+
+def _load_samples(payload: object) -> list[EnrollmentSample] | None:
+    if not isinstance(payload, list):
+        return None
+    samples: list[EnrollmentSample] = []
+    for item in payload:
+        if not isinstance(item, dict) or "embedding" not in item:
+            continue
+        samples.append(
+            EnrollmentSample(
+                embedding=np.asarray(item["embedding"], dtype=np.float32),
+                quality_score=_optional_float(item.get("quality_score")),
+                usefulness=_optional_float(item.get("usefulness")),
+                liveness_status=None if item.get("liveness_status") is None else str(item.get("liveness_status")),
+                liveness_score=_optional_float(item.get("liveness_score")),
+                embedding_norm=_optional_float(item.get("embedding_norm")),
+                pose_bucket=None if item.get("pose_bucket") is None else str(item.get("pose_bucket")),
+                face_size=None if item.get("face_size") is None else int(item.get("face_size")),
+                frame_index=None if item.get("frame_index") is None else int(item.get("frame_index")),
+                timestamp_ms=_optional_float(item.get("timestamp_ms")),
+                source_track_id=None if item.get("source_track_id") is None else int(item.get("source_track_id")),
+                bucket=None if item.get("bucket") is None else str(item.get("bucket")),
+                face_confidence=_optional_float(item.get("face_confidence")),
+                blur_score=_optional_float(item.get("blur_score")),
+                brightness_score=_optional_float(item.get("brightness_score")),
+                diversity_score=_optional_float(item.get("diversity_score")),
+                is_template=bool(item.get("is_template", False)),
+            )
+        )
+    return samples
+
+
+def _sample_to_payload(sample: EnrollmentSample) -> dict:
+    return {
+        "embedding": json_ready_float_list(sample.embedding),
+        "quality_score": sample.quality_score,
+        "usefulness": sample.usefulness,
+        "liveness_status": sample.liveness_status,
+        "liveness_score": sample.liveness_score,
+        "embedding_norm": sample.embedding_norm,
+        "pose_bucket": sample.pose_bucket,
+        "face_size": sample.face_size,
+        "frame_index": sample.frame_index,
+        "timestamp_ms": sample.timestamp_ms,
+        "source_track_id": sample.source_track_id,
+        "bucket": sample.bucket,
+        "face_confidence": sample.face_confidence,
+        "blur_score": sample.blur_score,
+        "brightness_score": sample.brightness_score,
+        "diversity_score": sample.diversity_score,
+        "is_template": sample.is_template,
+    }
+
+
+def _copy_sample(sample: EnrollmentSample) -> EnrollmentSample:
+    return EnrollmentSample(
+        embedding=np.asarray(sample.embedding, dtype=np.float32),
+        quality_score=sample.quality_score,
+        usefulness=sample.usefulness,
+        liveness_status=sample.liveness_status,
+        liveness_score=sample.liveness_score,
+        embedding_norm=sample.embedding_norm,
+        pose_bucket=sample.pose_bucket,
+        face_size=sample.face_size,
+        frame_index=sample.frame_index,
+        timestamp_ms=sample.timestamp_ms,
+        source_track_id=sample.source_track_id,
+        bucket=sample.bucket,
+        face_confidence=sample.face_confidence,
+        blur_score=sample.blur_score,
+        brightness_score=sample.brightness_score,
+        diversity_score=sample.diversity_score,
+        is_template=sample.is_template,
+    )
+
+
+def _optional_float(value: object) -> float | None:
+    return None if value is None else float(value)

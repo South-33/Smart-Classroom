@@ -16,7 +16,7 @@ from .backends import backend_id_for_name
 from .benchmark import BenchmarkManager
 from .config import AppConfig, CameraConfig, default_app_config, load_config, load_config_payload
 from .guest_memory import GuestMemoryStore
-from .identity import EnrollmentRegistry, EnrollmentStore
+from .identity import EnrollmentRegistry, EnrollmentSample, EnrollmentStore
 from .jobs import JobManager
 from .presets import get_model_preset, list_model_presets
 
@@ -627,7 +627,29 @@ class SmartCampusRuntime:
         config = self.app_config_from_payload(record.config)
         store = self.store_for_config(config)
         with self.enrollment_lock:
-            store.upsert_embedding(label, snapshot.embedding, snapshot.embedding_backend)
+            store.upsert_samples(
+                label,
+                [
+                    EnrollmentSample(
+                        embedding=np.asarray(snapshot.embedding, dtype=np.float32),
+                        quality_score=snapshot.face_quality_score,
+                        usefulness=snapshot.face_quality_score,
+                        liveness_status=snapshot.liveness_status,
+                        liveness_score=snapshot.liveness_score,
+                        embedding_norm=snapshot.embedding_norm,
+                        pose_bucket=snapshot.pose_bucket,
+                        face_size=snapshot.pose_face_size,
+                        frame_index=snapshot.frame_index,
+                        timestamp_ms=snapshot.timestamp_ms,
+                        source_track_id=snapshot.track_id,
+                        bucket=snapshot.pose_bucket,
+                        face_confidence=snapshot.face_confidence,
+                        blur_score=snapshot.face_blur_score,
+                        brightness_score=snapshot.face_brightness_score,
+                    )
+                ],
+                snapshot.embedding_backend,
+            )
             self.enrollment_registry.save(self.enrollment_registry_path)
             summaries = store.summaries()
             embedding_backend = store.embedding_backend

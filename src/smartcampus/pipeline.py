@@ -1419,6 +1419,7 @@ class DoorwayPipeline:
             self._count_face_gate("embed_runs")
             observation = self.face_embedder.embed_detection(pre.raw_det)  # type: ignore[attr-defined]
             state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
+            state.last_face_embedding_norm = observation.embedding_norm
             state.last_face_pose = observation.pose
             if antispoof is None or antispoof.is_live:
                 state.last_face_rejection_reason = None
@@ -1460,6 +1461,7 @@ class DoorwayPipeline:
 
             face_x1, face_y1, face_x2, face_y2 = observation.bbox
             state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
+            state.last_face_embedding_norm = observation.embedding_norm
             state.last_face_pose = observation.pose
             state.last_face_confidence = observation.confidence
             state.last_face_blur_score = observation.blur_score
@@ -1669,6 +1671,7 @@ class DoorwayPipeline:
             antispoof = candidate.antispoof
             state = self._identity_state(track.track_id)
             state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
+            state.last_face_embedding_norm = getattr(observation, "embedding_norm", None)
             state.last_face_pose = observation.pose
             if antispoof is None or antispoof.is_live:
                 state.last_face_rejection_reason = None
@@ -1886,6 +1889,7 @@ class DoorwayPipeline:
                     face_bbox=state.last_face_bbox,
                     embedding_backend=None if state.last_face_embedding is None else self.face_embedder.backend_id,
                     embedding=None if state.last_face_embedding is None else np.array(state.last_face_embedding, copy=True),
+                    embedding_norm=state.last_face_embedding_norm,
                     liveness_status=state.last_liveness_status,
                     liveness_score=state.last_liveness_score,
                     liveness_variance=state.last_liveness_variance,

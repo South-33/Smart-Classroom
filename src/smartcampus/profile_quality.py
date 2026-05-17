@@ -7,7 +7,7 @@ import numpy as np
 
 from .config import GuestMemoryConfig
 from .guest_memory import GuestProfile, GuestSample
-from .identity import EnrollmentRecord
+from .identity import EnrollmentRecord, EnrollmentSample
 from .utils import cosine_similarity, l2_normalize
 
 
@@ -118,29 +118,34 @@ def rate_enrollment_record(
     config: GuestMemoryConfig | None = None,
     comparison_profiles: Iterable[EmbeddingProfile] = (),
 ) -> ProfileQualityReport:
-    samples = [
-        GuestSample(
-            embedding=np.asarray(embedding, dtype=np.float32),
-            quality_score=0.0,
-            usefulness=0.0,
-            liveness_status="unknown",
-            liveness_score=None,
-            embedding_norm=None,
-            pose_bucket=None,
-            face_size=None,
-            frame_index=index,
-            timestamp_ms=0.0,
-            source_track_id=-1,
-        )
-        for index, embedding in enumerate(record.embeddings)
-    ]
+    metadata_is_known = bool(record.samples)
+    samples = (
+        [_guest_sample_from_enrollment_sample(sample, index) for index, sample in enumerate(record.samples or [])]
+        if record.samples
+        else [
+            GuestSample(
+                embedding=np.asarray(embedding, dtype=np.float32),
+                quality_score=0.0,
+                usefulness=0.0,
+                liveness_status="unknown",
+                liveness_score=None,
+                embedding_norm=None,
+                pose_bucket=None,
+                face_size=None,
+                frame_index=index,
+                timestamp_ms=0.0,
+                source_track_id=-1,
+            )
+            for index, embedding in enumerate(record.embeddings)
+        ]
+    )
     return _rate_profile(
         label=record.label,
         samples=samples,
         embeddings=[sample.embedding for sample in samples],
         config=config or GuestMemoryConfig(),
         comparison_profiles=comparison_profiles,
-        metadata_is_known=False,
+        metadata_is_known=metadata_is_known,
     )
 
 
@@ -158,6 +163,33 @@ def embedding_profiles_from_enrollment_records(records: Iterable[EnrollmentRecor
         for record in records
         if record.embeddings
     ]
+
+
+def _guest_sample_from_enrollment_sample(sample: EnrollmentSample, index: int) -> GuestSample:
+    return GuestSample(
+        embedding=np.asarray(sample.embedding, dtype=np.float32),
+        quality_score=0.0 if sample.quality_score is None else float(sample.quality_score),
+        usefulness=(
+            float(sample.usefulness)
+            if sample.usefulness is not None
+            else _enrollment_sample_usefulness(sample)
+        ),
+        liveness_status=sample.liveness_status or "unknown",
+        liveness_score=sample.liveness_score,
+        embedding_norm=sample.embedding_norm,
+        pose_bucket=sample.pose_bucket or sample.bucket,
+        face_size=sample.face_size,
+        frame_index=index if sample.frame_index is None else int(sample.frame_index),
+        timestamp_ms=0.0 if sample.timestamp_ms is None else float(sample.timestamp_ms),
+        source_track_id=-1 if sample.source_track_id is None else int(sample.source_track_id),
+    )
+
+
+def _enrollment_sample_usefulness(sample: EnrollmentSample) -> float:
+    quality = 0.0 if sample.quality_score is None else _clamp01(sample.quality_score)
+    diversity = 0.0 if sample.diversity_score is None else _clamp01(sample.diversity_score)
+    live = 0.75 if sample.liveness_status in {None, "unknown", "disabled"} else 1.0 if sample.liveness_status == "live" else 0.0
+    return _clamp01((0.70 * quality) + (0.15 * diversity) + (0.15 * live))
 
 
 def _rate_profile(
