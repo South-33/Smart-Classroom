@@ -89,6 +89,17 @@ function inferApiBase(): string {
 const API_BASE = inferApiBase();
 const CONVEX_URL = import.meta.env.VITE_CONVEX_URL as string | undefined;
 const ENROLLMENT_STORAGE = import.meta.env.VITE_ENROLLMENT_STORAGE as string | undefined;
+const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
+  video: {
+    facingMode: "user",
+    width: { ideal: 1920 },
+    height: { ideal: 1080 },
+    frameRate: { ideal: 30, max: 30 },
+    resizeMode: "none",
+  } as MediaTrackConstraints & { resizeMode?: "none" },
+  audio: false,
+};
+const ENROLLMENT_JPEG_QUALITY = 0.96;
 const BASE_POSE_TARGETS = getPoseTargets();
 const POSE_TARGET_BY_BUCKET = Object.fromEntries(BASE_POSE_TARGETS.map((target) => [target.bucket, target])) as Record<string, PoseTarget>;
 const CAPTURE_STEPS: CaptureStep[] = [
@@ -123,6 +134,14 @@ function formatBytes(bytes: number): string {
   if (!bytes) return "--";
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatCameraMode(settings: MediaTrackSettings, video: HTMLVideoElement | null): string {
+  const width = Math.round(Number(settings.width || video?.videoWidth || 0));
+  const height = Math.round(Number(settings.height || video?.videoHeight || 0));
+  const fps = Number(settings.frameRate || 0);
+  const resolution = width > 0 && height > 0 ? `${width}x${height}` : "camera";
+  return fps > 0 ? `${resolution} @ ${fps.toFixed(fps % 1 === 0 ? 0 : 1)} fps` : resolution;
 }
 
 function formatTime(value: string): string {
@@ -496,6 +515,7 @@ function StudentCapture({
   const [studentId, setStudentId] = useState("demo-student");
   const [nameConfirmed, setNameConfirmed] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
+  const [cameraMode, setCameraMode] = useState<string>("Camera starting");
   const [modelReady, setModelReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -566,18 +586,18 @@ function StudentCapture({
 
   async function startCamera() {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: false
-      });
+      const stream = await navigator.mediaDevices.getUserMedia(ENROLLMENT_CAMERA_CONSTRAINTS);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
+      const [videoTrack] = stream.getVideoTracks();
+      setCameraMode(videoTrack ? formatCameraMode(videoTrack.getSettings(), videoRef.current) : "Camera ready");
       setCameraReady(true);
       setError(null);
     } catch (exc) {
       setCameraReady(false);
+      setCameraMode("Camera unavailable");
       setError(exc instanceof Error ? exc.message : "Camera permission failed. Use HTTPS/tunnel on iPhone if LAN HTTP blocks camera.");
     }
   }
@@ -645,12 +665,12 @@ function StudentCapture({
     const canvas = canvasRef.current ?? document.createElement("canvas");
     canvasRef.current = canvas;
     if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return;
-    canvas.width = Math.min(video.videoWidth, 1280);
-    canvas.height = Math.round(video.videoHeight * (canvas.width / video.videoWidth));
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", ENROLLMENT_JPEG_QUALITY));
     if (!blob) return;
     framesRef.current.push({ blob, step: step.uploadBucket, timestampMs: Date.now() - startedAtRef.current, guidance: result });
     setAcceptedFrameCount(framesRef.current.length);
@@ -833,6 +853,7 @@ function StudentCapture({
         <div className="student-status-copy">
           <strong>{session?.status === "completed" ? "Done" : capturing ? activeStep.title : "Ready"}</strong>
           <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Tap Start, hold each pose, then keep this page open while it uploads."}</span>
+          <em>{cameraMode}</em>
         </div>
         <UploadProgressPanel progress={uploadProgress} uploading={uploading} capturedCount={acceptedFrameCount} />
         <div className="pose-row">
