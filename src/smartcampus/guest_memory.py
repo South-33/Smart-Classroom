@@ -313,6 +313,15 @@ class GuestMemoryStore:
             self._autosave_locked()
             return True
 
+    def delete(self, guest_id: str) -> bool:
+        with self._lock:
+            for index, profile in enumerate(self.profiles):
+                if profile.guest_id == guest_id:
+                    del self.profiles[index]
+                    self._autosave_locked()
+                    return True
+            return False
+
     def clear(self) -> None:
         with self._lock:
             self.profiles.clear()

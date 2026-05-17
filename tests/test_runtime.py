@@ -10,6 +10,7 @@ import pytest
 from smartcampus.desktop import build_run_config_from_preset
 from smartcampus.desktop import main as desktop_main
 from smartcampus.hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env
+from smartcampus.guest_memory import GuestMemoryStore, GuestSample
 from smartcampus.identity import EnrollmentStore
 import smartcampus.runtime as runtime_module
 from smartcampus.runtime import SmartCampusRuntime
@@ -90,6 +91,43 @@ def test_runtime_reloads_registry_when_worker_updates_file(tmp_path) -> None:
     assert runtime.get_active_enrollment("adaface-scrfd-ir101-ms1mv2")["identities"] == [
         {"label": "PhoneStudent", "embedding_count": 1}
     ]
+
+
+def test_runtime_identity_profiles_include_enrollment_and_guests(tmp_path) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    store = runtime.backend_store_for_id("adaface-scrfd-ir101-ms1mv2")
+    store.upsert_embeddings("South", [np.array([1.0, 0.0], dtype=np.float32)], "adaface-scrfd-ir101-ms1mv2")
+    runtime.guest_memory_store = GuestMemoryStore(config=runtime.guest_memory_store.config)
+    runtime.guest_memory_store.remember(
+        GuestSample(
+            embedding=np.array([0.0, 1.0], dtype=np.float32),
+            quality_score=0.9,
+            usefulness=0.9,
+            liveness_status="live",
+            liveness_score=0.9,
+            embedding_norm=25.0,
+            pose_bucket="frontal",
+            face_size=96,
+            frame_index=1,
+            timestamp_ms=0.0,
+            source_track_id=2,
+        ),
+        embedding_backend="adaface-scrfd-ir101-ms1mv2",
+    )
+
+    payload = runtime.get_identity_profiles("adaface-scrfd-ir101-ms1mv2")
+
+    assert {(profile["kind"], profile["label"]) for profile in payload["profiles"]} == {
+        ("enrollment", "South"),
+        ("guest", "Guest-0001"),
+    }
+    assert all("rating" in profile for profile in payload["profiles"])
 
 
 def test_hosted_enrollment_puller_from_env_reads_convex_settings(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:

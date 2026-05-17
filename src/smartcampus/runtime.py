@@ -19,6 +19,12 @@ from .guest_memory import GuestMemoryStore
 from .identity import EnrollmentRegistry, EnrollmentSample, EnrollmentStore
 from .jobs import JobManager
 from .presets import get_model_preset, list_model_presets
+from .profile_quality import (
+    embedding_profiles_from_enrollment_records,
+    embedding_profiles_from_guest_profiles,
+    rate_enrollment_record,
+    rate_guest_profile,
+)
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -335,6 +341,54 @@ class SmartCampusRuntime:
     def get_active_enrollment(self, embedding_backend: str) -> dict:
         return self.enrollment_response(self.backend_store_for_id(embedding_backend))
 
+    def get_identity_profiles(self, embedding_backend: str) -> dict:
+        with self.enrollment_lock:
+            self._reload_enrollment_registry_if_changed_locked()
+            enrollment_store = self.enrollment_registry.get_store(embedding_backend)
+            enrollment_records = list(enrollment_store.records)
+        with self.guest_memory_lock:
+            guest_profiles = list(self.guest_memory_store.profiles)
+            guest_config = self.guest_memory_store.config
+
+        comparisons = (
+            embedding_profiles_from_enrollment_records(enrollment_records)
+            + embedding_profiles_from_guest_profiles(guest_profiles)
+        )
+        profiles: list[dict] = []
+        for record in enrollment_records:
+            report = rate_enrollment_record(record, config=guest_config, comparison_profiles=comparisons)
+            payload = report.to_payload()
+            profiles.append(
+                {
+                    "kind": "enrollment",
+                    "id": record.label,
+                    "label": record.label,
+                    "embedding_count": len(record.embeddings),
+                    "sample_count": 0 if record.samples is None else len(record.samples),
+                    "metadata": "samples" if record.samples else "embeddings_only",
+                    "rating": payload,
+                }
+            )
+        for profile in guest_profiles:
+            report = rate_guest_profile(profile, config=guest_config, comparison_profiles=comparisons)
+            payload = report.to_payload()
+            profiles.append(
+                {
+                    "kind": "guest",
+                    "id": profile.guest_id,
+                    "label": profile.label,
+                    "embedding_count": len(profile.samples),
+                    "sample_count": len(profile.samples),
+                    "metadata": "samples",
+                    "rating": payload,
+                }
+            )
+        return {
+            "embedding_backend": embedding_backend,
+            "profiles": profiles,
+            "count": len(profiles),
+        }
+
     def clear_active_enrollment(self, embedding_backend: str) -> dict:
         with self.enrollment_lock:
             store = self.enrollment_registry.clear_store(embedding_backend)
@@ -356,6 +410,20 @@ class SmartCampusRuntime:
                 raise KeyError("Identity not found")
             self.enrollment_registry.save(self.enrollment_registry_path)
         return self.enrollment_response(store)
+
+    def rename_guest_profile(self, guest_id: str, display_name: str) -> dict:
+        with self.guest_memory_lock:
+            if not self.guest_memory_store.rename(guest_id, display_name):
+                raise KeyError("Guest profile not found")
+            self.guest_memory_store.save(self.guest_memory_path)
+        return {"ok": True}
+
+    def delete_guest_profile(self, guest_id: str) -> dict:
+        with self.guest_memory_lock:
+            if not self.guest_memory_store.delete(guest_id):
+                raise KeyError("Guest profile not found")
+            self.guest_memory_store.save(self.guest_memory_path)
+        return {"ok": True}
 
     def get_model_presets(self) -> dict:
         return {"presets": list_model_presets()}

@@ -1053,18 +1053,27 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         backend_layout.addLayout(backend_actions)
         layout.addWidget(backend_group)
 
-        identities_group = QGroupBox("Registered Identities")
+        identities_group = QGroupBox("Identity Profiles")
         identities_layout = QVBoxLayout(identities_group)
-        self.identity_table = QTableWidget(0, 2)
-        self.identity_table.setHorizontalHeaderLabels(["Label", "Embeddings"])
+        self.identity_profiles: list[dict] = []
+        self.identity_table = QTableWidget(0, 6)
+        self.identity_table.setHorizontalHeaderLabels(["Type", "Label", "Embeddings", "Rating", "Status", "Needs"])
         self.identity_table.verticalHeader().setVisible(False)
         self.identity_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.identity_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.identity_table.setMinimumHeight(320)
-        self.identity_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.identity_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.identity_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.identity_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.identity_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.identity_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        self.identity_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
+        self.identity_table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
         self.identity_table.itemSelectionChanged.connect(self._sync_identity_selection)
         identities_layout.addWidget(self.identity_table)
+        self.identity_rating_details = QTextEdit()
+        self.identity_rating_details.setReadOnly(True)
+        self.identity_rating_details.setMinimumHeight(120)
+        identities_layout.addWidget(self.identity_rating_details)
         rename_row = QHBoxLayout()
         self.identity_name = QLineEdit()
         self.rename_identity_button = QPushButton("Rename")
@@ -1531,12 +1540,35 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.enrollment_backend_label.setText("No preset selected")
             return
         payload = self.runtime.get_active_enrollment(backend_id)
+        profile_payload = (
+            self.runtime.get_identity_profiles(backend_id)
+            if hasattr(self.runtime, "get_identity_profiles")
+            else {
+                "profiles": [
+                    {
+                        "kind": "enrollment",
+                        "id": identity["label"],
+                        "label": identity["label"],
+                        "embedding_count": identity["embedding_count"],
+                        "rating": {},
+                    }
+                    for identity in payload.get("identities", [])
+                ]
+            }
+        )
         self.enrollment_backend_label.setText(f"Active backend: {payload['embedding_backend']}")
-        identities = payload["identities"]
-        self.identity_table.setRowCount(len(identities))
-        for row, identity in enumerate(identities):
-            _set_table_item(self.identity_table, row, 0, identity["label"])
-            _set_table_item(self.identity_table, row, 1, identity["embedding_count"])
+        self.identity_profiles = profile_payload["profiles"]
+        self.identity_table.setRowCount(len(self.identity_profiles))
+        for row, identity in enumerate(self.identity_profiles):
+            rating = identity.get("rating") or {}
+            needs = rating.get("needs") or []
+            _set_table_item(self.identity_table, row, 0, identity["kind"])
+            _set_table_item(self.identity_table, row, 1, identity["label"])
+            _set_table_item(self.identity_table, row, 2, identity["embedding_count"])
+            _set_table_item(self.identity_table, row, 3, rating.get("score_10"))
+            _set_table_item(self.identity_table, row, 4, rating.get("status"))
+            _set_table_item(self.identity_table, row, 5, ", ".join(needs[:3]))
+        self.identity_rating_details.clear()
 
     def _refresh_benchmarks(self) -> None:
         selected_event_ids = set(self._selected_event_ids())
@@ -3122,9 +3154,33 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if not selected_items:
             return
         row = selected_items[0].row()
-        label_item = self.identity_table.item(row, 0)
-        if label_item is not None:
-            self.identity_name.setText(label_item.text())
+        if row < 0 or row >= len(self.identity_profiles):
+            return
+        identity = self.identity_profiles[row]
+        self.identity_name.setText(str(identity["label"]))
+        self._show_identity_rating(identity)
+
+    def _show_identity_rating(self, identity: dict) -> None:
+        rating = identity.get("rating") or {}
+        lines = [
+            f"{identity['kind']} | {identity['label']} | {identity['embedding_count']} embeddings",
+            f"score {rating.get('score_10')} / 10 | {rating.get('status')}",
+            f"cohesion {rating.get('cohesion')} | coverage {rating.get('coverage')} | separation {rating.get('separation_score')}",
+        ]
+        if rating.get("nearest_other_label") is not None:
+            lines.append(f"nearest {rating.get('nearest_other_label')} sim {rating.get('nearest_other_similarity')}")
+        needs = rating.get("needs") or []
+        if needs:
+            lines.append("needs: " + ", ".join(needs))
+        duplicate_groups = rating.get("duplicate_groups") or []
+        if duplicate_groups:
+            lines.append(f"duplicates: {duplicate_groups}")
+        outliers = rating.get("outlier_indices") or []
+        if outliers:
+            lines.append(f"outliers: {outliers}")
+        lines.append(f"best: {rating.get('best_indices')}")
+        lines.append(f"curated: {rating.get('curated_indices')}")
+        self.identity_rating_details.setPlainText("\n".join(lines))
 
     def _rename_identity(self) -> None:
         backend_id = self._selected_backend_id()
@@ -3132,12 +3188,17 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if backend_id is None or not selected_items:
             return
         row = selected_items[0].row()
-        old_label = self.identity_table.item(row, 0).text()
+        if row < 0 or row >= len(self.identity_profiles):
+            return
+        identity = self.identity_profiles[row]
         new_label = self.identity_name.text().strip()
         if not new_label:
             return
         try:
-            self.runtime.rename_active_enrollment(old_label, new_label, backend_id)
+            if identity["kind"] == "guest":
+                self.runtime.rename_guest_profile(identity["id"], new_label)
+            else:
+                self.runtime.rename_active_enrollment(identity["label"], new_label, backend_id)
         except Exception as exc:  # pragma: no cover - UI surface
             self._show_error(str(exc))
             return
@@ -3149,9 +3210,14 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if backend_id is None or not selected_items:
             return
         row = selected_items[0].row()
-        label = self.identity_table.item(row, 0).text()
+        if row < 0 or row >= len(self.identity_profiles):
+            return
+        identity = self.identity_profiles[row]
         try:
-            self.runtime.delete_active_enrollment(label, backend_id)
+            if identity["kind"] == "guest":
+                self.runtime.delete_guest_profile(identity["id"])
+            else:
+                self.runtime.delete_active_enrollment(identity["label"], backend_id)
         except Exception as exc:  # pragma: no cover - UI surface
             self._show_error(str(exc))
             return
