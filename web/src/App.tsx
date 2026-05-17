@@ -152,6 +152,20 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 3000
   }
 }
 
+async function promiseWithTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  let timeout: number | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timeout = window.setTimeout(() => reject(new Error(`${label} timed out`)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timeout !== undefined) window.clearTimeout(timeout);
+  }
+}
+
 function toSvgPoints(points: Array<{ x: number; y: number }>): string {
   return points.map((point) => `${(point.x * 100).toFixed(2)},${(point.y * 100).toFixed(2)}`).join(" ");
 }
@@ -263,12 +277,16 @@ function ConvexStudentCapture({ onNavigate }: { onNavigate: (route: "station" | 
     setUploadProgress: (progress: UploadProgress) => void,
   ) {
     setUploadProgress({ phase: "creating", message: "Creating enrollment session", current: 0, total: frames.length });
-    const sessionId = await createSession({
-      studentId: label,
-      sourceName: "Student web app",
-      deviceLabel: navigator.userAgent.slice(0, 120),
-      targetCount: TARGET_FRAME_COUNT,
-    });
+    const sessionId = await promiseWithTimeout(
+      createSession({
+        studentId: label,
+        sourceName: "Student web app",
+        deviceLabel: navigator.userAgent.slice(0, 120),
+        targetCount: TARGET_FRAME_COUNT,
+      }),
+      20000,
+      "Creating enrollment session"
+    );
     const baseSession: StudentEnrollmentSession = {
       session_id: sessionId,
       label,
@@ -289,14 +307,18 @@ function ConvexStudentCapture({ onNavigate }: { onNavigate: (route: "station" | 
     };
     setSession(baseSession);
     setUploadProgress({ phase: "preparing", message: "Preparing secure upload links", current: 0, total: frames.length });
-    const uploadPlan = await createUploadUrls({
-      sessionId: sessionId as Id<"enrollmentSessions">,
-      frames: frames.map((frame) => ({
-        contentType: frame.blob.type || "image/jpeg",
-        poseBucket: frame.step,
-        timestampMs: frame.timestampMs,
-      })),
-    });
+    const uploadPlan = await promiseWithTimeout(
+      createUploadUrls({
+        sessionId: sessionId as Id<"enrollmentSessions">,
+        frames: frames.map((frame) => ({
+          contentType: frame.blob.type || "image/jpeg",
+          poseBucket: frame.step,
+          timestampMs: frame.timestampMs,
+        })),
+      }),
+      20000,
+      "Preparing secure upload links"
+    );
     for (const [index, upload] of uploadPlan.uploads.entries()) {
       setUploadProgress({
         phase: "uploading",
@@ -320,13 +342,17 @@ function ConvexStudentCapture({ onNavigate }: { onNavigate: (route: "station" | 
       });
     }
     setUploadProgress({ phase: "marking", message: "Finalizing upload", current: frames.length, total: frames.length });
-    await markFramesUploaded({
-      sessionId: sessionId as Id<"enrollmentSessions">,
-      frames: uploadPlan.uploads.map((upload, index) => ({
-        objectKey: upload.objectKey,
-        sizeBytes: frames[index].blob.size,
-      })),
-    });
+    await promiseWithTimeout(
+      markFramesUploaded({
+        sessionId: sessionId as Id<"enrollmentSessions">,
+        frames: uploadPlan.uploads.map((upload, index) => ({
+          objectKey: upload.objectKey,
+          sizeBytes: frames[index].blob.size,
+        })),
+      }),
+      20000,
+      "Finalizing upload"
+    );
     setSession({
       ...baseSession,
       status: "uploaded",
@@ -461,6 +487,7 @@ function StudentCapture({
   const landmarkerRef = useRef<Awaited<ReturnType<typeof loadFaceLandmarker>> | null>(null);
   const framesRef = useRef<CapturedFrame[]>([]);
   const [studentId, setStudentId] = useState("demo-student");
+  const [nameConfirmed, setNameConfirmed] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [modelReady, setModelReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
@@ -509,6 +536,8 @@ function StudentCapture({
     return d;
   }, [allLandmarks]);
   const captureLabel = capturing ? guidance?.prompt ?? "Loading face tracker" : modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed";
+  const actionText = capturing ? "Finish" : uploading ? "Uploading" : modelReady ? "Start" : "Loading";
+  const actionDisabled = !nameConfirmed || !cameraReady || !modelReady || uploading;
 
   useEffect(() => {
     void startCamera();
@@ -724,7 +753,16 @@ function StudentCapture({
         <div className="camera-scrim" />
         <div className="phone-topbar">
           <button onClick={() => onNavigate("station")}>Station</button>
-          <strong>SmartCampus ID</strong>
+          <strong>{nameConfirmed ? studentId.trim() || "Student" : "SmartCampus ID"}</strong>
+          {nameConfirmed ? (
+            <button
+              className="top-action"
+              disabled={actionDisabled}
+              onClick={capturing ? () => void finishCapture() : startCapture}
+            >
+              {actionText}
+            </button>
+          ) : null}
         </div>
         <div className="face-target" ref={faceTargetRef}>
           <img
@@ -761,23 +799,38 @@ function StudentCapture({
           {capturing ? <p>{activeStep.instruction}</p> : null}
           {capturing ? <b style={{ width: `${(guidance?.holdProgress ?? 0) * 100}%` }} /> : null}
         </div>
+        {!nameConfirmed ? (
+          <div className="name-gate">
+            <div>
+              <span>Student ID</span>
+              <input
+                value={studentId}
+                onChange={(event) => setStudentId(event.target.value)}
+                autoComplete="name"
+                autoFocus
+              />
+              <button
+                disabled={!studentId.trim()}
+                onClick={() => {
+                  setNameConfirmed(true);
+                  setError(null);
+                }}
+              >
+                Continue
+              </button>
+            </div>
+          </div>
+        ) : null}
       </section>
       <section className="student-sheet">
         <div className="student-status-copy">
-          <strong>{session?.status === "completed" ? "Enrollment complete" : capturing ? activeStep.title : "Ready to enroll"}</strong>
-          <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Use the guide for pose and distance. The app captures automatically when the frame is stable and usable."}</span>
+          <strong>{session?.status === "completed" ? "Done" : capturing ? activeStep.title : "Ready"}</strong>
+          <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Tap Start, hold each pose, then keep this page open while it uploads."}</span>
         </div>
-        <label>
-          <span>Student ID</span>
-          <input value={studentId} onChange={(event) => setStudentId(event.target.value)} disabled={capturing || uploading} />
-        </label>
+        <UploadProgressPanel progress={uploadProgress} uploading={uploading} capturedCount={acceptedFrameCount} />
         <div className="pose-row">
           {CAPTURE_STEPS.map((step, index) => <em key={step.id} className={capturing && activeStep.id === step.id ? "active" : index < acceptedFrameCount ? "done" : ""}>{formatBucket(step.uploadBucket)}</em>)}
         </div>
-        <UploadProgressPanel progress={uploadProgress} uploading={uploading} capturedCount={acceptedFrameCount} />
-        <button className="student-primary" disabled={!cameraReady || !modelReady || uploading} onClick={capturing ? () => void finishCapture() : startCapture}>
-          {capturing ? "Finish capture" : uploading ? "Uploading" : modelReady ? "Start enrollment" : "Loading tracker"}
-        </button>
         <div className="guidance-panel">
           <Metric label="Frames" value={`${acceptedFrameCount}/${TARGET_FRAME_COUNT}`} />
           <Metric label="Yaw" value={guidance ? String(Math.round(guidance.yaw)) : "--"} />
