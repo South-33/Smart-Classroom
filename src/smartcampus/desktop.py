@@ -475,6 +475,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.last_selected_case_id: str | None = None
         self.diagnostic_history: deque[tuple[float, dict[str, float]]] = deque()
         self.diagnostic_history_key: str | None = None
+        self._last_identity_profile_refresh = 0.0
+        self._identity_profile_refresh_interval = 2.0
 
         self.setWindowTitle("SmartCampus Desktop Harness")
         self.resize(1680, 980)
@@ -580,6 +582,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.tabs.addTab(self._wrap_tab_content(self._build_run_tab()), "RUN")
         self.tabs.addTab(self._wrap_tab_content(self._build_enrollment_tab()), "ENROLL")
         self.tabs.addTab(self._wrap_tab_content(self._build_benchmark_tab()), "BENCH")
+        self.tabs.currentChanged.connect(self._on_tab_changed)
         side_layout.addWidget(self.tabs)
         splitter.addWidget(side_panel)
         splitter.setStretchFactor(0, 4)
@@ -1539,6 +1542,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if not backend_id:
             self.enrollment_backend_label.setText("No preset selected")
             return
+        previous_identity: tuple[str, str] | None = None
+        selected_items = self.identity_table.selectedItems()
+        if selected_items:
+            row = selected_items[0].row()
+            if 0 <= row < len(self.identity_profiles):
+                identity = self.identity_profiles[row]
+                previous_identity = (str(identity.get("kind")), str(identity.get("id") or identity.get("label")))
         payload = self.runtime.get_active_enrollment(backend_id)
         profile_payload = (
             self.runtime.get_identity_profiles(backend_id)
@@ -1558,17 +1568,44 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         )
         self.enrollment_backend_label.setText(f"Active backend: {payload['embedding_backend']}")
         self.identity_profiles = profile_payload["profiles"]
+        self.identity_table.blockSignals(True)
         self.identity_table.setRowCount(len(self.identity_profiles))
+        selected_row = -1
         for row, identity in enumerate(self.identity_profiles):
             rating = identity.get("rating") or {}
             needs = rating.get("needs") or []
+            identity_key = (str(identity.get("kind")), str(identity.get("id") or identity.get("label")))
+            if previous_identity is not None and identity_key == previous_identity:
+                selected_row = row
             _set_table_item(self.identity_table, row, 0, identity["kind"])
             _set_table_item(self.identity_table, row, 1, identity["label"])
             _set_table_item(self.identity_table, row, 2, identity["embedding_count"])
             _set_table_item(self.identity_table, row, 3, rating.get("score_10"))
             _set_table_item(self.identity_table, row, 4, rating.get("status"))
             _set_table_item(self.identity_table, row, 5, ", ".join(needs[:3]))
-        self.identity_rating_details.clear()
+        self.identity_table.blockSignals(False)
+        if selected_row >= 0:
+            self.identity_table.selectRow(selected_row)
+            self._show_identity_rating(self.identity_profiles[selected_row])
+        else:
+            self.identity_table.clearSelection()
+            self.identity_rating_details.clear()
+        self._last_identity_profile_refresh = time.monotonic()
+
+    def _identity_tab_is_active(self) -> bool:
+        return self.tabs.tabText(self.tabs.currentIndex()) == "ENROLL"
+
+    def _refresh_active_enrollment_if_due(self, *, force: bool = False) -> None:
+        if not force and not self._identity_tab_is_active():
+            return
+        now = time.monotonic()
+        if not force and now - self._last_identity_profile_refresh < self._identity_profile_refresh_interval:
+            return
+        self._refresh_active_enrollment()
+
+    def _on_tab_changed(self, _index: int) -> None:
+        if self._identity_tab_is_active():
+            self._refresh_active_enrollment_if_due(force=True)
 
     def _refresh_benchmarks(self) -> None:
         selected_event_ids = set(self._selected_event_ids())
@@ -2682,6 +2719,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _refresh_loop(self) -> None:
         self._refresh_hosted_enrollment_status()
+        self._refresh_active_enrollment_if_due()
         self._refresh_benchmarks()
         if self.active_camera_job_ids or self.stopping_camera_job_ids:
             self._refresh_camera_job_group()

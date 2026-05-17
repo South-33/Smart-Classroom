@@ -30,6 +30,7 @@ class _FakeDesktopRuntime:
         self.jobs_by_id: dict[str, dict] = {}
         self.config_path = None
         self.stage_frame_index = 0
+        self.identity_profiles_payload = {"profiles": []}
 
     def get_model_presets(self):
         return {
@@ -76,6 +77,9 @@ class _FakeDesktopRuntime:
 
     def get_active_enrollment(self, _backend_id):
         return {"embedding_backend": "adaface", "identities": [], "labels": [], "count": 0}
+
+    def get_identity_profiles(self, _backend_id):
+        return self.identity_profiles_payload
 
     def list_benchmark_events(self):
         return {"events": []}
@@ -589,6 +593,60 @@ def test_desktop_metrics_keep_dual_batch_fields_visible_when_missing() -> None:
     window._update_metrics({})
 
     assert window.metric_pacing.text() == "b-- | cap -- | aw -- | xid 0\nai --"
+
+    window.close()
+
+
+def test_enrollment_tab_refreshes_identity_profiles_when_selected() -> None:
+    _app()
+    runtime = _FakeDesktopRuntime()
+    window = DesktopWindow(runtime)
+
+    runtime.identity_profiles_payload = {
+        "profiles": [
+            {
+                "kind": "enrollment",
+                "id": "South",
+                "label": "South",
+                "embedding_count": 27,
+                "rating": {"score_10": 7.2, "status": "developing", "needs": ["better_front"]},
+            }
+        ]
+    }
+    window.tabs.setCurrentIndex(1)
+
+    assert window.identity_table.rowCount() == 1
+    assert window.identity_table.item(0, 1).text() == "South"
+    assert window.identity_table.item(0, 3).text() == "7.2"
+    assert window.identity_table.item(0, 5).text() == "better_front"
+
+    window.close()
+
+
+def test_enrollment_tab_poll_refresh_picks_up_new_profiles() -> None:
+    _app()
+    runtime = _FakeDesktopRuntime()
+    window = DesktopWindow(runtime)
+    window.tabs.setCurrentIndex(1)
+
+    runtime.identity_profiles_payload = {
+        "profiles": [
+            {
+                "kind": "guest",
+                "id": "guest-0001",
+                "label": "Guest-0001",
+                "embedding_count": 3,
+                "rating": {"score_10": 5.5, "status": "thin", "needs": ["more_samples"]},
+            }
+        ]
+    }
+    window._last_identity_profile_refresh = 0.0
+    window._refresh_active_enrollment_if_due()
+
+    assert window.identity_table.rowCount() == 1
+    assert window.identity_table.item(0, 0).text() == "guest"
+    assert window.identity_table.item(0, 1).text() == "Guest-0001"
+    assert window.identity_table.item(0, 5).text() == "more_samples"
 
     window.close()
 
