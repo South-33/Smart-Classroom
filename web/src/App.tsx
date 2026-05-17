@@ -91,9 +91,14 @@ function isHostedEnrollmentPage(): boolean {
   return host.endsWith(".vercel.app") || (window.location.protocol === "https:" && host !== "localhost" && host !== "127.0.0.1");
 }
 
+function cleanEnvValue(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value.trim().replace(/^['"]|['"]$/g, "").trim();
+}
+
 const API_BASE = inferApiBase();
-const CONVEX_URL = import.meta.env.VITE_CONVEX_URL as string | undefined;
-const ENROLLMENT_STORAGE = import.meta.env.VITE_ENROLLMENT_STORAGE as string | undefined;
+const CONVEX_URL = cleanEnvValue(import.meta.env.VITE_CONVEX_URL);
+const ENROLLMENT_STORAGE = cleanEnvValue(import.meta.env.VITE_ENROLLMENT_STORAGE);
 const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   video: {
     facingMode: "user",
