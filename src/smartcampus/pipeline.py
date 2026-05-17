@@ -1218,6 +1218,7 @@ class DoorwayPipeline:
         if winner_count >= self.config.face.min_track_face_hits:
             state.locked_label = winner_label
             state.locked_score = winner_average
+            self._resolve_guest_memory_as_enrolled(state, winner_label)
             self._set_decision(
                 state,
                 "accepted",
@@ -1326,6 +1327,21 @@ class DoorwayPipeline:
                 decision.reason,
             )
         return decision
+
+    def _resolve_guest_memory_as_enrolled(self, state: IdentityState, label: str) -> None:
+        if state.guest_memory_id is None:
+            return
+        store = self.guest_memory_store
+        if store is None:
+            return
+        timestamp_ms = getattr(self, "_current_timestamp_ms", float(state.last_face_frame_index) * 33.333)
+        if store.resolve(state.guest_memory_id, label, timestamp_ms):
+            state.guest_memory_label = None
+            state.guest_memory_score = None
+            state.guest_memory_strength = None
+            state.guest_memory_status = "resolved_to_enrollment"
+            state.guest_memory_reason = f"Guest profile resolved to {label}"
+            state.guest_memory_needs = []
 
     def _update_identity(self, frame: np.ndarray, track: PersonTrack, frame_index: int) -> str:
         self._ensure_runtime_state()

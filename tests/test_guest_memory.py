@@ -88,3 +88,16 @@ def test_guest_memory_prunes_expired_profiles() -> None:
     store.prune_expired(1000.0)
 
     assert store.profiles == []
+
+
+def test_resolved_guest_profile_stops_matching_as_separate_identity() -> None:
+    store = GuestMemoryStore(config=GuestMemoryConfig())
+    first = store.remember(_sample(_embedding(1.0), timestamp_ms=0.0), embedding_backend="adaface")
+
+    assert first.guest_id == "Guest-0001"
+    assert store.resolve("Guest-0001", "South", 500.0) is True
+
+    match = store.match(_embedding(1.0), "adaface")
+
+    assert match.status == "no_guest_memory"
+    assert store.profiles[0].resolved_label == "South"

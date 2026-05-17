@@ -3207,6 +3207,17 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         ]
         if rating.get("nearest_other_label") is not None:
             lines.append(f"nearest {rating.get('nearest_other_label')} sim {rating.get('nearest_other_similarity')}")
+        possible_matches = identity.get("possible_matches") or []
+        if possible_matches:
+            best = possible_matches[0]
+            lines.append(
+                "possible identity: "
+                f"{best.get('label')} | {best.get('status')} | evidence {best.get('evidence_score')} "
+                f"| best {best.get('best_similarity')} | centroid {best.get('centroid_similarity')}"
+            )
+            match_needs = best.get("needs") or []
+            if match_needs:
+                lines.append("merge needs: " + ", ".join(match_needs))
         needs = rating.get("needs") or []
         if needs:
             lines.append("needs: " + ", ".join(needs))

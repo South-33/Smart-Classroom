@@ -12,7 +12,7 @@ from .types import MatchResult
 from .utils import cosine_similarity, json_ready_float_list, l2_normalize
 
 
-GUEST_PROFILE_STATES = {"candidate", "usable", "stable"}
+GUEST_PROFILE_STATES = {"candidate", "usable", "stable", "resolved"}
 
 
 @dataclass(slots=True)
@@ -40,10 +40,16 @@ class GuestProfile:
     strength: float = 0.0
     display_name: str | None = None
     needs: list[str] = field(default_factory=list)
+    resolved_label: str | None = None
+    resolved_at_ms: float | None = None
 
     @property
     def label(self) -> str:
         return self.display_name or self.guest_id
+
+    @property
+    def is_resolved(self) -> bool:
+        return self.resolved_label is not None
 
     @property
     def centroid(self) -> np.ndarray | None:
@@ -118,6 +124,8 @@ class GuestMemoryStore:
                     strength=float(item.get("strength", 0.0)),
                     display_name=item.get("display_name"),
                     needs=[str(need) for need in item.get("needs", [])],
+                    resolved_label=item.get("resolved_label"),
+                    resolved_at_ms=None if item.get("resolved_at_ms") is None else float(item.get("resolved_at_ms")),
                 )
             )
         return cls(
@@ -143,6 +151,8 @@ class GuestMemoryStore:
                     {
                         "guest_id": profile.guest_id,
                         "display_name": profile.display_name,
+                        "resolved_label": profile.resolved_label,
+                        "resolved_at_ms": profile.resolved_at_ms,
                         "created_at_ms": profile.created_at_ms,
                         "last_seen_ms": profile.last_seen_ms,
                         "state": profile.state,
@@ -194,6 +204,8 @@ class GuestMemoryStore:
                 return _empty_match("no_guest_memory")
             label_scores: dict[str, float] = {}
             for profile in self.profiles:
+                if profile.is_resolved:
+                    continue
                 centroid = profile.centroid
                 if centroid is None:
                     continue
@@ -235,6 +247,8 @@ class GuestMemoryStore:
                 return GuestMemoryDecision(None, None, None, "rejected", "Guest sample usefulness too low")
 
             profile = self._find_profile(matched_guest_id) if matched_guest_id else None
+            if profile is not None and profile.is_resolved:
+                profile = None
             if profile is None and matched_guest_id:
                 matched_guest_id = None
 
@@ -321,6 +335,18 @@ class GuestMemoryStore:
                     self._autosave_locked()
                     return True
             return False
+
+    def resolve(self, guest_id: str, label: str, timestamp_ms: float) -> bool:
+        with self._lock:
+            profile = self._find_profile(guest_id)
+            if profile is None:
+                return False
+            profile.resolved_label = label
+            profile.resolved_at_ms = float(timestamp_ms)
+            profile.last_seen_ms = max(profile.last_seen_ms, float(timestamp_ms))
+            profile.state = "resolved"
+            self._autosave_locked()
+            return True
 
     def clear(self) -> None:
         with self._lock:

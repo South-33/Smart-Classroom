@@ -25,6 +25,7 @@ from .profile_quality import (
     rate_enrollment_record,
     rate_guest_profile,
 )
+from .utils import cosine_similarity, l2_normalize
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -34,6 +35,82 @@ RUNTIME_DIR = ROOT_DIR / "data" / "runtime"
 LEGACY_ACTIVE_ENROLLMENT_PATH = RUNTIME_DIR / "active_enrollment.json"
 ENROLLMENT_REGISTRY_PATH = RUNTIME_DIR / "enrollment_registry.json"
 GUEST_MEMORY_PATH = RUNTIME_DIR / "guest_memory.json"
+
+
+def _guest_possible_enrollment_matches(profile, enrollment_records, config) -> list[dict]:
+    if not profile.samples or not enrollment_records:
+        return []
+    guest_vectors = [l2_normalize(np.asarray(sample.embedding, dtype=np.float32)) for sample in profile.samples]
+    guest_centroid = profile.centroid
+    if guest_centroid is None:
+        return []
+
+    matches: list[dict] = []
+    candidate_floor = max(0.0, min(config.assign_threshold, config.update_threshold) - 0.02)
+    likely_floor = max(config.update_threshold, config.assign_threshold + 0.06)
+    for record in enrollment_records:
+        enrollment_vectors = [
+            l2_normalize(np.asarray(embedding, dtype=np.float32))
+            for embedding in record.embeddings
+            if np.asarray(embedding).shape == guest_vectors[0].shape
+        ]
+        if not enrollment_vectors:
+            continue
+
+        pair_scores = [
+            cosine_similarity(guest_vector, enrollment_vector)
+            for guest_vector in guest_vectors
+            for enrollment_vector in enrollment_vectors
+        ]
+        if not pair_scores:
+            continue
+        best_score = max(pair_scores)
+        top_scores = sorted(pair_scores, reverse=True)[: min(3, len(pair_scores))]
+        top_mean = float(np.mean(top_scores))
+        enrollment_centroid = l2_normalize(np.mean(np.stack(enrollment_vectors), axis=0))
+        centroid_score = cosine_similarity(guest_centroid, enrollment_centroid)
+        evidence_score = (0.45 * best_score) + (0.35 * centroid_score) + (0.20 * top_mean)
+        if evidence_score < candidate_floor and best_score < candidate_floor:
+            continue
+
+        useful_samples = sum(1 for sample in profile.samples if sample.usefulness >= config.min_sample_usefulness)
+        status = "needs_more_evidence"
+        if (
+            evidence_score >= likely_floor
+            and best_score >= likely_floor
+            and useful_samples >= 2
+            and len(profile.samples) >= 2
+        ):
+            status = "likely_same_person"
+        elif evidence_score >= candidate_floor or best_score >= candidate_floor:
+            status = "possible_same_person"
+
+        needs: list[str] = []
+        if len(profile.samples) < 3:
+            needs.append("more_guest_samples_before_merge")
+        if useful_samples < 2:
+            needs.append("cleaner_guest_samples")
+        if centroid_score < config.update_threshold:
+            needs.append("better_cross_camera_consistency")
+        if best_score < likely_floor:
+            needs.append("stronger_match_evidence")
+
+        matches.append(
+            {
+                "label": record.label,
+                "status": status,
+                "evidence_score": round(float(evidence_score), 4),
+                "best_similarity": round(float(best_score), 4),
+                "centroid_similarity": round(float(centroid_score), 4),
+                "top_mean_similarity": round(float(top_mean), 4),
+                "guest_sample_count": len(profile.samples),
+                "useful_guest_sample_count": useful_samples,
+                "enrollment_embedding_count": len(enrollment_vectors),
+                "needs": needs,
+                "action": "review_merge" if status == "likely_same_person" else "collect_more_evidence",
+            }
+        )
+    return sorted(matches, key=lambda item: item["evidence_score"], reverse=True)[:3]
 
 
 class SmartCampusRuntime:
@@ -347,7 +424,7 @@ class SmartCampusRuntime:
             enrollment_store = self.enrollment_registry.get_store(embedding_backend)
             enrollment_records = list(enrollment_store.records)
         with self.guest_memory_lock:
-            guest_profiles = list(self.guest_memory_store.profiles)
+            guest_profiles = [profile for profile in self.guest_memory_store.profiles if not profile.is_resolved]
             guest_config = self.guest_memory_store.config
 
         comparisons = (
@@ -381,6 +458,7 @@ class SmartCampusRuntime:
                     "sample_count": len(profile.samples),
                     "metadata": "samples",
                     "rating": payload,
+                    "possible_matches": _guest_possible_enrollment_matches(profile, enrollment_records, guest_config),
                 }
             )
         return {

@@ -130,6 +130,48 @@ def test_runtime_identity_profiles_include_enrollment_and_guests(tmp_path) -> No
     assert all("rating" in profile for profile in payload["profiles"])
 
 
+def test_runtime_guest_profile_reports_possible_enrollment_match(tmp_path) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    backend = "adaface-scrfd-ir101-ms1mv2"
+    store = runtime.backend_store_for_id(backend)
+    store.upsert_embeddings(
+        "demo-student",
+        [np.array([1.0, 0.0], dtype=np.float32), np.array([0.99, 0.08], dtype=np.float32)],
+        backend,
+    )
+    runtime.guest_memory_store = GuestMemoryStore(config=runtime.guest_memory_store.config)
+    for index, embedding in enumerate((np.array([0.92, 0.38], dtype=np.float32), np.array([0.94, 0.34], dtype=np.float32))):
+        runtime.guest_memory_store.remember(
+            GuestSample(
+                embedding=embedding / np.linalg.norm(embedding),
+                quality_score=0.78,
+                usefulness=0.76,
+                liveness_status="live",
+                liveness_score=0.8,
+                embedding_norm=24.0,
+                pose_bucket="frontal",
+                face_size=96,
+                frame_index=index,
+                timestamp_ms=float(index * 500),
+                source_track_id=2,
+            ),
+            embedding_backend=backend,
+        )
+
+    payload = runtime.get_identity_profiles(backend)
+    guest_profile = next(profile for profile in payload["profiles"] if profile["kind"] == "guest")
+
+    assert guest_profile["possible_matches"][0]["label"] == "demo-student"
+    assert guest_profile["possible_matches"][0]["status"] in {"possible_same_person", "likely_same_person"}
+    assert guest_profile["possible_matches"][0]["action"] in {"collect_more_evidence", "review_merge"}
+
+
 def test_hosted_enrollment_puller_from_env_reads_convex_settings(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     runtime = SmartCampusRuntime(
         jobs_dir=tmp_path / "jobs",

@@ -637,6 +637,16 @@ def test_enrollment_tab_poll_refresh_picks_up_new_profiles() -> None:
                 "label": "Guest-0001",
                 "embedding_count": 3,
                 "rating": {"score_10": 5.5, "status": "thin", "needs": ["more_samples"]},
+                "possible_matches": [
+                    {
+                        "label": "South",
+                        "status": "possible_same_person",
+                        "evidence_score": 0.56,
+                        "best_similarity": 0.58,
+                        "centroid_similarity": 0.54,
+                        "needs": ["more_guest_samples_before_merge"],
+                    }
+                ],
             }
         ]
     }
@@ -647,6 +657,9 @@ def test_enrollment_tab_poll_refresh_picks_up_new_profiles() -> None:
     assert window.identity_table.item(0, 0).text() == "guest"
     assert window.identity_table.item(0, 1).text() == "Guest-0001"
     assert window.identity_table.item(0, 5).text() == "more_samples"
+    window.identity_table.selectRow(0)
+    window._sync_identity_selection()
+    assert "possible identity: South" in window.identity_rating_details.toPlainText()
 
     window.close()
 
