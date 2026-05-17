@@ -9,7 +9,7 @@ import pytest
 
 from smartcampus.desktop import build_run_config_from_preset
 from smartcampus.desktop import main as desktop_main
-from smartcampus.hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env
+from smartcampus.hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env, timeline_from_frames
 from smartcampus.guest_memory import GuestMemoryStore, GuestSample
 from smartcampus.identity import EnrollmentStore
 import smartcampus.runtime as runtime_module
@@ -183,6 +183,39 @@ def test_hosted_enrollment_puller_from_env_reads_local_web_env_file(tmp_path, mo
     assert puller is not None
     assert puller.convex_url == "https://local-file.convex.cloud"
     assert puller.worker_token == "file-token"
+
+
+def test_hosted_enrollment_timeline_matches_frame_file_sampling() -> None:
+    frames = [
+        {"poseBucket": "frontal", "timestampMs": 2200.0},
+        {"poseBucket": "frontal", "timestampMs": 3600.0},
+        {"poseBucket": "left", "timestampMs": 5100.0},
+        {"poseBucket": "left", "timestampMs": 6500.0},
+        {"poseBucket": "right", "timestampMs": 8000.0},
+        {"poseBucket": "right", "timestampMs": 9400.0},
+        {"poseBucket": "vertical", "timestampMs": 10800.0},
+        {"poseBucket": "depth", "timestampMs": 12200.0},
+    ]
+
+    timeline = timeline_from_frames(frames)
+    duration_ms = max(1.0, len(frames) * 0.35) * 1000.0
+    synthetic_timestamps = [
+        (index / max(len(frames) - 1, 1)) * duration_ms
+        for index in range(len(frames))
+    ]
+
+    assert [item["bucket"] for item in timeline] == [
+        "frontal",
+        "frontal",
+        "left",
+        "left",
+        "right",
+        "right",
+        "vertical",
+        "depth",
+    ]
+    for timestamp_ms, item in zip(synthetic_timestamps, timeline):
+        assert item["start_ms"] <= timestamp_ms <= item["end_ms"]
 
 
 def test_hosted_enrollment_puller_background_loop_processes_sessions(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:

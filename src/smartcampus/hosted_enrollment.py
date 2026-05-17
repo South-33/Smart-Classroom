@@ -90,12 +90,20 @@ def download_frame(url: str, target: Path) -> None:
 
 
 def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    if not frames:
+        return []
+    duration_seconds = max(1.0, len(frames) * 0.35)
     timeline: list[dict[str, Any]] = []
     sorted_frames = sorted(frames, key=lambda frame: float(frame.get("timestampMs") or 0.0))
     for index, frame in enumerate(sorted_frames):
-        timestamp_ms = float(frame.get("timestampMs") or 0.0)
+        timestamp_ms = (index / max(len(sorted_frames) - 1, 1)) * duration_seconds * 1000.0
+        previous_timestamp_ms = (
+            ((index - 1) / max(len(sorted_frames) - 1, 1)) * duration_seconds * 1000.0
+            if index > 0
+            else timestamp_ms - 700.0
+        )
         next_timestamp_ms = (
-            float(sorted_frames[index + 1].get("timestampMs") or timestamp_ms + 700.0)
+            ((index + 1) / max(len(sorted_frames) - 1, 1)) * duration_seconds * 1000.0
             if index < len(sorted_frames) - 1
             else timestamp_ms + 700.0
         )
@@ -105,8 +113,8 @@ def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
         timeline.append(
             {
                 "bucket": bucket,
-                "start_ms": max(0.0, timestamp_ms - 350.0),
-                "end_ms": max(timestamp_ms + 350.0, next_timestamp_ms),
+                "start_ms": max(0.0, (previous_timestamp_ms + timestamp_ms) / 2.0),
+                "end_ms": max(timestamp_ms + 1.0, (timestamp_ms + next_timestamp_ms) / 2.0),
             }
         )
     return timeline
