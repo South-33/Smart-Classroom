@@ -234,6 +234,20 @@ button, input { font: inherit; }
   min-height: 74svh;
   overflow: hidden;
   background: #111;
+  --capture-color: rgba(255, 255, 255, .58);
+  --capture-glow: rgba(255, 255, 255, .12);
+}
+.phone-camera.ready {
+  --capture-color: #64f28c;
+  --capture-glow: rgba(100, 242, 140, .24);
+}
+.phone-camera.adjust {
+  --capture-color: #f5a524;
+  --capture-glow: rgba(245, 165, 36, .24);
+}
+.phone-camera.busy {
+  --capture-color: #78c7ff;
+  --capture-glow: rgba(120, 199, 255, .2);
 }
 .student-video {
   position: absolute;
@@ -340,6 +354,63 @@ button, input { font: inherit; }
     --face-w: min(68vw, 50vh, 500px);
   }
 }
+.capture-frame {
+  --frame-w: min(78vw, 52svh, 510px);
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 44%;
+  width: var(--frame-w);
+  height: calc(var(--frame-w) * 1.28);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.capture-frame span {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-color: var(--capture-color);
+  filter: drop-shadow(0 0 12px var(--capture-glow));
+  transition: border-color .18s ease, filter .18s ease;
+}
+.capture-frame span:nth-child(1) {
+  top: 0;
+  left: 0;
+  border-top: 2px solid var(--capture-color);
+  border-left: 2px solid var(--capture-color);
+  border-radius: 12px 0 0 0;
+}
+.capture-frame span:nth-child(2) {
+  top: 0;
+  right: 0;
+  border-top: 2px solid var(--capture-color);
+  border-right: 2px solid var(--capture-color);
+  border-radius: 0 12px 0 0;
+}
+.capture-frame span:nth-child(3) {
+  right: 0;
+  bottom: 0;
+  border-right: 2px solid var(--capture-color);
+  border-bottom: 2px solid var(--capture-color);
+  border-radius: 0 0 12px 0;
+}
+.capture-frame span:nth-child(4) {
+  bottom: 0;
+  left: 0;
+  border-bottom: 2px solid var(--capture-color);
+  border-left: 2px solid var(--capture-color);
+  border-radius: 0 0 0 12px;
+}
+@media (orientation: landscape) {
+  .capture-frame {
+    --frame-w: min(38vw, 66vh, 440px);
+  }
+}
+@media (min-width: 430px) and (orientation: portrait) {
+  .capture-frame {
+    --frame-w: min(68vw, 50vh, 500px);
+  }
+}
 .target-overlay,
 .tracker-overlay {
   position: absolute;
@@ -396,7 +467,7 @@ button, input { font: inherit; }
   z-index: 4;
   left: 14px;
   right: 14px;
-  bottom: 12px;
+  top: 64px;
   display: grid;
   justify-items: center;
   gap: 5px;
@@ -404,45 +475,43 @@ button, input { font: inherit; }
   pointer-events: none;
 }
 .student-guidance.idle {
+  top: auto;
   bottom: 14px;
 }
 .student-guidance span {
-  padding: 6px 11px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255,255,255,.12);
   border-radius: 999px;
   color: #dfffe6;
-  background: rgba(37, 113, 58, .7);
+  background: rgba(15, 18, 18, .64);
+  backdrop-filter: blur(12px);
   font-size: 11px;
   font-weight: 900;
-  letter-spacing: .1em;
-  text-transform: uppercase;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .student-guidance span.adjust {
-  color: #ffe4d8;
-  background: rgba(140, 72, 48, .72);
+  color: #ffe8b6;
+  border-color: rgba(245, 165, 36, .34);
+  background: rgba(78, 45, 10, .62);
 }
 .student-guidance span.ready {
   color: #dfffe6;
-  background: rgba(37, 113, 58, .72);
-}
-.student-guidance h1 {
-  margin: 0;
-  color: #fffaf0;
-  font-size: clamp(20px, 5vw, 32px);
-  line-height: 1;
-  text-shadow: 0 3px 22px rgba(0,0,0,.7);
+  border-color: rgba(100,242,140,.34);
+  background: rgba(14, 64, 31, .64);
 }
 .student-guidance p {
   max-width: 300px;
   margin: 0;
   color: rgba(255,250,240,.82);
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.2;
   text-shadow: 0 2px 16px rgba(0,0,0,.75);
 }
 .student-guidance b {
   display: block;
-  height: 5px;
-  max-width: 280px;
+  height: 4px;
+  max-width: 220px;
   border-radius: 999px;
   background: var(--green);
 }
@@ -685,8 +754,8 @@ button, input { font: inherit; }
   .phone-camera {
     min-height: 70svh;
   }
-  .face-target {
-    --face-w: min(78vw, 52svh, 460px);
+  .capture-frame {
+    --frame-w: min(78vw, 52svh, 460px);
   }
   .student-sheet {
     gap: 8px;

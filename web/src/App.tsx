@@ -6,7 +6,6 @@ import {
   analyzeFaceFrame,
   getPoseTargets,
   loadFaceLandmarker,
-  makeTargetPaths,
   getFaceTessellation,
   type FaceGuidanceResult,
   type PoseTarget,
@@ -123,14 +122,6 @@ const CAPTURE_STEPS: CaptureStep[] = [
   { ...POSE_TARGET_BY_BUCKET.frontal, id: "depth-1", uploadBucket: "depth", title: "Move closer", instruction: "Move slightly closer while keeping your face centered" },
 ];
 const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
-const POSE_PNG: Record<string, string> = {
-  frontal: "Straight.png",
-  left:    "TurnLeft.png",
-  right:   "TurnRight.png",
-  up:      "TiltUp.png",
-  down:    "TiltDown.png",
-};
-
 function formatBucket(bucket: string): string {
   if (bucket === "frontal") return "Frontal";
   if (bucket === "left") return "Left";
@@ -534,7 +525,6 @@ function StudentCapture({
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraRef = useRef<HTMLElement | null>(null);
-  const faceTargetRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const startedAtRef = useRef<number>(0);
@@ -563,8 +553,6 @@ function StudentCapture({
   });
 
   const activeStep = CAPTURE_STEPS[Math.min(activeStepIndex, CAPTURE_STEPS.length - 1)];
-  const progress = Math.min(1, (acceptedFrameCount + (guidance?.holdProgress ?? 0)) / TARGET_FRAME_COUNT);
-  const targetPaths = guidance?.targetPaths ?? makeTargetPaths(activeStep);
   const livePaths = guidance?.livePaths.map((path) => ({
     ...path,
     points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
@@ -594,8 +582,17 @@ function StudentCapture({
     return d;
   }, [allLandmarks]);
   const captureLabel = capturing ? guidance?.prompt ?? "Loading face tracker" : modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed";
-  const actionText = capturing ? "Finish" : uploading ? "Uploading" : modelReady ? "Start" : "Loading";
-  const actionDisabled = !nameConfirmed || !cameraReady || !modelReady || uploading;
+  const actionText = capturing ? "Finish" : uploading ? "Uploading" : "Ready";
+  const actionDisabled = !cameraReady || !modelReady || uploading;
+  const captureTone = uploading
+    ? "busy"
+    : guidance?.ok
+      ? "ready"
+      : capturing && guidance
+        ? "adjust"
+        : modelReady
+          ? "ready"
+          : "idle";
 
   useEffect(() => {
     void startCamera();
@@ -655,6 +652,12 @@ function StudentCapture({
     setCapturing(true);
     rafRef.current = window.requestAnimationFrame(guidanceLoop);
   }
+
+  useEffect(() => {
+    if (nameConfirmed && cameraReady && modelReady && !capturing && !uploading && !session) {
+      startCapture();
+    }
+  }, [nameConfirmed, cameraReady, modelReady]);
 
   async function guidanceLoop(now: number) {
     const video = videoRef.current;
@@ -806,13 +809,13 @@ function StudentCapture({
 
   return (
     <main className="student-shell">
-      <section className="phone-camera" ref={cameraRef}>
+      <section className={`phone-camera ${captureTone}`} ref={cameraRef}>
         <video ref={videoRef} className="student-video" muted playsInline />
         <div className="camera-scrim" />
         <div className="phone-topbar">
           <button onClick={() => onNavigate("station")}>Station</button>
           <strong>{nameConfirmed ? studentId.trim() || "Student" : "SmartCampus ID"}</strong>
-          {nameConfirmed ? (
+          {nameConfirmed && (capturing || uploading) ? (
             <button
               className="top-action"
               disabled={actionDisabled}
@@ -822,14 +825,11 @@ function StudentCapture({
             </button>
           ) : null}
         </div>
-        <div className="face-target" ref={faceTargetRef}>
-          <img
-            key={activeStep.id}
-            className="pose-guide-img"
-            src={`/poses/${POSE_PNG[activeStep.bucket]}`}
-            alt={activeStep.title}
-            aria-hidden="true"
-          />
+        <div className="capture-frame" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <span />
         </div>
         <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {tessellationPathD ? <path d={tessellationPathD} className="tessellation-mesh" /> : null}
@@ -853,7 +853,6 @@ function StudentCapture({
           <span className={guidance?.ok ? "ready" : "adjust"}>
             {captureLabel}
           </span>
-          {capturing ? <h1>{activeStep.title}</h1> : null}
           {capturing ? <p>{activeStep.instruction}</p> : null}
           {capturing ? <b style={{ width: `${(guidance?.holdProgress ?? 0) * 100}%` }} /> : null}
         </div>
@@ -883,7 +882,7 @@ function StudentCapture({
       <section className="student-sheet">
         <div className="student-status-copy">
           <strong>{session?.status === "completed" ? "Done" : capturing ? activeStep.title : "Ready"}</strong>
-          <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Tap Start, hold each pose, then keep this page open while it uploads."}</span>
+          <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Enter your student ID. Capture starts automatically when the tracker is ready."}</span>
           <em>{cameraMode}</em>
         </div>
         <UploadProgressPanel progress={uploadProgress} uploading={uploading} capturedCount={acceptedFrameCount} />
