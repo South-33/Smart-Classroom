@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import numpy as np
+import subprocess
+import sys
 
 from smartcampus.config import GuestMemoryConfig
 from smartcampus.guest_memory import GuestProfile, GuestSample
 from smartcampus.profile_quality import EmbeddingProfile, rate_guest_profile
+from smartcampus.identity import EnrollmentRegistry, EnrollmentRecord, EnrollmentStore
 
 
 def _embedding(x: float, y: float = 0.0) -> np.ndarray:
@@ -90,3 +93,44 @@ def test_profile_quality_marks_separation_risk_against_other_profiles() -> None:
     assert report.status == "confusion_risk"
     assert report.nearest_other_label == "South"
     assert "more_separation_from_nearest_identity" in report.needs
+
+
+def test_rate_identity_profiles_cli_reads_enrollment_registry(tmp_path) -> None:
+    registry_path = tmp_path / "enrollment_registry.json"
+    registry = EnrollmentRegistry(
+        {
+            "adaface-test": EnrollmentStore(
+                [
+                    EnrollmentRecord(
+                        label="South",
+                        embeddings=[_embedding(1.0), _embedding(0.98, 0.05), _embedding(0.97, -0.05)],
+                    )
+                ],
+                embedding_backend="adaface-test",
+            )
+        }
+    )
+    registry.save(registry_path)
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "tools/rate_identity_profiles.py",
+            "--enrollment-registry",
+            str(registry_path),
+            "--guest-memory",
+            str(tmp_path / "missing_guest_memory.json"),
+            "--include-enrollment",
+            "--backend",
+            "adaface-test",
+            "--label",
+            "South",
+            "--curate-dry-run",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    assert "South:" in result.stdout
+    assert "would_keep_count:" in result.stdout

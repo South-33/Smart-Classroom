@@ -14,7 +14,7 @@ if str(SRC_DIR) not in sys.path:
 
 from smartcampus.config import GuestMemoryConfig, load_config_payload  # noqa: E402
 from smartcampus.guest_memory import GuestMemoryStore  # noqa: E402
-from smartcampus.identity import EnrollmentStore  # noqa: E402
+from smartcampus.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
 from smartcampus.profile_quality import (  # noqa: E402
     embedding_profiles_from_enrollment_records,
     embedding_profiles_from_guest_profiles,
@@ -32,18 +32,28 @@ def main() -> int:
         default=ROOT_DIR / "data" / "runtime" / "guest_memory.json",
         help="Guest memory JSON to rate.",
     )
-    parser.add_argument("--enrollment", type=Path, help="Enrollment JSON to rate or compare against.")
+    parser.add_argument("--enrollment", type=Path, help="Single enrollment-store JSON to rate or compare against.")
+    parser.add_argument(
+        "--enrollment-registry",
+        type=Path,
+        default=ROOT_DIR / "data" / "runtime" / "enrollment_registry.json",
+        help="Enrollment registry JSON to rate or compare against.",
+    )
+    parser.add_argument("--backend", help="Only rate enrollment records for one embedding backend.")
     parser.add_argument("--label", help="Only rate one label.")
     parser.add_argument("--include-enrollment", action="store_true", help="Also rate enrollment identities.")
+    parser.add_argument("--curate-dry-run", action="store_true", help="Show curation recommendations without writing files.")
     parser.add_argument("--json", action="store_true", help="Print machine-readable JSON.")
     args = parser.parse_args()
 
     config = _load_guest_config(args.config)
     guest_store = GuestMemoryStore.load(args.guest_memory, config=config) if args.guest_memory.exists() else GuestMemoryStore(config=config)
-    enrollment_store = EnrollmentStore.load(args.enrollment) if args.enrollment else EnrollmentStore([])
+    enrollment_stores = _load_enrollment_stores(args.enrollment, args.enrollment_registry, args.backend)
 
     guest_comparisons = embedding_profiles_from_guest_profiles(guest_store.profiles)
-    enrollment_comparisons = embedding_profiles_from_enrollment_records(enrollment_store.records)
+    enrollment_comparisons = []
+    for enrollment_store in enrollment_stores:
+        enrollment_comparisons.extend(embedding_profiles_from_enrollment_records(enrollment_store.records))
     comparisons = guest_comparisons + enrollment_comparisons
 
     reports = []
@@ -53,15 +63,16 @@ def main() -> int:
         reports.append(rate_guest_profile(profile, config=config, comparison_profiles=comparisons))
 
     if args.include_enrollment:
-        for record in enrollment_store.records:
-            if args.label and args.label != record.label:
-                continue
-            reports.append(rate_enrollment_record(record, config=config, comparison_profiles=comparisons))
+        for enrollment_store in enrollment_stores:
+            for record in enrollment_store.records:
+                if args.label and args.label != record.label:
+                    continue
+                reports.append(rate_enrollment_record(record, config=config, comparison_profiles=comparisons))
 
     if args.json:
         print(json.dumps([report.to_payload() for report in reports], indent=2))
     else:
-        _print_reports([report.to_payload() for report in reports])
+        _print_reports([report.to_payload() for report in reports], curate_dry_run=args.curate_dry_run)
     return 0
 
 
@@ -72,7 +83,26 @@ def _load_guest_config(path: Path) -> GuestMemoryConfig:
     return load_config_payload(payload).guest_memory
 
 
-def _print_reports(reports: list[dict[str, Any]]) -> None:
+def _load_enrollment_stores(
+    enrollment_path: Path | None,
+    registry_path: Path,
+    backend: str | None,
+) -> list[EnrollmentStore]:
+    if enrollment_path is not None:
+        store = EnrollmentStore.load(enrollment_path)
+        if backend is not None and store.embedding_backend != backend:
+            return []
+        return [store]
+    if not registry_path.exists():
+        return []
+    registry = EnrollmentRegistry.load(registry_path)
+    return [
+        store for store_backend, store in sorted(registry.stores.items())
+        if backend is None or store_backend == backend
+    ]
+
+
+def _print_reports(reports: list[dict[str, Any]], *, curate_dry_run: bool = False) -> None:
     if not reports:
         print("No profiles found.")
         return
@@ -89,6 +119,12 @@ def _print_reports(reports: list[dict[str, Any]]) -> None:
             print(f"  outliers: {report['outlier_indices']}")
         print(f"  best: {report['best_indices']}")
         print(f"  curated: {report['curated_indices']}")
+        if curate_dry_run:
+            removed = [index for index in range(report["sample_count"]) if index not in set(report["curated_indices"])]
+            print(f"  would_keep_count: {len(report['curated_indices'])}")
+            print(f"  would_remove_count: {len(removed)}")
+            if removed:
+                print(f"  would_remove: {removed}")
 
 
 if __name__ == "__main__":

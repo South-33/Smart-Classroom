@@ -377,6 +377,8 @@ def _nearest_other(
             continue
         for probe in vectors:
             for candidate in profile.embeddings:
+                if np.asarray(candidate).shape != probe.shape:
+                    continue
                 score = cosine_similarity(probe, candidate)
                 if best_score is None or score > best_score:
                     best_label = profile.label
