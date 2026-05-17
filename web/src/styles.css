@@ -52,11 +52,19 @@ button, input { font: inherit; }
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-.station-header h1, .session-title-row h2, .section-head h2, .empty-panel h2 {
+.station-header h1, .session-title-row h2, .section-head h2, .empty-panel h1, .empty-panel h2 {
   margin: 3px 0 0;
   font-size: clamp(30px, 4vw, 54px);
   line-height: 1;
   letter-spacing: 0;
+}
+.setup-error {
+  border-color: rgba(255, 119, 95, .42);
+}
+.setup-error code {
+  color: #f5f2ea;
+  font-family: Consolas, "Segoe UI Mono", monospace;
+  word-break: break-word;
 }
 .header-actions, .hero-side {
   display: flex;

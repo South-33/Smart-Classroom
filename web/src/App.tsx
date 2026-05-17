@@ -86,6 +86,11 @@ function inferApiBase(): string {
   return "http://127.0.0.1:8000";
 }
 
+function isHostedEnrollmentPage(): boolean {
+  const host = window.location.hostname;
+  return host.endsWith(".vercel.app") || (window.location.protocol === "https:" && host !== "localhost" && host !== "127.0.0.1");
+}
+
 const API_BASE = inferApiBase();
 const CONVEX_URL = import.meta.env.VITE_CONVEX_URL as string | undefined;
 const ENROLLMENT_STORAGE = import.meta.env.VITE_ENROLLMENT_STORAGE as string | undefined;
@@ -235,7 +240,28 @@ export default function App() {
       </ConvexProvider>
     );
   }
+  if (isHostedEnrollmentPage()) {
+    return <HostedConfigError />;
+  }
   return <RoutedApp storageMode="fastapi" />;
+}
+
+function HostedConfigError() {
+  return (
+    <main className="station-shell">
+      <section className="empty-panel setup-error">
+        <h1>Hosted enrollment is not configured</h1>
+        <p>
+          This Vercel build is missing Convex/R2 environment variables, so it cannot upload phone enrollment frames.
+          Set <code>VITE_CONVEX_URL</code> and <code>VITE_ENROLLMENT_STORAGE=convex-r2</code> in Vercel, then redeploy.
+        </p>
+        <p>
+          Local FastAPI enrollment still works from <code>localhost</code> or a LAN dev server with an explicit
+          <code> VITE_API_BASE</code>.
+        </p>
+      </section>
+    </main>
+  );
 }
 
 function RoutedApp({ storageMode }: { storageMode: "fastapi" | "convex-r2" }) {
