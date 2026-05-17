@@ -1298,6 +1298,7 @@ class DoorwayPipeline:
             usefulness=usefulness,
             liveness_status=state.last_liveness_status,
             liveness_score=state.last_liveness_score,
+            embedding_norm=observation.embedding_norm,
             pose_bucket=None if pose is None else pose.bucket,
             face_size=face_size,
             frame_index=frame_index,

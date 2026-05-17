@@ -14,6 +14,8 @@ The proposed feature is **short-term guest memory**:
 - a returning unknown person can be matched back to the same guest label
 - weak guest profiles can improve over time as better face samples are observed
 - stable guest profiles stop updating aggressively
+
+The first implementation step is the offline profile-quality report in `src/smartcampus/profile_quality.py` and `tools/rate_identity_profiles.py`. It scores existing guest/enrollment templates without changing live capture behavior, so thresholds can be calibrated on local camera data before automatic add/replace decisions are trusted.
 - guest memory expires according to a retention policy
 
 The concept is not "the system knows who this person is." It is closer to "this looks like the same unknown visitor we saw earlier."

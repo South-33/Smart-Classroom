@@ -22,6 +22,7 @@ class GuestSample:
     usefulness: float
     liveness_status: str
     liveness_score: float | None
+    embedding_norm: float | None
     pose_bucket: str | None
     face_size: int | None
     frame_index: int
@@ -98,6 +99,7 @@ class GuestMemoryStore:
                     liveness_score=(
                         None if sample.get("liveness_score") is None else float(sample.get("liveness_score"))
                     ),
+                    embedding_norm=None if sample.get("embedding_norm") is None else float(sample.get("embedding_norm")),
                     pose_bucket=sample.get("pose_bucket"),
                     face_size=None if sample.get("face_size") is None else int(sample.get("face_size")),
                     frame_index=int(sample.get("frame_index", -1)),
@@ -153,6 +155,7 @@ class GuestMemoryStore:
                                 "usefulness": round(float(sample.usefulness), 4),
                                 "liveness_status": sample.liveness_status,
                                 "liveness_score": sample.liveness_score,
+                                "embedding_norm": sample.embedding_norm,
                                 "pose_bucket": sample.pose_bucket,
                                 "face_size": sample.face_size,
                                 "frame_index": sample.frame_index,

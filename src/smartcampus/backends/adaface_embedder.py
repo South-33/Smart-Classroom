@@ -176,7 +176,7 @@ class AdaFaceEmbedder:
         live pipeline treats PAD as advisory by default, but can opt into
         skipping this GPU call with liveness.antispoof_blocks_identity=true.
         """
-        embedding = self._encode(det.aligned)
+        embedding, embedding_norm = self._encode(det.aligned)
         return FaceObservation(
             embedding=embedding,
             confidence=det.confidence,
@@ -187,6 +187,7 @@ class AdaFaceEmbedder:
             pose=det.pose,
             pad_bbox=det.pad_bbox,
             landmarks=np.asarray(det.landmarks, dtype=np.float32),
+            embedding_norm=embedding_norm,
         )
 
     def best_face(self, frame: np.ndarray) -> FaceSearchResult:
@@ -277,15 +278,15 @@ class AdaFaceEmbedder:
             bottom_pad_ratio=PAD_LANDMARK_BOTTOM_PAD_RATIO,
         )
 
-    def _encode(self, aligned_bgr: np.ndarray) -> np.ndarray:
+    def _encode(self, aligned_bgr: np.ndarray) -> tuple[np.ndarray, float]:
         tensor = torch.from_numpy(aligned_bgr.transpose(2, 0, 1)).unsqueeze(0).to(device=self.device, dtype=torch.float32)
         tensor = (tensor / 255.0 - 0.5) / 0.5
         with torch.inference_mode():
             with torch.autocast("cuda", enabled=self.device.type == "cuda"):
-                embedding, _norm = self.model(tensor)
-        return embedding.squeeze(0).detach().cpu().float().numpy()
+                embedding, norm = self.model(tensor)
+        return embedding.squeeze(0).detach().cpu().float().numpy(), float(norm.squeeze().detach().cpu().float().item())
 
-    def _encode_batch(self, aligned_bgrs: list[np.ndarray]) -> list[np.ndarray]:
+    def _encode_batch(self, aligned_bgrs: list[np.ndarray]) -> tuple[list[np.ndarray], list[float]]:
         """Batch-encode multiple 112x112 BGR crops in a single GPU forward pass."""
         batch = torch.stack([
             torch.from_numpy(bgr.transpose(2, 0, 1)).float()
@@ -294,9 +295,10 @@ class AdaFaceEmbedder:
         batch = (batch / 255.0 - 0.5) / 0.5
         with torch.inference_mode():
             with torch.autocast("cuda", enabled=self.device.type == "cuda"):
-                embeddings, _norms = self.model(batch)  # (N, 512)
+                embeddings, norms = self.model(batch)  # (N, 512), (N, 1)
         result = embeddings.detach().cpu().float()      # always float32 after autocast
-        return [result[i].numpy() for i in range(result.shape[0])]
+        norm_result = norms.detach().cpu().float().reshape(-1)
+        return [result[i].numpy() for i in range(result.shape[0])], [float(norm_result[i].item()) for i in range(norm_result.shape[0])]
 
     def embed_detections_batch(self, dets: list[_FaceDetection]) -> list[FaceObservation]:
         """Embed a list of pre-detected faces in a single GPU call.
@@ -306,7 +308,7 @@ class AdaFaceEmbedder:
         """
         if not dets:
             return []
-        embeddings = self._encode_batch([det.aligned for det in dets])
+        embeddings, embedding_norms = self._encode_batch([det.aligned for det in dets])
         return [
             FaceObservation(
                 embedding=emb,
@@ -318,8 +320,9 @@ class AdaFaceEmbedder:
                 pose=det.pose,
                 pad_bbox=det.pad_bbox,
                 landmarks=np.asarray(det.landmarks, dtype=np.float32),
+                embedding_norm=embedding_norm,
             )
-            for det, emb in zip(dets, embeddings)
+            for det, emb, embedding_norm in zip(dets, embeddings, embedding_norms)
         ]
 
 

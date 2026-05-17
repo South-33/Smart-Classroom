@@ -23,6 +23,7 @@ def _sample(
         usefulness=usefulness,
         liveness_status="live",
         liveness_score=0.9,
+        embedding_norm=None,
         pose_bucket="frontal",
         face_size=96,
         frame_index=frame_index,

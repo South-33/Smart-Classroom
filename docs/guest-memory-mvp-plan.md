@@ -44,6 +44,8 @@ Proposed modules:
 - `GuestMemoryStore`: load/save JSON, backend-specific like enrollment stores, but with retention metadata and profile states.
 - `GuestMemoryManager`: track-level rolling candidate buffers and promotion/update policy.
 - `GuestSample`: one accepted embedding plus quality/liveness/pose/time metadata.
+- `src/smartcampus/profile_quality.py`: offline profile-quality report for sample ratings, duplicate/outlier detection, pose coverage, separation risk, and recommended curated sample indices.
+- `tools/rate_identity_profiles.py`: command-line reviewer for stored guest memory and enrollment templates.
 
 Keep raw face crops out of the MVP store by default. For debugging, allow an explicit local-only export mode that writes crops under `output/` or another ignored folder.
 
@@ -68,6 +70,7 @@ Suggested JSON payload:
         {
           "embedding": [0.01, 0.02],
           "quality_score": 0.82,
+          "embedding_norm": 28.4,
           "liveness_status": "live",
           "liveness_score": 0.91,
           "pose_bucket": "frontal",
@@ -127,7 +130,7 @@ Initial MVP gates:
 
 These numbers are placeholders for local calibration, not final thresholds.
 
-AdaFace feature norm is a promising extra signal because the AdaFace paper uses feature magnitude as a quality proxy. The current `AdaFaceEmbedder` discards the returned `_norm`, so do not depend on this for the first implementation. A later measured variant can expose the norm in `FaceObservation`, normalize it against local real-camera samples, and A/B test whether it improves return matching beyond `FaceQualityGate` plus embedding consistency.
+AdaFace feature norm is a promising extra signal because the AdaFace paper uses feature magnitude as a quality proxy. `AdaFaceEmbedder` now exposes the returned pre-normalization norm on `FaceObservation.embedding_norm`, and guest samples persist it when available. Older stored profiles may have `embedding_norm=null`; profile rating must degrade gracefully and use local real-camera data before treating norm values as calibrated thresholds.
 
 ## Rolling Selection From 30 FPS
 
@@ -239,6 +242,34 @@ Promotion starting point:
 - `stable`: profile strength >= 80 and consistent over multiple sightings or time-separated samples
 
 Again, calibrate these on local video.
+
+## Offline Template Quality Report
+
+The profile-quality layer is the first safe step toward self-improving templates because it reads current embeddings without mutating live behavior. Run:
+
+```powershell
+python tools\rate_identity_profiles.py --json
+```
+
+Useful options:
+
+- `--guest-memory PATH`: rate a specific guest-memory JSON file.
+- `--enrollment PATH --include-enrollment`: include enrolled identities and compare guest profiles against them.
+- `--label Guest-0001`: inspect one profile.
+
+The report answers:
+
+- profile score out of 10 and status (`candidate`, `usable_but_incomplete`, `strong`, `confusion_risk`)
+- best sample indices and recommended curated indices
+- duplicate groups and outlier sample indices
+- missing capture goals such as `better_frontal`, `side_or_three_quarter`, `clearer_lighting_or_sharper_crop`
+- nearest competing identity and separation score
+
+Current limitations:
+
+- Pose/lighting coverage depends on stored metadata; older guest samples may only have `pose_bucket="unknown"`.
+- AdaFace norm is relative until calibrated on local camera samples.
+- Enrollment JSON stores embeddings only, so enrollment profile reports can assess cohesion/separation but not pose/lighting coverage unless enrollment metadata is added later.
 
 ## Pipeline Integration
 

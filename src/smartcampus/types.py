@@ -50,6 +50,7 @@ class FaceObservation:
     pose: FacePose | None = None
     pad_bbox: tuple[int, int, int, int] | None = None
     landmarks: np.ndarray | None = None
+    embedding_norm: float | None = None
 
 
 @dataclass(slots=True)
