@@ -27,6 +27,7 @@
     "hold_threshold": 0.42,
     "match_threshold": 0.5,
     "match_margin": 0.06,
+    "use_enrollment_memory": true,
     "min_track_face_hits": 2,
     "max_face_checks_per_track": null,
     "face_check_interval": 3
@@ -50,6 +51,23 @@
     "min_quality_score_for_liveness": 0.45,
     "min_quality_score_for_face_id": 0.6,
     "allow_liveness_when_face_id_borderline": false
+  },
+  "guest_memory": {
+    "enabled": true,
+    "retention_minutes": 60,
+    "min_sample_usefulness": 0.65,
+    "stable_sample_usefulness": 0.72,
+    "assign_threshold": 0.54,
+    "update_threshold": 0.58,
+    "match_margin": 0.08,
+    "duplicate_similarity": 0.985,
+    "outlier_similarity": 0.84,
+    "max_samples_per_profile": 10,
+    "usable_min_samples": 3,
+    "usable_strength": 60,
+    "stable_strength": 80,
+    "student_guard_margin": 0.03,
+    "recheck_interval_frames": 30
   },
   "liveness": {
     "antispoof_bbox_expand": 1.5,

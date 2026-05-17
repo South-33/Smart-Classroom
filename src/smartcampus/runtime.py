@@ -15,6 +15,7 @@ import numpy as np
 from .backends import backend_id_for_name
 from .benchmark import BenchmarkManager
 from .config import AppConfig, CameraConfig, default_app_config, load_config, load_config_payload
+from .guest_memory import GuestMemoryStore
 from .identity import EnrollmentRegistry, EnrollmentStore
 from .jobs import JobManager
 from .presets import get_model_preset, list_model_presets
@@ -26,6 +27,7 @@ BENCHMARKS_DIR = ROOT_DIR / "data" / "benchmarks"
 RUNTIME_DIR = ROOT_DIR / "data" / "runtime"
 LEGACY_ACTIVE_ENROLLMENT_PATH = RUNTIME_DIR / "active_enrollment.json"
 ENROLLMENT_REGISTRY_PATH = RUNTIME_DIR / "enrollment_registry.json"
+GUEST_MEMORY_PATH = RUNTIME_DIR / "guest_memory.json"
 
 
 class SmartCampusRuntime:
@@ -37,7 +39,8 @@ class SmartCampusRuntime:
         runtime_dir: Path = RUNTIME_DIR,
         config_path: Path | None = ROOT_DIR / "config.json",
         enrollment_registry_path: Path = ENROLLMENT_REGISTRY_PATH,
-        legacy_active_enrollment_path: Path = LEGACY_ACTIVE_ENROLLMENT_PATH
+        legacy_active_enrollment_path: Path = LEGACY_ACTIVE_ENROLLMENT_PATH,
+        guest_memory_path: Path = GUEST_MEMORY_PATH,
     ) -> None:
         self.jobs_dir = jobs_dir
         self.benchmarks_dir = benchmarks_dir
@@ -45,8 +48,10 @@ class SmartCampusRuntime:
         self.config_path = None if config_path is None else Path(config_path)
         self.enrollment_registry_path = enrollment_registry_path
         self.legacy_active_enrollment_path = legacy_active_enrollment_path
+        self.guest_memory_path = guest_memory_path
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
         self.enrollment_lock = threading.RLock()
+        self.guest_memory_lock = threading.RLock()
         self.preview_lock = threading.RLock()
         self.preview_sessions: dict[int, dict] = {}
         self.enrollment_registry = EnrollmentRegistry.load(
@@ -54,6 +59,10 @@ class SmartCampusRuntime:
             legacy_path=self.legacy_active_enrollment_path
         )
         self._enrollment_registry_mtime = self._registry_mtime()
+        self.guest_memory_store = GuestMemoryStore.load(
+            self.guest_memory_path,
+            config=default_app_config().guest_memory,
+        )
         self.job_manager = JobManager(self.jobs_dir)
         self.benchmark_manager = BenchmarkManager(self.benchmarks_dir, self.job_manager)
 
@@ -269,6 +278,14 @@ class SmartCampusRuntime:
             f"Enrollment embeddings use backend '{store.embedding_backend}', but the selected preset uses '{selected_backend}'."
         )
 
+    def guest_memory_for_config(self, config: AppConfig) -> GuestMemoryStore | None:
+        if not config.guest_memory.enabled:
+            return None
+        with self.guest_memory_lock:
+            self.guest_memory_store.config = config.guest_memory
+            self.guest_memory_store.autosave_path = self.guest_memory_path
+            return self.guest_memory_store
+
     def load_upload_store(
         self,
         payload: bytes | None,
@@ -353,11 +370,13 @@ class SmartCampusRuntime:
         active_store = self.store_for_config(config)
         resolved_store = enrollment_store or active_store
         self.ensure_enrollment_backend_compatible(config, resolved_store)
+        guest_memory_store = self.guest_memory_for_config(config)
         record = self.job_manager.create_video_job(
             video_path=Path(video_path),
             config=config,
             config_payload=config_payload,
-            enrollment_store=resolved_store
+            enrollment_store=resolved_store,
+            guest_memory_store=guest_memory_store,
         )
         return {"job_id": record.job_id, "status": record.status}
 
@@ -382,11 +401,13 @@ class SmartCampusRuntime:
         active_store = self.store_for_config(config)
         resolved_store = enrollment_store or active_store
         self.ensure_enrollment_backend_compatible(config, resolved_store)
+        guest_memory_store = self.guest_memory_for_config(config)
         record = self.job_manager.create_camera_job(
             camera_index=camera_index,
             config=config,
             config_payload=config_payload,
-            enrollment_store=resolved_store
+            enrollment_store=resolved_store,
+            guest_memory_store=guest_memory_store,
         )
         return {"job_id": record.job_id, "status": record.status}
 
@@ -418,11 +439,13 @@ class SmartCampusRuntime:
             resolved_payloads[slot_id] = slot_payload
             resolved_stores[slot_id] = resolved_store
 
+        guest_memory_store = self.guest_memory_for_config(next(iter(resolved_configs.values()))) if resolved_configs else None
         records = self.job_manager.create_camera_job_pair(
             camera_indices=camera_indices,
             configs=resolved_configs,
             config_payloads=resolved_payloads,
             enrollment_stores=resolved_stores,
+            guest_memory_store=guest_memory_store,
         )
         return {
             "jobs": {
@@ -442,11 +465,13 @@ class SmartCampusRuntime:
         active_store = self.store_for_config(config)
         resolved_store = enrollment_store or active_store
         self.ensure_enrollment_backend_compatible(config, resolved_store)
+        guest_memory_store = self.guest_memory_for_config(config)
         record = self.job_manager.create_preview_stream_job(
             source_name=source_name,
             config=config,
             config_payload=config_payload,
-            enrollment_store=resolved_store
+            enrollment_store=resolved_store,
+            guest_memory_store=guest_memory_store,
         )
         return {"job_id": record.job_id, "status": record.status}
 

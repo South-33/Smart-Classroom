@@ -48,6 +48,7 @@ class FaceConfig:
     hold_threshold: float = 0.42
     match_threshold: float = 0.62
     match_margin: float = 0.08
+    use_enrollment_memory: bool = True
     min_track_face_hits: int = 3
     max_face_checks_per_track: int | None = None
     face_check_interval: int = 3
@@ -74,6 +75,25 @@ class FaceQualityConfig:
     min_quality_score_for_liveness: float = 0.45
     min_quality_score_for_face_id: float = 0.60
     allow_liveness_when_face_id_borderline: bool = False
+
+
+@dataclass(slots=True)
+class GuestMemoryConfig:
+    enabled: bool = True
+    retention_minutes: float = 60.0
+    min_sample_usefulness: float = 0.65
+    stable_sample_usefulness: float = 0.72
+    assign_threshold: float = 0.54
+    update_threshold: float = 0.58
+    match_margin: float = 0.08
+    duplicate_similarity: float = 0.985
+    outlier_similarity: float = 0.84
+    max_samples_per_profile: int = 10
+    usable_min_samples: int = 3
+    usable_strength: float = 60.0
+    stable_strength: float = 80.0
+    student_guard_margin: float = 0.03
+    recheck_interval_frames: int = 30
 
 
 @dataclass(slots=True)
@@ -244,6 +264,7 @@ class AppConfig:
     face: FaceConfig
     camera: CameraConfig
     face_quality: FaceQualityConfig = field(default_factory=FaceQualityConfig)
+    guest_memory: GuestMemoryConfig = field(default_factory=GuestMemoryConfig)
     liveness: LivenessConfig = field(default_factory=LivenessConfig)
 
 
@@ -253,6 +274,7 @@ def default_app_config() -> AppConfig:
         doorway=DoorwayConfig(),
         face=FaceConfig(),
         face_quality=FaceQualityConfig(),
+        guest_memory=GuestMemoryConfig(),
         camera=CameraConfig(),
         liveness=LivenessConfig(),
     )
@@ -422,6 +444,39 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("face_quality.min_quality_score_for_liveness must be between 0 and 1")
     if not 0.0 <= fq.min_quality_score_for_face_id <= 1.0:
         raise ValueError("face_quality.min_quality_score_for_face_id must be between 0 and 1")
+    gm = config.guest_memory
+    if gm.retention_minutes < 0.0:
+        raise ValueError("guest_memory.retention_minutes must be >= 0")
+    if not 0.0 <= gm.min_sample_usefulness <= 1.0:
+        raise ValueError("guest_memory.min_sample_usefulness must be between 0 and 1")
+    if not 0.0 <= gm.stable_sample_usefulness <= 1.0:
+        raise ValueError("guest_memory.stable_sample_usefulness must be between 0 and 1")
+    if not 0.0 <= gm.assign_threshold <= 1.0:
+        raise ValueError("guest_memory.assign_threshold must be between 0 and 1")
+    if not 0.0 <= gm.update_threshold <= 1.0:
+        raise ValueError("guest_memory.update_threshold must be between 0 and 1")
+    if gm.update_threshold < gm.assign_threshold:
+        raise ValueError("guest_memory.update_threshold must be >= assign_threshold")
+    if gm.match_margin < 0.0:
+        raise ValueError("guest_memory.match_margin must be >= 0")
+    if not 0.0 <= gm.duplicate_similarity <= 1.0:
+        raise ValueError("guest_memory.duplicate_similarity must be between 0 and 1")
+    if not 0.0 <= gm.outlier_similarity <= 1.0:
+        raise ValueError("guest_memory.outlier_similarity must be between 0 and 1")
+    if gm.max_samples_per_profile < 1:
+        raise ValueError("guest_memory.max_samples_per_profile must be >= 1")
+    if gm.usable_min_samples < 1:
+        raise ValueError("guest_memory.usable_min_samples must be >= 1")
+    if not 0.0 <= gm.usable_strength <= 100.0:
+        raise ValueError("guest_memory.usable_strength must be between 0 and 100")
+    if not 0.0 <= gm.stable_strength <= 100.0:
+        raise ValueError("guest_memory.stable_strength must be between 0 and 100")
+    if gm.stable_strength < gm.usable_strength:
+        raise ValueError("guest_memory.stable_strength must be >= usable_strength")
+    if gm.student_guard_margin < 0.0:
+        raise ValueError("guest_memory.student_guard_margin must be >= 0")
+    if gm.recheck_interval_frames < 1:
+        raise ValueError("guest_memory.recheck_interval_frames must be >= 1")
     if config.camera.camera_role not in {"standalone", "inside_cam", "outside_cam"}:
         raise ValueError("camera.camera_role must be standalone, inside_cam, or outside_cam")
     if not config.camera.profile_id.strip():
@@ -495,6 +550,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
     doorway = payload.get("doorway", {})
     face = payload.get("face", {})
     face_quality = payload.get("face_quality", {})
+    guest_memory = payload.get("guest_memory", {})
     camera = payload.get("camera", {})
     lv_raw = payload.get("liveness") or {}
     lv: dict = lv_raw if isinstance(lv_raw, dict) else {}
@@ -503,6 +559,8 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         face_enrollment_pose = {}
     if not isinstance(face_quality, dict):
         face_quality = {}
+    if not isinstance(guest_memory, dict):
+        guest_memory = {}
     camera_profiles_raw = camera.get("profiles") or {}
     if not isinstance(camera_profiles_raw, dict):
         camera_profiles_raw = {}
@@ -583,6 +641,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             hold_threshold=float(face.get("hold_threshold", defaults.face.hold_threshold)),
             match_threshold=float(face.get("match_threshold", defaults.face.match_threshold)),
             match_margin=float(face.get("match_margin", defaults.face.match_margin)),
+            use_enrollment_memory=bool(face.get("use_enrollment_memory", defaults.face.use_enrollment_memory)),
             min_track_face_hits=int(face.get("min_track_face_hits", defaults.face.min_track_face_hits)),
             max_face_checks_per_track=_parse_optional_int(face.get("max_face_checks_per_track")),
             face_check_interval=max(1, int(face.get("face_check_interval", defaults.face.face_check_interval))),
@@ -619,6 +678,23 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             min_quality_score_for_liveness=float(face_quality.get("min_quality_score_for_liveness", defaults.face_quality.min_quality_score_for_liveness)),
             min_quality_score_for_face_id=float(face_quality.get("min_quality_score_for_face_id", defaults.face_quality.min_quality_score_for_face_id)),
             allow_liveness_when_face_id_borderline=bool(face_quality.get("allow_liveness_when_face_id_borderline", defaults.face_quality.allow_liveness_when_face_id_borderline)),
+        ),
+        guest_memory=GuestMemoryConfig(
+            enabled=bool(guest_memory.get("enabled", defaults.guest_memory.enabled)),
+            retention_minutes=float(guest_memory.get("retention_minutes", defaults.guest_memory.retention_minutes)),
+            min_sample_usefulness=float(guest_memory.get("min_sample_usefulness", defaults.guest_memory.min_sample_usefulness)),
+            stable_sample_usefulness=float(guest_memory.get("stable_sample_usefulness", defaults.guest_memory.stable_sample_usefulness)),
+            assign_threshold=float(guest_memory.get("assign_threshold", defaults.guest_memory.assign_threshold)),
+            update_threshold=float(guest_memory.get("update_threshold", defaults.guest_memory.update_threshold)),
+            match_margin=float(guest_memory.get("match_margin", defaults.guest_memory.match_margin)),
+            duplicate_similarity=float(guest_memory.get("duplicate_similarity", defaults.guest_memory.duplicate_similarity)),
+            outlier_similarity=float(guest_memory.get("outlier_similarity", defaults.guest_memory.outlier_similarity)),
+            max_samples_per_profile=max(1, int(guest_memory.get("max_samples_per_profile", defaults.guest_memory.max_samples_per_profile))),
+            usable_min_samples=max(1, int(guest_memory.get("usable_min_samples", defaults.guest_memory.usable_min_samples))),
+            usable_strength=float(guest_memory.get("usable_strength", defaults.guest_memory.usable_strength)),
+            stable_strength=float(guest_memory.get("stable_strength", defaults.guest_memory.stable_strength)),
+            student_guard_margin=float(guest_memory.get("student_guard_margin", defaults.guest_memory.student_guard_margin)),
+            recheck_interval_frames=max(1, int(guest_memory.get("recheck_interval_frames", defaults.guest_memory.recheck_interval_frames))),
         ),
         camera=CameraConfig(
             room_id=str(camera.get("room_id", defaults.camera.room_id)),

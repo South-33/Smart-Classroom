@@ -103,6 +103,13 @@ class IdentityState:
     last_face_quality_score: float | None = None
     last_face_quality_reasons: list[str] = field(default_factory=list)
     last_face_quality_metrics: dict[str, float | int | None] = field(default_factory=dict)
+    guest_memory_label: str | None = None
+    guest_memory_id: str | None = None
+    guest_memory_score: float | None = None
+    guest_memory_strength: float | None = None
+    guest_memory_status: str = "disabled"
+    guest_memory_reason: str | None = None
+    guest_memory_needs: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -158,6 +165,13 @@ class TrackSnapshot:
     face_quality_score: float | None = None
     face_quality_reasons: list[str] = field(default_factory=list)
     face_quality_metrics: dict[str, float | int | None] = field(default_factory=dict)
+    guest_memory_label: str | None = None
+    guest_memory_id: str | None = None
+    guest_memory_score: float | None = None
+    guest_memory_strength: float | None = None
+    guest_memory_status: str = "disabled"
+    guest_memory_reason: str | None = None
+    guest_memory_needs: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)

@@ -23,6 +23,7 @@ try:  # pragma: no cover - exercised manually when PySide6 is installed
     from PySide6.QtWidgets import (
         QApplication,
         QComboBox,
+        QCheckBox,
         QFileDialog,
         QFormLayout,
         QGridLayout,
@@ -281,7 +282,8 @@ def build_run_config_from_preset(
     match_threshold: float,
     match_margin: float,
     min_face_size: int,
-    face_check_interval: int
+    face_check_interval: int,
+    use_enrollment_memory: bool = True,
 ) -> dict:
     base = dict(base_config or {})
     return {
@@ -300,6 +302,7 @@ def build_run_config_from_preset(
             "hold_threshold": round(hold_threshold, 2),
             "match_threshold": round(match_threshold, 2),
             "match_margin": round(match_margin, 2),
+            "use_enrollment_memory": bool(use_enrollment_memory),
             "min_face_size": int(min_face_size),
             "face_check_interval": int(face_check_interval),
         },
@@ -1015,9 +1018,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.match_margin = _FloatSlider("Face match margin", minimum=0.0, maximum=0.2, step=0.01, initial=defaults.face.match_margin)
         self.min_face_size = _IntSlider("Min face size", minimum=32, maximum=160, step=2, initial=defaults.face.min_face_size)
         self.face_check_interval = _IntSlider("Face check interval", minimum=1, maximum=6, step=1, initial=defaults.face.face_check_interval)
+        self.use_enrollment_memory = QCheckBox("Use enrolled identities")
+        self.use_enrollment_memory.setChecked(defaults.face.use_enrollment_memory)
         for slider in (self.person_confidence, self.hold_threshold, self.match_threshold,
                        self.match_margin, self.min_face_size, self.face_check_interval):
             tune_layout.addWidget(slider)
+        tune_layout.addWidget(self.use_enrollment_memory)
         layout.addWidget(tune_group)
         layout.addStretch(1)
         return tab
@@ -2329,6 +2335,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             match_margin=self.match_margin.value(),
             min_face_size=self.min_face_size.value(),
             face_check_interval=self.face_check_interval.value(),
+            use_enrollment_memory=self.use_enrollment_memory.isChecked(),
         )
 
     def _toggle_run(self) -> None:

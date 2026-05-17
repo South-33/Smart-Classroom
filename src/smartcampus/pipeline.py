@@ -19,10 +19,28 @@ from .backends.ultralytics_tracker import UltralyticsTrackerBackend
 from .config import AppConfig
 from .doorway import DoorwayStateMachine
 from .face_quality import FaceQualityGate, FaceQualityResult
+from .guest_memory import GuestMemoryDecision, GuestMemoryStore, GuestSample, sample_usefulness
 from .identity import EnrollmentStore
 from .liveness import LivenessGate
 from .types import DoorEvent, FaceObservation, FaceSearchResult, IdentityState, PersonTrack, SceneDetection, TrackSnapshot
 from .utils import clamp_box
+
+
+def _disabled_enrollment_match() -> object:
+    return type(
+        "DisabledEnrollmentMatch",
+        (),
+        {
+            "best_label": None,
+            "best_score": None,
+            "second_label": None,
+            "second_score": None,
+            "score_margin": None,
+            "accepted_label": None,
+            "is_known": False,
+            "status": "disabled",
+        },
+    )()
 
 
 RECENT_GUEST_REUSE_MAX_GAP_FRAMES = 8
@@ -667,9 +685,17 @@ class DoorwayPipeline:
         enrollment_store: EnrollmentStore,
         *,
         enable_tracker: bool = True,
+        guest_memory_store: GuestMemoryStore | None = None,
     ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
+        self.guest_memory_store = (
+            guest_memory_store
+            if guest_memory_store is not None
+            else GuestMemoryStore(config=config.guest_memory)
+            if config.guest_memory.enabled
+            else None
+        )
         self.tracker = (
             UltralyticsTrackerBackend(
                 model_name=config.model.yolo_model,
@@ -715,6 +741,12 @@ class DoorwayPipeline:
             self.liveness_gate = None
         if not hasattr(self, "face_quality_gate"):
             self.face_quality_gate = FaceQualityGate(self.config.face_quality)
+        if not hasattr(self, "guest_memory_store"):
+            self.guest_memory_store = (
+                GuestMemoryStore(config=self.config.guest_memory)
+                if getattr(self.config, "guest_memory", None) is not None and self.config.guest_memory.enabled
+                else None
+            )
         if not hasattr(self, "last_frame_breakdown"):
             self.last_frame_breakdown = None
         if not hasattr(self, "_frame_face_gate_counts"):
@@ -879,13 +911,23 @@ class DoorwayPipeline:
 
     def _identity_state(self, track_id: int) -> IdentityState:
         if track_id not in self.identity_states:
-            guest_label = f"Guest-{self.next_guest_number}"
+            guest_label = f"Unknown-{self.next_guest_number}"
             self.next_guest_number += 1
             self.identity_states[track_id] = IdentityState(guest_label=guest_label)
         return self.identity_states[track_id]
 
+    def _identity_display_label(self, state: IdentityState) -> str:
+        return state.locked_label or state.guest_memory_label or state.guest_label
+
     def _should_run_face_check(self, state: IdentityState, frame_index: int) -> bool:
         interval = max(1, int(self.config.face.face_check_interval))
+        if (
+            self.config.guest_memory.enabled
+            and state.locked_label is None
+            and state.guest_memory_label is not None
+            and state.guest_memory_status in {"matched", "updated", "held"}
+        ):
+            interval = max(interval, int(self.config.guest_memory.recheck_interval_frames))
         if state.last_face_check_frame_index < 0:
             return True
         return (frame_index - state.last_face_check_frame_index) >= interval
@@ -1125,6 +1167,9 @@ class DoorwayPipeline:
         if match.status == "incompatible_backend":
             self._set_decision(state, "unknown", None, None, "Enrollment memory uses a different face backend")
             return
+        if match.status == "disabled":
+            self._set_decision(state, "unknown", None, None, "Enrollment memory disabled for this run")
+            return
         if match.status == "no_enrollment":
             self._set_decision(state, "unknown", None, None, "No enrollment memory loaded for this backend")
             return
@@ -1191,6 +1236,96 @@ class DoorwayPipeline:
             f"Need {remaining} more strong sample{'s' if remaining != 1 else ''} to accept"
         )
 
+    def _guest_memory_decision(
+        self,
+        *,
+        state: IdentityState,
+        observation: FaceObservation,
+        track: PersonTrack,
+        frame_index: int,
+        timestamp_ms: float,
+        student_match,
+    ) -> GuestMemoryDecision | None:
+        store = self.guest_memory_store
+        if store is None or not self.config.guest_memory.enabled:
+            state.guest_memory_status = "disabled"
+            state.guest_memory_reason = "Guest memory disabled"
+            state.guest_memory_needs = []
+            return None
+        if state.locked_label is not None:
+            state.guest_memory_status = "student_locked"
+            state.guest_memory_reason = "Student identity already accepted"
+            state.guest_memory_needs = []
+            return None
+        if student_match.status == "incompatible_backend":
+            state.guest_memory_status = "rejected"
+            state.guest_memory_reason = "Student enrollment backend is incompatible"
+            state.guest_memory_needs = []
+            return None
+        if (
+            student_match.best_score is not None
+            and student_match.best_score
+            >= max(self.config.face.hold_threshold, self.config.face.match_threshold - self.config.guest_memory.student_guard_margin)
+        ):
+            state.guest_memory_status = "student_guard"
+            state.guest_memory_reason = "Face is too close to a student identity"
+            state.guest_memory_needs = []
+            return None
+        if state.last_liveness_status in {"spoof", "uncertain"}:
+            state.guest_memory_status = "rejected"
+            state.guest_memory_reason = "Liveness is not strong enough for guest memory"
+            state.guest_memory_needs = []
+            return None
+        if state.last_face_quality_score is None:
+            state.guest_memory_status = "rejected"
+            state.guest_memory_reason = "No face quality score for guest memory"
+            state.guest_memory_needs = []
+            return None
+
+        pose = observation.pose
+        face_size = None if pose is None else pose.face_size
+        usefulness = sample_usefulness(
+            quality_score=state.last_face_quality_score,
+            detection_score=observation.confidence,
+            face_size=face_size,
+            liveness_status=state.last_liveness_status,
+            liveness_score=state.last_liveness_score,
+            pose_bucket=None if pose is None else pose.bucket,
+        )
+        sample = GuestSample(
+            embedding=np.asarray(observation.embedding, dtype=np.float32),
+            quality_score=float(state.last_face_quality_score),
+            usefulness=usefulness,
+            liveness_status=state.last_liveness_status,
+            liveness_score=state.last_liveness_score,
+            pose_bucket=None if pose is None else pose.bucket,
+            face_size=face_size,
+            frame_index=frame_index,
+            timestamp_ms=timestamp_ms,
+            source_track_id=track.track_id,
+        )
+        decision = store.remember(
+            sample,
+            embedding_backend=self.face_embedder.backend_id,
+            matched_guest_id=state.guest_memory_id,
+        )
+        state.guest_memory_label = decision.label
+        state.guest_memory_id = decision.guest_id
+        state.guest_memory_score = decision.score
+        state.guest_memory_strength = decision.strength
+        state.guest_memory_status = decision.status
+        state.guest_memory_reason = decision.reason
+        state.guest_memory_needs = list(decision.needs)
+        if decision.label is not None and state.decision_status in {"unknown", "hold"}:
+            self._set_decision(
+                state,
+                "guest",
+                decision.label,
+                decision.score,
+                decision.reason,
+            )
+        return decision
+
     def _update_identity(self, frame: np.ndarray, track: PersonTrack, frame_index: int) -> str:
         self._ensure_runtime_state()
         state = self._identity_state(track.track_id)
@@ -1210,10 +1345,10 @@ class DoorwayPipeline:
             and not is_enrollment_active
         ):
             self._count_face_gate("max_face_checks_skip_tracks")
-            return state.locked_label if state.locked_label is not None else state.guest_label
+            return self._identity_display_label(state)
         if not self._should_run_face_check(state, frame_index):
             self._count_face_gate("cadence_skip_tracks")
-            return state.locked_label if state.locked_label is not None else state.guest_label
+            return self._identity_display_label(state)
 
         previous_face_check_frame_index = state.last_face_check_frame_index
         state.face_checks += 1
@@ -1236,7 +1371,7 @@ class DoorwayPipeline:
             pre, rejection = self._detect_track_face_twostep(frame, track.bbox)
             state.last_face_rejection_reason = rejection
             if pre is None:
-                return state.locked_label if state.locked_label is not None else state.guest_label
+                return self._identity_display_label(state)
 
             state.last_face_confidence = pre.confidence
             state.last_face_blur_score = pre.blur_score
@@ -1253,7 +1388,7 @@ class DoorwayPipeline:
             )
             if not quality.usable_for_liveness and not quality.usable_for_face_id:
                 self._restore_face_check_marker(state, previous_face_check_frame_index)
-                return state.locked_label if state.locked_label is not None else state.guest_label
+                return self._identity_display_label(state)
 
             # 2. FaceNox PAD on CPU. It runs before AdaFace so the status can be
             # displayed/recorded; blocking is opt-in via config.
@@ -1273,11 +1408,11 @@ class DoorwayPipeline:
                         pre_embed=True,
                     )
                     if self.config.liveness.antispoof_blocks_identity:
-                        return state.guest_label  # AdaFace GPU skipped only in blocking mode
+                        return self._identity_display_label(state)  # AdaFace GPU skipped only in blocking mode
 
             if not quality.usable_for_face_id:
                 self._restore_face_check_marker(state, previous_face_check_frame_index)
-                return state.locked_label if state.locked_label is not None else state.guest_label
+                return self._identity_display_label(state)
 
             # 3. AdaFace embedding on GPU. PAD failure does not block by default.
             self._count_face_gate("embed_runs")
@@ -1307,7 +1442,7 @@ class DoorwayPipeline:
                     variance.status,
                     variance.reason,
                 )
-                return state.guest_label
+                return self._identity_display_label(state)
             if antispoof is None or antispoof.is_live:
                 state.last_liveness_status = variance.status
 
@@ -1320,7 +1455,7 @@ class DoorwayPipeline:
             state.last_face_rejection_reason = search_result.rejection_reason
             observation = search_result.observation
             if observation is None:
-                return state.locked_label if state.locked_label is not None else state.guest_label
+                return self._identity_display_label(state)
 
             face_x1, face_y1, face_x2, face_y2 = observation.bbox
             state.last_face_embedding = np.array(observation.embedding, dtype=np.float32, copy=True)
@@ -1340,7 +1475,7 @@ class DoorwayPipeline:
             )
             if not quality.usable_for_liveness and not quality.usable_for_face_id:
                 self._restore_face_check_marker(state, previous_face_check_frame_index)
-                return state.locked_label if state.locked_label is not None else state.guest_label
+                return self._identity_display_label(state)
 
             if state.locked_label is not None:
                 self._set_decision(
@@ -1365,19 +1500,23 @@ class DoorwayPipeline:
                         liveness.reason,
                     )
                     if self.config.liveness.antispoof_blocks_identity:
-                        return state.guest_label
+                        return self._identity_display_label(state)
 
             if not quality.usable_for_face_id:
                 self._restore_face_check_marker(state, previous_face_check_frame_index)
-                return state.locked_label if state.locked_label is not None else state.guest_label
+                return self._identity_display_label(state)
 
             embedding = observation.embedding
 
         # ── Common: identity match (both paths converge here) ─────────────────
-        match = self.enrollment_store.match(
-            embedding,
-            self.config.face.match_threshold,
-            self.face_embedder.backend_id
+        match = (
+            self.enrollment_store.match(
+                embedding,
+                self.config.face.match_threshold,
+                self.face_embedder.backend_id
+            )
+            if self.config.face.use_enrollment_memory
+            else _disabled_enrollment_match()
         )
         self._count_face_gate("match_runs")
         state.last_match_label = match.best_label
@@ -1391,7 +1530,15 @@ class DoorwayPipeline:
 
         if state.locked_label is not None:
             return state.locked_label
-        return state.guest_label
+        self._guest_memory_decision(
+            state=state,
+            observation=observation,
+            track=track,
+            frame_index=frame_index,
+            timestamp_ms=getattr(self, "_current_timestamp_ms", float(frame_index) * 33.333),
+            student_match=match,
+        )
+        return state.guest_memory_label or state.guest_label
 
     def _batch_process_identities(
         self,
@@ -1443,12 +1590,12 @@ class DoorwayPipeline:
                 and not is_enrollment_active
             ):
                 self._count_face_gate("max_face_checks_skip_tracks")
-                labels[track.track_id] = state.locked_label or state.guest_label
+                labels[track.track_id] = self._identity_display_label(state)
                 continue
 
             if not self._should_run_face_check(state, frame_index):
                 self._count_face_gate("cadence_skip_tracks")
-                labels[track.track_id] = state.locked_label or state.guest_label
+                labels[track.track_id] = self._identity_display_label(state)
                 continue
 
             previous_face_check_frame_index = state.last_face_check_frame_index
@@ -1460,7 +1607,7 @@ class DoorwayPipeline:
             pre, rejection = self._detect_track_face_twostep(frame, track.bbox)
             state.last_face_rejection_reason = rejection
             if pre is None:
-                labels[track.track_id] = state.locked_label or state.guest_label
+                labels[track.track_id] = self._identity_display_label(state)
                 continue
 
             state.last_face_confidence = pre.confidence
@@ -1478,7 +1625,7 @@ class DoorwayPipeline:
             )
             if not quality.usable_for_liveness and not quality.usable_for_face_id:
                 self._restore_face_check_marker(state, previous_face_check_frame_index)
-                labels[track.track_id] = state.locked_label or state.guest_label
+                labels[track.track_id] = self._identity_display_label(state)
                 continue
 
             antispoof = None
@@ -1497,12 +1644,12 @@ class DoorwayPipeline:
                         pre_embed=True,
                     )
                     if self.config.liveness.antispoof_blocks_identity:
-                        labels[track.track_id] = state.guest_label
+                        labels[track.track_id] = self._identity_display_label(state)
                         continue
 
             if not quality.usable_for_face_id:
                 self._restore_face_check_marker(state, previous_face_check_frame_index)
-                labels[track.track_id] = state.locked_label or state.guest_label
+                labels[track.track_id] = self._identity_display_label(state)
                 continue
 
             pending.append(_IdentityBatchCandidate(track=track, pre=pre, antispoof=antispoof, quality=quality))
@@ -1545,16 +1692,20 @@ class DoorwayPipeline:
                     variance.status,
                     variance.reason,
                 )
-                labels[track.track_id] = state.guest_label
+                labels[track.track_id] = self._identity_display_label(state)
                 continue
             if antispoof is None or antispoof.is_live:
                 state.last_liveness_status = variance.status
 
             self._count_face_gate("match_runs")
-            match = self.enrollment_store.match(
-                observation.embedding,
-                self.config.face.match_threshold,
-                self.face_embedder.backend_id,
+            match = (
+                self.enrollment_store.match(
+                    observation.embedding,
+                    self.config.face.match_threshold,
+                    self.face_embedder.backend_id,
+                )
+                if self.config.face.use_enrollment_memory
+                else _disabled_enrollment_match()
             )
             state.last_match_label = match.best_label
             state.last_match_score = match.best_score
@@ -1564,7 +1715,16 @@ class DoorwayPipeline:
             state.last_match_status = match.status
             state.face_hits += 1
             self._update_decision_from_match(state, match)
-            labels[track.track_id] = state.locked_label or state.guest_label
+            if state.locked_label is None:
+                self._guest_memory_decision(
+                    state=state,
+                    observation=observation,
+                    track=track,
+                    frame_index=state.last_face_frame_index,
+                    timestamp_ms=getattr(self, "_current_timestamp_ms", float(state.last_face_frame_index) * 33.333),
+                    student_match=match,
+                )
+            labels[track.track_id] = self._identity_display_label(state)
 
     def process_frame(
         self,
@@ -1591,6 +1751,7 @@ class DoorwayPipeline:
         detect_ms: float = 0.0,
     ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
         current_track_ids = self.prepare_identity_frame(frame_index, tracks, non_person_detections)
+        self._current_timestamp_ms = float(timestamp_ms)
         face_started = perf_counter()
         if self.can_batch_identity_embeddings():
             track_labels = self._batch_process_identities(frame, tracks, frame_index)
@@ -1730,6 +1891,13 @@ class DoorwayPipeline:
                     face_quality_score=state.last_face_quality_score,
                     face_quality_reasons=list(state.last_face_quality_reasons),
                     face_quality_metrics=dict(state.last_face_quality_metrics),
+                    guest_memory_label=state.guest_memory_label,
+                    guest_memory_id=state.guest_memory_id,
+                    guest_memory_score=state.guest_memory_score,
+                    guest_memory_strength=state.guest_memory_strength,
+                    guest_memory_status=state.guest_memory_status,
+                    guest_memory_reason=state.guest_memory_reason,
+                    guest_memory_needs=list(state.guest_memory_needs),
                 )
             )
 

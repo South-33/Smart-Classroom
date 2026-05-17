@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import cv2
 
-from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, LivenessConfig, ModelConfig
+from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, GuestMemoryConfig, LivenessConfig, ModelConfig
 from smartcampus.doorway import DoorwayStateMachine
 import smartcampus.pipeline as pipeline_module
 from smartcampus.pipeline import CaptureNegotiation, DoorwayPipeline, _FrameFreshnessMonitor
@@ -68,7 +68,11 @@ class FakeEnrollmentStore:
 
 
 class AcceptingEnrollmentStore:
+    def __init__(self) -> None:
+        self.calls = 0
+
     def match(self, _embedding: np.ndarray, _threshold: float, _embedding_backend: str) -> MatchResult:
+        self.calls += 1
         return MatchResult(
             best_label="South",
             best_score=0.9,
@@ -377,7 +381,8 @@ def test_identity_updates_continue_without_face_check_cap() -> None:
         model=ModelConfig(person_confidence=0.3),
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
-        camera=CameraConfig()
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=False),
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
@@ -812,7 +817,8 @@ def test_identity_updates_capture_pose_state() -> None:
         model=ModelConfig(person_confidence=0.3),
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
-        camera=CameraConfig()
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=False),
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = PosedFaceEmbedder()
@@ -841,7 +847,8 @@ def test_guest_label_reuses_recent_track_after_short_fragmentation() -> None:
         model=ModelConfig(person_confidence=0.3),
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
-        camera=CameraConfig()
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=False),
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
@@ -863,9 +870,9 @@ def test_guest_label_reuses_recent_track_after_short_fragmentation() -> None:
     _rendered0, snapshots0, _events0 = pipeline.process_frame(frame, 0, 0.0)
     _rendered1, snapshots1, _events1 = pipeline.process_frame(frame, 1, 33.3)
 
-    assert snapshots0[0].label == "Guest-1"
-    assert snapshots1[0].label == "Guest-1"
-    assert pipeline.identity_states[2].guest_label == "Guest-1"
+    assert snapshots0[0].label == "Unknown-1"
+    assert snapshots1[0].label == "Unknown-1"
+    assert pipeline.identity_states[2].guest_label == "Unknown-1"
     assert pipeline.identity_states[2].face_hits == 2
 
 
@@ -875,7 +882,8 @@ def test_guest_label_does_not_reuse_for_far_apart_new_track() -> None:
         model=ModelConfig(person_confidence=0.3),
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
-        camera=CameraConfig()
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=False),
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
@@ -897,8 +905,118 @@ def test_guest_label_does_not_reuse_for_far_apart_new_track() -> None:
     _rendered0, snapshots0, _events0 = pipeline.process_frame(frame, 0, 0.0)
     _rendered1, snapshots1, _events1 = pipeline.process_frame(frame, 1, 33.3)
 
-    assert snapshots0[0].label == "Guest-1"
-    assert snapshots1[0].label == "Guest-2"
+    assert snapshots0[0].label == "Unknown-1"
+    assert snapshots1[0].label == "Unknown-2"
+
+
+def test_guest_memory_recovers_label_for_returning_unknown_track() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
+        camera=CameraConfig(),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+            [],
+            [PersonTrack(track_id=2, bbox=(150, 20, 210, 180), confidence=0.81)],
+        ]
+    )
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    _rendered0, snapshots0, _events0 = pipeline.process_frame(frame, 0, 0.0)
+    pipeline.process_frame(frame, 1, 33.3)
+    _rendered2, snapshots2, _events2 = pipeline.process_frame(frame, 2, 66.6)
+
+    assert snapshots0[0].label == "Guest-0001"
+    assert snapshots2[0].label == "Guest-0001"
+    assert snapshots2[0].is_known is False
+    assert snapshots2[0].guest_memory_label == "Guest-0001"
+
+
+def test_guest_memory_label_slows_future_face_checks() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(recheck_interval_frames=5),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+        ]
+    )
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    pipeline.process_frame(frame, 0, 0.0)
+    first_state = pipeline._identity_state(1)
+    assert first_state.face_checks == 1
+    assert first_state.guest_memory_label == "Guest-0001"
+
+    for frame_index in range(1, 5):
+        pipeline.process_frame(frame, frame_index, frame_index * 33.3)
+    assert first_state.face_checks == 1
+
+    pipeline.process_frame(frame, 5, 166.5)
+    assert first_state.face_checks == 2
+
+
+def test_enrollment_memory_can_be_disabled_without_clearing_store() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, use_enrollment_memory=False),
+        camera=CameraConfig(),
+    )
+    store = AcceptingEnrollmentStore()
+    pipeline.enrollment_store = store
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [[PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)]]
+    )
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    _rendered, snapshots, _events = pipeline.process_frame(frame, 0, 0.0)
+
+    assert store.calls == 0
+    assert snapshots[0].label == "Guest-0001"
+    assert snapshots[0].decision_reason.startswith("Guest memory updated")
+    assert "better_frontal" in snapshots[0].guest_memory_needs
 
 
 def test_single_step_liveness_prefers_pad_bbox_when_available() -> None:
@@ -993,7 +1111,7 @@ def test_batched_identity_quality_skip_does_not_block_future_face_checks() -> No
     assert first["embed_runs"] == 0
     assert first["match_runs"] == 0
     assert first_state.face_checks == 0
-    assert first_snapshots[0].label == "Guest-1"
+    assert first_snapshots[0].label == "Unknown-1"
 
     _rendered, second_snapshots, _events = pipeline.process_frame(frame, 1, 33.3)
     second = dict(pipeline.last_frame_breakdown or {})
@@ -1005,7 +1123,7 @@ def test_batched_identity_quality_skip_does_not_block_future_face_checks() -> No
     assert second["embed_runs"] == 1
     assert second["match_runs"] == 1
     assert second_state.face_checks == 1
-    assert second_snapshots[0].label == "Guest-1"
+    assert second_snapshots[0].label == "Guest-0001"
 
 
 def test_batched_identity_quality_skip_does_not_consume_cadence_window() -> None:
@@ -1088,7 +1206,7 @@ def test_batched_identity_no_face_uses_one_head_region_probe() -> None:
     assert breakdown["embed_runs"] == 0
     assert breakdown["match_runs"] == 0
     assert pipeline.face_embedder.detect_calls == 1
-    assert snapshots[0].label == "Guest-1"
+    assert snapshots[0].label == "Unknown-1"
     assert snapshots[0].face_rejection_reason == "No face detected in track crop"
 
 
@@ -1198,5 +1316,5 @@ def test_batched_identity_path_can_block_identity_on_antispoof_failure() -> None
     assert breakdown["antispoof_runs"] == 1
     assert breakdown["embed_runs"] == 0
     assert breakdown["match_runs"] == 0
-    assert snapshots[0].label == "Guest-1"
+    assert snapshots[0].label == "Unknown-1"
     assert snapshots[0].liveness_status == "spoof"

@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 
 from .config import AppConfig
+from .guest_memory import GuestMemoryStore
 from .identity import EnrollmentStore
 from .pipeline import DoorwayPipeline
 from .types import TrackSnapshot
@@ -302,7 +303,8 @@ class JobManager:
         video_path: Path,
         config: AppConfig,
         config_payload: dict,
-        enrollment_store: EnrollmentStore
+        enrollment_store: EnrollmentStore,
+        guest_memory_store: GuestMemoryStore | None = None,
     ) -> JobRecord:
         job_id = uuid.uuid4().hex[:12]
         job_dir = self.root_dir / job_id
@@ -326,7 +328,7 @@ class JobManager:
 
         thread = threading.Thread(
             target=self._run_job,
-            args=(record, config, str(video_copy), enrollment_store, True),
+            args=(record, config, str(video_copy), enrollment_store, True, guest_memory_store),
             daemon=True
         )
         thread.start()
@@ -337,7 +339,8 @@ class JobManager:
         camera_index: int,
         config: AppConfig,
         config_payload: dict,
-        enrollment_store: EnrollmentStore
+        enrollment_store: EnrollmentStore,
+        guest_memory_store: GuestMemoryStore | None = None,
     ) -> JobRecord:
         job_id = uuid.uuid4().hex[:12]
         job_dir = self.root_dir / job_id
@@ -358,7 +361,7 @@ class JobManager:
 
         thread = threading.Thread(
             target=self._run_camera_job,
-            args=(record, camera_index, config, enrollment_store),
+            args=(record, camera_index, config, enrollment_store, guest_memory_store),
             daemon=True
         )
         thread.start()
@@ -371,6 +374,7 @@ class JobManager:
         configs: dict[str, AppConfig],
         config_payloads: dict[str, dict],
         enrollment_stores: dict[str, EnrollmentStore],
+        guest_memory_store: GuestMemoryStore | None = None,
     ) -> dict[str, JobRecord]:
         records: dict[str, JobRecord] = {}
         for slot_id, camera_index in camera_indices.items():
@@ -393,7 +397,7 @@ class JobManager:
 
         thread = threading.Thread(
             target=self._run_camera_job_pair,
-            args=(records, camera_indices, configs, enrollment_stores),
+            args=(records, camera_indices, configs, enrollment_stores, guest_memory_store),
             daemon=True,
         )
         thread.start()
@@ -404,7 +408,8 @@ class JobManager:
         source_name: str,
         config: AppConfig,
         config_payload: dict,
-        enrollment_store: EnrollmentStore
+        enrollment_store: EnrollmentStore,
+        guest_memory_store: GuestMemoryStore | None = None,
     ) -> JobRecord:
         job_id = uuid.uuid4().hex[:12]
         job_dir = self.root_dir / job_id
@@ -426,7 +431,7 @@ class JobManager:
 
         thread = threading.Thread(
             target=self._run_preview_stream_job,
-            args=(record, config, enrollment_store),
+            args=(record, config, enrollment_store, guest_memory_store),
             daemon=True
         )
         thread.start()
@@ -438,7 +443,8 @@ class JobManager:
         config: AppConfig,
         source: str,
         enrollment_store: EnrollmentStore,
-        save_video: bool
+        save_video: bool,
+        guest_memory_store: GuestMemoryStore | None = None,
     ) -> None:
         with self._lock:
             record.status = "running"
@@ -455,7 +461,7 @@ class JobManager:
         record.metrics["average_processing_ms"] = None
 
         try:
-            pipeline = DoorwayPipeline(config, enrollment_store)
+            pipeline = DoorwayPipeline(config, enrollment_store, guest_memory_store=guest_memory_store)
             with events_path.open("w", encoding="utf-8") as event_file:
                 frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
                 try:
@@ -488,6 +494,7 @@ class JobManager:
         camera_index: int,
         config: AppConfig,
         enrollment_store: EnrollmentStore,
+        guest_memory_store: GuestMemoryStore | None = None,
     ) -> None:
         from .pipeline import _FrameFreshnessMonitor, _frame_has_signal, normalize_camera_frame, open_video_capture
 
@@ -513,7 +520,7 @@ class JobManager:
         reader_thread: threading.Thread | None = None
 
         try:
-            pipeline = DoorwayPipeline(config, enrollment_store)
+            pipeline = DoorwayPipeline(config, enrollment_store, guest_memory_store=guest_memory_store)
             event_file = events_path.open("w", encoding="utf-8")
             frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
             frame_writer = self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline)
@@ -673,7 +680,8 @@ class JobManager:
         self,
         record: JobRecord,
         config: AppConfig,
-        enrollment_store: EnrollmentStore
+        enrollment_store: EnrollmentStore,
+        guest_memory_store: GuestMemoryStore | None = None,
     ) -> None:
         with self._lock:
             record.status = "running"
@@ -696,7 +704,7 @@ class JobManager:
         record.metrics["average_processing_ms"] = None
 
         try:
-            pipeline = DoorwayPipeline(config, enrollment_store)
+            pipeline = DoorwayPipeline(config, enrollment_store, guest_memory_store=guest_memory_store)
             with events_path.open("w", encoding="utf-8") as event_file:
                 frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
                 try:
@@ -767,6 +775,7 @@ class JobManager:
         camera_indices: dict[str, int],
         configs: dict[str, AppConfig],
         enrollment_stores: dict[str, EnrollmentStore],
+        guest_memory_store: GuestMemoryStore | None = None,
     ) -> None:
         from .backends.ultralytics_batched import UltralyticsBatchedByteTracker
         from .pipeline import _FrameFreshnessMonitor, _frame_has_signal, normalize_camera_frame, open_video_capture
@@ -812,7 +821,12 @@ class JobManager:
                 frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
                 events_files[slot_id] = events_file
                 frame_log_files[slot_id] = frame_log_file
-                pipeline = DoorwayPipeline(config, enrollment_store, enable_tracker=False)
+                pipeline = DoorwayPipeline(
+                    config,
+                    enrollment_store,
+                    enable_tracker=False,
+                    guest_memory_store=guest_memory_store,
+                )
                 pipelines[slot_id] = pipeline
                 frame_writers[slot_id] = self._make_frame_bundle_writer(record, events_file, frame_log_file, pipeline)
                 freshness_monitors[slot_id] = _FrameFreshnessMonitor()

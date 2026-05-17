@@ -1,15 +1,16 @@
 # Guest Memory and Template Quality
 
-This document is a high-level system design note for future SmartCampus work. It is not an implementation spec. The goal is to capture the product idea, the known research patterns, the major design decisions, and the risks to keep in mind when the feature is built later.
+This document is a high-level system design note for future SmartCampus work. It is not an implementation spec. The goal is to capture the product idea, the known research patterns, the major design decisions, and the risks to keep in mind when the feature is built later. For a repo-grounded MVP plan, see `docs/guest-memory-mvp-plan.md`.
 
 ## Product Idea
 
-SmartCampus can already label unknown people as `Guest-1`, `Guest-2`, and so on, but those labels are tied mostly to the current tracker lifetime. If an unknown person leaves and comes back later, the system may assign a new guest label even though it is the same person.
+SmartCampus can already label unknown people during a tracker lifetime. Those tracker-local labels should be treated as temporary, for example `Unknown-1`, `Unknown-2`, and so on. If an unknown person leaves and comes back later, the proposed guest-memory layer should assign a durable pseudonymous label instead of another temporary unknown label.
 
 The proposed feature is **short-term guest memory**:
 
 - enrolled students are still recognized normally
-- unknown people can become pseudonymous guests, such as `Guest-0008`
+- tracker-local unknowns are shown as `Unknown-1`, `Unknown-2`, and so on
+- remembered unknown people can become pseudonymous guests, such as `Guest-0008`
 - a returning unknown person can be matched back to the same guest label
 - weak guest profiles can improve over time as better face samples are observed
 - stable guest profiles stop updating aggressively
@@ -61,7 +62,7 @@ camera frame
 -> face embedding
 -> student identity check
 -> guest identity check
--> temporary guest handling
+-> temporary unknown handling
 -> optional guest profile update
 ```
 
@@ -212,6 +213,7 @@ These should be decided closer to implementation:
 - MagFace learns a face representation where feature magnitude can be used as a quality signal: https://arxiv.org/abs/2103.06627
 - SER-FIQ estimates face image quality from embedding robustness under stochastic model behavior: https://arxiv.org/abs/2003.09373
 - FaceQnet predicts face image suitability for recognition: https://arxiv.org/abs/1904.01740
+- CR-FIQA estimates face image quality from relative classifiability and is another learned quality-model reference point: https://openaccess.thecvf.com/content/CVPR2023/html/Boutros_CR-FIQA_Face_Image_Quality_Assessment_by_Learning_Sample_Relative_Classifiability_CVPR_2023_paper.html
 - FaceCoresetNet directly matches the "multiple embeddings form one strong template" idea by balancing quality and diversity for face set recognition: https://arxiv.org/abs/2308.14075
 - Pooling Faces studies template-based face recognition by pooling multiple face images and considering quality/head-pose partitions: https://www.cv-foundation.org/openaccess/content_cvpr_2016_workshops/w4/papers/Hassner_Pooling_Faces_Template_CVPR_2016_paper.pdf
 - Open-set face recognition covers the known-people-plus-unknown-people recognition setting: https://arxiv.org/abs/2308.07445

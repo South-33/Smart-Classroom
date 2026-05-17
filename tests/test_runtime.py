@@ -596,11 +596,13 @@ def test_build_run_config_from_preset_keeps_project_camera_config() -> None:
         match_margin=0.07,
         min_face_size=48,
         face_check_interval=3,
+        use_enrollment_memory=False,
     )
 
     assert payload["camera"] == base_config["camera"]
     assert payload["liveness"] == base_config["liveness"]
     assert payload["model"]["person_confidence"] == 0.55
+    assert payload["face"]["use_enrollment_memory"] is False
 
 
 def test_create_camera_job_resolves_device_specific_profile_id(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -637,7 +639,7 @@ def test_create_camera_job_resolves_device_specific_profile_id(tmp_path, monkeyp
 
     captured: dict = {}
 
-    def fake_create_camera_job(*, camera_index, config, config_payload, enrollment_store):
+    def fake_create_camera_job(*, camera_index, config, config_payload, enrollment_store, **_kwargs):
         captured["camera_index"] = camera_index
         captured["profile_id"] = config.camera.profile_id
         captured["payload_profile_id"] = config_payload["camera"]["profile_id"]
@@ -712,7 +714,7 @@ def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch:
 
     captured: dict[str, dict] = {}
 
-    def fake_create_camera_job_pair(*, camera_indices, configs, config_payloads, enrollment_stores):
+    def fake_create_camera_job_pair(*, camera_indices, configs, config_payloads, enrollment_stores, **_kwargs):
         captured["camera_indices"] = camera_indices
         captured["profile_ids"] = {slot_id: config.camera.profile_id for slot_id, config in configs.items()}
         captured["backend_orders"] = {
