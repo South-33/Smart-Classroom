@@ -18,7 +18,18 @@
     "axis": "x",
     "outside_max": 0.4,
     "inside_min": 0.6,
-    "stable_frames": 3
+    "stable_frames": 3,
+    "passage_direction": "auto",
+    "passage_min_track_frames": 8,
+    "passage_lost_frames": 8,
+    "passage_edge_margin": 0.08,
+    "passage_near_area_fraction": 0.08,
+    "passage_min_final_area_fraction": 0.1,
+    "passage_growth_ratio": 1.7,
+    "passage_reversal_tolerance": 0.75,
+    "passage_min_progress_ratio": 0.08,
+    "passage_min_secondary_progress_ratio": 0.08,
+    "passage_stable_window_fraction": 0.25
   },
   "face": {
     "min_face_size": 50,

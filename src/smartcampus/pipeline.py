@@ -17,11 +17,11 @@ import numpy as np
 from .backends.factory import create_face_embedder
 from .backends.ultralytics_tracker import UltralyticsTrackerBackend
 from .config import AppConfig
-from .doorway import DoorwayStateMachine
 from .face_quality import FaceQualityGate, FaceQualityResult
 from .guest_memory import GuestMemoryDecision, GuestMemoryStore, GuestSample, sample_usefulness
 from .identity import EnrollmentStore
 from .liveness import LivenessGate
+from .passage_counter import DoorPassageCounter, PassageCounterConfig
 from .types import DoorEvent, FaceObservation, FaceSearchResult, IdentityState, PersonTrack, SceneDetection, TrackSnapshot
 from .utils import clamp_box
 
@@ -708,10 +708,27 @@ class DoorwayPipeline:
             else None
         )
         self.face_embedder = create_face_embedder(config)
-        self.doorway = DoorwayStateMachine(config.doorway)
+        self.doorway = DoorPassageCounter(
+            PassageCounterConfig(
+                min_track_frames=config.doorway.passage_min_track_frames,
+                lost_frames=config.doorway.passage_lost_frames,
+                edge_margin=config.doorway.passage_edge_margin,
+                near_area_fraction=config.doorway.passage_near_area_fraction,
+                min_final_area_fraction=config.doorway.passage_min_final_area_fraction,
+                approach_growth_ratio=config.doorway.passage_growth_ratio,
+                exit_shrink_ratio=config.doorway.passage_growth_ratio,
+                reversal_tolerance=config.doorway.passage_reversal_tolerance,
+                min_progress_ratio=config.doorway.passage_min_progress_ratio,
+                min_secondary_progress_ratio=config.doorway.passage_min_secondary_progress_ratio,
+                stable_window_fraction=config.doorway.passage_stable_window_fraction,
+                event_direction=config.doorway.passage_direction,
+            )
+        )
         self.face_quality_gate = FaceQualityGate(config.face_quality)
         self.identity_states: dict[int, IdentityState] = {}
         self.next_guest_number = 1
+        self.passage_counts: dict[tuple[str, str], int] = {}
+        self.total_passage_count = 0
         # Track IDs with an active (collecting) enrollment session — face-check cap is
         # bypassed for these so the session can always get a fresh live embedding.
         self.active_enrollment_track_ids: set[int] = set()
@@ -1830,7 +1847,16 @@ class DoorwayPipeline:
         render_started = perf_counter()
         rendered = frame
         snapshots: list[TrackSnapshot] = []
-        events: list[DoorEvent] = []
+        events = self.doorway.update(
+            tracks=tracks,
+            frame_width=frame.shape[1],
+            frame_height=frame.shape[0],
+            frame_index=frame_index,
+            timestamp_ms=timestamp_ms,
+            labels=track_labels,
+        )
+        for event in events:
+            self._record_passage_event(event)
 
         for track in tracks:
             label = track_labels[track.track_id]
@@ -1839,19 +1865,8 @@ class DoorwayPipeline:
             if state.decision_status == "hold" and state.decision_label:
                 display_label = f"{state.decision_label}?"
             sample_state, sample_age_frames = self._sample_state(state, frame_index)
-            event = self.doorway.update(
-                track=track,
-                frame_width=frame.shape[1],
-                frame_height=frame.shape[0],
-                label=label,
-                frame_index=frame_index,
-                timestamp_ms=timestamp_ms
-            )
             face_score = state.best_seen_score if state.locked_label is not None else state.last_match_score
             self._draw_track(rendered, track, display_label, face_score=face_score)
-            if event is not None:
-                self._draw_event(rendered, event)
-                events.append(event)
 
             if state.last_face_bbox is not None and sample_age_frames == 0:
                 self._draw_face_box(
@@ -1921,6 +1936,9 @@ class DoorwayPipeline:
                     guest_memory_needs=list(state.guest_memory_needs),
                 )
             )
+
+        for event in events:
+            self._draw_event(rendered, event)
 
         self._draw_zones(rendered)
         self._draw_status(rendered)
@@ -2206,14 +2224,26 @@ class DoorwayPipeline:
     def _draw_status(self, frame: np.ndarray) -> None:
         pass  # occupancy overlay removed — shown in the UI event stream instead
 
+    def _record_passage_event(self, event: DoorEvent) -> None:
+        if not hasattr(self, "passage_counts"):
+            self.passage_counts = {}
+        if not hasattr(self, "total_passage_count"):
+            self.total_passage_count = 0
+        key = (event.direction, event.label)
+        self.passage_counts[key] = self.passage_counts.get(key, 0) + 1
+        self.total_passage_count += 1
+
     def _draw_event(self, frame: np.ndarray, event: DoorEvent) -> None:
         scale = self._overlay_scale(frame)
-        cv2.putText(
+        action = "ENTERED" if event.direction == "entry" else "LEFT"
+        count = getattr(self, "passage_counts", {}).get((event.direction, event.label), 1)
+        total = getattr(self, "total_passage_count", event.occupancy)
+        self._put_text_plate(
             frame,
-            f"{event.direction.upper()}: {event.label}",
+            [f"{action}: {event.label}", f"{event.direction} count: {count}  total: {total}"],
             (int(round(20 * scale)), int(round(65 * scale))),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.8 * scale,
-            (0, 180, 255),
-            max(2, int(round(2 * scale)))
+            font_scale=0.76 * scale,
+            thickness=max(2, int(round(2 * scale))),
+            color=(245, 248, 250),
+            background=(22, 42, 32) if event.direction == "entry" else (42, 30, 22),
         )

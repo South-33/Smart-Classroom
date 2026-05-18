@@ -119,3 +119,38 @@ def test_passage_counter_counts_reverse_pattern_as_exit() -> None:
     events.extend(counter.flush())
 
     assert [event.direction for event in events] == ["exit"]
+
+
+def test_passage_counter_can_force_lane_direction() -> None:
+    counter = DoorPassageCounter(
+        PassageCounterConfig(
+            min_track_frames=5,
+            lost_frames=2,
+            near_area_fraction=0.08,
+            min_final_area_fraction=0.08,
+            min_progress_ratio=0.0,
+            min_secondary_progress_ratio=0.0,
+            event_direction="entry",
+        )
+    )
+    boxes = [
+        (240, 80, 1040, 944),
+        (330, 130, 860, 930),
+        (420, 220, 720, 820),
+        (470, 280, 650, 660),
+        (500, 320, 620, 560),
+    ]
+    events = []
+    for frame_index, bbox in enumerate(boxes):
+        events.extend(
+            counter.update(
+                tracks=[_track(1, bbox)],
+                frame_width=1280,
+                frame_height=944,
+                frame_index=frame_index,
+                timestamp_ms=frame_index * 33.3,
+            )
+        )
+    events.extend(counter.flush())
+
+    assert [event.direction for event in events] == ["entry"]

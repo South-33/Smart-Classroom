@@ -3015,8 +3015,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _update_events(self, events: list[dict]) -> None:
         self.event_list.clear()
+        counts: dict[tuple[str, str], int] = {}
         for event in events:
-            self.event_list.addItem(f"{event['direction']} | {event['label']} | frame {event['frame_index']}")
+            direction = str(event.get("direction") or "")
+            label = str(event.get("label") or "Unknown")
+            key = (direction, label)
+            counts[key] = counts.get(key, 0) + 1
+            action = "entered" if direction == "entry" else "left"
+            self.event_list.addItem(
+                f"{action} | {label} | count {counts[key]} | frame {event['frame_index']}"
+            )
 
     def _update_stage(self, payload: dict) -> None:
         if self.current_job_id is None:

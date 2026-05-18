@@ -38,6 +38,17 @@ class DoorwayConfig:
     outside_max: float = 0.4
     inside_min: float = 0.6
     stable_frames: int = 3
+    passage_direction: str = "auto"
+    passage_min_track_frames: int = 8
+    passage_lost_frames: int = 8
+    passage_edge_margin: float = 0.08
+    passage_near_area_fraction: float = 0.08
+    passage_min_final_area_fraction: float = 0.10
+    passage_growth_ratio: float = 1.7
+    passage_reversal_tolerance: float = 0.75
+    passage_min_progress_ratio: float = 0.08
+    passage_min_secondary_progress_ratio: float = 0.08
+    passage_stable_window_fraction: float = 0.25
 
 
 @dataclass(slots=True)
@@ -365,6 +376,28 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("doorway boundaries must satisfy 0 < outside_max < inside_min < 1")
     if config.doorway.stable_frames < 1:
         raise ValueError("doorway.stable_frames must be >= 1")
+    if config.doorway.passage_direction not in {"auto", "entry", "exit"}:
+        raise ValueError("doorway.passage_direction must be 'auto', 'entry', or 'exit'")
+    if config.doorway.passage_min_track_frames < 1:
+        raise ValueError("doorway.passage_min_track_frames must be >= 1")
+    if config.doorway.passage_lost_frames < 1:
+        raise ValueError("doorway.passage_lost_frames must be >= 1")
+    if not 0.0 <= config.doorway.passage_edge_margin < 0.5:
+        raise ValueError("doorway.passage_edge_margin must be between 0 and 0.5")
+    if config.doorway.passage_near_area_fraction <= 0.0:
+        raise ValueError("doorway.passage_near_area_fraction must be > 0")
+    if config.doorway.passage_min_final_area_fraction <= 0.0:
+        raise ValueError("doorway.passage_min_final_area_fraction must be > 0")
+    if config.doorway.passage_growth_ratio <= 1.0:
+        raise ValueError("doorway.passage_growth_ratio must be > 1")
+    if not 0.0 <= config.doorway.passage_reversal_tolerance <= 1.0:
+        raise ValueError("doorway.passage_reversal_tolerance must be between 0 and 1")
+    if config.doorway.passage_min_progress_ratio < 0.0:
+        raise ValueError("doorway.passage_min_progress_ratio must be >= 0")
+    if config.doorway.passage_min_secondary_progress_ratio < 0.0:
+        raise ValueError("doorway.passage_min_secondary_progress_ratio must be >= 0")
+    if not 0.0 < config.doorway.passage_stable_window_fraction <= 1.0:
+        raise ValueError("doorway.passage_stable_window_fraction must be in (0, 1]")
     if not 0.0 < config.model.person_confidence <= 1.0:
         raise ValueError("model.person_confidence must be between 0 and 1")
     if not 0.0 < config.model.detector_iou <= 1.0:
@@ -632,7 +665,35 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             axis=doorway.get("axis", defaults.doorway.axis),
             outside_max=float(doorway.get("outside_max", defaults.doorway.outside_max)),
             inside_min=float(doorway.get("inside_min", defaults.doorway.inside_min)),
-            stable_frames=int(doorway.get("stable_frames", defaults.doorway.stable_frames))
+            stable_frames=int(doorway.get("stable_frames", defaults.doorway.stable_frames)),
+            passage_direction=str(doorway.get("passage_direction", defaults.doorway.passage_direction)),
+            passage_min_track_frames=int(
+                doorway.get("passage_min_track_frames", defaults.doorway.passage_min_track_frames)
+            ),
+            passage_lost_frames=int(doorway.get("passage_lost_frames", defaults.doorway.passage_lost_frames)),
+            passage_edge_margin=float(doorway.get("passage_edge_margin", defaults.doorway.passage_edge_margin)),
+            passage_near_area_fraction=float(
+                doorway.get("passage_near_area_fraction", defaults.doorway.passage_near_area_fraction)
+            ),
+            passage_min_final_area_fraction=float(
+                doorway.get("passage_min_final_area_fraction", defaults.doorway.passage_min_final_area_fraction)
+            ),
+            passage_growth_ratio=float(doorway.get("passage_growth_ratio", defaults.doorway.passage_growth_ratio)),
+            passage_reversal_tolerance=float(
+                doorway.get("passage_reversal_tolerance", defaults.doorway.passage_reversal_tolerance)
+            ),
+            passage_min_progress_ratio=float(
+                doorway.get("passage_min_progress_ratio", defaults.doorway.passage_min_progress_ratio)
+            ),
+            passage_min_secondary_progress_ratio=float(
+                doorway.get(
+                    "passage_min_secondary_progress_ratio",
+                    defaults.doorway.passage_min_secondary_progress_ratio,
+                )
+            ),
+            passage_stable_window_fraction=float(
+                doorway.get("passage_stable_window_fraction", defaults.doorway.passage_stable_window_fraction)
+            ),
         ),
         face=FaceConfig(
             min_face_size=int(face.get("min_face_size", defaults.face.min_face_size)),

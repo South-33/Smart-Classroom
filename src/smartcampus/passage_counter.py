@@ -20,6 +20,7 @@ class PassageCounterConfig:
     min_progress_ratio: float = 0.08
     min_secondary_progress_ratio: float = 0.08
     stable_window_fraction: float = 0.25
+    event_direction: str = "auto"
 
 
 @dataclass(slots=True)
@@ -167,18 +168,24 @@ class DoorPassageCounter:
             return None
 
         state.counted = True
-        if decision.direction == "entry":
+        event_direction = self._event_direction(decision.direction)
+        if event_direction == "entry":
             self.occupancy += 1
         else:
             self.occupancy = max(0, self.occupancy - 1)
         return DoorEvent(
             track_id=track_id,
             label=state.label,
-            direction=decision.direction,
+            direction=event_direction,
             occupancy=self.occupancy,
             frame_index=decision.frame_index,
             timestamp_ms=decision.timestamp_ms,
         )
+
+    def _event_direction(self, detected_direction: str) -> str:
+        if self.config.event_direction in {"entry", "exit"}:
+            return self.config.event_direction
+        return detected_direction
 
     def _decide(self, track_id: int, state: PassageTrackState) -> PassageDecision:
         samples = state.samples

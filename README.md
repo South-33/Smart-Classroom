@@ -362,7 +362,7 @@ src/smartcampus/
   runtime.py             - shared app layer (desktop + server)
   pipeline.py            - frame loop, drawing, snapshot builder
   liveness.py            - PAD gate: AntiSpoofModel (ONNX) + EmbeddingVarianceGate
-  doorway.py             - 3-zone doorway state machine
+  passage_counter.py     - scale/path based doorway passage counter
   identity.py            - enrollment store + cosine matching
   jobs.py                - enrollment sessions, benchmark jobs, UI data
   config.py              - AppConfig, FaceConfig, LivenessConfig, etc.

@@ -571,6 +571,12 @@ class SmartCampusRuntime:
             config = self.app_config_from_payload(config_payload)
             resolved_camera_config = self._resolved_camera_config_for_payload(camera_index, config)
             slot_payload = json.loads(json.dumps(config_payload))
+            lane_direction = "entry" if slot_id == "A" else "exit"
+            slot_payload["doorway"] = {
+                **dict(slot_payload.get("doorway") or {}),
+                "passage_direction": lane_direction,
+            }
+            config = replace(config, doorway=replace(config.doorway, passage_direction=lane_direction))
             if resolved_camera_config != config.camera:
                 config = replace(config, camera=resolved_camera_config)
                 slot_payload["camera"] = {

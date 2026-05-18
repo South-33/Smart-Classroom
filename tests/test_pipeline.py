@@ -5,7 +5,7 @@ import pytest
 import cv2
 
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, GuestMemoryConfig, LivenessConfig, ModelConfig
-from smartcampus.doorway import DoorwayStateMachine
+from smartcampus.passage_counter import DoorPassageCounter
 import smartcampus.pipeline as pipeline_module
 from smartcampus.pipeline import CaptureNegotiation, DoorwayPipeline, _FrameFreshnessMonitor
 from smartcampus.types import FaceObservation, FacePose, FaceSearchResult, MatchResult, PersonTrack
@@ -450,7 +450,7 @@ def test_locked_track_skips_face_pipeline_after_acceptance() -> None:
             [PersonTrack(track_id=7, bbox=(22, 22, 122, 182), confidence=0.82)],
         ]
     )
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
 
     frame = np.zeros((240, 240, 3), dtype=np.uint8)
 
@@ -509,7 +509,7 @@ def test_locked_identity_reuses_state_after_short_tracker_gap() -> None:
             [PersonTrack(track_id=12, bbox=(22, 22, 122, 182), confidence=0.42)],
         ]
     )
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
 
     frame = np.zeros((240, 240, 3), dtype=np.uint8)
 
@@ -769,7 +769,7 @@ def test_process_source_reports_negotiated_camera_fps_not_startup_burst(tmp_path
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.tracker = SequenceTracker([[]])
     pipeline.face_embedder = FakeFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.active_enrollment_track_ids = set()
@@ -822,7 +822,7 @@ def test_identity_updates_capture_pose_state() -> None:
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = PosedFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
 
@@ -852,7 +852,7 @@ def test_guest_label_reuses_recent_track_after_short_fragmentation() -> None:
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.active_enrollment_track_ids = set()
@@ -887,7 +887,7 @@ def test_guest_label_does_not_reuse_for_far_apart_new_track() -> None:
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.active_enrollment_track_ids = set()
@@ -919,7 +919,7 @@ def test_guest_memory_recovers_label_for_returning_unknown_track() -> None:
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.active_enrollment_track_ids = set()
@@ -956,7 +956,7 @@ def test_guest_memory_label_slows_future_face_checks() -> None:
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.active_enrollment_track_ids = set()
@@ -999,7 +999,7 @@ def test_enrollment_memory_can_be_disabled_without_clearing_store() -> None:
     store = AcceptingEnrollmentStore()
     pipeline.enrollment_store = store
     pipeline.face_embedder = FakeFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.active_enrollment_track_ids = set()
@@ -1051,7 +1051,7 @@ def test_batched_identity_path_uses_pad_bbox_for_antispoof() -> None:
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = BatchFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.liveness_gate = FakeLivenessGate()
@@ -1084,7 +1084,7 @@ def test_batched_identity_quality_skip_does_not_block_future_face_checks() -> No
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = BadThenGoodBatchFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.liveness_gate = FakeLivenessGate()
@@ -1136,7 +1136,7 @@ def test_batched_identity_quality_skip_does_not_consume_cadence_window() -> None
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = BadThenGoodBatchFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.liveness_gate = FakeLivenessGate()
@@ -1181,7 +1181,7 @@ def test_batched_identity_no_face_uses_one_head_region_probe() -> None:
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = NoFaceBatchEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.liveness_gate = FakeLivenessGate()
@@ -1220,7 +1220,7 @@ def test_detector_cap_does_not_downscale_face_pipeline_or_rendered_frame() -> No
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = ShapeRecordingBatchEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.liveness_gate = FakeLivenessGate()
@@ -1252,7 +1252,7 @@ def test_batched_identity_path_treats_antispoof_as_advisory_by_default() -> None
     )
     pipeline.enrollment_store = AcceptingEnrollmentStore()
     pipeline.face_embedder = BatchFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.liveness_gate = SpoofingLivenessGate()
@@ -1292,7 +1292,7 @@ def test_batched_identity_path_can_block_identity_on_antispoof_failure() -> None
     )
     pipeline.enrollment_store = AcceptingEnrollmentStore()
     pipeline.face_embedder = BatchFaceEmbedder()
-    pipeline.doorway = DoorwayStateMachine(DoorwayConfig())
+    pipeline.doorway = DoorPassageCounter()
     pipeline.identity_states = {}
     pipeline.next_guest_number = 1
     pipeline.liveness_gate = SpoofingLivenessGate()
