@@ -594,11 +594,25 @@ class SilentFASOnnxRunner(BaseRunner):
 
     threshold = 0.5
 
-    def __init__(self, model_path: Path, *, variant: str, scale: float) -> None:
+    def __init__(
+        self,
+        model_path: Path,
+        *,
+        variant: str,
+        scale: float,
+        bbox_mode: str = "raw",
+    ) -> None:
         import onnxruntime as ort
 
-        self.name = f"SilentFAS({variant})"
+        if bbox_mode not in {"raw", "pad"}:
+            raise ValueError(f"Unsupported SilentFAS bbox_mode: {bbox_mode}")
+        default_scale = 4.0 if variant == "v1se" else 2.7
+        if bbox_mode == "raw" and scale == default_scale:
+            self.name = f"SilentFAS({variant})"
+        else:
+            self.name = f"SilentFAS({variant},{bbox_mode},scale={scale:g})"
         self.scale = scale
+        self.bbox_mode = bbox_mode
         self._session = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
         input_cfg = self._session.get_inputs()[0]
         self._input_name = input_cfg.name
@@ -634,7 +648,8 @@ class SilentFASOnnxRunner(BaseRunner):
         return cv2.resize(crop, (self._input_w, self._input_h))
 
     def predict(self, image: np.ndarray, det: DetectionBundle) -> Prediction:
-        crop = self._crop_face(image, self._xyxy_to_xywh(det.raw_bbox))
+        source_bbox = det.pad_bbox if self.bbox_mode == "pad" else det.raw_bbox
+        crop = self._crop_face(image, self._xyxy_to_xywh(source_bbox))
         tensor = crop.astype(np.float32).transpose(2, 0, 1)[np.newaxis]
         raw = np.asarray(self._session.run([self._output_name], {self._input_name: tensor})[0])
         probs = _softmax(raw.reshape(1, -1)[0])
@@ -649,7 +664,7 @@ class SilentFASOnnxRunner(BaseRunner):
             threshold=self.threshold,
             latency_ms=0.0,
             details={
-                "crop_mode": f"raw_bbox_xywh_scale_{self.scale:g}",
+                "crop_mode": f"{self.bbox_mode}_bbox_xywh_scale_{self.scale:g}",
                 "input_size": [self._input_w, self._input_h],
                 "live_index": 1,
             },
@@ -812,6 +827,7 @@ def _new_bucket() -> dict[str, Any]:
         "correct": 0,
         "total": 0,
         "accuracy": None,
+        "balanced_accuracy": None,
         "live_total": 0,
         "live_false_rejects": 0,
         "live_false_reject_rate": None,
@@ -835,6 +851,10 @@ def _finalize_bucket(bucket: dict[str, Any]) -> dict[str, Any]:
     out["spoof_false_accept_rate"] = (
         out["spoof_false_accepts"] / spoof_total if spoof_total else None
     )
+    if live_total and spoof_total:
+        live_true_accept_rate = 1.0 - float(out["live_false_reject_rate"])
+        spoof_true_reject_rate = 1.0 - float(out["spoof_false_accept_rate"])
+        out["balanced_accuracy"] = (live_true_accept_rate + spoof_true_reject_rate) / 2.0
     out["latency_ms_avg"] = out["_latency_ms_sum"] / total if total else None
     out.pop("_latency_ms_sum", None)
     return out
@@ -922,6 +942,123 @@ def _summarize_predictions(
             "incorrect": runner_summary["incorrect"],
         }
     return finalized
+
+
+def _bucket_for_threshold(predictions: list[Prediction], threshold: float) -> dict[str, Any]:
+    bucket = _new_bucket()
+    for pred in predictions:
+        adjusted = Prediction(
+            runner=pred.runner,
+            image_name=pred.image_name,
+            expected_live=pred.expected_live,
+            predicted_live=pred.live_score >= threshold,
+            live_score=pred.live_score,
+            raw_output=pred.raw_output,
+            threshold=threshold,
+            latency_ms=pred.latency_ms,
+            details=pred.details,
+        )
+        _update_bucket(bucket, adjusted)
+    return _finalize_bucket(bucket)
+
+
+def _threshold_candidates(predictions: list[Prediction]) -> list[float]:
+    candidates = {0.0, 1.0}
+    scores = sorted({float(pred.live_score) for pred in predictions if np.isfinite(pred.live_score)})
+    for score in scores:
+        candidates.add(max(0.0, min(1.0, score)))
+    for left, right in zip(scores, scores[1:]):
+        candidates.add(max(0.0, min(1.0, (left + right) / 2.0)))
+    return sorted(candidates)
+
+
+def _threshold_sweep(predictions: list[Prediction]) -> dict[str, Any]:
+    by_runner: dict[str, list[Prediction]] = defaultdict(list)
+    for pred in predictions:
+        by_runner[pred.runner].append(pred)
+
+    sweep: dict[str, Any] = {}
+    for runner_name, runner_preds in by_runner.items():
+        rows = []
+        for threshold in _threshold_candidates(runner_preds):
+            bucket = _bucket_for_threshold(runner_preds, threshold)
+            rows.append({"threshold": threshold, **bucket})
+
+        def _rank_accuracy(row: dict[str, Any]) -> tuple[float, float, float]:
+            return (
+                float(row["accuracy"] or 0.0),
+                -float(row["live_false_reject_rate"] or 0.0),
+                -float(row["spoof_false_accept_rate"] or 0.0),
+            )
+
+        def _rank_balanced_accuracy(row: dict[str, Any]) -> tuple[float, float, float]:
+            return (
+                float(row["balanced_accuracy"] or 0.0),
+                -float(row["live_false_reject_rate"] or 0.0),
+                -float(row["spoof_false_accept_rate"] or 0.0),
+            )
+
+        far_zero_rows = [row for row in rows if row["spoof_false_accepts"] == 0]
+        live_zero_rows = [row for row in rows if row["live_false_rejects"] == 0]
+        sweep[runner_name] = {
+            "best_accuracy": max(rows, key=_rank_accuracy) if rows else None,
+            "best_balanced_accuracy": max(rows, key=_rank_balanced_accuracy) if rows else None,
+            "best_spoof_far_zero": (
+                min(
+                    far_zero_rows,
+                    key=lambda row: (
+                        float(row["live_false_reject_rate"] or 0.0),
+                        -float(row["accuracy"] or 0.0),
+                        float(row["threshold"]),
+                    ),
+                )
+                if far_zero_rows
+                else None
+            ),
+            "best_live_frr_zero": (
+                min(
+                    live_zero_rows,
+                    key=lambda row: (
+                        float(row["spoof_false_accept_rate"] or 0.0),
+                        -float(row["accuracy"] or 0.0),
+                        -float(row["threshold"]),
+                    ),
+                )
+                if live_zero_rows
+                else None
+            ),
+        }
+    return sweep
+
+
+def _fmt_rate(value: object) -> str:
+    if value is None:
+        return "n/a"
+    return f"{float(value):.2%}"
+
+
+def _print_threshold_sweep(sweep: dict[str, Any]) -> None:
+    if not sweep:
+        return
+    print("\nThreshold sweep")
+    for runner_name, runner_sweep in sweep.items():
+        print(f"  {runner_name}")
+        for label, row in (
+            ("best accuracy", runner_sweep.get("best_accuracy")),
+            ("best balanced", runner_sweep.get("best_balanced_accuracy")),
+            ("best FAR=0", runner_sweep.get("best_spoof_far_zero")),
+            ("best FRR=0", runner_sweep.get("best_live_frr_zero")),
+        ):
+            if row is None:
+                print(f"    {label:<13} n/a")
+                continue
+            print(
+                f"    {label:<13} th={row['threshold']:.6f} "
+                f"acc={_fmt_rate(row['accuracy'])} "
+                f"bal_acc={_fmt_rate(row['balanced_accuracy'])} "
+                f"live_FRR={_fmt_rate(row['live_false_reject_rate'])} "
+                f"spoof_FAR={_fmt_rate(row['spoof_false_accept_rate'])}"
+            )
 
 
 def _print_summary(summary: dict[str, Any]) -> None:
@@ -1053,6 +1190,11 @@ def main() -> None:
         help="Add experimental FaceNox crop policy runners",
     )
     parser.add_argument(
+        "--silent-fas-crop-ablation",
+        action="store_true",
+        help="Add experimental Silent-FAS bbox/scale runners",
+    )
+    parser.add_argument(
         "--facenox-only",
         action="store_true",
         help="Only run FaceNox runners; useful for crop/stress experiments",
@@ -1120,6 +1262,43 @@ def main() -> None:
             )
         else:
             _skip_optional("SilentFAS(v2)", f"missing asset: {silent_fas_v2_path}")
+        if args.silent_fas_crop_ablation:
+            if silent_fas_v2_path.exists():
+                for bbox_mode, scale in (
+                    ("raw", 1.8),
+                    ("raw", 2.2),
+                    ("raw", 3.2),
+                    ("raw", 4.0),
+                    ("pad", 1.8),
+                    ("pad", 2.2),
+                    ("pad", 2.7),
+                    ("pad", 3.2),
+                    ("pad", 4.0),
+                ):
+                    _try_add(
+                        f"SilentFAS(v2,{bbox_mode},scale={scale:g})",
+                        lambda bbox_mode=bbox_mode, scale=scale: SilentFASOnnxRunner(
+                            silent_fas_v2_path,
+                            variant="v2",
+                            scale=scale,
+                            bbox_mode=bbox_mode,
+                        ),
+                    )
+            if silent_fas_v1se_path.exists():
+                for bbox_mode, scale in (
+                    ("raw", 2.7),
+                    ("pad", 2.7),
+                    ("pad", 4.0),
+                ):
+                    _try_add(
+                        f"SilentFAS(v1se,{bbox_mode},scale={scale:g})",
+                        lambda bbox_mode=bbox_mode, scale=scale: SilentFASOnnxRunner(
+                            silent_fas_v1se_path,
+                            variant="v1se",
+                            scale=scale,
+                            bbox_mode=bbox_mode,
+                        ),
+                    )
         _try_add("CVPR24(full_resnet50)", lambda: CVPR24FullResNetRunner(Path(args.cvpr24)))
         cvpr24_face_swin_path = Path(args.cvpr24_face_swin)
         cvpr24_repo_path = Path(args.cvpr24_repo)
@@ -1211,7 +1390,9 @@ def main() -> None:
             )
 
     summary = _summarize_predictions(evaluated_fixtures, report)
+    threshold_sweep = _threshold_sweep(report)
     _print_summary(summary)
+    _print_threshold_sweep(threshold_sweep)
     if unavailable_optional_runners:
         print("Unavailable optional runners")
         for item in unavailable_optional_runners:
@@ -1242,6 +1423,7 @@ def main() -> None:
             "runner_init_failures": runner_init_failures,
             "skipped": skipped,
             "summary": summary,
+            "threshold_sweep": threshold_sweep,
             "predictions": [asdict(pred) for pred in report],
         }
         out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")

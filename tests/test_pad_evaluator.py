@@ -8,6 +8,7 @@ from tools.evaluate_pad_models import (
     SilentFASOnnxRunner,
     _iter_video_cases,
     _summarize_predictions,
+    _threshold_sweep,
 )
 
 
@@ -83,6 +84,7 @@ def test_summary_reports_live_frr_spoof_far_and_latency() -> None:
 
     assert summary["correct"] == 1
     assert summary["total"] == 3
+    assert summary["balanced_accuracy"] == 0.25
     assert summary["live_total"] == 2
     assert summary["live_false_rejects"] == 1
     assert summary["live_false_reject_rate"] == 0.5
@@ -90,6 +92,52 @@ def test_summary_reports_live_frr_spoof_far_and_latency() -> None:
     assert summary["spoof_false_accepts"] == 1
     assert summary["spoof_false_accept_rate"] == 1.0
     assert summary["latency_ms_avg"] == 4.0
+
+
+def test_threshold_sweep_reports_operating_points() -> None:
+    predictions = [
+        Prediction(
+            runner="runner",
+            image_name="live_low",
+            expected_live=True,
+            predicted_live=False,
+            live_score=0.2,
+            raw_output=[0.8, 0.2],
+            threshold=0.5,
+            latency_ms=1.0,
+            details={},
+        ),
+        Prediction(
+            runner="runner",
+            image_name="live_high",
+            expected_live=True,
+            predicted_live=True,
+            live_score=0.9,
+            raw_output=[0.1, 0.9],
+            threshold=0.5,
+            latency_ms=1.0,
+            details={},
+        ),
+        Prediction(
+            runner="runner",
+            image_name="spoof_mid",
+            expected_live=False,
+            predicted_live=True,
+            live_score=0.4,
+            raw_output=[0.6, 0.4],
+            threshold=0.5,
+            latency_ms=1.0,
+            details={},
+        ),
+    ]
+
+    sweep = _threshold_sweep(predictions)["runner"]
+
+    assert sweep["best_spoof_far_zero"]["threshold"] > 0.4
+    assert sweep["best_spoof_far_zero"]["spoof_false_accept_rate"] == 0.0
+    assert sweep["best_live_frr_zero"]["threshold"] <= 0.2
+    assert sweep["best_live_frr_zero"]["live_false_reject_rate"] == 0.0
+    assert sweep["best_balanced_accuracy"]["balanced_accuracy"] >= 0.5
 
 
 def test_silent_fas_crop_uses_upstream_scaled_xywh_geometry() -> None:

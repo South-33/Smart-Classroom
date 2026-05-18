@@ -177,6 +177,13 @@ Current combined local baseline over the still manifest plus sampled live videos
 - `MN3(native)`: `101/183` correct, live false-reject rate `46.6%`, spoof false-accept rate `0.0%`, average PAD latency `14.47ms`
 - `CVPR24(face_swin_v2_base)`: `70/183` correct, live false-reject rate `64.2%`, spoof false-accept rate `0.0%`, average PAD latency `33.34ms`
 
+Capability probe (`--silent-fas-crop-ablation`, same in-sample data) shows the practical ceiling if thresholds are calibrated:
+
+- `MN3(native)` at threshold `0.001408`: `98.36%` accuracy, `99.15%` balanced accuracy, `1.70%` live FRR, `0.0%` spoof FAR. This is a strong score-distribution result, but it is far from the official operating point and needs held-out spoof validation before use.
+- `SilentFAS(v2)` at threshold `0.130744`: `94.54%` accuracy, `97.16%` balanced accuracy, `5.68%` live FRR, `0.0%` spoof FAR. Raw upstream crop scale `2.7` beat the tested SilentFAS crop variants when requiring zero spoof false accepts.
+- `CVPR24(full_resnet50)` at threshold `0.245745`: `91.26%` accuracy, `95.45%` balanced accuracy, `9.09%` live FRR, `0.0%` spoof FAR, but with much higher latency.
+- Best simple OR ensemble, using per-model spoof-max thresholds, reached `99.45%` accuracy and `0.57%` live FRR with `0.0%` spoof FAR for pairs involving `MN3(native)`. Three-model OR combinations can fit this fixture set perfectly, which is useful as an upper bound but likely overfits the small spoof set.
+
 This keeps passive CNN PAD out of the live default until a candidate beats the local false-reject profile by a wide margin.
 
 ---
