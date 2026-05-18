@@ -51,6 +51,50 @@ def test_passage_counter_counts_approach_then_near_disappearance_as_entry() -> N
     assert [event.direction for event in events] == ["entry"]
 
 
+def test_passage_counter_counts_direct_approach_after_track_disappears() -> None:
+    counter = DoorPassageCounter(
+        PassageCounterConfig(
+            min_track_frames=8,
+            lost_frames=2,
+            event_direction="entry",
+        )
+    )
+    boxes = [
+        (700, 420, 820, 740),
+        (680, 410, 830, 760),
+        (650, 395, 850, 790),
+        (610, 380, 875, 820),
+        (560, 360, 910, 850),
+        (500, 340, 955, 880),
+        (430, 320, 1010, 910),
+        (350, 300, 1080, 940),
+    ]
+    events = []
+    for frame_index, bbox in enumerate(boxes):
+        events.extend(
+            counter.update(
+                tracks=[_track(1, bbox)],
+                frame_width=1280,
+                frame_height=944,
+                frame_index=frame_index,
+                timestamp_ms=frame_index * 33.3,
+            )
+        )
+    for frame_index in range(len(boxes), len(boxes) + 3):
+        events.extend(
+            counter.update(
+                tracks=[],
+                frame_width=1280,
+                frame_height=944,
+                frame_index=frame_index,
+                timestamp_ms=frame_index * 33.3,
+            )
+        )
+
+    assert [event.direction for event in events] == ["entry"]
+    assert events[0].frame_index == len(boxes) - 1
+
+
 def test_passage_counter_ignores_approach_then_walk_away() -> None:
     counter = DoorPassageCounter(
         PassageCounterConfig(

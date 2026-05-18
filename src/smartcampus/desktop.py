@@ -19,7 +19,7 @@ from .runtime import SmartCampusRuntime
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
     from PySide6.QtCore import QObject, QRect, Qt, QTimer, Signal
-    from PySide6.QtGui import QAction, QImage, QPainter, QPixmap
+    from PySide6.QtGui import QAction, QColor, QImage, QPainter, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
         QComboBox,
@@ -218,6 +218,7 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
     def __init__(self, text: str = "") -> None:
         super().__init__(text)
         self._frame_image: QImage | None = None
+        self._overlay_lines: list[str] = []
 
     def setText(self, text: str) -> None:  # noqa: N802 - Qt API
         self._frame_image = None
@@ -234,6 +235,10 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
             if self.text():
                 super().setText("")
             super().setPixmap(QPixmap())
+        self.update()
+
+    def setOverlayLines(self, lines: list[str]) -> None:  # noqa: N802 - Qt API
+        self._overlay_lines = list(lines)
         self.update()
 
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt API
@@ -253,6 +258,37 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
         painter.drawImage(target, self._frame_image, self._frame_image.rect())
+        if self._overlay_lines:
+            self._draw_overlay(painter, target)
+
+    def _draw_overlay(self, painter: QPainter, target: QRect) -> None:
+        visible_lines = self._overlay_lines[:4]
+        if not visible_lines:
+            return
+        font = painter.font()
+        font.setFamily("Consolas")
+        font.setPointSize(max(8, min(12, int(round(target.height() / 48)))))
+        font.setBold(True)
+        painter.setFont(font)
+        metrics = painter.fontMetrics()
+        pad_x = 10
+        pad_y = 8
+        gap = 4
+        text_width = max(metrics.horizontalAdvance(line) for line in visible_lines)
+        line_height = metrics.height()
+        box_width = min(target.width() - 16, text_width + (pad_x * 2))
+        box_height = (line_height * len(visible_lines)) + (gap * (len(visible_lines) - 1)) + (pad_y * 2)
+        box_x = target.right() - box_width - 14
+        box_y = target.bottom() - box_height - 14
+        box = QRect(box_x, box_y, box_width, box_height)
+        painter.fillRect(box, QColor(3, 10, 8, 210))
+        painter.setPen(QColor(78, 216, 152))
+        painter.drawRect(box)
+        painter.setPen(QColor(232, 246, 240))
+        y = box_y + pad_y + metrics.ascent()
+        for line in visible_lines:
+            painter.drawText(box_x + pad_x, y, line)
+            y += line_height + gap
 
 
 class _PreviewNotifier(QObject):  # pragma: no cover - exercised in manual desktop runs
@@ -551,6 +587,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             stage_label.setObjectName("stageLabel")
             stage_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             stage_label.setMinimumSize(320, 220)
+            stage_label.setOverlayLines(["ENTERED --"])
             stage_card_layout.addWidget(stage_label, 1)
             slot_meta = QLabel("No frame selected")
             slot_meta.setObjectName("muted")
@@ -3016,6 +3053,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _update_events(self, events: list[dict]) -> None:
         self.event_list.clear()
         counts: dict[tuple[str, str], int] = {}
+        entered_counts: dict[str, int] = {}
         for event in events:
             direction = str(event.get("direction") or "")
             label = str(event.get("label") or "Unknown")
@@ -3025,6 +3063,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.event_list.addItem(
                 f"{action} | {label} | count {counts[key]} | frame {event['frame_index']}"
             )
+            if direction == "entry":
+                entered_counts[label] = entered_counts.get(label, 0) + 1
+
+        overlay_lines = [
+            f"ENTERED {label} x{count}"
+            for label, count in sorted(entered_counts.items(), key=lambda item: (-item[1], item[0].lower()))[:4]
+        ] or ["ENTERED --"]
+        for stage_label in self.stage_labels.values():
+            if hasattr(stage_label, "setOverlayLines"):
+                stage_label.setOverlayLines(overlay_lines)
 
     def _update_stage(self, payload: dict) -> None:
         if self.current_job_id is None:

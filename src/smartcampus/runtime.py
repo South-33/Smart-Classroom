@@ -532,6 +532,14 @@ class SmartCampusRuntime:
         config_payload: dict,
         enrollment_store: EnrollmentStore | None = None
     ) -> dict:
+        config_payload = json.loads(json.dumps(config_payload))
+        config_payload = {
+            **config_payload,
+            "doorway": {
+                **dict(config_payload.get("doorway") or {}),
+                "passage_direction": "entry",
+            },
+        }
         config = self.app_config_from_payload(config_payload)
         resolved_camera_config = self._resolved_camera_config_for_payload(camera_index, config)
         if resolved_camera_config != config.camera:

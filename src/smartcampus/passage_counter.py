@@ -167,6 +167,10 @@ class DoorPassageCounter:
             state.counted = True
             return None
 
+        self.decisions.append(decision)
+        return self._event_from_decision(decision.track_id, state, decision)
+
+    def _event_from_decision(self, track_id: int, state: PassageTrackState, decision: PassageDecision) -> DoorEvent:
         state.counted = True
         event_direction = self._event_direction(decision.direction)
         if event_direction == "entry":
@@ -210,12 +214,20 @@ class DoorPassageCounter:
         shrink_ratio = first_area / max(last_area, 1e-6)
         x_progress = samples[-1].cx - samples[0].cx
         y_progress = samples[-1].cy - samples[0].cy
-        near_edge = any(sample.touches_edge for sample in near_tail) or max_area >= self.config.near_area_fraction
+        near_tail_touches_edge = any(sample.touches_edge for sample in near_tail)
+        near_edge = near_tail_touches_edge or max_area >= self.config.near_area_fraction
         progress = max(abs(x_progress), abs(y_progress))
         secondary_progress = min(abs(x_progress), abs(y_progress))
         has_path_progress = (
             progress >= self.config.min_progress_ratio
             and secondary_progress >= self.config.min_secondary_progress_ratio
+        )
+        direct_approach_growth = max(self.config.approach_growth_ratio + 0.8, self.config.approach_growth_ratio * 1.4)
+        has_direct_approach = (
+            self.config.event_direction in {"entry", "exit"}
+            and approach_ratio >= direct_approach_growth
+            and near_tail_touches_edge
+            and near_area >= self.config.min_final_area_fraction
         )
 
         if (
@@ -224,7 +236,7 @@ class DoorPassageCounter:
             and near_area >= self.config.min_final_area_fraction
             and peak_index >= window
             and peak_to_last_ratio >= self.config.reversal_tolerance
-            and has_path_progress
+            and (has_path_progress or has_direct_approach)
         ):
             confidence = min(1.0, 0.45 + 0.2 * approach_ratio + 2.0 * max_area + progress)
             return self._decision(track_id, state, "entry", "scale grew into near/edge region", confidence)

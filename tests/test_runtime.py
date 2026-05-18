@@ -786,7 +786,9 @@ def test_create_camera_job_resolves_device_specific_profile_id(tmp_path, monkeyp
     def fake_create_camera_job(*, camera_index, config, config_payload, enrollment_store, **_kwargs):
         captured["camera_index"] = camera_index
         captured["profile_id"] = config.camera.profile_id
+        captured["passage_direction"] = config.doorway.passage_direction
         captured["payload_profile_id"] = config_payload["camera"]["profile_id"]
+        captured["payload_passage_direction"] = config_payload["doorway"]["passage_direction"]
         captured["backend_order"] = config.camera.active_profile().preferred_backend_order
         captured["payload_backend_order"] = tuple(config_payload["camera"]["preferred_backend_order"])
         class _Record:
@@ -818,7 +820,9 @@ def test_create_camera_job_resolves_device_specific_profile_id(tmp_path, monkeyp
     assert payload == {"job_id": "job123", "status": "running"}
     assert captured["camera_index"] == 1
     assert captured["profile_id"] == "webcam_2k_4_3"
+    assert captured["passage_direction"] == "entry"
     assert captured["payload_profile_id"] == "webcam_2k_4_3"
+    assert captured["payload_passage_direction"] == "entry"
     assert captured["backend_order"] == ("DSHOW",)
     assert captured["payload_backend_order"] == ("DSHOW",)
 
@@ -861,12 +865,20 @@ def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch:
     def fake_create_camera_job_pair(*, camera_indices, configs, config_payloads, enrollment_stores, **_kwargs):
         captured["camera_indices"] = camera_indices
         captured["profile_ids"] = {slot_id: config.camera.profile_id for slot_id, config in configs.items()}
+        captured["passage_directions"] = {
+            slot_id: config.doorway.passage_direction
+            for slot_id, config in configs.items()
+        }
         captured["backend_orders"] = {
             slot_id: config.camera.active_profile().preferred_backend_order
             for slot_id, config in configs.items()
         }
         captured["payload_profile_ids"] = {
             slot_id: config_payloads[slot_id]["camera"]["profile_id"]
+            for slot_id in config_payloads
+        }
+        captured["payload_passage_directions"] = {
+            slot_id: config_payloads[slot_id]["doorway"]["passage_direction"]
             for slot_id in config_payloads
         }
         captured["payload_backend_orders"] = {
@@ -914,7 +926,9 @@ def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch:
     }
     assert captured["camera_indices"] == {"A": 0, "B": 1}
     assert captured["profile_ids"] == {"A": "default", "B": "webcam_2k_4_3"}
+    assert captured["passage_directions"] == {"A": "entry", "B": "exit"}
     assert captured["payload_profile_ids"] == {"A": "default", "B": "webcam_2k_4_3"}
+    assert captured["payload_passage_directions"] == {"A": "entry", "B": "exit"}
     assert captured["backend_orders"] == {"A": ("DSHOW",), "B": ("DSHOW",)}
     assert captured["payload_backend_orders"] == {"A": ("DSHOW",), "B": ("DSHOW",)}
     assert captured["embedding_backends"] == {

@@ -313,6 +313,9 @@ For each AI frame:
    - once per frame: AdaFace `embed_detections_batch()` for scheduled candidates; PAD is disabled by default, and remains advisory when enabled unless `liveness.antispoof_blocks_identity=true`
    - per embedded candidate: embedding variance gate and enrollment-store match
 4. `render_frame_with_resolved_identities()` updates doorway state, builds snapshots, draws person/face overlays, and records `detect_ms`, `face_ms`, `render_ms`, plus face-gate counters.
+   - Doorway passage uses `DoorPassageCounter`, which counts scale/path evidence from person tracks rather than feet or a fixed crossing line.
+   - Single-camera live runs force `doorway.passage_direction=entry`; two-camera live runs treat Camera A as entry and Camera B as exit.
+   - The desktop feed overlays a compact `ENTERED --` / `ENTERED <label> x<count>` tag inside the bottom-right of the displayed video frame.
 
 Blocking boundaries:
 
@@ -321,6 +324,12 @@ Blocking boundaries:
 - SCRFD and `FaceQualityGate` are per-track pre-embedding gates. A quality failure does not mark the identity unknown, kill the track, or consume the face-check budget; it just skips that crop. Passive CNN PAD is off by default because the current model is noisy; opt into evaluation with `liveness.antispoof_enabled=true` and into blocking only with `liveness.antispoof_blocks_identity=true`.
 - AdaFace embedding is one blocking batched call per frame for scheduled candidates. The pipeline does not wait to manufacture a larger batch.
 - Rendering, snapshot writing, metrics, and enrollment-session advancement happen after identity resolution for that frame.
+
+### Doorway passage counter
+
+`DoorPassageCounter` is the production doorway event path. It is tuned for the current near, wall-mounted doorway geometry where a person approaches the camera, the person bbox grows, and the track leaves the field of view through the doorway. The counter waits for enough track history, then decides entry/exit from scale growth/shrink, near-edge/large-area evidence, and path progress. Direct near-camera approaches are allowed for explicit entry/exit lanes when the bbox grows strongly into the near/edge region even if the side-to-side motion is small.
+
+Use `tools/evaluate_passage_counter.py --suite --grid-search --no-video` before changing passage heuristics. The May 2026 local suite result was `28/28` correct with no false positives, misses, or wrong directions across the entry clip, no-entry clip, chair/no-entry clips, and mirror/reverse variants for all 27 searched configs.
 
 ### Dual live camera
 
