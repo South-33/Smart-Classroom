@@ -161,9 +161,17 @@ PAD comparisons are now manifest-driven instead of hardcoded:
 
 - local fixture manifest: `Liveness test/manifest.json` when present in your workspace
 - scorer: `python tools/evaluate_pad_models.py --json-out output/pad_eval_report.json`
+- video-frame sweep: `python tools/evaluate_pad_models.py --facenox-only --include-videos --sample-every 30 --json-out output/pad_eval_images_plus_video_samples.json`
 - the entire `Liveness test/` folder is intentionally local-only and gitignored
 
-Use this harness before changing the active PAD model. Do not replace the model based on paper quality alone.
+Use this harness before changing the active PAD model. It reports live false-reject rate, spoof false-accept rate, per-scenario breakdowns, and average model latency. Do not replace the model based on paper quality alone.
+
+Current combined local baseline over the still manifest plus sampled live videos (`--sample-every 30`, May 2026):
+
+- `FaceNox(smartcampus)`: `162/183` correct, live false-reject rate `11.9%`, spoof false-accept rate `0.0%`, average PAD latency `4.26ms`; video-live false-reject rate `9.8%`, dim-webcam still false-reject rate `41.7%`
+- `FaceNox(native)`: `154/183` correct, live false-reject rate `15.9%`, spoof false-accept rate `14.3%`, average PAD latency `4.45ms`
+
+This keeps passive CNN PAD out of the live default until a candidate beats the local false-reject profile by a wide margin.
 
 ---
 

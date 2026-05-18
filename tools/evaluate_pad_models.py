@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -88,6 +89,7 @@ class Prediction:
     live_score: float
     raw_output: list[float]
     threshold: float
+    latency_ms: float
     details: dict[str, object]
 
 
@@ -279,6 +281,81 @@ def _build_evaluation_cases(
     return cases
 
 
+def _video_fixture_for_frame(
+    *,
+    video_path: Path,
+    label: str,
+    frame_index: int,
+    timestamp_ms: float | None,
+) -> FixtureSpec:
+    scenario = f"video_{label}"
+    tags = ("local", label, "video_sample")
+    return FixtureSpec(
+        file=f"{video_path.name}::frame{frame_index:06d}",
+        label=label,
+        scenario=scenario,
+        pose=None,
+        lighting=None,
+        capture="video",
+        attack_type=None if label == "live" else "video_spoof",
+        subject=None,
+        notes=(
+            f"Sampled from {video_path.name} at frame {frame_index}"
+            + ("" if timestamp_ms is None else f" ({timestamp_ms:.1f} ms)")
+        ),
+        tags=tags,
+    )
+
+
+def _iter_video_cases(
+    video_paths: list[Path],
+    *,
+    label: str,
+    sample_every: int,
+    max_frames_per_video: int | None,
+) -> tuple[list[EvaluationCase], list[dict[str, str]]]:
+    cases: list[EvaluationCase] = []
+    skipped: list[dict[str, str]] = []
+    for video_path in video_paths:
+        capture = cv2.VideoCapture(str(video_path))
+        if not capture.isOpened():
+            skipped.append({"file": video_path.name, "reason": "video_open_failed"})
+            continue
+        try:
+            frame_index = -1
+            sampled = 0
+            while True:
+                ok, frame = capture.read()
+                if not ok:
+                    break
+                frame_index += 1
+                if frame_index % sample_every != 0:
+                    continue
+                timestamp_ms = capture.get(cv2.CAP_PROP_POS_MSEC)
+                fixture = _video_fixture_for_frame(
+                    video_path=video_path,
+                    label=label,
+                    frame_index=frame_index,
+                    timestamp_ms=None if timestamp_ms <= 0 else float(timestamp_ms),
+                )
+                cases.append(
+                    EvaluationCase(
+                        fixture=fixture,
+                        image=frame,
+                        source_file=video_path.name,
+                        stress=None,
+                    )
+                )
+                sampled += 1
+                if max_frames_per_video is not None and sampled >= max_frames_per_video:
+                    break
+            if sampled == 0:
+                skipped.append({"file": video_path.name, "reason": "video_no_sampled_frames"})
+        finally:
+            capture.release()
+    return cases, skipped
+
+
 class BaseRunner:
     name: str
     threshold: float
@@ -323,6 +400,7 @@ class FaceNoxNativeRunner(BaseRunner):
             live_score=float(live_prob),
             raw_output=np.round(raw[:2], 6).tolist(),
             threshold=self.threshold,
+            latency_ms=0.0,
             details={"crop_mode": "raw_bbox_square_expand", "input_size": 128},
         )
 
@@ -361,6 +439,7 @@ class FaceNoxSmartCampusRunner(BaseRunner):
             live_score=float(live_prob),
             raw_output=np.round(raw[:2], 6).tolist(),
             threshold=self.threshold,
+            latency_ms=0.0,
             details={"crop_mode": "landmark_pad_bbox_square_expand", "input_size": 128},
         )
 
@@ -432,6 +511,7 @@ class FaceNoxCropPolicyRunner(BaseRunner):
             live_score=live_prob,
             raw_output=selected[2],
             threshold=self.threshold,
+            latency_ms=0.0,
             details={
                 "policy": self.policy,
                 "crop_mode": selected[0],
@@ -491,6 +571,7 @@ class MN3NativeRunner(BaseRunner):
             live_score=live_prob,
             raw_output=np.round(probs[:2], 6).tolist(),
             threshold=self.threshold,
+            latency_ms=0.0,
             details={
                 "crop_mode": "raw_bbox_detector_expand_1.1x1.05",
                 "input_size": 128,
@@ -538,6 +619,7 @@ class CVPR24FullResNetRunner(BaseRunner):
             live_score=live_prob,
             raw_output=np.round(probs[:2], 6).tolist(),
             threshold=self.threshold,
+            latency_ms=0.0,
             details={"crop_mode": "full_frame", "input_size": 224},
         )
 
@@ -603,6 +685,7 @@ class CVPR24FaceSwinRunner(BaseRunner):
             live_score=live_prob,
             raw_output=np.round(probs[:2], 6).tolist(),
             threshold=self.threshold,
+            latency_ms=0.0,
             details={
                 "crop_mode": "raw_bbox_plus_20px",
                 "input_size": 224,
@@ -620,18 +703,78 @@ def _prediction_with_expected(pred: Prediction, expected_live: bool) -> Predicti
         live_score=pred.live_score,
         raw_output=pred.raw_output,
         threshold=pred.threshold,
+        latency_ms=pred.latency_ms,
+        details=pred.details,
+    )
+
+
+def _timed_prediction(
+    runner: BaseRunner,
+    image: np.ndarray,
+    bundle: DetectionBundle,
+    expected_live: bool,
+) -> Prediction:
+    started = time.perf_counter()
+    pred = runner.predict(image, bundle)
+    latency_ms = (time.perf_counter() - started) * 1000.0
+    pred = _prediction_with_expected(pred, expected_live)
+    return Prediction(
+        runner=pred.runner,
+        image_name=pred.image_name,
+        expected_live=pred.expected_live,
+        predicted_live=pred.predicted_live,
+        live_score=pred.live_score,
+        raw_output=pred.raw_output,
+        threshold=pred.threshold,
+        latency_ms=latency_ms,
         details=pred.details,
     )
 
 
 def _new_bucket() -> dict[str, Any]:
-    return {"correct": 0, "total": 0, "accuracy": None}
+    return {
+        "correct": 0,
+        "total": 0,
+        "accuracy": None,
+        "live_total": 0,
+        "live_false_rejects": 0,
+        "live_false_reject_rate": None,
+        "spoof_total": 0,
+        "spoof_false_accepts": 0,
+        "spoof_false_accept_rate": None,
+        "latency_ms_avg": None,
+        "_latency_ms_sum": 0.0,
+    }
 
 
 def _finalize_bucket(bucket: dict[str, Any]) -> dict[str, Any]:
-    total = int(bucket["total"])
-    bucket["accuracy"] = (bucket["correct"] / total) if total else None
-    return bucket
+    out = dict(bucket)
+    total = int(out["total"])
+    live_total = int(out["live_total"])
+    spoof_total = int(out["spoof_total"])
+    out["accuracy"] = (out["correct"] / total) if total else None
+    out["live_false_reject_rate"] = (
+        out["live_false_rejects"] / live_total if live_total else None
+    )
+    out["spoof_false_accept_rate"] = (
+        out["spoof_false_accepts"] / spoof_total if spoof_total else None
+    )
+    out["latency_ms_avg"] = out["_latency_ms_sum"] / total if total else None
+    out.pop("_latency_ms_sum", None)
+    return out
+
+
+def _update_bucket(bucket: dict[str, Any], pred: Prediction) -> None:
+    is_correct = pred.predicted_live is pred.expected_live
+    bucket["correct"] += int(is_correct)
+    bucket["total"] += 1
+    bucket["_latency_ms_sum"] += float(pred.latency_ms)
+    if pred.expected_live:
+        bucket["live_total"] += 1
+        bucket["live_false_rejects"] += int(not pred.predicted_live)
+    else:
+        bucket["spoof_total"] += 1
+        bucket["spoof_false_accepts"] += int(pred.predicted_live)
 
 
 def _fixture_groups(fixture: FixtureSpec) -> list[tuple[str, str]]:
@@ -662,8 +805,7 @@ def _summarize_predictions(
             },
         )
         is_correct = pred.predicted_live is pred.expected_live
-        runner_summary["overall"]["correct"] += int(is_correct)
-        runner_summary["overall"]["total"] += 1
+        _update_bucket(runner_summary["overall"], pred)
 
         fixture = fixture_by_name.get(pred.image_name)
         if fixture is None:
@@ -672,8 +814,7 @@ def _summarize_predictions(
         for field_name, value in _fixture_groups(fixture):
             buckets = runner_summary["by_field"][field_name]
             bucket = buckets.setdefault(value, _new_bucket())
-            bucket["correct"] += int(is_correct)
-            bucket["total"] += 1
+            _update_bucket(bucket, pred)
 
         if not is_correct:
             runner_summary["incorrect"].append(
@@ -713,7 +854,10 @@ def _print_summary(summary: dict[str, Any]) -> None:
         overall = runner_summary["overall"]
         print(
             f"  {runner_name:<22} "
-            f"{overall['correct']}/{overall['total']} correct"
+            f"{overall['correct']}/{overall['total']} correct "
+            f"live_FRR={overall['live_false_reject_rate'] if overall['live_false_reject_rate'] is not None else 'n/a'} "
+            f"spoof_FAR={overall['spoof_false_accept_rate'] if overall['spoof_false_accept_rate'] is not None else 'n/a'} "
+            f"latency={overall['latency_ms_avg']:.2f}ms"
         )
 
         for field_name in ("scenario", "pose", "lighting", "attack_type"):
@@ -782,6 +926,35 @@ def main() -> None:
         help="Optional JSON output path for the full report",
     )
     parser.add_argument(
+        "--include-videos",
+        action="store_true",
+        help="Also sample videos from fixtures-dir and evaluate sampled frames.",
+    )
+    parser.add_argument(
+        "--video",
+        action="append",
+        default=[],
+        help="Specific video path to sample. Can be passed multiple times.",
+    )
+    parser.add_argument(
+        "--video-label",
+        choices=("live", "spoof"),
+        default="live",
+        help="Ground-truth label for sampled video frames.",
+    )
+    parser.add_argument(
+        "--sample-every",
+        type=int,
+        default=30,
+        help="Sample every Nth video frame when --include-videos or --video is used.",
+    )
+    parser.add_argument(
+        "--max-video-samples",
+        type=int,
+        default=None,
+        help="Maximum sampled frames per video.",
+    )
+    parser.add_argument(
         "--stress",
         action="append",
         choices=_STRESS_PRESETS,
@@ -803,6 +976,10 @@ def main() -> None:
     fixture_dir = Path(args.fixtures_dir)
     manifest_path = Path(args.manifest) if args.manifest else fixture_dir / "manifest.json"
     fixtures = _load_fixture_manifest(manifest_path)
+    if args.sample_every < 1:
+        raise SystemExit("--sample-every must be >= 1")
+    if args.max_video_samples is not None and args.max_video_samples < 1:
+        raise SystemExit("--max-video-samples must be >= 1 when provided")
     config = load_config_payload({})
     embedder = create_face_embedder(config)
 
@@ -868,6 +1045,7 @@ def main() -> None:
     skipped: list[dict[str, str]] = []
 
     stress_presets = list(dict.fromkeys(args.stress))
+    image_cases: list[EvaluationCase] = []
 
     for fixture in fixtures:
         path = fixture_dir / fixture.file
@@ -875,38 +1053,60 @@ def main() -> None:
             skipped.append({"file": fixture.file, "reason": "missing_file"})
             continue
         image = _load_bgr_image(path)
-        for case in _build_evaluation_cases(fixture, image, stress_presets):
-            det, rejection = embedder.detect_best(case.image)  # type: ignore[attr-defined]
-            if det is None:
-                print(f"{case.fixture.file}: detect_best failed ({rejection})")
-                skipped.append(
-                    {
-                        "file": case.fixture.file,
-                        "source_file": case.source_file,
-                        "stress": case.stress or "",
-                        "reason": f"detect_best_failed:{rejection or 'unknown'}",
-                    }
-                )
-                continue
+        image_cases.extend(_build_evaluation_cases(fixture, image, stress_presets))
 
-            evaluated_fixtures.append(case.fixture)
-            bundle = DetectionBundle(
-                image_name=case.fixture.file,
-                raw_bbox=det.bbox,
-                pad_bbox=det.pad_bbox,
-                frame_shape=case.image.shape[:2],
+    video_paths = [Path(item) for item in args.video]
+    if args.include_videos:
+        video_paths.extend(
+            sorted(
+                path
+                for path in fixture_dir.iterdir()
+                if path.is_file() and path.suffix.lower() in {".mkv", ".mov", ".mp4", ".avi"}
             )
+        )
+    video_paths = list(dict.fromkeys(path.resolve() for path in video_paths))
+    video_cases, video_skips = _iter_video_cases(
+        video_paths,
+        label=args.video_label,
+        sample_every=args.sample_every,
+        max_frames_per_video=args.max_video_samples,
+    )
+    skipped.extend(video_skips)
 
-            print(case.fixture.file)
-            for runner in runners:
-                pred = _prediction_with_expected(runner.predict(case.image, bundle), case.fixture.expected_live)
-                report.append(pred)
-                print(
-                    f"  {runner.name:<30} live={pred.live_score:.4f} "
-                    f"pred={'LIVE' if pred.predicted_live else 'SPOOF'} "
-                    f"expected={'LIVE' if case.fixture.expected_live else 'SPOOF'} "
-                    f"raw={pred.raw_output}"
-                )
+    all_cases = [*image_cases, *video_cases]
+
+    for case in all_cases:
+        det, rejection = embedder.detect_best(case.image)  # type: ignore[attr-defined]
+        if det is None:
+            print(f"{case.fixture.file}: detect_best failed ({rejection})")
+            skipped.append(
+                {
+                    "file": case.fixture.file,
+                    "source_file": case.source_file,
+                    "stress": case.stress or "",
+                    "reason": f"detect_best_failed:{rejection or 'unknown'}",
+                }
+            )
+            continue
+
+        evaluated_fixtures.append(case.fixture)
+        bundle = DetectionBundle(
+            image_name=case.fixture.file,
+            raw_bbox=det.bbox,
+            pad_bbox=det.pad_bbox,
+            frame_shape=case.image.shape[:2],
+        )
+
+        print(case.fixture.file)
+        for runner in runners:
+            pred = _timed_prediction(runner, case.image, bundle, case.fixture.expected_live)
+            report.append(pred)
+            print(
+                f"  {runner.name:<30} live={pred.live_score:.4f} "
+                f"pred={'LIVE' if pred.predicted_live else 'SPOOF'} "
+                f"expected={'LIVE' if case.fixture.expected_live else 'SPOOF'} "
+                f"latency={pred.latency_ms:.2f}ms raw={pred.raw_output}"
+            )
 
     summary = _summarize_predictions(evaluated_fixtures, report)
     _print_summary(summary)
@@ -929,6 +1129,12 @@ def main() -> None:
         payload = {
             "manifest": str(manifest_path),
             "stress_presets": stress_presets,
+            "video_settings": {
+                "included_videos": [str(path) for path in video_paths],
+                "video_label": args.video_label,
+                "sample_every": args.sample_every,
+                "max_video_samples": args.max_video_samples,
+            },
             "fixtures": [asdict(fixture) for fixture in evaluated_fixtures],
             "unavailable_optional_runners": unavailable_optional_runners,
             "runner_init_failures": runner_init_failures,

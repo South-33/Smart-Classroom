@@ -98,6 +98,7 @@ def test_summarize_predictions_breaks_down_by_scenario_and_pose() -> None:
             live_score=0.8,
             raw_output=[0.2, 0.8],
             threshold=0.55,
+            latency_ms=2.0,
             details={},
         ),
         Prediction(
@@ -108,6 +109,7 @@ def test_summarize_predictions_breaks_down_by_scenario_and_pose() -> None:
             live_score=0.1,
             raw_output=[0.9, 0.1],
             threshold=0.55,
+            latency_ms=4.0,
             details={},
         ),
         Prediction(
@@ -118,6 +120,7 @@ def test_summarize_predictions_breaks_down_by_scenario_and_pose() -> None:
             live_score=0.02,
             raw_output=[0.98, 0.02],
             threshold=0.55,
+            latency_ms=6.0,
             details={},
         ),
     ]
@@ -125,22 +128,27 @@ def test_summarize_predictions_breaks_down_by_scenario_and_pose() -> None:
     summary = _summarize_predictions(fixtures, predictions)
 
     runner = summary["FaceNox(smartcampus)"]
-    assert runner["overall"] == {"correct": 2, "total": 3, "accuracy": 2 / 3}
-    assert runner["by_field"]["scenario"]["webcam_real_dim"] == {
-        "correct": 1,
-        "total": 2,
-        "accuracy": 0.5,
-    }
-    assert runner["by_field"]["pose"]["profile"] == {
-        "correct": 0,
-        "total": 1,
-        "accuracy": 0.0,
-    }
-    assert runner["by_field"]["attack_type"]["phone_replay"] == {
-        "correct": 1,
-        "total": 1,
-        "accuracy": 1.0,
-    }
+    assert runner["overall"]["correct"] == 2
+    assert runner["overall"]["total"] == 3
+    assert runner["overall"]["accuracy"] == 2 / 3
+    assert runner["overall"]["live_false_reject_rate"] == 0.5
+    assert runner["overall"]["spoof_false_accept_rate"] == 0.0
+    assert runner["overall"]["latency_ms_avg"] == 4.0
+    scenario = runner["by_field"]["scenario"]["webcam_real_dim"]
+    assert scenario["correct"] == 1
+    assert scenario["total"] == 2
+    assert scenario["accuracy"] == 0.5
+    assert scenario["live_false_reject_rate"] == 0.5
+    profile = runner["by_field"]["pose"]["profile"]
+    assert profile["correct"] == 0
+    assert profile["total"] == 1
+    assert profile["accuracy"] == 0.0
+    assert profile["live_false_reject_rate"] == 1.0
+    phone = runner["by_field"]["attack_type"]["phone_replay"]
+    assert phone["correct"] == 1
+    assert phone["total"] == 1
+    assert phone["accuracy"] == 1.0
+    assert phone["spoof_false_accept_rate"] == 0.0
     assert runner["incorrect"] == [
         {
             "file": "side.png",
