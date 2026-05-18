@@ -41,6 +41,8 @@ _FIXTURE_GROUP_FIELDS = ("label", "scenario", "pose", "lighting", "capture", "at
 _DEFAULT_MN3_PATH = _PROJECT_ROOT / "tmp" / "kprokofi_downloads" / "spf_models" / "anti-spoof-mn3.onnx"
 _DEFAULT_CVPR24_FACE_SWIN_PATH = _PROJECT_ROOT / "tmp" / "cvpr24_fas" / "face_swin_v2_base.pth"
 _DEFAULT_CVPR24_REPO_PATH = _PROJECT_ROOT / "tmp" / "cvpr24_fas"
+_DEFAULT_SILENT_FAS_V1SE_PATH = _PROJECT_ROOT / "tmp" / "yakhyo_face_anti_spoofing" / "weights" / "MiniFASNetV1SE.onnx"
+_DEFAULT_SILENT_FAS_V2_PATH = _PROJECT_ROOT / "tmp" / "yakhyo_face_anti_spoofing" / "weights" / "MiniFASNetV2.onnx"
 _STRESS_PRESETS = (
     "low-light",
     "low-light-noise",
@@ -580,6 +582,80 @@ class MN3NativeRunner(BaseRunner):
         )
 
 
+class SilentFASOnnxRunner(BaseRunner):
+    """
+    yakhyo/Silent-FAS ONNX assumptions from onnx_inference.py:
+      - raw face bbox converted to xywh
+      - crop scale 4.0 for V1SE, 2.7 for V2
+      - resize to model input size
+      - BGR input, CHW float32, no /255 normalization
+      - output index 1 is Real
+    """
+
+    threshold = 0.5
+
+    def __init__(self, model_path: Path, *, variant: str, scale: float) -> None:
+        import onnxruntime as ort
+
+        self.name = f"SilentFAS({variant})"
+        self.scale = scale
+        self._session = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+        input_cfg = self._session.get_inputs()[0]
+        self._input_name = input_cfg.name
+        raw_size = input_cfg.shape[2:]
+        if len(raw_size) != 2 or any(not isinstance(dim, int) for dim in raw_size):
+            raise RuntimeError(f"{self.name} must have static CHW input size, got {input_cfg.shape}")
+        self._input_h = int(raw_size[0])
+        self._input_w = int(raw_size[1])
+        self._output_name = self._session.get_outputs()[0].name
+
+    @staticmethod
+    def _xyxy_to_xywh(bbox: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+        x1, y1, x2, y2 = bbox
+        return (x1, y1, x2 - x1, y2 - y1)
+
+    def _crop_face(self, image: np.ndarray, bbox_xywh: tuple[int, int, int, int]) -> np.ndarray:
+        src_h, src_w = image.shape[:2]
+        x, y, box_w, box_h = bbox_xywh
+        if box_w <= 0 or box_h <= 0:
+            raise RuntimeError(f"{self.name} received invalid bbox: {bbox_xywh}")
+
+        scale = min((src_h - 1) / box_h, (src_w - 1) / box_w, self.scale)
+        new_w = box_w * scale
+        new_h = box_h * scale
+        center_x = x + box_w / 2
+        center_y = y + box_h / 2
+
+        x1 = max(0, int(center_x - new_w / 2))
+        y1 = max(0, int(center_y - new_h / 2))
+        x2 = min(src_w - 1, int(center_x + new_w / 2))
+        y2 = min(src_h - 1, int(center_y + new_h / 2))
+        crop = _require_non_empty_crop(image[y1 : y2 + 1, x1 : x2 + 1], f"{self.name} crop")
+        return cv2.resize(crop, (self._input_w, self._input_h))
+
+    def predict(self, image: np.ndarray, det: DetectionBundle) -> Prediction:
+        crop = self._crop_face(image, self._xyxy_to_xywh(det.raw_bbox))
+        tensor = crop.astype(np.float32).transpose(2, 0, 1)[np.newaxis]
+        raw = np.asarray(self._session.run([self._output_name], {self._input_name: tensor})[0])
+        probs = _softmax(raw.reshape(1, -1)[0])
+        live_prob = float(probs[1])
+        return Prediction(
+            runner=self.name,
+            image_name=det.image_name,
+            expected_live=False,
+            predicted_live=live_prob >= self.threshold,
+            live_score=live_prob,
+            raw_output=np.round(probs[:2], 6).tolist(),
+            threshold=self.threshold,
+            latency_ms=0.0,
+            details={
+                "crop_mode": f"raw_bbox_xywh_scale_{self.scale:g}",
+                "input_size": [self._input_w, self._input_h],
+                "live_index": 1,
+            },
+        )
+
+
 class CVPR24FullResNetRunner(BaseRunner):
     """
     Official CVPR24 general-scenario full-image ResNet50 assumptions:
@@ -901,6 +977,16 @@ def main() -> None:
         help="Official MN3 ONNX path (optional local asset; skipped if missing)",
     )
     parser.add_argument(
+        "--silent-fas-v1se",
+        default=str(_DEFAULT_SILENT_FAS_V1SE_PATH),
+        help="yakhyo/Silent-FAS MiniFASNetV1SE ONNX path (optional local asset)",
+    )
+    parser.add_argument(
+        "--silent-fas-v2",
+        default=str(_DEFAULT_SILENT_FAS_V2_PATH),
+        help="yakhyo/Silent-FAS MiniFASNetV2 ONNX path (optional local asset)",
+    )
+    parser.add_argument(
         "--cvpr24",
         default=str(_PROJECT_ROOT / "data" / "models" / "full_resnet50.onnx"),
         help="Official exported CVPR24 full_resnet50 ONNX path",
@@ -1018,6 +1104,22 @@ def main() -> None:
             _try_add("MN3(native)", lambda: MN3NativeRunner(mn3_path))
         else:
             _skip_optional("MN3(native)", f"missing asset: {mn3_path}")
+        silent_fas_v1se_path = Path(args.silent_fas_v1se)
+        if silent_fas_v1se_path.exists():
+            _try_add(
+                "SilentFAS(v1se)",
+                lambda: SilentFASOnnxRunner(silent_fas_v1se_path, variant="v1se", scale=4.0),
+            )
+        else:
+            _skip_optional("SilentFAS(v1se)", f"missing asset: {silent_fas_v1se_path}")
+        silent_fas_v2_path = Path(args.silent_fas_v2)
+        if silent_fas_v2_path.exists():
+            _try_add(
+                "SilentFAS(v2)",
+                lambda: SilentFASOnnxRunner(silent_fas_v2_path, variant="v2", scale=2.7),
+            )
+        else:
+            _skip_optional("SilentFAS(v2)", f"missing asset: {silent_fas_v2_path}")
         _try_add("CVPR24(full_resnet50)", lambda: CVPR24FullResNetRunner(Path(args.cvpr24)))
         cvpr24_face_swin_path = Path(args.cvpr24_face_swin)
         cvpr24_repo_path = Path(args.cvpr24_repo)

@@ -5,6 +5,7 @@ import numpy as np
 
 from tools.evaluate_pad_models import (
     Prediction,
+    SilentFASOnnxRunner,
     _iter_video_cases,
     _summarize_predictions,
 )
@@ -89,3 +90,20 @@ def test_summary_reports_live_frr_spoof_far_and_latency() -> None:
     assert summary["spoof_false_accepts"] == 1
     assert summary["spoof_false_accept_rate"] == 1.0
     assert summary["latency_ms_avg"] == 4.0
+
+
+def test_silent_fas_crop_uses_upstream_scaled_xywh_geometry() -> None:
+    runner = SilentFASOnnxRunner.__new__(SilentFASOnnxRunner)
+    runner.name = "SilentFAS(test)"
+    runner.scale = 2.7
+    runner._input_w = 80
+    runner._input_h = 80
+
+    image = np.zeros((100, 120, 3), dtype=np.uint8)
+    image[10:40, 20:60] = (10, 20, 30)
+
+    assert runner._xyxy_to_xywh((20, 10, 60, 40)) == (20, 10, 40, 30)
+    crop = runner._crop_face(image, (20, 10, 40, 30))
+
+    assert crop.shape == (80, 80, 3)
+    assert crop.dtype == np.uint8

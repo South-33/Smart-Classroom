@@ -146,6 +146,7 @@ Keep FaceNox PAD on `CPUExecutionProvider` by default. The model is small enough
 | Model | Notes | Docs |
 |---|---|---|
 | **MN3** (kprokofi MobileNetV3) | Official ONNX evaluated through native crop/preprocess assumptions; poor on the local dim-webcam fixture set (`3/15`) | [Repo](https://github.com/kprokofi/light-weight-face-anti-spoofing) |
+| **Silent-FAS MiniFASNetV1SE/V2** (yakhyo) | Public ONNX weights and native BGR/no-normalization runner added to the harness; V1SE lowered live false rejects but false-accepted `2/7` spoof fixtures at the upstream threshold, while V2 needed threshold tuning to be competitive | [Repo](https://github.com/yakhyo/face-anti-spoofing) |
 | **CVPR24 full_resnet50** | Official full-frame general-scenario model; export path works, but local webcam-domain result stayed weak (`6/15`) | [Repo](https://github.com/Xianhua-He/cvpr2024-face-anti-spoofing-challenge) |
 | **CVPR24 face_swin_v2_base** | Official face-area model; evaluated through native PyTorch/CUDA runner in the benchmark harness; tied `full_resnet50` locally (`6/15`) and still did not beat FaceNox | [Repo](https://github.com/Xianhua-He/cvpr2024-face-anti-spoofing-challenge) |
 
@@ -161,15 +162,20 @@ PAD comparisons are now manifest-driven instead of hardcoded:
 
 - local fixture manifest: `Liveness test/manifest.json` when present in your workspace
 - scorer: `python tools/evaluate_pad_models.py --json-out output/pad_eval_report.json`
-- video-frame sweep: `python tools/evaluate_pad_models.py --facenox-only --include-videos --sample-every 30 --json-out output/pad_eval_images_plus_video_samples.json`
+- video-frame sweep: `python tools/evaluate_pad_models.py --include-videos --sample-every 30 --json-out output/pad_eval_all_plus_silentfas_images_plus_videos.json`
 - the entire `Liveness test/` folder is intentionally local-only and gitignored
 
 Use this harness before changing the active PAD model. It reports live false-reject rate, spoof false-accept rate, per-scenario breakdowns, and average model latency. Do not replace the model based on paper quality alone.
 
 Current combined local baseline over the still manifest plus sampled live videos (`--sample-every 30`, May 2026):
 
-- `FaceNox(smartcampus)`: `162/183` correct, live false-reject rate `11.9%`, spoof false-accept rate `0.0%`, average PAD latency `4.26ms`; video-live false-reject rate `9.8%`, dim-webcam still false-reject rate `41.7%`
-- `FaceNox(native)`: `154/183` correct, live false-reject rate `15.9%`, spoof false-accept rate `14.3%`, average PAD latency `4.45ms`
+- `FaceNox(smartcampus)`: `162/183` correct, live false-reject rate `11.9%`, spoof false-accept rate `0.0%`, average PAD latency `6.86ms`; video-live false-reject rate `9.8%`, dim-webcam still false-reject rate `41.7%`
+- `SilentFAS(v1se)`: `161/183` correct, live false-reject rate `11.4%`, spoof false-accept rate `28.6%`, average PAD latency `6.25ms`; default threshold is not acceptable for blocking
+- `CVPR24(full_resnet50)`: `160/183` correct, live false-reject rate `13.1%`, spoof false-accept rate `0.0%`, average PAD latency `32.23ms`; dim-webcam still false-reject rate `75.0%`
+- `FaceNox(native)`: `154/183` correct, live false-reject rate `15.9%`, spoof false-accept rate `14.3%`, average PAD latency `4.30ms`
+- `SilentFAS(v2)`: `153/183` correct, live false-reject rate `17.0%`, spoof false-accept rate `0.0%`, average PAD latency `14.14ms`; threshold sweep on the same data suggests `0.13` can reach `94.5%` accuracy with `5.7%` live FRR and `0.0%` spoof FAR, but that is not yet validated out of sample
+- `MN3(native)`: `101/183` correct, live false-reject rate `46.6%`, spoof false-accept rate `0.0%`, average PAD latency `14.47ms`
+- `CVPR24(face_swin_v2_base)`: `70/183` correct, live false-reject rate `64.2%`, spoof false-accept rate `0.0%`, average PAD latency `33.34ms`
 
 This keeps passive CNN PAD out of the live default until a candidate beats the local false-reject profile by a wide margin.
 
