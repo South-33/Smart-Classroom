@@ -81,6 +81,7 @@
     "recheck_interval_frames": 30
   },
   "liveness": {
+    "antispoof_enabled": false,
     "antispoof_bbox_expand": 1.5,
     "antispoof_blocks_identity": false,
     "antispoof_providers": ["CPUExecutionProvider"],

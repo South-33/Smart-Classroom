@@ -28,6 +28,7 @@ def test_antispoof_recovers_quickly_after_two_strong_live_frames(monkeypatch: py
     )
     gate = LivenessGate(
         LivenessConfig(
+            antispoof_enabled=True,
             antispoof_threshold=0.55,
             antispoof_smoothing_window=5,
             variance_enabled=False,
@@ -55,6 +56,7 @@ def test_antispoof_gray_zone_defers_instead_of_confirming_spoof(monkeypatch: pyt
     )
     gate = LivenessGate(
         LivenessConfig(
+            antispoof_enabled=True,
             antispoof_threshold=0.55,
             antispoof_defer_enabled=True,
             antispoof_defer_threshold=0.10,
@@ -78,6 +80,7 @@ def test_antispoof_below_gray_zone_is_confirmed_spoof(monkeypatch: pytest.Monkey
     )
     gate = LivenessGate(
         LivenessConfig(
+            antispoof_enabled=True,
             antispoof_threshold=0.55,
             antispoof_defer_enabled=True,
             antispoof_defer_threshold=0.10,

@@ -27,6 +27,7 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.face_quality.blur_laplacian_reject_below == 3.0
     assert config.face_quality.blur_laplacian_good_above == 45.0
     assert config.face_quality.min_quality_score_for_face_id == 0.6
+    assert config.liveness.antispoof_enabled is False
     assert config.liveness.antispoof_providers == ("CPUExecutionProvider",)
     assert config.liveness.antispoof_blocks_identity is False
     assert config.camera.preferred_backend_order == ("MSMF", "DEFAULT", "DSHOW")
@@ -96,6 +97,12 @@ def test_liveness_antispoof_blocking_config_round_trips() -> None:
     config = load_config_payload({"liveness": {"antispoof_blocks_identity": True}})
 
     assert config.liveness.antispoof_blocks_identity is True
+
+
+def test_liveness_antispoof_enable_config_round_trips() -> None:
+    config = load_config_payload({"liveness": {"antispoof_enabled": True}})
+
+    assert config.liveness.antispoof_enabled is True
 
 
 def test_face_quality_config_round_trips() -> None:

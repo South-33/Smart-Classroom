@@ -1424,10 +1424,10 @@ class DoorwayPipeline:
                 self._restore_face_check_marker(state, previous_face_check_frame_index)
                 return self._identity_display_label(state)
 
-            # 2. FaceNox PAD on CPU. It runs before AdaFace so the status can be
-            # displayed/recorded; blocking is opt-in via config.
+            # 2. Optional FaceNox PAD on CPU. When enabled, it runs before
+            # AdaFace so status can be displayed/recorded; blocking is opt-in.
             antispoof = None
-            if quality.usable_for_liveness:
+            if quality.usable_for_liveness and self.config.liveness.antispoof_enabled:
                 self._count_face_gate("antispoof_runs")
                 antispoof = self.liveness_gate.check_antispoof(
                     frame, pre.full_frame_pad_bbox, track.track_id
@@ -1520,7 +1520,11 @@ class DoorwayPipeline:
                 )
                 return state.locked_label
 
-            if self.liveness_gate is not None and quality.usable_for_liveness:
+            if (
+                self.liveness_gate is not None
+                and quality.usable_for_liveness
+                and self.config.liveness.antispoof_enabled
+            ):
                 pad_bbox = observation.pad_bbox or (face_x1, face_y1, face_x2, face_y2)
                 self._count_face_gate("antispoof_runs")
                 liveness = self.liveness_gate.check(
@@ -1537,6 +1541,22 @@ class DoorwayPipeline:
                     )
                     if self.config.liveness.antispoof_blocks_identity:
                         return self._identity_display_label(state)
+            elif self.liveness_gate is not None:
+                self._count_face_gate("variance_runs")
+                variance = self.liveness_gate.check_variance(
+                    observation.embedding,
+                    track.track_id,
+                    antispoof_score=None,
+                )
+                state.last_liveness_variance = variance.variance
+                if not variance.is_live:
+                    state.last_liveness_status = variance.status
+                    state.last_face_rejection_reason = _liveness_rejection_label(
+                        variance.status,
+                        variance.reason,
+                    )
+                    return self._identity_display_label(state)
+                state.last_liveness_status = variance.status
 
             if not quality.usable_for_face_id:
                 self._restore_face_check_marker(state, previous_face_check_frame_index)
@@ -1665,7 +1685,7 @@ class DoorwayPipeline:
                 continue
 
             antispoof = None
-            if quality.usable_for_liveness:
+            if quality.usable_for_liveness and self.config.liveness.antispoof_enabled:
                 self._count_face_gate("antispoof_runs")
                 antispoof = self.liveness_gate.check_antispoof(  # type: ignore[union-attr]
                     frame, pre.full_frame_pad_bbox, track.track_id,

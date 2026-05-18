@@ -433,6 +433,7 @@ def test_locked_track_skips_face_pipeline_after_acceptance() -> None:
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
         camera=CameraConfig(),
+        liveness=LivenessConfig(antispoof_enabled=True),
     )
     pipeline.enrollment_store = AcceptingEnrollmentStore()
     pipeline.face_embedder = TwoStepFaceEmbedder()
@@ -535,6 +536,8 @@ def test_face_check_cadence_is_per_track_not_global_modulo() -> None:
             doorway=DoorwayConfig(),
             face=FaceConfig(face_check_interval=2, max_face_checks_per_track=None),
             camera=CameraConfig(),
+            guest_memory=GuestMemoryConfig(enabled=False),
+            liveness=LivenessConfig(enabled=False),
         ),
         FakeEnrollmentStore(),
     )
@@ -1025,7 +1028,8 @@ def test_single_step_liveness_prefers_pad_bbox_when_available() -> None:
         model=ModelConfig(person_confidence=0.3),
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
-        camera=CameraConfig()
+        camera=CameraConfig(),
+        liveness=LivenessConfig(antispoof_enabled=True),
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = PadAwareFaceEmbedder()
@@ -1047,7 +1051,8 @@ def test_batched_identity_path_uses_pad_bbox_for_antispoof() -> None:
         model=ModelConfig(person_confidence=0.3),
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40),
-        camera=CameraConfig()
+        camera=CameraConfig(),
+        liveness=LivenessConfig(antispoof_enabled=True),
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = BatchFaceEmbedder()
@@ -1074,6 +1079,45 @@ def test_batched_identity_path_uses_pad_bbox_for_antispoof() -> None:
     assert pipeline.liveness_gate.antispoof_bboxes == [(18, 19, 92, 93)]
 
 
+def test_batched_identity_path_skips_antispoof_by_default() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40),
+        camera=CameraConfig(),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = BatchFaceEmbedder()
+    pipeline.doorway = DoorPassageCounter()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.liveness_gate = FakeLivenessGate()
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = type(
+        "StaticTracker",
+        (),
+        {
+            "last_non_person_detections": [],
+            "track": lambda self, _frame: [PersonTrack(track_id=1, bbox=(10, 10, 170, 170), confidence=0.8)],
+        },
+    )()
+
+    frame = np.zeros((220, 220, 3), dtype=np.uint8)
+    pipeline.process_frame(frame, 0, 0.0)
+    breakdown = dict(pipeline.last_frame_breakdown or {})
+
+    assert breakdown["antispoof_runs"] == 0
+    assert breakdown["embed_runs"] == 1
+    assert breakdown["variance_runs"] == 1
+    assert breakdown["match_runs"] == 1
+    assert pipeline.liveness_gate.antispoof_bboxes == []
+    assert pipeline.liveness_gate.variance_calls == 1
+
+
 def test_batched_identity_quality_skip_does_not_block_future_face_checks() -> None:
     pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
     pipeline.config = AppConfig(
@@ -1081,6 +1125,7 @@ def test_batched_identity_quality_skip_does_not_block_future_face_checks() -> No
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40),
         camera=CameraConfig(),
+        liveness=LivenessConfig(antispoof_enabled=True),
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = BadThenGoodBatchFaceEmbedder()
@@ -1248,7 +1293,7 @@ def test_batched_identity_path_treats_antispoof_as_advisory_by_default() -> None
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40, min_track_face_hits=1),
         camera=CameraConfig(),
-        liveness=LivenessConfig(),
+        liveness=LivenessConfig(antispoof_enabled=True),
     )
     pipeline.enrollment_store = AcceptingEnrollmentStore()
     pipeline.face_embedder = BatchFaceEmbedder()
@@ -1288,7 +1333,7 @@ def test_batched_identity_path_can_block_identity_on_antispoof_failure() -> None
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40, min_track_face_hits=1),
         camera=CameraConfig(),
-        liveness=LivenessConfig(antispoof_blocks_identity=True),
+        liveness=LivenessConfig(antispoof_enabled=True, antispoof_blocks_identity=True),
     )
     pipeline.enrollment_store = AcceptingEnrollmentStore()
     pipeline.face_embedder = BatchFaceEmbedder()

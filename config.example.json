@@ -82,7 +82,7 @@
   },
   "liveness": {
     "enabled": true,
-    "antispoof_enabled": true,
+    "antispoof_enabled": false,
     "antispoof_model_path": null,
     "antispoof_input_size": 128,
     "antispoof_mean": [0.5931, 0.469, 0.4229],

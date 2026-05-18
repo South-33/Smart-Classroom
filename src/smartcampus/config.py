@@ -234,8 +234,10 @@ class LivenessConfig:
     mean/std; GenericAdapter reads the values below.
     """
     enabled: bool = True
-    # Anti-spoof ONNX model
-    antispoof_enabled: bool = True
+    # Passive CNN PAD is benchmark/telemetry-only by default. The local RGB
+    # model is too unreliable to run in the live doorway path unless enabled
+    # deliberately for evaluation.
+    antispoof_enabled: bool = False
     antispoof_model_path: str | None = None  # None = auto-download default model
     antispoof_input_size: int = 128
     # GenericAdapter normalization: (pixel/255 - mean) / std applied per-channel
