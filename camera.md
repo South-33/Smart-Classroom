@@ -494,6 +494,10 @@ ELP vendor reply:
 - AliExpress ELP USB Camera Global Vision listing captured on 2026-05-14 shows the same IMX291 USB3 1080p50/YUY2 product family at USD 58.52-60.61 plus shipping, with lens options including L36 (FOV 90), L29 (FOV 110), L28 (FOV 105), L60 (FOV 55), LC1100 (FOV 65-70), H100 (FOV 95-100), and H120 (FOV 120-125).
 - For the cheap ELP indoor gamble, L36 (FOV 90) is the best listed lens option by framing because it is closest to the current 80 degree target; remaining unknown is L36 aperture / F-number, since Judy only confirmed F-number for L29 and LC1100.
 
+### Arducam Noise Probe
+
+- `tools/probe_camera_noise.py` benchmarks low-light RGB speckle using the static `Liveness test/arducam noise.mkv` fixture plus a clean-video guardrail. Treat it as a probe only: it measures temporal pixel/chroma stability and optional YOLO count volatility, not a validated runtime denoise fix.
+
 ### Update Rule
 
 When camera research changes, update this file with:
