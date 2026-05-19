@@ -47,6 +47,7 @@ RECENT_GUEST_REUSE_MAX_GAP_FRAMES = 30
 RECENT_GUEST_REUSE_MAX_DISTANCE_RATIO = 0.65
 RECENT_GUEST_REUSE_MIN_IOU = 0.08
 RECENT_GUEST_REUSE_MIN_AREA_RATIO = 0.15
+RECENT_GUEST_REUSE_MIN_SCORE_MARGIN = 0.08
 
 logger = logging.getLogger(__name__)
 FRESHNESS_WINDOW_MS = 10_000.0
@@ -891,6 +892,7 @@ class DoorwayPipeline:
 
         best_candidate: RecentGuestTrack | None = None
         best_score: tuple[float, float, float] | None = None
+        second_score: tuple[float, float, float] | None = None
         new_x1, new_y1, new_x2, new_y2 = track.bbox
         new_width = max(1, new_x2 - new_x1)
         new_height = max(1, new_y2 - new_y1)
@@ -921,11 +923,26 @@ class DoorwayPipeline:
 
             score = (iou, area_ratio, -distance)
             if best_score is None or score > best_score:
+                second_score = best_score
                 best_candidate = recent_track
                 best_score = score
+            elif second_score is None or score > second_score:
+                second_score = score
 
         if best_candidate is None:
             return
+        if second_score is not None:
+            best_iou, best_area_ratio, best_negative_distance = best_score or (0.0, 0.0, 0.0)
+            second_iou, second_area_ratio, second_negative_distance = second_score
+            iou_margin = best_iou - second_iou
+            area_margin = best_area_ratio - second_area_ratio
+            distance_margin = best_negative_distance - second_negative_distance
+            if (
+                iou_margin < RECENT_GUEST_REUSE_MIN_SCORE_MARGIN
+                and area_margin < RECENT_GUEST_REUSE_MIN_SCORE_MARGIN
+                and distance_margin < max(new_width, new_height) * RECENT_GUEST_REUSE_MIN_SCORE_MARGIN
+            ):
+                return
 
         state = self.identity_states.pop(best_candidate.track_id, None)
         if state is None:

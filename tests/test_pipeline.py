@@ -918,6 +918,45 @@ def test_guest_label_reuses_recent_track_after_short_fragmentation() -> None:
     assert pipeline.identity_states[2].face_hits == 2
 
 
+def test_guest_label_does_not_reuse_when_recent_candidates_are_ambiguous() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=False),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorPassageCounter()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [
+                PersonTrack(track_id=1, bbox=(20, 20, 120, 180), confidence=0.8),
+                PersonTrack(track_id=2, bbox=(24, 20, 124, 180), confidence=0.8),
+            ],
+            [PersonTrack(track_id=3, bbox=(22, 20, 122, 180), confidence=0.81)],
+        ]
+    )
+
+    frame = np.zeros((220, 220, 3), dtype=np.uint8)
+    _rendered0, snapshots0, _events0 = pipeline.process_frame(frame, 0, 0.0)
+    _rendered1, snapshots1, _events1 = pipeline.process_frame(frame, 1, 33.3)
+
+    assert [snapshot.label for snapshot in snapshots0] == ["Unknown-1", "Unknown-2"]
+    assert snapshots1[0].label == "Unknown-3"
+    assert pipeline.identity_states[3].guest_label == "Unknown-3"
+    assert 1 in pipeline.identity_states
+    assert 2 in pipeline.identity_states
+
+
 def test_guest_label_does_not_reuse_for_far_apart_new_track() -> None:
     pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
     pipeline.config = AppConfig(
