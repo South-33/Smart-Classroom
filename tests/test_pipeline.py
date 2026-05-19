@@ -1363,3 +1363,58 @@ def test_batched_identity_path_can_block_identity_on_antispoof_failure() -> None
     assert breakdown["match_runs"] == 0
     assert snapshots[0].label == "Unknown-1"
     assert snapshots[0].liveness_status == "spoof"
+
+
+def test_liveness_state_transferred_on_reuse() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.1),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
+        camera=CameraConfig(),
+    )
+    pipeline.enrollment_store = AcceptingEnrollmentStore()
+    pipeline.face_embedder = TwoStepFaceEmbedder()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    
+    from smartcampus.liveness import LivenessGate
+    pipeline.liveness_gate = LivenessGate(LivenessConfig(enabled=True, antispoof_enabled=False, variance_enabled=False))
+    
+    pipeline.last_frame_breakdown = None
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=7, bbox=(20, 20, 120, 180), confidence=0.8)],
+            [],
+            [PersonTrack(track_id=12, bbox=(22, 22, 122, 182), confidence=0.42)],
+        ]
+    )
+    pipeline.doorway = DoorPassageCounter()
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+
+    from smartcampus.liveness import _TrackState
+    liveness_state = _TrackState()
+    liveness_state.antispoof_scores.append(0.95)
+    pipeline.liveness_gate._states[7] = liveness_state
+
+    # Process frame 0 (track 7 active)
+    pipeline.process_frame(frame, 0, 0.0)
+    # Process frame 1 (gap, track 7 disappears but liveness is delayed pruned, i.e. NOT evicted yet)
+    pipeline.process_frame(frame, 1, 33.3)
+    
+    # Verify that liveness state of 7 is STILL there on frame 1
+    assert 7 in pipeline.liveness_gate._states
+    
+    # Process frame 2 (track 12 appears, state of 7 is reused, and liveness should be transferred to 12)
+    pipeline.process_frame(frame, 2, 66.6)
+    
+    # Verify liveness state of 7 is removed and transferred to 12
+    assert 7 not in pipeline.liveness_gate._states
+    assert 12 in pipeline.liveness_gate._states
+    assert list(pipeline.liveness_gate._states[12].antispoof_scores) == [0.95]
+

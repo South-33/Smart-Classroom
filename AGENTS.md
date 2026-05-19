@@ -68,3 +68,5 @@ This is the project's AGENTS.md
 - Hosted phone enrollment sync should auto-start from the desktop app when `CONVEX_URL` and `MODEL_WORKER_TOKEN` are present, with `tools/process_convex_enrollments.py` left as the headless fallback -> keeping the worker logic shared avoids desktop/manual-flow drift.
 - Door passage counting is wired through `DoorPassageCounter` and should be tested with `tools/evaluate_passage_counter.py --suite --grid-search` on original/mirror/reverse variants -> keep scale/near-edge plus 2-axis path-progress evidence before replacing it with line/feet crossing assumptions.
 - Current doorway geometry is near wall-mounted camera -> allow strong bbox growth into the near/edge region for explicit entry/exit lanes even when side-to-side progress is small -> sideways-walk assumptions miss direct approaches through the door.
+- Tracking jitter & FaceID loss -> relaxed `RECENT_GUEST_REUSE_MIN_AREA_RATIO` to `0.15` and increased `RECENT_GUEST_REUSE_MAX_GAP_FRAMES` to `30` to prevent track drops during fast movements/hand-lifts; rolling liveness state is now retained during the gap and safely transferred to the new track ID on successful reuse.
+

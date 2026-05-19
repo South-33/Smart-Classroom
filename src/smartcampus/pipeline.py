@@ -43,10 +43,10 @@ def _disabled_enrollment_match() -> object:
     )()
 
 
-RECENT_GUEST_REUSE_MAX_GAP_FRAMES = 8
-RECENT_GUEST_REUSE_MAX_DISTANCE_RATIO = 0.55
+RECENT_GUEST_REUSE_MAX_GAP_FRAMES = 30
+RECENT_GUEST_REUSE_MAX_DISTANCE_RATIO = 0.65
 RECENT_GUEST_REUSE_MIN_IOU = 0.08
-RECENT_GUEST_REUSE_MIN_AREA_RATIO = 0.3
+RECENT_GUEST_REUSE_MIN_AREA_RATIO = 0.15
 
 logger = logging.getLogger(__name__)
 FRESHNESS_WINDOW_MS = 10_000.0
@@ -835,15 +835,14 @@ class DoorwayPipeline:
             state = self.identity_states.get(track_id)
             bbox = self.last_track_boxes.get(track_id)
             if state is None or bbox is None:
+                if self.liveness_gate is not None:
+                    self.liveness_gate.evict(track_id)
                 continue
             self.recent_guest_tracks[track_id] = RecentGuestTrack(
                 track_id=track_id,
                 bbox=bbox,
                 frame_index=frame_index
             )
-        if self.liveness_gate is not None:
-            for track_id in disappeared_track_ids:
-                self.liveness_gate.evict(track_id)
 
     def _prune_recent_guest_tracks(self, frame_index: int) -> None:
         stale_track_ids = [
@@ -853,6 +852,8 @@ class DoorwayPipeline:
         ]
         for track_id in stale_track_ids:
             self.recent_guest_tracks.pop(track_id, None)
+            if self.liveness_gate is not None:
+                self.liveness_gate.evict(track_id)
 
     def _bbox_iou(
         self,
@@ -925,6 +926,13 @@ class DoorwayPipeline:
 
         self.identity_states[track.track_id] = state
         self.recent_guest_tracks.pop(best_candidate.track_id, None)
+
+        if self.liveness_gate is not None:
+            states_dict = getattr(self.liveness_gate, "_states", None)
+            if isinstance(states_dict, dict):
+                liveness_state = states_dict.pop(best_candidate.track_id, None)
+                if liveness_state is not None:
+                    states_dict[track.track_id] = liveness_state
 
     def _identity_state(self, track_id: int) -> IdentityState:
         if track_id not in self.identity_states:
