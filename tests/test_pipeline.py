@@ -5,9 +5,10 @@ import pytest
 import cv2
 
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, GuestMemoryConfig, LivenessConfig, ModelConfig
+from smartcampus.guest_memory import GuestMemoryStore, GuestSample
 from smartcampus.passage_counter import DoorPassageCounter
 import smartcampus.pipeline as pipeline_module
-from smartcampus.pipeline import CaptureNegotiation, DoorwayPipeline, _FrameFreshnessMonitor
+from smartcampus.pipeline import CaptureNegotiation, DoorwayPipeline, _FrameFreshnessMonitor, normalize_camera_frame
 from smartcampus.types import FaceObservation, FacePose, FaceSearchResult, MatchResult, PersonTrack
 
 
@@ -73,6 +74,35 @@ class AcceptingEnrollmentStore:
 
     def match(self, _embedding: np.ndarray, _threshold: float, _embedding_backend: str) -> MatchResult:
         self.calls += 1
+        return MatchResult(
+            best_label="South",
+            best_score=0.9,
+            second_label=None,
+            second_score=None,
+            score_margin=None,
+            accepted_label="South",
+            is_known=True,
+            status="matched",
+        )
+
+
+class TwoHitEnrollmentStore:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def match(self, _embedding: np.ndarray, _threshold: float, _embedding_backend: str) -> MatchResult:
+        self.calls += 1
+        if self.calls == 1:
+            return MatchResult(
+                best_label="South",
+                best_score=0.58,
+                second_label=None,
+                second_score=None,
+                score_margin=None,
+                accepted_label=None,
+                is_known=False,
+                status="below_threshold",
+            )
         return MatchResult(
             best_label="South",
             best_score=0.9,
@@ -607,6 +637,15 @@ def test_pipeline_passes_detector_iou_to_internal_tracker(monkeypatch: pytest.Mo
     assert tracker_kwargs["detector_iou"] == 0.45
 
 
+def test_normalize_camera_frame_can_mirror_horizontally() -> None:
+    config = CameraConfig(flip_horizontal=True)
+    frame = np.repeat(np.asarray([[[1], [2], [3]], [[4], [5], [6]]], dtype=np.uint8), 3, axis=2)
+
+    normalized = normalize_camera_frame(frame, config)
+
+    assert normalized[:, :, 0].tolist() == [[3, 2, 1], [6, 5, 4]]
+
+
 def test_open_video_capture_skips_msmf_fallback_for_windows_mjpeg_cameras(monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = CameraConfig(
         preferred_backend_order=("DSHOW", "MSMF", "DEFAULT"),
@@ -989,6 +1028,92 @@ def test_guest_memory_label_slows_future_face_checks() -> None:
 
     pipeline.process_frame(frame, 5, 166.5)
     assert first_state.face_checks == 2
+
+
+def test_guest_profile_resolves_when_track_later_locks_to_student() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(student_guard_margin=0.0, recheck_interval_frames=1),
+    )
+    pipeline.enrollment_store = TwoHitEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorPassageCounter()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.guest_memory_store = GuestMemoryStore(config=pipeline.config.guest_memory)
+    pipeline.liveness_gate = None
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+        ]
+    )
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    _rendered0, snapshots0, _events0 = pipeline.process_frame(frame, 0, 0.0)
+    _rendered1, snapshots1, _events1 = pipeline.process_frame(frame, 1, 33.3)
+
+    assert snapshots0[0].label == "Guest-0001"
+    assert snapshots1[0].label == "South"
+    assert pipeline.guest_memory_store.profiles[0].resolved_label == "South"
+    assert pipeline.identity_states[1].guest_memory_id is None
+    assert pipeline.identity_states[1].guest_memory_status == "resolved_to_enrollment"
+
+
+def test_matching_guest_profile_resolves_when_new_track_locks_to_student() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(),
+    )
+    pipeline.enrollment_store = AcceptingEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorPassageCounter()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.guest_memory_store = GuestMemoryStore(config=pipeline.config.guest_memory)
+    pipeline.guest_memory_store.remember(
+        GuestSample(
+            embedding=np.array([1.0, 0.0], dtype=np.float32),
+            quality_score=0.9,
+            usefulness=0.9,
+            liveness_status="live",
+            liveness_score=0.9,
+            embedding_norm=None,
+            pose_bucket="frontal",
+            face_size=96,
+            frame_index=0,
+            timestamp_ms=0.0,
+            source_track_id=99,
+        ),
+        embedding_backend=FakeFaceEmbedder.backend_id,
+    )
+    pipeline.liveness_gate = None
+    pipeline.tracker = SequenceTracker(
+        [[PersonTrack(track_id=7, bbox=(10, 10, 120, 170), confidence=0.8)]]
+    )
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    _rendered, snapshots, _events = pipeline.process_frame(frame, 4, 133.2)
+
+    assert snapshots[0].label == "South"
+    assert pipeline.guest_memory_store.profiles[0].resolved_label == "South"
+    assert pipeline.identity_states[7].guest_memory_status == "resolved_to_enrollment"
 
 
 def test_enrollment_memory_can_be_disabled_without_clearing_store() -> None:

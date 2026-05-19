@@ -673,8 +673,9 @@ def test_named_windows_default_camera_uses_directshow_index_order(tmp_path, monk
 
     camera_config = runtime._resolved_camera_config_for_index(0)
 
-    assert camera_config.profile_id == "default"
+    assert camera_config.profile_id == "integrated_camera_mirrored"
     assert camera_config.active_profile().preferred_backend_order == ("DSHOW",)
+    assert camera_config.active_profile().flip_horizontal is True
 
 
 def test_named_windows_device_profile_keeps_explicit_backend_order(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:

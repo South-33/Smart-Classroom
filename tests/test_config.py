@@ -35,6 +35,7 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.camera.exposure is None
     assert config.camera.backlight_compensation is None
     assert config.camera.flip_vertical is False
+    assert config.camera.flip_horizontal is False
 
 
 def test_empty_payload_uses_same_defaults_as_none() -> None:
@@ -133,6 +134,7 @@ def test_camera_profile_can_override_capture_preferences() -> None:
                 "fps": 20,
                 "exposure": -4,
                 "flip_vertical": False,
+                "flip_horizontal": False,
                 "preferred_resolutions": [[1920, 1080]],
                 "profiles": {
                     "webcam_2k_4_3": {
@@ -144,6 +146,7 @@ def test_camera_profile_can_override_capture_preferences() -> None:
                         "exposure": -6,
                         "backlight_compensation": 1,
                         "flip_vertical": True,
+                        "flip_horizontal": True,
                     }
                 },
             }
@@ -160,6 +163,7 @@ def test_camera_profile_can_override_capture_preferences() -> None:
     assert active_profile.exposure == -6.0
     assert active_profile.backlight_compensation == 1.0
     assert active_profile.flip_vertical is True
+    assert active_profile.flip_horizontal is True
     assert config.camera.preferred_resolutions == ((1920, 1080),)
 
 
@@ -171,6 +175,7 @@ def test_camera_profile_inherits_root_camera_controls_when_unspecified() -> None
                 "fps": 24,
                 "exposure": -7,
                 "flip_vertical": False,
+                "flip_horizontal": True,
                 "profiles": {
                     "webcam_2k_4_3": {
                         "preferred_backend_order": ["DSHOW"],
@@ -189,6 +194,7 @@ def test_camera_profile_inherits_root_camera_controls_when_unspecified() -> None
     assert active_profile.exposure == -7.0
     assert active_profile.backlight_compensation is None
     assert active_profile.flip_vertical is False
+    assert active_profile.flip_horizontal is True
 
 
 def test_camera_device_profiles_can_override_profile_by_name() -> None:
@@ -197,10 +203,18 @@ def test_camera_device_profiles_can_override_profile_by_name() -> None:
             "camera": {
                 "profile_id": "default",
                 "flip_vertical": False,
+                "flip_horizontal": False,
                 "device_profiles": {
+                    "Integrated Camera": "integrated_camera_mirrored",
                     "16MP USB Camera": "webcam_2k_4_3",
                 },
                 "profiles": {
+                    "integrated_camera_mirrored": {
+                        "preferred_backend_order": ["DSHOW"],
+                        "preferred_resolutions": [[1280, 720]],
+                        "preferred_fps": [30],
+                        "flip_horizontal": True,
+                    },
                     "webcam_2k_4_3": {
                         "preferred_backend_order": ["DSHOW"],
                         "preferred_resolutions": [[2048, 1536]],
@@ -219,13 +233,15 @@ def test_camera_device_profiles_can_override_profile_by_name() -> None:
     default_profile = config.camera.active_profile("Integrated Camera")
     usb_profile = config.camera.active_profile("ELP 16MP USB Camera")
 
-    assert config.camera.resolved_profile_id("Integrated Camera") == "default"
+    assert config.camera.resolved_profile_id("Integrated Camera") == "integrated_camera_mirrored"
     assert config.camera.resolved_profile_id("ELP 16MP USB Camera") == "webcam_2k_4_3"
     assert default_profile.flip_vertical is False
+    assert default_profile.flip_horizontal is True
     assert usb_profile.preferred_resolutions == ((2048, 1536),)
     assert usb_profile.exposure == -5.0
     assert usb_profile.backlight_compensation == 1.0
     assert usb_profile.flip_vertical is True
+    assert usb_profile.flip_horizontal is False
 
 
 def test_camera_device_profiles_can_select_arducam_b0497_profile() -> None:

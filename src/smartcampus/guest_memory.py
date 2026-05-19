@@ -341,12 +341,40 @@ class GuestMemoryStore:
             profile = self._find_profile(guest_id)
             if profile is None:
                 return False
-            profile.resolved_label = label
-            profile.resolved_at_ms = float(timestamp_ms)
-            profile.last_seen_ms = max(profile.last_seen_ms, float(timestamp_ms))
-            profile.state = "resolved"
+            self._resolve_profile_locked(profile, label, timestamp_ms)
             self._autosave_locked()
             return True
+
+    def resolve_matching(
+        self,
+        embedding: np.ndarray,
+        embedding_backend: str,
+        label: str,
+        timestamp_ms: float,
+        *,
+        threshold: float | None = None,
+    ) -> str | None:
+        with self._lock:
+            if not self.ensure_backend(embedding_backend):
+                return None
+            threshold = self.config.assign_threshold if threshold is None else threshold
+            best_profile: GuestProfile | None = None
+            best_score: float | None = None
+            for profile in self.profiles:
+                if profile.is_resolved:
+                    continue
+                centroid = profile.centroid
+                if centroid is None:
+                    continue
+                score = cosine_similarity(embedding, centroid)
+                if best_score is None or score > best_score:
+                    best_profile = profile
+                    best_score = score
+            if best_profile is None or best_score is None or best_score < threshold:
+                return None
+            self._resolve_profile_locked(best_profile, label, timestamp_ms)
+            self._autosave_locked()
+            return best_profile.guest_id
 
     def clear(self) -> None:
         with self._lock:
@@ -376,6 +404,12 @@ class GuestMemoryStore:
         )
         self.profiles.append(profile)
         return profile
+
+    def _resolve_profile_locked(self, profile: GuestProfile, label: str, timestamp_ms: float) -> None:
+        profile.resolved_label = label
+        profile.resolved_at_ms = float(timestamp_ms)
+        profile.last_seen_ms = max(profile.last_seen_ms, float(timestamp_ms))
+        profile.state = "resolved"
 
     def _trim_profile(self, profile: GuestProfile) -> None:
         if len(profile.samples) <= self.config.max_samples_per_profile:

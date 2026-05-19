@@ -197,8 +197,15 @@ def _liveness_rejection_label(status: str, reason: str | None, *, pre_embed: boo
 
 def normalize_camera_frame(frame: np.ndarray, camera_cfg: "CameraConfig") -> np.ndarray:
     profile = camera_cfg.active_profile()
-    if profile.flip_vertical:
-        return cv2.flip(frame, 0)
+    flip_code = None
+    if profile.flip_vertical and profile.flip_horizontal:
+        flip_code = -1
+    elif profile.flip_vertical:
+        flip_code = 0
+    elif profile.flip_horizontal:
+        flip_code = 1
+    if flip_code is not None:
+        return cv2.flip(frame, flip_code)
     return frame
 
 
@@ -1178,7 +1185,12 @@ class DoorwayPipeline:
             return None, None, 0
         return winner_label, winner_average, winner_count
 
-    def _update_decision_from_match(self, state: IdentityState, match) -> None:
+    def _update_decision_from_match(
+        self,
+        state: IdentityState,
+        match,
+        embedding: np.ndarray | None = None,
+    ) -> None:
         if state.locked_label is not None:
             self._set_decision(
                 state,
@@ -1243,7 +1255,7 @@ class DoorwayPipeline:
         if winner_count >= self.config.face.min_track_face_hits:
             state.locked_label = winner_label
             state.locked_score = winner_average
-            self._resolve_guest_memory_as_enrolled(state, winner_label)
+            self._resolve_guest_memory_as_enrolled(state, winner_label, embedding)
             self._set_decision(
                 state,
                 "accepted",
@@ -1353,15 +1365,33 @@ class DoorwayPipeline:
             )
         return decision
 
-    def _resolve_guest_memory_as_enrolled(self, state: IdentityState, label: str) -> None:
-        if state.guest_memory_id is None:
-            return
+    def _resolve_guest_memory_as_enrolled(
+        self,
+        state: IdentityState,
+        label: str,
+        embedding: np.ndarray | None = None,
+    ) -> None:
         store = self.guest_memory_store
         if store is None:
             return
         timestamp_ms = getattr(self, "_current_timestamp_ms", float(state.last_face_frame_index) * 33.333)
-        if store.resolve(state.guest_memory_id, label, timestamp_ms):
+        resolved_guest_id = None
+        if state.guest_memory_id is not None and store.resolve(state.guest_memory_id, label, timestamp_ms):
+            resolved_guest_id = state.guest_memory_id
+        elif embedding is not None:
+            resolved_guest_id = store.resolve_matching(
+                np.asarray(embedding, dtype=np.float32),
+                self.face_embedder.backend_id,
+                label,
+                timestamp_ms,
+                threshold=max(
+                    self.config.guest_memory.assign_threshold,
+                    self.config.face.hold_threshold,
+                ),
+            )
+        if resolved_guest_id is not None:
             state.guest_memory_label = None
+            state.guest_memory_id = None
             state.guest_memory_score = None
             state.guest_memory_strength = None
             state.guest_memory_status = "resolved_to_enrollment"
@@ -1590,7 +1620,7 @@ class DoorwayPipeline:
         state.last_match_margin = match.score_margin
         state.last_match_status = match.status
         state.face_hits += 1
-        self._update_decision_from_match(state, match)
+        self._update_decision_from_match(state, match, embedding)
 
         if state.locked_label is not None:
             return state.locked_label
@@ -1779,7 +1809,7 @@ class DoorwayPipeline:
             state.last_match_margin = match.score_margin
             state.last_match_status = match.status
             state.face_hits += 1
-            self._update_decision_from_match(state, match)
+            self._update_decision_from_match(state, match, observation.embedding)
             if state.locked_label is None:
                 self._guest_memory_decision(
                     state=state,

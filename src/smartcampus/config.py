@@ -133,6 +133,7 @@ class CameraProfile:
     exposure: float | None = None
     backlight_compensation: float | None = None
     flip_vertical: bool = False
+    flip_horizontal: bool = False
 
 
 @dataclass(slots=True)
@@ -171,6 +172,9 @@ class CameraConfig:
     # Flip native camera frames vertically after read(); useful when the module
     # is mounted upside down in the terminal enclosure.
     flip_vertical: bool = False
+    # Mirror native camera frames horizontally after read(); useful for laptop
+    # or integrated webcams used for operator-facing preview/enrollment.
+    flip_horizontal: bool = False
     # Optional named capture profiles. The active profile is selected by
     # profile_id and fully replaces the capture preferences above.
     profiles: dict[str, CameraProfile] = field(default_factory=dict)
@@ -208,6 +212,7 @@ class CameraConfig:
                 exposure=self.exposure,
                 backlight_compensation=self.backlight_compensation,
                 flip_vertical=self.flip_vertical,
+                flip_horizontal=self.flip_horizontal,
             )
         profile = self.profiles.get(resolved_profile_id)
         if profile is None:
@@ -368,6 +373,7 @@ def _parse_camera_profile(
             float(value["backlight_compensation"]) if value["backlight_compensation"] is not None else None
         ),
         flip_vertical=default.flip_vertical if "flip_vertical" not in value else bool(value["flip_vertical"]),
+        flip_horizontal=default.flip_horizontal if "flip_horizontal" not in value else bool(value["flip_horizontal"]),
     )
 
 
@@ -624,6 +630,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         else defaults.camera.backlight_compensation
     )
     camera_flip_vertical = bool(camera.get("flip_vertical", defaults.camera.flip_vertical))
+    camera_flip_horizontal = bool(camera.get("flip_horizontal", defaults.camera.flip_horizontal))
 
     default_camera_profile = CameraProfile(
         preferred_backend_order=camera_preferred_backend_order,
@@ -635,6 +642,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         exposure=camera_exposure,
         backlight_compensation=camera_backlight_compensation,
         flip_vertical=camera_flip_vertical,
+        flip_horizontal=camera_flip_horizontal,
     )
     camera_profiles = {
         str(profile_id): _parse_camera_profile(profile_payload, default_camera_profile)
@@ -774,6 +782,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             exposure=camera_exposure,
             backlight_compensation=camera_backlight_compensation,
             flip_vertical=camera_flip_vertical,
+            flip_horizontal=camera_flip_horizontal,
             profiles=camera_profiles,
             device_profiles=camera_device_profiles,
         ),

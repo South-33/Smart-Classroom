@@ -101,3 +101,21 @@ def test_resolved_guest_profile_stops_matching_as_separate_identity() -> None:
 
     assert match.status == "no_guest_memory"
     assert store.profiles[0].resolved_label == "South"
+
+
+def test_matching_guest_profile_can_be_resolved_to_enrollment() -> None:
+    store = GuestMemoryStore(config=GuestMemoryConfig(assign_threshold=0.54))
+    store.remember(_sample(_embedding(1.0), timestamp_ms=0.0), embedding_backend="adaface")
+    store.remember(_sample(_embedding(0.0, 1.0), timestamp_ms=1000.0), embedding_backend="adaface")
+
+    resolved_id = store.resolve_matching(
+        _embedding(0.98, 0.1),
+        "adaface",
+        "South",
+        1500.0,
+        threshold=0.8,
+    )
+
+    assert resolved_id == "Guest-0001"
+    assert store.profiles[0].resolved_label == "South"
+    assert store.profiles[1].resolved_label is None

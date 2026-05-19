@@ -542,6 +542,8 @@ To disable liveness checking entirely:
 }
 ```
 
+Camera orientation is configured per named camera profile. `flip_vertical` handles upside-down mounted modules, and `flip_horizontal` mirrors operator-facing cameras. The local `config.json` maps only `Integrated Camera` to `integrated_camera_mirrored`; USB camera profiles keep `flip_horizontal: false`.
+
 ---
 
 ## What to Measure
