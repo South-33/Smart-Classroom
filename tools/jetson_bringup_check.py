@@ -78,6 +78,8 @@ def build_steps(args: argparse.Namespace) -> list[tuple[str, list[str]]]:
                 "tools/check_runtime_acceleration.py",
                 "--allow-cpu",
                 "--json",
+                "--json-output",
+                str(output_dir / "acceleration.json"),
             ],
         ),
     ]

@@ -350,6 +350,15 @@ def test_acceleration_hint_is_platform_specific() -> None:
     assert "onnxruntime-gpu" in check_runtime_acceleration._install_hint(False)
 
 
+def test_acceleration_report_can_write_json_output(tmp_path: Path) -> None:
+    output_path = tmp_path / "acceleration.json"
+    payload = {"status": "ok", "message": "test"}
+
+    check_runtime_acceleration._write_json_output(output_path, payload)
+
+    assert json.loads(output_path.read_text(encoding="utf-8")) == payload
+
+
 def test_camera_diagnostics_fail_on_error_returns_nonzero(monkeypatch: pytest.MonkeyPatch) -> None:
     class FakeRuntime:
         def runtime_cameras(self, max_index: int = 4):
@@ -456,6 +465,7 @@ def test_jetson_bringup_check_builds_camera_and_benchmark_steps(tmp_path: Path) 
     names = [name for name, _command in steps]
 
     assert names == ["smoke", "acceleration", "camera-0", "camera-1", "yolo-only", "full-pipeline"]
+    assert str(tmp_path / "acceleration.json") in steps[1][1]
     assert str(tmp_path / "camera_0.json") in steps[2][1]
     assert str(tmp_path / "full_pipeline.json") in steps[-1][1]
 

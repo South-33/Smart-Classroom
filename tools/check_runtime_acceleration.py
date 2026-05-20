@@ -24,6 +24,7 @@ def main() -> int:
         help="Report runtime state but do not fail when CUDA providers are missing.",
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    parser.add_argument("--json-output", type=Path, help="Optional path to write the JSON report.")
     parser.add_argument(
         "--require-trt",
         action="store_true",
@@ -34,13 +35,13 @@ def main() -> int:
     try:
         import onnxruntime as ort
     except Exception as exc:
-        _emit_failure("ONNX Runtime import failed", str(exc), args.json)
+        _emit_failure("ONNX Runtime import failed", str(exc), args.json, args.json_output)
         return 2
 
     try:
         import torch
     except Exception as exc:
-        _emit_failure("PyTorch import failed", str(exc), args.json)
+        _emit_failure("PyTorch import failed", str(exc), args.json, args.json_output)
         return 2
 
     providers = ort.get_available_providers()
@@ -74,7 +75,7 @@ def main() -> int:
     if args.allow_cpu:
         report["status"] = "ok"
         report["message"] = "Runtime state reported; CPU fallback allowed."
-        _emit_report(report, args.json)
+        _emit_report(report, args.json, args.json_output)
         return 0
 
     failures: list[str] = []
@@ -89,7 +90,7 @@ def main() -> int:
         report["status"] = "failed"
         report["failures"] = failures
         report["hint"] = _install_hint(report["platform"]["is_aarch64"])
-        _emit_report(report, args.json, failed=True)
+        _emit_report(report, args.json, args.json_output, failed=True)
         return 1
 
     if has_ort_trt:
@@ -98,7 +99,7 @@ def main() -> int:
     else:
         report["status"] = "ok"
         report["message"] = "GPU acceleration available."
-    _emit_report(report, args.json)
+    _emit_report(report, args.json, args.json_output)
     return 0
 
 
@@ -115,15 +116,24 @@ def _install_hint(is_aarch64: bool) -> str:
     )
 
 
-def _emit_failure(title: str, detail: str, as_json: bool) -> None:
+def _write_json_output(path: Path | None, payload: dict[str, Any]) -> None:
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+
+
+def _emit_failure(title: str, detail: str, as_json: bool, json_output: Path | None) -> None:
     payload = {"status": "failed", "error": title, "detail": detail}
+    _write_json_output(json_output, payload)
     if as_json:
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
         print(f"{title}: {detail}", file=sys.stderr)
 
 
-def _emit_report(report: dict[str, Any], as_json: bool, *, failed: bool = False) -> None:
+def _emit_report(report: dict[str, Any], as_json: bool, json_output: Path | None, *, failed: bool = False) -> None:
+    _write_json_output(json_output, report)
     if as_json:
         print(json.dumps(report, indent=2, sort_keys=True))
         return
