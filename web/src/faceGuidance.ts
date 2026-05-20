@@ -25,6 +25,7 @@ export type GuidePath = {
 
 export type FaceGuidanceResult = {
   ok: boolean;
+  guideOk: boolean;
   prompt: string;
   holdProgress: number;
   poseBucket: PoseBucket;
@@ -90,8 +91,8 @@ const TRACKER_RIGHT_OUTER_LANDMARKS = [
 ];
 
 const TRACKER_ANCHOR_CENTER = [10, 1, 152];
-const TRACKER_ANCHOR_LEFT = [33, 133, 61];
-const TRACKER_ANCHOR_RIGHT = [362, 263, 291];
+const TRACKER_ANCHOR_LEFT = [33, 133];
+const TRACKER_ANCHOR_RIGHT = [362, 263];
 const TRACKER_ANCHOR_LEFT_OUTER = [234];
 const TRACKER_ANCHOR_RIGHT_OUTER = [454];
 
@@ -179,14 +180,16 @@ const POSE_GUIDE_PATHS: Record<PoseBucket, StaticGuidePath[]> = {
 
 const POSE_TARGETS: PoseTarget[] = [
   { bucket: "frontal", title: "Look straight", instruction: "Face the guide and hold still", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
-  { bucket: "left", title: "Turn left", instruction: "Use a gentle three-quarter turn", yaw: [-34, -16], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "right", title: "Turn right", instruction: "Use a gentle three-quarter turn", yaw: [16, 34], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [12, 28], roll: [-12, 12] },
-  { bucket: "down", title: "Lower chin", instruction: "Look slightly down without hiding your face", yaw: [-16, 16], pitch: [-28, -12], roll: [-12, 12] },
+  { bucket: "left", title: "Turn left", instruction: "Use a gentle three-quarter turn", yaw: [-38, -20], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "right", title: "Turn right", instruction: "Use a gentle three-quarter turn", yaw: [20, 38], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [20, 36], roll: [-12, 12] },
+  { bucket: "down", title: "Lower chin", instruction: "Look slightly down without hiding your face", yaw: [-16, 16], pitch: [-36, -20], roll: [-12, 12] },
 ];
 
 const HOLD_MS = 700;
-const TARGET_CENTER = { x: 0.5, y: 0.42 };
+const TARGET_CENTER = { x: 0.5, y: 0.5 };
+const TARGET_CENTER_TOLERANCE = 0.22;
+const TARGET_FACE_SCALE: [number, number] = [0.32, 0.58];
 
 let landmarkerPromise: Promise<FaceLandmarker> | null = null;
 
@@ -268,20 +271,24 @@ export function analyzeFaceFrame(
   const meshPaths = livePaths;
   const livePoints = trackerPoints(landmarks, yaw);
   const allLandmarks = landmarks.map((pt) => ({ x: 1 - pt.x, y: pt.y }));
-  const scale = interEyeDistance(landmarks);
-  const faceCenter = faceBoundingCenter(landmarks);
+  const faceBounds = faceBoundingBox(landmarks);
+  const scale = faceBounds.height;
+  const faceCenter = faceBounds.center;
   const centerOffset = Math.hypot(faceCenter.x - TARGET_CENTER.x, faceCenter.y - TARGET_CENTER.y);
-  const stability = previousLandmarks ? landmarkRmse(landmarks, previousLandmarks) : 999;
-  const stable = stability < 0.007;
-  const nextStableSince = stable ? stableSince ?? now : null;
-  const holdProgress = nextStableSince ? Math.min(1, (now - nextStableSince) / HOLD_MS) : 0;
-
   const poseOk = inRange(yaw, target.yaw) && inRange(pitch, target.pitch) && inRange(roll, target.roll);
-  const centerOk = centerOffset < 0.22;
-  const scaleOk = scale >= 0.11 && scale <= 0.37;
+  const centerOk = centerOffset < TARGET_CENTER_TOLERANCE;
+  const scaleOk = scale >= TARGET_FACE_SCALE[0] && scale <= TARGET_FACE_SCALE[1];
+  const guideOk = centerOk && scaleOk;
   const lightOk = quality.brightnessMean >= 65 && quality.brightnessMean <= 215 && quality.brightnessStd >= 18;
   const blurOk = quality.blurScore >= 28;
-  const ok = poseOk && centerOk && scaleOk && lightOk && blurOk && holdProgress >= 1;
+
+  const stability = previousLandmarks ? landmarkRmse(landmarks, previousLandmarks) : 999;
+  const stable = stability < 0.007;
+  const readyToHold = poseOk && guideOk && lightOk && blurOk;
+  const nextStableSince = (stable && readyToHold) ? stableSince ?? now : null;
+  const holdProgress = nextStableSince ? Math.min(1, (now - nextStableSince) / HOLD_MS) : 0;
+
+  const ok = readyToHold && holdProgress >= 1;
   const prompt = guidancePrompt({ poseOk, centerOk, scaleOk, lightOk, blurOk, stable, quality, scale, yaw, pitch, target });
 
   return {
@@ -289,6 +296,7 @@ export function analyzeFaceFrame(
     stableSince: nextStableSince,
     result: {
       ok,
+      guideOk,
       prompt,
       holdProgress,
       poseBucket: target.bucket,
@@ -315,6 +323,7 @@ export function analyzeFaceFrame(
 function emptyGuidance(target: PoseTarget, targetPoints: GuidePoint[], targetPaths: GuidePath[], faceCount: number, prompt: string): FaceGuidanceResult {
   return {
     ok: false,
+    guideOk: false,
     prompt,
     holdProgress: 0,
     poseBucket: target.bucket,
@@ -375,12 +384,20 @@ function trackerPoints(landmarks: Landmark[], yaw: number): GuidePoint[] {
   return [...dust, ...anchors];
 }
 
-function faceBoundingCenter(landmarks: Landmark[]): { x: number; y: number } {
+function faceBoundingBox(landmarks: Landmark[]): { center: { x: number; y: number }; width: number; height: number } {
   const xs = landmarks.map((point) => 1 - point.x);
   const ys = landmarks.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
   return {
-    x: (Math.min(...xs) + Math.max(...xs)) / 2,
-    y: (Math.min(...ys) + Math.max(...ys)) / 2,
+    center: {
+      x: (minX + maxX) / 2,
+      y: (minY + maxY) / 2,
+    },
+    width: maxX - minX,
+    height: maxY - minY,
   };
 }
 
@@ -411,14 +428,15 @@ function extractEulerAngles(matrix: unknown): { yaw: number; pitch: number; roll
   };
 }
 
+const qualityCanvas = document.createElement("canvas");
+qualityCanvas.width = 180;
+qualityCanvas.height = 180;
+const qualityCtx = qualityCanvas.getContext("2d", { willReadFrequently: true });
+
 function computeFaceQuality(video: HTMLVideoElement, landmarks: Landmark[]): FaceQuality {
-  const canvas = document.createElement("canvas");
+  if (!qualityCtx) return { brightnessMean: 0, brightnessStd: 0, blurScore: 0 };
   const width = 180;
   const height = 180;
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return { brightnessMean: 0, brightnessStd: 0, blurScore: 0 };
 
   const xs = landmarks.map((point) => point.x);
   const ys = landmarks.map((point) => point.y);
@@ -430,9 +448,9 @@ function computeFaceQuality(video: HTMLVideoElement, landmarks: Landmark[]): Fac
   const sy = minY * video.videoHeight;
   const sw = Math.max(1, (maxX - minX) * video.videoWidth);
   const sh = Math.max(1, (maxY - minY) * video.videoHeight);
-  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, width, height);
+  qualityCtx.drawImage(video, sx, sy, sw, sh, 0, 0, width, height);
 
-  const { data } = ctx.getImageData(0, 0, width, height);
+  const { data } = qualityCtx.getImageData(0, 0, width, height);
   const luminance = new Float32Array(width * height);
   let total = 0;
   for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
@@ -463,13 +481,6 @@ function computeFaceQuality(video: HTMLVideoElement, landmarks: Landmark[]): Fac
     brightnessStd: Math.round(std),
     blurScore: Math.round(blurScore),
   };
-}
-
-function interEyeDistance(landmarks: Landmark[]): number {
-  const left = landmarks[33];
-  const right = landmarks[263];
-  if (!left || !right) return 0;
-  return Math.hypot(left.x - right.x, left.y - right.y);
 }
 
 function landmarkRmse(current: Landmark[], previous: Landmark[]): number {
@@ -504,13 +515,25 @@ function guidancePrompt(input: {
     return "Face the light source.";
   }
   if (!input.blurOk) return "Hold still. The frame is soft.";
-  if (!input.scaleOk) return input.scale < 0.11 ? "Move closer." : "Move back.";
+  if (!input.scaleOk) return input.scale < TARGET_FACE_SCALE[0] ? "Move closer." : "Move back.";
   if (!input.centerOk) return "Move your face into the guide.";
   if (!input.poseOk) {
-    if (input.target.bucket === "left") return input.yaw > input.target.yaw[1] ? "Turn farther left." : "Turn slightly back.";
-    if (input.target.bucket === "right") return input.yaw < input.target.yaw[0] ? "Turn farther right." : "Turn slightly back.";
-    if (input.target.bucket === "up") return input.pitch < input.target.pitch[0] ? "Lift your chin." : "Lower slightly.";
-    if (input.target.bucket === "down") return input.pitch > input.target.pitch[1] ? "Lower your chin." : "Lift slightly.";
+    if (input.target.bucket === "left") {
+      if (input.yaw > input.target.yaw[1]) return "Turn farther left.";
+      if (input.yaw < input.target.yaw[0]) return "Turn slightly back.";
+    }
+    if (input.target.bucket === "right") {
+      if (input.yaw < input.target.yaw[0]) return "Turn farther right.";
+      if (input.yaw > input.target.yaw[1]) return "Turn slightly back.";
+    }
+    if (input.target.bucket === "up") {
+      if (input.pitch < input.target.pitch[0]) return "Lift your chin.";
+      if (input.pitch > input.target.pitch[1]) return "Lower slightly.";
+    }
+    if (input.target.bucket === "down") {
+      if (input.pitch > input.target.pitch[1]) return "Lower your chin.";
+      if (input.pitch < input.target.pitch[0]) return "Lift slightly.";
+    }
     return "Look straight ahead.";
   }
   if (!input.stable) return "Hold still.";

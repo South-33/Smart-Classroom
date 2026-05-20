@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
@@ -527,13 +527,17 @@ function StudentCapture({
   const cameraRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const captureFlashTimeoutRef = useRef<number | null>(null);
   const startedAtRef = useRef<number>(0);
   const previousLandmarksRef = useRef<any[] | null>(null);
   const stableSinceRef = useRef<number | null>(null);
   const activeStepIndexRef = useRef(0);
   const landmarkerRef = useRef<Awaited<ReturnType<typeof loadFaceLandmarker>> | null>(null);
   const framesRef = useRef<CapturedFrame[]>([]);
-  const [studentId, setStudentId] = useState("demo-student");
+  const uploadingRef = useRef(false);
+  const capturingRef = useRef(false);
+  const [studentId, setStudentId] = useState("");
   const [nameConfirmed, setNameConfirmed] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraMode, setCameraMode] = useState<string>("Camera starting");
@@ -545,6 +549,7 @@ function StudentCapture({
   const [session, setSession] = useState<StudentEnrollmentSession | null>(null);
   const [guidance, setGuidance] = useState<FaceGuidanceResult | null>(null);
   const [acceptedFrameCount, setAcceptedFrameCount] = useState(0);
+  const [captureFlash, setCaptureFlash] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress>({
     phase: "idle",
     message: "Waiting to capture",
@@ -553,40 +558,12 @@ function StudentCapture({
   });
 
   const activeStep = CAPTURE_STEPS[Math.min(activeStepIndex, CAPTURE_STEPS.length - 1)];
-  const livePaths = guidance?.livePaths.map((path) => ({
-    ...path,
-    points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
-  })) ?? [];
-  const meshPaths = (guidance?.meshPaths ?? []).map((path: GuidePath) => ({
-    ...path,
-    points: path.points.map((point) => mapCoverPoint(point, videoRef.current, cameraRef.current)),
-  }));
-  const trackerPoints = guidance?.livePoints.map((point) => ({
-    ...mapCoverPoint(point, videoRef.current, cameraRef.current),
-    emphasis: point.emphasis,
-  })) ?? [];
-
-  const allLandmarks = useMemo(() =>
-    (guidance?.allLandmarks ?? []).map((pt) => mapCoverPoint(pt, videoRef.current, cameraRef.current)),
-  [guidance?.allLandmarks]);
-
-  const tessellationPathD = useMemo(() => {
-    if (!allLandmarks.length) return "";
-    const edges = getFaceTessellation();
-    let d = "";
-    for (const edge of edges) {
-      const a = allLandmarks[edge.start];
-      const b = allLandmarks[edge.end];
-      if (a && b) d += `M${(a.x*100).toFixed(2)} ${(a.y*100).toFixed(2)}L${(b.x*100).toFixed(2)} ${(b.y*100).toFixed(2)}`;
-    }
-    return d;
-  }, [allLandmarks]);
-  const captureLabel = capturing ? guidance?.prompt ?? "Loading face tracker" : modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed";
+  const guidanceLabel = captureGuidanceLabel(capturing, guidance, activeStep, modelReady, cameraReady);
   const actionText = capturing ? "Finish" : uploading ? "Uploading" : "Ready";
   const actionDisabled = !cameraReady || !modelReady || uploading;
   const captureTone = uploading
     ? "busy"
-    : guidance?.ok
+    : guidance?.guideOk
       ? "ready"
       : capturing && guidance
         ? "adjust"
@@ -607,6 +584,7 @@ function StudentCapture({
       });
     return () => {
       stopGuidanceLoop();
+      clearCaptureFlash();
       const stream = videoRef.current?.srcObject as MediaStream | null;
       stream?.getTracks().forEach((track) => track.stop());
     };
@@ -635,6 +613,17 @@ function StudentCapture({
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
+    if (overlayCanvasRef.current) {
+      const cvs = overlayCanvasRef.current;
+      cvs.getContext("2d")?.clearRect(0, 0, cvs.width, cvs.height);
+    }
+  }
+
+  function clearCaptureFlash() {
+    if (captureFlashTimeoutRef.current !== null) {
+      window.clearTimeout(captureFlashTimeoutRef.current);
+      captureFlashTimeoutRef.current = null;
+    }
   }
 
   function startCapture() {
@@ -646,10 +635,15 @@ function StudentCapture({
     startedAtRef.current = Date.now();
     setActiveStepIndex(0);
     setAcceptedFrameCount(0);
+    clearCaptureFlash();
+    setCaptureFlash(null);
+    setGuidance(null);
     setSession(null);
     setError(null);
     setUploadProgress({ phase: "idle", message: "Capturing guided frames", current: 0, total: TARGET_FRAME_COUNT });
     setCapturing(true);
+    capturingRef.current = true;
+    uploadingRef.current = false;
     rafRef.current = window.requestAnimationFrame(guidanceLoop);
   }
 
@@ -660,27 +654,91 @@ function StudentCapture({
   }, [nameConfirmed, cameraReady, modelReady]);
 
   async function guidanceLoop(now: number) {
-    const video = videoRef.current;
+    const videoElement = videoRef.current;
+    const cameraElement = cameraRef.current;
     const landmarker = landmarkerRef.current;
     const target = CAPTURE_STEPS[activeStepIndexRef.current];
-    if (!video || !landmarker || !target || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+    if (!videoElement || !landmarker || !target || videoElement.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !videoElement.videoWidth || !videoElement.videoHeight) {
       rafRef.current = window.requestAnimationFrame(guidanceLoop);
       return;
     }
     const analysis = analyzeFaceFrame(
       landmarker,
-      video,
+      videoElement,
       target,
       previousLandmarksRef.current,
       stableSinceRef.current,
       now
     );
+
+    if (overlayCanvasRef.current && capturingRef.current) {
+      const cvs = overlayCanvasRef.current;
+      const ctx = cvs.getContext("2d");
+      if (ctx) {
+        if (cvs.width !== cvs.clientWidth || cvs.height !== cvs.clientHeight) {
+          cvs.width = cvs.clientWidth;
+          cvs.height = cvs.clientHeight;
+        }
+        ctx.clearRect(0, 0, cvs.width, cvs.height);
+        const w = cvs.width;
+        const h = cvs.height;
+
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+
+        ctx.strokeStyle = "rgba(120, 199, 255, 0.25)";
+        ctx.lineWidth = 0.4;
+        ctx.setLineDash([2, 4]);
+        ctx.beginPath();
+        for (const path of analysis.result.meshPaths) {
+          if (!path.points.length) continue;
+          const pt0 = mapCoverPoint(path.points[0], videoElement, cameraElement);
+          ctx.moveTo(pt0.x * w, pt0.y * h);
+          for (let i = 1; i < path.points.length; i++) {
+            const pti = mapCoverPoint(path.points[i], videoElement, cameraElement);
+            ctx.lineTo(pti.x * w, pti.y * h);
+          }
+        }
+        ctx.stroke();
+
+
+
+        ctx.setLineDash([]);
+        for (const point of analysis.result.livePoints) {
+          const pt = mapCoverPoint(point, videoElement, cameraElement);
+          const cx = pt.x * w;
+          const cy = pt.y * h;
+          ctx.beginPath();
+          if (point.emphasis === "anchor") {
+            ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);
+            ctx.fillStyle = "#fff";
+            ctx.fill();
+            ctx.lineWidth = 0.8;
+            ctx.strokeStyle = "rgba(120, 199, 255, 0.8)";
+            ctx.stroke();
+          } else {
+            ctx.arc(cx, cy, 0.8, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(120, 199, 255, 0.45)";
+            ctx.fill();
+          }
+        }
+      }
+    } else if (overlayCanvasRef.current && !capturing) {
+      const cvs = overlayCanvasRef.current;
+      const ctx = cvs.getContext("2d");
+      if (ctx) ctx.clearRect(0, 0, cvs.width, cvs.height);
+    }
+
     previousLandmarksRef.current = analysis.landmarks;
     stableSinceRef.current = analysis.stableSince;
     setGuidance(analysis.result);
 
-    if (analysis.result.ok) {
-      await captureAcceptedFrame(target, analysis.result);
+    if (analysis.result.ok && !uploadingRef.current) {
+      const captured = await captureAcceptedFrame(target, analysis.result);
+      if (!captured) {
+        rafRef.current = window.requestAnimationFrame(guidanceLoop);
+        return;
+      }
       const nextIndex = activeStepIndexRef.current + 1;
       activeStepIndexRef.current = nextIndex;
       previousLandmarksRef.current = null;
@@ -694,26 +752,43 @@ function StudentCapture({
     rafRef.current = window.requestAnimationFrame(guidanceLoop);
   }
 
-  async function captureAcceptedFrame(step: CaptureStep, result: FaceGuidanceResult) {
+  async function captureAcceptedFrame(step: CaptureStep, result: FaceGuidanceResult): Promise<boolean> {
     const video = videoRef.current;
     const canvas = canvasRef.current ?? document.createElement("canvas");
     canvasRef.current = canvas;
-    if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return;
+    if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return false;
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return false;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", ENROLLMENT_JPEG_QUALITY));
-    if (!blob) return;
+    if (!blob) return false;
     framesRef.current.push({ blob, step: step.uploadBucket, timestampMs: Date.now() - startedAtRef.current, guidance: result });
     setAcceptedFrameCount(framesRef.current.length);
+    if (framesRef.current.length % 2 === 0) {
+      clearCaptureFlash();
+      setCaptureFlash(step.title);
+      captureFlashTimeoutRef.current = window.setTimeout(() => {
+        setCaptureFlash(null);
+        captureFlashTimeoutRef.current = null;
+      }, 720);
+    }
+    return true;
   }
 
   async function finishCapture() {
     if (!capturing && !framesRef.current.length) return;
+    const label = studentId.trim();
+    if (!label) {
+      setError("Enter your student ID before uploading.");
+      return;
+    }
     stopGuidanceLoop();
     setCapturing(false);
+    capturingRef.current = false;
+    uploadingRef.current = true;
+    setGuidance(null);
     if (framesRef.current.length < TARGET_FRAME_COUNT) {
       setError(`Captured ${framesRef.current.length}/${TARGET_FRAME_COUNT} required poses. Try again and hold each pose until the ring fills.`);
       return;
@@ -725,7 +800,7 @@ function StudentCapture({
       }
       setUploading(true);
       try {
-        await uploadFramesOverride(framesRef.current, studentId.trim() || "demo-student", setSession, setUploadProgress);
+        await uploadFramesOverride(framesRef.current, label, setSession, setUploadProgress);
       } catch (exc) {
         setUploadProgress({
           phase: "failed",
@@ -747,7 +822,12 @@ function StudentCapture({
     setUploading(true);
     setError(null);
     setUploadProgress({ phase: "creating", message: "Creating enrollment session", current: 0, total: frames.length });
-    const label = studentId.trim() || "demo-student";
+    const label = studentId.trim();
+    if (!label) {
+      setUploading(false);
+      setError("Enter your student ID before uploading.");
+      return;
+    }
     try {
       const sessionForm = new FormData();
       sessionForm.append("label", label);
@@ -825,36 +905,27 @@ function StudentCapture({
             </button>
           ) : null}
         </div>
-        <div className="capture-frame" aria-hidden="true">
+        <div className={`capture-frame ${captureFlash ? "captured" : ""}`} aria-hidden="true">
           <span />
           <span />
           <span />
           <span />
         </div>
-        <svg className="tracker-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {tessellationPathD ? <path d={tessellationPathD} className="tessellation-mesh" /> : null}
-          {meshPaths.map((path) => (
-            <polyline key={`mesh-${path.id}`} className="mesh-line" points={toSvgPoints(path.points)} />
-          ))}
-          {livePaths.map((path) => (
-            <polyline key={`live-${path.id}`} className="live-line" points={toSvgPoints(path.points)} />
-          ))}
-          {trackerPoints.map((point, index) => (
-            <circle
-              key={`tracker-${index}`}
-              className={point.emphasis === "anchor" ? "tracker-anchor" : "tracker-dot"}
-              cx={point.x * 100}
-              cy={point.y * 100}
-              r={point.emphasis === "anchor" ? 0.18 : 0.08}
-            />
-          ))}
-        </svg>
+        {captureFlash ? <div className="capture-flash" key={captureFlash} /> : null}
+        <canvas className="tracker-overlay" aria-hidden="true" ref={overlayCanvasRef} />
         <div className={capturing ? "student-guidance active" : "student-guidance idle"}>
+          {capturing && guidance ? (
+            <>
+              <ProgressDots total={4} completed={Math.floor(acceptedFrameCount / 2)} current={Math.floor(activeStepIndex / 2)} />
+              <PoseMeter guidance={guidance} step={activeStep} />
+            </>
+          ) : null}
           <span className={guidance?.ok ? "ready" : "adjust"}>
-            {captureLabel}
+            {guidanceLabel.primary}
           </span>
-          {capturing ? <p>{activeStep.instruction}</p> : null}
-          {capturing ? <b style={{ width: `${(guidance?.holdProgress ?? 0) * 100}%` }} /> : null}
+          {guidanceLabel.secondary ? (
+            <small className="guidance-secondary">{guidanceLabel.secondary}</small>
+          ) : null}
         </div>
         {!nameConfirmed ? (
           <div className="name-gate">
@@ -863,6 +934,7 @@ function StudentCapture({
               <input
                 value={studentId}
                 onChange={(event) => setStudentId(event.target.value)}
+                placeholder="Type your ID"
                 autoComplete="name"
                 autoFocus
               />
@@ -900,6 +972,125 @@ function StudentCapture({
       </section>
     </main>
   );
+}
+
+function captureGuidanceLabel(
+  capturing: boolean,
+  guidance: FaceGuidanceResult | null,
+  step: CaptureStep,
+  modelReady: boolean,
+  cameraReady: boolean,
+): { primary: string; secondary: string } {
+  if (!capturing) {
+    const status = modelReady ? "Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed";
+    return { primary: status, secondary: "" };
+  }
+  if (!guidance) return { primary: "Loading face tracker", secondary: "" };
+
+  if (!guidance.guideOk) {
+    if (guidance.scale > 0 && guidance.scale < 0.32) return { primary: "Move closer", secondary: step.title };
+    if (guidance.scale > 0.58) return { primary: "Step back", secondary: step.title };
+  }
+  return { primary: guidance.prompt, secondary: step.title };
+}
+
+function poseVisualCue(guidance: FaceGuidanceResult | null, step: CaptureStep): { symbol: string; tone: string } {
+  if (guidance && guidance.scale > 0 && guidance.scale < 0.32) return { symbol: "+", tone: "closer" };
+  if (guidance && guidance.scale > 0.58) return { symbol: "-", tone: "back" };
+  if (guidance && guidance.centerOffset > 0.22) return { symbol: "◎", tone: "center" };
+  if (step.bucket === "left") return { symbol: "←", tone: "turn" };
+  if (step.bucket === "right") return { symbol: "→", tone: "turn" };
+  if (step.bucket === "up") return { symbol: "↑", tone: "turn" };
+  if (step.bucket === "down") return { symbol: "↓", tone: "turn" };
+  return { symbol: "◎", tone: "center" };
+}
+
+function PoseMeter({ guidance, step }: { guidance: FaceGuidanceResult; step: CaptureStep }) {
+  const smoothedPctRef = useRef<number | null>(null);
+  const smoothedStepRef = useRef<string | null>(null);
+  const vertical = step.bucket === "up" || step.bucket === "down";
+  const value = vertical ? guidance.pitch : guidance.yaw;
+  const target = vertical ? step.pitch : step.yaw;
+  const domain: [number, number] = vertical ? [-48, 48] : [-54, 54];
+  const rawMarkerPct = vertical ? 100 - percentInRange(value, domain) : percentInRange(value, domain);
+  if (smoothedStepRef.current !== step.id) {
+    smoothedStepRef.current = step.id;
+    smoothedPctRef.current = rawMarkerPct;
+  } else {
+    const previous = smoothedPctRef.current ?? rawMarkerPct;
+    smoothedPctRef.current = Math.abs(rawMarkerPct - previous) > 40
+      ? rawMarkerPct
+      : previous + (rawMarkerPct - previous) * 0.18;
+  }
+  const markerPct = smoothedPctRef.current ?? rawMarkerPct;
+  const targetStart = vertical ? 100 - percentInRange(target[0], domain) : percentInRange(target[0], domain);
+  const targetEnd = vertical ? 100 - percentInRange(target[1], domain) : percentInRange(target[1], domain);
+  const inTarget = value >= target[0] && value <= target[1];
+  const angleScore = scoreRangeFit(value, target, vertical ? 18 : 24);
+  const distanceScore = scoreRangeFit(guidance.scale, [0.32, 0.58], 0.18);
+  const markerScore = Math.min(angleScore, distanceScore);
+  const markerHue = Math.round(5 + markerScore * 130);
+  const scaleOk = guidance.scale >= 0.32 && guidance.scale <= 0.58;
+  const markerSymbol = !scaleOk
+    ? (guidance.scale < 0.32 ? "+" : "−")
+    : guidance.holdProgress > 0 ? "✓"
+    : vertical
+      ? (value < (target[0] + target[1]) / 2 ? "↑" : "↓")
+      : (value < (target[0] + target[1]) / 2 ? "→" : "←");
+  const holdProgress = guidance.holdProgress ?? 0;
+  const holdCircumference = 2 * Math.PI * 15;
+  const markerStyle = {
+    ...(vertical ? { top: `${markerPct}%` } : { left: `${markerPct}%` }),
+    "--marker-color": `hsl(${markerHue} 88% 58%)`,
+    "--marker-glow": `hsla(${markerHue} 88% 58% / .38)`,
+  } as CSSProperties;
+
+  return (
+    <div className={`pose-meter ${vertical ? "vertical" : "horizontal"} ${guidance.guideOk ? "guide-ok" : ""} ${guidance.guideOk && inTarget ? "matched" : ""}`} aria-hidden="true">
+      <span className="pose-meter-track">
+        <i
+          className="pose-meter-zone"
+          style={vertical
+            ? { top: `${Math.min(targetStart, targetEnd)}%`, height: `${Math.abs(targetEnd - targetStart)}%` }
+            : { left: `${Math.min(targetStart, targetEnd)}%`, width: `${Math.abs(targetEnd - targetStart)}%` }}
+        />
+        <b className="pose-meter-center" />
+        <em className="pose-meter-marker" style={markerStyle}>
+          {markerSymbol}
+          {holdProgress > 0 && holdProgress < 1 ? (
+            <svg className="hold-arc" viewBox="0 0 36 36">
+              <circle
+                cx="18" cy="18" r="15"
+                strokeDasharray={`${holdProgress * holdCircumference} ${holdCircumference}`}
+              />
+            </svg>
+          ) : null}
+        </em>
+      </span>
+      <small className="pose-meter-label">{vertical ? "Tilt" : "Turn"}</small>
+    </div>
+  );
+}
+
+function ProgressDots({ total, completed, current }: { total: number; completed: number; current: number }) {
+  return (
+    <div className="progress-dots" aria-hidden="true">
+      {Array.from({ length: total }, (_, i) => (
+        <i key={i} className={i < completed ? "done" : i === current ? "active" : ""} />
+      ))}
+    </div>
+  );
+}
+
+function percentInRange(value: number, range: [number, number]): number {
+  const pct = ((value - range[0]) / (range[1] - range[0])) * 100;
+  return Math.max(0, Math.min(100, pct));
+}
+
+function scoreRangeFit(value: number, range: [number, number], falloff: number): number {
+  if (value >= range[0] && value <= range[1]) return 1;
+  const distance = value < range[0] ? range[0] - value : value - range[1];
+  return Math.max(0, Math.min(1, 1 - distance / falloff));
 }
 
 function UploadProgressPanel({
