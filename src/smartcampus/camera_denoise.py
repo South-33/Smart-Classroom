@@ -21,9 +21,9 @@ class ConditionalLowLightDenoiser:
     """Cheap dark-chroma smoother for Arducam low-light speckle.
 
     The trigger uses downsampled dark-region chroma residuals. When active, the
-    reducer smooths only Cr/Cb in dark regions and keeps the original luma
-    channel, avoiding the whole-frame detail loss seen in the exploratory
-    downsampled BGR filters.
+    reducer smooths Cr/Cb in dark regions. Profiles can also enable a stricter
+    very-dark luma blend for black-frame sensor sparkle while leaving normal and
+    bright pixels untouched.
     """
 
     def __init__(self, profile: CameraProfile) -> None:
@@ -92,11 +92,30 @@ class ConditionalLowLightDenoiser:
 
         filtered_cr = cv2.resize(small_cr_blur, (width, height), interpolation=cv2.INTER_LINEAR)
         filtered_cb = cv2.resize(small_cb_blur, (width, height), interpolation=cv2.INTER_LINEAR)
-        mask = cv2.resize(small_mask.astype(np.uint8), (width, height), interpolation=cv2.INTER_NEAREST) > 0
+        mask = cv2.resize(
+            small_mask.astype(np.uint8) * 255,
+            (width, height),
+            interpolation=cv2.INTER_NEAREST,
+        )
 
-        output_cr = np.where(mask, filtered_cr, cr)
-        output_cb = np.where(mask, filtered_cb, cb)
-        return cv2.cvtColor(cv2.merge([y, output_cr, output_cb]), cv2.COLOR_YCrCb2BGR)
+        output_y = y
+        if self.profile.low_light_denoise_luma_enabled:
+            small_y_blur = cv2.boxFilter(small_y, -1, (5, 5))
+            filtered_y = cv2.resize(small_y_blur, (width, height), interpolation=cv2.INTER_LINEAR)
+            luma_mask = (
+                cv2.resize(
+                    (small_y < self.profile.low_light_denoise_luma_threshold).astype(np.uint8) * 255,
+                    (width, height),
+                    interpolation=cv2.INTER_NEAREST,
+                )
+            )
+            blend = self.profile.low_light_denoise_luma_blend
+            blended_y = cv2.addWeighted(y, 1.0 - blend, filtered_y, blend, 0.0)
+            output_y = cv2.copyTo(blended_y, luma_mask, y.copy())
+
+        output_cr = cv2.copyTo(filtered_cr, mask, cr.copy())
+        output_cb = cv2.copyTo(filtered_cb, mask, cb.copy())
+        return cv2.cvtColor(cv2.merge([output_y, output_cr, output_cb]), cv2.COLOR_YCrCb2BGR)
 
 
 def create_camera_denoiser(camera_cfg: CameraConfig) -> ConditionalLowLightDenoiser | None:

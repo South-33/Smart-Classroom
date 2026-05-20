@@ -124,6 +124,9 @@
     "low_light_denoise_dark_luma_threshold": 45,
     "low_light_denoise_kernel_size": 7,
     "low_light_denoise_processing_size": [320, 180],
+    "low_light_denoise_luma_enabled": false,
+    "low_light_denoise_luma_threshold": 32,
+    "low_light_denoise_luma_blend": 0.85,
     "device_profiles": {
       "16MP USB Camera": "webcam_2k_4_3",
       "Arducam B0497": "arducam_b0497_1080p60"
@@ -146,7 +149,10 @@
         "low_light_denoise_ema_alpha": 0.2,
         "low_light_denoise_dark_luma_threshold": 45,
         "low_light_denoise_kernel_size": 7,
-        "low_light_denoise_processing_size": [160, 90]
+        "low_light_denoise_processing_size": [160, 90],
+        "low_light_denoise_luma_enabled": true,
+        "low_light_denoise_luma_threshold": 32,
+        "low_light_denoise_luma_blend": 0.85
       },
       "webcam_2k_4_3": {
         "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],

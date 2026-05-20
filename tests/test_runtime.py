@@ -468,6 +468,7 @@ def test_preview_camera_applies_configured_low_light_denoise(tmp_path, monkeypat
                     "low_light_denoise_trigger_on": 2.0,
                     "low_light_denoise_trigger_off": 1.0,
                     "low_light_denoise_processing_size": [160, 90],
+                    "low_light_denoise_luma_enabled": True,
                 }
             }
         ),
