@@ -11,6 +11,7 @@ web/.env.*
 .codex/
 data/
 output/
+models/
 *.onnx
 *.engine
 tmp/
@@ -26,3 +27,6 @@ student-app/node_modules/
 .expo/
 
 .vercel
+
+# Local agent configs
+.agents/rules/antigravity-rtk-rules.md
