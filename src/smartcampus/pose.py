@@ -120,7 +120,7 @@ def _classify_orientation_pose(
             return "right", False, "Turn slightly more right"
 
     if abs(pitch_deg) >= config.vertical_pitch_min_deg:
-        return "vertical", False, "Tilt up or down a little more"
+        return "vertical", False, "Tilt up a little more"
 
     return "frontal", False, "Hold steady and keep the face centered"
 

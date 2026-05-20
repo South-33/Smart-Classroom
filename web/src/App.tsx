@@ -58,7 +58,7 @@ type ClientConfig = { recommended_api_base?: string; api_bases?: string[] };
 type CapturedFrame = { blob: Blob; step: string; timestampMs: number; guidance?: FaceGuidanceResult };
 type CaptureStep = PoseTarget & {
   id: string;
-  uploadBucket: "frontal" | "left" | "right" | "vertical" | "depth";
+  uploadBucket: "frontal" | "left_34" | "right_34" | "left" | "right" | "vertical";
 };
 type UploadProgress = {
   phase: "idle" | "creating" | "preparing" | "uploading" | "marking" | "uploaded" | "processing" | "completed" | "failed";
@@ -114,20 +114,20 @@ const POSE_TARGET_BY_BUCKET = Object.fromEntries(BASE_POSE_TARGETS.map((target) 
 const CAPTURE_STEPS: CaptureStep[] = [
   { ...POSE_TARGET_BY_BUCKET.frontal, id: "frontal-1", uploadBucket: "frontal", title: "Look straight", instruction: "Face the guide and hold still" },
   { ...POSE_TARGET_BY_BUCKET.frontal, id: "frontal-2", uploadBucket: "frontal", title: "Look straight again", instruction: "Hold the same clear front-facing pose" },
-  { ...POSE_TARGET_BY_BUCKET.left, id: "left-1", uploadBucket: "left", title: "Turn left", instruction: "Use a gentle three-quarter turn" },
-  { ...POSE_TARGET_BY_BUCKET.left, id: "left-2", uploadBucket: "left", title: "Hold left", instruction: "Keep the same left turn steady" },
-  { ...POSE_TARGET_BY_BUCKET.right, id: "right-1", uploadBucket: "right", title: "Turn right", instruction: "Use a gentle three-quarter turn" },
-  { ...POSE_TARGET_BY_BUCKET.right, id: "right-2", uploadBucket: "right", title: "Hold right", instruction: "Keep the same right turn steady" },
+  { ...POSE_TARGET_BY_BUCKET.left_34, id: "left-34-1", uploadBucket: "left_34", title: "Turn partly left", instruction: "Match a three-quarter left turn" },
+  { ...POSE_TARGET_BY_BUCKET.right_34, id: "right-34-1", uploadBucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn" },
+  { ...POSE_TARGET_BY_BUCKET.left, id: "left-1", uploadBucket: "left", title: "Turn left", instruction: "Use a deeper left turn" },
+  { ...POSE_TARGET_BY_BUCKET.right, id: "right-1", uploadBucket: "right", title: "Turn right", instruction: "Use a deeper right turn" },
   { ...POSE_TARGET_BY_BUCKET.up, id: "vertical-1", uploadBucket: "vertical", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly" },
-  { ...POSE_TARGET_BY_BUCKET.frontal, id: "depth-1", uploadBucket: "depth", title: "Move closer", instruction: "Move slightly closer while keeping your face centered" },
 ];
 const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
 function formatBucket(bucket: string): string {
   if (bucket === "frontal") return "Frontal";
+  if (bucket === "left_34") return "34 Left";
+  if (bucket === "right_34") return "34 Right";
   if (bucket === "left") return "Left";
   if (bucket === "right") return "Right";
-  if (bucket === "up") return "Up";
-  if (bucket === "down") return "Down";
+  if (bucket === "vertical") return "Up";
   return bucket;
 }
 
@@ -998,17 +998,16 @@ function poseVisualCue(guidance: FaceGuidanceResult | null, step: CaptureStep): 
   if (guidance && guidance.scale > 0 && guidance.scale < 0.32) return { symbol: "+", tone: "closer" };
   if (guidance && guidance.scale > 0.58) return { symbol: "-", tone: "back" };
   if (guidance && guidance.centerOffset > 0.22) return { symbol: "◎", tone: "center" };
-  if (step.bucket === "left") return { symbol: "←", tone: "turn" };
-  if (step.bucket === "right") return { symbol: "→", tone: "turn" };
+  if (step.bucket === "left" || step.bucket === "left_34") return { symbol: "←", tone: "turn" };
+  if (step.bucket === "right" || step.bucket === "right_34") return { symbol: "→", tone: "turn" };
   if (step.bucket === "up") return { symbol: "↑", tone: "turn" };
-  if (step.bucket === "down") return { symbol: "↓", tone: "turn" };
   return { symbol: "◎", tone: "center" };
 }
 
 function PoseMeter({ guidance, step }: { guidance: FaceGuidanceResult; step: CaptureStep }) {
   const smoothedPctRef = useRef<number | null>(null);
   const smoothedStepRef = useRef<string | null>(null);
-  const vertical = step.bucket === "up" || step.bucket === "down";
+  const vertical = step.bucket === "up";
   const value = vertical ? guidance.pitch : guidance.yaw;
   const target = vertical ? step.pitch : step.yaw;
   const domain: [number, number] = vertical ? [-48, 48] : [-54, 54];

@@ -18,10 +18,11 @@ from .utils import cosine_similarity, l2_normalize
 
 CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
     ("frontal", 2, "Look forward"),
-    ("left", 2, "Turn slightly left"),
-    ("right", 2, "Turn slightly right"),
-    ("vertical", 1, "Tilt slightly up or down"),
-    ("depth", 1, "Move a little closer or farther"),
+    ("left_34", 1, "Turn partly left"),
+    ("right_34", 1, "Turn partly right"),
+    ("left", 1, "Turn farther left"),
+    ("right", 1, "Turn farther right"),
+    ("vertical", 1, "Tilt slightly up"),
 )
 TARGET_SAMPLE_COUNT = sum(target for _bucket, target, _instruction in CAPTURE_PLAN)
 MAX_SAMPLES_PER_BUCKET = 5
@@ -443,18 +444,26 @@ def _evaluate_frame(
 
 
 def _pose_matches_target(pose: Any, target_bucket: str) -> bool:
-    if target_bucket == "depth":
-        return True
     if pose is None or pose.bucket in {None, "unknown"}:
         return target_bucket == "frontal"
-    # Phone front-camera recordings can disagree on mirrored orientation across
-    # browsers/devices. For the student clip path, treat either side yaw as valid
-    # for side prompts and keep the prompt bucket as the stored coverage label.
-    if target_bucket in {"left", "right"}:
-        return pose.bucket in {"left", "right"} and bool(pose.verified)
+    if target_bucket == "left_34":
+        return _yaw_in_range(pose, -30.0, -14.0)
+    if target_bucket == "right_34":
+        return _yaw_in_range(pose, 14.0, 30.0)
+    if target_bucket == "left":
+        return _yaw_in_range(pose, -46.0, -30.0)
+    if target_bucket == "right":
+        return _yaw_in_range(pose, 30.0, 46.0)
     if target_bucket == "vertical":
         return pose.bucket == "vertical" and bool(pose.verified)
     return pose.bucket == target_bucket and bool(pose.verified)
+
+
+def _yaw_in_range(pose: Any, low: float, high: float) -> bool:
+    yaw = getattr(pose, "yaw_deg", None)
+    if yaw is None:
+        return False
+    return low <= float(yaw) <= high and bool(getattr(pose, "verified", False))
 
 
 def _pose_rejection(pose: Any, target_bucket: str) -> str:

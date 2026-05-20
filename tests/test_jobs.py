@@ -109,7 +109,7 @@ def test_start_enrollment_session_creates_collecting_state(tmp_path) -> None:
 
     assert session["status"] == "collecting"
     assert session["accepted_count"] == 0
-    assert session["target_count"] == 8
+    assert session["target_count"] == 7
     assert session["coverage"][0]["bucket"] == "frontal"
     assert session["pose_target_bucket"] == "frontal"
     assert session["pose_streak_count"] == 1

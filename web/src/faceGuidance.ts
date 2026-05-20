@@ -1,6 +1,6 @@
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 
-export type PoseBucket = "frontal" | "left" | "right" | "up" | "down";
+export type PoseBucket = "frontal" | "left_34" | "right_34" | "left" | "right" | "up";
 
 export type PoseTarget = {
   bucket: PoseBucket;
@@ -162,28 +162,22 @@ const UP_GUIDE: StaticGuidePath[] = [
   { id: "mouth", points: [[0.36, 0.7], [0.45, 0.67], [0.55, 0.67], [0.64, 0.7], [0.55, 0.75], [0.45, 0.75], [0.36, 0.7]] },
 ];
 
-const DOWN_GUIDE: StaticGuidePath[] = [
-  { id: "outline", points: [[0.25, 0.2], [0.2, 0.33], [0.21, 0.5], [0.29, 0.67], [0.4, 0.78], [0.5, 0.82], [0.6, 0.78], [0.71, 0.67], [0.79, 0.5], [0.8, 0.33], [0.75, 0.2]] },
-  { id: "brows", points: [[0.28, 0.34], [0.39, 0.3], [0.5, 0.32], [0.61, 0.3], [0.72, 0.34]] },
-  { id: "eyes", points: [[0.31, 0.45], [0.39, 0.43], [0.47, 0.45], [0.53, 0.45], [0.61, 0.43], [0.69, 0.45]] },
-  { id: "nose", points: [[0.5, 0.43], [0.48, 0.56], [0.46, 0.63], [0.5, 0.66], [0.54, 0.63]] },
-  { id: "mouth", points: [[0.38, 0.7], [0.46, 0.68], [0.54, 0.68], [0.62, 0.7]] },
-];
-
 const POSE_GUIDE_PATHS: Record<PoseBucket, StaticGuidePath[]> = {
   frontal: FRONTAL_GUIDE,
+  left_34: LEFT_GUIDE,
+  right_34: mirrorGuide(LEFT_GUIDE),
   left: LEFT_GUIDE,
   right: mirrorGuide(LEFT_GUIDE),
   up: UP_GUIDE,
-  down: DOWN_GUIDE,
 };
 
 const POSE_TARGETS: PoseTarget[] = [
   { bucket: "frontal", title: "Look straight", instruction: "Face the guide and hold still", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
-  { bucket: "left", title: "Turn left", instruction: "Use a gentle three-quarter turn", yaw: [-38, -20], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "right", title: "Turn right", instruction: "Use a gentle three-quarter turn", yaw: [20, 38], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "left_34", title: "Turn partly left", instruction: "Match a three-quarter left turn", yaw: [-30, -14], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn", yaw: [14, 30], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "left", title: "Turn left", instruction: "Use a deeper left turn", yaw: [-46, -30], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "right", title: "Turn right", instruction: "Use a deeper right turn", yaw: [30, 46], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [20, 36], roll: [-12, 12] },
-  { bucket: "down", title: "Lower chin", instruction: "Look slightly down without hiding your face", yaw: [-16, 16], pitch: [-36, -20], roll: [-12, 12] },
 ];
 
 const HOLD_MS = 700;
@@ -518,21 +512,17 @@ function guidancePrompt(input: {
   if (!input.scaleOk) return input.scale < TARGET_FACE_SCALE[0] ? "Move closer." : "Move back.";
   if (!input.centerOk) return "Move your face into the guide.";
   if (!input.poseOk) {
-    if (input.target.bucket === "left") {
+    if (input.target.bucket === "left" || input.target.bucket === "left_34") {
       if (input.yaw > input.target.yaw[1]) return "Turn farther left.";
       if (input.yaw < input.target.yaw[0]) return "Turn slightly back.";
     }
-    if (input.target.bucket === "right") {
+    if (input.target.bucket === "right" || input.target.bucket === "right_34") {
       if (input.yaw < input.target.yaw[0]) return "Turn farther right.";
       if (input.yaw > input.target.yaw[1]) return "Turn slightly back.";
     }
     if (input.target.bucket === "up") {
       if (input.pitch < input.target.pitch[0]) return "Lift your chin.";
       if (input.pitch > input.target.pitch[1]) return "Lower slightly.";
-    }
-    if (input.target.bucket === "down") {
-      if (input.pitch > input.target.pitch[1]) return "Lower your chin.";
-      if (input.pitch < input.target.pitch[0]) return "Lift slightly.";
     }
     return "Look straight ahead.";
   }

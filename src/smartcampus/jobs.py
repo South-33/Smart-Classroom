@@ -25,10 +25,11 @@ from .utils import cosine_similarity, l2_normalize
 
 ENROLLMENT_CAPTURE_PLAN = (
     ("frontal", 2, "Look forward and hold steady"),
-    ("left", 2, "Turn slightly left"),
-    ("right", 2, "Turn slightly right"),
-    ("vertical", 1, "Tilt slightly up or down"),
-    ("depth", 1, "Move a little closer or farther")
+    ("left_34", 1, "Turn partly left"),
+    ("right_34", 1, "Turn partly right"),
+    ("left", 1, "Turn farther left"),
+    ("right", 1, "Turn farther right"),
+    ("vertical", 1, "Tilt slightly up")
 )
 ENROLLMENT_TARGET_SAMPLES = sum(target for _bucket, target, _instruction in ENROLLMENT_CAPTURE_PLAN)
 ENROLLMENT_DURATION_SECONDS = 10.0
@@ -1835,17 +1836,19 @@ class JobManager:
     def _pose_hint_for_target(self, target_bucket: str, track: TrackSnapshot) -> str:
         pose_bucket = track.pose_bucket
         if pose_bucket is None:
-            if target_bucket == "depth":
-                return "Move a little closer or farther"
             if target_bucket == "frontal":
                 return "Look straight at the camera"
+            if target_bucket == "left_34":
+                return "Turn partly left"
+            if target_bucket == "right_34":
+                return "Turn partly right"
             if target_bucket == "left":
-                return "Turn slightly left"
+                return "Turn farther left"
             if target_bucket == "right":
-                return "Turn slightly right"
+                return "Turn farther right"
             if target_bucket == "vertical":
-                return "Tilt your head up or down a bit more"
-            return "Move a little closer or farther"
+                return "Tilt your head up a bit more"
+            return "Face the camera clearly"
 
         if target_bucket == "frontal":
             if pose_bucket == "frontal":
@@ -1858,7 +1861,7 @@ class JobManager:
                 return "Turn back left"
             if pose_bucket == "vertical":
                 return "Level your face, then turn left"
-            return "Turn slightly left"
+            return "Turn farther left"
         if target_bucket == "right":
             if pose_bucket == "right":
                 return "Hold steady in a right pose"
@@ -1866,12 +1869,28 @@ class JobManager:
                 return "Turn back right"
             if pose_bucket == "vertical":
                 return "Level your face, then turn right"
-            return "Turn slightly right"
+            return "Turn farther right"
+        if target_bucket == "left_34":
+            if pose_bucket == "left":
+                return "Hold steady in a partial left pose"
+            if pose_bucket == "right":
+                return "Turn back left"
+            if pose_bucket == "vertical":
+                return "Level your face, then turn partly left"
+            return "Turn partly left"
+        if target_bucket == "right_34":
+            if pose_bucket == "right":
+                return "Hold steady in a partial right pose"
+            if pose_bucket == "left":
+                return "Turn back right"
+            if pose_bucket == "vertical":
+                return "Level your face, then turn partly right"
+            return "Turn partly right"
         if target_bucket == "vertical":
             if pose_bucket == "vertical":
-                return "Hold steady in a tilted pose"
-            return "Tilt your head up or down a bit more"
-        return "Move a little closer or farther"
+                return "Hold steady with your chin lifted"
+            return "Tilt your head up a bit more"
+        return "Face the camera clearly"
 
     def _pose_verified_for_target(
         self,
@@ -1901,26 +1920,15 @@ class JobManager:
             session.pose_reason = "Pose estimation unavailable; accepting without orientation guidance"
             return True
 
-        if target_bucket == "depth":
-            baseline_size = self._frontal_baseline_face_size(session)
-            if baseline_size is None:
-                session.pose_reason = "Collect frontal samples first"
-                return False
-            if track.pose_face_size is None or track.pose_face_size <= 0:
-                session.pose_reason = "No usable face size for depth check"
-                return False
-            size_delta = abs(track.pose_face_size - baseline_size) / max(float(baseline_size), 1.0)
-            verified = size_delta >= session.pose_depth_face_size_delta_ratio
-            session.pose_verified = verified
-            if verified:
-                direction = "closer" if track.pose_face_size > baseline_size else "farther"
-                session.pose_reason = f"Depth verified ({direction}, {size_delta * 100.0:.0f}% size change)"
-            else:
-                remaining = max(0.0, session.pose_depth_face_size_delta_ratio - size_delta)
-                session.pose_reason = f"Move a little closer or farther ({remaining * 100.0:.0f}% more size change needed)"
-            return verified
-
-        if target_bucket == "vertical":
+        if target_bucket == "left_34":
+            verified = self._track_yaw_in_range(track, -30.0, -14.0)
+        elif target_bucket == "right_34":
+            verified = self._track_yaw_in_range(track, 14.0, 30.0)
+        elif target_bucket == "left":
+            verified = self._track_yaw_in_range(track, -46.0, -30.0)
+        elif target_bucket == "right":
+            verified = self._track_yaw_in_range(track, 30.0, 46.0)
+        elif target_bucket == "vertical":
             verified = track.pose_bucket == "vertical" and bool(track.pose_verified)
         else:
             verified = track.pose_bucket == target_bucket and bool(track.pose_verified)
@@ -1928,6 +1936,12 @@ class JobManager:
         session.pose_verified = verified
         session.pose_reason = track.pose_reason if verified else self._pose_hint_for_target(target_bucket, track)
         return verified
+
+    @staticmethod
+    def _track_yaw_in_range(track: TrackSnapshot, low: float, high: float) -> bool:
+        if track.pose_yaw_deg is None:
+            return False
+        return low <= float(track.pose_yaw_deg) <= high and bool(track.pose_verified)
 
     def _sample_quality_score(self, session: EnrollmentSessionRecord, track: TrackSnapshot) -> tuple[float, int]:
         face_size = 0

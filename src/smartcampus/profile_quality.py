@@ -11,7 +11,7 @@ from .identity import EnrollmentRecord, EnrollmentSample
 from .utils import cosine_similarity, l2_normalize
 
 
-POSE_BUCKETS = ("frontal", "left", "right", "vertical", "depth")
+POSE_BUCKETS = ("frontal", "left_34", "right_34", "left", "right", "vertical")
 
 
 class ProfileLike(Protocol):
@@ -357,12 +357,16 @@ def _coverage(samples: list[GuestSample]) -> float:
     buckets = {sample.pose_bucket for sample in samples if sample.pose_bucket}
     score = 0.0
     if "frontal" in buckets:
-        score += 0.42
+        score += 0.38
+    if "left_34" in buckets:
+        score += 0.12
+    if "right_34" in buckets:
+        score += 0.12
     if "left" in buckets:
-        score += 0.18
+        score += 0.14
     if "right" in buckets:
-        score += 0.18
-    if buckets.intersection({"vertical", "depth"}):
+        score += 0.14
+    if "vertical" in buckets:
         score += 0.10
     useful_count = sum(1 for sample in samples if sample.usefulness >= 0.72)
     score += min(0.12, useful_count * 0.03)
@@ -496,7 +500,12 @@ def _profile_needs(
         best_by_pose[sample.pose_bucket] = max(best_by_pose.get(sample.pose_bucket, 0.0), sample.usefulness)
     if best_by_pose.get("frontal", 0.0) < config.stable_sample_usefulness:
         needs.append("better_frontal")
-    if max(best_by_pose.get("left", 0.0), best_by_pose.get("right", 0.0)) < config.min_sample_usefulness:
+    if max(
+        best_by_pose.get("left", 0.0),
+        best_by_pose.get("right", 0.0),
+        best_by_pose.get("left_34", 0.0),
+        best_by_pose.get("right_34", 0.0),
+    ) < config.min_sample_usefulness:
         needs.append("side_or_three_quarter")
     if float(np.mean([sample.usefulness for sample in samples])) < config.stable_sample_usefulness:
         needs.append("clearer_lighting_or_sharper_crop")

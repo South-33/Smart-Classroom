@@ -482,7 +482,12 @@ def profile_needs(profile: GuestProfile, config: GuestMemoryConfig) -> list[str]
     if frontal_score < config.stable_sample_usefulness:
         needs.append("better_frontal")
 
-    useful_side = max(best_by_pose.get("left", 0.0), best_by_pose.get("right", 0.0))
+    useful_side = max(
+        best_by_pose.get("left", 0.0),
+        best_by_pose.get("right", 0.0),
+        best_by_pose.get("left_34", 0.0),
+        best_by_pose.get("right_34", 0.0),
+    )
     if useful_side < config.min_sample_usefulness:
         needs.append("side_or_three_quarter")
 
@@ -550,7 +555,7 @@ def _should_replace_sample(existing: GuestSample, candidate: GuestSample) -> boo
 
 def _select_profile_samples(samples: list[GuestSample], limit: int) -> list[GuestSample]:
     selected: list[GuestSample] = []
-    for pose in ("frontal", "left", "right", "vertical", "depth", None):
+    for pose in ("frontal", "left_34", "right_34", "left", "right", "vertical", None):
         pose_samples = [sample for sample in samples if sample.pose_bucket == pose]
         if not pose_samples:
             continue
@@ -584,7 +589,7 @@ def _diversity_component(samples: list[GuestSample]) -> float:
 def _pose_score(bucket: str | None) -> float:
     if bucket == "frontal":
         return 1.0
-    if bucket in {"left", "right", "vertical", "depth"}:
+    if bucket in {"left_34", "right_34", "left", "right", "vertical"}:
         return 0.72
     return 0.55
 
