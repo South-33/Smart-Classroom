@@ -72,10 +72,10 @@ After installing the package, run:
 
 ```bash
 python tools/jetson_smoke_test.py
-python tools/check_runtime_acceleration.py --allow-cpu
+python tools/check_runtime_acceleration.py --allow-cpu --json
 ```
 
-The smoke test reports platform, Jetson release files, package versions, available ONNX Runtime providers, PyTorch CUDA state, OpenCV build hints, model files, and import health. It intentionally does not fail just because CUDA or TensorRT is missing; use `tools/check_runtime_acceleration.py` to enforce acceleration once the environment is supposed to be ready.
+The smoke test reports platform, Jetson release files, package versions, available ONNX Runtime providers, PyTorch CUDA state, OpenCV build hints, model files, and import health. It intentionally does not fail just because CUDA or TensorRT is missing; use `tools/check_runtime_acceleration.py` without `--allow-cpu`, and with `--require-trt` when TensorRT is expected, to enforce acceleration once the environment is supposed to be ready.
 
 ## Camera Checks
 
@@ -100,7 +100,7 @@ For two-camera testing, plug both cameras into the Jetson or a powered USB topol
 Run in this order so failures are easy to localize:
 
 ```bash
-python tools/check_runtime_acceleration.py --allow-cpu
+python tools/check_runtime_acceleration.py --allow-cpu --json
 python tools/benchmark_yolo_only.py
 python tools/benchmark_full_pipeline.py --output output/jetson_full_pipeline.json
 python tools/benchmark_dual_stream.py --output output/jetson_dual_stream.json

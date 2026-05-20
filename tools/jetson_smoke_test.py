@@ -220,9 +220,9 @@ def main() -> int:
         print(f"python: {report['platform']['executable']}")
         print(f"platform: {report['platform']['platform']} ({report['platform']['machine']})")
         print(f"jetson: {report['jetson']['is_probably_jetson']}")
-        if report["jetson"]["device_tree_model"]:
+        if report["jetson"].get("device_tree_model"):
             print(f"device: {report['jetson']['device_tree_model']}")
-        if report["jetson"]["nv_tegra_release"]:
+        if report["jetson"].get("nv_tegra_release"):
             print(f"nv_tegra: {report['jetson']['nv_tegra_release']}")
         print()
         for name, status in report["packages"].items():

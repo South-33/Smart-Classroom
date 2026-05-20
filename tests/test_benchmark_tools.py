@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 import sys
 
@@ -32,6 +33,8 @@ benchmark_adaface_batch = _load_tool_module("benchmark_adaface_batch")
 benchmark_cross_stream_faceid = _load_tool_module("benchmark_cross_stream_faceid")
 benchmark_dual_scheduler_sim = _load_tool_module("benchmark_dual_scheduler_sim")
 benchmark_dual_faceid_scheduler_sim = _load_tool_module("benchmark_dual_faceid_scheduler_sim")
+jetson_smoke_test = _load_tool_module("jetson_smoke_test")
+check_runtime_acceleration = _load_tool_module("check_runtime_acceleration")
 
 
 def test_yolo_benchmark_resolves_models_without_duplicates() -> None:
@@ -217,3 +220,59 @@ def test_passage_counter_expected_direction_tracks_reverse_variants(
 ) -> None:
     assert evaluate_passage_counter.expected_direction_for_variant(base_expected, variant) == expected
     assert evaluate_passage_counter.expected_predictions(expected) == ([] if expected == "none" else [expected])
+
+
+def test_jetson_smoke_test_json_report_stays_hardware_optional(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_module_status(name: str) -> dict[str, object]:
+        return {"ok": True, "version": f"{name}-version", "file": f"/fake/{name}.py"}
+
+    monkeypatch.setattr(jetson_smoke_test, "_module_status", fake_module_status)
+    monkeypatch.setattr(jetson_smoke_test, "_torch_info", lambda: {"ok": True, "cuda_available": False})
+    monkeypatch.setattr(jetson_smoke_test, "_onnxruntime_info", lambda: {"ok": True, "providers": ["CPUExecutionProvider"]})
+    monkeypatch.setattr(jetson_smoke_test, "_opencv_info", lambda include_build: {"ok": True, "has_gstreamer_hint": False})
+    monkeypatch.setattr(jetson_smoke_test, "_jetson_release_info", lambda: {"is_probably_jetson": False})
+    monkeypatch.setattr(jetson_smoke_test, "_model_file_info", lambda: {})
+    monkeypatch.setattr(jetson_smoke_test, "_camera_probe", lambda camera: None)
+    monkeypatch.setattr(sys, "argv", ["jetson_smoke_test.py", "--json"])
+
+    assert jetson_smoke_test.main() == 0
+    output = json.loads(capsys.readouterr().out)
+
+    assert output["summary"]["ok"] is True
+    assert output["packages"]["torch"]["cuda_available"] is False
+    assert output["packages"]["onnxruntime"]["providers"] == ["CPUExecutionProvider"]
+    assert "CUDA/TensorRT availability is reported here but not enforced" in output["summary"]["notes"][0]
+
+
+def test_jetson_smoke_test_fails_only_required_imports(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        jetson_smoke_test,
+        "_module_status",
+        lambda name: {"ok": name != "ultralytics", "error": "missing ultralytics"},
+    )
+    monkeypatch.setattr(jetson_smoke_test, "_torch_info", lambda: {"ok": False, "error": "missing torch"})
+    monkeypatch.setattr(jetson_smoke_test, "_onnxruntime_info", lambda: {"ok": False, "error": "missing ort"})
+    monkeypatch.setattr(jetson_smoke_test, "_opencv_info", lambda include_build: {"ok": True, "has_gstreamer_hint": False})
+    monkeypatch.setattr(jetson_smoke_test, "_jetson_release_info", lambda: {"is_probably_jetson": False})
+    monkeypatch.setattr(jetson_smoke_test, "_model_file_info", lambda: {})
+    monkeypatch.setattr(jetson_smoke_test, "_project_import_info", lambda: {"smartcampus.pipeline": {"ok": True}})
+    monkeypatch.setattr(jetson_smoke_test, "_camera_probe", lambda camera: None)
+    monkeypatch.setattr(sys, "argv", ["jetson_smoke_test.py"])
+
+    assert jetson_smoke_test.main() == 1
+    output = capsys.readouterr().out
+
+    assert "ultralytics: FAIL missing ultralytics" in output
+    assert "torch: FAIL missing torch" in output
+    assert "summary: failed" in output
+
+
+def test_acceleration_hint_is_platform_specific() -> None:
+    assert "JetPack-matched" in check_runtime_acceleration._install_hint(True)
+    assert "onnxruntime-gpu" in check_runtime_acceleration._install_hint(False)
