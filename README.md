@@ -430,11 +430,14 @@ tools/
   benchmark_dual_scheduler_sim.py - fast scheduler simulation for random-FPS paired cameras
   benchmark_adaface_batch.py - isolated AdaFace face-ID sequential-vs-batched embedding harness
   benchmark_cross_stream_faceid.py - split-stream vs shared cross-stream AdaFace face-ID batching harness
+  jetson_smoke_test.py      - Jetson/ARM64 environment readiness report before heavy benchmarks
   calibrate_face_quality_gate.py - export quality-gate crop metrics/reason folders for threshold tuning
   test_antispoof.py          - debug harness: run exact crop/preprocess/infer on a saved frame
 
 web/ - browser debug console (frozen; not the active harness)
 ```
+
+Jetson pilot preparation lives in [`docs/jetson.md`](docs/jetson.md). Use it before first Xavier NX or Orin Nano Super bring-up; it keeps Jetson work scoped to portability and benchmark evidence instead of reshaping the project around the weaker Xavier test board.
 
 ---
 

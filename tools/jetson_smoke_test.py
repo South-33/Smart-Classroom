@@ -1,0 +1,258 @@
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import platform
+import sys
+from pathlib import Path
+from typing import Any
+
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+SRC_DIR = ROOT_DIR / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+
+def _read_text(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return None
+
+
+def _module_status(name: str) -> dict[str, Any]:
+    try:
+        module = importlib.import_module(name)
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    return {
+        "ok": True,
+        "version": getattr(module, "__version__", None),
+        "file": getattr(module, "__file__", None),
+    }
+
+
+def _torch_info() -> dict[str, Any]:
+    status = _module_status("torch")
+    if not status["ok"]:
+        return status
+    import torch
+
+    cuda_available = bool(torch.cuda.is_available())
+    return {
+        **status,
+        "cuda_available": cuda_available,
+        "torch_cuda_version": getattr(torch.version, "cuda", None),
+        "cuda_device": torch.cuda.get_device_name(0) if cuda_available else None,
+        "device_count": torch.cuda.device_count() if cuda_available else 0,
+    }
+
+
+def _onnxruntime_info() -> dict[str, Any]:
+    status = _module_status("onnxruntime")
+    if not status["ok"]:
+        return status
+    import onnxruntime as ort
+
+    return {
+        **status,
+        "providers": ort.get_available_providers(),
+    }
+
+
+def _opencv_info(include_build: bool) -> dict[str, Any]:
+    status = _module_status("cv2")
+    if not status["ok"]:
+        return status
+    import cv2
+
+    info: dict[str, Any] = {
+        **status,
+        "has_gstreamer_hint": None,
+        "videoio_backends": [],
+    }
+    try:
+        info["videoio_backends"] = [int(backend) for backend in cv2.videoio_registry.getBackends()]
+    except Exception as exc:
+        info["videoio_backends_error"] = f"{type(exc).__name__}: {exc}"
+    try:
+        build_info = cv2.getBuildInformation()
+        info["has_gstreamer_hint"] = "GStreamer:                   YES" in build_info
+        if include_build:
+            info["build_info"] = build_info
+    except Exception as exc:
+        info["build_info_error"] = f"{type(exc).__name__}: {exc}"
+    return info
+
+
+def _jetson_release_info() -> dict[str, Any]:
+    nv_tegra = _read_text(Path("/etc/nv_tegra_release"))
+    os_release = _read_text(Path("/etc/os-release"))
+    device_tree_model = _read_text(Path("/proc/device-tree/model"))
+    return {
+        "is_probably_jetson": bool(nv_tegra or (device_tree_model and "NVIDIA Jetson" in device_tree_model)),
+        "nv_tegra_release": nv_tegra,
+        "device_tree_model": device_tree_model,
+        "os_release": os_release,
+    }
+
+
+def _model_file_info() -> dict[str, Any]:
+    paths = {
+        "yolo26n": ROOT_DIR / "yolo26n.pt",
+        "yolo26s": ROOT_DIR / "yolo26s.pt",
+        "adaface_ir101": ROOT_DIR / "data" / "models" / "adaface_ir101_ms1mv2.pt",
+        "antispoof": ROOT_DIR / "data" / "models" / "antispoof.onnx",
+    }
+    return {
+        name: {
+            "exists": path.exists(),
+            "path": str(path),
+            "size_mb": round(path.stat().st_size / (1024 * 1024), 2) if path.exists() else None,
+        }
+        for name, path in paths.items()
+    }
+
+
+def _project_import_info() -> dict[str, Any]:
+    modules = [
+        "smartcampus.config",
+        "smartcampus.presets",
+        "smartcampus.runtime",
+        "smartcampus.pipeline",
+        "smartcampus.backends.ultralytics_tracker",
+        "smartcampus.backends.adaface_embedder",
+    ]
+    return {name: _module_status(name) for name in modules}
+
+
+def _camera_probe(camera: int | None) -> dict[str, Any] | None:
+    if camera is None:
+        return None
+    try:
+        import cv2
+    except Exception as exc:
+        return {"ok": False, "error": f"cv2 import failed: {type(exc).__name__}: {exc}"}
+
+    capture = cv2.VideoCapture(camera)
+    try:
+        opened = bool(capture.isOpened())
+        grabbed = False
+        width = height = fps = None
+        if opened:
+            grabbed, _frame = capture.read()
+            width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+            height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+            fps = float(capture.get(cv2.CAP_PROP_FPS) or 0.0)
+        return {
+            "ok": opened and bool(grabbed),
+            "camera": camera,
+            "opened": opened,
+            "grabbed_frame": bool(grabbed),
+            "width": width,
+            "height": height,
+            "fps": fps,
+        }
+    finally:
+        capture.release()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Report SmartCampus Jetson readiness facts without running heavy inference."
+    )
+    parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    parser.add_argument("--camera", type=int, help="Optionally try one OpenCV frame read from this camera index.")
+    parser.add_argument(
+        "--include-opencv-build",
+        action="store_true",
+        help="Include full cv2.getBuildInformation() output in JSON/text.",
+    )
+    args = parser.parse_args()
+
+    report = {
+        "platform": {
+            "python": sys.version,
+            "executable": sys.executable,
+            "machine": platform.machine(),
+            "platform": platform.platform(),
+        },
+        "jetson": _jetson_release_info(),
+        "packages": {
+            "numpy": _module_status("numpy"),
+            "cv2": _opencv_info(args.include_opencv_build),
+            "ultralytics": _module_status("ultralytics"),
+            "onnxruntime": _onnxruntime_info(),
+            "torch": _torch_info(),
+            "PySide6": _module_status("PySide6"),
+        },
+        "models": _model_file_info(),
+        "project_imports": _project_import_info(),
+        "camera_probe": _camera_probe(args.camera),
+    }
+
+    required_import_failures = [
+        name
+        for name, status in report["project_imports"].items()
+        if not status.get("ok")
+    ]
+    package_failures = [
+        name
+        for name in ("numpy", "cv2", "ultralytics")
+        if not report["packages"][name].get("ok")
+    ]
+    exit_code = 1 if required_import_failures or package_failures else 0
+    report["summary"] = {
+        "ok": exit_code == 0,
+        "required_import_failures": required_import_failures,
+        "package_failures": package_failures,
+        "notes": [
+            "CUDA/TensorRT availability is reported here but not enforced; run tools/check_runtime_acceleration.py to enforce it.",
+            "Missing AdaFace or antispoof model files may be normal before first run/download.",
+        ],
+    }
+
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        print(f"python: {report['platform']['executable']}")
+        print(f"platform: {report['platform']['platform']} ({report['platform']['machine']})")
+        print(f"jetson: {report['jetson']['is_probably_jetson']}")
+        if report["jetson"]["device_tree_model"]:
+            print(f"device: {report['jetson']['device_tree_model']}")
+        if report["jetson"]["nv_tegra_release"]:
+            print(f"nv_tegra: {report['jetson']['nv_tegra_release']}")
+        print()
+        for name, status in report["packages"].items():
+            if status.get("ok"):
+                extra = ""
+                if name == "onnxruntime":
+                    extra = f" providers={status.get('providers')}"
+                elif name == "torch":
+                    extra = f" cuda={status.get('cuda_available')} device={status.get('cuda_device')}"
+                elif name == "cv2":
+                    extra = f" gstreamer={status.get('has_gstreamer_hint')}"
+                print(f"{name}: ok version={status.get('version')}{extra}")
+            else:
+                print(f"{name}: FAIL {status.get('error')}")
+        print()
+        for name, status in report["project_imports"].items():
+            print(f"{name}: {'ok' if status.get('ok') else 'FAIL ' + str(status.get('error'))}")
+        print()
+        for name, status in report["models"].items():
+            print(f"{name}: exists={status['exists']} size_mb={status['size_mb']} path={status['path']}")
+        if report["camera_probe"] is not None:
+            print()
+            print(f"camera_probe: {report['camera_probe']}")
+        print()
+        print(f"summary: {'ok' if exit_code == 0 else 'failed'}")
+        for note in report["summary"]["notes"]:
+            print(f"- {note}")
+
+    return exit_code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

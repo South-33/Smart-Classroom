@@ -1,0 +1,139 @@
+# Jetson Pilot Runbook
+
+SmartCampus should use Jetson as the first pilot edge target, not as the long-term architecture ceiling. Use Xavier NX testing to harden ARM64, JetPack, camera, CUDA, TensorRT, and thermal behavior. Do not make drastic pipeline changes only because Xavier NX is slower than the planned Orin Nano Super pilot board or the later 4080-class scaled rig.
+
+## Target Boards
+
+| Board | Recommended NVIDIA stack | What to trust |
+| --- | --- | --- |
+| Jetson Xavier NX 16GB | JetPack 5.1.x / Jetson Linux R35.x / Ubuntu 20.04 | Compatibility, camera behavior, ARM64 dependency issues, and pessimistic performance stress. |
+| Jetson Orin Nano Super | JetPack 6.2.x or newer supported JetPack 6 image / Jetson Linux R36.x / Ubuntu 22.04 | Final first-pilot validation, power mode, and real edge FPS/cadence decisions. |
+
+NVIDIA describes JetPack as the Jetson development stack that includes the Ubuntu desktop environment, Jetson Linux, CUDA, cuDNN, TensorRT, multimedia, graphics, and computer-vision libraries. JetPack 6.2.1 is Ubuntu 22.04 based, while Xavier NX should remain on the latest supported R35/JetPack 5 line unless NVIDIA or the carrier-board vendor explicitly supports something newer.
+
+Sources:
+
+- NVIDIA JetPack introduction: https://docs.nvidia.com/jetson/jetpack/introduction/index.html
+- JetPack 6.2 release notes and Orin Super Mode: https://docs.nvidia.com/jetson/jetpack/6.2/release-notes/index.html
+- JetPack 6.2 install/setup notes: https://docs.nvidia.com/jetson/jetpack/6.2/install-setup/index.html
+- Jetson Linux R36.4.4 Orin Nano Super power modes: https://docs.nvidia.com/jetson/archives/r36.4.4/DeveloperGuide/SD/PlatformPowerAndPerformance/JetsonOrinNanoSeriesJetsonOrinNxSeriesAndJetsonAgxOrinSeries.html
+
+## Operating Model
+
+Keep the laptop as the main development machine. Treat the Jetson as a remote hardware runner with the cameras attached.
+
+Recommended flow:
+
+1. Flash the official NVIDIA image for the board.
+2. Complete first boot with a monitor/TV once if possible.
+3. Enable SSH.
+4. Install Tailscale or keep both machines on the same LAN.
+5. Clone this repository on the Jetson.
+6. Use laptop edits plus git sync, or VS Code Remote SSH when working directly in the Jetson checkout.
+
+Use the Jetson GUI only when testing the actual desktop operator experience. For performance work, prefer headless command-line benchmarks so the desktop compositor and remote display do not distort timings.
+
+## First Boot Checklist
+
+Run these on the Jetson before installing SmartCampus:
+
+```bash
+cat /etc/nv_tegra_release
+cat /etc/os-release
+uname -m
+nvpmodel -q
+tegrastats
+```
+
+For Orin Nano Super, confirm the board was flashed with a Super-capable configuration before assuming MAXN_SUPER behavior is available. NVIDIA notes that some upgrades alone do not enable Super Mode if the original flash configuration did not support it.
+
+## Python Environment
+
+Use a virtual environment. Prefer NVIDIA-provided or Jetson-compatible wheels for PyTorch and acceleration packages; generic x86_64 install commands from a laptop are not portable to ARM64.
+
+```bash
+sudo apt update
+sudo apt install -y python3-venv python3-pip git v4l-utils
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -e ".[prototype]"
+```
+
+Then install the Jetson-compatible PyTorch/torchvision package that matches the JetPack release. Do not assume the normal PyPI `torch` wheel is correct on Jetson.
+
+OpenCV note: `opencv-python` can work for many tasks, but Jetson camera behavior may be better with system/GStreamer-enabled OpenCV. If camera capture looks wrong, verify `cv2.getBuildInformation()` before changing SmartCampus code.
+
+ONNX Runtime note: `onnxruntime-gpu` in `pyproject.toml` is a laptop-friendly dependency, but Jetson may require a JetPack-specific ONNX Runtime build. If `CUDAExecutionProvider` or `TensorrtExecutionProvider` is missing, treat that as an environment issue first.
+
+## Smoke Test
+
+After installing the package, run:
+
+```bash
+python tools/jetson_smoke_test.py
+python tools/check_runtime_acceleration.py --allow-cpu
+```
+
+The smoke test reports platform, Jetson release files, package versions, available ONNX Runtime providers, PyTorch CUDA state, OpenCV build hints, model files, and import health. It intentionally does not fail just because CUDA or TensorRT is missing; use `tools/check_runtime_acceleration.py` to enforce acceleration once the environment is supposed to be ready.
+
+## Camera Checks
+
+List devices:
+
+```bash
+v4l2-ctl --list-devices
+v4l2-ctl --list-formats-ext -d /dev/video0
+```
+
+Then run the project camera harness:
+
+```bash
+python tools/camera_diagnostics.py --camera 0 --preview-frames 120 --warmup-frames 20 --log-every 30
+python tools/camera_diagnostics.py --camera 1 --preview-frames 120 --warmup-frames 20 --log-every 30
+```
+
+For two-camera testing, plug both cameras into the Jetson or a powered USB topology that can actually sustain them. If capture drops or freezes, check USB bandwidth, power, negotiated format, and `tegrastats` before changing detection code.
+
+## Benchmark Order
+
+Run in this order so failures are easy to localize:
+
+```bash
+python tools/check_runtime_acceleration.py --allow-cpu
+python tools/benchmark_yolo_only.py
+python tools/benchmark_full_pipeline.py --output output/jetson_full_pipeline.json
+python tools/benchmark_dual_stream.py --output output/jetson_dual_stream.json
+```
+
+If benchmark defaults need local fixture paths, adjust only the command arguments or local config. Do not commit private camera clips, manifests, or bulky output.
+
+## Optimization Boundaries
+
+Good Jetson-driven fixes:
+
+- Reduce copies between camera, OpenCV, NumPy, Torch, and ONNX Runtime.
+- Make install and diagnostics honest on ARM64.
+- Keep camera capture and AI processing decoupled.
+- Keep TensorRT/ONNX export paths reproducible.
+- Tune `detector_max_side` and presets with benchmark evidence.
+- Keep PAD disabled by default unless explicitly benchmarking blocking liveness.
+
+Avoid Jetson-overfit changes:
+
+- Rewriting the whole runtime because Xavier NX is slow.
+- Choosing final model size from Xavier-only FPS.
+- Hardcoding sleeps to force two-camera batching.
+- Making desktop UI or diagnostics worse to satisfy a weak board.
+- Moving scaled-deployment architecture away from the future stronger GPU rig path.
+
+## First Pilot Decision Gate
+
+The Orin Nano Super pilot is ready for a real decision only after:
+
+- `tools/jetson_smoke_test.py` passes import checks.
+- `tools/check_runtime_acceleration.py` sees expected GPU acceleration, or missing acceleration is explicitly accepted.
+- Both cameras pass `tools/camera_diagnostics.py` independently.
+- Single-camera full-pipeline benchmark is measured with `persist_video` off.
+- Two-camera benchmark is measured with the intended camera pair.
+- `tegrastats` shows acceptable thermals and no obvious memory pressure during the run.
