@@ -6,14 +6,16 @@ SmartCampus should use Jetson as the first pilot edge target, not as the long-te
 
 | Board | Recommended NVIDIA stack | What to trust |
 | --- | --- | --- |
-| Jetson Xavier NX 16GB | JetPack 5.1.x / Jetson Linux R35.x / Ubuntu 20.04 | Compatibility, camera behavior, ARM64 dependency issues, and pessimistic performance stress. |
+| Jetson Xavier NX 16GB | JetPack 5.1.5 / Jetson Linux 35.6.2 when available for the carrier / Ubuntu 20.04 | Compatibility, camera behavior, ARM64 dependency issues, and pessimistic performance stress. |
 | Jetson Orin Nano Super | JetPack 6.2.x or newer supported JetPack 6 image / Jetson Linux R36.x / Ubuntu 22.04 | Final first-pilot validation, power mode, and real edge FPS/cadence decisions. |
 
-NVIDIA describes JetPack as the Jetson development stack that includes the Ubuntu desktop environment, Jetson Linux, CUDA, cuDNN, TensorRT, multimedia, graphics, and computer-vision libraries. JetPack 6.2.1 is Ubuntu 22.04 based, while Xavier NX should remain on the latest supported R35/JetPack 5 line unless NVIDIA or the carrier-board vendor explicitly supports something newer.
+NVIDIA describes JetPack as the Jetson development stack that includes the Ubuntu desktop environment, Jetson Linux, CUDA, cuDNN, TensorRT, multimedia, graphics, and computer-vision libraries. JetPack 6.2.1 is Ubuntu 22.04 based, while Xavier NX should remain on the latest supported R35/JetPack 5 line unless NVIDIA or the carrier-board vendor explicitly supports something newer. NVIDIA currently lists Jetson Linux 35.6.2 as the latest production release for JetPack 5.1.5, with Ubuntu 20.04 and Xavier NX support.
 
 Sources:
 
 - NVIDIA JetPack introduction: https://docs.nvidia.com/jetson/jetpack/introduction/index.html
+- JetPack 5.1.5 release notes: https://docs.nvidia.com/jetson/archives/jetpack-archived/jetpack-515/release-notes/index.html
+- Jetson Linux 35.6.2 release page: https://developer.nvidia.com/embedded/jetson-linux-r3562
 - JetPack 6.2 release notes and Orin Super Mode: https://docs.nvidia.com/jetson/jetpack/6.2/release-notes/index.html
 - JetPack 6.2 install/setup notes: https://docs.nvidia.com/jetson/jetpack/6.2/install-setup/index.html
 - Jetson Linux R36.4.4 Orin Nano Super power modes: https://docs.nvidia.com/jetson/archives/r36.4.4/DeveloperGuide/SD/PlatformPowerAndPerformance/JetsonOrinNanoSeriesJetsonOrinNxSeriesAndJetsonAgxOrinSeries.html
