@@ -676,7 +676,8 @@ class AntiSpoofModel:
         except ImportError as exc:
             raise RuntimeError(
                 "onnxruntime is required for liveness detection. "
-                "Install with: pip install onnxruntime-gpu"
+                "Use onnxruntime-gpu on x86_64 CUDA systems, or a JetPack-compatible "
+                "ONNX Runtime build on Jetson/ARM64."
             ) from exc
 
         model_path = self._resolve_model(config)
