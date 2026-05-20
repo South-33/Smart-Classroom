@@ -38,7 +38,6 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.camera.flip_horizontal is False
     assert config.camera.low_light_denoise_enabled is False
     assert config.camera.low_light_denoise_processing_size == (320, 180)
-    assert config.camera.low_light_denoise_luma_enabled is False
 
 
 def test_empty_payload_uses_same_defaults_as_none() -> None:
@@ -81,7 +80,6 @@ def test_config_example_keeps_documented_camera_profiles() -> None:
     assert example.camera.active_profile("Arducam B0497").fps == 60.0
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_enabled is True
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_processing_size == (160, 90)
-    assert example.camera.active_profile("Arducam B0497").low_light_denoise_luma_enabled is True
     assert example.camera.resolved_profile_id("16MP USB Camera") == "webcam_2k_4_3"
     assert example.camera.active_profile("16MP USB Camera").prefer_mjpeg is True
 
@@ -156,8 +154,6 @@ def test_camera_profile_can_override_capture_preferences() -> None:
                         "low_light_denoise_enabled": True,
                         "low_light_denoise_trigger_on": 2.4,
                         "low_light_denoise_processing_size": [480, 270],
-                        "low_light_denoise_luma_enabled": True,
-                        "low_light_denoise_luma_blend": 0.5,
                     }
                 },
             }
@@ -178,8 +174,6 @@ def test_camera_profile_can_override_capture_preferences() -> None:
     assert active_profile.low_light_denoise_enabled is True
     assert active_profile.low_light_denoise_trigger_on == 2.4
     assert active_profile.low_light_denoise_processing_size == (480, 270)
-    assert active_profile.low_light_denoise_luma_enabled is True
-    assert active_profile.low_light_denoise_luma_blend == 0.5
     assert config.camera.preferred_resolutions == ((1920, 1080),)
 
 

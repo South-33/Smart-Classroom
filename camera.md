@@ -496,8 +496,8 @@ ELP vendor reply:
 
 ### Arducam Noise Probe
 
-- `tools/probe_camera_noise.py` benchmarks low-light RGB speckle using the static `Liveness test/arducam noise.mkv` fixture plus a clean-video guardrail. The runtime integration is intentionally conditional and Arducam-profile scoped: trigger on dark-region chroma speckle, then smooth Cr/Cb in dark regions plus optionally blend luma only for very dark pixels.
-- Current local evidence: the runtime filter keeps clean-video denoise off, drops noisy-clip chroma speckle from roughly `9.7 -> 0.2-0.9`, and avoids the ~55% clean-frame detail loss caused by the earlier full-frame downsample/IIR prototype. The screen-recorded preview noise showed remaining very-dark luma sparkle, so the Arducam profile enables guarded luma smoothing below luma `32`; it still needs live person/YOLO validation before treating it as a tracking fix.
+- `tools/probe_camera_noise.py` benchmarks low-light RGB speckle using the static `Liveness test/arducam noise.mkv` fixture plus a clean-video guardrail. The runtime integration is intentionally conditional and Arducam-profile scoped: trigger on dark-region chroma speckle, then smooth only Cr/Cb in dark regions while preserving original luma to avoid the detail loss seen in whole-frame downsample filters.
+- Current local evidence: the runtime dark-chroma filter keeps clean-video denoise off, drops noisy-clip chroma speckle from roughly `9.7 -> 0.2-0.9`, and avoids the ~55% clean-frame detail loss caused by the earlier full-frame downsample/IIR prototype. It still needs live person/YOLO validation before treating it as a tracking fix.
 
 ### Update Rule
 

@@ -141,9 +141,6 @@ class CameraProfile:
     low_light_denoise_dark_luma_threshold: int = 45
     low_light_denoise_kernel_size: int = 7
     low_light_denoise_processing_size: tuple[int, int] = (320, 180)
-    low_light_denoise_luma_enabled: bool = False
-    low_light_denoise_luma_threshold: int = 32
-    low_light_denoise_luma_blend: float = 0.85
 
 
 @dataclass(slots=True)
@@ -194,9 +191,6 @@ class CameraConfig:
     low_light_denoise_dark_luma_threshold: int = 45
     low_light_denoise_kernel_size: int = 7
     low_light_denoise_processing_size: tuple[int, int] = (320, 180)
-    low_light_denoise_luma_enabled: bool = False
-    low_light_denoise_luma_threshold: int = 32
-    low_light_denoise_luma_blend: float = 0.85
     # Optional named capture profiles. The active profile is selected by
     # profile_id and fully replaces the capture preferences above.
     profiles: dict[str, CameraProfile] = field(default_factory=dict)
@@ -242,9 +236,6 @@ class CameraConfig:
                 low_light_denoise_dark_luma_threshold=self.low_light_denoise_dark_luma_threshold,
                 low_light_denoise_kernel_size=self.low_light_denoise_kernel_size,
                 low_light_denoise_processing_size=self.low_light_denoise_processing_size,
-                low_light_denoise_luma_enabled=self.low_light_denoise_luma_enabled,
-                low_light_denoise_luma_threshold=self.low_light_denoise_luma_threshold,
-                low_light_denoise_luma_blend=self.low_light_denoise_luma_blend,
             )
         profile = self.profiles.get(resolved_profile_id)
         if profile is None:
@@ -442,21 +433,6 @@ def _parse_camera_profile(
             else None,
             (default.low_light_denoise_processing_size,),
         )[0],
-        low_light_denoise_luma_enabled=(
-            default.low_light_denoise_luma_enabled
-            if "low_light_denoise_luma_enabled" not in value
-            else bool(value["low_light_denoise_luma_enabled"])
-        ),
-        low_light_denoise_luma_threshold=(
-            default.low_light_denoise_luma_threshold
-            if "low_light_denoise_luma_threshold" not in value
-            else int(value["low_light_denoise_luma_threshold"])
-        ),
-        low_light_denoise_luma_blend=(
-            default.low_light_denoise_luma_blend
-            if "low_light_denoise_luma_blend" not in value
-            else float(value["low_light_denoise_luma_blend"])
-        ),
     )
 
 
@@ -643,10 +619,6 @@ def _validate_config(config: AppConfig) -> AppConfig:
     denoise_width, denoise_height = active_camera_profile.low_light_denoise_processing_size
     if denoise_width < 32 or denoise_height < 32:
         raise ValueError("camera low_light_denoise_processing_size must be >= 32x32")
-    if not 0 <= active_camera_profile.low_light_denoise_luma_threshold <= 255:
-        raise ValueError("camera low_light_denoise_luma_threshold must be between 0 and 255")
-    if not 0.0 <= active_camera_profile.low_light_denoise_luma_blend <= 1.0:
-        raise ValueError("camera low_light_denoise_luma_blend must be between 0 and 1")
     if len(config.model.face_det_size) != 2 or any(value < 32 for value in config.model.face_det_size):
         raise ValueError("model.face_det_size must contain two integers >= 32")
     lv = config.liveness
@@ -769,15 +741,6 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             camera.get("low_light_denoise_kernel_size", defaults.camera.low_light_denoise_kernel_size)
         ),
         low_light_denoise_processing_size=camera_low_light_denoise_processing_size,
-        low_light_denoise_luma_enabled=bool(
-            camera.get("low_light_denoise_luma_enabled", defaults.camera.low_light_denoise_luma_enabled)
-        ),
-        low_light_denoise_luma_threshold=int(
-            camera.get("low_light_denoise_luma_threshold", defaults.camera.low_light_denoise_luma_threshold)
-        ),
-        low_light_denoise_luma_blend=float(
-            camera.get("low_light_denoise_luma_blend", defaults.camera.low_light_denoise_luma_blend)
-        ),
     )
     camera_profiles = {
         str(profile_id): _parse_camera_profile(profile_payload, default_camera_profile)
@@ -925,9 +888,6 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             low_light_denoise_dark_luma_threshold=default_camera_profile.low_light_denoise_dark_luma_threshold,
             low_light_denoise_kernel_size=default_camera_profile.low_light_denoise_kernel_size,
             low_light_denoise_processing_size=default_camera_profile.low_light_denoise_processing_size,
-            low_light_denoise_luma_enabled=default_camera_profile.low_light_denoise_luma_enabled,
-            low_light_denoise_luma_threshold=default_camera_profile.low_light_denoise_luma_threshold,
-            low_light_denoise_luma_blend=default_camera_profile.low_light_denoise_luma_blend,
             profiles=camera_profiles,
             device_profiles=camera_device_profiles,
         ),
