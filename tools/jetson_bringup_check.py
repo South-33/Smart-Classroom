@@ -11,6 +11,7 @@ from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT_DIR = ROOT_DIR / "output" / "jetson_bringup"
+SUMMARY_TAIL_CHARS = 4000
 
 
 def _timestamp() -> str:
@@ -21,7 +22,17 @@ def _command_to_text(command: list[str]) -> str:
     return " ".join(command)
 
 
-def _run_step(name: str, command: list[str], *, dry_run: bool) -> dict[str, Any]:
+def _tail_text(value: str, limit: int = SUMMARY_TAIL_CHARS) -> str:
+    if len(value) <= limit:
+        return value
+    return value[-limit:]
+
+
+def _safe_step_name(name: str) -> str:
+    return "".join(char if char.isalnum() or char in {"-", "_"} else "_" for char in name)
+
+
+def _run_step(name: str, command: list[str], *, dry_run: bool, output_dir: Path) -> dict[str, Any]:
     started = datetime.now()
     if dry_run:
         print(f"[{_timestamp()}] dry-run {name}: {_command_to_text(command)}")
@@ -33,8 +44,10 @@ def _run_step(name: str, command: list[str], *, dry_run: bool) -> dict[str, Any]
             "started_at": started.isoformat(timespec="seconds"),
             "finished_at": started.isoformat(timespec="seconds"),
             "dry_run": True,
-            "stdout": "",
-            "stderr": "",
+            "stdout_tail": "",
+            "stderr_tail": "",
+            "stdout_path": None,
+            "stderr_path": None,
         }
 
     print(f"[{_timestamp()}] running {name}: {_command_to_text(command)}")
@@ -45,6 +58,10 @@ def _run_step(name: str, command: list[str], *, dry_run: bool) -> dict[str, Any]
     if result.stderr:
         print(result.stderr, end="" if result.stderr.endswith("\n") else "\n", file=sys.stderr)
     print(f"[{_timestamp()}] {name} exit={result.returncode}")
+    stdout_path = output_dir / f"{_safe_step_name(name)}.stdout.txt"
+    stderr_path = output_dir / f"{_safe_step_name(name)}.stderr.txt"
+    stdout_path.write_text(result.stdout, encoding="utf-8")
+    stderr_path.write_text(result.stderr, encoding="utf-8")
     return {
         "name": name,
         "command": command,
@@ -53,8 +70,10 @@ def _run_step(name: str, command: list[str], *, dry_run: bool) -> dict[str, Any]
         "started_at": started.isoformat(timespec="seconds"),
         "finished_at": finished.isoformat(timespec="seconds"),
         "dry_run": False,
-        "stdout": result.stdout,
-        "stderr": result.stderr,
+        "stdout_tail": _tail_text(result.stdout),
+        "stderr_tail": _tail_text(result.stderr),
+        "stdout_path": str(stdout_path),
+        "stderr_path": str(stderr_path),
     }
 
 
@@ -165,7 +184,7 @@ def main() -> int:
 
     step_results: list[dict[str, Any]] = []
     for name, command in build_steps(args):
-        result = _run_step(name, command, dry_run=args.dry_run)
+        result = _run_step(name, command, dry_run=args.dry_run, output_dir=args.output_dir)
         step_results.append(result)
         if result["returncode"] != 0 and not args.keep_going:
             break

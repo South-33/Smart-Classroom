@@ -491,3 +491,23 @@ def test_jetson_bringup_check_dry_run_writes_summary(tmp_path: Path, monkeypatch
     assert summary["ok"] is True
     assert [step["name"] for step in summary["steps"]] == ["smoke", "acceleration", "camera-0"]
     assert all(step["dry_run"] for step in summary["steps"])
+
+
+def test_jetson_bringup_check_truncates_step_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeCompletedProcess:
+        returncode = 0
+        stdout = "x" * (jetson_bringup_check.SUMMARY_TAIL_CHARS + 10)
+        stderr = "warning"
+
+    monkeypatch.setattr(jetson_bringup_check.subprocess, "run", lambda *args, **kwargs: FakeCompletedProcess())
+
+    result = jetson_bringup_check._run_step(
+        "long-output",
+        ["python", "--version"],
+        dry_run=False,
+        output_dir=tmp_path,
+    )
+
+    assert len(result["stdout_tail"]) == jetson_bringup_check.SUMMARY_TAIL_CHARS
+    assert Path(result["stdout_path"]).read_text(encoding="utf-8") == FakeCompletedProcess.stdout
+    assert Path(result["stderr_path"]).read_text(encoding="utf-8") == "warning"
