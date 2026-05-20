@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import json
 from pathlib import Path
@@ -36,6 +37,7 @@ benchmark_dual_faceid_scheduler_sim = _load_tool_module("benchmark_dual_faceid_s
 jetson_smoke_test = _load_tool_module("jetson_smoke_test")
 check_runtime_acceleration = _load_tool_module("check_runtime_acceleration")
 camera_diagnostics = _load_tool_module("camera_diagnostics")
+jetson_bringup_check = _load_tool_module("jetson_bringup_check")
 
 
 def test_yolo_benchmark_resolves_models_without_duplicates() -> None:
@@ -435,3 +437,47 @@ def test_camera_diagnostics_writes_json_output(tmp_path: Path, monkeypatch: pyte
     assert payload["selected_indices"] == [0]
     assert payload["probe_results"][0]["ok"] is True
     assert payload["probe_results"][0]["read"]["avg_ms"] == 2.0
+
+
+def test_jetson_bringup_check_builds_camera_and_benchmark_steps(tmp_path: Path) -> None:
+    args = argparse.Namespace(
+        output_dir=tmp_path,
+        camera=[0, 1],
+        camera_frames=10,
+        camera_warmup_frames=2,
+        camera_log_every=5,
+        yolo_frames=20,
+        yolo_warmup_frames=3,
+        full_pipeline_frames=30,
+        skip_benchmarks=False,
+    )
+
+    steps = jetson_bringup_check.build_steps(args)
+    names = [name for name, _command in steps]
+
+    assert names == ["smoke", "acceleration", "camera-0", "camera-1", "yolo-only", "full-pipeline"]
+    assert str(tmp_path / "camera_0.json") in steps[2][1]
+    assert str(tmp_path / "full_pipeline.json") in steps[-1][1]
+
+
+def test_jetson_bringup_check_dry_run_writes_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "jetson_bringup_check.py",
+            "--output-dir",
+            str(tmp_path),
+            "--camera",
+            "0",
+            "--skip-benchmarks",
+            "--dry-run",
+        ],
+    )
+
+    assert jetson_bringup_check.main() == 0
+    summary = json.loads((tmp_path / "bringup_summary.json").read_text(encoding="utf-8"))
+
+    assert summary["ok"] is True
+    assert [step["name"] for step in summary["steps"]] == ["smoke", "acceleration", "camera-0"]
+    assert all(step["dry_run"] for step in summary["steps"])

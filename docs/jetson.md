@@ -79,6 +79,14 @@ python tools/check_runtime_acceleration.py --allow-cpu --json
 
 The smoke test reports platform, Jetson release files, package versions, available ONNX Runtime providers, PyTorch CUDA state, OpenCV build hints, model files, and import health. It intentionally does not fail just because CUDA or TensorRT is missing; use `tools/check_runtime_acceleration.py` without `--allow-cpu`, and with `--require-trt` when TensorRT is expected, to enforce acceleration once the environment is supposed to be ready.
 
+For a one-command headless bring-up sequence that saves reports under `output/jetson_bringup/`, run:
+
+```bash
+python tools/jetson_bringup_check.py --camera 0 --camera 1
+```
+
+Use `--skip-benchmarks` for a fast environment/camera-only pass, and `--dry-run` to print the exact commands before running them.
+
 ## Camera Checks
 
 List devices:
