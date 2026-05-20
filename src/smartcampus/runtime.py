@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 import json
 from pathlib import Path
+import platform
 import subprocess
 import sys
 import threading
@@ -823,9 +824,13 @@ class SmartCampusRuntime:
 
     def runtime_info(self) -> dict:
         info = {
+            "platform": platform.platform(),
+            "machine": platform.machine(),
             "torch_cuda_available": False,
             "torch_cuda_device": None,
-            "torch_version_cuda": None
+            "torch_version_cuda": None,
+            "onnxruntime_version": None,
+            "onnxruntime_providers": [],
         }
         try:
             import torch
@@ -835,7 +840,14 @@ class SmartCampusRuntime:
             if torch.cuda.is_available():
                 info["torch_cuda_device"] = torch.cuda.get_device_name(0)
         except Exception as exc:  # pragma: no cover - runtime only
-            info["error"] = str(exc)
+            info["torch_error"] = str(exc)
+        try:
+            import onnxruntime as ort
+
+            info["onnxruntime_version"] = ort.__version__
+            info["onnxruntime_providers"] = ort.get_available_providers()
+        except Exception as exc:  # pragma: no cover - runtime only
+            info["onnxruntime_error"] = str(exc)
         return info
 
     def runtime_cameras(self, max_index: int = 4) -> dict:

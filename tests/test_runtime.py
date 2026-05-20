@@ -35,6 +35,24 @@ def test_runtime_exposes_yolo26_main_presets(tmp_path) -> None:
     ]
 
 
+def test_runtime_info_exposes_platform_and_onnxruntime(tmp_path) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    info = runtime.runtime_info()
+
+    assert "platform" in info
+    assert "machine" in info
+    assert "torch_cuda_available" in info
+    assert "onnxruntime_version" in info
+    assert "onnxruntime_providers" in info
+
+
 def test_runtime_can_import_and_export_backend_store(tmp_path) -> None:
     runtime = SmartCampusRuntime(
         jobs_dir=tmp_path / "jobs",
