@@ -458,6 +458,70 @@ def test_preview_camera_applies_flip_from_project_config(tmp_path, monkeypatch: 
     assert bottom_half_green > 150.0
 
 
+def test_preview_camera_applies_configured_low_light_denoise(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "low_light_denoise_enabled": True,
+                    "low_light_denoise_trigger_on": 2.0,
+                    "low_light_denoise_trigger_off": 1.0,
+                    "low_light_denoise_processing_size": [160, 90],
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        config_path=config_path,
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    class FakeCapture:
+        def read(self):
+            rng = np.random.default_rng(33)
+            frame = np.full((240, 320, 3), 8, dtype=np.uint8)
+            frame[:, :, 1] = rng.integers(0, 35, size=(240, 320), dtype=np.uint8)
+            frame[:, :, 2] = rng.integers(0, 45, size=(240, 320), dtype=np.uint8)
+            return True, frame
+
+        def get(self, _prop: int) -> float:
+            return 30.0
+
+        def release(self) -> None:
+            return None
+
+    monkeypatch.setattr(
+        runtime,
+        "_probe_camera_capture",
+        lambda _camera_index: (
+            FakeCapture(),
+            {
+                "backend": "DSHOW",
+                "fourcc": "YUY2",
+                "requested_width": 320,
+                "requested_height": 240,
+                "requested_fps": 30.0,
+                "requested_backend": "DSHOW",
+                "requested_fourcc": "YUY2",
+                "profile_id": "default",
+            },
+        ),
+    )
+
+    payload = runtime.preview_camera(0)
+
+    assert payload["camera_denoise_active"] is True
+    assert payload["camera_denoise_metric"] > 2.0
+    assert payload["camera_denoise_ms"] >= 0.0
+
+
 def test_preview_camera_keeps_independent_sessions_per_camera(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     runtime = SmartCampusRuntime(
         jobs_dir=tmp_path / "jobs",

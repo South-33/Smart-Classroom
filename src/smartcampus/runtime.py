@@ -901,6 +901,7 @@ class SmartCampusRuntime:
         return {"cameras": cameras}
 
     def preview_camera(self, camera_index: int) -> dict:
+        from .camera_denoise import create_camera_denoiser
         from .pipeline import normalize_camera_frame
 
         with self.preview_lock:
@@ -913,6 +914,7 @@ class SmartCampusRuntime:
                 session = {
                     "capture": capture,
                     "config": camera_cfg,
+                    "denoiser": create_camera_denoiser(camera_cfg),
                     "report": capture_report,
                 }
                 self.preview_sessions[camera_index] = session
@@ -931,6 +933,10 @@ class SmartCampusRuntime:
         camera_cfg = session.get("config") or self._resolved_camera_config_for_index(camera_index)
         normalize_started = time.perf_counter()
         frame = np.ascontiguousarray(normalize_camera_frame(frame, camera_cfg))
+        denoiser = session.get("denoiser")
+        denoise_result = denoiser.process(frame) if denoiser is not None else None
+        if denoise_result is not None:
+            frame = np.ascontiguousarray(denoise_result.frame)
         normalize_ms = (time.perf_counter() - normalize_started) * 1000.0
 
         width = int(frame.shape[1])
@@ -960,6 +966,9 @@ class SmartCampusRuntime:
             "frame_timestamp_ms": None if frame_timestamp_ms is None else round(float(frame_timestamp_ms), 2),
             "read_ms": round(float(read_ms), 3),
             "normalize_ms": round(float(normalize_ms), 3),
+            "camera_denoise_active": None if denoise_result is None else denoise_result.active,
+            "camera_denoise_metric": None if denoise_result is None else round(denoise_result.metric, 3),
+            "camera_denoise_ms": None if denoise_result is None else round(denoise_result.processing_ms, 3),
         }
 
     def stop_camera_preview(self, camera_index: int | None = None) -> None:
