@@ -141,6 +141,7 @@ class CameraProfile:
     low_light_denoise_dark_luma_threshold: int = 45
     low_light_denoise_kernel_size: int = 7
     low_light_denoise_processing_size: tuple[int, int] = (320, 180)
+    low_light_denoise_use_gpu: bool = False
 
 
 @dataclass(slots=True)
@@ -191,6 +192,7 @@ class CameraConfig:
     low_light_denoise_dark_luma_threshold: int = 45
     low_light_denoise_kernel_size: int = 7
     low_light_denoise_processing_size: tuple[int, int] = (320, 180)
+    low_light_denoise_use_gpu: bool = False
     # Optional named capture profiles. The active profile is selected by
     # profile_id and fully replaces the capture preferences above.
     profiles: dict[str, CameraProfile] = field(default_factory=dict)
@@ -236,6 +238,7 @@ class CameraConfig:
                 low_light_denoise_dark_luma_threshold=self.low_light_denoise_dark_luma_threshold,
                 low_light_denoise_kernel_size=self.low_light_denoise_kernel_size,
                 low_light_denoise_processing_size=self.low_light_denoise_processing_size,
+                low_light_denoise_use_gpu=self.low_light_denoise_use_gpu,
             )
         profile = self.profiles.get(resolved_profile_id)
         if profile is None:
@@ -433,6 +436,11 @@ def _parse_camera_profile(
             else None,
             (default.low_light_denoise_processing_size,),
         )[0],
+        low_light_denoise_use_gpu=(
+            default.low_light_denoise_use_gpu
+            if "low_light_denoise_use_gpu" not in value
+            else bool(value["low_light_denoise_use_gpu"])
+        ),
     )
 
 
@@ -741,6 +749,9 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             camera.get("low_light_denoise_kernel_size", defaults.camera.low_light_denoise_kernel_size)
         ),
         low_light_denoise_processing_size=camera_low_light_denoise_processing_size,
+        low_light_denoise_use_gpu=bool(
+            camera.get("low_light_denoise_use_gpu", defaults.camera.low_light_denoise_use_gpu)
+        ),
     )
     camera_profiles = {
         str(profile_id): _parse_camera_profile(profile_payload, default_camera_profile)
@@ -888,6 +899,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             low_light_denoise_dark_luma_threshold=default_camera_profile.low_light_denoise_dark_luma_threshold,
             low_light_denoise_kernel_size=default_camera_profile.low_light_denoise_kernel_size,
             low_light_denoise_processing_size=default_camera_profile.low_light_denoise_processing_size,
+            low_light_denoise_use_gpu=default_camera_profile.low_light_denoise_use_gpu,
             profiles=camera_profiles,
             device_profiles=camera_device_profiles,
         ),

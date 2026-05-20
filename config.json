@@ -111,6 +111,7 @@
     "low_light_denoise_dark_luma_threshold": 45,
     "low_light_denoise_kernel_size": 7,
     "low_light_denoise_processing_size": [320, 180],
+    "low_light_denoise_use_gpu": false,
     "device_profiles": {
       "Integrated Camera": "integrated_camera_mirrored",
       "16MP USB Camera": "webcam_2k_4_3",
@@ -146,7 +147,8 @@
         "low_light_denoise_ema_alpha": 0.2,
         "low_light_denoise_dark_luma_threshold": 45,
         "low_light_denoise_kernel_size": 7,
-        "low_light_denoise_processing_size": [160, 90]
+        "low_light_denoise_processing_size": [160, 90],
+        "low_light_denoise_use_gpu": false
       },
       "webcam_2k_4_3": {
         "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],

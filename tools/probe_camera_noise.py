@@ -209,6 +209,7 @@ class RuntimeDarkChromaDenoise(DenoiseStrategy):
                 low_light_denoise_processing_size=(160, 90),
                 low_light_denoise_kernel_size=7,
                 low_light_denoise_dark_luma_threshold=45,
+                low_light_denoise_use_gpu=False,
             )
         )
 

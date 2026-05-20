@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 from time import perf_counter
 
 import cv2
 import numpy as np
 
 from .config import CameraConfig, CameraProfile
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -31,6 +34,17 @@ class ConditionalLowLightDenoiser:
         self.metric_ema = 0.0
         self.initialized = False
         self.active = False
+        self._torch = None
+        if profile.low_light_denoise_use_gpu:
+            try:
+                import torch
+            except Exception as exc:  # pragma: no cover - optional runtime dependency
+                logger.warning("Low-light GPU denoise unavailable: %s", exc)
+            else:
+                if torch.cuda.is_available():
+                    self._torch = torch
+                else:
+                    logger.warning("Low-light GPU denoise requested but torch CUDA is unavailable")
 
     def reset(self) -> None:
         self.metric_ema = 0.0
@@ -76,6 +90,11 @@ class ConditionalLowLightDenoiser:
         return float(np.mean(cr_diff[dark_mask]) + np.mean(cb_diff[dark_mask]))
 
     def _denoise_dark_chroma(self, frame: np.ndarray) -> np.ndarray:
+        if self._torch is not None:
+            return self._denoise_dark_chroma_torch_cuda(frame)
+        return self._denoise_dark_chroma_cpu(frame)
+
+    def _denoise_dark_chroma_cpu(self, frame: np.ndarray) -> np.ndarray:
         height, width = frame.shape[:2]
         processing_size = self.profile.low_light_denoise_processing_size
         kernel_size = self.profile.low_light_denoise_kernel_size
@@ -92,11 +111,68 @@ class ConditionalLowLightDenoiser:
 
         filtered_cr = cv2.resize(small_cr_blur, (width, height), interpolation=cv2.INTER_LINEAR)
         filtered_cb = cv2.resize(small_cb_blur, (width, height), interpolation=cv2.INTER_LINEAR)
-        mask = cv2.resize(small_mask.astype(np.uint8), (width, height), interpolation=cv2.INTER_NEAREST) > 0
+        mask = cv2.resize(
+            small_mask.astype(np.uint8) * 255,
+            (width, height),
+            interpolation=cv2.INTER_NEAREST,
+        )
 
-        output_cr = np.where(mask, filtered_cr, cr)
-        output_cb = np.where(mask, filtered_cb, cb)
+        output_cr = cv2.copyTo(filtered_cr, mask, cr.copy())
+        output_cb = cv2.copyTo(filtered_cb, mask, cb.copy())
         return cv2.cvtColor(cv2.merge([y, output_cr, output_cb]), cv2.COLOR_YCrCb2BGR)
+
+    def _denoise_dark_chroma_torch_cuda(self, frame: np.ndarray) -> np.ndarray:
+        torch = self._torch
+        if torch is None:
+            return self._denoise_dark_chroma_cpu(frame)
+
+        height, width = frame.shape[:2]
+        target_width, target_height = self.profile.low_light_denoise_processing_size
+        kernel_size = self.profile.low_light_denoise_kernel_size
+        padding = kernel_size // 2
+
+        with torch.inference_mode():
+            bgr = torch.from_numpy(frame).to(device="cuda", dtype=torch.float32).permute(2, 0, 1).unsqueeze(0)
+            b = bgr[:, 0:1]
+            g = bgr[:, 1:2]
+            r = bgr[:, 2:3]
+            y = (0.114 * b) + (0.587 * g) + (0.299 * r)
+            cr = ((r - y) * 0.713) + 128.0
+            cb = ((b - y) * 0.564) + 128.0
+            small = torch.nn.functional.interpolate(
+                torch.cat([y, cr, cb], dim=1),
+                size=(target_height, target_width),
+                mode="bilinear",
+                align_corners=False,
+            )
+            small_y = small[:, 0:1]
+            small_cr = small[:, 1:2]
+            small_cb = small[:, 2:3]
+            small_mask = small_y < float(self.profile.low_light_denoise_dark_luma_threshold)
+            filtered_cr = torch.nn.functional.avg_pool2d(small_cr, kernel_size, stride=1, padding=padding)
+            filtered_cb = torch.nn.functional.avg_pool2d(small_cb, kernel_size, stride=1, padding=padding)
+            output_cr_small = torch.where(small_mask, filtered_cr, small_cr)
+            output_cb_small = torch.where(small_mask, filtered_cb, small_cb)
+            output_cr_cb = torch.nn.functional.interpolate(
+                torch.cat([output_cr_small, output_cb_small], dim=1),
+                size=(height, width),
+                mode="bilinear",
+                align_corners=False,
+            )
+            output_cr = output_cr_cb[:, 0:1]
+            output_cb = output_cr_cb[:, 1:2]
+            output_r = y + ((output_cr - 128.0) / 0.713)
+            output_b = y + ((output_cb - 128.0) / 0.564)
+            output_g = (y - (0.114 * output_b) - (0.299 * output_r)) / 0.587
+            output = torch.cat([output_b, output_g, output_r], dim=1)
+            return (
+                output.clamp(0, 255)
+                .to(dtype=torch.uint8)
+                .squeeze(0)
+                .permute(1, 2, 0)
+                .cpu()
+                .numpy()
+            )
 
 
 def create_camera_denoiser(camera_cfg: CameraConfig) -> ConditionalLowLightDenoiser | None:
