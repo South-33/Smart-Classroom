@@ -324,6 +324,25 @@ def test_jetson_smoke_test_fails_only_required_imports(
     assert "summary: failed" in output
 
 
+def test_jetson_smoke_test_writes_json_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(jetson_smoke_test, "_module_status", lambda name: {"ok": True})
+    monkeypatch.setattr(jetson_smoke_test, "_torch_info", lambda: {"ok": True, "cuda_available": False})
+    monkeypatch.setattr(jetson_smoke_test, "_onnxruntime_info", lambda: {"ok": True, "providers": ["CPUExecutionProvider"]})
+    monkeypatch.setattr(jetson_smoke_test, "_opencv_info", lambda include_build: {"ok": True, "has_gstreamer_hint": False})
+    monkeypatch.setattr(jetson_smoke_test, "_jetson_release_info", lambda: {"is_probably_jetson": False})
+    monkeypatch.setattr(jetson_smoke_test, "_model_file_info", lambda: {})
+    monkeypatch.setattr(jetson_smoke_test, "_project_import_info", lambda: {"smartcampus.pipeline": {"ok": True}})
+    monkeypatch.setattr(jetson_smoke_test, "_camera_probe", lambda camera: None)
+    output_path = tmp_path / "smoke.json"
+    monkeypatch.setattr(sys, "argv", ["jetson_smoke_test.py", "--json-output", str(output_path)])
+
+    assert jetson_smoke_test.main() == 0
+    payload = json.loads(output_path.read_text(encoding="utf-8"))
+
+    assert payload["summary"]["ok"] is True
+    assert payload["packages"]["onnxruntime"]["providers"] == ["CPUExecutionProvider"]
+
+
 def test_acceleration_hint_is_platform_specific() -> None:
     assert "JetPack-matched" in check_runtime_acceleration._install_hint(True)
     assert "onnxruntime-gpu" in check_runtime_acceleration._install_hint(False)

@@ -164,6 +164,7 @@ def main() -> int:
         description="Report SmartCampus Jetson readiness facts without running heavy inference."
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    parser.add_argument("--json-output", type=Path, help="Optional path to write the JSON report.")
     parser.add_argument("--camera", type=int, help="Optionally try one OpenCV frame read from this camera index.")
     parser.add_argument(
         "--include-opencv-build",
@@ -214,8 +215,13 @@ def main() -> int:
         ],
     }
 
+    json_payload = json.dumps(report, indent=2, sort_keys=True)
+    if args.json_output is not None:
+        args.json_output.parent.mkdir(parents=True, exist_ok=True)
+        args.json_output.write_text(json_payload, encoding="utf-8")
+
     if args.json:
-        print(json.dumps(report, indent=2, sort_keys=True))
+        print(json_payload)
     else:
         print(f"python: {report['platform']['executable']}")
         print(f"platform: {report['platform']['platform']} ({report['platform']['machine']})")

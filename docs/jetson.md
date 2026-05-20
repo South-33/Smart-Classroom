@@ -73,7 +73,7 @@ ONNX Runtime note: `onnxruntime-gpu` in `pyproject.toml` is a laptop-friendly de
 After installing the package, run:
 
 ```bash
-python tools/jetson_smoke_test.py
+python tools/jetson_smoke_test.py --json-output output/jetson_smoke.json
 python tools/check_runtime_acceleration.py --allow-cpu --json
 ```
 
