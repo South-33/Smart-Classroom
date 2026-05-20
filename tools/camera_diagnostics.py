@@ -77,6 +77,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=5,
         help="Discard this many initial preview frames from timing summaries",
     )
+    parser.add_argument(
+        "--fail-on-error",
+        action="store_true",
+        help="Return a nonzero exit code if any selected camera preview probe fails.",
+    )
     return parser
 
 
@@ -107,6 +112,7 @@ def main() -> int:
     if args.save_dir is not None:
         args.save_dir.mkdir(parents=True, exist_ok=True)
 
+    failed_indices: list[int] = []
     for camera_index in selected_indices:
         _log(f"Preview probe start index={camera_index}")
         elapsed_ms: list[float] = []
@@ -165,11 +171,15 @@ def main() -> int:
                 f"sequences={len(frame_sequences)}/{len(elapsed_ms)}"
             )
         except Exception as exc:  # noqa: BLE001
+            failed_indices.append(camera_index)
             _log(f"preview index={camera_index} ERROR {exc!r}")
         finally:
             runtime.stop_camera_preview()
             _log(f"Preview probe stop index={camera_index}")
 
+    if failed_indices and args.fail_on_error:
+        _log(f"Preview probe failed for camera indices: {failed_indices}")
+        return 1
     return 0
 
 

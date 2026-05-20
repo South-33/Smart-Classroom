@@ -35,6 +35,7 @@ benchmark_dual_scheduler_sim = _load_tool_module("benchmark_dual_scheduler_sim")
 benchmark_dual_faceid_scheduler_sim = _load_tool_module("benchmark_dual_faceid_scheduler_sim")
 jetson_smoke_test = _load_tool_module("jetson_smoke_test")
 check_runtime_acceleration = _load_tool_module("check_runtime_acceleration")
+camera_diagnostics = _load_tool_module("camera_diagnostics")
 
 
 def test_yolo_benchmark_resolves_models_without_duplicates() -> None:
@@ -326,3 +327,41 @@ def test_jetson_smoke_test_fails_only_required_imports(
 def test_acceleration_hint_is_platform_specific() -> None:
     assert "JetPack-matched" in check_runtime_acceleration._install_hint(True)
     assert "onnxruntime-gpu" in check_runtime_acceleration._install_hint(False)
+
+
+def test_camera_diagnostics_fail_on_error_returns_nonzero(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeRuntime:
+        def runtime_cameras(self, max_index: int = 4):
+            return {"cameras": [{"index": 0, "name": "Fake Camera"}]}
+
+        def preview_camera(self, camera_index: int):
+            raise RuntimeError(f"camera {camera_index} unavailable")
+
+        def stop_camera_preview(self) -> None:
+            pass
+
+    monkeypatch.setattr(camera_diagnostics, "SmartCampusRuntime", FakeRuntime)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["camera_diagnostics.py", "--camera", "0", "--preview-frames", "1", "--fail-on-error"],
+    )
+
+    assert camera_diagnostics.main() == 1
+
+
+def test_camera_diagnostics_errors_remain_nonfatal_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeRuntime:
+        def runtime_cameras(self, max_index: int = 4):
+            return {"cameras": [{"index": 0, "name": "Fake Camera"}]}
+
+        def preview_camera(self, camera_index: int):
+            raise RuntimeError(f"camera {camera_index} unavailable")
+
+        def stop_camera_preview(self) -> None:
+            pass
+
+    monkeypatch.setattr(camera_diagnostics, "SmartCampusRuntime", FakeRuntime)
+    monkeypatch.setattr(sys, "argv", ["camera_diagnostics.py", "--camera", "0", "--preview-frames", "1"])
+
+    assert camera_diagnostics.main() == 0
