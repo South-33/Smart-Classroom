@@ -77,7 +77,13 @@ def _percentile(samples: list[float], percentile: float) -> float | None:
     return ordered[index]
 
 
-def run_case(*, video_path: Path, config_payload: dict[str, Any], persist_video: bool) -> dict[str, Any]:
+def run_case(
+    *,
+    video_path: Path,
+    config_payload: dict[str, Any],
+    persist_video: bool,
+    max_frames: int | None,
+) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="smartcampus-full-bench-") as temp_dir:
         temp_root = Path(temp_dir)
         runtime = SmartCampusRuntime(
@@ -103,6 +109,9 @@ def run_case(*, video_path: Path, config_payload: dict[str, Any], persist_video:
         first_event_timestamp_ms: float | None = None
         frame_count = 0
         output_video = temp_root / "annotated.mp4" if persist_video else None
+
+        def should_stop() -> bool:
+            return max_frames is not None and frame_count >= max_frames
 
         def on_frame_processed(rendered, snapshots, events, frame_index, timestamp_ms) -> None:
             nonlocal event_count, first_event_frame, first_event_timestamp_ms
@@ -153,6 +162,7 @@ def run_case(*, video_path: Path, config_payload: dict[str, Any], persist_video:
             output_video=str(output_video) if output_video is not None else None,
             events_path=None,
             display=False,
+            should_stop=should_stop,
             on_frame_processed=on_frame_processed,
             on_frame_timing=on_frame_timing,
         )
@@ -166,6 +176,7 @@ def run_case(*, video_path: Path, config_payload: dict[str, Any], persist_video:
         "video": video_path.name,
         "source_path": str(video_path),
         "persist_video": persist_video,
+        "max_frames": max_frames,
         "frame_count": frame_count,
         "wall_seconds": round(wall_seconds, 3),
         "pipeline_fps": (1000.0 / average_ms) if average_ms > 0 else None,
@@ -215,6 +226,7 @@ def main() -> int:
     parser.add_argument("--config", type=Path, default=ROOT_DIR / "config.json")
     parser.add_argument("--video", type=Path, action="append", help="Video to benchmark. Can be passed multiple times.")
     parser.add_argument("--persist-video", action="store_true", help="Also benchmark the encoded-video export path.")
+    parser.add_argument("--max-frames", type=int, help="Stop each case after this many processed frames.")
     parser.add_argument("--output", type=Path, default=DEFAULT_RESULTS_PATH)
     args = parser.parse_args()
 
@@ -229,7 +241,14 @@ def main() -> int:
         for persist_video in modes:
             mode_label = "export" if persist_video else "live-like"
             print(f"Running {video_path.name} | {mode_label} ...")
-            results.append(run_case(video_path=video_path, config_payload=config_payload, persist_video=persist_video))
+            results.append(
+                run_case(
+                    video_path=video_path,
+                    config_payload=config_payload,
+                    persist_video=persist_video,
+                    max_frames=args.max_frames,
+                )
+            )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(results, indent=2), encoding="utf-8")

@@ -102,7 +102,7 @@ Run in this order so failures are easy to localize:
 ```bash
 python tools/check_runtime_acceleration.py --allow-cpu --json
 python tools/benchmark_yolo_only.py
-python tools/benchmark_full_pipeline.py --output output/jetson_full_pipeline.json
+python tools/benchmark_full_pipeline.py --max-frames 300 --output output/jetson_full_pipeline.json
 python tools/benchmark_dual_stream.py --output output/jetson_dual_stream.json
 ```
 
