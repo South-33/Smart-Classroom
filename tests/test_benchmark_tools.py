@@ -365,3 +365,54 @@ def test_camera_diagnostics_errors_remain_nonfatal_by_default(monkeypatch: pytes
     monkeypatch.setattr(sys, "argv", ["camera_diagnostics.py", "--camera", "0", "--preview-frames", "1"])
 
     assert camera_diagnostics.main() == 0
+
+
+def test_camera_diagnostics_writes_json_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class FakeRuntime:
+        def runtime_cameras(self, max_index: int = 4):
+            return {"cameras": [{"index": 0, "name": "Fake Camera", "profile_id": "default"}]}
+
+        def preview_camera(self, camera_index: int):
+            return {
+                "width": 640,
+                "height": 480,
+                "read_ms": 2.0,
+                "normalize_ms": 1.0,
+                "frame_timestamp_ms": 100.0 + (camera_index * 0.0),
+                "frame_sequence": 1,
+                "backend": "FAKE",
+                "fourcc": "MJPG",
+                "requested_width": 640,
+                "requested_height": 480,
+                "requested_fps": 30,
+                "exposure": None,
+                "auto_exposure": None,
+            }
+
+        def stop_camera_preview(self) -> None:
+            pass
+
+    output_path = tmp_path / "camera.json"
+    monkeypatch.setattr(camera_diagnostics, "SmartCampusRuntime", FakeRuntime)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "camera_diagnostics.py",
+            "--camera",
+            "0",
+            "--preview-frames",
+            "1",
+            "--warmup-frames",
+            "0",
+            "--json-output",
+            str(output_path),
+        ],
+    )
+
+    assert camera_diagnostics.main() == 0
+    payload = json.loads(output_path.read_text(encoding="utf-8"))
+
+    assert payload["selected_indices"] == [0]
+    assert payload["probe_results"][0]["ok"] is True
+    assert payload["probe_results"][0]["read"]["avg_ms"] == 2.0

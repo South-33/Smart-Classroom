@@ -89,8 +89,8 @@ v4l2-ctl --list-formats-ext -d /dev/video0
 Then run the project camera harness:
 
 ```bash
-python tools/camera_diagnostics.py --camera 0 --preview-frames 120 --warmup-frames 20 --log-every 30 --fail-on-error
-python tools/camera_diagnostics.py --camera 1 --preview-frames 120 --warmup-frames 20 --log-every 30 --fail-on-error
+python tools/camera_diagnostics.py --camera 0 --preview-frames 120 --warmup-frames 20 --log-every 30 --json-output output/jetson_camera_0.json --fail-on-error
+python tools/camera_diagnostics.py --camera 1 --preview-frames 120 --warmup-frames 20 --log-every 30 --json-output output/jetson_camera_1.json --fail-on-error
 ```
 
 For two-camera testing, plug both cameras into the Jetson or a powered USB topology that can actually sustain them. If capture drops or freezes, check USB bandwidth, power, negotiated format, and `tegrastats` before changing detection code.

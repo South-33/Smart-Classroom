@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from datetime import datetime
 from pathlib import Path
 import sys
@@ -38,6 +39,19 @@ def _summary(values: list[float]) -> str:
     )
 
 
+def _summary_payload(values: list[float]) -> dict[str, float | None]:
+    if not values:
+        return {"avg_ms": None, "p50_ms": None, "p95_ms": None, "max_ms": None}
+    ordered = sorted(values)
+    p95_index = min(len(ordered) - 1, max(0, round((len(ordered) - 1) * 0.95)))
+    return {
+        "avg_ms": round(statistics.fmean(values), 3),
+        "p50_ms": round(statistics.median(values), 3),
+        "p95_ms": round(ordered[p95_index], 3),
+        "max_ms": round(max(values), 3),
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Desktop camera diagnostics harness")
     parser.add_argument(
@@ -64,6 +78,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="Optional directory to save decoded preview JPEGs",
+    )
+    parser.add_argument(
+        "--json-output",
+        type=Path,
+        default=None,
+        help="Optional path to write machine-readable camera diagnostics JSON.",
     )
     parser.add_argument(
         "--log-every",
@@ -113,6 +133,7 @@ def main() -> int:
         args.save_dir.mkdir(parents=True, exist_ok=True)
 
     failed_indices: list[int] = []
+    probe_results: list[dict] = []
     for camera_index in selected_indices:
         _log(f"Preview probe start index={camera_index}")
         elapsed_ms: list[float] = []
@@ -120,6 +141,8 @@ def main() -> int:
         normalize_ms: list[float] = []
         frame_timestamps: list[float] = []
         frame_sequences: list[int] = []
+        saved_paths: list[str] = []
+        error: str | None = None
         try:
             for frame_number in range(args.preview_frames):
                 started = time.perf_counter()
@@ -156,6 +179,7 @@ def main() -> int:
                     output_path = args.save_dir / f"camera_{camera_index}_frame_{frame_number + 1}.jpg"
                     if not cv2.imwrite(str(output_path), frame):
                         raise RuntimeError(f"Unable to save preview frame to {output_path}")
+                    saved_paths.append(str(output_path))
                     _log(f"saved {output_path}")
             delivered_fps = None
             if len(frame_timestamps) >= 2:
@@ -172,10 +196,48 @@ def main() -> int:
             )
         except Exception as exc:  # noqa: BLE001
             failed_indices.append(camera_index)
+            error = repr(exc)
             _log(f"preview index={camera_index} ERROR {exc!r}")
         finally:
             runtime.stop_camera_preview()
             _log(f"Preview probe stop index={camera_index}")
+            delivered_fps = None
+            if len(frame_timestamps) >= 2:
+                elapsed_capture_ms = frame_timestamps[-1] - frame_timestamps[0]
+                if elapsed_capture_ms > 0:
+                    delivered_fps = (len(frame_timestamps) - 1) * 1000.0 / elapsed_capture_ms
+            probe_results.append(
+                {
+                    "camera_index": camera_index,
+                    "ok": error is None,
+                    "error": error,
+                    "elapsed": _summary_payload(elapsed_ms),
+                    "read": _summary_payload(read_ms),
+                    "normalize": _summary_payload(normalize_ms),
+                    "delivered_fps": None if delivered_fps is None else round(delivered_fps, 3),
+                    "timed_frames": len(elapsed_ms),
+                    "timestamp_count": len(frame_timestamps),
+                    "sequence_count": len(frame_sequences),
+                    "saved_paths": saved_paths,
+                }
+            )
+
+    if args.json_output is not None:
+        args.json_output.parent.mkdir(parents=True, exist_ok=True)
+        args.json_output.write_text(
+            json.dumps(
+                {
+                    "cameras": cameras,
+                    "selected_indices": selected_indices,
+                    "probe_results": probe_results,
+                    "failed_indices": failed_indices,
+                    "refresh_seconds": round(refresh_elapsed, 3),
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        _log(f"Saved JSON diagnostics to {args.json_output}")
 
     if failed_indices and args.fail_on_error:
         _log(f"Preview probe failed for camera indices: {failed_indices}")
