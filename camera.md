@@ -499,6 +499,7 @@ ELP vendor reply:
 - `tools/probe_camera_noise.py` benchmarks low-light RGB speckle using the static `Liveness test/arducam noise.mkv` fixture plus a clean-video guardrail. The runtime integration is intentionally conditional and Arducam-profile scoped: trigger on dark-region chroma speckle, then smooth only Cr/Cb in dark regions while preserving original luma to avoid the detail loss seen in whole-frame downsample filters.
 - Current local evidence: the runtime dark-chroma filter keeps clean-video denoise off, drops noisy-clip chroma speckle from roughly `9.7 -> 0.2-0.9`, and avoids the ~55% clean-frame detail loss caused by the earlier full-frame downsample/IIR prototype. It still needs live person/YOLO validation before treating it as a tracking fix.
 - Very-dark luma smoothing was reverted because it created face/hair halos. Torch CUDA denoise support exists as an option, but local RTX 4060 upload/download timing was slower than the optimized CPU path for the current 1080p frame flow, so the Arducam profile keeps `low_light_denoise_use_gpu=false`.
+- `tools/benchmark_camera_denoise_runtime.py` is the CPU-vs-Torch-CUDA harness for this denoiser. A May 2026 run showed CUDA was faster by roughly `0.5-1.9ms` active, but differed from CPU output much more on the low-light person clip (`CPUd ~7.65`) and forced-on clean clip (`CPUd ~1.88`), so keep CPU default until the CUDA color path is visually validated.
 
 ### Update Rule
 

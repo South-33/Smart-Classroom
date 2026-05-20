@@ -161,8 +161,8 @@ class ConditionalLowLightDenoiser:
             )
             output_cr = output_cr_cb[:, 0:1]
             output_cb = output_cr_cb[:, 1:2]
-            output_r = y + ((output_cr - 128.0) / 0.713)
-            output_b = y + ((output_cb - 128.0) / 0.564)
+            output_r = y + (1.403 * (output_cr - 128.0))
+            output_b = y + (1.773 * (output_cb - 128.0))
             output_g = (y - (0.114 * output_b) - (0.299 * output_r)) / 0.587
             output = torch.cat([output_b, output_g, output_r], dim=1)
             return (
