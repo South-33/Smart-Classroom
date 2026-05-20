@@ -529,6 +529,7 @@ class JobManager:
         enrollment_store: EnrollmentStore,
         guest_memory_store: GuestMemoryStore | None = None,
     ) -> None:
+        from .camera_denoise import create_camera_denoiser
         from .pipeline import _FrameFreshnessMonitor, _frame_has_signal, normalize_camera_frame, open_video_capture
 
         with self._lock:
@@ -566,6 +567,9 @@ class JobManager:
             probe = normalize_camera_frame(probe, config.camera)
             if not _frame_has_signal(probe):
                 raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
+            camera_denoiser = create_camera_denoiser(config.camera)
+            initial_denoise_result = camera_denoiser.process(probe) if camera_denoiser is not None else None
+            ai_probe = initial_denoise_result.frame if initial_denoise_result is not None else probe
 
             reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
             active_camera_profile = config.camera.active_profile()
@@ -592,7 +596,7 @@ class JobManager:
             initial_freshness = capture_freshness_monitor.update(probe, 0.0)
             self._record_capture_freshness_metrics(record, initial_freshness)
             read_state = _CameraReadState(
-                frame=probe,
+                frame=ai_probe,
                 timestamp_ms=0.0,
                 frame_index=0,
                 period_seconds=(1.0 / float(fps)) if fps is not None and float(fps) > 0.0 else None,
@@ -622,9 +626,11 @@ class JobManager:
                             )
                         capture_freshness = capture_freshness_monitor.update(frame, timestamp_ms)
                         self._record_capture_freshness_metrics(record, capture_freshness)
+                        denoise_result = camera_denoiser.process(frame) if camera_denoiser is not None else None
+                        ai_frame = denoise_result.frame if denoise_result is not None else frame
                         with read_condition:
                             read_state = _CameraReadState(
-                                frame=frame,
+                                frame=ai_frame,
                                 timestamp_ms=timestamp_ms,
                                 frame_index=next_frame_index,
                                 period_seconds=observed_period_seconds,
@@ -686,6 +692,9 @@ class JobManager:
                 timing_payload = dict(freshness_payload)
                 if pipeline.last_frame_breakdown:
                     timing_payload.update(pipeline.last_frame_breakdown)
+                if camera_denoiser is not None:
+                    timing_payload["camera_denoise_active"] = camera_denoiser.active
+                    timing_payload["camera_denoise_metric"] = round(camera_denoiser.metric_ema, 3)
                 self._record_frame_metrics(record, processing_ms, timing_payload)
 
             with self._lock:
@@ -811,6 +820,7 @@ class JobManager:
         guest_memory_store: GuestMemoryStore | None = None,
     ) -> None:
         from .backends.ultralytics_batched import UltralyticsBatchedByteTracker
+        from .camera_denoise import create_camera_denoiser
         from .pipeline import _FrameFreshnessMonitor, _frame_has_signal, normalize_camera_frame, open_video_capture
 
         ordered_slots = [slot_id for slot_id in records if slot_id in camera_indices]
@@ -828,6 +838,7 @@ class JobManager:
         source_slots: dict[int, list[str]] = {}
         source_captures: dict[int, cv2.VideoCapture] = {}
         source_configs: dict[int, AppConfig] = {}
+        source_denoisers: dict[int, Any] = {}
         source_capture_infos: dict[int, dict | None] = {}
         source_reported_fps: dict[int, float | None] = {}
         source_dimensions: dict[int, tuple[int, int]] = {}
@@ -891,7 +902,10 @@ class JobManager:
                 if not _frame_has_signal(probe):
                     capture.release()
                     raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
-                first_frames[slot_id] = probe
+                denoiser = create_camera_denoiser(config.camera)
+                source_denoisers[camera_index] = denoiser
+                denoise_result = denoiser.process(probe) if denoiser is not None else None
+                first_frames[slot_id] = denoise_result.frame if denoise_result is not None else probe
                 captures[slot_id] = capture
                 source_captures[camera_index] = capture
                 source_configs[camera_index] = config
@@ -968,6 +982,7 @@ class JobManager:
             def _reader(camera_index: int, slots: list[str]) -> None:
                 capture = source_captures[camera_index]
                 config = source_configs[camera_index]
+                denoiser = source_denoisers.get(camera_index)
                 next_frame_index = 1
                 previous_timestamp_ms: float | None = None
                 observed_period_seconds = (
@@ -987,10 +1002,12 @@ class JobManager:
                             return
                         frame = normalize_camera_frame(frame, config.camera)
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
+                        denoise_result = denoiser.process(frame) if denoiser is not None else None
+                        ai_frame = denoise_result.frame if denoise_result is not None else frame
                         with read_condition:
                             for slot_id in slots:
-                                slot_frame = np.asarray(frame).copy()
-                                capture_freshness = capture_freshness_monitors[slot_id].update(slot_frame, timestamp_ms)
+                                slot_frame = np.asarray(ai_frame).copy()
+                                capture_freshness = capture_freshness_monitors[slot_id].update(frame, timestamp_ms)
                                 self._record_capture_freshness_metrics(records[slot_id], capture_freshness)
                                 if previous_timestamp_ms is not None:
                                     interval_seconds = max(0.001, (timestamp_ms - previous_timestamp_ms) / 1000.0)

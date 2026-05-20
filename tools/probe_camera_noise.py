@@ -8,6 +8,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from smartcampus.camera_denoise import ConditionalLowLightDenoiser  # noqa: E402
+from smartcampus.config import CameraProfile  # noqa: E402
+
 
 def compute_temporal_luma_diff(gray1: np.ndarray, gray2: np.ndarray) -> float:
     """Mean absolute difference of luma between two frames."""
@@ -197,6 +201,27 @@ class DownsampledBoxTemporalIIR(DenoiseStrategy):
         return self.temporal.denoise(f_spatial)
 
 
+class RuntimeDarkChromaDenoise(DenoiseStrategy):
+    def __init__(self) -> None:
+        self.denoiser = ConditionalLowLightDenoiser(
+            CameraProfile(
+                low_light_denoise_enabled=True,
+                low_light_denoise_processing_size=(160, 90),
+                low_light_denoise_kernel_size=7,
+                low_light_denoise_dark_luma_threshold=45,
+            )
+        )
+
+    def name(self) -> str:
+        return "Runtime Conditional Dark-Chroma Denoise"
+
+    def reset(self) -> None:
+        self.denoiser.reset()
+
+    def denoise(self, frame: np.ndarray) -> np.ndarray:
+        return self.denoiser.process(frame).frame
+
+
 class NoiseDetector:
     def __init__(self, trigger_on: float = 2.0, trigger_off: float = 1.0, ema_alpha: float = 0.2):
         self.trigger_on = trigger_on
@@ -325,6 +350,7 @@ def run_benchmark(args):
         ChromaBoxFilter(5),
         ChromaMedianFilter(5),
         DarkMaskChromaBox(5, 35),
+        RuntimeDarkChromaDenoise(),
         FullyDownsampledBox(7, 0.33),
         TemporalIIRStaticOnly(0.15, 3.0),
         DownsampledBoxTemporalIIR(7, 0.33, 0.15, 3.0)
@@ -458,9 +484,9 @@ def run_benchmark(args):
         
         for label, video, strat in [
             ("NOISY CLIP - Baseline", noisy_path, None),
-            ("NOISY CLIP - Denoised (Fully Downsampled Box 7x7 + IIR)", noisy_path, DownsampledBoxTemporalIIR(7, 0.33, 0.15, 3.0)),
+            ("NOISY CLIP - Denoised (Runtime Dark-Chroma)", noisy_path, RuntimeDarkChromaDenoise()),
             ("CLEAN CLIP - Baseline", clean_path, None),
-            ("CLEAN CLIP - Denoised (Fully Downsampled Box 7x7 + IIR)", clean_path, DownsampledBoxTemporalIIR(7, 0.33, 0.15, 3.0)),
+            ("CLEAN CLIP - Denoised (Runtime Dark-Chroma)", clean_path, RuntimeDarkChromaDenoise()),
         ]:
             res = run_yolo_benchmark(args.yolo_model, video, strat, max_frames=min(max_frames, 30))
             if res:

@@ -134,6 +134,13 @@ class CameraProfile:
     backlight_compensation: float | None = None
     flip_vertical: bool = False
     flip_horizontal: bool = False
+    low_light_denoise_enabled: bool = False
+    low_light_denoise_trigger_on: float = 2.0
+    low_light_denoise_trigger_off: float = 1.0
+    low_light_denoise_ema_alpha: float = 0.2
+    low_light_denoise_dark_luma_threshold: int = 45
+    low_light_denoise_kernel_size: int = 7
+    low_light_denoise_processing_size: tuple[int, int] = (320, 180)
 
 
 @dataclass(slots=True)
@@ -175,6 +182,15 @@ class CameraConfig:
     # Mirror native camera frames horizontally after read(); useful for laptop
     # or integrated webcams used for operator-facing preview/enrollment.
     flip_horizontal: bool = False
+    # Optional low-light RGB speckle reducer. Defaults off globally; known noisy
+    # camera profiles can opt in without affecting integrated/virtual cameras.
+    low_light_denoise_enabled: bool = False
+    low_light_denoise_trigger_on: float = 2.0
+    low_light_denoise_trigger_off: float = 1.0
+    low_light_denoise_ema_alpha: float = 0.2
+    low_light_denoise_dark_luma_threshold: int = 45
+    low_light_denoise_kernel_size: int = 7
+    low_light_denoise_processing_size: tuple[int, int] = (320, 180)
     # Optional named capture profiles. The active profile is selected by
     # profile_id and fully replaces the capture preferences above.
     profiles: dict[str, CameraProfile] = field(default_factory=dict)
@@ -213,6 +229,13 @@ class CameraConfig:
                 backlight_compensation=self.backlight_compensation,
                 flip_vertical=self.flip_vertical,
                 flip_horizontal=self.flip_horizontal,
+                low_light_denoise_enabled=self.low_light_denoise_enabled,
+                low_light_denoise_trigger_on=self.low_light_denoise_trigger_on,
+                low_light_denoise_trigger_off=self.low_light_denoise_trigger_off,
+                low_light_denoise_ema_alpha=self.low_light_denoise_ema_alpha,
+                low_light_denoise_dark_luma_threshold=self.low_light_denoise_dark_luma_threshold,
+                low_light_denoise_kernel_size=self.low_light_denoise_kernel_size,
+                low_light_denoise_processing_size=self.low_light_denoise_processing_size,
             )
         profile = self.profiles.get(resolved_profile_id)
         if profile is None:
@@ -374,6 +397,42 @@ def _parse_camera_profile(
         ),
         flip_vertical=default.flip_vertical if "flip_vertical" not in value else bool(value["flip_vertical"]),
         flip_horizontal=default.flip_horizontal if "flip_horizontal" not in value else bool(value["flip_horizontal"]),
+        low_light_denoise_enabled=(
+            default.low_light_denoise_enabled
+            if "low_light_denoise_enabled" not in value
+            else bool(value["low_light_denoise_enabled"])
+        ),
+        low_light_denoise_trigger_on=(
+            default.low_light_denoise_trigger_on
+            if "low_light_denoise_trigger_on" not in value
+            else float(value["low_light_denoise_trigger_on"])
+        ),
+        low_light_denoise_trigger_off=(
+            default.low_light_denoise_trigger_off
+            if "low_light_denoise_trigger_off" not in value
+            else float(value["low_light_denoise_trigger_off"])
+        ),
+        low_light_denoise_ema_alpha=(
+            default.low_light_denoise_ema_alpha
+            if "low_light_denoise_ema_alpha" not in value
+            else float(value["low_light_denoise_ema_alpha"])
+        ),
+        low_light_denoise_dark_luma_threshold=(
+            default.low_light_denoise_dark_luma_threshold
+            if "low_light_denoise_dark_luma_threshold" not in value
+            else int(value["low_light_denoise_dark_luma_threshold"])
+        ),
+        low_light_denoise_kernel_size=(
+            default.low_light_denoise_kernel_size
+            if "low_light_denoise_kernel_size" not in value
+            else int(value["low_light_denoise_kernel_size"])
+        ),
+        low_light_denoise_processing_size=_parse_resolution_list(
+            [value["low_light_denoise_processing_size"]]
+            if "low_light_denoise_processing_size" in value
+            else None,
+            (default.low_light_denoise_processing_size,),
+        )[0],
     )
 
 
@@ -549,6 +608,17 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("camera fps must be > 0 when set")
     if active_camera_profile.forced_fps is not None and active_camera_profile.forced_fps <= 0.0:
         raise ValueError("camera forced_fps must be > 0 when set")
+    if active_camera_profile.low_light_denoise_trigger_on <= active_camera_profile.low_light_denoise_trigger_off:
+        raise ValueError("camera low-light denoise thresholds must satisfy trigger_on > trigger_off")
+    if not 0.0 < active_camera_profile.low_light_denoise_ema_alpha <= 1.0:
+        raise ValueError("camera low_light_denoise_ema_alpha must be in (0, 1]")
+    if not 0 <= active_camera_profile.low_light_denoise_dark_luma_threshold <= 255:
+        raise ValueError("camera low_light_denoise_dark_luma_threshold must be between 0 and 255")
+    if active_camera_profile.low_light_denoise_kernel_size < 3 or active_camera_profile.low_light_denoise_kernel_size % 2 == 0:
+        raise ValueError("camera low_light_denoise_kernel_size must be an odd integer >= 3")
+    denoise_width, denoise_height = active_camera_profile.low_light_denoise_processing_size
+    if denoise_width < 32 or denoise_height < 32:
+        raise ValueError("camera low_light_denoise_processing_size must be >= 32x32")
     if len(config.model.face_det_size) != 2 or any(value < 32 for value in config.model.face_det_size):
         raise ValueError("model.face_det_size must contain two integers >= 32")
     lv = config.liveness
@@ -631,6 +701,12 @@ def load_config_payload(payload: dict | None) -> AppConfig:
     )
     camera_flip_vertical = bool(camera.get("flip_vertical", defaults.camera.flip_vertical))
     camera_flip_horizontal = bool(camera.get("flip_horizontal", defaults.camera.flip_horizontal))
+    camera_low_light_denoise_processing_size = _parse_resolution_list(
+        [camera["low_light_denoise_processing_size"]]
+        if "low_light_denoise_processing_size" in camera
+        else None,
+        (defaults.camera.low_light_denoise_processing_size,),
+    )[0]
 
     default_camera_profile = CameraProfile(
         preferred_backend_order=camera_preferred_backend_order,
@@ -643,6 +719,28 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         backlight_compensation=camera_backlight_compensation,
         flip_vertical=camera_flip_vertical,
         flip_horizontal=camera_flip_horizontal,
+        low_light_denoise_enabled=bool(
+            camera.get("low_light_denoise_enabled", defaults.camera.low_light_denoise_enabled)
+        ),
+        low_light_denoise_trigger_on=float(
+            camera.get("low_light_denoise_trigger_on", defaults.camera.low_light_denoise_trigger_on)
+        ),
+        low_light_denoise_trigger_off=float(
+            camera.get("low_light_denoise_trigger_off", defaults.camera.low_light_denoise_trigger_off)
+        ),
+        low_light_denoise_ema_alpha=float(
+            camera.get("low_light_denoise_ema_alpha", defaults.camera.low_light_denoise_ema_alpha)
+        ),
+        low_light_denoise_dark_luma_threshold=int(
+            camera.get(
+                "low_light_denoise_dark_luma_threshold",
+                defaults.camera.low_light_denoise_dark_luma_threshold,
+            )
+        ),
+        low_light_denoise_kernel_size=int(
+            camera.get("low_light_denoise_kernel_size", defaults.camera.low_light_denoise_kernel_size)
+        ),
+        low_light_denoise_processing_size=camera_low_light_denoise_processing_size,
     )
     camera_profiles = {
         str(profile_id): _parse_camera_profile(profile_payload, default_camera_profile)
@@ -783,6 +881,13 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             backlight_compensation=camera_backlight_compensation,
             flip_vertical=camera_flip_vertical,
             flip_horizontal=camera_flip_horizontal,
+            low_light_denoise_enabled=default_camera_profile.low_light_denoise_enabled,
+            low_light_denoise_trigger_on=default_camera_profile.low_light_denoise_trigger_on,
+            low_light_denoise_trigger_off=default_camera_profile.low_light_denoise_trigger_off,
+            low_light_denoise_ema_alpha=default_camera_profile.low_light_denoise_ema_alpha,
+            low_light_denoise_dark_luma_threshold=default_camera_profile.low_light_denoise_dark_luma_threshold,
+            low_light_denoise_kernel_size=default_camera_profile.low_light_denoise_kernel_size,
+            low_light_denoise_processing_size=default_camera_profile.low_light_denoise_processing_size,
             profiles=camera_profiles,
             device_profiles=camera_device_profiles,
         ),

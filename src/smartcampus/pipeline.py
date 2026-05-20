@@ -16,6 +16,7 @@ import numpy as np
 
 from .backends.factory import create_face_embedder
 from .backends.ultralytics_tracker import UltralyticsTrackerBackend
+from .camera_denoise import CameraDenoiseResult, create_camera_denoiser
 from .config import AppConfig
 from .face_quality import FaceQualityGate, FaceQualityResult
 from .guest_memory import GuestMemoryDecision, GuestMemoryStore, GuestSample, sample_usefulness
@@ -2102,6 +2103,8 @@ class DoorwayPipeline:
 
         frame_index = 0
         freshness_monitor = _FrameFreshnessMonitor()
+        camera_denoiser = create_camera_denoiser(self.config.camera) if is_camera else None
+        last_denoise_result: CameraDenoiseResult | None = None
         try:
             while True:
                 if should_stop is not None and should_stop():
@@ -2114,6 +2117,9 @@ class DoorwayPipeline:
                     break
                 if is_camera:
                     frame = normalize_camera_frame(frame, self.config.camera)
+                    if camera_denoiser is not None:
+                        last_denoise_result = camera_denoiser.process(frame)
+                        frame = last_denoise_result.frame
 
                 # Wall-clock timestamp: immune to driver FPS lies.
                 timestamp_ms = (_wc_time.monotonic() - _pipeline_wall_start) * 1000.0
@@ -2152,6 +2158,10 @@ class DoorwayPipeline:
                     timing_payload = dict(freshness_metrics or {})
                     if self.last_frame_breakdown:
                         timing_payload.update(self.last_frame_breakdown)
+                    if last_denoise_result is not None:
+                        timing_payload["camera_denoise_active"] = last_denoise_result.active
+                        timing_payload["camera_denoise_metric"] = round(last_denoise_result.metric, 3)
+                        timing_payload["camera_denoise_ms"] = round(last_denoise_result.processing_ms, 2)
                     on_frame_timing(frame_index, timestamp_ms, elapsed_ms, timing_payload or None)
                 frame_index += 1
         finally:

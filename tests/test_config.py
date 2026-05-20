@@ -36,6 +36,8 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.camera.backlight_compensation is None
     assert config.camera.flip_vertical is False
     assert config.camera.flip_horizontal is False
+    assert config.camera.low_light_denoise_enabled is False
+    assert config.camera.low_light_denoise_processing_size == (320, 180)
 
 
 def test_empty_payload_uses_same_defaults_as_none() -> None:
@@ -76,6 +78,8 @@ def test_config_example_keeps_documented_camera_profiles() -> None:
 
     assert example.camera.resolved_profile_id("Arducam B0497") == "arducam_b0497_1080p60"
     assert example.camera.active_profile("Arducam B0497").fps == 60.0
+    assert example.camera.active_profile("Arducam B0497").low_light_denoise_enabled is True
+    assert example.camera.active_profile("Arducam B0497").low_light_denoise_processing_size == (160, 90)
     assert example.camera.resolved_profile_id("16MP USB Camera") == "webcam_2k_4_3"
     assert example.camera.active_profile("16MP USB Camera").prefer_mjpeg is True
 
@@ -147,6 +151,9 @@ def test_camera_profile_can_override_capture_preferences() -> None:
                         "backlight_compensation": 1,
                         "flip_vertical": True,
                         "flip_horizontal": True,
+                        "low_light_denoise_enabled": True,
+                        "low_light_denoise_trigger_on": 2.4,
+                        "low_light_denoise_processing_size": [480, 270],
                     }
                 },
             }
@@ -164,6 +171,9 @@ def test_camera_profile_can_override_capture_preferences() -> None:
     assert active_profile.backlight_compensation == 1.0
     assert active_profile.flip_vertical is True
     assert active_profile.flip_horizontal is True
+    assert active_profile.low_light_denoise_enabled is True
+    assert active_profile.low_light_denoise_trigger_on == 2.4
+    assert active_profile.low_light_denoise_processing_size == (480, 270)
     assert config.camera.preferred_resolutions == ((1920, 1080),)
 
 
@@ -176,6 +186,7 @@ def test_camera_profile_inherits_root_camera_controls_when_unspecified() -> None
                 "exposure": -7,
                 "flip_vertical": False,
                 "flip_horizontal": True,
+                "low_light_denoise_enabled": True,
                 "profiles": {
                     "webcam_2k_4_3": {
                         "preferred_backend_order": ["DSHOW"],
@@ -195,6 +206,7 @@ def test_camera_profile_inherits_root_camera_controls_when_unspecified() -> None
     assert active_profile.backlight_compensation is None
     assert active_profile.flip_vertical is False
     assert active_profile.flip_horizontal is True
+    assert active_profile.low_light_denoise_enabled is True
 
 
 def test_camera_device_profiles_can_override_profile_by_name() -> None:
@@ -224,6 +236,7 @@ def test_camera_device_profiles_can_override_profile_by_name() -> None:
                         "exposure": -5,
                         "backlight_compensation": 1,
                         "flip_vertical": True,
+                        "low_light_denoise_enabled": True,
                     }
                 },
             }
@@ -260,6 +273,7 @@ def test_camera_device_profiles_can_select_arducam_b0497_profile() -> None:
                         "fps": 60,
                         "backlight_compensation": 1,
                         "flip_vertical": True,
+                        "low_light_denoise_enabled": True,
                     }
                 },
             }
@@ -276,6 +290,7 @@ def test_camera_device_profiles_can_select_arducam_b0497_profile() -> None:
     assert profile.fps == 60.0
     assert profile.backlight_compensation == 1.0
     assert profile.flip_vertical is True
+    assert profile.low_light_denoise_enabled is True
 
 
 def test_config_rejects_unknown_camera_device_profile_target() -> None:
