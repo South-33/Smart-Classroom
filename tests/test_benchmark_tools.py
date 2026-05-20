@@ -100,6 +100,56 @@ def test_full_pipeline_default_video_discovery_falls_back_to_largest_job_video(
     assert benchmark_full_pipeline._default_videos() == [large]
 
 
+def test_full_pipeline_run_case_honors_max_frames(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    video_path = tmp_path / "input.mp4"
+    video_path.write_bytes(b"fake video")
+
+    class FakeRuntime:
+        def __init__(self, **_kwargs) -> None:
+            pass
+
+        def app_config_from_payload(self, payload):
+            return payload
+
+        def store_for_config(self, _config):
+            return object()
+
+    class FakePipeline:
+        last_frame_breakdown = {"detect_ms": 1.0, "face_ms": 2.0, "render_ms": 3.0}
+
+        def __init__(self, _config, _store) -> None:
+            pass
+
+        def process_source(self, **kwargs) -> None:
+            should_stop = kwargs["should_stop"]
+            on_frame_processed = kwargs["on_frame_processed"]
+            on_frame_timing = kwargs["on_frame_timing"]
+            for frame_index in range(10):
+                if should_stop():
+                    break
+                on_frame_processed(None, [], [], frame_index, float(frame_index * 33.0))
+                on_frame_timing(frame_index, float(frame_index * 33.0), 10.0, self.last_frame_breakdown)
+
+    monkeypatch.setattr(benchmark_full_pipeline, "SmartCampusRuntime", FakeRuntime)
+    monkeypatch.setattr(benchmark_full_pipeline, "DoorwayPipeline", FakePipeline)
+
+    result = benchmark_full_pipeline.run_case(
+        video_path=video_path,
+        config_payload={"model": {}},
+        persist_video=False,
+        max_frames=3,
+    )
+
+    assert result["frame_count"] == 3
+    assert result["max_frames"] == 3
+    assert result["pipeline_fps"] == 100.0
+
+
+def test_full_pipeline_positive_int_parser_rejects_zero() -> None:
+    with pytest.raises(Exception, match="value must be >= 1"):
+        benchmark_full_pipeline._positive_int("0")
+
+
 def test_pad_crop_guard_raises_clear_runtime_error() -> None:
     with pytest.raises(RuntimeError, match="empty PAD crop"):
         evaluate_pad_models._require_non_empty_crop(None, "fixture-a")

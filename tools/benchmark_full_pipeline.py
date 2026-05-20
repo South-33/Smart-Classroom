@@ -77,6 +77,13 @@ def _percentile(samples: list[float], percentile: float) -> float | None:
     return ordered[index]
 
 
+def _positive_int(value: str) -> int:
+    parsed = int(value)
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("value must be >= 1")
+    return parsed
+
+
 def run_case(
     *,
     video_path: Path,
@@ -226,7 +233,7 @@ def main() -> int:
     parser.add_argument("--config", type=Path, default=ROOT_DIR / "config.json")
     parser.add_argument("--video", type=Path, action="append", help="Video to benchmark. Can be passed multiple times.")
     parser.add_argument("--persist-video", action="store_true", help="Also benchmark the encoded-video export path.")
-    parser.add_argument("--max-frames", type=int, help="Stop each case after this many processed frames.")
+    parser.add_argument("--max-frames", type=_positive_int, help="Stop each case after this many processed frames.")
     parser.add_argument("--output", type=Path, default=DEFAULT_RESULTS_PATH)
     args = parser.parse_args()
 
