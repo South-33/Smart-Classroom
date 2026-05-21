@@ -248,12 +248,11 @@ def test_hosted_enrollment_puller_from_env_reads_local_web_env_file(tmp_path, mo
 def test_hosted_enrollment_timeline_matches_frame_file_sampling() -> None:
     frames = [
         {"poseBucket": "frontal", "timestampMs": 2200.0},
-        {"poseBucket": "frontal", "timestampMs": 3600.0},
-        {"poseBucket": "left_34", "timestampMs": 5100.0},
+        {"poseBucket": "left_34", "timestampMs": 3600.0},
+        {"poseBucket": "left", "timestampMs": 5100.0},
         {"poseBucket": "right_34", "timestampMs": 6500.0},
-        {"poseBucket": "left", "timestampMs": 8000.0},
-        {"poseBucket": "right", "timestampMs": 9400.0},
-        {"poseBucket": "vertical", "timestampMs": 10800.0},
+        {"poseBucket": "right", "timestampMs": 8000.0},
+        {"poseBucket": "vertical", "timestampMs": 9400.0},
     ]
 
     timeline = timeline_from_frames(frames)
@@ -265,10 +264,9 @@ def test_hosted_enrollment_timeline_matches_frame_file_sampling() -> None:
 
     assert [item["bucket"] for item in timeline] == [
         "frontal",
-        "frontal",
         "left_34",
-        "right_34",
         "left",
+        "right_34",
         "right",
         "vertical",
     ]

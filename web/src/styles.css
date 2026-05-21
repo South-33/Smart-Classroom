@@ -573,7 +573,7 @@ button, input { font: inherit; }
   transform: translateY(-2px);
 }
 .pose-meter {
-  width: min(70vw, 280px);
+  width: min(52vw, 220px);
   padding: 4px 0;
 }
 .pose-meter.vertical {
@@ -749,13 +749,15 @@ button, input { font: inherit; }
 }
 .progress-dots {
   display: flex;
-  gap: 7px;
+  gap: 6px;
   justify-content: center;
+  flex-wrap: nowrap;
+  min-height: 9px;
 }
 .progress-dots i {
   display: block;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   border: 1.5px solid rgba(255,250,240,.35);
   background: transparent;

@@ -555,7 +555,7 @@ def _should_replace_sample(existing: GuestSample, candidate: GuestSample) -> boo
 
 def _select_profile_samples(samples: list[GuestSample], limit: int) -> list[GuestSample]:
     selected: list[GuestSample] = []
-    for pose in ("frontal", "left_34", "right_34", "left", "right", "vertical", None):
+    for pose in ("frontal", "left_34", "left", "right_34", "right", "vertical", None):
         pose_samples = [sample for sample in samples if sample.pose_bucket == pose]
         if not pose_samples:
             continue

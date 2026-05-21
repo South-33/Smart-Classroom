@@ -11,7 +11,7 @@ from .identity import EnrollmentRecord, EnrollmentSample
 from .utils import cosine_similarity, l2_normalize
 
 
-POSE_BUCKETS = ("frontal", "left_34", "right_34", "left", "right", "vertical")
+POSE_BUCKETS = ("frontal", "left_34", "left", "right_34", "right", "vertical")
 
 
 class ProfileLike(Protocol):

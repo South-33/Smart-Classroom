@@ -17,10 +17,10 @@ from .utils import cosine_similarity, l2_normalize
 
 
 CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
-    ("frontal", 2, "Look forward"),
+    ("frontal", 1, "Look forward"),
     ("left_34", 1, "Turn partly left"),
-    ("right_34", 1, "Turn partly right"),
     ("left", 1, "Turn farther left"),
+    ("right_34", 1, "Turn partly right"),
     ("right", 1, "Turn farther right"),
     ("vertical", 1, "Tilt slightly up"),
 )

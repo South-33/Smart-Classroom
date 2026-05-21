@@ -113,10 +113,9 @@ const BASE_POSE_TARGETS = getPoseTargets();
 const POSE_TARGET_BY_BUCKET = Object.fromEntries(BASE_POSE_TARGETS.map((target) => [target.bucket, target])) as Record<string, PoseTarget>;
 const CAPTURE_STEPS: CaptureStep[] = [
   { ...POSE_TARGET_BY_BUCKET.frontal, id: "frontal-1", uploadBucket: "frontal", title: "Look straight", instruction: "Face the guide and hold still" },
-  { ...POSE_TARGET_BY_BUCKET.frontal, id: "frontal-2", uploadBucket: "frontal", title: "Look straight again", instruction: "Hold the same clear front-facing pose" },
   { ...POSE_TARGET_BY_BUCKET.left_34, id: "left-34-1", uploadBucket: "left_34", title: "Turn partly left", instruction: "Match a three-quarter left turn" },
-  { ...POSE_TARGET_BY_BUCKET.right_34, id: "right-34-1", uploadBucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn" },
   { ...POSE_TARGET_BY_BUCKET.left, id: "left-1", uploadBucket: "left", title: "Turn left", instruction: "Use a deeper left turn" },
+  { ...POSE_TARGET_BY_BUCKET.right_34, id: "right-34-1", uploadBucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn" },
   { ...POSE_TARGET_BY_BUCKET.right, id: "right-1", uploadBucket: "right", title: "Turn right", instruction: "Use a deeper right turn" },
   { ...POSE_TARGET_BY_BUCKET.up, id: "vertical-1", uploadBucket: "vertical", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly" },
 ];
@@ -1010,7 +1009,7 @@ function PoseMeter({ guidance, step }: { guidance: FaceGuidanceResult; step: Cap
   const vertical = step.bucket === "up";
   const value = vertical ? guidance.pitch : guidance.yaw;
   const target = vertical ? step.pitch : step.yaw;
-  const domain: [number, number] = vertical ? [-48, 48] : [-54, 54];
+  const domain: [number, number] = vertical ? [-48, 48] : [-46, 46];
   const rawMarkerPct = vertical ? 100 - percentInRange(value, domain) : percentInRange(value, domain);
   if (smoothedStepRef.current !== step.id) {
     smoothedStepRef.current = step.id;

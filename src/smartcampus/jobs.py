@@ -24,10 +24,10 @@ from .utils import cosine_similarity, l2_normalize
 
 
 ENROLLMENT_CAPTURE_PLAN = (
-    ("frontal", 2, "Look forward and hold steady"),
+    ("frontal", 1, "Look forward and hold steady"),
     ("left_34", 1, "Turn partly left"),
-    ("right_34", 1, "Turn partly right"),
     ("left", 1, "Turn farther left"),
+    ("right_34", 1, "Turn partly right"),
     ("right", 1, "Turn farther right"),
     ("vertical", 1, "Tilt slightly up")
 )
