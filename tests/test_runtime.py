@@ -11,7 +11,7 @@ from smartcampus.desktop import build_run_config_from_preset
 from smartcampus.desktop import main as desktop_main
 from smartcampus.hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env, timeline_from_frames
 from smartcampus.guest_memory import GuestMemoryStore, GuestSample
-from smartcampus.identity import EnrollmentStore
+from smartcampus.identity import EnrollmentSample, EnrollmentStore
 import smartcampus.runtime as runtime_module
 from smartcampus.runtime import SmartCampusRuntime
 
@@ -120,7 +120,28 @@ def test_runtime_identity_profiles_include_enrollment_and_guests(tmp_path) -> No
         legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
     )
     store = runtime.backend_store_for_id("adaface-scrfd-ir101-ms1mv2")
-    store.upsert_embeddings("South", [np.array([1.0, 0.0], dtype=np.float32)], "adaface-scrfd-ir101-ms1mv2")
+    store.upsert_samples(
+        "South",
+        [
+            EnrollmentSample(
+                embedding=np.array([1.0, 0.0], dtype=np.float32),
+                quality_score=0.91,
+                usefulness=0.88,
+                liveness_status="live",
+                liveness_score=0.92,
+                embedding_norm=24.5,
+                pose_bucket="frontal",
+                face_size=116,
+                frame_index=3,
+                timestamp_ms=1200.0,
+                bucket="frontal",
+                face_confidence=0.97,
+                blur_score=72.0,
+                brightness_score=0.74,
+            )
+        ],
+        "adaface-scrfd-ir101-ms1mv2",
+    )
     runtime.guest_memory_store = GuestMemoryStore(config=runtime.guest_memory_store.config)
     runtime.guest_memory_store.remember(
         GuestSample(
@@ -146,6 +167,11 @@ def test_runtime_identity_profiles_include_enrollment_and_guests(tmp_path) -> No
         ("guest", "Guest-0001"),
     }
     assert all("rating" in profile for profile in payload["profiles"])
+    enrollment_profile = next(profile for profile in payload["profiles"] if profile["kind"] == "enrollment")
+    assert enrollment_profile["metadata"] == "samples"
+    assert enrollment_profile["sample_count"] == 1
+    assert enrollment_profile["rating"]["sample_ratings"][0]["pose_bucket"] == "frontal"
+    assert "metadata_missing" not in enrollment_profile["rating"]["sample_ratings"][0]["reasons"]
 
 
 def test_runtime_guest_profile_reports_possible_enrollment_match(tmp_path) -> None:
@@ -273,6 +299,50 @@ def test_hosted_enrollment_timeline_matches_frame_file_sampling() -> None:
     for timestamp_ms, item in zip(synthetic_timestamps, timeline):
         assert item["start_ms"] <= timestamp_ms <= item["end_ms"]
         assert item["trusted_pose"] is True
+
+
+def test_hosted_enrollment_timeline_preserves_compact_phone_guidance() -> None:
+    frames = [
+        {
+            "poseBucket": "left",
+            "timestampMs": 1000.0,
+            "guidance": {
+                "poseBucket": "left",
+                "yaw": -47.25,
+                "pitch": 3.5,
+                "roll": 1.0,
+                "centerOffset": 0.08,
+                "scale": 0.42,
+                "brightnessMean": 119.4,
+                "brightnessStd": 34.7,
+                "blurScore": 86.2,
+                "stability": 0.91,
+                "faceCount": 1,
+                "guideOk": True,
+                "holdProgress": 1.0,
+                "allLandmarks": [{"x": 0.1, "y": 0.2}],
+            },
+        },
+    ]
+
+    timeline = timeline_from_frames(frames)
+
+    assert timeline[0]["guidance"] == {
+        "poseBucket": "left",
+        "yaw": -47.25,
+        "pitch": 3.5,
+        "roll": 1.0,
+        "centerOffset": 0.08,
+        "scale": 0.42,
+        "brightnessMean": 119.4,
+        "brightnessStd": 34.7,
+        "blurScore": 86.2,
+        "stability": 0.91,
+        "faceCount": 1.0,
+        "guideOk": True,
+        "holdProgress": 1.0,
+    }
+    assert "allLandmarks" not in timeline[0]["guidance"]
 
 
 def test_hosted_enrollment_puller_background_loop_processes_sessions(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:

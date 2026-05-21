@@ -89,6 +89,42 @@ def download_frame(url: str, target: Path) -> None:
         raise RuntimeError(f"Unable to download enrollment frame: {exc}") from exc
 
 
+_GUIDANCE_NUMERIC_FIELDS = (
+    "yaw",
+    "pitch",
+    "roll",
+    "centerOffset",
+    "scale",
+    "brightnessMean",
+    "brightnessStd",
+    "blurScore",
+    "stability",
+    "faceCount",
+    "holdProgress",
+)
+
+
+def _compact_guidance_metadata(value: object) -> dict[str, Any] | None:
+    if not isinstance(value, dict):
+        return None
+    guidance: dict[str, Any] = {}
+    pose_bucket = str(value.get("poseBucket") or "").strip()
+    if pose_bucket:
+        guidance["poseBucket"] = pose_bucket
+    for field in _GUIDANCE_NUMERIC_FIELDS:
+        raw = value.get(field)
+        if isinstance(raw, bool):
+            continue
+        try:
+            number = float(raw)
+        except (TypeError, ValueError):
+            continue
+        guidance[field] = number
+    if isinstance(value.get("guideOk"), bool):
+        guidance["guideOk"] = value["guideOk"]
+    return guidance or None
+
+
 def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if not frames:
         return []
@@ -110,13 +146,17 @@ def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
         bucket = str(frame.get("poseBucket") or "").strip()
         if not bucket:
             continue
+        item = {
+            "bucket": bucket,
+            "start_ms": max(0.0, (previous_timestamp_ms + timestamp_ms) / 2.0),
+            "end_ms": max(timestamp_ms + 1.0, (timestamp_ms + next_timestamp_ms) / 2.0),
+            "trusted_pose": True,
+        }
+        guidance = _compact_guidance_metadata(frame.get("guidance"))
+        if guidance is not None:
+            item["guidance"] = guidance
         timeline.append(
-            {
-                "bucket": bucket,
-                "start_ms": max(0.0, (previous_timestamp_ms + timestamp_ms) / 2.0),
-                "end_ms": max(timestamp_ms + 1.0, (timestamp_ms + next_timestamp_ms) / 2.0),
-                "trusted_pose": True,
-            }
+            item
         )
     return timeline
 

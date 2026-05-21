@@ -4,6 +4,22 @@ import { v } from "convex/values";
 import { action, internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 
+const frameGuidanceMetadata = v.object({
+  poseBucket: v.optional(v.string()),
+  yaw: v.optional(v.number()),
+  pitch: v.optional(v.number()),
+  roll: v.optional(v.number()),
+  centerOffset: v.optional(v.number()),
+  scale: v.optional(v.number()),
+  brightnessMean: v.optional(v.number()),
+  brightnessStd: v.optional(v.number()),
+  blurScore: v.optional(v.number()),
+  stability: v.optional(v.number()),
+  faceCount: v.optional(v.number()),
+  guideOk: v.optional(v.boolean()),
+  holdProgress: v.optional(v.number()),
+});
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Missing Convex env var ${name}`);
@@ -30,6 +46,7 @@ export const reserveFrames = internalMutation({
       contentType: v.string(),
       poseBucket: v.optional(v.string()),
       timestampMs: v.optional(v.number()),
+      guidance: v.optional(frameGuidanceMetadata),
     })),
   },
   handler: async (ctx, args) => {
@@ -41,6 +58,7 @@ export const reserveFrames = internalMutation({
         contentType: frame.contentType,
         poseBucket: frame.poseBucket,
         timestampMs: frame.timestampMs,
+        guidance: frame.guidance,
         uploaded: false,
         createdAt: now,
       });
@@ -60,6 +78,7 @@ export const createFrameUploadUrls = action({
       contentType: v.string(),
       poseBucket: v.optional(v.string()),
       timestampMs: v.optional(v.number()),
+      guidance: v.optional(frameGuidanceMetadata),
     })),
   },
   handler: async (ctx, args) => {
@@ -74,6 +93,7 @@ export const createFrameUploadUrls = action({
         contentType: frame.contentType,
         poseBucket: frame.poseBucket,
         timestampMs: frame.timestampMs,
+        guidance: frame.guidance,
       };
     });
 

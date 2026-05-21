@@ -57,6 +57,21 @@ type EnrollmentResult = {
 type HealthState = "checking" | "ready" | "offline";
 type ClientConfig = { recommended_api_base?: string; api_bases?: string[] };
 type CapturedFrame = { blob: Blob; step: string; timestampMs: number; guidance?: FaceGuidanceResult };
+type FrameGuidanceMetadata = {
+  poseBucket?: string;
+  yaw?: number;
+  pitch?: number;
+  roll?: number;
+  centerOffset?: number;
+  scale?: number;
+  brightnessMean?: number;
+  brightnessStd?: number;
+  blurScore?: number;
+  stability?: number;
+  faceCount?: number;
+  guideOk?: boolean;
+  holdProgress?: number;
+};
 type CaptureStep = PoseTarget & {
   id: string;
   uploadBucket: "frontal" | "left_34" | "right_34" | "left" | "right" | "vertical";
@@ -333,6 +348,29 @@ function buildTimelineFromFrames(frames: CapturedFrame[]): Array<{ bucket: strin
   }));
 }
 
+function finiteMetric(value: number | undefined): number | undefined {
+  return Number.isFinite(value) ? Number(value.toFixed(3)) : undefined;
+}
+
+function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMetadata | undefined {
+  if (!guidance) return undefined;
+  return {
+    poseBucket: guidance.poseBucket,
+    yaw: finiteMetric(guidance.yaw),
+    pitch: finiteMetric(guidance.pitch),
+    roll: finiteMetric(guidance.roll),
+    centerOffset: finiteMetric(guidance.centerOffset),
+    scale: finiteMetric(guidance.scale),
+    brightnessMean: finiteMetric(guidance.brightnessMean),
+    brightnessStd: finiteMetric(guidance.brightnessStd),
+    blurScore: finiteMetric(guidance.blurScore),
+    stability: finiteMetric(guidance.stability),
+    faceCount: Number.isFinite(guidance.faceCount) ? guidance.faceCount : undefined,
+    guideOk: guidance.guideOk,
+    holdProgress: finiteMetric(guidance.holdProgress),
+  };
+}
+
 export default function App() {
   if (CONVEX_URL && ENROLLMENT_STORAGE === "convex-r2") {
     return (
@@ -472,6 +510,7 @@ function ConvexStudentCapture({ onNavigate, ux = "standard" }: { onNavigate: (ro
           contentType: frame.blob.type || "image/jpeg",
           poseBucket: frame.step,
           timestampMs: frame.timestampMs,
+          guidance: compactGuidanceMetadata(frame.guidance),
         })),
       }),
       20000,

@@ -11,6 +11,22 @@ export const sessionStatus = v.union(
   v.literal("canceled")
 );
 
+export const frameGuidanceMetadata = v.object({
+  poseBucket: v.optional(v.string()),
+  yaw: v.optional(v.number()),
+  pitch: v.optional(v.number()),
+  roll: v.optional(v.number()),
+  centerOffset: v.optional(v.number()),
+  scale: v.optional(v.number()),
+  brightnessMean: v.optional(v.number()),
+  brightnessStd: v.optional(v.number()),
+  blurScore: v.optional(v.number()),
+  stability: v.optional(v.number()),
+  faceCount: v.optional(v.number()),
+  guideOk: v.optional(v.boolean()),
+  holdProgress: v.optional(v.number()),
+});
+
 export default defineSchema({
   enrollmentSessions: defineTable({
     studentId: v.string(),
@@ -39,6 +55,7 @@ export default defineSchema({
     sizeBytes: v.optional(v.number()),
     poseBucket: v.optional(v.string()),
     timestampMs: v.optional(v.number()),
+    guidance: v.optional(frameGuidanceMetadata),
     uploaded: v.boolean(),
     createdAt: v.number(),
     uploadedAt: v.optional(v.number()),
