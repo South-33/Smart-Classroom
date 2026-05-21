@@ -181,7 +181,6 @@ const POSE_TARGETS: PoseTarget[] = [
 ];
 
 const HOLD_MS = 700;
-const HARD_SIDE_HOLD_MS = 1150;
 const STABILITY_THRESHOLD = 0.007;
 const HARD_SIDE_STABILITY_THRESHOLD = 0.014;
 const TARGET_CENTER = { x: 0.5, y: 0.5 };
@@ -281,12 +280,10 @@ export function analyzeFaceFrame(
   const blurOk = quality.blurScore >= 28;
 
   const stability = previousLandmarks ? landmarkRmse(landmarks, previousLandmarks) : 999;
-  const stableThreshold = stabilityThresholdForTarget(target);
-  const stable = stability < stableThreshold;
-  const holdMs = holdMsForTarget(target);
+  const stable = stability < stabilityThresholdForTarget(target);
   const readyToHold = poseOk && guideOk && lightOk && blurOk;
   const nextStableSince = (stable && readyToHold) ? stableSince ?? now : null;
-  const holdProgress = nextStableSince ? Math.min(1, (now - nextStableSince) / holdMs) : 0;
+  const holdProgress = nextStableSince ? Math.min(1, (now - nextStableSince) / HOLD_MS) : 0;
 
   const ok = readyToHold && holdProgress >= 1;
   const prompt = guidancePrompt({ poseOk, centerOk, scaleOk, lightOk, blurOk, stable, quality, scale, yaw, pitch, target });
@@ -547,17 +544,13 @@ export function scaleRangeForPose(yaw: number, pitch: number): [number, number] 
   const yawAllowance = Math.min(Math.abs(yaw) / 58, 1);
   const pitchAllowance = Math.min(Math.abs(pitch) / 36, 1);
   return [
-    TARGET_FACE_SCALE[0] - yawAllowance * 0.08 - pitchAllowance * 0.035,
+    TARGET_FACE_SCALE[0] - yawAllowance * 0.08 - pitchAllowance * 0.09,
     TARGET_FACE_SCALE[1] + yawAllowance * 0.10 + pitchAllowance * 0.035,
   ];
 }
 
 function isHardSideTarget(target: PoseTarget): boolean {
   return target.bucket === "left" || target.bucket === "right";
-}
-
-function holdMsForTarget(target: PoseTarget): number {
-  return isHardSideTarget(target) ? HARD_SIDE_HOLD_MS : HOLD_MS;
 }
 
 function stabilityThresholdForTarget(target: PoseTarget): number {
