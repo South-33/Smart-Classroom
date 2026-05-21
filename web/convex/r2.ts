@@ -20,6 +20,20 @@ const frameGuidanceMetadata = v.object({
   holdProgress: v.optional(v.number()),
 });
 
+type OptionalFrameFields = {
+  poseBucket?: string;
+  timestampMs?: number;
+  guidance?: Record<string, unknown>;
+};
+
+function optionalFrameFields(frame: OptionalFrameFields): OptionalFrameFields {
+  const fields: OptionalFrameFields = {};
+  if (frame.poseBucket !== undefined) fields.poseBucket = frame.poseBucket;
+  if (frame.timestampMs !== undefined) fields.timestampMs = frame.timestampMs;
+  if (frame.guidance !== undefined) fields.guidance = frame.guidance;
+  return fields;
+}
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Missing Convex env var ${name}`);
@@ -56,9 +70,7 @@ export const reserveFrames = internalMutation({
         sessionId: args.sessionId,
         objectKey: frame.objectKey,
         contentType: frame.contentType,
-        poseBucket: frame.poseBucket,
-        timestampMs: frame.timestampMs,
-        guidance: frame.guidance,
+        ...optionalFrameFields(frame),
         uploaded: false,
         createdAt: now,
       });
@@ -91,9 +103,7 @@ export const createFrameUploadUrls = action({
       return {
         objectKey,
         contentType: frame.contentType,
-        poseBucket: frame.poseBucket,
-        timestampMs: frame.timestampMs,
-        guidance: frame.guidance,
+        ...optionalFrameFields(frame),
       };
     });
 

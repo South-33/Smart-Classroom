@@ -354,7 +354,7 @@ function finiteMetric(value: number | undefined): number | undefined {
 
 function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMetadata | undefined {
   if (!guidance) return undefined;
-  return {
+  const metadata: FrameGuidanceMetadata = {
     poseBucket: guidance.poseBucket,
     yaw: finiteMetric(guidance.yaw),
     pitch: finiteMetric(guidance.pitch),
@@ -369,6 +369,9 @@ function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMe
     guideOk: guidance.guideOk,
     holdProgress: finiteMetric(guidance.holdProgress),
   };
+  return Object.fromEntries(
+    Object.entries(metadata).filter(([, value]) => value !== undefined)
+  ) as FrameGuidanceMetadata;
 }
 
 export default function App() {
