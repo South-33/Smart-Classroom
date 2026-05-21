@@ -135,6 +135,8 @@ class CameraProfile:
     flip_vertical: bool = False
     flip_horizontal: bool = False
     low_light_denoise_enabled: bool = False
+    low_light_denoise_strategy: str = "temporal_iir"
+    low_light_denoise_iir_alpha: float = 0.4
     low_light_denoise_trigger_on: float = 2.0
     low_light_denoise_trigger_off: float = 1.0
     low_light_denoise_ema_alpha: float = 0.2
@@ -186,6 +188,8 @@ class CameraConfig:
     # Optional low-light RGB speckle reducer. Defaults off globally; known noisy
     # camera profiles can opt in without affecting integrated/virtual cameras.
     low_light_denoise_enabled: bool = False
+    low_light_denoise_strategy: str = "temporal_iir"
+    low_light_denoise_iir_alpha: float = 0.4
     low_light_denoise_trigger_on: float = 2.0
     low_light_denoise_trigger_off: float = 1.0
     low_light_denoise_ema_alpha: float = 0.2
@@ -232,6 +236,8 @@ class CameraConfig:
                 flip_vertical=self.flip_vertical,
                 flip_horizontal=self.flip_horizontal,
                 low_light_denoise_enabled=self.low_light_denoise_enabled,
+                low_light_denoise_strategy=self.low_light_denoise_strategy,
+                low_light_denoise_iir_alpha=self.low_light_denoise_iir_alpha,
                 low_light_denoise_trigger_on=self.low_light_denoise_trigger_on,
                 low_light_denoise_trigger_off=self.low_light_denoise_trigger_off,
                 low_light_denoise_ema_alpha=self.low_light_denoise_ema_alpha,
@@ -404,6 +410,16 @@ def _parse_camera_profile(
             default.low_light_denoise_enabled
             if "low_light_denoise_enabled" not in value
             else bool(value["low_light_denoise_enabled"])
+        ),
+        low_light_denoise_strategy=(
+            default.low_light_denoise_strategy
+            if "low_light_denoise_strategy" not in value
+            else str(value["low_light_denoise_strategy"])
+        ),
+        low_light_denoise_iir_alpha=(
+            default.low_light_denoise_iir_alpha
+            if "low_light_denoise_iir_alpha" not in value
+            else float(value["low_light_denoise_iir_alpha"])
         ),
         low_light_denoise_trigger_on=(
             default.low_light_denoise_trigger_on
@@ -618,6 +634,10 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("camera forced_fps must be > 0 when set")
     if active_camera_profile.low_light_denoise_trigger_on <= active_camera_profile.low_light_denoise_trigger_off:
         raise ValueError("camera low-light denoise thresholds must satisfy trigger_on > trigger_off")
+    if active_camera_profile.low_light_denoise_strategy not in {"temporal_iir", "dark_chroma"}:
+        raise ValueError("camera low_light_denoise_strategy must be 'temporal_iir' or 'dark_chroma'")
+    if not 0.0 < active_camera_profile.low_light_denoise_iir_alpha <= 1.0:
+        raise ValueError("camera low_light_denoise_iir_alpha must be in (0, 1]")
     if not 0.0 < active_camera_profile.low_light_denoise_ema_alpha <= 1.0:
         raise ValueError("camera low_light_denoise_ema_alpha must be in (0, 1]")
     if not 0 <= active_camera_profile.low_light_denoise_dark_luma_threshold <= 255:
@@ -729,6 +749,12 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         flip_horizontal=camera_flip_horizontal,
         low_light_denoise_enabled=bool(
             camera.get("low_light_denoise_enabled", defaults.camera.low_light_denoise_enabled)
+        ),
+        low_light_denoise_strategy=str(
+            camera.get("low_light_denoise_strategy", defaults.camera.low_light_denoise_strategy)
+        ),
+        low_light_denoise_iir_alpha=float(
+            camera.get("low_light_denoise_iir_alpha", defaults.camera.low_light_denoise_iir_alpha)
         ),
         low_light_denoise_trigger_on=float(
             camera.get("low_light_denoise_trigger_on", defaults.camera.low_light_denoise_trigger_on)
@@ -893,6 +919,8 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             flip_vertical=camera_flip_vertical,
             flip_horizontal=camera_flip_horizontal,
             low_light_denoise_enabled=default_camera_profile.low_light_denoise_enabled,
+            low_light_denoise_strategy=default_camera_profile.low_light_denoise_strategy,
+            low_light_denoise_iir_alpha=default_camera_profile.low_light_denoise_iir_alpha,
             low_light_denoise_trigger_on=default_camera_profile.low_light_denoise_trigger_on,
             low_light_denoise_trigger_off=default_camera_profile.low_light_denoise_trigger_off,
             low_light_denoise_ema_alpha=default_camera_profile.low_light_denoise_ema_alpha,

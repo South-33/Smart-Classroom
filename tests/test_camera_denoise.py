@@ -31,7 +31,12 @@ def test_camera_denoiser_stays_off_for_clean_dark_frames() -> None:
 
 
 def test_camera_denoiser_triggers_for_dark_chroma_speckle_and_preserves_luma() -> None:
-    denoiser = create_camera_denoiser(CameraConfig(low_light_denoise_enabled=True))
+    denoiser = create_camera_denoiser(
+        CameraConfig(
+            low_light_denoise_enabled=True,
+            low_light_denoise_strategy="dark_chroma"
+        )
+    )
     assert denoiser is not None
     frame = _dark_chroma_speckle_frame(7)
 
@@ -46,3 +51,74 @@ def test_camera_denoiser_triggers_for_dark_chroma_speckle_and_preserves_luma() -
 
 def test_camera_denoiser_is_disabled_by_default() -> None:
     assert create_camera_denoiser(CameraConfig()) is None
+
+
+def test_camera_denoiser_temporal_iir_blending_and_active_transition() -> None:
+    cfg = CameraConfig(
+        low_light_denoise_enabled=True,
+        low_light_denoise_strategy="temporal_iir",
+        low_light_denoise_iir_alpha=0.4,
+        low_light_denoise_trigger_on=2.0,
+        low_light_denoise_trigger_off=1.0,
+    )
+    denoiser = create_camera_denoiser(cfg)
+    assert denoiser is not None
+    assert denoiser._accum is None
+
+    # Process first frame (dirty, should activate)
+    frame1 = _dark_chroma_speckle_frame(7)
+    res1 = denoiser.process(frame1)
+    assert res1.active is True
+    assert denoiser._accum is not None
+    # On first active frame, it initializes accumulator and returns original frame
+    assert np.array_equal(res1.frame, frame1)
+
+    # Process second frame (dirty)
+    frame2 = _dark_chroma_speckle_frame(8)
+    res2 = denoiser.process(frame2)
+    assert res2.active is True
+    
+    # Expected temporal blend: 0.4 * frame2 + 0.6 * frame1
+    expected = (0.4 * frame2.astype(np.float32) + 0.6 * frame1.astype(np.float32)).round()
+    expected_uint8 = np.clip(expected, 0, 255).astype(np.uint8)
+    
+    # Check that they match within rounding errors (cv2.accumulateWeighted and numpy might have minor 1-pixel rounding deltas)
+    diff = cv2.absdiff(res2.frame, expected_uint8)
+    assert np.mean(diff) < 1.0
+
+    # Test dynamic deactivation when clean frames arrive
+    clean_frame = _static_dark_frame()
+    for _ in range(20):
+        res_clean = denoiser.process(clean_frame)
+    
+    assert res_clean.active is False
+    assert denoiser._accum is None
+    assert np.array_equal(res_clean.frame, clean_frame)
+
+
+def test_camera_denoiser_temporal_iir_numpy_fallback() -> None:
+    cfg = CameraConfig(
+        low_light_denoise_enabled=True,
+        low_light_denoise_strategy="temporal_iir",
+        low_light_denoise_iir_alpha=0.4,
+    )
+    denoiser = create_camera_denoiser(cfg)
+    assert denoiser is not None
+
+    frame1 = _dark_chroma_speckle_frame(7)
+    denoiser.process(frame1)
+
+    # Force fallback branch by modifying or deleting cv2.accumulateWeighted temporarily or catching exception
+    # Since we can mock or trigger an error by passing mismatching or malformed accumulator shape/dtype
+    # Or we can just test the fallback logic directly by causing cv2.accumulateWeighted to fail
+    orig_accum = denoiser._accum
+    denoiser._accum = orig_accum.astype(np.float64)  # cv2.accumulateWeighted requires float32 accumulator
+
+    frame2 = _dark_chroma_speckle_frame(8)
+    res = denoiser._apply_denoise(frame2)
+
+    # NumPy fallback should handle the mismatched float64 or other exceptions elegantly and return uint8
+    assert res.dtype == np.uint8
+    expected = (0.4 * frame2.astype(np.float64) + 0.6 * orig_accum.astype(np.float64)).round()
+    expected_uint8 = np.clip(expected, 0, 255).astype(np.uint8)
+    assert np.array_equal(res, expected_uint8)

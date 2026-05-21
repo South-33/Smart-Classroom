@@ -74,6 +74,10 @@ def _bench_path(
         )
         reference = ConditionalLowLightDenoiser(reference_profile)
 
+    # Seed the accumulator for temporal strategies before the timed loop
+    if not include_trigger and frames:
+        denoiser._accum = frames[0].astype("float32")
+
     for index, frame in enumerate(frames):
         started = time.perf_counter()
         if include_trigger:
@@ -81,7 +85,8 @@ def _bench_path(
             output = result.frame
             active = result.active
         else:
-            output = denoiser._denoise_dark_chroma(frame)
+            # Route through _apply_denoise so the configured strategy (e.g. temporal_iir) is used
+            output = denoiser._apply_denoise(frame)
             active = True
         if use_gpu and denoiser._torch is not None:
             denoiser._torch.cuda.synchronize()
@@ -91,7 +96,7 @@ def _bench_path(
             active_frames += int(active)
             deltas.append(_frame_delta(frame, output))
             if reference is not None:
-                reference_output = reference.process(frame).frame if include_trigger else reference._denoise_dark_chroma(frame)
+                reference_output = reference.process(frame).frame if include_trigger else reference._apply_denoise(frame)
                 reference_deltas.append(_frame_delta(reference_output, output))
             outputs.append(output)
 

@@ -35,6 +35,7 @@ class ConditionalLowLightDenoiser:
         self.initialized = False
         self.active = False
         self._torch = None
+        self._accum = None
         if profile.low_light_denoise_use_gpu:
             try:
                 import torch
@@ -50,6 +51,7 @@ class ConditionalLowLightDenoiser:
         self.metric_ema = 0.0
         self.initialized = False
         self.active = False
+        self._accum = None
 
     def process(self, frame: np.ndarray) -> CameraDenoiseResult:
         started = perf_counter()
@@ -61,12 +63,19 @@ class ConditionalLowLightDenoiser:
             alpha = self.profile.low_light_denoise_ema_alpha
             self.metric_ema = ((1.0 - alpha) * self.metric_ema) + (alpha * metric)
 
+        was_active = self.active
         if not self.active and self.metric_ema > self.profile.low_light_denoise_trigger_on:
             self.active = True
         elif self.active and self.metric_ema < self.profile.low_light_denoise_trigger_off:
             self.active = False
 
-        output = self._denoise_dark_chroma(frame) if self.active else frame
+        if self.active:
+            if not was_active or self._accum is None or self._accum.shape != frame.shape:
+                self._accum = frame.astype(np.float32)
+            output = self._apply_denoise(frame)
+        else:
+            self._accum = None
+            output = frame
         elapsed_ms = (perf_counter() - started) * 1000.0
         return CameraDenoiseResult(
             frame=output,
@@ -88,6 +97,30 @@ class ConditionalLowLightDenoiser:
         cr_diff = cv2.absdiff(cr, cr_blur)
         cb_diff = cv2.absdiff(cb, cb_blur)
         return float(np.mean(cr_diff[dark_mask]) + np.mean(cb_diff[dark_mask]))
+
+    def _apply_denoise(self, frame: np.ndarray) -> np.ndarray:
+        strategy = self.profile.low_light_denoise_strategy
+        if strategy == "temporal_iir":
+            return self._denoise_temporal_iir(frame)
+        elif strategy == "dark_chroma":
+            return self._denoise_dark_chroma(frame)
+        else:
+            return self._denoise_dark_chroma(frame)
+
+    def _denoise_temporal_iir(self, frame: np.ndarray) -> np.ndarray:
+        alpha = self.profile.low_light_denoise_iir_alpha
+        if self._accum is None or self._accum.shape != frame.shape:
+            self._accum = frame.astype(np.float32)
+            return frame
+
+        try:
+            cv2.accumulateWeighted(frame, self._accum, alpha)
+            return cv2.convertScaleAbs(self._accum)
+        except Exception as exc:
+            logger.warning("cv2.accumulateWeighted failed: %s, falling back to numpy blending", exc)
+            blend = alpha * frame.astype(np.float32) + (1.0 - alpha) * self._accum
+            self._accum = blend
+            return np.clip(blend, 0, 255).astype(np.uint8)
 
     def _denoise_dark_chroma(self, frame: np.ndarray) -> np.ndarray:
         if self._torch is not None:
