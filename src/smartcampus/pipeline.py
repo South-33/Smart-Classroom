@@ -811,6 +811,7 @@ class DoorwayPipeline:
         self.active_enrollment_track_ids: set[int] = set()
         self.last_active_track_ids: set[int] = set()
         self.last_track_boxes: dict[int, tuple[int, int, int, int]] = {}
+        self.display_track_boxes: dict[int, tuple[float, float, float, float]] = {}
         self.recent_guest_tracks: dict[int, RecentGuestTrack] = {}
         self.liveness_gate: LivenessGate | None = None
         if config.liveness.enabled:
@@ -829,6 +830,8 @@ class DoorwayPipeline:
             self.last_active_track_ids = set()
         if not hasattr(self, "last_track_boxes"):
             self.last_track_boxes = {}
+        if not hasattr(self, "display_track_boxes"):
+            self.display_track_boxes = {}
         if not hasattr(self, "recent_guest_tracks"):
             self.recent_guest_tracks = {}
         if not hasattr(self, "liveness_gate"):
@@ -2044,7 +2047,7 @@ class DoorwayPipeline:
                 display_label = f"{state.decision_label}?"
             sample_state, sample_age_frames = self._sample_state(state, frame_index)
             face_score = state.best_seen_score if state.locked_label is not None else state.last_match_score
-            self._draw_track(rendered, track, display_label, face_score=face_score)
+            self._draw_track(rendered, self._display_track(track), display_label, face_score=face_score)
 
             if state.last_face_bbox is not None and sample_age_frames == 0:
                 self._draw_face_box(
@@ -2130,7 +2133,34 @@ class DoorwayPipeline:
             self.last_frame_breakdown.update(self._frame_face_gate_counts)
         self.last_active_track_ids = current_track_ids
         self.last_track_boxes = {track.track_id: track.bbox for track in tracks}
+        self.display_track_boxes = {
+            track_id: bbox
+            for track_id, bbox in self.display_track_boxes.items()
+            if track_id in current_track_ids
+        }
         return rendered, snapshots, events
+
+    def _display_track(self, track: PersonTrack) -> PersonTrack:
+        beta = float(self.config.model.track_bbox_smoothing_beta)
+        if beta >= 1.0:
+            self.display_track_boxes[track.track_id] = tuple(float(v) for v in track.bbox)
+            return track
+
+        current = tuple(float(v) for v in track.bbox)
+        previous = self.display_track_boxes.get(track.track_id)
+        if previous is None:
+            smoothed = current
+        else:
+            smoothed = tuple((beta * curr) + ((1.0 - beta) * prev) for curr, prev in zip(current, previous))
+        self.display_track_boxes[track.track_id] = smoothed
+        display_bbox = tuple(int(round(v)) for v in smoothed)
+        return PersonTrack(
+            track_id=track.track_id,
+            bbox=display_bbox,
+            confidence=track.confidence,
+            class_id=track.class_id,
+            class_name=track.class_name,
+        )
 
     def process_source(
         self,

@@ -573,8 +573,8 @@ Recent harness work established a few durable rules:
 - Keep the default live preset at `yolo26s-bytetrack-adaface-efficient` with `face_check_interval=3`.
   - On the live-like full-pipeline sweep this beat `face_check_interval=2` by about `4.5%` on average across `7` clips, with low-teens gains on harder clips.
   - `face_check_interval=4` was slightly faster again, but `3` kept more face-check opportunities for the same stack.
-- Keep `model.detector_max_side=640` as the practical live default.
-  - Lowering to `512` was basically noise on the measured clips.
+- Keep `model.detector_max_side=800` as the current live default for the Arducam-tuned stack.
+  - The previous `640` default remains a useful fallback if a deployment is compute-bound, but raw Arducam low-light PNG sweeps showed `800` reduced YOLO box jitter once denoise was active.
   - Forcing the real 16MP live camera path up to `2048` was much slower, roughly dropping single-stream live throughput from the low-`20s FPS` range into the low-`teens`.
 - Keep the live YOLO detector input permissive (`model.person_confidence=0.10`) and control new track creation through `configs/bytetrack_live.yaml`.
   - On `Liveness test/ardu cam low light.mkv`, the explicit `predict -> BYTETracker.update` path with `track_low_thresh=0.10` and `new_track_thresh=0.35` kept the real person present across `1200` frames and stayed at max `3` tracked person boxes.
@@ -602,6 +602,11 @@ Recent harness work established a few durable rules:
   - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
 - Arducam B0497 1080p60 should use the explicit DirectShow callback path for `YUY2`, not OpenCV's `VideoCapture.read()` DSHOW path.
   - `tools/camera_diagnostics.py --camera 1 --preview-frames 300 --warmup-frames 20 --log-every 0` measured the callback path at about `16.66 ms` average, `18.45 ms` p95, and `60.03 delivered FPS`; the OpenCV DSHOW path previously showed about `21.36 ms` average with `43.85 ms` p95 stalls.
+- Arducam B0497 low-light mode needs profile-scoped denoise for YOLO box stability.
+  - Raw PNG sweeps from `Arducam Noise/` found the current ceiling at `detector_max_side=800`, temporal IIR `alpha=0.15`, and display-only `track_bbox_smoothing_beta=0.45`.
+  - YOLO-only box jitter improved from raw `5/44` missed detections, `130.9 px` center acceleration, `283.2 px` width/height acceleration, and `25.4%` area step to `0/44`, `18.8 px`, `33.3 px`, and `3.6%`; the smoother is draw-only, so doorway, face crops, identity, and snapshots still use raw track boxes.
+  - The denoise trigger uses a cheap `160x90` dark-chroma probe plus `320x180` confirmation for borderline frames. It activated on both raw noisy captures and stayed off on `phone_indoor_fullbody_walk.MOV`, `phone_backlit_close_walk.MOV`, `arducam front.mkv`, and `2026-05-17 01-41-54.mkv`.
+  - Measured cost on the raw noisy capture was about `4.5 ms/frame` while active; normal non-triggering samples stayed around `1.6-3.8 ms/frame` for trigger probing only. A faster uint8 temporal blend was rejected because it missed one YOLO detection on the raw clip.
 - Native live camera jobs should separate capture freshness from AI input cadence.
   - Single-camera and dual-camera native runs use background readers with latest-frame handoff, so slow detection/face work drops old frames instead of blocking camera reads.
   - The regression test `tests/test_jobs.py::test_single_camera_job_uses_latest_frame_reader` simulates a fast camera with slow AI and verifies capture counts advance beyond processed AI frames.

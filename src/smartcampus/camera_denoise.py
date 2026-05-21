@@ -21,12 +21,11 @@ class CameraDenoiseResult:
 
 
 class ConditionalLowLightDenoiser:
-    """Cheap dark-chroma smoother for Arducam low-light speckle.
+    """Profile-scoped low-light denoiser for Arducam speckle.
 
     The trigger uses downsampled dark-region chroma residuals. When active, the
-    reducer smooths only Cr/Cb in dark regions and keeps the original luma
-    channel, avoiding the whole-frame detail loss seen in the exploratory
-    downsampled BGR filters.
+    configured strategy handles the frame; temporal IIR is the Arducam default
+    because raw low-light PNGs show luma and chroma noise moving between frames.
     """
 
     def __init__(self, profile: CameraProfile) -> None:
@@ -85,7 +84,14 @@ class ConditionalLowLightDenoiser:
         )
 
     def _dark_chroma_speckle(self, frame: np.ndarray) -> float:
-        frame_ds = cv2.resize(frame, (320, 180), interpolation=cv2.INTER_LINEAR)
+        probe_size = self.profile.low_light_denoise_processing_size
+        metric = self._dark_chroma_speckle_at_size(frame, probe_size)
+        if 1.8 <= metric < self.profile.low_light_denoise_trigger_on and probe_size != (320, 180):
+            return self._dark_chroma_speckle_at_size(frame, (320, 180))
+        return metric
+
+    def _dark_chroma_speckle_at_size(self, frame: np.ndarray, probe_size: tuple[int, int]) -> float:
+        frame_ds = cv2.resize(frame, probe_size, interpolation=cv2.INTER_AREA)
         ycrcb = cv2.cvtColor(frame_ds, cv2.COLOR_BGR2YCrCb)
         y, cr, cb = cv2.split(ycrcb)
         dark_mask = y < self.profile.low_light_denoise_dark_luma_threshold

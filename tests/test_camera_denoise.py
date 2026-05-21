@@ -19,6 +19,18 @@ def _dark_chroma_speckle_frame(seed: int) -> np.ndarray:
     return frame
 
 
+def _clean_video_like_frame(seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    x = np.linspace(20, 180, 320, dtype=np.float32)
+    y = np.linspace(15, 120, 240, dtype=np.float32)[:, None]
+    base = np.zeros((240, 320, 3), dtype=np.float32)
+    base[:, :, 0] = x * 0.7
+    base[:, :, 1] = y * 0.8
+    base[:, :, 2] = (x[None, :] * 0.3) + (y * 0.4)
+    noise = rng.normal(0.0, 1.5, size=base.shape)
+    return np.clip(base + noise, 0, 255).astype(np.uint8)
+
+
 def test_camera_denoiser_stays_off_for_clean_dark_frames() -> None:
     denoiser = create_camera_denoiser(CameraConfig(low_light_denoise_enabled=True))
     assert denoiser is not None
@@ -28,6 +40,21 @@ def test_camera_denoiser_stays_off_for_clean_dark_frames() -> None:
     assert result.active is False
     assert result.metric < 0.5
     assert np.array_equal(result.frame, _static_dark_frame())
+
+
+def test_camera_denoiser_stays_off_for_clean_video_like_frames() -> None:
+    denoiser = create_camera_denoiser(CameraConfig(low_light_denoise_enabled=True))
+    assert denoiser is not None
+
+    result = None
+    for seed in range(12):
+        frame = _clean_video_like_frame(seed)
+        result = denoiser.process(frame)
+        assert result.active is False
+        assert np.array_equal(result.frame, frame)
+
+    assert result is not None
+    assert result.metric < 2.0
 
 
 def test_camera_denoiser_triggers_for_dark_chroma_speckle_and_preserves_luma() -> None:

@@ -17,6 +17,7 @@ models/
 *.engine
 tmp/
 Liveness test/
+Arducam Noise/
 yolo11n.pt
 web/node_modules/
 web/dist/

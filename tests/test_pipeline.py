@@ -1579,6 +1579,28 @@ def test_detector_cap_does_not_downscale_face_pipeline_or_rendered_frame() -> No
     assert rendered.shape[:2] == (1080, 1920)
 
 
+def test_display_track_smoothing_does_not_mutate_source_track() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(track_bbox_smoothing_beta=0.5),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(),
+        camera=CameraConfig(),
+    )
+    pipeline.display_track_boxes = {}
+
+    first = PersonTrack(track_id=7, bbox=(0, 0, 100, 200), confidence=0.9)
+    second = PersonTrack(track_id=7, bbox=(20, 40, 140, 260), confidence=0.8)
+
+    assert pipeline._display_track(first).bbox == first.bbox
+    smoothed = pipeline._display_track(second)
+
+    assert second.bbox == (20, 40, 140, 260)
+    assert smoothed.bbox == (10, 20, 120, 230)
+    assert smoothed.track_id == second.track_id
+    assert smoothed.confidence == second.confidence
+
+
 def test_batched_identity_path_treats_antispoof_as_advisory_by_default() -> None:
     pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
     pipeline.config = AppConfig(

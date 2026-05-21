@@ -17,7 +17,8 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.model.preset_id == "yolo26s-bytetrack-adaface-efficient"
     assert config.model.yolo_model == "yolo26s.pt"
     assert config.model.face_backend == "adaface"
-    assert config.model.detector_max_side == 640
+    assert config.model.detector_max_side == 800
+    assert config.model.track_bbox_smoothing_beta == 0.45
     assert config.face.max_face_checks_per_track is None
     assert config.face.enrollment_pose.enabled is True
     assert config.face_quality.enabled is True
@@ -80,6 +81,8 @@ def test_config_example_keeps_documented_camera_profiles() -> None:
     assert example.camera.resolved_profile_id("Arducam B0497") == "arducam_b0497_1080p60"
     assert example.camera.active_profile("Arducam B0497").fps == 60.0
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_enabled is True
+    assert example.camera.active_profile("Arducam B0497").low_light_denoise_iir_alpha == 0.15
+    assert example.camera.active_profile("Arducam B0497").low_light_denoise_trigger_on == 3.5
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_processing_size == (160, 90)
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_use_gpu is False
     assert example.camera.resolved_profile_id("16MP USB Camera") == "webcam_2k_4_3"
@@ -401,6 +404,11 @@ def test_config_rejects_tiny_detector_max_side() -> None:
                 }
             }
         )
+
+
+def test_config_rejects_invalid_track_bbox_smoothing_beta() -> None:
+    with pytest.raises(ValueError):
+        load_config_payload({"model": {"track_bbox_smoothing_beta": 0.0}})
 
 
 def test_config_rejects_invalid_liveness_defer_threshold() -> None:
