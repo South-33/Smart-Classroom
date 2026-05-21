@@ -90,8 +90,30 @@ def build_scp_command(
         command.extend(["-i", identity_file])
     for option in ssh_option or []:
         command.extend(["-o", option])
-    command.extend(["-r", f"{host}:{remote_path}", str(local_path)])
+    command.extend(["-r", f"{host}:{_quote_remote_path(remote_path)}", str(local_path)])
     return command
+
+
+def _run_remote_process(command: list[str], *, timeout_seconds: int | None) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            command,
+            cwd=ROOT_DIR,
+            text=True,
+            capture_output=True,
+            timeout=timeout_seconds,
+        )
+    except subprocess.TimeoutExpired as exc:
+        stdout = exc.stdout or ""
+        stderr = exc.stderr or ""
+        if isinstance(stdout, bytes):
+            stdout = stdout.decode("utf-8", errors="replace")
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", errors="replace")
+        if stderr and not stderr.endswith("\n"):
+            stderr += "\n"
+        stderr += f"Command timed out after {timeout_seconds} seconds."
+        return subprocess.CompletedProcess(command, 124, stdout, stderr)
 
 
 def run_once(
@@ -146,12 +168,9 @@ def run_once(
         meta_path.write_text(json.dumps(result_payload, indent=2), encoding="utf-8")
         return result_payload
 
-    completed = subprocess.run(
+    completed = _run_remote_process(
         ssh_command,
-        cwd=ROOT_DIR,
-        text=True,
-        capture_output=True,
-        timeout=timeout_seconds,
+        timeout_seconds=timeout_seconds,
     )
     finished = datetime.now()
     stdout_path.write_text(completed.stdout, encoding="utf-8")
@@ -167,12 +186,9 @@ def run_once(
             identity_file=identity_file,
             port=port,
         )
-        scp_result = subprocess.run(
+        scp_result = _run_remote_process(
             scp_command,
-            cwd=ROOT_DIR,
-            text=True,
-            capture_output=True,
-            timeout=timeout_seconds,
+            timeout_seconds=timeout_seconds,
         )
         scp_returncode = scp_result.returncode
         (output_dir / f"{stem}.scp.stdout.txt").write_text(scp_result.stdout, encoding="utf-8")

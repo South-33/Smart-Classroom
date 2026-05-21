@@ -602,9 +602,49 @@ def test_jetson_remote_loop_builds_scp_command_with_options(tmp_path: Path) -> N
         "-o",
         "ConnectTimeout=10",
         "-r",
-        "user@jetson:~/SmartCampus2/output",
+        "user@jetson:~/'SmartCampus2/output'",
         str(tmp_path / "pulled"),
     ]
+
+
+def test_jetson_remote_loop_quotes_scp_paths_with_spaces(tmp_path: Path) -> None:
+    command = jetson_remote_loop.build_scp_command(
+        "user@jetson",
+        "/home/user/Smart Campus/output",
+        tmp_path / "pulled",
+    )
+
+    assert command[-2] == "user@jetson:'/home/user/Smart Campus/output'"
+
+
+def test_jetson_remote_loop_timeout_writes_attempt_metadata(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def raise_timeout(*_args, **_kwargs):
+        raise jetson_remote_loop.subprocess.TimeoutExpired(
+            cmd=["ssh", "user@jetson"],
+            timeout=3,
+            output="partial stdout",
+            stderr="partial stderr",
+        )
+
+    monkeypatch.setattr(jetson_remote_loop.subprocess, "run", raise_timeout)
+
+    result = jetson_remote_loop.run_once(
+        host="user@jetson",
+        remote_cwd="~/SmartCampus2",
+        command="python tools/jetson_smoke_test.py",
+        output_dir=tmp_path,
+        label="smoke",
+        attempt=1,
+        timeout_seconds=3,
+    )
+
+    assert result["returncode"] == 124
+    assert Path(result["stdout_path"]).read_text(encoding="utf-8") == "partial stdout"
+    assert "Command timed out after 3 seconds." in Path(result["stderr_path"]).read_text(encoding="utf-8")
+    assert len(list(tmp_path.glob("*.json"))) == 1
 
 
 def test_jetson_remote_loop_dry_run_writes_attempt_metadata(tmp_path: Path) -> None:
