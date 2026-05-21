@@ -1921,13 +1921,15 @@ class DoorwayPipeline:
         self,
         frame: np.ndarray,
         frame_index: int,
-        timestamp_ms: float
+        timestamp_ms: float,
+        *,
+        detector_frame: np.ndarray | None = None,
     ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
         self._ensure_runtime_state()
         if self.tracker is None:
             raise RuntimeError("DoorwayPipeline tracker is disabled; use process_frame_with_tracks()")
         detect_started = perf_counter()
-        tracks = self.tracker.track(frame)
+        tracks = self.tracker.track(detector_frame if detector_frame is not None else frame)
         detect_ms = (perf_counter() - detect_started) * 1000.0
         return self.process_frame_with_tracks(frame, frame_index, timestamp_ms, tracks, detect_ms=detect_ms)
 
@@ -2249,13 +2251,19 @@ class DoorwayPipeline:
                     break
                 if is_camera:
                     frame = normalize_camera_frame(frame, self.config.camera)
+                    detector_frame = frame
                     if camera_denoiser is not None:
                         last_denoise_result = camera_denoiser.process(frame)
-                        frame = last_denoise_result.frame
+                        detector_frame = last_denoise_result.frame
+                else:
+                    detector_frame = None
 
                 # Wall-clock timestamp: immune to driver FPS lies.
                 timestamp_ms = (_wc_time.monotonic() - _pipeline_wall_start) * 1000.0
-                freshness_metrics = freshness_monitor.update(frame, timestamp_ms)
+                freshness_metrics = freshness_monitor.update(
+                    detector_frame if detector_frame is not None else frame,
+                    timestamp_ms,
+                )
 
                 if writer is None and writer_target is not None:
                     frame_height, frame_width = frame.shape[:2]
@@ -2267,7 +2275,12 @@ class DoorwayPipeline:
                     )
 
                 frame_started_monotonic = cv2.getTickCount()
-                rendered, snapshots, frame_events = self.process_frame(frame, frame_index, timestamp_ms)
+                rendered, snapshots, frame_events = self.process_frame(
+                    frame,
+                    frame_index,
+                    timestamp_ms,
+                    detector_frame=detector_frame,
+                )
                 if event_file is not None:
                     for event in frame_events:
                         event_file.write(json.dumps(asdict(event)) + "\n")

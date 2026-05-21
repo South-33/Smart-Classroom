@@ -947,8 +947,6 @@ class SmartCampusRuntime:
         frame = np.ascontiguousarray(normalize_camera_frame(frame, camera_cfg))
         denoiser = session.get("denoiser")
         denoise_result = denoiser.process(frame) if denoiser is not None else None
-        if denoise_result is not None:
-            frame = np.ascontiguousarray(denoise_result.frame)
         normalize_ms = (time.perf_counter() - normalize_started) * 1000.0
 
         width = int(frame.shape[1])

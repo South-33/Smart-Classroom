@@ -18,6 +18,7 @@ models/
 tmp/
 Liveness test/
 Arducam Noise/
+ardu_noise_capture_*/
 yolo11n.pt
 web/node_modules/
 web/dist/

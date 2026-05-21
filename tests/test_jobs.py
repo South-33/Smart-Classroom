@@ -998,7 +998,7 @@ def test_single_camera_job_uses_latest_frame_reader(
             self.last_frame_breakdown = {"detect_ms": 0.0, "face_ms": 0.0, "render_ms": 0.0}
             self.active_enrollment_track_ids: set[int] = set()
 
-        def process_frame(self, frame, *_args):
+        def process_frame(self, frame, *_args, **_kwargs):
             time.sleep(0.006)
             return frame, [], []
 

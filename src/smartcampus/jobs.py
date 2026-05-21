@@ -318,6 +318,7 @@ class JobRecord:
 @dataclass(slots=True)
 class _CameraReadState:
     frame: np.ndarray | None = None
+    detector_frame: np.ndarray | None = None
     timestamp_ms: float = 0.0
     frame_index: int = -1
     period_seconds: float | None = None
@@ -570,7 +571,7 @@ class JobManager:
                 raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
             camera_denoiser = create_camera_denoiser(config.camera)
             initial_denoise_result = camera_denoiser.process(probe) if camera_denoiser is not None else None
-            ai_probe = initial_denoise_result.frame if initial_denoise_result is not None else probe
+            detector_probe = initial_denoise_result.frame if initial_denoise_result is not None else probe
 
             reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
             active_camera_profile = config.camera.active_profile()
@@ -597,7 +598,8 @@ class JobManager:
             initial_freshness = capture_freshness_monitor.update(probe, 0.0)
             self._record_capture_freshness_metrics(record, initial_freshness)
             read_state = _CameraReadState(
-                frame=ai_probe,
+                frame=probe,
+                detector_frame=detector_probe,
                 timestamp_ms=0.0,
                 frame_index=0,
                 period_seconds=(1.0 / float(fps)) if fps is not None and float(fps) > 0.0 else None,
@@ -628,10 +630,11 @@ class JobManager:
                         capture_freshness = capture_freshness_monitor.update(frame, timestamp_ms)
                         self._record_capture_freshness_metrics(record, capture_freshness)
                         denoise_result = camera_denoiser.process(frame) if camera_denoiser is not None else None
-                        ai_frame = denoise_result.frame if denoise_result is not None else frame
+                        detector_frame = denoise_result.frame if denoise_result is not None else frame
                         with read_condition:
                             read_state = _CameraReadState(
-                                frame=ai_frame,
+                                frame=frame,
+                                detector_frame=detector_frame,
                                 timestamp_ms=timestamp_ms,
                                 frame_index=next_frame_index,
                                 period_seconds=observed_period_seconds,
@@ -681,12 +684,18 @@ class JobManager:
                     continue
 
                 frame = np.asarray(frame_state.frame).copy()
-                freshness_payload = ai_input_freshness_monitor.update(frame, frame_state.timestamp_ms)
+                detector_frame = (
+                    np.asarray(frame_state.detector_frame).copy()
+                    if frame_state.detector_frame is not None
+                    else frame
+                )
+                freshness_payload = ai_input_freshness_monitor.update(detector_frame, frame_state.timestamp_ms)
                 frame_started = time.perf_counter()
                 rendered, snapshots, events = pipeline.process_frame(
                     frame,
                     frame_state.frame_index,
                     frame_state.timestamp_ms,
+                    detector_frame=detector_frame,
                 )
                 frame_writer(rendered, snapshots, events, frame_state.frame_index, frame_state.timestamp_ms)
                 processing_ms = (time.perf_counter() - frame_started) * 1000.0
@@ -833,6 +842,7 @@ class JobManager:
         pipelines: dict[str, DoorwayPipeline] = {}
         captures: dict[str, cv2.VideoCapture] = {}
         first_frames: dict[str, np.ndarray] = {}
+        first_detector_frames: dict[str, np.ndarray] = {}
         freshness_monitors: dict[str, _FrameFreshnessMonitor] = {}
         capture_freshness_monitors: dict[str, _FrameFreshnessMonitor] = {}
         frame_writers: dict[str, Callable] = {}
@@ -881,6 +891,9 @@ class JobManager:
 
                 if camera_index in source_captures:
                     first_frames[slot_id] = np.asarray(first_frames[source_slots[camera_index][0]]).copy()
+                    first_detector_frames[slot_id] = np.asarray(
+                        first_detector_frames[source_slots[camera_index][0]]
+                    ).copy()
                     capture_freshness = capture_freshness_monitors[slot_id].update(first_frames[slot_id], 0.0)
                     self._record_capture_freshness_metrics(record, capture_freshness)
                     self._record_source_info(
@@ -906,7 +919,8 @@ class JobManager:
                 denoiser = create_camera_denoiser(config.camera)
                 source_denoisers[camera_index] = denoiser
                 denoise_result = denoiser.process(probe) if denoiser is not None else None
-                first_frames[slot_id] = denoise_result.frame if denoise_result is not None else probe
+                first_frames[slot_id] = probe
+                first_detector_frames[slot_id] = denoise_result.frame if denoise_result is not None else probe
                 captures[slot_id] = capture
                 source_captures[camera_index] = capture
                 source_configs[camera_index] = config
@@ -967,6 +981,7 @@ class JobManager:
             read_states = {
                 slot_id: _CameraReadState(
                     frame=first_frames[slot_id],
+                    detector_frame=first_detector_frames[slot_id],
                     timestamp_ms=0.0,
                     frame_index=0,
                     period_seconds=(
@@ -1004,10 +1019,11 @@ class JobManager:
                         frame = normalize_camera_frame(frame, config.camera)
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
                         denoise_result = denoiser.process(frame) if denoiser is not None else None
-                        ai_frame = denoise_result.frame if denoise_result is not None else frame
+                        detector_frame = denoise_result.frame if denoise_result is not None else frame
                         with read_condition:
                             for slot_id in slots:
-                                slot_frame = np.asarray(ai_frame).copy()
+                                slot_frame = np.asarray(frame).copy()
+                                slot_detector_frame = np.asarray(detector_frame).copy()
                                 capture_freshness = capture_freshness_monitors[slot_id].update(frame, timestamp_ms)
                                 self._record_capture_freshness_metrics(records[slot_id], capture_freshness)
                                 if previous_timestamp_ms is not None:
@@ -1019,6 +1035,7 @@ class JobManager:
                                     )
                                 read_states[slot_id] = _CameraReadState(
                                     frame=slot_frame,
+                                    detector_frame=slot_detector_frame,
                                     timestamp_ms=timestamp_ms,
                                     frame_index=next_frame_index,
                                     period_seconds=observed_period_seconds,
@@ -1118,8 +1135,20 @@ class JobManager:
                     for slot_id in ready_slots
                     if state_snapshot[slot_id].frame is not None
                 }
+                detector_frames = {
+                    slot_id: (
+                        np.asarray(state_snapshot[slot_id].detector_frame).copy()
+                        if state_snapshot[slot_id].detector_frame is not None
+                        else frames[slot_id]
+                    )
+                    for slot_id in ready_slots
+                    if slot_id in frames
+                }
                 freshness_payloads = {
-                    slot_id: freshness_monitors[slot_id].update(frames[slot_id], state_snapshot[slot_id].timestamp_ms)
+                    slot_id: freshness_monitors[slot_id].update(
+                        detector_frames[slot_id],
+                        state_snapshot[slot_id].timestamp_ms,
+                    )
                     for slot_id in ready_slots
                 }
                 for payload in freshness_payloads.values():
@@ -1130,7 +1159,7 @@ class JobManager:
 
                 detect_started = time.perf_counter()
                 batch_results = detector.track_frames(
-                    [frames[slot_id] for slot_id in ready_slots],
+                    [detector_frames[slot_id] for slot_id in ready_slots],
                     stream_indices=[stream_indices_by_slot[slot_id] for slot_id in ready_slots],
                 )
                 detect_batch_ms = (time.perf_counter() - detect_started) * 1000.0
