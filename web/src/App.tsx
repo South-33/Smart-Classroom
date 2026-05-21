@@ -226,12 +226,22 @@ function mapCoverPoint(
   };
 }
 
-function noseMatchTarget(step: CaptureStep): { x: number; y: number } {
+function noseMatchTarget(step: CaptureStep, landmarks: Array<{ x: number; y: number }>): { x: number; y: number } {
   const yawCenter = (step.yaw[0] + step.yaw[1]) / 2;
   const pitchCenter = (step.pitch[0] + step.pitch[1]) / 2;
+  const xs = landmarks.map((point) => point.x);
+  const ys = landmarks.map((point) => point.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const faceWidth = Math.max(0.18, maxX - minX);
+  const faceHeight = Math.max(0.22, maxY - minY);
+  const faceCenterX = (minX + maxX) / 2;
+  const faceCenterY = (minY + maxY) / 2;
   return {
-    x: clamp(0.5 - (yawCenter / 46) * 0.25, 0.24, 0.76),
-    y: clamp(0.5 - (pitchCenter / 36) * 0.18, 0.32, 0.62),
+    x: clamp(faceCenterX - (yawCenter / 46) * faceWidth * 0.72, minX - faceWidth * 0.18, maxX + faceWidth * 0.18),
+    y: clamp(faceCenterY - (pitchCenter / 36) * faceHeight * 0.48, minY - faceHeight * 0.12, maxY + faceHeight * 0.12),
   };
 }
 
@@ -248,7 +258,7 @@ function drawNoseMatchOverlay(
   const nose = result.allLandmarks[NOSE_TIP_LANDMARK_INDEX];
   if (!nose) return;
   const live = mapCoverPoint(nose, video, container);
-  const target = noseMatchTarget(step);
+  const target = mapCoverPoint(noseMatchTarget(step, result.allLandmarks), video, container);
   const liveX = live.x * width;
   const liveY = live.y * height;
   const targetX = target.x * width;
@@ -787,7 +797,7 @@ function StudentCapture({
 
         ctx.setLineDash([]);
         if (noseMatch) {
-          drawNoseMatchOverlay(ctx, analysis.result, activeStep, videoElement, cameraElement, w, h, captureActive);
+          drawNoseMatchOverlay(ctx, analysis.result, target, videoElement, cameraElement, w, h, captureActive);
         } else {
           for (const point of analysis.result.livePoints) {
             const pt = mapCoverPoint(point, videoElement, cameraElement);
