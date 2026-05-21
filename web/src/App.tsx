@@ -528,6 +528,7 @@ function StudentCapture({
   const rafRef = useRef<number | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const captureFlashTimeoutRef = useRef<number | null>(null);
+  const captureFlashRef = useRef<string | null>(null);
   const startedAtRef = useRef<number>(0);
   const previousLandmarksRef = useRef<any[] | null>(null);
   const stableSinceRef = useRef<number | null>(null);
@@ -621,6 +622,7 @@ function StudentCapture({
       window.clearTimeout(captureFlashTimeoutRef.current);
       captureFlashTimeoutRef.current = null;
     }
+    captureFlashRef.current = null;
   }
 
   function startCapture() {
@@ -633,6 +635,7 @@ function StudentCapture({
     setActiveStepIndex(0);
     setAcceptedFrameCount(0);
     clearCaptureFlash();
+    captureFlashRef.current = null;
     setCaptureFlash(null);
     setGuidance(null);
     setSession(null);
@@ -769,8 +772,10 @@ function StudentCapture({
     framesRef.current.push({ blob, step: step.uploadBucket, timestampMs: Date.now() - startedAtRef.current, guidance: result });
     setAcceptedFrameCount(framesRef.current.length);
     clearCaptureFlash();
+    captureFlashRef.current = step.title;
     setCaptureFlash(step.title);
     captureFlashTimeoutRef.current = window.setTimeout(() => {
+      captureFlashRef.current = null;
       setCaptureFlash(null);
       captureFlashTimeoutRef.current = null;
     }, 720);
