@@ -254,6 +254,13 @@ class BenchmarkManager:
             if missing_events:
                 raise KeyError(f"Unknown event ids: {', '.join(missing_events)}")
 
+        preset_payloads: list[tuple[str, dict]] = []
+        for preset_id in preset_ids:
+            preset_payload = preset_lookup(preset_id)
+            if preset_payload is None:
+                raise KeyError(f"Unknown preset id: {preset_id}")
+            preset_payloads.append((preset_id, preset_payload))
+
         variant_payloads = self.ensure_stress_variants(event_ids, stress_preset_ids)
         suite = BenchmarkSuiteRecord(
             id=uuid.uuid4().hex[:10],
@@ -266,10 +273,7 @@ class BenchmarkManager:
         with self._lock:
             self.suites[suite.id] = suite
             selected_views = self._select_views_for_suite_locked(event_ids, stress_preset_ids)
-            for preset_id in preset_ids:
-                preset_payload = preset_lookup(preset_id)
-                if preset_payload is None:
-                    raise KeyError(f"Unknown preset id: {preset_id}")
+            for preset_id, preset_payload in preset_payloads:
                 for view in selected_views:
                     case = BenchmarkCaseRecord(
                         id=uuid.uuid4().hex[:12],

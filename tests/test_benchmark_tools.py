@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 from pathlib import Path
 import sys
@@ -9,36 +8,21 @@ import sys
 import numpy as np
 import pytest
 
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-
-
-def _load_tool_module(name: str):
-    module_path = PROJECT_ROOT / "tools" / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(name, module_path)
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Could not load tool module: {module_path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-benchmark_yolo_only = _load_tool_module("benchmark_yolo_only")
-benchmark_full_pipeline = _load_tool_module("benchmark_full_pipeline")
-tune_detector_max_side = _load_tool_module("tune_detector_max_side")
-evaluate_pad_models = _load_tool_module("evaluate_pad_models")
-evaluate_passage_counter = _load_tool_module("evaluate_passage_counter")
-benchmark_face_detector = _load_tool_module("benchmark_face_detector")
-benchmark_adaface_batch = _load_tool_module("benchmark_adaface_batch")
-benchmark_cross_stream_faceid = _load_tool_module("benchmark_cross_stream_faceid")
-benchmark_dual_scheduler_sim = _load_tool_module("benchmark_dual_scheduler_sim")
-benchmark_dual_faceid_scheduler_sim = _load_tool_module("benchmark_dual_faceid_scheduler_sim")
-jetson_smoke_test = _load_tool_module("jetson_smoke_test")
-check_runtime_acceleration = _load_tool_module("check_runtime_acceleration")
-camera_diagnostics = _load_tool_module("camera_diagnostics")
-jetson_bringup_check = _load_tool_module("jetson_bringup_check")
-jetson_remote_loop = _load_tool_module("jetson_remote_loop")
+from tools import benchmark_adaface_batch
+from tools import benchmark_cross_stream_faceid
+from tools import benchmark_dual_faceid_scheduler_sim
+from tools import benchmark_dual_scheduler_sim
+from tools import benchmark_face_detector
+from tools import benchmark_full_pipeline
+from tools import benchmark_yolo_only
+from tools import camera_diagnostics
+from tools import check_runtime_acceleration
+from tools import evaluate_pad_models
+from tools import evaluate_passage_counter
+from tools import jetson_bringup_check
+from tools import jetson_remote_loop
+from tools import jetson_smoke_test
+from tools import tune_detector_max_side
 
 
 def test_yolo_benchmark_resolves_models_without_duplicates() -> None:
@@ -150,7 +134,7 @@ def test_full_pipeline_run_case_honors_max_frames(tmp_path: Path, monkeypatch: p
 
 
 def test_full_pipeline_positive_int_parser_rejects_zero() -> None:
-    with pytest.raises(Exception, match="value must be >= 1"):
+    with pytest.raises(argparse.ArgumentTypeError, match="value must be >= 1"):
         benchmark_full_pipeline._positive_int("0")
 
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from smartcampus.identity import EnrollmentRegistry, EnrollmentSample, EnrollmentStore
 
@@ -28,7 +29,7 @@ def test_match_below_threshold_keeps_best_candidate_visible() -> None:
 
     assert result.status == "below_threshold"
     assert result.best_label == "alice"
-    assert result.best_score is not None
+    assert result.best_score == pytest.approx(0.6)
     assert result.second_label is None
     assert result.second_score is None
     assert result.score_margin is None
@@ -59,10 +60,9 @@ def test_match_exposes_second_best_and_margin() -> None:
 
     assert result.best_label == "alice"
     assert result.second_label == "bob"
-    assert result.best_score is not None
-    assert result.second_score is not None
-    assert result.score_margin is not None
-    assert result.score_margin >= 0.0
+    assert result.best_score == pytest.approx(0.9938837)
+    assert result.second_score == pytest.approx(0.9909924)
+    assert result.score_margin == pytest.approx(result.best_score - result.second_score)
 
 
 def test_match_uses_distinct_labels_for_second_best() -> None:
@@ -81,10 +81,9 @@ def test_match_uses_distinct_labels_for_second_best() -> None:
 
     assert result.best_label == "south"
     assert result.second_label == "guest"
-    assert result.best_score is not None
-    assert result.second_score is not None
-    assert result.score_margin is not None
-    assert result.score_margin >= 0.0
+    assert result.best_score == pytest.approx(0.9999489)
+    assert result.second_score == pytest.approx(0.9230770)
+    assert result.score_margin == pytest.approx(result.best_score - result.second_score)
 
 
 def test_registry_loads_legacy_store_and_persists_multiple_backends(tmp_path) -> None:

@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import importlib.util
 import numpy as np
-from pathlib import Path
 
 from smartcampus.backends import ADAFACE_BACKEND_ID, INSIGHTFACE_BACKEND_ID, OPENCV_SFACE_BACKEND_ID, backend_id_for_name
 from smartcampus.backends.adaface_embedder import _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
@@ -10,17 +8,7 @@ from smartcampus.backends import factory
 from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 from smartcampus.utils import motion_anisotropy_score
-
-
-_PROJECT_ROOT = Path(__file__).resolve().parents[1]
-_MN3_EXPORT_SPEC = importlib.util.spec_from_file_location(
-    "export_antispoof_mn3",
-    _PROJECT_ROOT / "tools" / "export_antispoof_mn3.py",
-)
-assert _MN3_EXPORT_SPEC is not None and _MN3_EXPORT_SPEC.loader is not None
-_MN3_EXPORT_MODULE = importlib.util.module_from_spec(_MN3_EXPORT_SPEC)
-_MN3_EXPORT_SPEC.loader.exec_module(_MN3_EXPORT_MODULE)
-_auto_detect_kprokofi_config = _MN3_EXPORT_MODULE._auto_detect_kprokofi_config
+from tools.export_antispoof_mn3 import _auto_detect_kprokofi_config
 
 
 def make_config(face_backend: str) -> AppConfig:

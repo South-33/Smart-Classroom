@@ -5,6 +5,7 @@ import time
 
 import cv2
 import numpy as np
+import pytest
 
 from smartcampus.benchmark import BenchmarkCaseRecord, BenchmarkManager, BenchmarkSuiteRecord
 from smartcampus.config import load_config_payload
@@ -138,7 +139,34 @@ def test_event_view_variant_and_suite_matrix(tmp_path) -> None:
     assert current is not None
     assert current["status"] == "completed"
     assert current["progress"]["total_cases"] == 4
-    assert all(case["result"] is not None for case in current["cases"])
+    assert [case["status"] for case in current["cases"]] == ["completed"] * 4
+    assert [case["preset_id"] for case in current["cases"]] == ["p1", "p1", "p2", "p2"]
+    assert [case["source_kind"] for case in current["cases"]] == ["real", "synthetic", "real", "synthetic"]
+    assert [case["result"]["event_directions"] for case in current["cases"]] == [["entry"]] * 4
+    assert fake_jobs.calls == 4
+
+
+def test_create_suite_rejects_unknown_preset_before_mutating_registry(tmp_path) -> None:
+    manager = BenchmarkManager(tmp_path / "benchmarks", FakeJobManager())
+    source_video = tmp_path / "source.mp4"
+    create_test_video(source_video)
+    event = manager.create_event("entry-03")
+    manager.add_view(event["id"], source_video, "inside.mp4", "inside", "inside_cam", "entry")
+
+    with pytest.raises(KeyError, match="Unknown preset id: missing"):
+        manager.create_suite(
+            name="bad suite",
+            event_ids=[event["id"]],
+            preset_ids=["missing"],
+            stress_preset_ids=["low-light"],
+            preset_lookup=lambda _preset_id: None,
+            config_loader=load_config_payload,
+            store_for_config=lambda _config: EnrollmentStore([], embedding_backend="insightface-buffalo_l"),
+        )
+
+    assert manager.list_suites() == []
+    assert len(manager.cases) == 0
+    assert [view["source_kind"] for view in manager.get_event(event["id"])["views"]] == ["real"]
 
 
 def test_case_review_persists(tmp_path) -> None:

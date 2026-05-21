@@ -1,20 +1,8 @@
 from __future__ import annotations
 
-import importlib.util
-from pathlib import Path
-
 import numpy as np
 
-
-ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location(
-    "probe_camera_noise",
-    ROOT / "tools" / "probe_camera_noise.py",
-)
-assert SPEC is not None
-probe_camera_noise = importlib.util.module_from_spec(SPEC)
-assert SPEC.loader is not None
-SPEC.loader.exec_module(probe_camera_noise)
+from tools import probe_camera_noise
 
 
 def _static_dark_frame(value: int = 8) -> np.ndarray:
@@ -44,8 +32,14 @@ def test_noise_detector_hysteresis_triggers_on_repeated_noisy_frames() -> None:
         detector.update(_dark_chroma_speckle_frame(seed))[1]
         for seed in range(5)
     ]
+    clean_states = [
+        detector.update(_static_dark_frame())[1]
+        for _ in range(8)
+    ]
 
-    assert any(active_states)
+    assert active_states[0] is True
+    assert active_states == [True] * 5
+    assert clean_states[-1] is False
 
 
 def test_baseline_denoise_does_not_mutate_frame() -> None:

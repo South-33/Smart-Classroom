@@ -1,27 +1,18 @@
 from __future__ import annotations
 
 import json
-import importlib.util
 from pathlib import Path
-import sys
 
 import numpy as np
 
-
-_PROJECT_ROOT = Path(__file__).resolve().parents[1]
-_MODULE_PATH = _PROJECT_ROOT / "tools" / "evaluate_pad_models.py"
-_SPEC = importlib.util.spec_from_file_location("evaluate_pad_models", _MODULE_PATH)
-assert _SPEC is not None and _SPEC.loader is not None
-_MODULE = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = _MODULE
-_SPEC.loader.exec_module(_MODULE)
-
-FixtureSpec = _MODULE.FixtureSpec
-Prediction = _MODULE.Prediction
-_apply_stress = _MODULE._apply_stress
-_build_evaluation_cases = _MODULE._build_evaluation_cases
-_load_fixture_manifest = _MODULE._load_fixture_manifest
-_summarize_predictions = _MODULE._summarize_predictions
+from tools.evaluate_pad_models import (
+    FixtureSpec,
+    Prediction,
+    _apply_stress,
+    _build_evaluation_cases,
+    _load_fixture_manifest,
+    _summarize_predictions,
+)
 
 
 def test_load_fixture_manifest_parses_labels_and_tags(tmp_path: Path) -> None:
