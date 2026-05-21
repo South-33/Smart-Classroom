@@ -682,9 +682,14 @@ function StudentCapture({
 
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
+        const captureActive = Boolean(captureFlashRef.current);
+        const meshStroke = captureActive ? "rgba(128, 255, 166, 0.34)" : "rgba(120, 199, 255, 0.25)";
+        const anchorStroke = captureActive ? "rgba(128, 255, 166, 0.92)" : "rgba(120, 199, 255, 0.8)";
+        const anchorFill = captureActive ? "#d9ffe1" : "#fff";
+        const pointFill = captureActive ? "rgba(128, 255, 166, 0.62)" : "rgba(120, 199, 255, 0.45)";
 
-        ctx.strokeStyle = "rgba(120, 199, 255, 0.25)";
-        ctx.lineWidth = 0.4;
+        ctx.strokeStyle = meshStroke;
+        ctx.lineWidth = captureActive ? 0.55 : 0.4;
         ctx.setLineDash([2, 4]);
         ctx.beginPath();
         for (const path of analysis.result.meshPaths) {
@@ -708,14 +713,14 @@ function StudentCapture({
           ctx.beginPath();
           if (point.emphasis === "anchor") {
             ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);
-            ctx.fillStyle = "#fff";
+            ctx.fillStyle = anchorFill;
             ctx.fill();
             ctx.lineWidth = 0.8;
-            ctx.strokeStyle = "rgba(120, 199, 255, 0.8)";
+            ctx.strokeStyle = anchorStroke;
             ctx.stroke();
           } else {
             ctx.arc(cx, cy, 0.8, 0, Math.PI * 2);
-            ctx.fillStyle = "rgba(120, 199, 255, 0.45)";
+            ctx.fillStyle = pointFill;
             ctx.fill();
           }
         }

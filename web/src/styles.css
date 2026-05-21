@@ -766,15 +766,15 @@ button, input { font: inherit; }
   inset: 0;
   z-index: 2;
   background:
-    radial-gradient(ellipse at 50% 48%, rgba(155, 255, 177, .46) 0%, rgba(118, 246, 146, .28) 24%, rgba(96, 242, 138, .12) 43%, rgba(96, 242, 138, 0) 68%),
-    radial-gradient(ellipse at 50% 52%, rgba(216, 255, 224, .34) 0%, rgba(216, 255, 224, 0) 34%);
+    radial-gradient(ellipse at 50% 48%, rgba(187, 255, 203, .30) 0%, rgba(134, 249, 165, .16) 26%, rgba(103, 242, 143, .07) 48%, rgba(103, 242, 143, 0) 70%),
+    radial-gradient(ellipse at 50% 52%, rgba(230, 255, 235, .18) 0%, rgba(230, 255, 235, 0) 36%);
   mix-blend-mode: screen;
   pointer-events: none;
   animation: capture-breath .72s cubic-bezier(0.18, 0.84, 0.32, 1) both;
 }
 @keyframes capture-breath {
   0% { opacity: 0; transform: scale(.92); }
-  22% { opacity: .9; transform: scale(1); }
+  24% { opacity: .58; transform: scale(1); }
   100% { opacity: 0; transform: scale(1.08); }
 }
 .student-sheet {
