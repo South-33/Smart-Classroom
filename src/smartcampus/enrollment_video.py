@@ -383,7 +383,7 @@ def _evaluate_frame(
         face_crop=det.crop,
         landmarks=getattr(det, "landmarks", None),
     )
-    if not quality.usable_for_face_id:
+    if not quality.usable_for_face_id and not _trusted_pose_quality_is_usable(quality.reasons, target_bucket, trust_target_pose):
         reason = ", ".join(quality.reasons) if quality.reasons else "low_quality_score"
         _reject(result, f"Face quality deferred: {reason}")
         return None
@@ -471,6 +471,14 @@ def _pose_rejection(pose: Any, target_bucket: str) -> str:
         return f"Pose unavailable for {target_bucket} prompt"
     reason = getattr(pose, "reason", None) or "Pose does not match prompt"
     return f"{reason} for {target_bucket} prompt"
+
+
+def _trusted_pose_quality_is_usable(reasons: list[str], target_bucket: str, trust_target_pose: bool) -> bool:
+    if not trust_target_pose:
+        return False
+    if target_bucket not in {"left_34", "left", "right_34", "right"}:
+        return False
+    return bool(reasons) and set(reasons) <= {"profile_or_cheek"}
 
 
 def _quality_score(config: AppConfig, observation: FaceObservation) -> tuple[float, int]:

@@ -225,7 +225,13 @@ def poll_uploaded_sessions(client: ConvexHttpClient, runtime: SmartCampusRuntime
             payload = process_uploaded_session(client, runtime, session_id, token)
             print(
                 f"[convex-enrollment] {session_id} {payload['status']} "
-                f"label={payload['registered_label']} saved={payload['saved_embedding_count']}"
+                f"label={payload['registered_label']} accepted={payload['accepted_count']}/{payload['target_count']} "
+                f"saved={payload['saved_embedding_count']}"
+                + (
+                    f" reason={payload['latest_rejection_reason']}"
+                    if payload.get("latest_rejection_reason")
+                    else ""
+                )
             )
         except Exception as exc:
             update_processing_status(
