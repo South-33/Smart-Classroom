@@ -240,7 +240,7 @@ function noseMatchTarget(step: CaptureStep, landmarks: Array<{ x: number; y: num
   const faceCenterX = (minX + maxX) / 2;
   const faceCenterY = (minY + maxY) / 2;
   return {
-    x: clamp(faceCenterX - (yawCenter / 46) * faceWidth * 0.72, minX - faceWidth * 0.18, maxX + faceWidth * 0.18),
+    x: clamp(faceCenterX + (yawCenter / 46) * faceWidth * 0.72, minX - faceWidth * 0.18, maxX + faceWidth * 0.18),
     y: clamp(faceCenterY - (pitchCenter / 36) * faceHeight * 0.48, minY - faceHeight * 0.12, maxY + faceHeight * 0.12),
   };
 }
