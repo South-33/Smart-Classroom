@@ -1925,9 +1925,9 @@ class JobManager:
         elif target_bucket == "right_34":
             verified = self._track_yaw_in_range(track, 14.0, 30.0)
         elif target_bucket == "left":
-            verified = self._track_yaw_in_range(track, -46.0, -30.0)
+            verified = self._track_yaw_in_range(track, -58.0, -38.0)
         elif target_bucket == "right":
-            verified = self._track_yaw_in_range(track, 30.0, 46.0)
+            verified = self._track_yaw_in_range(track, 38.0, 58.0)
         elif target_bucket == "vertical":
             verified = track.pose_bucket == "vertical" and bool(track.pose_verified)
         else:

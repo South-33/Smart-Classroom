@@ -175,8 +175,8 @@ const POSE_TARGETS: PoseTarget[] = [
   { bucket: "frontal", title: "Look straight", instruction: "Face the guide and hold still", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
   { bucket: "left_34", title: "Turn partly left", instruction: "Match a three-quarter left turn", yaw: [-30, -14], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn", yaw: [14, 30], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "left", title: "Turn left", instruction: "Use a deeper left turn", yaw: [-46, -30], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "right", title: "Turn right", instruction: "Use a deeper right turn", yaw: [30, 46], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "left", title: "Turn left", instruction: "Use a deeper left turn", yaw: [-58, -38], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "right", title: "Turn right", instruction: "Use a deeper right turn", yaw: [38, 58], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [20, 36], roll: [-12, 12] },
 ];
 
@@ -271,7 +271,8 @@ export function analyzeFaceFrame(
   const centerOffset = Math.hypot(faceCenter.x - TARGET_CENTER.x, faceCenter.y - TARGET_CENTER.y);
   const poseOk = inRange(yaw, target.yaw) && inRange(pitch, target.pitch) && inRange(roll, target.roll);
   const centerOk = centerOffset < TARGET_CENTER_TOLERANCE;
-  const scaleOk = scale >= TARGET_FACE_SCALE[0] && scale <= TARGET_FACE_SCALE[1];
+  const scaleRange = scaleRangeForPose(yaw, pitch);
+  const scaleOk = scale >= scaleRange[0] && scale <= scaleRange[1];
   const guideOk = centerOk && scaleOk;
   const lightOk = quality.brightnessMean >= 65 && quality.brightnessMean <= 215 && quality.brightnessStd >= 18;
   const blurOk = quality.blurScore >= 28;
@@ -509,7 +510,10 @@ function guidancePrompt(input: {
     return "Face the light source.";
   }
   if (!input.blurOk) return "Hold still. The frame is soft.";
-  if (!input.scaleOk) return input.scale < TARGET_FACE_SCALE[0] ? "Move closer." : "Move back.";
+  if (!input.scaleOk) {
+    const scaleRange = scaleRangeForPose(input.yaw, input.pitch);
+    return input.scale < scaleRange[0] ? "Move closer." : "Move back.";
+  }
   if (!input.centerOk) return "Move your face into the guide.";
   if (!input.poseOk) {
     if (input.target.bucket === "left" || input.target.bucket === "left_34") {
@@ -532,6 +536,15 @@ function guidancePrompt(input: {
 
 function inRange(value: number, range: [number, number]): boolean {
   return value >= range[0] && value <= range[1];
+}
+
+function scaleRangeForPose(yaw: number, pitch: number): [number, number] {
+  const yawAllowance = Math.min(Math.abs(yaw) / 58, 1);
+  const pitchAllowance = Math.min(Math.abs(pitch) / 36, 1);
+  return [
+    TARGET_FACE_SCALE[0] - yawAllowance * 0.08 - pitchAllowance * 0.035,
+    TARGET_FACE_SCALE[1] + yawAllowance * 0.10 + pitchAllowance * 0.035,
+  ];
 }
 
 function clamp(value: number, min: number, max: number): number {

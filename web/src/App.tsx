@@ -226,23 +226,19 @@ function mapCoverPoint(
   };
 }
 
-function noseMatchTarget(step: CaptureStep, landmarks: Array<{ x: number; y: number }>): { x: number; y: number } {
-  const yawCenter = (step.yaw[0] + step.yaw[1]) / 2;
-  const pitchCenter = (step.pitch[0] + step.pitch[1]) / 2;
-  const xs = landmarks.map((point) => point.x);
-  const ys = landmarks.map((point) => point.y);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const faceWidth = Math.max(0.18, maxX - minX);
-  const faceHeight = Math.max(0.22, maxY - minY);
-  const faceCenterX = (minX + maxX) / 2;
-  const faceCenterY = (minY + maxY) / 2;
-  return {
-    x: clamp(faceCenterX + (yawCenter / 46) * faceWidth * 0.72, minX - faceWidth * 0.18, maxX + faceWidth * 0.18),
-    y: clamp(faceCenterY - (pitchCenter / 36) * faceHeight * 0.48, minY - faceHeight * 0.12, maxY + faceHeight * 0.12),
-  };
+function signedRangeError(value: number, range: [number, number]): number {
+  if (value < range[0]) return range[0] - value;
+  if (value > range[1]) return range[1] - value;
+  return 0;
+}
+
+function faceScaleRange(yaw: number, pitch: number): [number, number] {
+  const yawAllowance = Math.min(Math.abs(yaw) / 58, 1);
+  const pitchAllowance = Math.min(Math.abs(pitch) / 36, 1);
+  return [
+    0.32 - yawAllowance * 0.08 - pitchAllowance * 0.035,
+    0.58 + yawAllowance * 0.10 + pitchAllowance * 0.035,
+  ];
 }
 
 function drawNoseMatchOverlay(
@@ -258,18 +254,45 @@ function drawNoseMatchOverlay(
   const nose = result.allLandmarks[NOSE_TIP_LANDMARK_INDEX];
   if (!nose) return;
   const live = mapCoverPoint(nose, video, container);
-  const target = mapCoverPoint(noseMatchTarget(step, result.allLandmarks), video, container);
   const liveX = live.x * width;
   const liveY = live.y * height;
-  const targetX = target.x * width;
-  const targetY = target.y * height;
-  const matched = result.guideOk && result.ok;
+  if (!result.guideOk) {
+    const scaleRange = faceScaleRange(result.yaw, result.pitch);
+    const scaleLow = result.scale > 0 && result.scale < scaleRange[0];
+    const scaleHigh = result.scale > scaleRange[1];
+    const ringColor = scaleLow || scaleHigh ? "#ffb22e" : "#78f8a0";
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(liveX, liveY, captureActive ? 10 : 8, 0, Math.PI * 2);
+    ctx.fillStyle = captureActive ? "rgba(217,255,225,.92)" : "rgba(255,178,46,.88)";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = ringColor;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(liveX, liveY, scaleLow ? 19 : scaleHigh ? 12 : 15, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = scaleLow ? "rgba(255,178,46,.38)" : scaleHigh ? "rgba(255,90,78,.36)" : "rgba(120,248,160,.36)";
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  const yawError = signedRangeError(result.yaw, step.yaw);
+  const pitchError = signedRangeError(result.pitch, step.pitch);
+  const rollError = signedRangeError(result.roll, step.roll);
+  const maxXOffset = Math.min(76, width * 0.16);
+  const maxYOffset = Math.min(46, height * 0.09);
+  const targetX = clamp(liveX + clamp(yawError * 1.35, -maxXOffset, maxXOffset), 18, width - 18);
+  const targetY = clamp(liveY - clamp(pitchError * 1.15, -maxYOffset, maxYOffset), 18, height - 18);
+  const poseAligned = yawError === 0 && pitchError === 0 && Math.abs(rollError) <= 2;
+  const matched = result.guideOk && poseAligned;
   const targetColor = matched || captureActive ? "#78f8a0" : "#ff5a4e";
   const liveColor = captureActive ? "#d9ffe1" : "#ff4a3f";
+  const distance = Math.hypot(targetX - liveX, targetY - liveY);
 
   ctx.save();
   ctx.setLineDash([5, 8]);
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2.5;
   ctx.strokeStyle = matched || captureActive ? "rgba(120,248,160,.46)" : "rgba(255,90,78,.34)";
   ctx.beginPath();
   ctx.moveTo(liveX, liveY);
@@ -278,15 +301,29 @@ function drawNoseMatchOverlay(
   ctx.setLineDash([]);
 
   ctx.beginPath();
-  ctx.arc(targetX, targetY, 12, 0, Math.PI * 2);
-  ctx.fillStyle = matched || captureActive ? "rgba(120,248,160,.18)" : "rgba(255,90,78,.12)";
+  ctx.arc(targetX, targetY, matched ? 15 : 13, 0, Math.PI * 2);
+  ctx.fillStyle = matched || captureActive ? "rgba(120,248,160,.2)" : "rgba(255,90,78,.10)";
   ctx.fill();
   ctx.lineWidth = 3;
   ctx.strokeStyle = targetColor;
   ctx.stroke();
 
+  if (distance > 18) {
+    const angle = Math.atan2(targetY - liveY, targetX - liveX);
+    const arrowX = liveX + Math.cos(angle) * Math.min(distance - 8, 34);
+    const arrowY = liveY + Math.sin(angle) * Math.min(distance - 8, 34);
+    ctx.beginPath();
+    ctx.moveTo(arrowX, arrowY);
+    ctx.lineTo(arrowX - Math.cos(angle - 0.55) * 9, arrowY - Math.sin(angle - 0.55) * 9);
+    ctx.moveTo(arrowX, arrowY);
+    ctx.lineTo(arrowX - Math.cos(angle + 0.55) * 9, arrowY - Math.sin(angle + 0.55) * 9);
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = matched || captureActive ? "rgba(120,248,160,.8)" : "rgba(255,90,78,.72)";
+    ctx.stroke();
+  }
+
   ctx.beginPath();
-  ctx.arc(liveX, liveY, captureActive ? 8 : 7, 0, Math.PI * 2);
+  ctx.arc(liveX, liveY, captureActive ? 8 : 6.5, 0, Math.PI * 2);
   ctx.fillStyle = liveColor;
   ctx.fill();
   ctx.lineWidth = 2;
@@ -1075,15 +1112,19 @@ function captureGuidanceLabel(
   if (!guidance) return { primary: "Loading face tracker", secondary: "" };
 
   if (!guidance.guideOk) {
-    if (guidance.scale > 0 && guidance.scale < 0.32) return { primary: "Move closer", secondary: step.title };
-    if (guidance.scale > 0.58) return { primary: "Step back", secondary: step.title };
+    const scaleRange = faceScaleRange(guidance.yaw, guidance.pitch);
+    if (guidance.scale > 0 && guidance.scale < scaleRange[0]) return { primary: "Move closer", secondary: step.title };
+    if (guidance.scale > scaleRange[1]) return { primary: "Step back", secondary: step.title };
   }
   return { primary: guidance.prompt, secondary: step.title };
 }
 
 function poseVisualCue(guidance: FaceGuidanceResult | null, step: CaptureStep): { symbol: string; tone: string } {
-  if (guidance && guidance.scale > 0 && guidance.scale < 0.32) return { symbol: "+", tone: "closer" };
-  if (guidance && guidance.scale > 0.58) return { symbol: "-", tone: "back" };
+  if (guidance) {
+    const scaleRange = faceScaleRange(guidance.yaw, guidance.pitch);
+    if (guidance.scale > 0 && guidance.scale < scaleRange[0]) return { symbol: "+", tone: "closer" };
+    if (guidance.scale > scaleRange[1]) return { symbol: "-", tone: "back" };
+  }
   if (guidance && guidance.centerOffset > 0.22) return { symbol: "◎", tone: "center" };
   if (step.bucket === "left" || step.bucket === "left_34") return { symbol: "←", tone: "turn" };
   if (step.bucket === "right" || step.bucket === "right_34") return { symbol: "→", tone: "turn" };
@@ -1094,10 +1135,42 @@ function poseVisualCue(guidance: FaceGuidanceResult | null, step: CaptureStep): 
 function PoseMeter({ guidance, step }: { guidance: FaceGuidanceResult; step: CaptureStep }) {
   const smoothedPctRef = useRef<number | null>(null);
   const smoothedStepRef = useRef<string | null>(null);
+  if (!guidance.guideOk) {
+    const scaleRange = faceScaleRange(guidance.yaw, guidance.pitch);
+    const scaleTooSmall = guidance.scale > 0 && guidance.scale < scaleRange[0];
+    const scaleTooLarge = guidance.scale > scaleRange[1];
+    const distanceMarkerPct = guidance.scale > 0
+      ? percentInRange(guidance.scale, [0.20, 0.76])
+      : 50;
+    const frameMode = !scaleTooSmall && !scaleTooLarge;
+    const markerSymbol = scaleTooSmall ? "+" : scaleTooLarge ? "−" : "◎";
+    const markerScore = frameMode ? 0.45 : scoreRangeFit(guidance.scale, scaleRange, 0.18);
+    const markerHue = Math.round(30 + markerScore * 100);
+    const markerStyle = {
+      left: `${frameMode ? 50 : distanceMarkerPct}%`,
+      "--marker-color": `hsl(${markerHue} 88% 58%)`,
+      "--marker-glow": `hsla(${markerHue} 88% 58% / .34)`,
+    } as CSSProperties;
+    return (
+      <div className="pose-meter horizontal framing" aria-hidden="true">
+        <span className="pose-meter-track">
+          {!frameMode ? (
+            <i
+              className="pose-meter-zone"
+              style={{ left: `${percentInRange(scaleRange[0], [0.20, 0.76])}%`, width: `${percentInRange(scaleRange[1], [0.20, 0.76]) - percentInRange(scaleRange[0], [0.20, 0.76])}%` }}
+            />
+          ) : null}
+          <b className="pose-meter-center" />
+          <em className="pose-meter-marker" style={markerStyle}>{markerSymbol}</em>
+        </span>
+        <small className="pose-meter-label">{frameMode ? "Frame" : "Distance"}</small>
+      </div>
+    );
+  }
   const vertical = step.bucket === "up";
   const value = vertical ? guidance.pitch : guidance.yaw;
   const target = vertical ? step.pitch : step.yaw;
-  const domain: [number, number] = vertical ? [-48, 48] : [-46, 46];
+  const domain: [number, number] = vertical ? [-48, 48] : [-58, 58];
   const rawMarkerPct = vertical ? 100 - percentInRange(value, domain) : percentInRange(value, domain);
   if (smoothedStepRef.current !== step.id) {
     smoothedStepRef.current = step.id;
@@ -1113,10 +1186,11 @@ function PoseMeter({ guidance, step }: { guidance: FaceGuidanceResult; step: Cap
   const targetEnd = vertical ? 100 - percentInRange(target[1], domain) : percentInRange(target[1], domain);
   const inTarget = value >= target[0] && value <= target[1];
   const angleScore = scoreRangeFit(value, target, vertical ? 18 : 24);
-  const distanceScore = scoreRangeFit(guidance.scale, [0.32, 0.58], 0.18);
+  const scaleRange = faceScaleRange(guidance.yaw, guidance.pitch);
+  const distanceScore = scoreRangeFit(guidance.scale, scaleRange, 0.18);
   const markerScore = Math.min(angleScore, distanceScore);
   const markerHue = Math.round(5 + markerScore * 130);
-  const scaleOk = guidance.scale >= 0.32 && guidance.scale <= 0.58;
+  const scaleOk = guidance.scale >= scaleRange[0] && guidance.scale <= scaleRange[1];
   const markerSymbol = !scaleOk
     ? (guidance.scale < 0.32 ? "+" : "−")
     : guidance.holdProgress > 0 ? "✓"

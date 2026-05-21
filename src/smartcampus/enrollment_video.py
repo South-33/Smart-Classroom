@@ -451,9 +451,9 @@ def _pose_matches_target(pose: Any, target_bucket: str) -> bool:
     if target_bucket == "right_34":
         return _yaw_in_range(pose, 14.0, 30.0)
     if target_bucket == "left":
-        return _yaw_in_range(pose, -46.0, -30.0)
+        return _yaw_in_range(pose, -58.0, -38.0)
     if target_bucket == "right":
-        return _yaw_in_range(pose, 30.0, 46.0)
+        return _yaw_in_range(pose, 38.0, 58.0)
     if target_bucket == "vertical":
         return pose.bucket == "vertical" and bool(pose.verified)
     return pose.bucket == target_bucket and bool(pose.verified)
