@@ -67,6 +67,8 @@ type UploadProgress = {
   total: number;
   detail?: string;
 };
+type AppRoute = "station" | "student" | "student2";
+type CaptureUx = "standard" | "nose-match";
 
 function inferApiBase(): string {
   const configured = import.meta.env.VITE_API_BASE as string | undefined;
@@ -109,6 +111,7 @@ const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   audio: false,
 };
 const ENROLLMENT_JPEG_QUALITY = 0.96;
+const NOSE_TIP_LANDMARK_INDEX = 1;
 const BASE_POSE_TARGETS = getPoseTargets();
 const POSE_TARGET_BY_BUCKET = Object.fromEntries(BASE_POSE_TARGETS.map((target) => [target.bucket, target])) as Record<string, PoseTarget>;
 const CAPTURE_STEPS: CaptureStep[] = [
@@ -193,6 +196,10 @@ function toSvgPoints(points: Array<{ x: number; y: number }>): string {
   return points.map((point) => `${(point.x * 100).toFixed(2)},${(point.y * 100).toFixed(2)}`).join(" ");
 }
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
 function mapCoverPoint(
   point: { x: number; y: number },
   video: HTMLVideoElement | null,
@@ -217,6 +224,66 @@ function mapCoverPoint(
     x: point.x,
     y: (point.y * renderedHeight - cropY) / container.clientHeight,
   };
+}
+
+function noseMatchTarget(step: CaptureStep): { x: number; y: number } {
+  const yawCenter = (step.yaw[0] + step.yaw[1]) / 2;
+  const pitchCenter = (step.pitch[0] + step.pitch[1]) / 2;
+  return {
+    x: clamp(0.5 - (yawCenter / 46) * 0.25, 0.24, 0.76),
+    y: clamp(0.5 - (pitchCenter / 36) * 0.18, 0.32, 0.62),
+  };
+}
+
+function drawNoseMatchOverlay(
+  ctx: CanvasRenderingContext2D,
+  result: FaceGuidanceResult,
+  step: CaptureStep,
+  video: HTMLVideoElement,
+  container: HTMLElement | null,
+  width: number,
+  height: number,
+  captureActive: boolean
+) {
+  const nose = result.allLandmarks[NOSE_TIP_LANDMARK_INDEX];
+  if (!nose) return;
+  const live = mapCoverPoint(nose, video, container);
+  const target = noseMatchTarget(step);
+  const liveX = live.x * width;
+  const liveY = live.y * height;
+  const targetX = target.x * width;
+  const targetY = target.y * height;
+  const matched = result.guideOk && result.ok;
+  const targetColor = matched || captureActive ? "#78f8a0" : "#ff5a4e";
+  const liveColor = captureActive ? "#d9ffe1" : "#ff4a3f";
+
+  ctx.save();
+  ctx.setLineDash([5, 8]);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = matched || captureActive ? "rgba(120,248,160,.46)" : "rgba(255,90,78,.34)";
+  ctx.beginPath();
+  ctx.moveTo(liveX, liveY);
+  ctx.lineTo(targetX, targetY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.beginPath();
+  ctx.arc(targetX, targetY, 12, 0, Math.PI * 2);
+  ctx.fillStyle = matched || captureActive ? "rgba(120,248,160,.18)" : "rgba(255,90,78,.12)";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = targetColor;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(liveX, liveY, captureActive ? 8 : 7, 0, Math.PI * 2);
+  ctx.fillStyle = liveColor;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = captureActive ? "rgba(120,248,160,.95)" : "rgba(255,255,255,.78)";
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 function buildTimelineFromFrames(frames: CapturedFrame[]): Array<{ bucket: string; start_ms: number; end_ms: number }> {
@@ -259,24 +326,30 @@ function HostedConfigError() {
   );
 }
 
-function RoutedApp({ storageMode }: { storageMode: "fastapi" | "convex-r2" }) {
-  const [route, setRoute] = useState(() => window.location.pathname.includes("student") ? "student" : "station");
+function routeFromPathname(pathname: string): AppRoute {
+  if (pathname.includes("student2")) return "student2";
+  if (pathname.includes("student")) return "student";
+  return "station";
+}
 
-  function navigate(nextRoute: "station" | "student") {
+function RoutedApp({ storageMode }: { storageMode: "fastapi" | "convex-r2" }) {
+  const [route, setRoute] = useState<AppRoute>(() => routeFromPathname(window.location.pathname));
+
+  function navigate(nextRoute: AppRoute) {
     window.history.pushState(null, "", `/${nextRoute}`);
     setRoute(nextRoute);
   }
 
   useEffect(() => {
-    const onPopState = () => setRoute(window.location.pathname.includes("student") ? "student" : "station");
+    const onPopState = () => setRoute(routeFromPathname(window.location.pathname));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  return route === "student"
+  return route === "student" || route === "student2"
     ? storageMode === "convex-r2"
-      ? <ConvexStudentCapture onNavigate={navigate} />
-      : <StudentCapture onNavigate={navigate} storageMode="fastapi" />
+      ? <ConvexStudentCapture onNavigate={navigate} ux={route === "student2" ? "nose-match" : "standard"} />
+      : <StudentCapture onNavigate={navigate} storageMode="fastapi" ux={route === "student2" ? "nose-match" : "standard"} />
     : <Station onNavigate={navigate} storageMode={storageMode} />;
 }
 
@@ -310,7 +383,7 @@ function mapConvexSession(session: any): StudentEnrollmentSession {
   };
 }
 
-function ConvexStudentCapture({ onNavigate }: { onNavigate: (route: "station" | "student") => void }) {
+function ConvexStudentCapture({ onNavigate, ux = "standard" }: { onNavigate: (route: AppRoute) => void; ux?: CaptureUx }) {
   const createSession = useMutation(api.enrollment.createSession);
   const createUploadUrls = useAction(api.r2.createFrameUploadUrls);
   const markFramesUploaded = useMutation(api.enrollment.markFramesUploaded);
@@ -414,10 +487,10 @@ function ConvexStudentCapture({ onNavigate }: { onNavigate: (route: "station" | 
     });
   }
 
-  return <StudentCapture onNavigate={onNavigate} storageMode="convex-r2" uploadFramesOverride={uploadFrames} />;
+  return <StudentCapture onNavigate={onNavigate} storageMode="convex-r2" uploadFramesOverride={uploadFrames} ux={ux} />;
 }
 
-function Station({ onNavigate, storageMode }: { onNavigate: (route: "station" | "student") => void; storageMode: "fastapi" | "convex-r2" }) {
+function Station({ onNavigate, storageMode }: { onNavigate: (route: AppRoute) => void; storageMode: "fastapi" | "convex-r2" }) {
   const [health, setHealth] = useState<HealthState>("checking");
   const [sessions, setSessions] = useState<StudentEnrollmentSession[]>([]);
   const [lastRefresh, setLastRefresh] = useState<string | null>(null);
@@ -467,6 +540,7 @@ function Station({ onNavigate, storageMode }: { onNavigate: (route: "station" | 
         </div>
         <div className="header-actions">
           <button className="ghost-button" onClick={() => onNavigate("student")}>Open student view</button>
+          <button className="ghost-button" onClick={() => onNavigate("student2")}>Open student2 view</button>
           <div className={`health-pill ${storageMode === "convex-r2" ? "ready" : health}`}>
             <span />{storageMode === "convex-r2" ? "Convex ready" : health === "ready" ? "Backend ready" : health}
           </div>
@@ -512,9 +586,11 @@ function StudentCapture({
   onNavigate,
   storageMode,
   uploadFramesOverride,
+  ux = "standard",
 }: {
-  onNavigate: (route: "station" | "student") => void;
+  onNavigate: (route: AppRoute) => void;
   storageMode: "fastapi" | "convex-r2";
+  ux?: CaptureUx;
   uploadFramesOverride?: (
     frames: CapturedFrame[],
     label: string,
@@ -686,13 +762,14 @@ function StudentCapture({
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
         const captureActive = Boolean(captureFlashRef.current);
+        const noseMatch = ux === "nose-match";
         const meshStroke = captureActive ? "rgba(128, 255, 166, 0.34)" : "rgba(120, 199, 255, 0.25)";
         const anchorStroke = captureActive ? "rgba(128, 255, 166, 0.92)" : "rgba(120, 199, 255, 0.8)";
         const anchorFill = captureActive ? "#d9ffe1" : "#fff";
         const pointFill = captureActive ? "rgba(128, 255, 166, 0.62)" : "rgba(120, 199, 255, 0.45)";
 
         ctx.strokeStyle = meshStroke;
-        ctx.lineWidth = captureActive ? 0.55 : 0.4;
+        ctx.lineWidth = noseMatch ? 0.25 : captureActive ? 0.55 : 0.4;
         ctx.setLineDash([2, 4]);
         ctx.beginPath();
         for (const path of analysis.result.meshPaths) {
@@ -709,22 +786,26 @@ function StudentCapture({
 
 
         ctx.setLineDash([]);
-        for (const point of analysis.result.livePoints) {
-          const pt = mapCoverPoint(point, videoElement, cameraElement);
-          const cx = pt.x * w;
-          const cy = pt.y * h;
-          ctx.beginPath();
-          if (point.emphasis === "anchor") {
-            ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);
-            ctx.fillStyle = anchorFill;
-            ctx.fill();
-            ctx.lineWidth = 0.8;
-            ctx.strokeStyle = anchorStroke;
-            ctx.stroke();
-          } else {
-            ctx.arc(cx, cy, 0.8, 0, Math.PI * 2);
-            ctx.fillStyle = pointFill;
-            ctx.fill();
+        if (noseMatch) {
+          drawNoseMatchOverlay(ctx, analysis.result, activeStep, videoElement, cameraElement, w, h, captureActive);
+        } else {
+          for (const point of analysis.result.livePoints) {
+            const pt = mapCoverPoint(point, videoElement, cameraElement);
+            const cx = pt.x * w;
+            const cy = pt.y * h;
+            ctx.beginPath();
+            if (point.emphasis === "anchor") {
+              ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);
+              ctx.fillStyle = anchorFill;
+              ctx.fill();
+              ctx.lineWidth = 0.8;
+              ctx.strokeStyle = anchorStroke;
+              ctx.stroke();
+            } else {
+              ctx.arc(cx, cy, 0.8, 0, Math.PI * 2);
+              ctx.fillStyle = pointFill;
+              ctx.fill();
+            }
           }
         }
       }
@@ -909,11 +990,11 @@ function StudentCapture({
         </div>
         {captureFlash ? <div className="capture-flash" key={captureFlash} /> : null}
         <canvas className="tracker-overlay" aria-hidden="true" ref={overlayCanvasRef} />
-        <div className={capturing ? "student-guidance active" : "student-guidance idle"}>
+        <div className={capturing ? `student-guidance active ${ux === "nose-match" ? "nose-match" : ""}` : "student-guidance idle"}>
           {capturing && guidance ? (
             <>
               <ProgressDots total={TARGET_FRAME_COUNT} completed={acceptedFrameCount} current={activeStepIndex} />
-              <PoseMeter guidance={guidance} step={activeStep} />
+              {ux === "standard" ? <PoseMeter guidance={guidance} step={activeStep} /> : null}
             </>
           ) : null}
           <span className={guidance?.ok ? "ready" : "adjust"}>
