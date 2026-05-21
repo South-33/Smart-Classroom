@@ -9,6 +9,7 @@ web/.env.*
 !web/.env.example
 .venv/
 .codex/
+.playwright-cli/
 data/
 output/
 models/
@@ -29,4 +30,3 @@ student-app/node_modules/
 .vercel
 
 # Local agent configs
-.agents/rules/antigravity-rtk-rules.md

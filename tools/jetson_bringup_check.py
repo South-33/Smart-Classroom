@@ -77,6 +77,85 @@ def _run_step(name: str, command: list[str], *, dry_run: bool, output_dir: Path)
     }
 
 
+def _step_status_label(result: dict[str, Any]) -> str:
+    if result.get("dry_run"):
+        return "DRY-RUN"
+    return "PASS" if result.get("returncode") == 0 else "FAIL"
+
+
+def _format_tail_block(label: str, value: str) -> list[str]:
+    if not value.strip():
+        return []
+    return [
+        f"<details><summary>{label}</summary>",
+        "",
+        "```text",
+        value.rstrip(),
+        "```",
+        "",
+        "</details>",
+        "",
+    ]
+
+
+def _display_path(value: Any) -> str:
+    return f"`{value}`" if value else "`n/a`"
+
+
+def write_markdown_report(summary: dict[str, Any], report_path: Path) -> None:
+    lines = [
+        "# SmartCampus Jetson Bring-up Report",
+        "",
+        f"- Status: {'PASS' if summary.get('ok') else 'FAIL'}",
+        f"- Started: {summary.get('started_at')}",
+        f"- Finished: {summary.get('finished_at')}",
+        f"- Output directory: `{summary.get('output_dir')}`",
+        "",
+        "## Steps",
+        "",
+        "| Step | Status | Exit | Command |",
+        "| --- | --- | ---: | --- |",
+    ]
+    for result in summary.get("steps", []):
+        command = result.get("command_text") or " ".join(result.get("command") or [])
+        lines.append(
+            f"| {result.get('name')} | {_step_status_label(result)} | "
+            f"{result.get('returncode')} | `{command}` |"
+        )
+
+    lines.extend(["", "## Details", ""])
+    for result in summary.get("steps", []):
+        lines.extend(
+            [
+                f"### {result.get('name')}",
+                "",
+                f"- Status: {_step_status_label(result)}",
+                f"- Exit code: {result.get('returncode')}",
+                f"- Started: {result.get('started_at')}",
+                f"- Finished: {result.get('finished_at')}",
+                f"- Stdout: {_display_path(result.get('stdout_path'))}",
+                f"- Stderr: {_display_path(result.get('stderr_path'))}",
+                "",
+            ]
+        )
+        lines.extend(_format_tail_block("stdout tail", result.get("stdout_tail") or ""))
+        lines.extend(_format_tail_block("stderr tail", result.get("stderr_tail") or ""))
+
+    if not summary.get("ok"):
+        lines.extend(
+            [
+                "## Next Checks",
+                "",
+                "- Open the first failed step above and inspect its stderr/stdout file.",
+                "- If acceleration failed on Jetson, verify JetPack-matched PyTorch and ONNX Runtime before changing SmartCampus code.",
+                "- If camera checks failed, verify `v4l2-ctl --list-devices`, negotiated format, USB bandwidth, and power.",
+                "",
+            ]
+        )
+
+    report_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+
+
 def build_steps(args: argparse.Namespace) -> list[tuple[str, list[str]]]:
     python = sys.executable
     output_dir = args.output_dir
@@ -198,7 +277,10 @@ def main() -> int:
     }
     summary_path = args.output_dir / "bringup_summary.json"
     summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    report_path = args.output_dir / "bringup_report.md"
+    write_markdown_report(summary, report_path)
     print(f"[{_timestamp()}] saved bring-up summary to {summary_path}")
+    print(f"[{_timestamp()}] saved bring-up report to {report_path}")
     return 0 if summary["ok"] else 1
 
 

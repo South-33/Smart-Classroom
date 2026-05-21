@@ -38,6 +38,7 @@ jetson_smoke_test = _load_tool_module("jetson_smoke_test")
 check_runtime_acceleration = _load_tool_module("check_runtime_acceleration")
 camera_diagnostics = _load_tool_module("camera_diagnostics")
 jetson_bringup_check = _load_tool_module("jetson_bringup_check")
+jetson_remote_loop = _load_tool_module("jetson_remote_loop")
 
 
 def test_yolo_benchmark_resolves_models_without_duplicates() -> None:
@@ -487,10 +488,14 @@ def test_jetson_bringup_check_dry_run_writes_summary(tmp_path: Path, monkeypatch
 
     assert jetson_bringup_check.main() == 0
     summary = json.loads((tmp_path / "bringup_summary.json").read_text(encoding="utf-8"))
+    report = (tmp_path / "bringup_report.md").read_text(encoding="utf-8")
 
     assert summary["ok"] is True
     assert [step["name"] for step in summary["steps"]] == ["smoke", "acceleration", "camera-0"]
     assert all(step["dry_run"] for step in summary["steps"])
+    assert "# SmartCampus Jetson Bring-up Report" in report
+    assert "| smoke | DRY-RUN | 0 |" in report
+    assert "tools/jetson_smoke_test.py" in report
 
 
 def test_jetson_bringup_check_truncates_step_output(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -511,3 +516,113 @@ def test_jetson_bringup_check_truncates_step_output(tmp_path: Path, monkeypatch:
     assert len(result["stdout_tail"]) == jetson_bringup_check.SUMMARY_TAIL_CHARS
     assert Path(result["stdout_path"]).read_text(encoding="utf-8") == FakeCompletedProcess.stdout
     assert Path(result["stderr_path"]).read_text(encoding="utf-8") == "warning"
+
+
+def test_jetson_bringup_markdown_report_includes_failure_guidance(tmp_path: Path) -> None:
+    summary = {
+        "started_at": "2026-05-21T10:00:00",
+        "finished_at": "2026-05-21T10:01:00",
+        "output_dir": str(tmp_path),
+        "ok": False,
+        "steps": [
+            {
+                "name": "acceleration",
+                "command": ["python", "tools/check_runtime_acceleration.py"],
+                "command_text": "python tools/check_runtime_acceleration.py",
+                "returncode": 1,
+                "started_at": "2026-05-21T10:00:00",
+                "finished_at": "2026-05-21T10:01:00",
+                "dry_run": False,
+                "stdout_tail": "providers: ['CPUExecutionProvider']",
+                "stderr_tail": "CUDAExecutionProvider is unavailable",
+                "stdout_path": str(tmp_path / "acceleration.stdout.txt"),
+                "stderr_path": str(tmp_path / "acceleration.stderr.txt"),
+            }
+        ],
+    }
+
+    report_path = tmp_path / "bringup_report.md"
+    jetson_bringup_check.write_markdown_report(summary, report_path)
+    report = report_path.read_text(encoding="utf-8")
+
+    assert "- Status: FAIL" in report
+    assert "| acceleration | FAIL | 1 |" in report
+    assert "CUDAExecutionProvider is unavailable" in report
+    assert "JetPack-matched PyTorch and ONNX Runtime" in report
+
+
+def test_jetson_remote_loop_builds_ssh_command_with_options() -> None:
+    remote_command = jetson_remote_loop.build_remote_command("~/SmartCampus2", "python tools/jetson_smoke_test.py")
+    command = jetson_remote_loop.build_ssh_command(
+        "user@jetson",
+        remote_command,
+        ssh_option=["ConnectTimeout=10"],
+        identity_file="key.pem",
+        port=2222,
+    )
+
+    assert remote_command == "cd ~/'SmartCampus2' && python tools/jetson_smoke_test.py"
+    assert command == [
+        "ssh",
+        "-p",
+        "2222",
+        "-i",
+        "key.pem",
+        "-o",
+        "ConnectTimeout=10",
+        "user@jetson",
+        "cd ~/'SmartCampus2' && python tools/jetson_smoke_test.py",
+    ]
+
+
+def test_jetson_remote_loop_builds_git_pull_preset_command() -> None:
+    command = jetson_remote_loop.build_preset_command("bringup-fast", git_pull=True)
+
+    assert command.startswith("git pull --ff-only && ")
+    assert "tools/jetson_bringup_check.py" in command
+    assert "--skip-benchmarks" in command
+
+
+def test_jetson_remote_loop_builds_scp_command_with_options(tmp_path: Path) -> None:
+    command = jetson_remote_loop.build_scp_command(
+        "user@jetson",
+        "~/SmartCampus2/output",
+        tmp_path / "pulled",
+        ssh_option=["ConnectTimeout=10"],
+        identity_file="key.pem",
+        port=2222,
+    )
+
+    assert command == [
+        "scp",
+        "-P",
+        "2222",
+        "-i",
+        "key.pem",
+        "-o",
+        "ConnectTimeout=10",
+        "-r",
+        "user@jetson:~/SmartCampus2/output",
+        str(tmp_path / "pulled"),
+    ]
+
+
+def test_jetson_remote_loop_dry_run_writes_attempt_metadata(tmp_path: Path) -> None:
+    result = jetson_remote_loop.run_once(
+        host="user@jetson",
+        remote_cwd="/home/user/Smart Campus",
+        command="python tools/jetson_bringup_check.py --skip-benchmarks",
+        output_dir=tmp_path,
+        label="bringup-fast",
+        attempt=1,
+        timeout_seconds=30,
+        dry_run=True,
+        pull_remote_output=True,
+    )
+
+    metadata_files = list(tmp_path.glob("*.json"))
+    assert result["dry_run"] is True
+    assert result["returncode"] == 0
+    assert result["remote_command"] == "cd '/home/user/Smart Campus' && python tools/jetson_bringup_check.py --skip-benchmarks"
+    assert result["pulled_output_path"] is not None
+    assert len(metadata_files) == 1
