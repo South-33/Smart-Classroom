@@ -558,8 +558,6 @@ function StudentCapture({
 
   const activeStep = CAPTURE_STEPS[Math.min(activeStepIndex, CAPTURE_STEPS.length - 1)];
   const guidanceLabel = captureGuidanceLabel(capturing, guidance, activeStep, modelReady, cameraReady);
-  const actionText = capturing ? "Finish" : uploading ? "Uploading" : "Ready";
-  const actionDisabled = !cameraReady || !modelReady || uploading;
   const captureTone = uploading
     ? "busy"
     : guidance?.guideOk
@@ -765,14 +763,12 @@ function StudentCapture({
     if (!blob) return false;
     framesRef.current.push({ blob, step: step.uploadBucket, timestampMs: Date.now() - startedAtRef.current, guidance: result });
     setAcceptedFrameCount(framesRef.current.length);
-    if (framesRef.current.length % 2 === 0) {
-      clearCaptureFlash();
-      setCaptureFlash(step.title);
-      captureFlashTimeoutRef.current = window.setTimeout(() => {
-        setCaptureFlash(null);
-        captureFlashTimeoutRef.current = null;
-      }, 720);
-    }
+    clearCaptureFlash();
+    setCaptureFlash(step.title);
+    captureFlashTimeoutRef.current = window.setTimeout(() => {
+      setCaptureFlash(null);
+      captureFlashTimeoutRef.current = null;
+    }, 720);
     return true;
   }
 
@@ -894,15 +890,6 @@ function StudentCapture({
         <div className="phone-topbar">
           <button onClick={() => onNavigate("station")}>Station</button>
           <strong>{nameConfirmed ? studentId.trim() || "Student" : "SmartCampus ID"}</strong>
-          {nameConfirmed && (capturing || uploading) ? (
-            <button
-              className="top-action"
-              disabled={actionDisabled}
-              onClick={capturing ? () => void finishCapture() : startCapture}
-            >
-              {actionText}
-            </button>
-          ) : null}
         </div>
         <div className={`capture-frame ${captureFlash ? "captured" : ""}`} aria-hidden="true">
           <span />

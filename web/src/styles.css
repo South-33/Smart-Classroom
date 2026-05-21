@@ -269,7 +269,7 @@ button, input { font: inherit; }
   left: 14px;
   right: 14px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 10px;
 }
@@ -278,21 +278,6 @@ button, input { font: inherit; }
   color: #78c7ff;
   background: transparent;
   font-weight: 800;
-}
-.phone-topbar .top-action {
-  min-width: 82px;
-  min-height: 38px;
-  border: 1px solid rgba(255,255,255,.18);
-  border-radius: 999px;
-  color: #050505;
-  background: #fffaf0;
-  font-size: 12px;
-  font-weight: 950;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-}
-.phone-topbar .top-action:disabled {
-  opacity: .48;
 }
 .phone-topbar strong {
   color: #f5f2ea;
@@ -778,15 +763,18 @@ button, input { font: inherit; }
 .capture-flash {
   position: absolute;
   inset: 0;
-  z-index: 5;
-  background: white;
+  z-index: 2;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(155, 255, 177, .46) 0%, rgba(118, 246, 146, .28) 24%, rgba(96, 242, 138, .12) 43%, rgba(96, 242, 138, 0) 68%),
+    radial-gradient(ellipse at 50% 52%, rgba(216, 255, 224, .34) 0%, rgba(216, 255, 224, 0) 34%);
+  mix-blend-mode: screen;
   pointer-events: none;
-  animation: flash-pop .4s ease-out both;
+  animation: capture-breath .72s cubic-bezier(0.18, 0.84, 0.32, 1) both;
 }
-@keyframes flash-pop {
-  0% { opacity: 0; }
-  12% { opacity: .18; }
-  100% { opacity: 0; }
+@keyframes capture-breath {
+  0% { opacity: 0; transform: scale(.92); }
+  22% { opacity: .9; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.08); }
 }
 .student-sheet {
   display: grid;
