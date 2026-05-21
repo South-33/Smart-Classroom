@@ -915,7 +915,7 @@ function StudentCapture({
         <div className={capturing ? "student-guidance active" : "student-guidance idle"}>
           {capturing && guidance ? (
             <>
-              <ProgressDots total={4} completed={Math.floor(acceptedFrameCount / 2)} current={Math.floor(activeStepIndex / 2)} />
+              <ProgressDots total={TARGET_FRAME_COUNT} completed={acceptedFrameCount} current={activeStepIndex} />
               <PoseMeter guidance={guidance} step={activeStep} />
             </>
           ) : null}
