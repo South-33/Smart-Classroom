@@ -280,9 +280,10 @@ button, input { font: inherit; }
   font-weight: 800;
 }
 .phone-topbar strong {
+  justify-self: end;
   color: #f5f2ea;
   min-width: 0;
-  max-width: 58vw;
+  max-width: 62vw;
   overflow: hidden;
   font-size: 12px;
   letter-spacing: .08em;
