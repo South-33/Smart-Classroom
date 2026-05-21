@@ -4,6 +4,7 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import {
   analyzeFaceFrame,
+  scaleRangeForPose,
   getPoseTargets,
   loadFaceLandmarker,
   getFaceTessellation,
@@ -232,15 +233,6 @@ function signedRangeError(value: number, range: [number, number]): number {
   return 0;
 }
 
-function faceScaleRange(yaw: number, pitch: number): [number, number] {
-  const yawAllowance = Math.min(Math.abs(yaw) / 58, 1);
-  const pitchAllowance = Math.min(Math.abs(pitch) / 36, 1);
-  return [
-    0.32 - yawAllowance * 0.08 - pitchAllowance * 0.035,
-    0.58 + yawAllowance * 0.10 + pitchAllowance * 0.035,
-  ];
-}
-
 function drawNoseMatchOverlay(
   ctx: CanvasRenderingContext2D,
   result: FaceGuidanceResult,
@@ -257,7 +249,7 @@ function drawNoseMatchOverlay(
   const liveX = live.x * width;
   const liveY = live.y * height;
   if (!result.guideOk) {
-    const scaleRange = faceScaleRange(result.yaw, result.pitch);
+    const scaleRange = scaleRangeForPose(result.yaw, result.pitch);
     const scaleLow = result.scale > 0 && result.scale < scaleRange[0];
     const scaleHigh = result.scale > scaleRange[1];
     const ringColor = scaleLow || scaleHigh ? "#ffb22e" : "#78f8a0";
@@ -1112,7 +1104,7 @@ function captureGuidanceLabel(
   if (!guidance) return { primary: "Loading face tracker", secondary: "" };
 
   if (!guidance.guideOk) {
-    const scaleRange = faceScaleRange(guidance.yaw, guidance.pitch);
+    const scaleRange = scaleRangeForPose(guidance.yaw, guidance.pitch);
     if (guidance.scale > 0 && guidance.scale < scaleRange[0]) return { primary: "Move closer", secondary: step.title };
     if (guidance.scale > scaleRange[1]) return { primary: "Step back", secondary: step.title };
   }
@@ -1121,7 +1113,7 @@ function captureGuidanceLabel(
 
 function poseVisualCue(guidance: FaceGuidanceResult | null, step: CaptureStep): { symbol: string; tone: string } {
   if (guidance) {
-    const scaleRange = faceScaleRange(guidance.yaw, guidance.pitch);
+    const scaleRange = scaleRangeForPose(guidance.yaw, guidance.pitch);
     if (guidance.scale > 0 && guidance.scale < scaleRange[0]) return { symbol: "+", tone: "closer" };
     if (guidance.scale > scaleRange[1]) return { symbol: "-", tone: "back" };
   }
@@ -1136,7 +1128,7 @@ function PoseMeter({ guidance, step }: { guidance: FaceGuidanceResult; step: Cap
   const smoothedPctRef = useRef<number | null>(null);
   const smoothedStepRef = useRef<string | null>(null);
   if (!guidance.guideOk) {
-    const scaleRange = faceScaleRange(guidance.yaw, guidance.pitch);
+    const scaleRange = scaleRangeForPose(guidance.yaw, guidance.pitch);
     const scaleTooSmall = guidance.scale > 0 && guidance.scale < scaleRange[0];
     const scaleTooLarge = guidance.scale > scaleRange[1];
     const distanceMarkerPct = guidance.scale > 0
@@ -1186,7 +1178,7 @@ function PoseMeter({ guidance, step }: { guidance: FaceGuidanceResult; step: Cap
   const targetEnd = vertical ? 100 - percentInRange(target[1], domain) : percentInRange(target[1], domain);
   const inTarget = value >= target[0] && value <= target[1];
   const angleScore = scoreRangeFit(value, target, vertical ? 18 : 24);
-  const scaleRange = faceScaleRange(guidance.yaw, guidance.pitch);
+  const scaleRange = scaleRangeForPose(guidance.yaw, guidance.pitch);
   const distanceScore = scoreRangeFit(guidance.scale, scaleRange, 0.18);
   const markerScore = Math.min(angleScore, distanceScore);
   const markerHue = Math.round(5 + markerScore * 130);

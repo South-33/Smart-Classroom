@@ -652,7 +652,7 @@ $env:MODEL_WORKER_TOKEN="same-token-as-convex"
 python -m smartcampus.desktop
 ```
 
-Open the hosted Vercel `/student` route on the phone, enter the student name/ID, and complete the guided capture. The capture plan is one frontal frame, three-quarter left, deeper left, three-quarter right, deeper right, and chin-up; it intentionally skips tilt-down and distance/depth prompts because local AdaFace ablations favored the symmetric side-angle plus tilt-up gallery with one backend template embedding. The desktop app's background sync downloads the frames, runs the same local quality/AdaFace enrollment code, saves `data/runtime/enrollment_registry.json`, and updates Convex to `completed` or `failed`.
+Open the hosted Vercel `/student` route on the phone, enter the student name/ID, and complete the guided capture. The capture plan is one frontal frame, three-quarter left, hard left, three-quarter right, hard right, and chin-up; hard side poses are intentionally stricter than three-quarter poses. `/student2` is the alternate nose-dot matching UX for the same capture/upload flow. Browser guidance gives distance/framing priority over turn prompts and uses a pose-aware distance band so same-distance side/tilt poses do not falsely ask the user to move closer or back. The flow intentionally skips tilt-down and distance/depth captures because local AdaFace ablations favored the symmetric side-angle plus tilt-up gallery with one backend template embedding. The desktop app's background sync downloads the frames, runs the same local quality/AdaFace enrollment code, saves `data/runtime/enrollment_registry.json`, and updates Convex to `completed` or `failed`.
 
 If you want the same sync without the UI open, the manual fallback still exists:
 

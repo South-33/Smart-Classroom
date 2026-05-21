@@ -538,7 +538,7 @@ function inRange(value: number, range: [number, number]): boolean {
   return value >= range[0] && value <= range[1];
 }
 
-function scaleRangeForPose(yaw: number, pitch: number): [number, number] {
+export function scaleRangeForPose(yaw: number, pitch: number): [number, number] {
   const yawAllowance = Math.min(Math.abs(yaw) / 58, 1);
   const pitchAllowance = Math.min(Math.abs(pitch) / 36, 1);
   return [
