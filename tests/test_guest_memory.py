@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from smartcampus.guest_memory import GuestMemoryConfig, GuestMemoryStore, GuestSample, sample_usefulness
+from smartcampus.guest_memory import GuestMemoryConfig, GuestMemoryStore, GuestProfile, GuestSample, sample_usefulness
 
 
 def _embedding(x: float, y: float = 0.0) -> np.ndarray:
@@ -119,3 +119,30 @@ def test_matching_guest_profile_can_be_resolved_to_enrollment() -> None:
     assert resolved_id == "Guest-0001"
     assert store.profiles[0].resolved_label == "South"
     assert store.profiles[1].resolved_label is None
+
+
+def test_all_matching_guest_fragments_can_be_resolved_to_enrollment() -> None:
+    store = GuestMemoryStore(config=GuestMemoryConfig(assign_threshold=0.54))
+    store.remember(_sample(_embedding(1.0), timestamp_ms=0.0), embedding_backend="adaface")
+    store.profiles.append(
+        GuestProfile(
+            guest_id="Guest-0002",
+            samples=[_sample(_embedding(0.98, 0.1), timestamp_ms=1000.0)],
+            created_at_ms=1000.0,
+            last_seen_ms=1000.0,
+        )
+    )
+    store.remember(_sample(_embedding(0.0, 1.0), timestamp_ms=2000.0), embedding_backend="adaface")
+
+    resolved_ids = store.resolve_matching_all(
+        _embedding(1.0),
+        "adaface",
+        "South",
+        2500.0,
+        threshold=0.8,
+    )
+
+    assert resolved_ids == ["Guest-0001", "Guest-0002"]
+    assert store.profiles[0].resolved_label == "South"
+    assert store.profiles[1].resolved_label == "South"
+    assert store.profiles[2].resolved_label is None

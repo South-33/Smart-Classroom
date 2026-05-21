@@ -55,6 +55,74 @@ FRESHNESS_WINDOW_MS = 10_000.0
 CURRENT_FRESHNESS_WINDOW_MS = 2_000.0
 
 
+def _track_box_area(box: tuple[int, int, int, int]) -> int:
+    return max(0, int(box[2]) - int(box[0])) * max(0, int(box[3]) - int(box[1]))
+
+
+def _track_box_iou(left: tuple[int, int, int, int], right: tuple[int, int, int, int]) -> float:
+    left_area = _track_box_area(left)
+    right_area = _track_box_area(right)
+    if left_area <= 0 or right_area <= 0:
+        return 0.0
+    inter_x1 = max(left[0], right[0])
+    inter_y1 = max(left[1], right[1])
+    inter_x2 = min(left[2], right[2])
+    inter_y2 = min(left[3], right[3])
+    inter_area = _track_box_area((inter_x1, inter_y1, inter_x2, inter_y2))
+    union_area = left_area + right_area - inter_area
+    return float(inter_area) / float(union_area) if union_area > 0 else 0.0
+
+
+def _track_box_containment(inner: tuple[int, int, int, int], outer: tuple[int, int, int, int]) -> float:
+    inner_area = _track_box_area(inner)
+    if inner_area <= 0:
+        return 0.0
+    inter_x1 = max(inner[0], outer[0])
+    inter_y1 = max(inner[1], outer[1])
+    inter_x2 = min(inner[2], outer[2])
+    inter_y2 = min(inner[3], outer[3])
+    inter_area = _track_box_area((inter_x1, inter_y1, inter_x2, inter_y2))
+    return float(inter_area) / float(inner_area)
+
+
+def _person_tracks_overlap_same_subject(left: PersonTrack, right: PersonTrack) -> bool:
+    left_area = _track_box_area(left.bbox)
+    right_area = _track_box_area(right.bbox)
+    if left_area <= 0 or right_area <= 0:
+        return False
+    iou = _track_box_iou(left.bbox, right.bbox)
+    if iou >= 0.85:
+        return True
+    smaller, larger = (left.bbox, right.bbox) if left_area <= right_area else (right.bbox, left.bbox)
+    containment = _track_box_containment(smaller, larger)
+    area_ratio = float(min(left_area, right_area)) / float(max(left_area, right_area))
+    if iou >= 0.55 and containment >= 0.85:
+        return True
+    if iou >= 0.62 and containment >= 0.80:
+        return True
+    if area_ratio <= 0.25 and containment >= 0.65:
+        return True
+    return area_ratio <= 0.12 and _track_box_center_inside_expanded(smaller, larger, expansion_ratio=0.18)
+
+
+def _track_box_center_inside_expanded(
+    inner: tuple[int, int, int, int],
+    outer: tuple[int, int, int, int],
+    *,
+    expansion_ratio: float,
+) -> bool:
+    outer_width = max(1, int(outer[2]) - int(outer[0]))
+    outer_height = max(1, int(outer[3]) - int(outer[1]))
+    margin_x = outer_width * expansion_ratio
+    margin_y = outer_height * expansion_ratio
+    center_x = (inner[0] + inner[2]) / 2.0
+    center_y = (inner[1] + inner[3]) / 2.0
+    return (
+        outer[0] - margin_x <= center_x <= outer[2] + margin_x
+        and outer[1] - margin_y <= center_y <= outer[3] + margin_y
+    )
+
+
 def _fps_from_timestamp_window(timestamps_ms: deque[float], current_timestamp_ms: float, window_ms: float) -> float | None:
     cutoff_ms = current_timestamp_ms - window_ms
     values = [timestamp for timestamp in timestamps_ms if timestamp >= cutoff_ms]
@@ -1393,21 +1461,28 @@ class DoorwayPipeline:
         if store is None:
             return
         timestamp_ms = getattr(self, "_current_timestamp_ms", float(state.last_face_frame_index) * 33.333)
-        resolved_guest_id = None
+        resolved_guest_ids: list[str] = []
         if state.guest_memory_id is not None and store.resolve(state.guest_memory_id, label, timestamp_ms):
-            resolved_guest_id = state.guest_memory_id
-        elif embedding is not None:
-            resolved_guest_id = store.resolve_matching(
+            resolved_guest_ids.append(state.guest_memory_id)
+        if embedding is not None:
+            threshold = (
+                max(self.config.guest_memory.update_threshold, self.config.face.match_threshold)
+                if resolved_guest_ids
+                else max(
+                    self.config.guest_memory.assign_threshold,
+                    self.config.face.hold_threshold,
+                )
+            )
+            for guest_id in store.resolve_matching_all(
                 np.asarray(embedding, dtype=np.float32),
                 self.face_embedder.backend_id,
                 label,
                 timestamp_ms,
-                threshold=max(
-                    self.config.guest_memory.assign_threshold,
-                    self.config.face.hold_threshold,
-                ),
-            )
-        if resolved_guest_id is not None:
+                threshold=threshold,
+            ):
+                if guest_id not in resolved_guest_ids:
+                    resolved_guest_ids.append(guest_id)
+        if resolved_guest_ids:
             state.guest_memory_label = None
             state.guest_memory_id = None
             state.guest_memory_score = None
@@ -1863,6 +1938,8 @@ class DoorwayPipeline:
         non_person_detections: list[SceneDetection] | None = None,
         detect_ms: float = 0.0,
     ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
+        self._ensure_runtime_state()
+        tracks = self._suppress_duplicate_person_tracks(tracks)
         current_track_ids = self.prepare_identity_frame(frame_index, tracks, non_person_detections)
         self._current_timestamp_ms = float(timestamp_ms)
         face_started = perf_counter()
@@ -1883,6 +1960,31 @@ class DoorwayPipeline:
             detect_ms=detect_ms,
             face_ms=face_ms,
             current_track_ids=current_track_ids,
+        )
+
+    def _suppress_duplicate_person_tracks(self, tracks: list[PersonTrack]) -> list[PersonTrack]:
+        if len(tracks) < 2:
+            return tracks
+
+        kept: list[PersonTrack] = []
+        for track in sorted(tracks, key=self._track_duplicate_rank, reverse=True):
+            if any(_person_tracks_overlap_same_subject(track, existing) for existing in kept):
+                continue
+            kept.append(track)
+        kept_ids = {track.track_id for track in kept}
+        return [track for track in tracks if track.track_id in kept_ids]
+
+    def _track_duplicate_rank(self, track: PersonTrack) -> tuple[int, int, int, float, int]:
+        state = self.identity_states.get(track.track_id)
+        locked = 1 if state is not None and state.locked_label is not None else 0
+        accepted = 1 if state is not None and state.decision_status == "accepted" else 0
+        face_hits = 0 if state is None else int(state.face_hits)
+        return (
+            locked,
+            accepted,
+            face_hits,
+            float(track.confidence),
+            _track_box_area(track.bbox),
         )
 
     def can_batch_identity_embeddings(self) -> bool:

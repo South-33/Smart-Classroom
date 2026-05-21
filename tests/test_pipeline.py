@@ -5,7 +5,7 @@ import pytest
 import cv2
 
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, GuestMemoryConfig, LivenessConfig, ModelConfig
-from smartcampus.guest_memory import GuestMemoryStore, GuestSample
+from smartcampus.guest_memory import GuestMemoryStore, GuestProfile, GuestSample
 from smartcampus.passage_counter import DoorPassageCounter
 import smartcampus.pipeline as pipeline_module
 from smartcampus.pipeline import CaptureNegotiation, DoorwayPipeline, _FrameFreshnessMonitor, normalize_camera_frame
@@ -939,10 +939,10 @@ def test_guest_label_does_not_reuse_when_recent_candidates_are_ambiguous() -> No
     pipeline.tracker = SequenceTracker(
         [
             [
-                PersonTrack(track_id=1, bbox=(20, 20, 120, 180), confidence=0.8),
-                PersonTrack(track_id=2, bbox=(24, 20, 124, 180), confidence=0.8),
+                PersonTrack(track_id=1, bbox=(10, 20, 90, 180), confidence=0.8),
+                PersonTrack(track_id=2, bbox=(130, 20, 210, 180), confidence=0.8),
             ],
-            [PersonTrack(track_id=3, bbox=(22, 20, 122, 180), confidence=0.81)],
+            [PersonTrack(track_id=3, bbox=(70, 20, 150, 180), confidence=0.81)],
         ]
     )
 
@@ -955,6 +955,78 @@ def test_guest_label_does_not_reuse_when_recent_candidates_are_ambiguous() -> No
     assert pipeline.identity_states[3].guest_label == "Unknown-3"
     assert 1 in pipeline.identity_states
     assert 2 in pipeline.identity_states
+
+
+def test_duplicate_person_tracks_are_suppressed_before_identity_work() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=False),
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorPassageCounter()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [
+                PersonTrack(track_id=1, bbox=(10, 20, 190, 190), confidence=0.65),
+                PersonTrack(track_id=2, bbox=(22, 24, 180, 190), confidence=0.82),
+                PersonTrack(track_id=3, bbox=(150, 120, 178, 188), confidence=0.55),
+            ],
+        ]
+    )
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    _rendered, snapshots, _events = pipeline.process_frame(frame, 0, 0.0)
+
+    assert [(snapshot.track_id, snapshot.label) for snapshot in snapshots] == [(2, "Unknown-1")]
+    assert pipeline.last_frame_breakdown["tracked_persons"] == 1
+    assert pipeline.face_embedder.calls == 1
+
+
+def test_duplicate_suppression_prefers_locked_identity_track() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=False),
+    )
+    pipeline.enrollment_store = AcceptingEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorPassageCounter()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=1, bbox=(10, 20, 190, 190), confidence=0.65)],
+            [
+                PersonTrack(track_id=1, bbox=(10, 20, 190, 190), confidence=0.50),
+                PersonTrack(track_id=2, bbox=(22, 24, 180, 190), confidence=0.90),
+            ],
+        ]
+    )
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    pipeline.process_frame(frame, 0, 0.0)
+    _rendered, snapshots, _events = pipeline.process_frame(frame, 1, 33.3)
+
+    assert [(snapshot.track_id, snapshot.label) for snapshot in snapshots] == [(1, "South")]
+    assert 2 not in pipeline.identity_states
 
 
 def test_guest_label_does_not_reuse_for_far_apart_new_track() -> None:
@@ -1105,6 +1177,63 @@ def test_guest_profile_resolves_when_track_later_locks_to_student() -> None:
     assert pipeline.guest_memory_store.profiles[0].resolved_label == "South"
     assert pipeline.identity_states[1].guest_memory_id is None
     assert pipeline.identity_states[1].guest_memory_status == "resolved_to_enrollment"
+
+
+def test_resolving_guest_to_student_cleans_up_same_person_fragments() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(student_guard_margin=0.0, recheck_interval_frames=1),
+    )
+    pipeline.enrollment_store = TwoHitEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorPassageCounter()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.guest_memory_store = GuestMemoryStore(config=pipeline.config.guest_memory)
+    pipeline.liveness_gate = None
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+            [PersonTrack(track_id=1, bbox=(10, 10, 120, 170), confidence=0.8)],
+        ]
+    )
+
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    pipeline.process_frame(frame, 0, 0.0)
+    sibling_sample = GuestSample(
+        embedding=np.array([0.96, 0.08], dtype=np.float32),
+        quality_score=0.9,
+        usefulness=0.9,
+        liveness_status="live",
+        liveness_score=0.9,
+        embedding_norm=None,
+        pose_bucket="frontal",
+        face_size=96,
+        frame_index=0,
+        timestamp_ms=10.0,
+        source_track_id=99,
+    )
+    pipeline.guest_memory_store.profiles.append(
+        GuestProfile(
+            guest_id="Guest-0099",
+            samples=[sibling_sample],
+            created_at_ms=10.0,
+            last_seen_ms=10.0,
+        )
+    )
+
+    pipeline.process_frame(frame, 1, 33.3)
+
+    resolved = {profile.guest_id: profile.resolved_label for profile in pipeline.guest_memory_store.profiles}
+    assert resolved == {"Guest-0001": "South", "Guest-0099": "South"}
 
 
 def test_matching_guest_profile_resolves_when_new_track_locks_to_student() -> None:

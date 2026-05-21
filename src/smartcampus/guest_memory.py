@@ -376,6 +376,39 @@ class GuestMemoryStore:
             self._autosave_locked()
             return best_profile.guest_id
 
+    def resolve_matching_all(
+        self,
+        embedding: np.ndarray,
+        embedding_backend: str,
+        label: str,
+        timestamp_ms: float,
+        *,
+        threshold: float | None = None,
+    ) -> list[str]:
+        with self._lock:
+            if not self.ensure_backend(embedding_backend):
+                return []
+            threshold = self.config.assign_threshold if threshold is None else threshold
+            matches: list[tuple[float, GuestProfile]] = []
+            for profile in self.profiles:
+                if profile.is_resolved:
+                    continue
+                centroid = profile.centroid
+                if centroid is None:
+                    continue
+                score = cosine_similarity(embedding, centroid)
+                if score >= threshold:
+                    matches.append((score, profile))
+            if not matches:
+                return []
+            matches.sort(key=lambda item: item[0], reverse=True)
+            resolved_ids: list[str] = []
+            for _score, profile in matches:
+                self._resolve_profile_locked(profile, label, timestamp_ms)
+                resolved_ids.append(profile.guest_id)
+            self._autosave_locked()
+            return resolved_ids
+
     def clear(self) -> None:
         with self._lock:
             self.profiles.clear()
