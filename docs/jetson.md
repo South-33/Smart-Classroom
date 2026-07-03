@@ -30,10 +30,61 @@ Recommended flow:
 2. Complete first boot with a monitor/TV once if possible.
 3. Enable SSH.
 4. Install Tailscale or keep both machines on the same LAN.
-5. Clone this repository on the Jetson.
-6. Use laptop edits plus git sync, or VS Code Remote SSH when working directly in the Jetson checkout.
+5. Clone or sync this repository to the Jetson.
+6. Use laptop edits plus `tools/jetson_sync.ps1`, or VS Code Remote SSH when working directly in the Jetson checkout.
 
 Use the Jetson GUI only when testing the actual desktop operator experience. For performance work, prefer headless command-line benchmarks so the desktop compositor and remote display do not distort timings.
+
+## Current Orin Nano Super Pilot
+
+The active pilot board is reachable over Tailscale as:
+
+```text
+hostname: JetsonOrinNanoSuper
+user: jetsonnum
+ssh: 100.80.147.100
+repo: /home/jetsonnum/SmartCampus2
+```
+
+Local credentials and private connection details live in ignored files under `.codex/`, especially `.codex/jetson.env`. Do not commit that folder.
+
+Remote desktop endpoints:
+
+- Real Ubuntu/GNOME monitor mirror: `http://100.80.147.100:6082/vnc.html`
+- Fallback virtual XFCE desktop: `http://100.80.147.100:6080/vnc.html`
+- XRDP: `100.80.147.100:3389`, separate virtual session only
+
+Use the `6082` noVNC endpoint when validating what the real operator desktop sees. The board has a forced 1920x1080 fake DisplayPort EDID so the physical GNOME session continues to exist without a monitor attached. If that ever causes display trouble, roll it back on the Jetson with:
+
+```bash
+sudo /usr/local/sbin/smartcampus-disable-fake-display
+```
+
+The board currently runs Ubuntu 22.04 / L4T R36.4.7 userspace with a 5.15.148-tegra kernel. QSPI/UEFI still reports an older R36.4.3 bootloader, so `nv-l4t-bootloader-config.service` was disabled after it kept recreating the same post-install reboot notification. Re-enable that service only when intentionally revisiting bootloader capsule updates, preferably with SDK Manager or a recovery-flash plan ready.
+
+## Laptop-to-Jetson Sync
+
+Use the PowerShell helpers from the laptop:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\jetson_sync.ps1 -PlanOnly
+powershell -ExecutionPolicy Bypass -File tools\jetson_sync.ps1
+powershell -ExecutionPolicy Bypass -File tools\jetson_sync.ps1 -WithDataModels
+powershell -ExecutionPolicy Bypass -File tools\jetson_run.ps1 "cd ~/SmartCampus2 && . .venv/bin/activate && python tools/jetson_smoke_test.py"
+```
+
+The sync helper prints an estimated payload size, file count, and largest included files before copying anything. By default it excludes `.git`, `.codex`, virtual environments, `data/`, `models/`, `output/`, `tmp/`, local agent folders, Vercel output, node modules, private liveness fixtures, and large capture folders. It also protects Jetson runtime folders from `rsync --delete`.
+
+Useful switches:
+
+- `-PlanOnly`: show what would sync without connecting or copying.
+- `-WithDataModels`: include `data/models/` for AdaFace/PAD model assets.
+- `-WithLivenessTest`: include local liveness fixtures only when deliberately benchmarking.
+- `-All`: include git, data models, benchmarks, jobs, root models, and liveness fixtures.
+- `-Exclude "path/or/glob"`: leave a path out of the archive and protect it on the Jetson.
+- `-ForceLarge`: allow payloads over `-LargeThresholdMB` after reviewing the plan.
+
+Most code syncs should stay small. If the plan shows a surprise multi-GB file, exclude it or move it to a proper model/data artifact path before syncing.
 
 ## First Boot Checklist
 
@@ -64,9 +115,11 @@ python -m pip install -e ".[prototype]"
 
 Then install the Jetson-compatible PyTorch/torchvision package that matches the JetPack release. Do not assume the normal PyPI `torch` wheel is correct on Jetson.
 
-OpenCV note: `opencv-python` can work for many tasks, but Jetson camera behavior may be better with system/GStreamer-enabled OpenCV. If camera capture looks wrong, verify `cv2.getBuildInformation()` before changing SmartCampus code.
+For the Orin Nano Super R36.4.x pilot, the working environment uses `python3 -m venv --system-site-packages`, NVIDIA Jetson AI Lab wheels for PyTorch/torchvision/ONNX Runtime, NumPy `<2`, and the system OpenCV build from `/usr/lib/python3.10/dist-packages`. Avoid raw generic reinstalls that pull `opencv-python` or NumPy 2 back over this setup; that can break GStreamer camera support and Jetson system packages.
 
-ONNX Runtime note: `onnxruntime-gpu` in `pyproject.toml` is a laptop-friendly dependency, but Jetson may require a JetPack-specific ONNX Runtime build. If `CUDAExecutionProvider` or `TensorrtExecutionProvider` is missing, treat that as an environment issue first.
+OpenCV note: `opencv-python` can work for many tasks, but Jetson camera behavior is usually better with system/GStreamer-enabled OpenCV. If camera capture looks wrong, verify `cv2.getBuildInformation()` before changing SmartCampus code.
+
+ONNX Runtime note: `onnxruntime-gpu` in `pyproject.toml` is a laptop-friendly dependency, but Jetson needs a JetPack-specific ONNX Runtime build. If `CUDAExecutionProvider` or `TensorrtExecutionProvider` is missing, treat that as an environment issue first.
 
 ## Smoke Test
 
