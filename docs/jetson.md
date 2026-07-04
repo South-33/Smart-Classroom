@@ -194,7 +194,11 @@ After TensorRT, SCRFD `face_det_size` became the next useful Jetson knob. On the
 
 Use LAN SSH (`jetsonnum@192.168.3.49` in the current lab network) when available; it avoids Tailscale SSH check-mode prompts and is faster for repeated benchmark loops. The Tailscale address remains the anywhere fallback.
 
-The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. On the empty-scene July 2026 probe, `/dev/video0` (`16MP USB Camera`) negotiated `1280x720` MJPG at a truthful `25 FPS` with manual exposure, while `/dev/video2` (`Arducam B0497`) negotiated `1280x720` YUYV at `60 FPS`. The `/dev/video1` and `/dev/video3` siblings are UVC metadata nodes and should be skipped during runtime enumeration.
+The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The current 16MP profile mirrors the tuned OBS intent with `2320x1744` MJPG first, `30 FPS`, manual exposure near the DirectShow `-5` setting (`exposure_time_absolute=313`), max gain, max saturation, 60 Hz anti-flicker, and backlight compensation `2`; it falls back through lower MJPG modes if the high mode is unavailable. The Arducam B0497 profile prefers `1920x1080` YUYV at `60 FPS`, auto exposure, default-ish gain/saturation/contrast, 60 Hz anti-flicker, and backlight compensation `1` because that is the Linux driver's maximum for this camera.
+
+July 2026 OBS-control probe: with both cameras plugged into the current ports, `lsusb -t` showed both UVC devices under the `480M` bus, not the `10000M` SuperSpeed bus. The 16MP camera still reached `2320x1744` MJPG at about `29.9 FPS` through the SmartCampus `open_video_capture()` path after changing `CAP_PROP_BUFFERSIZE` from `1` to `2`; a single-buffer request halves this UVC driver's decoded read cadence. The Arducam B0497 was limited by the current USB path/advertised Linux mode to `1280x720` YUYV at about `10 FPS`; move it to a true SuperSpeed port/path before expecting `1920x1080@60`.
+
+OpenCV is deliberately told to use the V4L2 backend on Jetson. V4L2 is the Linux kernel camera API, and the app already consumes CPU BGR frames for detection, identity, and display. Treat GStreamer as an optimization candidate only after a direct benchmark shows it improves this exact UVC-to-BGR path.
 
 ## Optimization Boundaries
 

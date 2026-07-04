@@ -154,6 +154,13 @@ def test_camera_profile_can_override_capture_preferences() -> None:
                         "fps": 25,
                         "exposure": -6,
                         "backlight_compensation": 1,
+                        "uvc_controls": {
+                            "auto_exposure": 1,
+                            "exposure_time_absolute": "313",
+                            "saturation": 128,
+                            "gain": 100,
+                            "ignored": None,
+                        },
                         "flip_vertical": True,
                         "flip_horizontal": True,
                         "low_light_denoise_enabled": True,
@@ -175,6 +182,12 @@ def test_camera_profile_can_override_capture_preferences() -> None:
     assert active_profile.fps == 25.0
     assert active_profile.exposure == -6.0
     assert active_profile.backlight_compensation == 1.0
+    assert active_profile.uvc_controls == {
+        "auto_exposure": 1,
+        "exposure_time_absolute": 313,
+        "saturation": 128,
+        "gain": 100,
+    }
     assert active_profile.flip_vertical is True
     assert active_profile.flip_horizontal is True
     assert active_profile.low_light_denoise_enabled is True
@@ -191,6 +204,7 @@ def test_camera_profile_inherits_root_camera_controls_when_unspecified() -> None
                 "profile_id": "webcam_2k_4_3",
                 "fps": 24,
                 "exposure": -7,
+                "uvc_controls": {"saturation": 128},
                 "flip_vertical": False,
                 "flip_horizontal": True,
                 "low_light_denoise_enabled": True,
@@ -211,6 +225,7 @@ def test_camera_profile_inherits_root_camera_controls_when_unspecified() -> None
     assert active_profile.fps == 24.0
     assert active_profile.exposure == -7.0
     assert active_profile.backlight_compensation is None
+    assert active_profile.uvc_controls == {"saturation": 128}
     assert active_profile.flip_vertical is False
     assert active_profile.flip_horizontal is True
     assert active_profile.low_light_denoise_enabled is True

@@ -133,6 +133,7 @@ class CameraProfile:
     forced_fps: float | None = None
     exposure: float | None = None
     backlight_compensation: float | None = None
+    uvc_controls: dict[str, int | float | bool] = field(default_factory=dict)
     flip_vertical: bool = False
     flip_horizontal: bool = False
     low_light_denoise_enabled: bool = False
@@ -180,6 +181,7 @@ class CameraConfig:
     forced_fps: float | None = None
     exposure: float | None = None
     backlight_compensation: float | None = None
+    uvc_controls: dict[str, int | float | bool] = field(default_factory=dict)
     # Flip native camera frames vertically after read(); useful when the module
     # is mounted upside down in the terminal enclosure.
     flip_vertical: bool = False
@@ -234,6 +236,7 @@ class CameraConfig:
                 forced_fps=self.forced_fps,
                 exposure=self.exposure,
                 backlight_compensation=self.backlight_compensation,
+                uvc_controls=dict(self.uvc_controls),
                 flip_vertical=self.flip_vertical,
                 flip_horizontal=self.flip_horizontal,
                 low_light_denoise_enabled=self.low_light_denoise_enabled,
@@ -375,6 +378,37 @@ def _parse_str_tuple(
     return parsed or default
 
 
+def _parse_uvc_controls(value: object, default: dict[str, int | float | bool]) -> dict[str, int | float | bool]:
+    if not isinstance(value, dict):
+        return dict(default)
+    parsed: dict[str, int | float | bool] = {}
+    for key, raw in value.items():
+        control_name = str(key).strip()
+        if not control_name or raw is None:
+            continue
+        if isinstance(raw, bool):
+            parsed[control_name] = raw
+            continue
+        if isinstance(raw, int):
+            parsed[control_name] = raw
+            continue
+        if isinstance(raw, float):
+            parsed[control_name] = raw
+            continue
+        parsed_value = raw
+        if isinstance(raw, str):
+            text = raw.strip()
+            if not text:
+                continue
+            try:
+                parsed_value = float(text) if "." in text else int(text)
+            except ValueError:
+                continue
+        if isinstance(parsed_value, (int, float)) and not isinstance(parsed_value, bool):
+            parsed[control_name] = parsed_value
+    return parsed
+
+
 def _parse_camera_profile(
     value: object,
     default: CameraProfile,
@@ -405,6 +439,7 @@ def _parse_camera_profile(
         backlight_compensation=default.backlight_compensation if "backlight_compensation" not in value else (
             float(value["backlight_compensation"]) if value["backlight_compensation"] is not None else None
         ),
+        uvc_controls=_parse_uvc_controls(value.get("uvc_controls"), default.uvc_controls),
         flip_vertical=default.flip_vertical if "flip_vertical" not in value else bool(value["flip_vertical"]),
         flip_horizontal=default.flip_horizontal if "flip_horizontal" not in value else bool(value["flip_horizontal"]),
         low_light_denoise_enabled=(
@@ -730,6 +765,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         if camera.get("backlight_compensation") is not None
         else defaults.camera.backlight_compensation
     )
+    camera_uvc_controls = _parse_uvc_controls(camera.get("uvc_controls"), defaults.camera.uvc_controls)
     camera_flip_vertical = bool(camera.get("flip_vertical", defaults.camera.flip_vertical))
     camera_flip_horizontal = bool(camera.get("flip_horizontal", defaults.camera.flip_horizontal))
     camera_low_light_denoise_processing_size = _parse_resolution_list(
@@ -748,6 +784,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         forced_fps=camera_forced_fps,
         exposure=camera_exposure,
         backlight_compensation=camera_backlight_compensation,
+        uvc_controls=camera_uvc_controls,
         flip_vertical=camera_flip_vertical,
         flip_horizontal=camera_flip_horizontal,
         low_light_denoise_enabled=bool(
@@ -922,6 +959,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             forced_fps=camera_forced_fps,
             exposure=camera_exposure,
             backlight_compensation=camera_backlight_compensation,
+            uvc_controls=camera_uvc_controls,
             flip_vertical=camera_flip_vertical,
             flip_horizontal=camera_flip_horizontal,
             low_light_denoise_enabled=default_camera_profile.low_light_denoise_enabled,

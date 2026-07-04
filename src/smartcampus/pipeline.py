@@ -7,6 +7,8 @@ import json
 import logging
 from math import hypot
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import threading
 from time import perf_counter, sleep
@@ -279,13 +281,58 @@ def normalize_camera_frame(frame: np.ndarray, camera_cfg: "CameraConfig") -> np.
     return frame
 
 
-def _apply_camera_controls(capture: cv2.VideoCapture, camera_cfg: "CameraConfig") -> None:
+def _format_v4l2_control_value(value: int | float | bool) -> str:
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, int):
+        return str(value)
+    return ("%f" % float(value)).rstrip("0").rstrip(".")
+
+
+def _apply_v4l2_uvc_controls(camera_index: int | None, camera_cfg: "CameraConfig") -> None:
+    if camera_index is None or not sys.platform.startswith("linux"):
+        return
+    profile = camera_cfg.active_profile()
+    if not profile.uvc_controls:
+        return
+    v4l2_ctl = shutil.which("v4l2-ctl")
+    if not v4l2_ctl:
+        logger.debug("Skipping UVC camera controls because v4l2-ctl is unavailable")
+        return
+    controls = ",".join(
+        f"{name}={_format_v4l2_control_value(value)}"
+        for name, value in profile.uvc_controls.items()
+        if str(name).strip()
+    )
+    if not controls:
+        return
+    try:
+        subprocess.run(
+            [v4l2_ctl, "-d", f"/dev/video{int(camera_index)}", "--set-ctrl", controls],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=2.0,
+        )
+    except Exception as exc:
+        logger.debug("Unable to apply V4L2 UVC controls for camera %s: %s", camera_index, exc)
+
+
+def _apply_camera_controls(
+    capture: cv2.VideoCapture,
+    camera_cfg: "CameraConfig",
+    *,
+    camera_index: int | None = None,
+) -> None:
+    _apply_v4l2_uvc_controls(camera_index, camera_cfg)
     profile = camera_cfg.active_profile()
     if profile.fps is not None:
         capture.set(cv2.CAP_PROP_FPS, float(profile.fps))
-    if profile.backlight_compensation is not None:
+    uvc_owns_backlight = "backlight_compensation" in profile.uvc_controls
+    if profile.backlight_compensation is not None and not uvc_owns_backlight:
         capture.set(cv2.CAP_PROP_BACKLIGHT, float(profile.backlight_compensation))
-    if profile.exposure is not None and sys.platform != "win32":
+    uvc_owns_exposure = "exposure_time_absolute" in profile.uvc_controls or "auto_exposure" in profile.uvc_controls
+    if profile.exposure is not None and sys.platform != "win32" and not uvc_owns_exposure:
         manual_exposure = 1.0 if sys.platform.startswith("linux") else 0.25
         capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, manual_exposure)
         capture.set(cv2.CAP_PROP_EXPOSURE, float(profile.exposure))
@@ -603,6 +650,8 @@ class DirectShowCameraCapture:
 def configure_camera_capture(
     capture: cv2.VideoCapture,
     camera_cfg: "CameraConfig",
+    *,
+    camera_index: int | None = None,
 ) -> CaptureNegotiation:
     """Negotiate format and resolution with the capture device.
 
@@ -624,13 +673,13 @@ def configure_camera_capture(
     if profile.prefer_mjpeg:
         capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
 
-    _apply_camera_controls(capture, camera_cfg)
+    _apply_camera_controls(capture, camera_cfg, camera_index=camera_index)
 
-    # Minimize the driver buffer so that read() blocks at the camera's actual
-    # frame delivery rate rather than returning pre-buffered frames instantly.
-    # Without this, FPS measurements (and frame-skipping logic) see a burst
-    # of buffered frames and think the camera is faster than it really is.
-    capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    # Keep the driver buffer shallow so read() tracks live delivery without
+    # building stale-frame lag. Some UVC drivers on Jetson halve throughput
+    # when forced to a single buffer, while two buffers keeps latency low and
+    # preserves the advertised frame cadence.
+    capture.set(cv2.CAP_PROP_BUFFERSIZE, 2)
 
     fps_candidates = (
         (profile.forced_fps,)
@@ -646,11 +695,11 @@ def configure_camera_capture(
             capture.set(cv2.CAP_PROP_FRAME_WIDTH, width)
             capture.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
             capture.set(cv2.CAP_PROP_FPS, float(fps))
-            _apply_camera_controls(capture, camera_cfg)
+            _apply_camera_controls(capture, camera_cfg, camera_index=camera_index)
             for _ in range(4):
                 ok, frame = capture.read()
                 if not ok:
-                    _apply_camera_controls(capture, camera_cfg)
+                    _apply_camera_controls(capture, camera_cfg, camera_index=camera_index)
                     continue
                 frame = normalize_camera_frame(frame, camera_cfg)
                 if _frame_has_signal(frame):
@@ -670,7 +719,7 @@ def configure_camera_capture(
     capture.set(cv2.CAP_PROP_FRAME_HEIGHT, last_h)
     if negotiation.requested_fps is not None:
         capture.set(cv2.CAP_PROP_FPS, float(negotiation.requested_fps))
-    _apply_camera_controls(capture, camera_cfg)
+    _apply_camera_controls(capture, camera_cfg, camera_index=camera_index)
     negotiation.delivered_fps = float(capture.get(cv2.CAP_PROP_FPS) or 0.0) or None
     negotiation.delivered_fourcc = _fourcc_to_str(capture.get(cv2.CAP_PROP_FOURCC))
     return negotiation
@@ -741,7 +790,7 @@ def open_video_capture(
         backend = backend_map.get(backend_name)
         capture = cv2.VideoCapture(source) if backend is None else cv2.VideoCapture(source, backend)
         if capture.isOpened():
-            negotiation = configure_camera_capture(capture, cfg)
+            negotiation = configure_camera_capture(capture, cfg, camera_index=source)
             if negotiation.delivered_width is None or negotiation.delivered_height is None:
                 logger.warning(
                     "Camera index %s opened via %s but never delivered a usable frame",

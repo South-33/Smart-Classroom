@@ -822,6 +822,57 @@ def test_configure_camera_capture_applies_backlight_compensation() -> None:
     assert capture.values[pipeline_module.cv2.CAP_PROP_BACKLIGHT] == 1.0
 
 
+def test_configure_camera_capture_applies_v4l2_uvc_controls(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = CameraConfig(
+        preferred_resolutions=((1280, 720),),
+        preferred_fps=(30.0,),
+        fps=30.0,
+        uvc_controls={
+            "auto_exposure": 1,
+            "exposure_time_absolute": 313,
+            "saturation": 128,
+            "gain": 100,
+        },
+    )
+    commands: list[list[str]] = []
+    monkeypatch.setattr(pipeline_module.sys, "platform", "linux")
+    monkeypatch.setattr(pipeline_module.shutil, "which", lambda name: "/usr/bin/v4l2-ctl" if name == "v4l2-ctl" else None)
+
+    def fake_run(command, **_kwargs):
+        commands.append(list(command))
+        return None
+
+    monkeypatch.setattr(pipeline_module.subprocess, "run", fake_run)
+
+    class FakeCapture:
+        def set(self, _prop_id: int, _value: float) -> bool:
+            return True
+
+        def read(self):
+            return True, np.full((720, 1280, 3), 127, dtype=np.uint8)
+
+        def get(self, prop_id: int) -> float:
+            if prop_id == pipeline_module.cv2.CAP_PROP_FRAME_WIDTH:
+                return 1280.0
+            if prop_id == pipeline_module.cv2.CAP_PROP_FRAME_HEIGHT:
+                return 720.0
+            if prop_id == pipeline_module.cv2.CAP_PROP_FPS:
+                return 30.0
+            return 0.0
+
+    negotiation = pipeline_module.configure_camera_capture(FakeCapture(), cfg, camera_index=2)  # type: ignore[arg-type]
+
+    assert negotiation.delivered_width == 1280
+    assert commands
+    assert commands[0] == [
+        "/usr/bin/v4l2-ctl",
+        "-d",
+        "/dev/video2",
+        "--set-ctrl",
+        "auto_exposure=1,exposure_time_absolute=313,saturation=128,gain=100",
+    ]
+
+
 def test_process_source_reports_negotiated_camera_fps_not_startup_burst(tmp_path) -> None:
     class FakeCapture:
         def __init__(self) -> None:
