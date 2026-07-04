@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import threading
@@ -3452,12 +3453,19 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._refresh_benchmarks()
 
 
+def parse_args(argv: list[str] | None = None) -> tuple[argparse.Namespace, list[str]]:
+    parser = argparse.ArgumentParser(description="Run the SmartCampus desktop app.")
+    parser.add_argument("--config", type=Path, help="Config JSON path. Defaults to config.json.")
+    return parser.parse_known_args(argv)
+
+
 def main() -> None:  # pragma: no cover - exercised manually when desktop deps are installed
     if QApplication is None:
         raise RuntimeError("PySide6 is not installed. Run: pip install -e .[desktop]")
-    app = QApplication(sys.argv)
+    args, qt_args = parse_args(sys.argv[1:])
+    app = QApplication([sys.argv[0], *qt_args])
     app.setApplicationName("SmartCampus Desktop")
-    runtime = SmartCampusRuntime()
+    runtime = SmartCampusRuntime(config_path=args.config)
     hosted_enrollment_puller = hosted_enrollment_puller_from_env(runtime)
     if hosted_enrollment_puller is not None:
         hosted_enrollment_puller.start()

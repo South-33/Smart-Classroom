@@ -16,8 +16,10 @@ PRESETS = {
     "bringup-fast": "python tools/jetson_bringup_check.py --camera 0 --camera 1 --skip-benchmarks --keep-going",
     "bringup-full": "python tools/jetson_bringup_check.py --camera 0 --camera 1 --keep-going",
     "acceleration": "python tools/check_runtime_acceleration.py --json",
+    "prepare-runtime": "python tools/jetson_prepare_yolo_engine.py --model yolo26s.pt --imgsz 800 --batch 2 --write-config --face-det-size 320",
     "yolo": "python tools/benchmark_yolo_only.py --max-frames 120",
     "full-pipeline": "python tools/benchmark_full_pipeline.py --max-frames 120 --output output/jetson_full_pipeline_loop.json",
+    "full-pipeline-optimized": "python tools/benchmark_full_pipeline.py --config .codex/jetson_runtime_config.json --max-frames 120 --output output/jetson_full_pipeline_optimized_loop.json",
 }
 
 

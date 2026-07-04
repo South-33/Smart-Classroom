@@ -176,18 +176,23 @@ If benchmark defaults need local fixture paths, adjust only the command argument
 On Orin Nano Super, the detector is the primary bottleneck. Build YOLO TensorRT engines on the Jetson itself because TensorRT plans are tied to the target GPU, TensorRT version, and shape profile.
 
 ```bash
-python tools/jetson_prepare_yolo_engine.py --model yolo26s.pt --imgsz 800 --batch 2
+python tools/jetson_prepare_yolo_engine.py --model yolo26s.pt --imgsz 800 --batch 2 --write-config --face-det-size 320
 python tools/benchmark_yolo_only.py --model yolo26s.engine --mode predict track --max-frames 120
-python tools/benchmark_full_pipeline.py --config tmp/jetson_engine_config.json --max-frames 120
+python tools/benchmark_full_pipeline.py --config .codex/jetson_runtime_config.json --max-frames 120
+python -m smartcampus.desktop --config .codex/jetson_runtime_config.json
 ```
 
-The first dynamic FP16 `yolo26s.engine` build on the current Orin Nano Super took about `18m` and produced a `22.6MB` local engine. Keep the `.engine` file local and ignored; do not commit it. PyTorch `half=True` was tested first and was slightly slower on this board while emitting per-frame deprecation warnings, so do not add it as a production runtime switch unless a fresh benchmark reverses that result.
+The first dynamic FP16 `yolo26s.engine` build on the current Orin Nano Super took about `18m` and produced a `22.6MB` local engine. Keep the `.engine` file local and ignored; do not commit it. The prep command writes `.codex/jetson_runtime_config.json`, also ignored, so Jetson runs can use the local TensorRT engine and Jetson-calibrated SCRFD size without breaking laptop defaults. PyTorch `half=True` was tested first and was slightly slower on this board while emitting per-frame deprecation warnings, so do not add it as a production runtime switch unless a fresh benchmark reverses that result.
 
 July 2026 measurements with `detector_max_side=800`, `yolo26s.engine`, and 90 timed fixture frames:
 
 - YOLO-only tracking improved from about `18.3-19.0 FPS` with `yolo26s.pt` to `22.1-26.2 FPS` with TensorRT.
 - Full live-like pipeline improved from about `13.8-16.3 FPS` to `14.7-17.6 FPS`; face/SCRFD work becomes the next bottleneck after detector acceleration.
 - Dual detector-only true batch improved from about `14.7` to `17.5` pair-FPS, and stacked from about `17.6` to `19.2` pair-FPS.
+
+After TensorRT, SCRFD `face_det_size` became the next useful Jetson knob. On the same fixture clips, `320x320` matched or slightly improved detection yield versus `640x640` while reducing median SCRFD latency. With `yolo26s.engine` plus `face_det_size=[320, 320]`, a 120-frame full-pipeline run measured `17.37 FPS` on `phone_indoor_fullbody_walk.MOV` and `18.24 FPS` on `phone_backlit_close_walk.MOV`.
+
+Use LAN SSH (`jetsonnum@192.168.3.49` in the current lab network) when available; it avoids Tailscale SSH check-mode prompts and is faster for repeated benchmark loops. The Tailscale address remains the anywhere fallback.
 
 ## Optimization Boundaries
 

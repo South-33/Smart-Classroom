@@ -20,6 +20,7 @@ from tools import check_runtime_acceleration
 from tools import evaluate_pad_models
 from tools import evaluate_passage_counter
 from tools import jetson_bringup_check
+from tools import jetson_prepare_yolo_engine
 from tools import jetson_remote_loop
 from tools import jetson_smoke_test
 from tools import tune_detector_max_side
@@ -565,6 +566,33 @@ def test_jetson_remote_loop_builds_git_pull_preset_command() -> None:
     assert command.startswith("git pull --ff-only && ")
     assert "tools/jetson_bringup_check.py" in command
     assert "--skip-benchmarks" in command
+
+
+def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> None:
+    base_config = tmp_path / "config.json"
+    base_config.write_text(
+        json.dumps(
+            {
+                "model": {
+                    "yolo_model": "yolo26s.pt",
+                    "face_det_size": [640, 640],
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    output_config = tmp_path / ".codex" / "jetson_runtime_config.json"
+
+    jetson_prepare_yolo_engine.write_runtime_config(
+        base_config_path=base_config,
+        output_config_path=output_config,
+        engine_path=Path("yolo26s.engine"),
+        face_det_size=320,
+    )
+
+    payload = json.loads(output_config.read_text(encoding="utf-8"))
+    assert payload["model"]["yolo_model"] == "yolo26s.engine"
+    assert payload["model"]["face_det_size"] == [320, 320]
 
 
 def test_jetson_remote_loop_builds_scp_command_with_options(tmp_path: Path) -> None:
