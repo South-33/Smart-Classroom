@@ -48,7 +48,10 @@ class UltralyticsTrackerBackend:
         self.model = YOLO(model_name)
         self.tracker_name = tracker_name
         tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
-        self.tracker = BYTETracker(args=tracker_cfg, frame_rate=30)
+        try:
+            self.tracker = BYTETracker(args=tracker_cfg)
+        except TypeError:
+            self.tracker = BYTETracker(args=tracker_cfg, frame_rate=30)
         self.confidence = confidence
         self.detector_max_side = detector_max_side
         self.detector_iou = detector_iou
