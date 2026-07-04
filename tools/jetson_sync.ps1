@@ -209,6 +209,8 @@ try {
         "/.venv/",
         "/output/",
         "/tmp/",
+        "/*.engine",
+        "/*.onnx",
         "/data/runtime/",
         "/data/student_enrollment_sessions/",
         "/data/trackers/",

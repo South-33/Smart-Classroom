@@ -157,6 +157,7 @@ def run_predict_strategies(
     confidence: float,
     detector_iou: float | None,
     detector_max_side: int | None,
+    half: bool,
     warmup_pairs: int,
     max_pairs: int | None,
 ) -> list[dict[str, Any]]:
@@ -180,13 +181,15 @@ def run_predict_strategies(
     stacked_shape = np.vstack((padded_a, padded_b)).shape
     detector_imgsz_stacked = detector_imgsz_for_shape(stacked_shape, detector_max_side)
 
-    model = YOLO(model_name)
+    model = YOLO(model_name, task="detect")
     predict_kwargs: dict[str, Any] = {
         "conf": confidence,
         "verbose": False,
     }
     if detector_iou is not None:
         predict_kwargs["iou"] = float(detector_iou)
+    if half:
+        predict_kwargs["half"] = True
 
     results: list[dict[str, Any]] = []
     strategies = ("separate", "batch", "stacked")
@@ -247,6 +250,7 @@ def run_predict_strategies(
                 "detector_imgsz_a": list(detector_imgsz_a) if detector_imgsz_a is not None else None,
                 "detector_imgsz_b": list(detector_imgsz_b) if detector_imgsz_b is not None else None,
                 "detector_imgsz_stacked": list(detector_imgsz_stacked) if detector_imgsz_stacked is not None else None,
+                "half": half,
                 "source_metadata": metadata,
             }
         )
@@ -259,6 +263,7 @@ def run_predict_strategies(
             detector_iou=detector_iou,
             detector_imgsz_a=detector_imgsz_a,
             detector_imgsz_b=detector_imgsz_b,
+            half=half,
         )
     )
     return results
@@ -273,19 +278,23 @@ def _run_parallel_predict_strategy(
     detector_iou: float | None,
     detector_imgsz_a: tuple[int, int] | None,
     detector_imgsz_b: tuple[int, int] | None,
+    half: bool,
 ) -> dict[str, Any]:
     try:
         from ultralytics import YOLO
     except ImportError as exc:
         raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
 
-    model_a = YOLO(model_name)
-    model_b = YOLO(model_name)
+    model_a = YOLO(model_name, task="detect")
+    model_b = YOLO(model_name, task="detect")
     kwargs_a: dict[str, Any] = {"conf": confidence, "verbose": False}
     kwargs_b: dict[str, Any] = {"conf": confidence, "verbose": False}
     if detector_iou is not None:
         kwargs_a["iou"] = float(detector_iou)
         kwargs_b["iou"] = float(detector_iou)
+    if half:
+        kwargs_a["half"] = True
+        kwargs_b["half"] = True
     if detector_imgsz_a is not None:
         kwargs_a["imgsz"] = detector_imgsz_a
     if detector_imgsz_b is not None:
@@ -349,6 +358,7 @@ def _run_parallel_predict_strategy(
         "detector_imgsz_a": list(detector_imgsz_a) if detector_imgsz_a is not None else None,
         "detector_imgsz_b": list(detector_imgsz_b) if detector_imgsz_b is not None else None,
         "detector_imgsz_stacked": None,
+        "half": half,
         "source_metadata": metadata,
         "worker_elapsed_ms_a": output_a.get("elapsed_ms"),
         "worker_elapsed_ms_b": output_b.get("elapsed_ms"),
@@ -369,9 +379,12 @@ def _build_stacked_tracker(
         from ultralytics.utils import IterableSimpleNamespace
     except ImportError as exc:
         raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
-    model = YOLO(model_name)
+    model = YOLO(model_name, task="detect")
     tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
-    tracker = BYTETracker(args=tracker_cfg, frame_rate=frame_rate)
+    try:
+        tracker = BYTETracker(args=tracker_cfg)
+    except TypeError:
+        tracker = BYTETracker(args=tracker_cfg, frame_rate=frame_rate)
     return model, tracker
 
 
@@ -660,6 +673,7 @@ def main() -> int:
     parser.add_argument("--model", type=str, help="Override detector model used for detector-only strategies.")
     parser.add_argument("--warmup-pairs", type=int, default=30)
     parser.add_argument("--max-pairs", type=int, default=180)
+    parser.add_argument("--half", action="store_true", help="Run detector-only Ultralytics inference with half=True.")
     parser.add_argument("--skip-detector", action="store_true")
     parser.add_argument("--skip-pipeline", action="store_true")
     parser.add_argument("--output", type=Path, default=DEFAULT_RESULTS_PATH)
@@ -682,6 +696,7 @@ def main() -> int:
                 confidence=confidence,
                 detector_iou=float(detector_iou) if detector_iou is not None else None,
                 detector_max_side=int(detector_max_side) if detector_max_side is not None else None,
+                half=bool(args.half),
                 warmup_pairs=args.warmup_pairs,
                 max_pairs=args.max_pairs,
             )

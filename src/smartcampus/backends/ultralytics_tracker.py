@@ -45,7 +45,7 @@ class UltralyticsTrackerBackend:
         except ImportError as exc:
             raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
 
-        self.model = YOLO(model_name)
+        self.model = YOLO(model_name, task="detect")
         self.tracker_name = tracker_name
         tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
         try:

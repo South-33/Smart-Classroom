@@ -171,6 +171,24 @@ python tools/benchmark_dual_stream.py --output output/jetson_dual_stream.json
 
 If benchmark defaults need local fixture paths, adjust only the command arguments or local config. Do not commit private camera clips, manifests, or bulky output.
 
+## TensorRT Detector Engine
+
+On Orin Nano Super, the detector is the primary bottleneck. Build YOLO TensorRT engines on the Jetson itself because TensorRT plans are tied to the target GPU, TensorRT version, and shape profile.
+
+```bash
+python tools/jetson_prepare_yolo_engine.py --model yolo26s.pt --imgsz 800 --batch 2
+python tools/benchmark_yolo_only.py --model yolo26s.engine --mode predict track --max-frames 120
+python tools/benchmark_full_pipeline.py --config tmp/jetson_engine_config.json --max-frames 120
+```
+
+The first dynamic FP16 `yolo26s.engine` build on the current Orin Nano Super took about `18m` and produced a `22.6MB` local engine. Keep the `.engine` file local and ignored; do not commit it. PyTorch `half=True` was tested first and was slightly slower on this board while emitting per-frame deprecation warnings, so do not add it as a production runtime switch unless a fresh benchmark reverses that result.
+
+July 2026 measurements with `detector_max_side=800`, `yolo26s.engine`, and 90 timed fixture frames:
+
+- YOLO-only tracking improved from about `18.3-19.0 FPS` with `yolo26s.pt` to `22.1-26.2 FPS` with TensorRT.
+- Full live-like pipeline improved from about `13.8-16.3 FPS` to `14.7-17.6 FPS`; face/SCRFD work becomes the next bottleneck after detector acceleration.
+- Dual detector-only true batch improved from about `14.7` to `17.5` pair-FPS, and stacked from about `17.6` to `19.2` pair-FPS.
+
 ## Optimization Boundaries
 
 Good Jetson-driven fixes:

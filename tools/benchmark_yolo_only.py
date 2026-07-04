@@ -107,6 +107,7 @@ def run_case(
     detector_iou: float | None,
     detector_max_side: int | None,
     tracker_name: str,
+    half: bool,
     warmup_frames: int,
     max_frames: int | None,
 ) -> dict[str, Any]:
@@ -119,7 +120,7 @@ def run_case(
     if not capture.isOpened():
         raise RuntimeError(f"Could not open video: {video_path}")
 
-    model = YOLO(model_name)
+    model = YOLO(model_name, task="detect")
     frame_width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
     frame_height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
     reported_fps = float(capture.get(cv2.CAP_PROP_FPS) or 0.0)
@@ -133,6 +134,8 @@ def run_case(
         infer_kwargs["iou"] = float(detector_iou)
     if detector_imgsz is not None:
         infer_kwargs["imgsz"] = detector_imgsz
+    if half:
+        infer_kwargs["half"] = True
 
     frame_times_ms: list[float] = []
     total_boxes = 0
@@ -191,6 +194,7 @@ def run_case(
         "confidence": confidence,
         "detector_iou": detector_iou,
         "tracker": tracker_name if mode == "track" else None,
+        "half": half,
         "average_ms": average_ms,
         "p50_ms": _percentile(frame_times_ms, 50.0),
         "p95_ms": _percentile(frame_times_ms, 95.0),
@@ -233,6 +237,7 @@ def main() -> int:
     parser.add_argument("--mode", choices=("predict", "track"), nargs="+", default=["predict", "track"])
     parser.add_argument("--max-frames", type=int, default=300, help="Timed frames per case after warmup.")
     parser.add_argument("--warmup-frames", type=int, default=30, help="Untimed warmup frames per case.")
+    parser.add_argument("--half", action="store_true", help="Run Ultralytics inference with half=True.")
     parser.add_argument("--output", type=Path, default=DEFAULT_RESULTS_PATH)
     args = parser.parse_args()
 
@@ -260,6 +265,7 @@ def main() -> int:
                         detector_iou=float(detector_iou) if detector_iou is not None else None,
                         detector_max_side=int(detector_max_side) if detector_max_side is not None else None,
                         tracker_name=tracker_name,
+                        half=bool(args.half),
                         warmup_frames=args.warmup_frames,
                         max_frames=args.max_frames,
                     )
