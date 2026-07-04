@@ -52,6 +52,24 @@ def _summary_payload(values: list[float]) -> dict[str, float | None]:
     }
 
 
+def _rate_from_ms(values: list[float]) -> float | None:
+    if not values:
+        return None
+    mean_ms = statistics.fmean(values)
+    if mean_ms <= 0:
+        return None
+    return 1000.0 / mean_ms
+
+
+def _delivered_fps_from_timestamps(frame_timestamps: list[float]) -> float | None:
+    if len(frame_timestamps) < 2:
+        return None
+    elapsed_capture_ms = frame_timestamps[-1] - frame_timestamps[0]
+    if elapsed_capture_ms <= 0:
+        return None
+    return (len(frame_timestamps) - 1) * 1000.0 / elapsed_capture_ms
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Desktop camera diagnostics harness")
     parser.add_argument(
@@ -187,16 +205,16 @@ def main() -> int:
                         raise RuntimeError(f"Unable to save preview frame to {output_path}")
                     saved_paths.append(str(output_path))
                     _log(f"saved {output_path}")
-            delivered_fps = None
-            if len(frame_timestamps) >= 2:
-                elapsed_capture_ms = frame_timestamps[-1] - frame_timestamps[0]
-                if elapsed_capture_ms > 0:
-                    delivered_fps = (len(frame_timestamps) - 1) * 1000.0 / elapsed_capture_ms
+            delivered_fps = _delivered_fps_from_timestamps(frame_timestamps)
+            loop_fps = _rate_from_ms(elapsed_ms)
+            read_fps = _rate_from_ms(read_ms)
             _log(
                 f"preview index={camera_index} summary "
                 f"elapsed {_summary(elapsed_ms)} | read {_summary(read_ms)} | "
                 f"normalize {_summary(normalize_ms)} | delivered_fps="
                 f"{'--' if delivered_fps is None else f'{delivered_fps:.2f}'} | "
+                f"loop_fps={'--' if loop_fps is None else f'{loop_fps:.2f}'} | "
+                f"read_fps={'--' if read_fps is None else f'{read_fps:.2f}'} | "
                 f"timestamps={len(frame_timestamps)}/{len(elapsed_ms)} "
                 f"sequences={len(frame_sequences)}/{len(elapsed_ms)}"
             )
@@ -207,11 +225,9 @@ def main() -> int:
         finally:
             runtime.stop_camera_preview()
             _log(f"Preview probe stop index={camera_index}")
-            delivered_fps = None
-            if len(frame_timestamps) >= 2:
-                elapsed_capture_ms = frame_timestamps[-1] - frame_timestamps[0]
-                if elapsed_capture_ms > 0:
-                    delivered_fps = (len(frame_timestamps) - 1) * 1000.0 / elapsed_capture_ms
+            delivered_fps = _delivered_fps_from_timestamps(frame_timestamps)
+            loop_fps = _rate_from_ms(elapsed_ms)
+            read_fps = _rate_from_ms(read_ms)
             probe_results.append(
                 {
                     "camera_index": camera_index,
@@ -221,6 +237,8 @@ def main() -> int:
                     "read": _summary_payload(read_ms),
                     "normalize": _summary_payload(normalize_ms),
                     "delivered_fps": None if delivered_fps is None else round(delivered_fps, 3),
+                    "loop_fps": None if loop_fps is None else round(loop_fps, 3),
+                    "read_fps": None if read_fps is None else round(read_fps, 3),
                     "timed_frames": len(elapsed_ms),
                     "timestamp_count": len(frame_timestamps),
                     "sequence_count": len(frame_sequences),

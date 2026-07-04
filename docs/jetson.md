@@ -51,14 +51,15 @@ Local credentials and private connection details live in ignored files under `.c
 Remote desktop endpoints:
 
 - Real Ubuntu/GNOME monitor mirror: `http://100.80.147.100:6082/vnc.html`
-- Fallback virtual XFCE desktop: `http://100.80.147.100:6080/vnc.html`
-- XRDP: `100.80.147.100:3389`, separate virtual session only
+- Native TigerVNC mirror through the laptop tunnel: `127.0.0.1:5902`
 
-Use the `6082` noVNC endpoint when validating what the real operator desktop sees. The board has a forced 1920x1080 fake DisplayPort EDID so the physical GNOME session continues to exist without a monitor attached. If that ever causes display trouble, roll it back on the Jetson with:
+Use the `6082` noVNC endpoint or the `127.0.0.1:5902` TigerVNC tunnel when validating what the real operator desktop sees. XRDP was intentionally disabled because it creates a separate virtual session instead of mirroring the physical GNOME desktop. The board has a forced 1920x1080 fake DisplayPort EDID so the physical GNOME session continues to exist without a monitor attached. If that ever causes display trouble, roll it back on the Jetson with:
 
 ```bash
 sudo /usr/local/sbin/smartcampus-disable-fake-display
 ```
+
+TigerVNC currently mirrors Jetson-to-Windows clipboard directly, while Windows-to-Jetson paste is handled by a hidden laptop-side helper because TigerVNC 1.16.0 on this Windows setup did not reliably send clipboard changes back to x11vnc. The local helper files live under `C:\Users\Venom\.codex\jetson\` and the startup task is `Jetson Windows to Linux Clipboard Sync`. Paste into Jetson Terminal with `Ctrl+Shift+V`.
 
 The board currently runs Ubuntu 22.04 / L4T R36.4.7 userspace with a 5.15.148-tegra kernel. QSPI/UEFI still reports an older R36.4.3 bootloader, so `nv-l4t-bootloader-config.service` was disabled after it kept recreating the same post-install reboot notification. Re-enable that service only when intentionally revisiting bootloader capsule updates, preferably with SDK Manager or a recovery-flash plan ready.
 
@@ -152,11 +153,11 @@ v4l2-ctl --list-formats-ext -d /dev/video0
 Then run the project camera harness:
 
 ```bash
-python tools/camera_diagnostics.py --camera 0 --preview-frames 120 --warmup-frames 20 --log-every 30 --json-output output/jetson_camera_0.json --fail-on-error
-python tools/camera_diagnostics.py --camera 1 --preview-frames 120 --warmup-frames 20 --log-every 30 --json-output output/jetson_camera_1.json --fail-on-error
+python tools/camera_diagnostics.py --config .codex/jetson_runtime_config.json --camera 0 --preview-frames 120 --warmup-frames 20 --log-every 30 --json-output output/jetson_camera_0.json --fail-on-error
+python tools/camera_diagnostics.py --config .codex/jetson_runtime_config.json --camera 2 --preview-frames 120 --warmup-frames 20 --log-every 30 --json-output output/jetson_camera_2.json --fail-on-error
 ```
 
-For two-camera testing, plug both cameras into the Jetson or a powered USB topology that can actually sustain them. If capture drops or freezes, check USB bandwidth, power, negotiated format, and `tegrastats` before changing detection code.
+Pass the Jetson runtime config when testing the current pilot cameras; otherwise the harness uses generic defaults and can fail before applying the V4L2 profiles. For two-camera testing, plug both cameras into the Jetson or a powered USB topology that can actually sustain them. If capture drops or freezes, check USB bandwidth, power, negotiated format, and `tegrastats` before changing detection code.
 
 ## Benchmark Order
 
@@ -191,6 +192,11 @@ July 2026 measurements with `detector_max_side=800`, `yolo26s.engine`, and 90 ti
 - Dual detector-only true batch improved from about `14.7` to `17.5` pair-FPS, and stacked from about `17.6` to `19.2` pair-FPS.
 
 After TensorRT, SCRFD `face_det_size` became the next useful Jetson knob. On the same fixture clips, `320x320` matched or slightly improved detection yield versus `640x640` while reducing median SCRFD latency. With `yolo26s.engine` plus `face_det_size=[320, 320]`, a 120-frame full-pipeline run measured `17.37 FPS` on `phone_indoor_fullbody_walk.MOV` and `18.24 FPS` on `phone_backlit_close_walk.MOV`.
+
+Latest July 2026 sanity run after the remote-desktop and camera bring-up, using `yolo26s.engine`, `face_det_size=[320,320]`, and 120-frame live-like fixture runs:
+
+- Jetson Orin Nano Super: `15.38 FPS` on `phone_indoor_fullbody_walk.MOV`, `17.78 FPS` on `phone_backlit_close_walk.MOV`.
+- Current laptop Python environment: `31.18 FPS` and `40.32 FPS` on the same clips, but ONNX Runtime reported CPU-only face detection locally, so treat this as current-environment comparison rather than ideal laptop-GPU ceiling.
 
 Use LAN SSH (`jetsonnum@192.168.3.49` in the current lab network) when available; it avoids Tailscale SSH check-mode prompts and is faster for repeated benchmark loops. The Tailscale address remains the anywhere fallback.
 
