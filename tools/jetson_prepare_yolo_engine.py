@@ -10,6 +10,46 @@ from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_LOCAL_CONFIG_PATH = ROOT_DIR / ".codex" / "jetson_runtime_config.json"
+JETSON_CAMERA_DEVICE_PROFILES = {
+    "16MP USB Camera": "jetson_16mp_usb_720p25_mjpg",
+    "Arducam B0497": "jetson_arducam_b0497_720p60_yuyv",
+}
+JETSON_CAMERA_PROFILES = {
+    "jetson_16mp_usb_720p25_mjpg": {
+        "preferred_backend_order": ["V4L2", "DEFAULT"],
+        "preferred_resolutions": [[1280, 720], [1920, 1080], [640, 480]],
+        "preferred_fps": [25, 20, 15, 10],
+        "prefer_mjpeg": True,
+        "fps": 25,
+        "forced_fps": None,
+        "exposure": 33,
+        "backlight_compensation": 1,
+        "flip_vertical": False,
+        "flip_horizontal": False,
+    },
+    "jetson_arducam_b0497_720p60_yuyv": {
+        "preferred_backend_order": ["V4L2", "DEFAULT"],
+        "preferred_resolutions": [[1280, 720], [1920, 1080], [3840, 2160]],
+        "preferred_fps": [60, 90, 30, 15],
+        "prefer_mjpeg": False,
+        "fps": 60,
+        "forced_fps": None,
+        "exposure": None,
+        "backlight_compensation": 1,
+        "flip_vertical": True,
+        "flip_horizontal": False,
+        "low_light_denoise_enabled": True,
+        "low_light_denoise_strategy": "temporal_iir",
+        "low_light_denoise_iir_alpha": 0.15,
+        "low_light_denoise_trigger_on": 3.5,
+        "low_light_denoise_trigger_off": 2.5,
+        "low_light_denoise_ema_alpha": 0.2,
+        "low_light_denoise_dark_luma_threshold": 45,
+        "low_light_denoise_kernel_size": 7,
+        "low_light_denoise_processing_size": [160, 90],
+        "low_light_denoise_use_gpu": False,
+    },
+}
 
 
 def _positive_int(value: str) -> int:
@@ -68,11 +108,19 @@ def write_runtime_config(
     output_config_path: Path,
     engine_path: Path,
     face_det_size: int,
+    jetson_camera_profiles: bool = True,
 ) -> Path:
     payload = json.loads(base_config_path.read_text(encoding="utf-8"))
     model = payload.setdefault("model", {})
     model["yolo_model"] = str(engine_path)
     model["face_det_size"] = [int(face_det_size), int(face_det_size)]
+    if jetson_camera_profiles:
+        camera = payload.setdefault("camera", {})
+        camera["preferred_backend_order"] = ["V4L2", "DEFAULT"]
+        device_profiles = camera.setdefault("device_profiles", {})
+        device_profiles.update(JETSON_CAMERA_DEVICE_PROFILES)
+        profiles = camera.setdefault("profiles", {})
+        profiles.update(JETSON_CAMERA_PROFILES)
     output_config_path.parent.mkdir(parents=True, exist_ok=True)
     output_config_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return output_config_path
@@ -92,7 +140,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--base-config", type=Path, default=ROOT_DIR / "config.json")
     parser.add_argument("--config-output", type=Path, default=DEFAULT_LOCAL_CONFIG_PATH)
     parser.add_argument("--face-det-size", type=_positive_int, default=320)
+    parser.add_argument(
+        "--no-jetson-camera-profiles",
+        dest="jetson_camera_profiles",
+        action="store_false",
+        help="Do not add Jetson V4L2 camera profiles to the generated runtime config.",
+    )
     parser.set_defaults(dynamic=True)
+    parser.set_defaults(jetson_camera_profiles=True)
     return parser.parse_args()
 
 
@@ -106,6 +161,7 @@ def main() -> int:
                 output_config_path=args.config_output,
                 engine_path=engine_path,
                 face_det_size=args.face_det_size,
+                jetson_camera_profiles=bool(args.jetson_camera_profiles),
             )
             print(f"runtime config ready: {config_path}")
     except Exception as exc:

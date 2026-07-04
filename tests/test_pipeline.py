@@ -713,6 +713,56 @@ def test_open_video_capture_uses_explicit_dshow_for_yuy2_profiles(monkeypatch: p
     assert negotiation.delivered_width == 1920
     assert negotiation.delivered_height == 1080
 
+def test_open_video_capture_uses_v4l2_on_linux(monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = CameraConfig(
+        preferred_backend_order=("DSHOW", "V4L2", "DEFAULT"),
+        preferred_resolutions=((1920, 1080),),
+        preferred_fps=(60.0,),
+        fps=60.0,
+        prefer_mjpeg=False,
+    )
+    calls: list[tuple[int | None, int | None]] = []
+
+    class FakeCapture:
+        def __init__(self, source=None, backend=None) -> None:
+            calls.append((source, backend))
+            self.props: dict[int, float] = {}
+
+        def isOpened(self) -> bool:
+            return True
+
+        def read(self):
+            return True, np.ones((1080, 1920, 3), dtype=np.uint8) * 32
+
+        def set(self, prop_id: int, value: float) -> bool:
+            self.props[prop_id] = value
+            return True
+
+        def get(self, prop_id: int) -> float:
+            if prop_id == pipeline_module.cv2.CAP_PROP_FRAME_WIDTH:
+                return 1920.0
+            if prop_id == pipeline_module.cv2.CAP_PROP_FRAME_HEIGHT:
+                return 1080.0
+            if prop_id == pipeline_module.cv2.CAP_PROP_FPS:
+                return 60.0
+            if prop_id == pipeline_module.cv2.CAP_PROP_BACKEND:
+                return float(getattr(pipeline_module.cv2, "CAP_V4L2", 0) or 0)
+            return self.props.get(prop_id, 0.0)
+
+        def release(self) -> None:
+            return None
+
+    monkeypatch.setattr(pipeline_module.sys, "platform", "linux")
+    monkeypatch.setattr(pipeline_module.cv2, "VideoCapture", FakeCapture)
+
+    _capture, negotiation = pipeline_module.open_video_capture(2, cfg)
+
+    assert calls == [(2, getattr(pipeline_module.cv2, "CAP_V4L2", None))]
+    assert negotiation is not None
+    assert negotiation.requested_backend == "V4L2"
+    assert negotiation.delivered_backend == "V4L2"
+    assert negotiation.delivered_width == 1920
+    assert negotiation.delivered_height == 1080
 
 def test_directshow_format_selection_prefers_yuy2_for_non_mjpeg_profiles() -> None:
     capture = pipeline_module.DirectShowCameraCapture.__new__(pipeline_module.DirectShowCameraCapture)

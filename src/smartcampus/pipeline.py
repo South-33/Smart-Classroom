@@ -286,7 +286,8 @@ def _apply_camera_controls(capture: cv2.VideoCapture, camera_cfg: "CameraConfig"
     if profile.backlight_compensation is not None:
         capture.set(cv2.CAP_PROP_BACKLIGHT, float(profile.backlight_compensation))
     if profile.exposure is not None and sys.platform != "win32":
-        capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)
+        manual_exposure = 1.0 if sys.platform.startswith("linux") else 0.25
+        capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, manual_exposure)
         capture.set(cv2.CAP_PROP_EXPOSURE, float(profile.exposure))
 
 
@@ -391,6 +392,7 @@ def _backend_to_name(value: int | None) -> str | None:
     backend_map = {
         getattr(cv2, "CAP_MSMF", None): "MSMF",
         getattr(cv2, "CAP_DSHOW", None): "DSHOW",
+        getattr(cv2, "CAP_V4L2", None): "V4L2",
     }
     return backend_map.get(value, None)
 
@@ -696,10 +698,15 @@ def open_video_capture(
     backend_map = {
         "MSMF": getattr(cv2, "CAP_MSMF", None),
         "DSHOW": getattr(cv2, "CAP_DSHOW", None),
+        "V4L2": getattr(cv2, "CAP_V4L2", None),
         "DEFAULT": None,
     }
 
     for backend_name in profile.preferred_backend_order:
+        if sys.platform != "win32" and backend_name in {"MSMF", "DSHOW"}:
+            continue
+        if sys.platform == "win32" and backend_name == "V4L2":
+            continue
         if backend_name == "DSHOW" and sys.platform == "win32":
             try:
                 capture = DirectShowCameraCapture(source, cfg)  # type: ignore[assignment]

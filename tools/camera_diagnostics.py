@@ -61,6 +61,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Maximum number of camera slots to enumerate",
     )
     parser.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help="Optional config JSON path to use for camera negotiation.",
+    )
+    parser.add_argument(
         "--camera",
         type=int,
         nargs="*",
@@ -109,7 +115,7 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
 
-    runtime = SmartCampusRuntime()
+    runtime = SmartCampusRuntime() if args.config is None else SmartCampusRuntime(config_path=args.config)
 
     _log("Enumerating camera list via runtime_cameras()")
     refresh_started = time.perf_counter()

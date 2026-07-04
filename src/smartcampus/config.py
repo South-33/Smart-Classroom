@@ -619,8 +619,8 @@ def _validate_config(config: AppConfig) -> AppConfig:
     if not active_camera_profile.preferred_backend_order:
         raise ValueError("camera preferred_backend_order must not be empty")
     for backend_name in active_camera_profile.preferred_backend_order:
-        if backend_name not in {"MSMF", "DSHOW", "DEFAULT"}:
-            raise ValueError("camera preferred_backend_order entries must be MSMF, DSHOW, or DEFAULT")
+        if backend_name not in {"MSMF", "DSHOW", "V4L2", "DEFAULT"}:
+            raise ValueError("camera preferred_backend_order entries must be MSMF, DSHOW, V4L2, or DEFAULT")
     if not active_camera_profile.preferred_resolutions:
         raise ValueError("camera preferred_resolutions must not be empty")
     for width, height in active_camera_profile.preferred_resolutions:

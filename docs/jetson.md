@@ -194,6 +194,8 @@ After TensorRT, SCRFD `face_det_size` became the next useful Jetson knob. On the
 
 Use LAN SSH (`jetsonnum@192.168.3.49` in the current lab network) when available; it avoids Tailscale SSH check-mode prompts and is faster for repeated benchmark loops. The Tailscale address remains the anywhere fallback.
 
+The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. On the empty-scene July 2026 probe, `/dev/video0` (`16MP USB Camera`) negotiated `1280x720` MJPG at a truthful `25 FPS` with manual exposure, while `/dev/video2` (`Arducam B0497`) negotiated `1280x720` YUYV at `60 FPS`. The `/dev/video1` and `/dev/video3` siblings are UVC metadata nodes and should be skipped during runtime enumeration.
+
 ## Optimization Boundaries
 
 Good Jetson-driven fixes:

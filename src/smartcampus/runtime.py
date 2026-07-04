@@ -175,6 +175,8 @@ class SmartCampusRuntime:
         return next(iter(self.preview_sessions.values())).get("report")
 
     def _windows_camera_name_hints(self) -> list[str]:
+        if sys.platform != "win32":
+            return []
         try:
             from pygrabber.dshow_graph import FilterGraph
 
@@ -222,6 +224,25 @@ class SmartCampusRuntime:
             seen.add(cleaned)
         return filtered
 
+    def _linux_camera_name_hint_for_index(self, camera_index: int) -> str | None:
+        if sys.platform == "win32":
+            return None
+        name_path = Path(f"/sys/class/video4linux/video{camera_index}/name")
+        try:
+            name = name_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            return None
+        return name or None
+
+    def _linux_video_node_is_primary_capture(self, camera_index: int) -> bool:
+        if sys.platform == "win32":
+            return True
+        index_path = Path(f"/sys/class/video4linux/video{camera_index}/index")
+        try:
+            node_index = int(index_path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            return True
+        return node_index == 0
     def _probe_camera_capture(self, camera_index: int) -> tuple[cv2.VideoCapture | None, dict | None]:
         from .pipeline import open_video_capture
 
@@ -255,7 +276,7 @@ class SmartCampusRuntime:
         name_hints = self._windows_camera_name_hints()
         if 0 <= camera_index < len(name_hints):
             return name_hints[camera_index]
-        return None
+        return self._linux_camera_name_hint_for_index(camera_index)
 
     def _resolved_camera_config_for_index(self, camera_index: int) -> CameraConfig:
         return self._resolve_camera_config_for_name(
@@ -878,6 +899,8 @@ class SmartCampusRuntime:
 
         cameras: list[dict] = []
         for index in range(limit):
+            if not self._linux_video_node_is_primary_capture(index):
+                continue
             capture, capture_report = self._probe_camera_capture(index)
             if capture is None:
                 continue
@@ -888,7 +911,8 @@ class SmartCampusRuntime:
             if not ok or frame is None or frame.size == 0:
                 continue
 
-            name = name_hints[index] if index < len(name_hints) else f"Camera {index}"
+            system_name_hint = self._camera_name_hint_for_index(index)
+            name = system_name_hint or f"Camera {index}"
             width = int(frame.shape[1])
             height = int(frame.shape[0])
             fps = None if capture_report is None else capture_report.get("fps")
@@ -896,7 +920,7 @@ class SmartCampusRuntime:
                 {
                     "index": index,
                     "name": name,
-                    "system_name_hint": name_hints[index] if index < len(name_hints) else None,
+                    "system_name_hint": system_name_hint,
                     "width": width,
                     "height": height,
                     "fps": fps,

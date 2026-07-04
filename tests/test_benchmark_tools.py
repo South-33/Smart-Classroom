@@ -593,6 +593,13 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     payload = json.loads(output_config.read_text(encoding="utf-8"))
     assert payload["model"]["yolo_model"] == "yolo26s.engine"
     assert payload["model"]["face_det_size"] == [320, 320]
+    assert payload["camera"]["preferred_backend_order"] == ["V4L2", "DEFAULT"]
+    assert payload["camera"]["device_profiles"]["16MP USB Camera"] == "jetson_16mp_usb_720p25_mjpg"
+    assert payload["camera"]["device_profiles"]["Arducam B0497"] == "jetson_arducam_b0497_720p60_yuyv"
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["prefer_mjpeg"] is True
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["preferred_resolutions"][0] == [1280, 720]
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_720p60_yuyv"]["preferred_fps"] == [60, 90, 30, 15]
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_720p60_yuyv"]["preferred_resolutions"][0] == [1280, 720]
 
 
 def test_jetson_remote_loop_builds_scp_command_with_options(tmp_path: Path) -> None:

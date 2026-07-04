@@ -863,6 +863,112 @@ def test_named_windows_device_profile_keeps_explicit_backend_order(tmp_path, mon
     assert camera_config.profile_id == "arducam_b0497_1080p60"
     assert camera_config.active_profile().preferred_backend_order == ("DSHOW", "MSMF", "DEFAULT")
 
+def test_linux_camera_name_hint_resolves_device_profile(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profile_id": "default",
+                    "device_profiles": {"Arducam B0497": "jetson_arducam_b0497_1080p60_yuyv"},
+                    "profiles": {
+                        "jetson_arducam_b0497_1080p60_yuyv": {
+                            "preferred_backend_order": ["V4L2", "DEFAULT"],
+                            "preferred_resolutions": [[1920, 1080]],
+                            "preferred_fps": [60],
+                            "fps": 60,
+                        }
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        config_path=config_path,
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    original_read_text = runtime_module.Path.read_text
+
+    def fake_read_text(path, *args, **kwargs):
+        if str(path).replace("\\", "/").endswith("/video2/name"):
+            return "Arducam B0497 (USB3 8.3MP)\n"
+        return original_read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(runtime_module.sys, "platform", "linux")
+    monkeypatch.setattr(runtime_module.Path, "read_text", fake_read_text)
+
+    camera_config = runtime._resolved_camera_config_for_index(2)
+
+    assert camera_config.profile_id == "jetson_arducam_b0497_1080p60_yuyv"
+    assert camera_config.active_profile().preferred_backend_order == ("V4L2", "DEFAULT")
+    assert camera_config.active_profile().fps == 60.0
+
+
+def test_runtime_cameras_skips_linux_metadata_video_nodes(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    class FakeCapture:
+        def __init__(self, index: int) -> None:
+            self.index = index
+
+        def read(self):
+            return True, np.ones((720, 1280, 3), dtype=np.uint8)
+
+        def release(self) -> None:
+            return None
+
+    original_read_text = runtime_module.Path.read_text
+
+    def fake_read_text(path, *args, **kwargs):
+        normalized = str(path).replace("\\", "/")
+        if normalized.endswith("/video0/index") or normalized.endswith("/video2/index"):
+            return "0\n"
+        if normalized.endswith("/video1/index") or normalized.endswith("/video3/index"):
+            return "1\n"
+        if normalized.endswith("/video0/name"):
+            return "16MP USB Camera: 16MP USB Camer\n"
+        if normalized.endswith("/video2/name"):
+            return "Arducam B0497 (USB3 8.3MP)\n"
+        return original_read_text(path, *args, **kwargs)
+
+    probed: list[int] = []
+
+    def fake_probe(camera_index: int):
+        probed.append(camera_index)
+        return FakeCapture(camera_index), {
+            "fps": 30,
+            "backend": "V4L2",
+            "fourcc": "MJPG",
+            "requested_width": 1280,
+            "requested_height": 720,
+            "requested_fps": 30,
+            "requested_backend": "V4L2",
+            "requested_fourcc": "MJPG",
+            "profile_id": "default",
+        }
+
+    monkeypatch.setattr(runtime_module.sys, "platform", "linux")
+    monkeypatch.setattr(runtime_module.Path, "read_text", fake_read_text)
+    monkeypatch.setattr(runtime, "_probe_camera_capture", fake_probe)
+
+    payload = runtime.runtime_cameras(max_index=4)
+
+    assert probed == [0, 2]
+    assert [camera["index"] for camera in payload["cameras"]] == [0, 2]
+    assert payload["cameras"][0]["system_name_hint"] == "16MP USB Camera: 16MP USB Camer"
+    assert payload["cameras"][1]["system_name_hint"] == "Arducam B0497 (USB3 8.3MP)"
 
 def test_build_run_config_from_preset_keeps_project_camera_config() -> None:
     preset_config = {
