@@ -76,6 +76,15 @@ powershell -ExecutionPolicy Bypass -File tools\jetson_run.ps1 "cd ~/SmartCampus2
 
 The sync helper prints an estimated payload size, file count, and largest included files before copying anything. By default it excludes `.git`, `.codex`, virtual environments, `data/`, `models/`, `output/`, `tmp/`, local agent folders, Vercel output, node modules, private liveness fixtures, and large capture folders. It also protects Jetson runtime folders from `rsync --delete`.
 
+For anything more complex than a tiny one-liner, prefer `tools\jetson_exec.ps1` over raw SSH or `jetson_run.ps1`; it stages a temporary Bash script on the Jetson so heredocs, quotes, `$` expansion, and regexes behave normally:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\jetson_exec.ps1 -Command "python tools/jetson_smoke_test.py"
+powershell -ExecutionPolicy Bypass -File tools\jetson_exec.ps1 -ScriptPath .\tmp\probe_jetson.sh
+```
+
+The helper automatically `cd`s to `/home/jetsonnum/SmartCampus2` and activates `.venv` unless `-NoCd` or `-NoVenv` is passed.
+
 Useful switches:
 
 - `-PlanOnly`: show what would sync without connecting or copying.
@@ -184,6 +193,12 @@ python -m smartcampus.desktop
 ```
 
 The first dynamic FP16 `yolo26s.engine` build on the current Orin Nano Super took about `18m` and produced a `22.6MB` local engine. Keep the `.engine` file local and ignored; do not commit it. The prep command writes `.codex/jetson_runtime_config.json`, also ignored, so Jetson desktop runs auto-select the local TensorRT engine and Jetson-calibrated SCRFD size without breaking laptop defaults. Use `SMARTCAMPUS_CONFIG=/path/to/config.json` or `--config` only when intentionally overriding the default. PyTorch `half=True` was tested first and was slightly slower on this board while emitting per-frame deprecation warnings, so do not add it as a production runtime switch unless a fresh benchmark reverses that result.
+
+On the configured pilot Jetson, `~/.local/bin/smartcampus-desktop` wraps the venv command, so a normal terminal can launch the operator app with:
+
+```bash
+smartcampus-desktop
+```
 
 July 2026 measurements with `detector_max_side=800`, `yolo26s.engine`, and 90 timed fixture frames:
 
