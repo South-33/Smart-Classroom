@@ -42,7 +42,8 @@ The active pilot board is reachable over Tailscale as:
 ```text
 hostname: JetsonOrinNanoSuper
 user: jetsonnum
-ssh: 100.80.147.100
+lan ssh alias: jetson -> 192.168.3.49:22
+tailscale ssh alias: jetson-ts -> 100.80.147.100:2222
 repo: /home/jetsonnum/SmartCampus2
 ```
 
@@ -65,18 +66,21 @@ The board currently runs Ubuntu 22.04 / L4T R36.4.7 userspace with a 5.15.148-te
 
 ## Laptop-to-Jetson Sync
 
-Use the PowerShell helpers from the laptop:
+Use `tools\jetson.ps1` as the normal laptop-to-Jetson front door:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\jetson_sync.ps1 -PlanOnly
-powershell -ExecutionPolicy Bypass -File tools\jetson_sync.ps1
-powershell -ExecutionPolicy Bypass -File tools\jetson_sync.ps1 -WithDataModels
-powershell -ExecutionPolicy Bypass -File tools\jetson_run.ps1 "cd ~/SmartCampus2 && . .venv/bin/activate && python tools/jetson_smoke_test.py"
+powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 exec "python tools/jetson_smoke_test.py"
+powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 script .\tmp\probe_jetson.sh
+powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 plan
+powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 sync -WithDataModels
+powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 shell
 ```
 
 The sync helper prints an estimated payload size, file count, and largest included files before copying anything. By default it excludes `.git`, `.codex`, virtual environments, `data/`, `models/`, `output/`, `tmp/`, local agent folders, Vercel output, node modules, private liveness fixtures, and large capture folders. It also protects Jetson runtime folders from `rsync --delete`.
 
-For anything more complex than a tiny one-liner, prefer `tools\jetson_exec.ps1` over raw SSH or `jetson_run.ps1`; it stages a temporary Bash script on the Jetson so heredocs, quotes, `$` expansion, and regexes behave normally:
+The wrapper keeps the day-to-day interface small while routing to the lower-level helpers. It is meant to remove the recurring hassles: PowerShell/SSH/Bash quoting, forgetting to activate `.venv`, forgetting to `cd` into the repo, accidentally syncing huge local fixtures, and LAN-vs-Tailscale target drift.
+
+For anything more complex than a tiny one-liner, `tools\jetson.ps1 exec`/`script` uses `tools\jetson_exec.ps1` under the hood; it stages a temporary Bash script on the Jetson so heredocs, quotes, `$` expansion, and regexes behave normally:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\jetson_exec.ps1 -Command "python tools/jetson_smoke_test.py"

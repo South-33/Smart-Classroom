@@ -44,17 +44,7 @@ if ($Command -and $ScriptPath) {
     throw "Use either -Command or -ScriptPath, not both."
 }
 if (-not $Command -and -not $ScriptPath) {
-    if ($input.MoveNext()) {
-        $chunks = New-Object System.Collections.Generic.List[string]
-        $chunks.Add([string]$input.Current)
-        while ($input.MoveNext()) {
-            $chunks.Add([string]$input.Current)
-        }
-        $Command = $chunks -join [Environment]::NewLine
-    }
-    else {
-        throw "Provide -Command, -ScriptPath, or pipe script text into this helper."
-    }
+    throw "Provide -Command or -ScriptPath."
 }
 
 function ConvertTo-Lf {
