@@ -180,10 +180,10 @@ On Orin Nano Super, the detector is the primary bottleneck. Build YOLO TensorRT 
 python tools/jetson_prepare_yolo_engine.py --model yolo26s.pt --imgsz 800 --batch 2 --write-config --face-det-size 320
 python tools/benchmark_yolo_only.py --model yolo26s.engine --mode predict track --max-frames 120
 python tools/benchmark_full_pipeline.py --config .codex/jetson_runtime_config.json --max-frames 120
-python -m smartcampus.desktop --config .codex/jetson_runtime_config.json
+python -m smartcampus.desktop
 ```
 
-The first dynamic FP16 `yolo26s.engine` build on the current Orin Nano Super took about `18m` and produced a `22.6MB` local engine. Keep the `.engine` file local and ignored; do not commit it. The prep command writes `.codex/jetson_runtime_config.json`, also ignored, so Jetson runs can use the local TensorRT engine and Jetson-calibrated SCRFD size without breaking laptop defaults. PyTorch `half=True` was tested first and was slightly slower on this board while emitting per-frame deprecation warnings, so do not add it as a production runtime switch unless a fresh benchmark reverses that result.
+The first dynamic FP16 `yolo26s.engine` build on the current Orin Nano Super took about `18m` and produced a `22.6MB` local engine. Keep the `.engine` file local and ignored; do not commit it. The prep command writes `.codex/jetson_runtime_config.json`, also ignored, so Jetson desktop runs auto-select the local TensorRT engine and Jetson-calibrated SCRFD size without breaking laptop defaults. Use `SMARTCAMPUS_CONFIG=/path/to/config.json` or `--config` only when intentionally overriding the default. PyTorch `half=True` was tested first and was slightly slower on this board while emitting per-frame deprecation warnings, so do not add it as a production runtime switch unless a fresh benchmark reverses that result.
 
 July 2026 measurements with `detector_max_side=800`, `yolo26s.engine`, and 90 timed fixture frames:
 

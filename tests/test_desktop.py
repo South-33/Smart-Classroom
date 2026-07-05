@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 import threading
+from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 import numpy as np
@@ -12,7 +13,9 @@ from smartcampus.desktop import (
     format_enrollment_session_summary,
     format_metric_value,
     format_work_split_parts,
+    resolve_desktop_config_path,
 )
+import smartcampus.desktop as desktop_module
 from smartcampus.desktop import DesktopWindow
 
 
@@ -174,6 +177,39 @@ def test_fit_frame_to_size_downscales_without_upscaling() -> None:
 
     assert downscaled.shape == (540, 960, 3)
     assert unchanged is frame
+
+
+def test_resolve_desktop_config_path_prefers_explicit_config(tmp_path: Path) -> None:
+    explicit = tmp_path / "custom.json"
+
+    assert resolve_desktop_config_path(explicit) == explicit
+
+
+def test_resolve_desktop_config_path_uses_env_override(monkeypatch, tmp_path: Path) -> None:
+    env_config = tmp_path / "env.json"
+    monkeypatch.setenv(desktop_module.SMARTCAMPUS_CONFIG_ENV, str(env_config))
+    monkeypatch.setattr(desktop_module, "_looks_like_jetson", lambda: False)
+
+    assert resolve_desktop_config_path() == env_config
+
+
+def test_resolve_desktop_config_path_uses_jetson_runtime_config(monkeypatch, tmp_path: Path) -> None:
+    jetson_config = tmp_path / "jetson_runtime_config.json"
+    jetson_config.write_text("{}", encoding="utf-8")
+    monkeypatch.delenv(desktop_module.SMARTCAMPUS_CONFIG_ENV, raising=False)
+    monkeypatch.setattr(desktop_module, "_looks_like_jetson", lambda: True)
+    monkeypatch.setattr(desktop_module, "JETSON_RUNTIME_CONFIG", jetson_config)
+
+    assert resolve_desktop_config_path() == jetson_config
+
+
+def test_resolve_desktop_config_path_falls_back_to_repo_config(monkeypatch, tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    monkeypatch.delenv(desktop_module.SMARTCAMPUS_CONFIG_ENV, raising=False)
+    monkeypatch.setattr(desktop_module, "_looks_like_jetson", lambda: False)
+    monkeypatch.setattr(desktop_module, "ROOT_DIR", root)
+
+    assert resolve_desktop_config_path() == root / "config.json"
 
 
 def test_preview_freshness_monitor_tracks_unique_frames() -> None:

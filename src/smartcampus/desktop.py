@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import platform
 import sys
 import threading
 import time
@@ -75,6 +77,9 @@ PREVIEW_FRESHNESS_WINDOW_MS = 10_000.0
 PREVIEW_CURRENT_WINDOW_MS = 2_000.0
 TERMINAL_JOB_STATUSES = {"completed", "failed", "stopped"}
 DIAGNOSTIC_HISTORY_SECONDS = 30.0
+ROOT_DIR = Path(__file__).resolve().parents[2]
+JETSON_RUNTIME_CONFIG = ROOT_DIR / ".codex" / "jetson_runtime_config.json"
+SMARTCAMPUS_CONFIG_ENV = "SMARTCAMPUS_CONFIG"
 
 
 def _fps_from_timestamp_window(timestamps_ms: deque[float], current_timestamp_ms: float, window_ms: float) -> float | None:
@@ -3455,8 +3460,36 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
 def parse_args(argv: list[str] | None = None) -> tuple[argparse.Namespace, list[str]]:
     parser = argparse.ArgumentParser(description="Run the SmartCampus desktop app.")
-    parser.add_argument("--config", type=Path, help="Config JSON path. Defaults to config.json.")
+    parser.add_argument(
+        "--config",
+        type=Path,
+        help=(
+            "Config JSON path. Defaults to SMARTCAMPUS_CONFIG, then the local "
+            "Jetson runtime config on Jetson, otherwise config.json."
+        ),
+    )
     return parser.parse_known_args(argv)
+
+
+def _looks_like_jetson() -> bool:
+    machine = platform.machine().lower()
+    if machine not in {"aarch64", "arm64"}:
+        return False
+    return Path("/etc/nv_tegra_release").exists() or Path("/proc/device-tree/model").exists()
+
+
+def resolve_desktop_config_path(explicit_config: Path | None = None) -> Path:
+    if explicit_config is not None:
+        return explicit_config
+
+    env_config = os.environ.get(SMARTCAMPUS_CONFIG_ENV, "").strip()
+    if env_config:
+        return Path(env_config)
+
+    if _looks_like_jetson() and JETSON_RUNTIME_CONFIG.exists():
+        return JETSON_RUNTIME_CONFIG
+
+    return ROOT_DIR / "config.json"
 
 
 def main() -> None:  # pragma: no cover - exercised manually when desktop deps are installed
@@ -3465,7 +3498,7 @@ def main() -> None:  # pragma: no cover - exercised manually when desktop deps a
     args, qt_args = parse_args(sys.argv[1:])
     app = QApplication([sys.argv[0], *qt_args])
     app.setApplicationName("SmartCampus Desktop")
-    runtime = SmartCampusRuntime(config_path=args.config)
+    runtime = SmartCampusRuntime(config_path=resolve_desktop_config_path(args.config))
     hosted_enrollment_puller = hosted_enrollment_puller_from_env(runtime)
     if hosted_enrollment_puller is not None:
         hosted_enrollment_puller.start()
