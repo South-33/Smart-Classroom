@@ -66,7 +66,10 @@ JETSON_CAMERA_PROFILES = {
         },
         "flip_vertical": True,
         "flip_horizontal": False,
-        "low_light_denoise_enabled": True,
+        # Keep the Jetson live path raw by default. The Arducam denoiser can
+        # help low-light detector boxes, but it costs enough CPU on Orin Nano
+        # to turn the 1080p60 preview path into roughly 30 FPS.
+        "low_light_denoise_enabled": False,
         "low_light_denoise_strategy": "temporal_iir",
         "low_light_denoise_iir_alpha": 0.15,
         "low_light_denoise_trigger_on": 3.5,

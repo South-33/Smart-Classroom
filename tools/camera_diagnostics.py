@@ -168,12 +168,18 @@ def main() -> int:
         saved_paths: list[str] = []
         error: str | None = None
         try:
+            first_summary_started: float | None = None
+            last_summary_finished: float | None = None
             for frame_number in range(args.preview_frames):
                 started = time.perf_counter()
                 payload = runtime.preview_camera(camera_index)
-                elapsed = time.perf_counter() - started
+                finished = time.perf_counter()
+                elapsed = finished - started
                 include_in_summary = frame_number >= max(0, int(args.warmup_frames))
                 if include_in_summary:
+                    if first_summary_started is None:
+                        first_summary_started = started
+                    last_summary_finished = finished
                     elapsed_ms.append(elapsed * 1000.0)
                     if payload.get("read_ms") is not None:
                         read_ms.append(float(payload["read_ms"]))
@@ -207,14 +213,18 @@ def main() -> int:
                     _log(f"saved {output_path}")
             delivered_fps = _delivered_fps_from_timestamps(frame_timestamps)
             loop_fps = _rate_from_ms(elapsed_ms)
-            read_fps = _rate_from_ms(read_ms)
+            wall_fps = None
+            if first_summary_started is not None and last_summary_finished is not None:
+                wall_elapsed = last_summary_finished - first_summary_started
+                if wall_elapsed > 0.0:
+                    wall_fps = len(elapsed_ms) / wall_elapsed
             _log(
                 f"preview index={camera_index} summary "
                 f"elapsed {_summary(elapsed_ms)} | read {_summary(read_ms)} | "
                 f"normalize {_summary(normalize_ms)} | delivered_fps="
                 f"{'--' if delivered_fps is None else f'{delivered_fps:.2f}'} | "
                 f"loop_fps={'--' if loop_fps is None else f'{loop_fps:.2f}'} | "
-                f"read_fps={'--' if read_fps is None else f'{read_fps:.2f}'} | "
+                f"wall_fps={'--' if wall_fps is None else f'{wall_fps:.2f}'} | "
                 f"timestamps={len(frame_timestamps)}/{len(elapsed_ms)} "
                 f"sequences={len(frame_sequences)}/{len(elapsed_ms)}"
             )
@@ -227,7 +237,12 @@ def main() -> int:
             _log(f"Preview probe stop index={camera_index}")
             delivered_fps = _delivered_fps_from_timestamps(frame_timestamps)
             loop_fps = _rate_from_ms(elapsed_ms)
-            read_fps = _rate_from_ms(read_ms)
+            wall_fps = None
+            if "first_summary_started" in locals() and "last_summary_finished" in locals():
+                if first_summary_started is not None and last_summary_finished is not None:
+                    wall_elapsed = last_summary_finished - first_summary_started
+                    if wall_elapsed > 0.0:
+                        wall_fps = len(elapsed_ms) / wall_elapsed
             probe_results.append(
                 {
                     "camera_index": camera_index,
@@ -238,7 +253,7 @@ def main() -> int:
                     "normalize": _summary_payload(normalize_ms),
                     "delivered_fps": None if delivered_fps is None else round(delivered_fps, 3),
                     "loop_fps": None if loop_fps is None else round(loop_fps, 3),
-                    "read_fps": None if read_fps is None else round(read_fps, 3),
+                    "wall_fps": None if wall_fps is None else round(wall_fps, 3),
                     "timed_frames": len(elapsed_ms),
                     "timestamp_count": len(frame_timestamps),
                     "sequence_count": len(frame_sequences),
