@@ -145,6 +145,7 @@ class CameraProfile:
     low_light_denoise_dark_luma_threshold: int = 45
     low_light_denoise_kernel_size: int = 7
     low_light_denoise_processing_size: tuple[int, int] = (320, 180)
+    low_light_denoise_metric_interval: int = 1
     low_light_denoise_use_gpu: bool = False
 
 
@@ -199,6 +200,7 @@ class CameraConfig:
     low_light_denoise_dark_luma_threshold: int = 45
     low_light_denoise_kernel_size: int = 7
     low_light_denoise_processing_size: tuple[int, int] = (320, 180)
+    low_light_denoise_metric_interval: int = 1
     low_light_denoise_use_gpu: bool = False
     # Optional named capture profiles. The active profile is selected by
     # profile_id and fully replaces the capture preferences above.
@@ -248,6 +250,7 @@ class CameraConfig:
                 low_light_denoise_dark_luma_threshold=self.low_light_denoise_dark_luma_threshold,
                 low_light_denoise_kernel_size=self.low_light_denoise_kernel_size,
                 low_light_denoise_processing_size=self.low_light_denoise_processing_size,
+                low_light_denoise_metric_interval=self.low_light_denoise_metric_interval,
                 low_light_denoise_use_gpu=self.low_light_denoise_use_gpu,
             )
         profile = self.profiles.get(resolved_profile_id)
@@ -488,6 +491,11 @@ def _parse_camera_profile(
             else None,
             (default.low_light_denoise_processing_size,),
         )[0],
+        low_light_denoise_metric_interval=(
+            default.low_light_denoise_metric_interval
+            if "low_light_denoise_metric_interval" not in value
+            else max(1, int(value["low_light_denoise_metric_interval"]))
+        ),
         low_light_denoise_use_gpu=(
             default.low_light_denoise_use_gpu
             if "low_light_denoise_use_gpu" not in value
@@ -685,6 +693,8 @@ def _validate_config(config: AppConfig) -> AppConfig:
     denoise_width, denoise_height = active_camera_profile.low_light_denoise_processing_size
     if denoise_width < 32 or denoise_height < 32:
         raise ValueError("camera low_light_denoise_processing_size must be >= 32x32")
+    if active_camera_profile.low_light_denoise_metric_interval < 1:
+        raise ValueError("camera low_light_denoise_metric_interval must be >= 1")
     if len(config.model.face_det_size) != 2 or any(value < 32 for value in config.model.face_det_size):
         raise ValueError("model.face_det_size must contain two integers >= 32")
     lv = config.liveness
@@ -815,6 +825,15 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             camera.get("low_light_denoise_kernel_size", defaults.camera.low_light_denoise_kernel_size)
         ),
         low_light_denoise_processing_size=camera_low_light_denoise_processing_size,
+        low_light_denoise_metric_interval=max(
+            1,
+            int(
+                camera.get(
+                    "low_light_denoise_metric_interval",
+                    defaults.camera.low_light_denoise_metric_interval,
+                )
+            ),
+        ),
         low_light_denoise_use_gpu=bool(
             camera.get("low_light_denoise_use_gpu", defaults.camera.low_light_denoise_use_gpu)
         ),
@@ -971,6 +990,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             low_light_denoise_dark_luma_threshold=default_camera_profile.low_light_denoise_dark_luma_threshold,
             low_light_denoise_kernel_size=default_camera_profile.low_light_denoise_kernel_size,
             low_light_denoise_processing_size=default_camera_profile.low_light_denoise_processing_size,
+            low_light_denoise_metric_interval=default_camera_profile.low_light_denoise_metric_interval,
             low_light_denoise_use_gpu=default_camera_profile.low_light_denoise_use_gpu,
             profiles=camera_profiles,
             device_profiles=camera_device_profiles,

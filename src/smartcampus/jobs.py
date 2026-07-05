@@ -237,6 +237,7 @@ class JobRecord:
     enrollment_sessions: dict[int, EnrollmentSessionRecord] = field(default_factory=dict)
     stop_event: threading.Event = field(default_factory=threading.Event)
     preview_frame_queue: queue.Queue[tuple[np.ndarray, float] | None] | None = None
+    worker_thread: threading.Thread | None = None
     timing_samples: deque[dict[str, float | None]] = field(default_factory=deque)
     metrics: dict = field(default_factory=lambda: {
         "source_fps": None,
@@ -366,6 +367,7 @@ class JobManager:
             args=(record, config, str(video_copy), enrollment_store, True, guest_memory_store),
             daemon=True
         )
+        record.worker_thread = thread
         thread.start()
         return record
 
@@ -399,6 +401,7 @@ class JobManager:
             args=(record, camera_index, config, enrollment_store, guest_memory_store),
             daemon=True
         )
+        record.worker_thread = thread
         thread.start()
         return record
 
@@ -435,6 +438,8 @@ class JobManager:
             args=(records, camera_indices, configs, enrollment_stores, guest_memory_store),
             daemon=True,
         )
+        for record in records.values():
+            record.worker_thread = thread
         thread.start()
         return records
 
@@ -469,6 +474,7 @@ class JobManager:
             args=(record, config, enrollment_store, guest_memory_store),
             daemon=True
         )
+        record.worker_thread = thread
         thread.start()
         return record
 
@@ -570,9 +576,6 @@ class JobManager:
             if not _frame_has_signal(probe):
                 raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
             camera_denoiser = create_camera_denoiser(config.camera)
-            initial_denoise_result = camera_denoiser.process(probe) if camera_denoiser is not None else None
-            detector_probe = initial_denoise_result.frame if initial_denoise_result is not None else probe
-
             reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
             active_camera_profile = config.camera.active_profile()
             if active_camera_profile.forced_fps is not None:
@@ -599,7 +602,7 @@ class JobManager:
             self._record_capture_freshness_metrics(record, initial_freshness)
             read_state = _CameraReadState(
                 frame=probe,
-                detector_frame=detector_probe,
+                detector_frame=probe,
                 timestamp_ms=0.0,
                 frame_index=0,
                 period_seconds=(1.0 / float(fps)) if fps is not None and float(fps) > 0.0 else None,
@@ -629,12 +632,10 @@ class JobManager:
                             )
                         capture_freshness = capture_freshness_monitor.update(frame, timestamp_ms)
                         self._record_capture_freshness_metrics(record, capture_freshness)
-                        denoise_result = camera_denoiser.process(frame) if camera_denoiser is not None else None
-                        detector_frame = denoise_result.frame if denoise_result is not None else frame
                         with read_condition:
                             read_state = _CameraReadState(
                                 frame=frame,
-                                detector_frame=detector_frame,
+                                detector_frame=frame,
                                 timestamp_ms=timestamp_ms,
                                 frame_index=next_frame_index,
                                 period_seconds=observed_period_seconds,
@@ -689,6 +690,9 @@ class JobManager:
                     if frame_state.detector_frame is not None
                     else frame
                 )
+                denoise_result = camera_denoiser.process(detector_frame) if camera_denoiser is not None else None
+                if denoise_result is not None:
+                    detector_frame = denoise_result.frame
                 freshness_payload = ai_input_freshness_monitor.update(detector_frame, frame_state.timestamp_ms)
                 frame_started = time.perf_counter()
                 rendered, snapshots, events = pipeline.process_frame(
@@ -705,6 +709,8 @@ class JobManager:
                 if camera_denoiser is not None:
                     timing_payload["camera_denoise_active"] = camera_denoiser.active
                     timing_payload["camera_denoise_metric"] = round(camera_denoiser.metric_ema, 3)
+                    if denoise_result is not None:
+                        timing_payload["camera_denoise_ms"] = round(denoise_result.processing_ms, 2)
                 self._record_frame_metrics(record, processing_ms, timing_payload)
 
             with self._lock:
@@ -918,9 +924,8 @@ class JobManager:
                     raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
                 denoiser = create_camera_denoiser(config.camera)
                 source_denoisers[camera_index] = denoiser
-                denoise_result = denoiser.process(probe) if denoiser is not None else None
                 first_frames[slot_id] = probe
-                first_detector_frames[slot_id] = denoise_result.frame if denoise_result is not None else probe
+                first_detector_frames[slot_id] = probe
                 captures[slot_id] = capture
                 source_captures[camera_index] = capture
                 source_configs[camera_index] = config
@@ -1018,12 +1023,10 @@ class JobManager:
                             return
                         frame = normalize_camera_frame(frame, config.camera)
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
-                        denoise_result = denoiser.process(frame) if denoiser is not None else None
-                        detector_frame = denoise_result.frame if denoise_result is not None else frame
                         with read_condition:
                             for slot_id in slots:
                                 slot_frame = np.asarray(frame).copy()
-                                slot_detector_frame = np.asarray(detector_frame).copy()
+                                slot_detector_frame = np.asarray(frame).copy()
                                 capture_freshness = capture_freshness_monitors[slot_id].update(frame, timestamp_ms)
                                 self._record_capture_freshness_metrics(records[slot_id], capture_freshness)
                                 if previous_timestamp_ms is not None:
@@ -1144,6 +1147,14 @@ class JobManager:
                     for slot_id in ready_slots
                     if slot_id in frames
                 }
+                denoise_results: dict[str, Any] = {}
+                for slot_id in list(detector_frames):
+                    denoiser = source_denoisers.get(camera_indices[slot_id])
+                    if denoiser is None:
+                        continue
+                    denoise_result = denoiser.process(detector_frames[slot_id])
+                    denoise_results[slot_id] = denoise_result
+                    detector_frames[slot_id] = denoise_result.frame
                 freshness_payloads = {
                     slot_id: freshness_monitors[slot_id].update(
                         detector_frames[slot_id],
@@ -1156,6 +1167,10 @@ class JobManager:
                     payload["dual_single_frame_batch"] = len(ready_slots) == 1
                     payload["dual_batch_wait_ms"] = round(batch_wait_seconds * 1000.0, 2)
                     payload["dual_adaptive_batch_wait_ms"] = round(adaptive_wait_seconds * 1000.0, 2)
+                for slot_id, denoise_result in denoise_results.items():
+                    freshness_payloads[slot_id]["camera_denoise_active"] = bool(denoise_result.active)
+                    freshness_payloads[slot_id]["camera_denoise_metric"] = round(float(denoise_result.metric), 3)
+                    freshness_payloads[slot_id]["camera_denoise_ms"] = round(float(denoise_result.processing_ms), 2)
 
                 detect_started = time.perf_counter()
                 batch_results = detector.track_frames(
@@ -1403,7 +1418,10 @@ class JobManager:
                         record.preview_frame_queue.put_nowait(None)
                     except queue.Full:
                         pass
-            return record
+            worker_thread = record.worker_thread
+        if worker_thread is not None and worker_thread is not threading.current_thread():
+            worker_thread.join(timeout=5.0)
+        return record
 
     def push_preview_frame(self, record: JobRecord, frame: np.ndarray, timestamp_ms: float) -> None:
         preview_queue = record.preview_frame_queue
@@ -1482,15 +1500,17 @@ class JobManager:
             detect_ms = None if not freshness_metrics else freshness_metrics.get("detect_ms")
             face_ms = None if not freshness_metrics else freshness_metrics.get("face_ms")
             render_ms = None if not freshness_metrics else freshness_metrics.get("render_ms")
+            camera_denoise_ms = None if not freshness_metrics else freshness_metrics.get("camera_denoise_ms")
             known_parts = [
                 float(value)
-                for value in (detect_ms, face_ms, render_ms)
+                for value in (detect_ms, face_ms, render_ms, camera_denoise_ms)
                 if value is not None
             ]
             other_ms = None if not known_parts else max(0.0, float(processing_ms) - sum(known_parts))
             record.metrics["detect_ms"] = detect_ms
             record.metrics["face_ms"] = face_ms
             record.metrics["render_ms"] = render_ms
+            record.metrics["camera_denoise_ms"] = camera_denoise_ms
             record.metrics["other_ms"] = None if other_ms is None else round(other_ms, 2)
 
             now = time.monotonic()
@@ -1501,6 +1521,7 @@ class JobManager:
                     "detect_ms": None if detect_ms is None else float(detect_ms),
                     "face_ms": None if face_ms is None else float(face_ms),
                     "render_ms": None if render_ms is None else float(render_ms),
+                    "camera_denoise_ms": None if camera_denoise_ms is None else float(camera_denoise_ms),
                     "other_ms": other_ms,
                 }
             )
@@ -1528,7 +1549,7 @@ class JobManager:
             if average > 0:
                 record.metrics["processed_fps"] = round(1000.0 / average, 2)
 
-            for key in ("detect_ms", "face_ms", "render_ms", "other_ms"):
+            for key in ("detect_ms", "face_ms", "render_ms", "camera_denoise_ms", "other_ms"):
                 recent_values = [
                     float(sample[key])
                     for sample in record.timing_samples
@@ -1591,6 +1612,10 @@ class JobManager:
                     record.metrics["cross_stream_faceid_candidates"] = int(
                         freshness_metrics.get("cross_stream_faceid_candidates") or 0
                     )
+                if "camera_denoise_active" in freshness_metrics:
+                    record.metrics["camera_denoise_active"] = bool(freshness_metrics.get("camera_denoise_active"))
+                if "camera_denoise_metric" in freshness_metrics:
+                    record.metrics["camera_denoise_metric"] = freshness_metrics.get("camera_denoise_metric")
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
         if first_timestamp_ms is None or frame_count <= 1:

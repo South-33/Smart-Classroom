@@ -33,6 +33,7 @@ class ConditionalLowLightDenoiser:
         self.metric_ema = 0.0
         self.initialized = False
         self.active = False
+        self.frame_index = 0
         self._torch = None
         self._accum = None
         if profile.low_light_denoise_use_gpu:
@@ -50,17 +51,24 @@ class ConditionalLowLightDenoiser:
         self.metric_ema = 0.0
         self.initialized = False
         self.active = False
+        self.frame_index = 0
         self._accum = None
 
     def process(self, frame: np.ndarray) -> CameraDenoiseResult:
         started = perf_counter()
-        metric = self._dark_chroma_speckle(frame)
-        if not self.initialized:
-            self.metric_ema = metric
-            self.initialized = True
+        self.frame_index += 1
+        interval = max(1, int(self.profile.low_light_denoise_metric_interval))
+        should_measure = (not self.initialized) or (not self.active) or ((self.frame_index - 1) % interval == 0)
+        if should_measure:
+            metric = self._dark_chroma_speckle(frame)
+            if not self.initialized:
+                self.metric_ema = metric
+                self.initialized = True
+            else:
+                alpha = self.profile.low_light_denoise_ema_alpha
+                self.metric_ema = ((1.0 - alpha) * self.metric_ema) + (alpha * metric)
         else:
-            alpha = self.profile.low_light_denoise_ema_alpha
-            self.metric_ema = ((1.0 - alpha) * self.metric_ema) + (alpha * metric)
+            metric = self.metric_ema
 
         was_active = self.active
         if not self.active and self.metric_ema > self.profile.low_light_denoise_trigger_on:

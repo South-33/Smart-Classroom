@@ -223,7 +223,7 @@ The generated runtime config also applies Jetson V4L2 capture profiles for the c
 
 July 2026 USB/capture probe: the four Type-A ports can negotiate SuperSpeed when tested individually. In the current two-camera layout, Arducam is on the `5000M` USB3 path and directly reads `1920x1080` YUYV at `60 FPS`; the 16MP camera is on `480M` USB2 but still measures `2320x1744` MJPG at `29.97 FPS` because MJPG is compressed. Keep the Arducam on the SuperSpeed path first because it falls back to `1280x720@10` when it negotiates USB2.
 
-The Jetson Arducam runtime profile intentionally leaves low-light denoise disabled by default. The denoiser preserved some noisy low-light detector detail during laptop tuning, but on Orin Nano it changed the `runtime.preview_camera()` path from about `55 FPS` to about `30 FPS` at `1920x1080`; benchmark detector yield before re-enabling it.
+The Jetson Arducam runtime profile keeps low-light temporal denoise enabled, but only on the detector input copy. The camera reader and displayed/raw frame stay unsmeared and measured `1920x1080` YUYV capture at `60.03 FPS`; the denoised AI path measured about `16.3 AI-input FPS` and `23.1 processed FPS` with TensorRT YOLO, `camera_denoise_active=true`, and `average_camera_denoise_ms=14.65`. Do not move denoise back into the camera reader or preview normalization path without proving it still preserves raw capture freshness.
 
 OpenCV is deliberately told to use the V4L2 backend on Jetson. V4L2 is the Linux kernel camera API, and the app already consumes CPU BGR frames for detection, identity, and display. Treat GStreamer as an optimization candidate only after a direct benchmark shows it improves this exact UVC-to-BGR path.
 

@@ -123,6 +123,34 @@ def test_camera_denoiser_temporal_iir_blending_and_active_transition() -> None:
     assert np.array_equal(res_clean.frame, clean_frame)
 
 
+def test_active_temporal_iir_can_skip_metric_frames(monkeypatch) -> None:
+    cfg = CameraConfig(
+        low_light_denoise_enabled=True,
+        low_light_denoise_strategy="temporal_iir",
+        low_light_denoise_trigger_on=2.0,
+        low_light_denoise_trigger_off=1.0,
+        low_light_denoise_metric_interval=3,
+    )
+    denoiser = create_camera_denoiser(cfg)
+    assert denoiser is not None
+
+    calls = 0
+
+    def fake_metric(frame):
+        nonlocal calls
+        calls += 1
+        return 3.0
+
+    monkeypatch.setattr(denoiser, "_dark_chroma_speckle", fake_metric)
+    frame = _static_dark_frame()
+
+    for _ in range(5):
+        result = denoiser.process(frame)
+        assert result.active is True
+
+    assert calls == 2
+
+
 def test_camera_denoiser_temporal_iir_numpy_fallback() -> None:
     cfg = CameraConfig(
         low_light_denoise_enabled=True,
