@@ -863,6 +863,7 @@ def test_named_windows_device_profile_keeps_explicit_backend_order(tmp_path, mon
     assert camera_config.profile_id == "arducam_b0497_1080p60"
     assert camera_config.active_profile().preferred_backend_order == ("DSHOW", "MSMF", "DEFAULT")
 
+
 def test_linux_camera_name_hint_resolves_device_profile(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_path = tmp_path / "config.json"
     config_path.write_text(
@@ -969,6 +970,7 @@ def test_runtime_cameras_skips_linux_metadata_video_nodes(tmp_path, monkeypatch:
     assert [camera["index"] for camera in payload["cameras"]] == [0, 2]
     assert payload["cameras"][0]["system_name_hint"] == "16MP USB Camera: 16MP USB Camer"
     assert payload["cameras"][1]["system_name_hint"] == "Arducam B0497 (USB3 8.3MP)"
+
 
 def test_build_run_config_from_preset_keeps_project_camera_config() -> None:
     preset_config = {
@@ -1124,6 +1126,10 @@ def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch:
             slot_id: config.doorway.passage_direction
             for slot_id, config in configs.items()
         }
+        captured["camera_roles"] = {
+            slot_id: config.camera.camera_role
+            for slot_id, config in configs.items()
+        }
         captured["backend_orders"] = {
             slot_id: config.camera.active_profile().preferred_backend_order
             for slot_id, config in configs.items()
@@ -1134,6 +1140,10 @@ def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch:
         }
         captured["payload_passage_directions"] = {
             slot_id: config_payloads[slot_id]["doorway"]["passage_direction"]
+            for slot_id in config_payloads
+        }
+        captured["payload_camera_roles"] = {
+            slot_id: config_payloads[slot_id]["camera"]["camera_role"]
             for slot_id in config_payloads
         }
         captured["payload_backend_orders"] = {
@@ -1182,8 +1192,10 @@ def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch:
     assert captured["camera_indices"] == {"A": 0, "B": 1}
     assert captured["profile_ids"] == {"A": "default", "B": "webcam_2k_4_3"}
     assert captured["passage_directions"] == {"A": "entry", "B": "exit"}
+    assert captured["camera_roles"] == {"A": "outside_cam", "B": "inside_cam"}
     assert captured["payload_profile_ids"] == {"A": "default", "B": "webcam_2k_4_3"}
     assert captured["payload_passage_directions"] == {"A": "entry", "B": "exit"}
+    assert captured["payload_camera_roles"] == {"A": "outside_cam", "B": "inside_cam"}
     assert captured["backend_orders"] == {"A": ("DSHOW",), "B": ("DSHOW",)}
     assert captured["payload_backend_orders"] == {"A": ("DSHOW",), "B": ("DSHOW",)}
     assert captured["embedding_backends"] == {

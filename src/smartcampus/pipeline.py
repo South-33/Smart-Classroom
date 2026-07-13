@@ -20,6 +20,13 @@ from .backends.factory import create_face_embedder
 from .backends.ultralytics_tracker import UltralyticsTrackerBackend
 from .camera_denoise import CameraDenoiseResult, create_camera_denoiser
 from .config import AppConfig
+from .entry_reconciler import (
+    DoorEntryReconciler,
+    EntryHypothesis,
+    PresenceObservation,
+    ReconciledEntryEvent,
+    identity_key_from_snapshot,
+)
 from .face_quality import FaceQualityGate, FaceQualityResult
 from .guest_memory import GuestMemoryDecision, GuestMemoryStore, GuestSample, sample_usefulness
 from .identity import EnrollmentStore
@@ -819,6 +826,7 @@ class DoorwayPipeline:
         *,
         enable_tracker: bool = True,
         guest_memory_store: GuestMemoryStore | None = None,
+        entry_reconciler: DoorEntryReconciler | None = None,
     ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
@@ -862,6 +870,14 @@ class DoorwayPipeline:
         self.next_guest_number = 1
         self.passage_counts: dict[tuple[str, str], int] = {}
         self.total_passage_count = 0
+        self.entry_reconciler = entry_reconciler or DoorEntryReconciler()
+        self.last_reconciled_entry_events: list[ReconciledEntryEvent] = []
+        self._reconciled_decision_keys: set[tuple[int, int, str, float]] = set()
+        self.entry_shadow_model = None
+        self.entry_shadow_scene = None
+        self.entry_shadow_last_evaluated_samples: dict[int, int] = {}
+        self.last_entry_shadow_confirmation: dict[str, object] | None = None
+        self._initialize_entry_shadow()
         # Track IDs with an active (collecting) enrollment session — face-check cap is
         # bypassed for these so the session can always get a fresh live embedding.
         self.active_enrollment_track_ids: set[int] = set()
@@ -904,6 +920,39 @@ class DoorwayPipeline:
             self.last_frame_breakdown = None
         if not hasattr(self, "_frame_face_gate_counts"):
             self._frame_face_gate_counts = None
+        if not hasattr(self, "entry_reconciler"):
+            self.entry_reconciler = DoorEntryReconciler()
+        if not hasattr(self, "last_reconciled_entry_events"):
+            self.last_reconciled_entry_events = []
+        if not hasattr(self, "_reconciled_decision_keys"):
+            self._reconciled_decision_keys = set()
+        if not hasattr(self, "entry_shadow_model"):
+            self.entry_shadow_model = None
+        if not hasattr(self, "entry_shadow_scene"):
+            self.entry_shadow_scene = None
+        if not hasattr(self, "entry_shadow_last_evaluated_samples"):
+            self.entry_shadow_last_evaluated_samples = {}
+        if not hasattr(self, "last_entry_shadow_confirmation"):
+            self.last_entry_shadow_confirmation = None
+
+    def _initialize_entry_shadow(self) -> None:
+        doorway = self.config.doorway
+        if not doorway.entry_shadow_enabled or self.config.camera.camera_role != "inside_cam":
+            return
+        try:
+            import onnxruntime as ort
+
+            from .doorway_sim import load_scene
+
+            self.entry_shadow_model = ort.InferenceSession(
+                str(doorway.entry_classifier_model_path),
+                providers=["CPUExecutionProvider"],
+            )
+            self.entry_shadow_scene = load_scene(Path(str(doorway.entry_scene_path)))
+        except Exception as exc:  # noqa: BLE001
+            self.entry_shadow_model = None
+            self.entry_shadow_scene = None
+            logger.error("Entry shadow evaluator disabled: %s", exc)
 
     def _reset_frame_face_gate_counts(self, track_count: int) -> None:
         self._frame_face_gate_counts = {
@@ -2029,11 +2078,36 @@ class DoorwayPipeline:
 
         kept: list[PersonTrack] = []
         for track in sorted(tracks, key=self._track_duplicate_rank, reverse=True):
-            if any(_person_tracks_overlap_same_subject(track, existing) for existing in kept):
+            if any(
+                _person_tracks_overlap_same_subject(track, existing)
+                or self._should_suppress_locked_identity_fragment(track, existing)
+                for existing in kept
+            ):
                 continue
             kept.append(track)
         kept_ids = {track.track_id for track in kept}
         return [track for track in tracks if track.track_id in kept_ids]
+
+    def _should_suppress_locked_identity_fragment(self, track: PersonTrack, existing: PersonTrack) -> bool:
+        existing_state = self.identity_states.get(existing.track_id)
+        track_state = self.identity_states.get(track.track_id)
+        if existing_state is None or existing_state.locked_label is None:
+            return False
+        if track_state is not None and track_state.locked_label is not None:
+            return False
+
+        track_area = _track_box_area(track.bbox)
+        existing_area = _track_box_area(existing.bbox)
+        if track_area <= 0 or existing_area <= 0:
+            return False
+        if track_area > existing_area * 0.85:
+            return False
+
+        containment = _track_box_containment(track.bbox, existing.bbox)
+        if containment < 0.72:
+            return False
+
+        return _track_box_center_inside_expanded(track.bbox, existing.bbox, expansion_ratio=0.12)
 
     def _track_duplicate_rank(self, track: PersonTrack) -> tuple[int, int, int, float, int]:
         state = self.identity_states.get(track.track_id)
@@ -2086,7 +2160,8 @@ class DoorwayPipeline:
         render_started = perf_counter()
         rendered = frame
         snapshots: list[TrackSnapshot] = []
-        events = self.doorway.update(
+        previous_decision_count = len(self.doorway.decisions)
+        raw_events = self.doorway.update(
             tracks=tracks,
             frame_width=frame.shape[1],
             frame_height=frame.shape[0],
@@ -2094,6 +2169,7 @@ class DoorwayPipeline:
             timestamp_ms=timestamp_ms,
             labels=track_labels,
         )
+        events = [] if self.config.camera.camera_role in {"outside_cam", "inside_cam"} else raw_events
         for event in events:
             self._record_passage_event(event)
 
@@ -2175,6 +2251,14 @@ class DoorwayPipeline:
                     guest_memory_needs=list(state.guest_memory_needs),
                 )
             )
+
+        self.last_reconciled_entry_events = self._reconcile_entry_evidence(
+            snapshots=snapshots,
+            previous_decision_count=previous_decision_count,
+            timestamp_ms=timestamp_ms,
+            frame_width=frame.shape[1],
+            frame_height=frame.shape[0],
+        )
 
         for event in events:
             self._draw_event(rendered, event)
@@ -2518,6 +2602,360 @@ class DoorwayPipeline:
         key = (event.direction, event.label)
         self.passage_counts[key] = self.passage_counts.get(key, 0) + 1
         self.total_passage_count += 1
+
+    def _reconcile_entry_evidence(
+        self,
+        *,
+        snapshots: list[TrackSnapshot],
+        previous_decision_count: int,
+        timestamp_ms: float,
+        frame_width: int,
+        frame_height: int,
+    ) -> list[ReconciledEntryEvent]:
+        updated: list[ReconciledEntryEvent] = []
+        camera_role = self.config.camera.camera_role
+        if camera_role == "standalone":
+            for decision in self.doorway.decisions[previous_decision_count:]:
+                hypothesis = self._entry_hypothesis_from_passage_decision(decision)
+                if hypothesis is None:
+                    continue
+                event = self.entry_reconciler.add_entry_hypothesis(hypothesis)
+                if event is not None:
+                    updated.append(event)
+        if camera_role == "outside_cam":
+            for snapshot in snapshots:
+                hypothesis = self._entry_hypothesis_from_active_snapshot(snapshot)
+                if hypothesis is not None:
+                    event = self.entry_reconciler.add_entry_hypothesis(hypothesis)
+                    if event is not None:
+                        updated.append(event)
+                observation = self._presence_observation_from_snapshot(
+                    snapshot,
+                    frame_width=frame_width,
+                    frame_height=frame_height,
+                    require_doorway_arrival=False,
+                )
+                if observation is not None and self._has_matching_provisional_entry(observation.identity_key):
+                    updated.extend(self.entry_reconciler.observe_presence(observation))
+        if camera_role == "inside_cam":
+            for snapshot in snapshots:
+                observation = self._presence_observation_from_snapshot(
+                    snapshot,
+                    frame_width=frame_width,
+                    frame_height=frame_height,
+                    require_doorway_arrival=True,
+                )
+                if observation is not None and self._inside_entry_shadow_confirms(
+                    snapshot,
+                    frame_width=frame_width,
+                    frame_height=frame_height,
+                ):
+                    updated.extend(self.entry_reconciler.observe_presence(observation))
+        updated.extend(self.entry_reconciler.expire_stale(timestamp_ms))
+        return updated
+
+    def _inside_entry_shadow_confirms(
+        self,
+        snapshot: TrackSnapshot,
+        *,
+        frame_width: int,
+        frame_height: int,
+    ) -> bool:
+        doorway = self.config.doorway
+        if not doorway.entry_shadow_enabled:
+            return True
+        if self.entry_shadow_model is None or self.entry_shadow_scene is None:
+            return False
+        state = self.doorway.states.get(snapshot.track_id)
+        if state is None or len(state.samples) < doorway.passage_min_track_frames:
+            return False
+        sample_count = len(state.samples)
+        previous_count = self.entry_shadow_last_evaluated_samples.get(snapshot.track_id, 0)
+        if previous_count and sample_count - previous_count < doorway.entry_classifier_interval_frames:
+            return False
+        self.entry_shadow_last_evaluated_samples[snapshot.track_id] = sample_count
+
+        from .entry_classifier import (
+            evaluate_inside_entry_confirmation,
+            features_from_sample,
+        )
+
+        camera = next(
+            (item for item in self.entry_shadow_scene.cameras if item.role == "inside_facing"),
+            self.entry_shadow_scene.camera,
+        )
+        samples = list(state.samples)
+        timestamps = [float(item.timestamp_ms) for item in samples]
+        duration_ms = timestamps[-1] - timestamps[0] if len(timestamps) >= 2 else 0.0
+        effective_fps = ((len(timestamps) - 1) * 1000.0 / duration_ms) if duration_ms > 0 else 10.0
+        frames = []
+        for index, item in enumerate(samples):
+            x1 = round((item.cx - (item.width * 0.5)) * frame_width)
+            y1 = round((item.cy - (item.height * 0.5)) * frame_height)
+            x2 = round((item.cx + (item.width * 0.5)) * frame_width)
+            y2 = round((item.cy + (item.height * 0.5)) * frame_height)
+            frames.append(
+                {
+                    "frame_index": index,
+                    "timestamp_ms": float(item.timestamp_ms),
+                    "track_id": snapshot.track_id,
+                    "bbox_xyxy": [x1, y1, x2, y2],
+                    "visible_fraction": 1.0,
+                }
+            )
+        sample = {
+            "label": "unknown",
+            "frames": frames,
+            "params": {
+                "frame_width": frame_width,
+                "frame_height": frame_height,
+                "fps": effective_fps,
+                "fov_deg": 80.0,
+                "camera_x": camera.position[0],
+                "camera_y": camera.position[1],
+                "camera_height": camera.position[2],
+                "camera_yaw_deg": camera.yaw_deg,
+                "camera_pitch_deg": camera.pitch_deg,
+                "door_center_x": self.entry_shadow_scene.door.center[0],
+                "door_width": self.entry_shadow_scene.door.width,
+                "entry_commit_y": self.entry_shadow_scene.entry_commit_y,
+            },
+        }
+        features = features_from_sample(sample, frame_width=frame_width, frame_height=frame_height)
+        input_name = self.entry_shadow_model.get_inputs()[0].name
+        outputs = self.entry_shadow_model.run(None, {input_name: features.reshape(1, -1).astype(np.float32)})
+        probability_output = next(
+            np.asarray(output)
+            for output in outputs
+            if np.asarray(output).ndim == 2 and np.asarray(output).shape[1] >= 2
+        )
+        probability = float(probability_output[0, 1])
+        confirmation = evaluate_inside_entry_confirmation(
+            probability,
+            features,
+            probability_threshold=doorway.entry_probability_threshold,
+            min_visible_tail_ratio=doorway.entry_min_visible_tail_ratio,
+        )
+        self.last_entry_shadow_confirmation = {
+            "track_id": snapshot.track_id,
+            "frame_index": snapshot.frame_index,
+            "sample_count": sample_count,
+            "effective_fps": round(effective_fps, 3),
+            "confirmed": confirmation.confirmed,
+            "probability": round(confirmation.probability, 6),
+            "visible_tail_ratio": round(confirmation.visible_tail_ratio, 6),
+            "floor_last_commit_margin": round(confirmation.floor_last_commit_margin, 6),
+            "reason": confirmation.reason,
+        }
+        return confirmation.confirmed
+
+    def _entry_hypothesis_from_active_snapshot(self, snapshot: TrackSnapshot) -> EntryHypothesis | None:
+        state = self.doorway.states.get(snapshot.track_id)
+        if state is None or len(state.samples) < self.config.doorway.passage_min_track_frames:
+            return None
+        decision_key = (snapshot.track_id, -1, "active_pending", 0.45)
+        if decision_key in self._reconciled_decision_keys:
+            return None
+        self._reconciled_decision_keys.add(decision_key)
+        identity_key = identity_key_from_snapshot(
+            decision_label=snapshot.decision_label if snapshot.decision_status == "accepted" else None,
+            guest_memory_id=snapshot.guest_memory_id,
+            label=snapshot.label,
+        )
+        return EntryHypothesis(
+            camera_id=self._reconciler_camera_id(),
+            track_id=snapshot.track_id,
+            timestamp_ms=snapshot.timestamp_ms,
+            frame_index=snapshot.frame_index,
+            confidence=0.45,
+            identity_key=identity_key,
+            label=snapshot.decision_label or snapshot.label,
+            evidence="coherent outside doorway track; awaiting inside-camera arrival",
+        )
+
+    def _has_matching_provisional_entry(self, identity_key: str | None) -> bool:
+        if identity_key is None:
+            return False
+        return any(
+            event.status == "provisional" and event.identity_key == identity_key
+            for event in self.entry_reconciler.events.values()
+        )
+
+    def _entry_hypothesis_from_passage_decision(self, decision: object) -> EntryHypothesis | None:
+        direction = getattr(decision, "direction", None)
+        reason = str(getattr(decision, "reason", ""))
+        confidence = float(getattr(decision, "confidence", 0.0) or 0.0)
+        if direction not in {None, "entry"}:
+            return None
+        track_id = int(getattr(decision, "track_id", -1))
+        if track_id < 0:
+            return None
+        decision_key = (
+            track_id,
+            int(getattr(decision, "frame_index", -1)),
+            str(direction or "pending"),
+            round(confidence, 3),
+        )
+        if decision_key in self._reconciled_decision_keys:
+            return None
+        self._reconciled_decision_keys.add(decision_key)
+
+        identity_state = self.identity_states.get(track_id)
+        identity_key = None
+        label = None
+        if identity_state is not None:
+            label = self._identity_display_label(identity_state)
+            identity_key = identity_key_from_snapshot(
+                decision_label=identity_state.locked_label or identity_state.decision_label,
+                guest_memory_id=identity_state.guest_memory_id,
+                label=label,
+            )
+
+        if direction == "entry":
+            confidence = max(0.70, confidence)
+        elif reason in {"near camera but no clear direction", "no stable passage pattern"}:
+            near_edge = bool(getattr(decision, "near_edge", False))
+            peak_area = float(getattr(decision, "peak_area", 0.0) or 0.0)
+            first_to_peak_ratio = float(getattr(decision, "first_to_peak_ratio", 1.0) or 1.0)
+            peak_to_last_ratio = float(getattr(decision, "peak_to_last_ratio", 0.0) or 0.0)
+            growth_to_peak = 1.0 / max(first_to_peak_ratio, 1e-6)
+            if not near_edge and peak_area < self.config.doorway.passage_near_area_fraction:
+                return None
+            if growth_to_peak < 1.45 or peak_to_last_ratio < 0.55:
+                return None
+            confidence = max(
+                0.45,
+                min(
+                    0.74,
+                    0.28 + (0.12 * min(growth_to_peak, 3.0)) + (1.2 * peak_area) + (0.12 if near_edge else 0.0),
+                ),
+            )
+        else:
+            return None
+
+        return EntryHypothesis(
+            camera_id=self._reconciler_camera_id(),
+            track_id=track_id,
+            timestamp_ms=float(getattr(decision, "timestamp_ms", 0.0) or 0.0),
+            frame_index=int(getattr(decision, "frame_index", -1)),
+            confidence=confidence,
+            identity_key=identity_key,
+            label=label,
+            evidence=reason,
+        )
+
+    def _presence_observation_from_snapshot(
+        self,
+        snapshot: TrackSnapshot,
+        *,
+        frame_width: int,
+        frame_height: int,
+        require_doorway_arrival: bool,
+    ) -> PresenceObservation | None:
+        identity_key = identity_key_from_snapshot(
+            decision_label=snapshot.decision_label if snapshot.decision_status == "accepted" else None,
+            guest_memory_id=snapshot.guest_memory_id,
+            label=snapshot.label,
+        )
+        if identity_key is None:
+            return None
+        confidence = self._presence_confidence(snapshot)
+        if confidence <= 0.0:
+            return None
+        doorway_arrival = self._snapshot_is_doorway_arrival(
+            snapshot,
+            frame_width=frame_width,
+            frame_height=frame_height,
+        )
+        if require_doorway_arrival and not doorway_arrival:
+            return None
+        return PresenceObservation(
+            camera_id=self._reconciler_camera_id(),
+            camera_role=self.config.camera.camera_role,
+            timestamp_ms=float(snapshot.timestamp_ms),
+            frame_index=int(snapshot.frame_index),
+            confidence=confidence,
+            identity_key=identity_key,
+            label=snapshot.decision_label or snapshot.label,
+            track_id=snapshot.track_id,
+            evidence=(
+                f"doorway_arrival; {snapshot.decision_reason}"
+                if doorway_arrival
+                else f"generic_presence; {snapshot.decision_reason}"
+            ),
+            doorway_arrival=doorway_arrival,
+        )
+
+    def _presence_observation_from_passage_decision(self, decision: object) -> PresenceObservation | None:
+        direction = getattr(decision, "direction", None)
+        if direction not in {"entry", None}:
+            return None
+        confidence = float(getattr(decision, "confidence", 0.0) or 0.0)
+        if direction is None and confidence < 0.45:
+            return None
+        track_id = int(getattr(decision, "track_id", -1))
+        if track_id < 0:
+            return None
+        identity_state = self.identity_states.get(track_id)
+        if identity_state is None:
+            return None
+        label = self._identity_display_label(identity_state)
+        identity_key = identity_key_from_snapshot(
+            decision_label=identity_state.locked_label or identity_state.decision_label,
+            guest_memory_id=identity_state.guest_memory_id,
+            label=label,
+        )
+        if identity_key is None:
+            return None
+        identity_confidence = self._identity_state_presence_confidence(identity_state)
+        if identity_confidence <= 0.0:
+            return None
+        return PresenceObservation(
+            camera_id=self._reconciler_camera_id(),
+            camera_role=self.config.camera.camera_role,
+            timestamp_ms=float(getattr(decision, "timestamp_ms", 0.0) or 0.0),
+            frame_index=int(getattr(decision, "frame_index", -1)),
+            confidence=min(1.0, max(identity_confidence, 0.72) * max(0.72, confidence)),
+            identity_key=identity_key,
+            label=label,
+            track_id=track_id,
+            evidence=f"inside doorway decision; {getattr(decision, 'reason', '')}",
+            doorway_arrival=True,
+        )
+
+    def _snapshot_is_doorway_arrival(self, snapshot: TrackSnapshot, *, frame_width: int, frame_height: int) -> bool:
+        x1, y1, x2, y2 = snapshot.bbox
+        width = max(1.0, float(x2 - x1))
+        height = max(1.0, float(y2 - y1))
+        area_fraction = (width * height) / max(1.0, float(frame_width * frame_height))
+        margin = self.config.doorway.passage_edge_margin
+        touches_edge = (
+            x1 <= frame_width * margin
+            or y1 <= frame_height * margin
+            or x2 >= frame_width * (1.0 - margin)
+            or y2 >= frame_height * (1.0 - margin)
+        )
+        near_area = area_fraction >= max(0.01, self.config.doorway.passage_near_area_fraction * 0.65)
+        final_area = area_fraction >= max(0.01, self.config.doorway.passage_min_final_area_fraction * 0.55)
+        return final_area or (touches_edge and near_area)
+
+    def _presence_confidence(self, snapshot: TrackSnapshot) -> float:
+        if snapshot.is_known or snapshot.decision_status == "accepted":
+            return max(0.92, float(snapshot.decision_score or snapshot.face_match_score or 0.0))
+        if snapshot.guest_memory_id is not None and snapshot.guest_memory_status in {"matched", "updated", "held"}:
+            return max(0.78, float(snapshot.guest_memory_score or 0.0))
+        return 0.0
+
+    def _identity_state_presence_confidence(self, state: IdentityState) -> float:
+        if state.locked_label is not None or state.decision_status == "accepted":
+            return max(0.92, float(state.decision_score or state.last_match_score or state.locked_score or 0.0))
+        if state.guest_memory_id is not None and state.guest_memory_status in {"matched", "updated", "held"}:
+            return max(0.78, float(state.guest_memory_score or 0.0))
+        return 0.0
+
+    def _reconciler_camera_id(self) -> str:
+        room_id = self.config.camera.room_id.strip() or "default_room"
+        return f"{room_id}:{self.config.camera.camera_role}"
 
     def _draw_event(self, frame: np.ndarray, event: DoorEvent) -> None:
         scale = self._overlay_scale(frame)

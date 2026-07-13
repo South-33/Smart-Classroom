@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "source_scan": "Classroom + Doorway + Hall Lidar scan/24_6_2026.glb",
+  "units": "meters",
+  "up_axis": "Y",
+  "saved_at": "2026-06-24T11:31:37.907Z",
+  "reference": {
+    "visible": true,
+    "opacity": 0.35,
+    "x": 0,
+    "z": 0,
+    "yaw": 0,
+    "scale": 1
+  },
+  "settings": {
+    "snap": 0.05,
+    "wallHeight": 2.6,
+    "wallThickness": 0.12
+  },
+  "activeCameraId": "camera_mqrzox8b_09gzf",
+  "objects": [
+    {
+      "id": "wall_mqrzmrde_uvnzj",
+      "type": "wall",
+      "name": "Wall",
+      "x1": -1.85,
+      "z1": -2.45,
+      "x2": 5.95,
+      "z2": -2.45,
+      "height": 2.6,
+      "thickness": 0.12
+    },
+    {
+      "id": "wall_mqrzn1bc_qnkwg",
+      "type": "wall",
+      "name": "Wall",
+      "x1": 6,
+      "z1": -2.35,
+      "x2": 5.9,
+      "z2": 4.5,
+      "height": 2.6,
+      "thickness": 0.12
+    },
+    {
+      "id": "wall_mqrzn824_6kf16",
+      "type": "wall",
+      "name": "Wall",
+      "x1": 5.75,
+      "z1": 4.55,
+      "x2": -1.9500000000000002,
+      "z2": 4.55,
+      "height": 2.6,
+      "thickness": 0.12
+    },
+    {
+      "id": "wall_mqrznek3_hijuz",
+      "type": "wall",
+      "name": "Wall",
+      "x1": -1.9000000000000001,
+      "z1": 4.45,
+      "x2": -1.9000000000000001,
+      "z2": -2.5,
+      "height": 2.6,
+      "thickness": 0.12
+    },
+    {
+      "id": "wall_mqrzo2uj_25p9y",
+      "type": "wall",
+      "name": "Wall",
+      "x1": -4.95,
+      "z1": -4.3,
+      "x2": 6.1000000000000005,
+      "z2": -4.3,
+      "height": 2.6,
+      "thickness": 0.12
+    },
+    {
+      "id": "door_mqrzolve_gidsx",
+      "type": "door",
+      "name": "Doorway",
+      "x1": -1.5,
+      "z1": -2.4000000000000004,
+      "x2": -0.05,
+      "z2": -2.4000000000000004,
+      "height": 2.2,
+      "thickness": 0.08
+    },
+    {
+      "id": "camera_mqrzow84_g4t0k",
+      "type": "camera",
+      "name": "Camera 1",
+      "x": -1.55,
+      "z": -2.35,
+      "height": 1.35,
+      "yaw": -140.71059313749964,
+      "pitch": -6,
+      "hfov": 88,
+      "width": 1920,
+      "heightPx": 1080,
+      "fps": 60
+    },
+    {
+      "id": "camera_mqrzox8b_09gzf",
+      "type": "camera",
+      "name": "Camera 2",
+      "x": -1.4999999999999998,
+      "z": -2.3999999999999995,
+      "height": 1.35,
+      "yaw": -23.198590513648163,
+      "pitch": -6,
+      "hfov": 88,
+      "width": 1920,
+      "heightPx": 1080,
+      "fps": 60
+    },
+    {
+      "id": "zone_mqrzs6pt_fdoj7",
+      "type": "zone",
+      "name": "Hall",
+      "kind": "hall",
+      "x": 0.6499999999999999,
+      "z": -3.4000000000000004,
+      "width": 11.100000000000001,
+      "depth": 1.6
+    },
+    {
+      "id": "zone_mqrzsjvu_jt0fz",
+      "type": "zone",
+      "name": "Inside",
+      "kind": "inside",
+      "x": 2.0000000000000004,
+      "z": 1.075,
+      "width": 7.6000000000000005,
+      "depth": 6.75
+    }
+  ]
+}

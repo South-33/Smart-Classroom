@@ -3,10 +3,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 import cv2
+from types import SimpleNamespace
 
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, GuestMemoryConfig, LivenessConfig, ModelConfig
 from smartcampus.guest_memory import GuestMemoryStore, GuestProfile, GuestSample
-from smartcampus.passage_counter import DoorPassageCounter
+from smartcampus.passage_counter import DoorPassageCounter, PassageSample
 import smartcampus.pipeline as pipeline_module
 from smartcampus.pipeline import CaptureNegotiation, DoorwayPipeline, _FrameFreshnessMonitor, normalize_camera_frame
 from smartcampus.types import FaceObservation, FacePose, FaceSearchResult, MatchResult, PersonTrack
@@ -713,6 +714,7 @@ def test_open_video_capture_uses_explicit_dshow_for_yuy2_profiles(monkeypatch: p
     assert negotiation.delivered_width == 1920
     assert negotiation.delivered_height == 1080
 
+
 def test_open_video_capture_uses_v4l2_on_linux(monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = CameraConfig(
         preferred_backend_order=("DSHOW", "V4L2", "DEFAULT"),
@@ -763,6 +765,7 @@ def test_open_video_capture_uses_v4l2_on_linux(monkeypatch: pytest.MonkeyPatch) 
     assert negotiation.delivered_backend == "V4L2"
     assert negotiation.delivered_width == 1920
     assert negotiation.delivered_height == 1080
+
 
 def test_directshow_format_selection_prefers_yuy2_for_non_mjpeg_profiles() -> None:
     capture = pipeline_module.DirectShowCameraCapture.__new__(pipeline_module.DirectShowCameraCapture)
@@ -1128,6 +1131,42 @@ def test_duplicate_suppression_prefers_locked_identity_track() -> None:
 
     assert [(snapshot.track_id, snapshot.label) for snapshot in snapshots] == [(1, "South")]
     assert 2 not in pipeline.identity_states
+
+
+def test_locked_identity_suppresses_large_lower_body_fragment() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(person_confidence=0.3),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
+        camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=False),
+    )
+    pipeline.enrollment_store = AcceptingEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    pipeline.doorway = DoorPassageCounter()
+    pipeline.identity_states = {}
+    pipeline.next_guest_number = 1
+    pipeline.active_enrollment_track_ids = set()
+    pipeline.last_active_track_ids = set()
+    pipeline.last_track_boxes = {}
+    pipeline.recent_guest_tracks = {}
+    pipeline.tracker = SequenceTracker(
+        [
+            [PersonTrack(track_id=25, bbox=(710, 395, 1881, 1074), confidence=0.53)],
+            [
+                PersonTrack(track_id=25, bbox=(710, 395, 1881, 1074), confidence=0.53),
+                PersonTrack(track_id=28, bbox=(438, 714, 1660, 1080), confidence=0.42),
+            ],
+        ]
+    )
+
+    frame = np.zeros((1080, 2048, 3), dtype=np.uint8)
+    pipeline.process_frame(frame, 0, 0.0)
+    _rendered, snapshots, _events = pipeline.process_frame(frame, 1, 33.3)
+
+    assert [(snapshot.track_id, snapshot.label) for snapshot in snapshots] == [(25, "South")]
+    assert 28 not in pipeline.identity_states
 
 
 def test_guest_label_does_not_reuse_for_far_apart_new_track() -> None:
@@ -1870,4 +1909,109 @@ def test_liveness_state_transferred_on_reuse() -> None:
     assert 7 not in pipeline.liveness_gate._states
     assert 12 in pipeline.liveness_gate._states
     assert list(pipeline.liveness_gate._states[12].antispoof_scores) == [0.95]
+
+
+def test_active_outside_track_opens_one_pending_hypothesis_before_track_loss() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(),
+        doorway=DoorwayConfig(passage_min_track_frames=3),
+        face=FaceConfig(),
+        camera=CameraConfig(camera_role="outside_cam"),
+    )
+    pipeline.doorway = DoorPassageCounter()
+    pipeline.doorway.states[7] = SimpleNamespace(samples=[object(), object(), object()])
+    pipeline._reconciled_decision_keys = set()
+    snapshot = SimpleNamespace(
+        track_id=7,
+        frame_index=12,
+        timestamp_ms=400.0,
+        decision_status="accepted",
+        decision_label="South",
+        guest_memory_id=None,
+        label="South",
+    )
+
+    first = pipeline._entry_hypothesis_from_active_snapshot(snapshot)
+    second = pipeline._entry_hypothesis_from_active_snapshot(snapshot)
+
+    assert first is not None
+    assert first.identity_key == "student:South"
+    assert first.confidence == 0.45
+    assert second is None
+
+
+def test_outside_presence_only_rejects_after_inside_makes_event_provisional() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    event = SimpleNamespace(status="pending", identity_key="student:South")
+    pipeline.entry_reconciler = SimpleNamespace(events={"episode": event})
+
+    assert pipeline._has_matching_provisional_entry("student:South") is False
+
+    event.status = "provisional"
+
+    assert pipeline._has_matching_provisional_entry("student:South") is True
+    assert pipeline._has_matching_provisional_entry("student:North") is False
+
+
+def test_inside_shadow_classifier_is_cpu_track_level_and_throttled() -> None:
+    class FakeInput:
+        name = "features"
+
+    class FakeSession:
+        def get_inputs(self):
+            return [FakeInput()]
+
+        def run(self, _outputs, inputs):
+            count = next(iter(inputs.values())).shape[0]
+            return [np.zeros(count, dtype=np.int64), np.asarray([[0.1, 0.9]] * count, dtype=np.float32)]
+
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(),
+        doorway=DoorwayConfig(
+            passage_min_track_frames=3,
+            entry_shadow_enabled=True,
+            entry_classifier_model_path="unused.joblib",
+            entry_scene_path="unused.json",
+            entry_classifier_interval_frames=5,
+        ),
+        face=FaceConfig(),
+        camera=CameraConfig(camera_role="inside_cam"),
+    )
+    pipeline.entry_shadow_model = FakeSession()
+    camera = SimpleNamespace(
+        role="inside_facing",
+        position=(-0.7, 0.0, 1.35),
+        yaw_deg=-40.0,
+        pitch_deg=-6.0,
+    )
+    pipeline.entry_shadow_scene = SimpleNamespace(
+        cameras=(camera,),
+        camera=camera,
+        door=SimpleNamespace(center=(0.0, 0.0, 1.1), width=1.45),
+        entry_commit_y=0.35,
+    )
+    pipeline.entry_shadow_last_evaluated_samples = {}
+    pipeline.last_entry_shadow_confirmation = None
+    pipeline.doorway = DoorPassageCounter()
+    samples = [
+        PassageSample(
+            frame_index=index,
+            timestamp_ms=index * 100.0,
+            cx=0.5,
+            cy=0.5,
+            width=0.2,
+            height=0.5,
+            area_fraction=0.1,
+            touches_edge=False,
+        )
+        for index in range(3)
+    ]
+    pipeline.doorway.states[4] = SimpleNamespace(samples=samples)
+    snapshot = SimpleNamespace(track_id=4, frame_index=3)
+
+    assert pipeline._inside_entry_shadow_confirms(snapshot, frame_width=1920, frame_height=1080) is True
+    assert pipeline._inside_entry_shadow_confirms(snapshot, frame_width=1920, frame_height=1080) is False
+    assert pipeline.last_entry_shadow_confirmation["probability"] == pytest.approx(0.9)
 

@@ -30,7 +30,14 @@
     "passage_reversal_tolerance": 0.75,
     "passage_min_progress_ratio": 0.08,
     "passage_min_secondary_progress_ratio": 0.08,
-    "passage_stable_window_fraction": 0.25
+    "passage_stable_window_fraction": 0.25,
+    "entry_shadow_enabled": false,
+    "entry_classifier_model_path": null,
+    "entry_scene_path": null,
+    "entry_classifier_interval_frames": 5,
+    "entry_probability_threshold": 0.5,
+    "entry_min_visible_tail_ratio": 0.2,
+    "entry_provisional_settlement_ms": 10000.0
   },
   "face": {
     "min_face_size": 50,

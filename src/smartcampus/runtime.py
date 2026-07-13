@@ -243,6 +243,7 @@ class SmartCampusRuntime:
         except (OSError, ValueError):
             return True
         return node_index == 0
+
     def _probe_camera_capture(self, camera_index: int) -> tuple[cv2.VideoCapture | None, dict | None]:
         from .pipeline import open_video_capture
 
@@ -601,13 +602,21 @@ class SmartCampusRuntime:
             config = self.app_config_from_payload(config_payload)
             resolved_camera_config = self._resolved_camera_config_for_payload(camera_index, config)
             slot_payload = json.loads(json.dumps(config_payload))
-            lane_direction = "entry" if slot_id == "A" else "exit"
+            is_entry_side = slot_id == "A"
+            lane_direction = "entry" if is_entry_side else "exit"
+            camera_role = "outside_cam" if is_entry_side else "inside_cam"
             slot_payload["doorway"] = {
                 **dict(slot_payload.get("doorway") or {}),
                 "passage_direction": lane_direction,
             }
+            slot_payload["camera"] = {
+                **dict(slot_payload.get("camera") or {}),
+                "camera_role": camera_role,
+            }
             config = replace(config, doorway=replace(config.doorway, passage_direction=lane_direction))
+            config = replace(config, camera=replace(config.camera, camera_role=camera_role))
             if resolved_camera_config != config.camera:
+                resolved_camera_config = replace(resolved_camera_config, camera_role=camera_role)
                 config = replace(config, camera=resolved_camera_config)
                 slot_payload["camera"] = {
                     **dict(slot_payload.get("camera") or {}),
@@ -672,6 +681,8 @@ class SmartCampusRuntime:
             "input_video_name": record.input_source_name,
             "frame_count": record.frame_count,
             "events": self.job_manager.read_events(record),
+            "reconciled_entry_events": list(record.latest_reconciled_entry_events),
+            "entry_shadow_confirmation": record.latest_entry_shadow_confirmation,
             "analysis": self.job_manager.get_analysis(record),
             "output_video_url": f"/api/jobs/{job_id}/video" if record.output_video_name else None,
             "frame_url": f"/api/jobs/{job_id}/frame" if self.job_manager.has_latest_frame(record) else None,

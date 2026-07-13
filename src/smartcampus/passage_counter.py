@@ -167,7 +167,6 @@ class DoorPassageCounter:
             state.counted = True
             return None
 
-        self.decisions.append(decision)
         return self._event_from_decision(decision.track_id, state, decision)
 
     def _event_from_decision(self, track_id: int, state: PassageTrackState, decision: PassageDecision) -> DoorEvent:

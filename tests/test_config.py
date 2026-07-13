@@ -61,6 +61,30 @@ def test_default_config_payload_matches_default_app_config() -> None:
     assert round_tripped == defaults
 
 
+def test_entry_shadow_config_round_trips() -> None:
+    config = load_config_payload(
+        {
+            "doorway": {
+                "entry_shadow_enabled": True,
+                "entry_classifier_model_path": "output/entry.joblib",
+                "entry_scene_path": "scene.json",
+                "entry_classifier_interval_frames": 7,
+                "entry_probability_threshold": 0.55,
+                "entry_min_visible_tail_ratio": 0.3,
+                "entry_provisional_settlement_ms": 12_000,
+            }
+        }
+    )
+
+    assert config.doorway.entry_shadow_enabled is True
+    assert config.doorway.entry_classifier_model_path == "output/entry.joblib"
+    assert config.doorway.entry_scene_path == "scene.json"
+    assert config.doorway.entry_classifier_interval_frames == 7
+    assert config.doorway.entry_probability_threshold == 0.55
+    assert config.doorway.entry_min_visible_tail_ratio == 0.3
+    assert config.doorway.entry_provisional_settlement_ms == 12_000
+
+
 def test_config_example_keeps_runtime_defaults_aligned() -> None:
     payload = json.loads((PROJECT_ROOT / "config.example.json").read_text(encoding="utf-8"))
     example = load_config_payload(payload)

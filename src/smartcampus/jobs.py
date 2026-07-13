@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 
 from .config import AppConfig
+from .entry_reconciler import DoorEntryReconciler, ReconcilerConfig
 from .guest_memory import GuestMemoryStore
 from .identity import EnrollmentSample, EnrollmentStore
 from .pipeline import DoorwayPipeline
@@ -230,6 +231,8 @@ class JobRecord:
     latest_stage_frame_index: int = -1
     latest_frame_bytes_dirty: bool = False
     latest_tracks: list[TrackSnapshot] = field(default_factory=list)
+    latest_reconciled_entry_events: list[dict] = field(default_factory=list)
+    latest_entry_shadow_confirmation: dict[str, object] | None = None
     track_observations: dict[int, list[dict]] = field(default_factory=dict)
     last_observed_face_hits: dict[int, int] = field(default_factory=dict)
     frame_count: int = 0
@@ -576,6 +579,7 @@ class JobManager:
             if not _frame_has_signal(probe):
                 raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
             camera_denoiser = create_camera_denoiser(config.camera)
+
             reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
             active_camera_profile = config.camera.active_profile()
             if active_camera_profile.forced_fps is not None:
@@ -859,6 +863,13 @@ class JobManager:
         source_capture_infos: dict[int, dict | None] = {}
         source_reported_fps: dict[int, float | None] = {}
         source_dimensions: dict[int, tuple[int, int]] = {}
+        settlement_ms = min(
+            float(configs[slot_id].doorway.entry_provisional_settlement_ms)
+            for slot_id in ordered_slots
+        )
+        entry_reconciler = DoorEntryReconciler(
+            ReconcilerConfig(provisional_settlement_ms=max(0.0, settlement_ms))
+        )
 
         try:
             with self._lock:
@@ -887,6 +898,7 @@ class JobManager:
                     enrollment_store,
                     enable_tracker=False,
                     guest_memory_store=guest_memory_store,
+                    entry_reconciler=entry_reconciler,
                 )
                 pipelines[slot_id] = pipeline
                 frame_writers[slot_id] = self._make_frame_bundle_writer(record, events_file, frame_log_file, pipeline)
@@ -1717,7 +1729,8 @@ class JobManager:
         frame_index: int,
         timestamp_ms: float,
         tracks: list[TrackSnapshot],
-        events: list[dict]
+        events: list[dict],
+        reconciled_entry_events: list[dict] | None = None,
     ) -> dict:
         return {
             "frame_index": frame_index,
@@ -1725,7 +1738,8 @@ class JobManager:
             "track_count": len(tracks),
             "event_count": len(events),
             "tracks": [self._track_snapshot_payload(track) for track in tracks],
-            "events": events
+            "events": events,
+            "reconciled_entry_events": reconciled_entry_events or [],
         }
 
     def get_frame_history(self, record: JobRecord, start: int = 0, limit: int = 1000) -> list[dict]:
@@ -2063,14 +2077,38 @@ class JobManager:
                 event_file.flush()
 
             if frame_log_file is not None:
+                reconciled_entry_events = [
+                    event.to_dict()
+                    for event in (getattr(pipeline, "last_reconciled_entry_events", []) if pipeline is not None else [])
+                ]
                 frame_log_file.write(
-                    json.dumps(self._frame_bundle_payload(frame_index, timestamp_ms, snapshots, [asdict(event) for event in events]))
+                    json.dumps(
+                        self._frame_bundle_payload(
+                            frame_index,
+                            timestamp_ms,
+                            snapshots,
+                            [asdict(event) for event in events],
+                            reconciled_entry_events,
+                        )
+                    )
                     + "\n"
                 )
+            else:
+                reconciled_entry_events = [
+                    event.to_dict()
+                    for event in (getattr(pipeline, "last_reconciled_entry_events", []) if pipeline is not None else [])
+                ]
 
             latest_stage_frame = np.array(rendered_frame, copy=True)
             with self._lock:
                 record.latest_tracks = snapshots
+                record.latest_reconciled_entry_events = reconciled_entry_events
+                shadow_confirmation = None if pipeline is None else getattr(
+                    pipeline, "last_entry_shadow_confirmation", None
+                )
+                record.latest_entry_shadow_confirmation = (
+                    None if shadow_confirmation is None else dict(shadow_confirmation)
+                )
                 record.latest_stage_frame = latest_stage_frame
                 record.latest_stage_frame_index = int(frame_index)
                 record.latest_frame_bytes_dirty = True

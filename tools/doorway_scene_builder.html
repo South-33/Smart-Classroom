@@ -1,0 +1,1389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doorway Scene Builder</title>
+  <style>
+    :root {
+      color: #f6f4ed;
+      background: #080b0c;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      --panel: #121719;
+      --panel-2: #191f21;
+      --line: rgba(246, 244, 237, .15);
+      --muted: rgba(246, 244, 237, .62);
+      --green: #7df29a;
+      --blue: #67bff5;
+      --cyan: #57e1dd;
+      --orange: #ff9b67;
+      --yellow: #f3ce62;
+      --red: #ff7768;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body { min-width: 360px; background: #080b0c; }
+    button, select, input {
+      font: inherit;
+      color: inherit;
+    }
+    button, select {
+      min-height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(246, 244, 237, .07);
+      font-weight: 750;
+    }
+    button { padding: 0 11px; cursor: pointer; }
+    button:hover, select:hover { background: rgba(246, 244, 237, .12); }
+    button.active {
+      color: #071b10;
+      border-color: transparent;
+      background: var(--green);
+    }
+    button.danger { color: #ffd8d2; }
+    .app {
+      height: 100%;
+      display: grid;
+      grid-template-rows: 58px minmax(0, 1fr);
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel);
+      overflow-x: auto;
+    }
+    .brand {
+      flex: 0 0 auto;
+      padding-right: 12px;
+      border-right: 1px solid var(--line);
+    }
+    .brand strong { display: block; font-size: 17px; line-height: 1; }
+    .brand span, .eyebrow {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 850;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .tools, .actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+    .actions { margin-left: auto; }
+    #zoneKind { width: 105px; }
+    .workspace {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+    }
+    .viewport {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: #0b1011;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100% - 24px);
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(8, 11, 12, .78);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+    .hud strong { font-size: 13px; }
+    .hud span { color: var(--muted); font-size: 11px; }
+    .camera-preview {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      width: min(420px, calc(100% - 24px));
+      aspect-ratio: 16 / 9;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      overflow: hidden;
+      background: #0a0e0f;
+      box-shadow: 0 10px 30px rgba(0,0,0,.3);
+    }
+    .camera-preview.hidden { display: none; }
+    .camera-preview .label {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      z-index: 2;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(8, 11, 12, .8);
+      font-size: 11px;
+      font-weight: 800;
+      pointer-events: none;
+    }
+    .sidebar {
+      min-height: 0;
+      overflow: auto;
+      padding: 12px;
+      border-left: 1px solid var(--line);
+      background: var(--panel);
+    }
+    .section {
+      display: grid;
+      gap: 9px;
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .section:last-child { border-bottom: 0; }
+    h2 {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .selection {
+      display: grid;
+      gap: 4px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(246,244,237,.045);
+    }
+    .selection strong { font-size: 14px; overflow-wrap: anywhere; }
+    .selection small { color: var(--muted); line-height: 1.25; }
+    .form { display: grid; gap: 8px; }
+    .row {
+      display: grid;
+      grid-template-columns: 82px minmax(0, 1fr);
+      align-items: center;
+      gap: 9px;
+      min-height: 30px;
+    }
+    .row label {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 850;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    .row input, .row select {
+      width: 100%;
+      min-width: 0;
+      min-height: 32px;
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: rgba(246,244,237,.06);
+    }
+    .row input[type="range"] { padding: 0; accent-color: var(--green); }
+    .button-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
+    .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .legend span { display: flex; gap: 7px; align-items: center; color: var(--muted); font-size: 11px; }
+    .swatch { width: 11px; height: 11px; border-radius: 3px; flex: 0 0 auto; }
+    .file-input { display: none; }
+    @media (max-width: 800px) {
+      html, body { overflow: auto; }
+      .app { min-height: 100%; height: auto; }
+      .workspace { grid-template-columns: 1fr; grid-template-rows: 560px auto; }
+      .sidebar { border-left: 0; border-top: 1px solid var(--line); }
+      .brand { display: none; }
+      .actions { margin-left: 0; }
+      .camera-preview { width: min(320px, calc(100% - 24px)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span>LiDAR tracing editor</span>
+        <strong>Doorway Builder</strong>
+      </div>
+      <div class="tools" id="toolButtons">
+        <button data-tool="select" class="active" title="Select and drag objects">Select</button>
+        <button data-tool="zone" title="Draw a rectangular floor zone">Floor</button>
+        <select id="zoneKind" aria-label="Floor type">
+          <option value="hall">Hall</option>
+          <option value="inside">Inside</option>
+          <option value="neutral">Neutral</option>
+        </select>
+        <button data-tool="wall" title="Draw a wall between two points">Wall</button>
+        <button data-tool="door" title="Draw a doorway opening between two points">Door</button>
+        <button data-tool="camera" title="Place a camera, then click its aim point">Camera</button>
+      </div>
+      <div class="actions">
+        <button id="topView">Top</button>
+        <button id="freeView">3D</button>
+        <button id="undo">Undo</button>
+        <button id="deleteSelected" class="danger">Delete</button>
+        <button id="save">Save</button>
+        <button id="exportScene">Export</button>
+        <button id="importScene">Import</button>
+        <input id="sceneFile" class="file-input" type="file" accept=".json,application/json">
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="viewport">
+        <canvas id="world"></canvas>
+        <div class="hud">
+          <strong id="modeLabel">Select</strong>
+          <span id="modeHint">LiDAR reference loaded underneath</span>
+        </div>
+        <div id="cameraPreviewWrap" class="camera-preview hidden">
+          <div id="cameraPreviewLabel" class="label">Camera POV</div>
+          <canvas id="cameraPreview"></canvas>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <section class="section">
+          <h2>Selection</h2>
+          <div class="selection">
+            <strong id="selectionTitle">Nothing selected</strong>
+            <small id="selectionMeta">Choose Select, then click an object.</small>
+          </div>
+          <div id="inspector" class="form"></div>
+          <div class="button-grid">
+            <button id="duplicateSelected">Duplicate</button>
+            <button id="rotateSelected">Rotate 90°</button>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2>Reference</h2>
+          <div class="row"><label for="scanVisible">Visible</label><input id="scanVisible" type="checkbox" checked></div>
+          <div class="row"><label for="scanOpacity">Opacity</label><input id="scanOpacity" type="range" min="0.05" max="1" step="0.01" value="0.35"></div>
+          <div class="row"><label for="scanX">Offset X</label><input id="scanX" type="number" step="0.05" value="0"></div>
+          <div class="row"><label for="scanZ">Offset Z</label><input id="scanZ" type="number" step="0.05" value="0"></div>
+          <div class="row"><label for="scanYaw">Yaw</label><input id="scanYaw" type="number" step="1" value="0"></div>
+          <div class="row"><label for="scanScale">Scale</label><input id="scanScale" type="number" min="0.5" max="2" step="0.005" value="1"></div>
+          <div class="button-grid">
+            <button id="frameScan">Frame scan</button>
+            <button id="resetReference">Reset</button>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2>Build Settings</h2>
+          <div class="row"><label for="snap">Snap</label><input id="snap" type="number" min="0.01" max="1" step="0.01" value="0.05"></div>
+          <div class="row"><label for="wallHeight">Wall height</label><input id="wallHeight" type="number" min="0.5" max="6" step="0.05" value="2.6"></div>
+          <div class="row"><label for="wallThickness">Thickness</label><input id="wallThickness" type="number" min="0.03" max="0.5" step="0.01" value="0.12"></div>
+          <div class="button-grid">
+            <button id="clearScene" class="danger">Clear build</button>
+            <button id="resetAll" class="danger">Reset all</button>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2>Scene</h2>
+          <div id="sceneCounts" class="selection"></div>
+          <div class="legend">
+            <span><i class="swatch" style="background:var(--green)"></i>Hall</span>
+            <span><i class="swatch" style="background:var(--blue)"></i>Inside</span>
+            <span><i class="swatch" style="background:#d5dbd8"></i>Wall</span>
+            <span><i class="swatch" style="background:var(--cyan)"></i>Door</span>
+            <span><i class="swatch" style="background:var(--orange)"></i>Camera</span>
+            <span><i class="swatch" style="background:var(--yellow)"></i>Selected</span>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+    const scanUrl = "../Classroom%20%2B%20Doorway%20%2B%20Hall%20Lidar%20scan/24_6_2026.glb";
+    const storageKey = "smartcampus-simple-doorway-builder-v1";
+    const floorYRaw = -1.77;
+    const colors = {
+      hall: 0x315e4a,
+      inside: 0x2a5571,
+      neutral: 0x555f61,
+      wall: 0xd5dbd8,
+      door: 0x57e1dd,
+      camera: 0xff9b67,
+      selected: 0xf3ce62
+    };
+
+    const state = {
+      tool: "select",
+      zoneKind: "hall",
+      snap: .05,
+      wallHeight: 2.6,
+      wallThickness: .12,
+      scan: { visible: true, opacity: .35, x: 0, z: 0, yaw: 0, scale: 1 },
+      objects: [],
+      selectedId: null,
+      activeCameraId: null
+    };
+
+    const worldCanvas = document.getElementById("world");
+    const previewCanvas = document.getElementById("cameraPreview");
+    const renderer = new THREE.WebGLRenderer({ canvas: worldCanvas, antialias: true });
+    const previewRenderer = new THREE.WebGLRenderer({ canvas: previewCanvas, antialias: true });
+    renderer.setPixelRatio(1);
+    previewRenderer.setPixelRatio(1);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    previewRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setClearColor(0x0b1011);
+    previewRenderer.setClearColor(0x0b1011);
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x0b1011, 15, 42);
+    const camera = new THREE.PerspectiveCamera(50, 1, .02, 80);
+    camera.position.set(8, 7, -9);
+    const controls = new OrbitControls(camera, worldCanvas);
+    controls.target.set(0, 0, 0);
+    controls.enableDamping = true;
+
+    const previewCamera = new THREE.PerspectiveCamera(50, 16 / 9, .02, 50);
+    const referenceGroup = new THREE.Group();
+    const buildGroup = new THREE.Group();
+    const helperGroup = new THREE.Group();
+    const previewGroup = new THREE.Group();
+    scene.add(referenceGroup, buildGroup, helperGroup, previewGroup);
+
+    scene.add(new THREE.HemisphereLight(0xd9ecff, 0x26302e, 1.8));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    sun.position.set(-5, 9, -7);
+    scene.add(sun);
+
+    const grid = new THREE.GridHelper(18, 180, 0x60847b, 0x253532);
+    grid.position.y = -.012;
+    scene.add(grid);
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 14),
+      new THREE.MeshBasicMaterial({ color: 0x17201f, transparent: true, opacity: .36, side: THREE.DoubleSide })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -.018;
+    ground.userData.ground = true;
+    scene.add(ground);
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const undoStack = [];
+    let scanModel = null;
+    let scanBounds = null;
+    let drawStart = null;
+    let pointerPreview = null;
+    let drag = null;
+    let selectionBox = null;
+    let lastFrame = 0;
+
+    restore();
+    setupUi();
+    rebuild();
+    loadScan();
+    animate();
+
+    function setupUi() {
+      document.querySelectorAll("[data-tool]").forEach((button) => {
+        button.addEventListener("click", () => setTool(button.dataset.tool));
+      });
+      document.getElementById("zoneKind").value = state.zoneKind;
+      document.getElementById("zoneKind").addEventListener("change", (event) => {
+        state.zoneKind = event.target.value;
+        setTool("zone");
+      });
+      document.getElementById("topView").addEventListener("click", topView);
+      document.getElementById("freeView").addEventListener("click", freeView);
+      document.getElementById("undo").addEventListener("click", undo);
+      document.getElementById("deleteSelected").addEventListener("click", deleteSelected);
+      document.getElementById("duplicateSelected").addEventListener("click", duplicateSelected);
+      document.getElementById("rotateSelected").addEventListener("click", rotateSelected);
+      document.getElementById("save").addEventListener("click", () => save(true));
+      document.getElementById("exportScene").addEventListener("click", exportScene);
+      document.getElementById("importScene").addEventListener("click", () => document.getElementById("sceneFile").click());
+      document.getElementById("sceneFile").addEventListener("change", importScene);
+      document.getElementById("frameScan").addEventListener("click", frameScan);
+      document.getElementById("resetReference").addEventListener("click", resetReference);
+      document.getElementById("clearScene").addEventListener("click", clearBuild);
+      document.getElementById("resetAll").addEventListener("click", resetAll);
+
+      bindStateInput("scanVisible", () => state.scan.visible, (value) => state.scan.visible = value, "change");
+      bindStateInput("scanOpacity", () => state.scan.opacity, (value) => state.scan.opacity = value);
+      bindStateInput("scanX", () => state.scan.x, (value) => state.scan.x = value);
+      bindStateInput("scanZ", () => state.scan.z, (value) => state.scan.z = value);
+      bindStateInput("scanYaw", () => state.scan.yaw, (value) => state.scan.yaw = value);
+      bindStateInput("scanScale", () => state.scan.scale, (value) => state.scan.scale = value);
+      bindSimpleInput("snap", "snap");
+      bindSimpleInput("wallHeight", "wallHeight");
+      bindSimpleInput("wallThickness", "wallThickness");
+
+      worldCanvas.addEventListener("pointerdown", onPointerDown);
+      worldCanvas.addEventListener("pointermove", onPointerMove);
+      worldCanvas.addEventListener("pointerup", onPointerUp);
+      worldCanvas.addEventListener("pointerleave", onPointerUp);
+      window.addEventListener("keydown", onKeyDown);
+    }
+
+    function bindStateInput(id, getter, setter, eventName = "input") {
+      const input = document.getElementById(id);
+      input.value = getter();
+      if (input.type === "checkbox") input.checked = getter();
+      input.addEventListener(eventName, () => {
+        setter(input.type === "checkbox" ? input.checked : Number(input.value));
+        applyReference();
+        save(false);
+      });
+    }
+
+    function bindSimpleInput(id, key) {
+      const input = document.getElementById(id);
+      input.value = state[key];
+      input.addEventListener("input", () => {
+        state[key] = Number(input.value);
+        save(false);
+      });
+    }
+
+    function loadScan() {
+      document.getElementById("modeHint").textContent = "Loading LiDAR reference";
+      new GLTFLoader().load(scanUrl, (gltf) => {
+        scanModel = gltf.scene;
+        scanModel.name = "LiDAR reference";
+        scanBounds = new THREE.Box3().setFromObject(scanModel);
+        scanModel.position.y = -floorYRaw;
+        scanModel.traverse((child) => {
+          if (!child.isMesh) return;
+          child.material = Array.isArray(child.material)
+            ? child.material.map((material) => material.clone())
+            : child.material.clone();
+        });
+        referenceGroup.add(scanModel);
+        applyReference();
+        topView();
+        document.getElementById("modeHint").textContent = "LiDAR reference loaded underneath";
+      }, undefined, (error) => {
+        console.error(error);
+        document.getElementById("modeHint").textContent = "LiDAR reference failed to load";
+      });
+    }
+
+    function applyReference() {
+      referenceGroup.visible = state.scan.visible;
+      referenceGroup.position.set(state.scan.x, 0, state.scan.z);
+      referenceGroup.rotation.set(0, THREE.MathUtils.degToRad(state.scan.yaw), 0);
+      referenceGroup.scale.setScalar(state.scan.scale);
+      referenceGroup.updateMatrixWorld(true);
+      if (!scanModel) return;
+      scanModel.traverse((child) => {
+        if (!child.isMesh) return;
+        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        materials.forEach((material) => {
+          material.transparent = state.scan.opacity < .995;
+          material.opacity = state.scan.opacity;
+          material.depthWrite = state.scan.opacity > .45;
+          material.needsUpdate = true;
+        });
+      });
+    }
+
+    function setTool(tool) {
+      state.tool = tool;
+      drawStart = null;
+      pointerPreview = null;
+      drag = null;
+      clearPreview();
+      document.querySelectorAll("[data-tool]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.tool === tool);
+      });
+      const labels = {
+        select: ["Select", "Drag objects or endpoint handles"],
+        zone: ["Floor", `${state.zoneKind} zone: choose two corners`],
+        wall: ["Wall", "Choose two endpoints"],
+        door: ["Door", "Choose two opening endpoints"],
+        camera: ["Camera", "Choose position, then aim point"]
+      };
+      document.getElementById("modeLabel").textContent = labels[tool][0];
+      document.getElementById("modeHint").textContent = labels[tool][1];
+      controls.enableRotate = tool === "select";
+    }
+
+    function onPointerDown(event) {
+      if (event.button !== 0) return;
+      const point = groundPoint(event);
+      if (!point) return;
+      if (state.tool !== "select") {
+        handleDrawClick(point);
+        return;
+      }
+
+      setRay(event);
+      const handleHit = raycaster.intersectObjects(helperGroup.children, true)
+        .find((hit) => hit.object.userData.handle);
+      if (handleHit) {
+        const object = objectById(handleHit.object.userData.editorId);
+        if (!object) return;
+        pushUndo();
+        drag = {
+          kind: "handle",
+          handle: handleHit.object.userData.handle,
+          id: object.id,
+          anchor: cloneData(object)
+        };
+        controls.enabled = false;
+        return;
+      }
+
+      const objectHit = raycaster.intersectObjects(buildGroup.children, true)
+        .find((hit) => hit.object.userData.editorId);
+      if (!objectHit) {
+        selectObject(null);
+        return;
+      }
+      const id = objectHit.object.userData.editorId;
+      const object = objectById(id);
+      selectObject(id);
+      pushUndo();
+      drag = { kind: "move", id, start: point, anchor: cloneData(object) };
+      controls.enabled = false;
+    }
+
+    function onPointerMove(event) {
+      const point = groundPoint(event);
+      if (!point) return;
+      pointerPreview = point;
+      if (drag) {
+        applyDrag(point);
+        return;
+      }
+      if (drawStart) drawPreview(drawStart, point);
+    }
+
+    function onPointerUp() {
+      if (!drag) return;
+      drag = null;
+      controls.enabled = true;
+      save(false);
+    }
+
+    function handleDrawClick(point) {
+      const snapped = snapPoint(point);
+      if (!drawStart) {
+        drawStart = snapped;
+        drawPreview(drawStart, drawStart);
+        return;
+      }
+      if (drawStart.distanceTo(snapped) < .12) return;
+      pushUndo();
+      let object;
+      if (state.tool === "zone") object = makeZone(drawStart, snapped, state.zoneKind);
+      if (state.tool === "wall") object = makeSegment("wall", drawStart, snapped);
+      if (state.tool === "door") object = makeSegment("door", drawStart, snapped);
+      if (state.tool === "camera") object = makeCamera(drawStart, snapped);
+      if (object) {
+        state.objects.push(object);
+        state.selectedId = object.id;
+        if (object.type === "camera") state.activeCameraId = object.id;
+      }
+      drawStart = null;
+      clearPreview();
+      rebuild();
+      save(false);
+    }
+
+    function makeZone(a, b, kind) {
+      return {
+        id: uid("zone"),
+        type: "zone",
+        name: kind === "hall" ? "Hall" : kind === "inside" ? "Inside" : "Floor",
+        kind,
+        x: (a.x + b.x) / 2,
+        z: (a.z + b.z) / 2,
+        width: Math.abs(b.x - a.x),
+        depth: Math.abs(b.z - a.z)
+      };
+    }
+
+    function makeSegment(type, a, b) {
+      return {
+        id: uid(type),
+        type,
+        name: type === "wall" ? "Wall" : "Doorway",
+        x1: a.x,
+        z1: a.z,
+        x2: b.x,
+        z2: b.z,
+        height: type === "wall" ? state.wallHeight : 2.2,
+        thickness: type === "wall" ? state.wallThickness : .08
+      };
+    }
+
+    function makeCamera(position, target) {
+      const dx = target.x - position.x;
+      const dz = target.z - position.z;
+      return {
+        id: uid("camera"),
+        type: "camera",
+        name: `Camera ${countType("camera") + 1}`,
+        x: position.x,
+        z: position.z,
+        height: 1.35,
+        yaw: THREE.MathUtils.radToDeg(Math.atan2(-dx, -dz)),
+        pitch: -6,
+        hfov: 88,
+        width: 1920,
+        heightPx: 1080,
+        fps: 60
+      };
+    }
+
+    function rebuild() {
+      clearGroup(buildGroup);
+      clearGroup(helperGroup);
+      for (const object of state.objects.filter((item) => item.type === "zone")) buildZone(object);
+      for (const object of state.objects.filter((item) => item.type === "wall")) buildWall(object);
+      for (const object of state.objects.filter((item) => item.type === "door")) buildDoor(object);
+      for (const object of state.objects.filter((item) => item.type === "camera")) buildCamera(object);
+      rebuildSelection();
+      updateInspector();
+      updateCounts();
+      updatePreviewCamera();
+    }
+
+    function buildZone(object) {
+      const material = new THREE.MeshStandardMaterial({
+        color: colors[object.kind] || colors.neutral,
+        roughness: .9,
+        transparent: true,
+        opacity: .86
+      });
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(.05, object.width), .04, Math.max(.05, object.depth)),
+        material
+      );
+      mesh.position.set(object.x, .02, object.z);
+      tag(mesh, object.id);
+      buildGroup.add(mesh);
+    }
+
+    function buildWall(object) {
+      const cuts = doorCutsForWall(object);
+      for (const [startT, endT] of remainingIntervals(cuts)) {
+        if (endT - startT < .01) continue;
+        const a = lerpSegment(object, startT);
+        const b = lerpSegment(object, endT);
+        const piece = segmentMesh(a, b, object.height, object.thickness, colors.wall, .94);
+        tag(piece, object.id);
+        buildGroup.add(piece);
+      }
+    }
+
+    function buildDoor(object) {
+      const a = new THREE.Vector3(object.x1, 0, object.z1);
+      const b = new THREE.Vector3(object.x2, 0, object.z2);
+      const width = a.distanceTo(b);
+      const center = a.clone().lerp(b, .5);
+      const angle = -Math.atan2(b.z - a.z, b.x - a.x);
+      const group = new THREE.Group();
+      group.position.copy(center);
+      group.rotation.y = angle;
+      const material = new THREE.MeshBasicMaterial({ color: colors.door, transparent: true, opacity: .82 });
+      const floorStrip = new THREE.Mesh(new THREE.BoxGeometry(width, .035, .1), material);
+      floorStrip.position.y = .04;
+      const leftPost = new THREE.Mesh(new THREE.BoxGeometry(.07, object.height, .08), material);
+      leftPost.position.set(-width / 2, object.height / 2, 0);
+      const rightPost = leftPost.clone();
+      rightPost.position.x = width / 2;
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(width, .07, .08), material);
+      lintel.position.y = object.height;
+      group.add(floorStrip, leftPost, rightPost, lintel);
+      group.traverse((child) => tag(child, object.id));
+      buildGroup.add(group);
+    }
+
+    function buildCamera(object) {
+      const group = new THREE.Group();
+      group.position.set(object.x, object.height, object.z);
+      group.rotation.y = THREE.MathUtils.degToRad(object.yaw);
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(.2, .28, .14),
+        new THREE.MeshStandardMaterial({ color: colors.camera, roughness: .48 })
+      );
+      const lens = new THREE.Mesh(
+        new THREE.CylinderGeometry(.045, .045, .035, 20),
+        new THREE.MeshStandardMaterial({ color: 0x101213, roughness: .35 })
+      );
+      lens.rotation.x = Math.PI / 2;
+      lens.position.set(0, .03, -.09);
+      group.add(body, lens);
+      group.traverse((child) => tag(child, object.id));
+      buildGroup.add(group);
+
+      const direction = cameraDirection(object);
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          group.position.clone(),
+          group.position.clone().add(direction.multiplyScalar(1.5))
+        ]),
+        new THREE.LineBasicMaterial({ color: object.id === state.activeCameraId ? colors.selected : colors.camera })
+      );
+      tag(line, object.id);
+      buildGroup.add(line);
+    }
+
+    function doorCutsForWall(wall) {
+      const cuts = [];
+      const wallA = new THREE.Vector2(wall.x1, wall.z1);
+      const wallB = new THREE.Vector2(wall.x2, wall.z2);
+      const wallVector = wallB.clone().sub(wallA);
+      const wallLength = wallVector.length();
+      if (wallLength < .01) return cuts;
+      const unit = wallVector.clone().divideScalar(wallLength);
+      const normal = new THREE.Vector2(-unit.y, unit.x);
+      for (const door of state.objects.filter((item) => item.type === "door")) {
+        const d1 = new THREE.Vector2(door.x1, door.z1);
+        const d2 = new THREE.Vector2(door.x2, door.z2);
+        const doorVector = d2.clone().sub(d1);
+        if (doorVector.length() < .01) continue;
+        const alignment = Math.abs(unit.dot(doorVector.clone().normalize()));
+        if (alignment < .96) continue;
+        const distance = Math.max(
+          Math.abs(d1.clone().sub(wallA).dot(normal)),
+          Math.abs(d2.clone().sub(wallA).dot(normal))
+        );
+        if (distance > Math.max(.22, wall.thickness + .1)) continue;
+        const t1 = d1.clone().sub(wallA).dot(unit) / wallLength;
+        const t2 = d2.clone().sub(wallA).dot(unit) / wallLength;
+        cuts.push([THREE.MathUtils.clamp(Math.min(t1, t2), 0, 1), THREE.MathUtils.clamp(Math.max(t1, t2), 0, 1)]);
+      }
+      return cuts.filter(([a, b]) => b > a);
+    }
+
+    function remainingIntervals(cuts) {
+      if (!cuts.length) return [[0, 1]];
+      const merged = cuts.sort((a, b) => a[0] - b[0]).reduce((result, cut) => {
+        const last = result[result.length - 1];
+        if (last && cut[0] <= last[1]) last[1] = Math.max(last[1], cut[1]);
+        else result.push([...cut]);
+        return result;
+      }, []);
+      const result = [];
+      let cursor = 0;
+      for (const [start, end] of merged) {
+        if (start > cursor) result.push([cursor, start]);
+        cursor = Math.max(cursor, end);
+      }
+      if (cursor < 1) result.push([cursor, 1]);
+      return result;
+    }
+
+    function segmentMesh(a, b, height, thickness, color, opacity = 1) {
+      const length = a.distanceTo(b);
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(length, height, thickness),
+        new THREE.MeshStandardMaterial({ color, roughness: .8, transparent: opacity < 1, opacity })
+      );
+      mesh.position.copy(a.clone().lerp(b, .5));
+      mesh.position.y = height / 2;
+      mesh.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+      return mesh;
+    }
+
+    function rebuildSelection() {
+      if (!state.selectedId) return;
+      const object = objectById(state.selectedId);
+      if (!object) {
+        state.selectedId = null;
+        return;
+      }
+      const selectedMeshes = [];
+      buildGroup.traverse((child) => {
+        if (child.userData.editorId === object.id && (child.isMesh || child.isLine)) selectedMeshes.push(child);
+      });
+      if (selectedMeshes.length) {
+        const box = new THREE.Box3();
+        selectedMeshes.forEach((mesh) => box.expandByObject(mesh));
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const helper = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.max(.08, size.x + .04), Math.max(.08, size.y + .04), Math.max(.08, size.z + .04)),
+          new THREE.MeshBasicMaterial({ color: colors.selected, wireframe: true, depthTest: false })
+        );
+        helper.position.copy(center);
+        helper.renderOrder = 10;
+        helperGroup.add(helper);
+        selectionBox = helper;
+      }
+      addHandles(object);
+    }
+
+    function addHandles(object) {
+      const handleMaterial = new THREE.MeshBasicMaterial({ color: colors.selected, depthTest: false });
+      const makeHandle = (position, handle) => {
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(.09, 12, 8), handleMaterial);
+        mesh.position.copy(position);
+        mesh.position.y = .12;
+        mesh.renderOrder = 12;
+        mesh.userData.handle = handle;
+        mesh.userData.editorId = object.id;
+        helperGroup.add(mesh);
+      };
+      if (object.type === "wall" || object.type === "door") {
+        makeHandle(new THREE.Vector3(object.x1, 0, object.z1), "start");
+        makeHandle(new THREE.Vector3(object.x2, 0, object.z2), "end");
+      }
+      if (object.type === "zone") {
+        makeHandle(new THREE.Vector3(object.x - object.width / 2, 0, object.z - object.depth / 2), "cornerA");
+        makeHandle(new THREE.Vector3(object.x + object.width / 2, 0, object.z + object.depth / 2), "cornerB");
+      }
+      if (object.type === "camera") {
+        const target = new THREE.Vector3(object.x, 0, object.z).add(cameraDirection(object).setY(0).normalize().multiplyScalar(1.4));
+        makeHandle(target, "aim");
+      }
+    }
+
+    function applyDrag(point) {
+      const object = objectById(drag.id);
+      if (!object) return;
+      const snapped = snapPoint(point);
+      if (drag.kind === "move") {
+        const delta = snapped.clone().sub(snapPoint(drag.start));
+        moveFromAnchor(object, drag.anchor, delta);
+      } else {
+        resizeFromHandle(object, drag.anchor, drag.handle, snapped);
+      }
+      rebuild();
+    }
+
+    function moveFromAnchor(object, anchor, delta) {
+      if (object.type === "zone" || object.type === "camera") {
+        object.x = anchor.x + delta.x;
+        object.z = anchor.z + delta.z;
+      } else {
+        object.x1 = anchor.x1 + delta.x;
+        object.z1 = anchor.z1 + delta.z;
+        object.x2 = anchor.x2 + delta.x;
+        object.z2 = anchor.z2 + delta.z;
+      }
+    }
+
+    function resizeFromHandle(object, anchor, handle, point) {
+      if (object.type === "wall" || object.type === "door") {
+        if (handle === "start") {
+          object.x1 = point.x;
+          object.z1 = point.z;
+        } else {
+          object.x2 = point.x;
+          object.z2 = point.z;
+        }
+      }
+      if (object.type === "zone") {
+        const opposite = handle === "cornerA"
+          ? new THREE.Vector3(anchor.x + anchor.width / 2, 0, anchor.z + anchor.depth / 2)
+          : new THREE.Vector3(anchor.x - anchor.width / 2, 0, anchor.z - anchor.depth / 2);
+        object.x = (point.x + opposite.x) / 2;
+        object.z = (point.z + opposite.z) / 2;
+        object.width = Math.max(.1, Math.abs(point.x - opposite.x));
+        object.depth = Math.max(.1, Math.abs(point.z - opposite.z));
+      }
+      if (object.type === "camera" && handle === "aim") {
+        object.yaw = THREE.MathUtils.radToDeg(Math.atan2(-(point.x - object.x), -(point.z - object.z)));
+      }
+    }
+
+    function selectObject(id) {
+      state.selectedId = id;
+      const object = objectById(id);
+      if (object?.type === "camera") state.activeCameraId = object.id;
+      rebuild();
+    }
+
+    function updateInspector() {
+      const title = document.getElementById("selectionTitle");
+      const meta = document.getElementById("selectionMeta");
+      const inspector = document.getElementById("inspector");
+      const object = objectById(state.selectedId);
+      if (!object) {
+        title.textContent = "Nothing selected";
+        meta.textContent = "Choose Select, then click an object.";
+        inspector.innerHTML = "";
+        return;
+      }
+      title.textContent = object.name;
+      meta.textContent = `${object.type} / ${object.id}`;
+      const fields = fieldsFor(object);
+      inspector.innerHTML = fields.map((field) => {
+        if (field.options) {
+          return `<div class="row"><label>${field.label}</label><select data-field="${field.key}">${field.options.map((option) => `<option value="${option.value}" ${object[field.key] === option.value ? "selected" : ""}>${option.label}</option>`).join("")}</select></div>`;
+        }
+        return `<div class="row"><label>${field.label}</label><input data-field="${field.key}" type="${field.type || "number"}" step="${field.step || .01}" value="${object[field.key]}"></div>`;
+      }).join("");
+      inspector.querySelectorAll("[data-field]").forEach((input) => {
+        input.addEventListener("change", () => {
+          pushUndo();
+          object[input.dataset.field] = input.tagName === "SELECT" || input.type === "text" ? input.value : Number(input.value);
+          rebuild();
+          save(false);
+        });
+      });
+    }
+
+    function fieldsFor(object) {
+      const common = [{ key: "name", label: "Name", type: "text" }];
+      if (object.type === "zone") return common.concat([
+        { key: "kind", label: "Type", options: [
+          { value: "hall", label: "Hall" },
+          { value: "inside", label: "Inside" },
+          { value: "neutral", label: "Neutral" }
+        ]},
+        { key: "x", label: "Center X" }, { key: "z", label: "Center Z" },
+        { key: "width", label: "Width" }, { key: "depth", label: "Depth" }
+      ]);
+      if (object.type === "wall" || object.type === "door") return common.concat([
+        { key: "x1", label: "Start X" }, { key: "z1", label: "Start Z" },
+        { key: "x2", label: "End X" }, { key: "z2", label: "End Z" },
+        { key: "height", label: "Height" }, { key: "thickness", label: "Thickness" }
+      ]);
+      return common.concat([
+        { key: "x", label: "Position X" }, { key: "z", label: "Position Z" },
+        { key: "height", label: "Height" }, { key: "yaw", label: "Yaw", step: 1 },
+        { key: "pitch", label: "Pitch", step: 1 }, { key: "hfov", label: "HFOV", step: 1 },
+        { key: "fps", label: "FPS", step: 1 }
+      ]);
+    }
+
+    function drawPreview(a, b) {
+      clearPreview();
+      if (state.tool === "zone") {
+        const object = makeZone(a, b, state.zoneKind);
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(Math.max(.04, object.width), .03, Math.max(.04, object.depth)),
+          new THREE.MeshBasicMaterial({ color: colors[object.kind], wireframe: true })
+        );
+        mesh.position.set(object.x, .05, object.z);
+        previewGroup.add(mesh);
+      }
+      if (state.tool === "wall" || state.tool === "door") {
+        const mesh = segmentMesh(a, b, state.tool === "wall" ? state.wallHeight : 2.2, state.tool === "wall" ? state.wallThickness : .08, state.tool === "wall" ? colors.wall : colors.door, .55);
+        previewGroup.add(mesh);
+      }
+      if (state.tool === "camera") {
+        const line = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([a.clone().setY(.08), b.clone().setY(.08)]),
+          new THREE.LineBasicMaterial({ color: colors.camera })
+        );
+        previewGroup.add(line);
+      }
+    }
+
+    function updatePreviewCamera() {
+      let object = objectById(state.activeCameraId);
+      if (!object || object.type !== "camera") {
+        object = state.objects.find((item) => item.type === "camera");
+        state.activeCameraId = object?.id || null;
+      }
+      const wrap = document.getElementById("cameraPreviewWrap");
+      wrap.classList.toggle("hidden", !object);
+      if (!object) return;
+      const verticalFov = horizontalToVerticalFov(object.hfov, object.width / object.heightPx);
+      previewCamera.fov = verticalFov;
+      previewCamera.aspect = object.width / object.heightPx;
+      previewCamera.position.set(object.x, object.height, object.z);
+      previewCamera.up.set(0, 1, 0);
+      previewCamera.lookAt(previewCamera.position.clone().add(cameraDirection(object)));
+      previewCamera.updateProjectionMatrix();
+      document.getElementById("cameraPreviewLabel").textContent = `${object.name} / ${object.width}x${object.heightPx} @ ${object.fps}`;
+    }
+
+    function cameraDirection(object) {
+      const yaw = THREE.MathUtils.degToRad(object.yaw);
+      const pitch = THREE.MathUtils.degToRad(object.pitch);
+      return new THREE.Vector3(
+        -Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        -Math.cos(yaw) * Math.cos(pitch)
+      ).normalize();
+    }
+
+    function topView() {
+      const bounds = contentBounds();
+      const center = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      const vfov = THREE.MathUtils.degToRad(camera.fov);
+      const hfov = 2 * Math.atan(Math.tan(vfov / 2) * Math.max(.3, camera.aspect));
+      const height = Math.max(
+        5,
+        size.z / (2 * Math.tan(vfov / 2)),
+        size.x / (2 * Math.tan(hfov / 2))
+      ) * 1.15;
+      controls.target.set(center.x, 0, center.z);
+      camera.up.set(0, 0, -1);
+      camera.position.set(center.x, height, center.z + .001);
+      camera.lookAt(controls.target);
+      controls.update();
+    }
+
+    function freeView() {
+      const bounds = contentBounds();
+      const center = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      const distance = Math.max(6, Math.max(size.x, size.z) * .9);
+      camera.up.set(0, 1, 0);
+      controls.target.set(center.x, .8, center.z);
+      camera.position.set(center.x + distance * .65, distance * .55, center.z - distance * .72);
+      controls.update();
+    }
+
+    function frameScan() {
+      if (!scanModel) return;
+      const bounds = new THREE.Box3().setFromObject(referenceGroup);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const size = bounds.getSize(new THREE.Vector3());
+      const distance = Math.max(8, Math.max(size.x, size.z));
+      camera.up.set(0, 1, 0);
+      controls.target.copy(center);
+      camera.position.copy(center).add(new THREE.Vector3(distance * .65, distance * .55, -distance * .72));
+      controls.update();
+    }
+
+    function contentBounds() {
+      const bounds = new THREE.Box3();
+      if (state.scan.visible && scanModel) bounds.expandByObject(referenceGroup);
+      if (state.objects.length) bounds.expandByObject(buildGroup);
+      if (bounds.isEmpty()) bounds.set(new THREE.Vector3(-4, 0, -3), new THREE.Vector3(4, 2.5, 3));
+      return bounds;
+    }
+
+    function duplicateSelected() {
+      const object = objectById(state.selectedId);
+      if (!object) return;
+      pushUndo();
+      const copy = cloneData(object);
+      copy.id = uid(object.type);
+      copy.name = `${object.name} copy`;
+      if ("x" in copy) { copy.x += .35; copy.z += .35; }
+      if ("x1" in copy) { copy.x1 += .35; copy.x2 += .35; copy.z1 += .35; copy.z2 += .35; }
+      state.objects.push(copy);
+      state.selectedId = copy.id;
+      if (copy.type === "camera") state.activeCameraId = copy.id;
+      rebuild();
+      save(false);
+    }
+
+    function rotateSelected() {
+      const object = objectById(state.selectedId);
+      if (!object) return;
+      pushUndo();
+      if (object.type === "zone") {
+        [object.width, object.depth] = [object.depth, object.width];
+      } else if (object.type === "camera") {
+        object.yaw += 90;
+      } else {
+        const cx = (object.x1 + object.x2) / 2;
+        const cz = (object.z1 + object.z2) / 2;
+        const dx = object.x2 - object.x1;
+        const dz = object.z2 - object.z1;
+        object.x1 = cx + dz / 2;
+        object.z1 = cz - dx / 2;
+        object.x2 = cx - dz / 2;
+        object.z2 = cz + dx / 2;
+      }
+      rebuild();
+      save(false);
+    }
+
+    function deleteSelected() {
+      if (!state.selectedId) return;
+      pushUndo();
+      state.objects = state.objects.filter((object) => object.id !== state.selectedId);
+      if (state.activeCameraId === state.selectedId) state.activeCameraId = null;
+      state.selectedId = null;
+      rebuild();
+      save(false);
+    }
+
+    function clearBuild() {
+      if (!state.objects.length) return;
+      pushUndo();
+      state.objects = [];
+      state.selectedId = null;
+      state.activeCameraId = null;
+      rebuild();
+      save(false);
+    }
+
+    function resetReference() {
+      state.scan = { visible: true, opacity: .35, x: 0, z: 0, yaw: 0, scale: 1 };
+      syncReferenceInputs();
+      applyReference();
+      frameScan();
+      save(false);
+    }
+
+    function resetAll() {
+      pushUndo();
+      state.objects = [];
+      state.selectedId = null;
+      state.activeCameraId = null;
+      resetReference();
+      rebuild();
+      localStorage.removeItem(storageKey);
+    }
+
+    function pushUndo() {
+      undoStack.push(JSON.stringify({
+        objects: state.objects,
+        selectedId: state.selectedId,
+        activeCameraId: state.activeCameraId,
+        scan: state.scan
+      }));
+      if (undoStack.length > 50) undoStack.shift();
+    }
+
+    function undo() {
+      const raw = undoStack.pop();
+      if (!raw) return;
+      const previous = JSON.parse(raw);
+      state.objects = previous.objects || [];
+      state.selectedId = previous.selectedId || null;
+      state.activeCameraId = previous.activeCameraId || null;
+      state.scan = previous.scan || state.scan;
+      syncReferenceInputs();
+      applyReference();
+      rebuild();
+      save(false);
+    }
+
+    function save(showStatus) {
+      localStorage.setItem(storageKey, JSON.stringify(scenePayload()));
+      if (showStatus) {
+        document.getElementById("modeLabel").textContent = "Saved";
+        setTimeout(() => document.getElementById("modeLabel").textContent = state.tool[0].toUpperCase() + state.tool.slice(1), 800);
+      }
+    }
+
+    function restore() {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        state.objects = Array.isArray(saved.objects) ? saved.objects : [];
+        state.scan = saved.reference || state.scan;
+        state.snap = saved.settings?.snap ?? state.snap;
+        state.wallHeight = saved.settings?.wallHeight ?? state.wallHeight;
+        state.wallThickness = saved.settings?.wallThickness ?? state.wallThickness;
+        state.activeCameraId = saved.activeCameraId || null;
+      } catch (error) {
+        console.warn("Could not restore scene", error);
+      }
+    }
+
+    function scenePayload() {
+      return {
+        schema_version: 1,
+        source_scan: "Classroom + Doorway + Hall Lidar scan/24_6_2026.glb",
+        units: "meters",
+        up_axis: "Y",
+        saved_at: new Date().toISOString(),
+        reference: state.scan,
+        settings: {
+          snap: state.snap,
+          wallHeight: state.wallHeight,
+          wallThickness: state.wallThickness
+        },
+        activeCameraId: state.activeCameraId,
+        objects: state.objects
+      };
+    }
+
+    function exportScene() {
+      const blob = new Blob([JSON.stringify(scenePayload(), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "doorway_scene.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function importScene(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const saved = JSON.parse(await file.text());
+        pushUndo();
+        state.objects = Array.isArray(saved.objects) ? saved.objects : [];
+        state.scan = saved.reference || state.scan;
+        state.snap = saved.settings?.snap ?? state.snap;
+        state.wallHeight = saved.settings?.wallHeight ?? state.wallHeight;
+        state.wallThickness = saved.settings?.wallThickness ?? state.wallThickness;
+        state.activeCameraId = saved.activeCameraId || null;
+        state.selectedId = null;
+        syncAllInputs();
+        applyReference();
+        rebuild();
+        freeView();
+        save(false);
+      } catch (error) {
+        console.error(error);
+        document.getElementById("modeHint").textContent = "Invalid scene JSON";
+      } finally {
+        event.target.value = "";
+      }
+    }
+
+    function syncReferenceInputs() {
+      document.getElementById("scanVisible").checked = state.scan.visible;
+      document.getElementById("scanOpacity").value = state.scan.opacity;
+      document.getElementById("scanX").value = state.scan.x;
+      document.getElementById("scanZ").value = state.scan.z;
+      document.getElementById("scanYaw").value = state.scan.yaw;
+      document.getElementById("scanScale").value = state.scan.scale;
+    }
+
+    function syncAllInputs() {
+      syncReferenceInputs();
+      document.getElementById("snap").value = state.snap;
+      document.getElementById("wallHeight").value = state.wallHeight;
+      document.getElementById("wallThickness").value = state.wallThickness;
+    }
+
+    function updateCounts() {
+      const counts = Object.fromEntries(["zone", "wall", "door", "camera"].map((type) => [type, countType(type)]));
+      document.getElementById("sceneCounts").innerHTML = `
+        <strong>${state.objects.length} objects</strong>
+        <small>${counts.zone} floors / ${counts.wall} walls / ${counts.door} doors / ${counts.camera} cameras</small>
+      `;
+    }
+
+    function onKeyDown(event) {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+      if (event.key === "Delete" || event.key === "Backspace") deleteSelected();
+      if (event.key === "Escape") setTool("select");
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        undo();
+      }
+    }
+
+    function setRay(event) {
+      const rect = worldCanvas.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+    }
+
+    function groundPoint(event) {
+      setRay(event);
+      return raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3());
+    }
+
+    function snapPoint(point) {
+      const snap = Math.max(.001, state.snap);
+      return new THREE.Vector3(
+        Math.round(point.x / snap) * snap,
+        0,
+        Math.round(point.z / snap) * snap
+      );
+    }
+
+    function clearPreview() {
+      clearGroup(previewGroup);
+    }
+
+    function clearGroup(group) {
+      while (group.children.length) {
+        const child = group.children.pop();
+        child.traverse?.((node) => {
+          node.geometry?.dispose?.();
+          if (Array.isArray(node.material)) node.material.forEach((material) => material.dispose?.());
+          else node.material?.dispose?.();
+        });
+      }
+    }
+
+    function tag(object, id) {
+      object.userData.editorId = id;
+    }
+
+    function objectById(id) {
+      return state.objects.find((object) => object.id === id) || null;
+    }
+
+    function countType(type) {
+      return state.objects.filter((object) => object.type === type).length;
+    }
+
+    function cloneData(value) {
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    function uid(prefix) {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function lerpSegment(object, t) {
+      return new THREE.Vector3(
+        THREE.MathUtils.lerp(object.x1, object.x2, t),
+        0,
+        THREE.MathUtils.lerp(object.z1, object.z2, t)
+      );
+    }
+
+    function horizontalToVerticalFov(hfov, aspect) {
+      return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(hfov) / 2) / aspect));
+    }
+
+    function resizeRenderer(targetRenderer, targetCamera, canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(1, Math.round(rect.width));
+      const height = Math.max(1, Math.round(rect.height));
+      if (canvas.dataset.width === String(width) && canvas.dataset.height === String(height)) return;
+      canvas.dataset.width = width;
+      canvas.dataset.height = height;
+      targetRenderer.setSize(width, height, false);
+      targetCamera.aspect = width / height;
+      targetCamera.updateProjectionMatrix();
+    }
+
+    function animate(now = performance.now()) {
+      requestAnimationFrame(animate);
+      if (now - lastFrame < 1000 / 30) return;
+      lastFrame = now;
+      resizeRenderer(renderer, camera, worldCanvas);
+      controls.update();
+      renderer.render(scene, camera);
+      if (!document.getElementById("cameraPreviewWrap").classList.contains("hidden")) {
+        resizeRenderer(previewRenderer, previewCamera, previewCanvas);
+        const hidden = buildGroup.children.filter((child) => child.userData.editorId === state.activeCameraId && child.visible);
+        hidden.forEach((child) => child.visible = false);
+        const helpersVisible = helperGroup.visible;
+        const previewVisible = previewGroup.visible;
+        const referenceVisible = referenceGroup.visible;
+        helperGroup.visible = false;
+        previewGroup.visible = false;
+        referenceGroup.visible = false;
+        previewRenderer.render(scene, previewCamera);
+        hidden.forEach((child) => child.visible = true);
+        helperGroup.visible = helpersVisible;
+        previewGroup.visible = previewVisible;
+        referenceGroup.visible = referenceVisible;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -50,6 +50,13 @@ class DoorwayConfig:
     passage_min_progress_ratio: float = 0.08
     passage_min_secondary_progress_ratio: float = 0.08
     passage_stable_window_fraction: float = 0.25
+    entry_shadow_enabled: bool = False
+    entry_classifier_model_path: str | None = None
+    entry_scene_path: str | None = None
+    entry_classifier_interval_frames: int = 5
+    entry_probability_threshold: float = 0.5
+    entry_min_visible_tail_ratio: float = 0.2
+    entry_provisional_settlement_ms: float = 10_000.0
 
 
 @dataclass(slots=True)
@@ -647,6 +654,19 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("guest_memory.student_guard_margin must be >= 0")
     if gm.recheck_interval_frames < 1:
         raise ValueError("guest_memory.recheck_interval_frames must be >= 1")
+    doorway = config.doorway
+    if doorway.entry_classifier_interval_frames < 1:
+        raise ValueError("doorway.entry_classifier_interval_frames must be >= 1")
+    if not 0.0 <= doorway.entry_probability_threshold <= 1.0:
+        raise ValueError("doorway.entry_probability_threshold must be between 0 and 1")
+    if not 0.0 <= doorway.entry_min_visible_tail_ratio <= 1.0:
+        raise ValueError("doorway.entry_min_visible_tail_ratio must be between 0 and 1")
+    if doorway.entry_provisional_settlement_ms < 0.0:
+        raise ValueError("doorway.entry_provisional_settlement_ms must be >= 0")
+    if doorway.entry_shadow_enabled and (
+        not doorway.entry_classifier_model_path or not doorway.entry_scene_path
+    ):
+        raise ValueError("entry shadow mode requires classifier model and scene paths")
     if config.camera.camera_role not in {"standalone", "inside_cam", "outside_cam"}:
         raise ValueError("camera.camera_role must be standalone, inside_cam, or outside_cam")
     if not config.camera.profile_id.strip():
@@ -900,6 +920,24 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             ),
             passage_stable_window_fraction=float(
                 doorway.get("passage_stable_window_fraction", defaults.doorway.passage_stable_window_fraction)
+            ),
+            entry_shadow_enabled=bool(doorway.get("entry_shadow_enabled", defaults.doorway.entry_shadow_enabled)),
+            entry_classifier_model_path=doorway.get(
+                "entry_classifier_model_path", defaults.doorway.entry_classifier_model_path
+            ) or None,
+            entry_scene_path=doorway.get("entry_scene_path", defaults.doorway.entry_scene_path) or None,
+            entry_classifier_interval_frames=max(
+                1,
+                int(doorway.get("entry_classifier_interval_frames", defaults.doorway.entry_classifier_interval_frames)),
+            ),
+            entry_probability_threshold=float(
+                doorway.get("entry_probability_threshold", defaults.doorway.entry_probability_threshold)
+            ),
+            entry_min_visible_tail_ratio=float(
+                doorway.get("entry_min_visible_tail_ratio", defaults.doorway.entry_min_visible_tail_ratio)
+            ),
+            entry_provisional_settlement_ms=float(
+                doorway.get("entry_provisional_settlement_ms", defaults.doorway.entry_provisional_settlement_ms)
             ),
         ),
         face=FaceConfig(
