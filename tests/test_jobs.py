@@ -638,6 +638,7 @@ def test_dual_camera_metrics_use_full_shared_batch_latency(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import smartcampus.backends.ultralytics_batched as batched_backend
+    import smartcampus.camera_denoise as camera_denoise_module
     import smartcampus.jobs as jobs_module
     import smartcampus.pipeline as pipeline_module
 
@@ -720,11 +721,21 @@ def test_dual_camera_metrics_use_full_shared_batch_latency(
                 for _frame in frames
             ]
 
+    class SlowDenoiser:
+        def process(self, frame):
+            time.sleep(0.015)
+            return type(
+                "FakeDenoiseResult",
+                (),
+                {"frame": frame, "active": True, "metric": 3.0, "processing_ms": 15.0},
+            )()
+
     monkeypatch.setattr(pipeline_module, "open_video_capture", fake_open_video_capture)
     monkeypatch.setattr(pipeline_module, "normalize_camera_frame", lambda frame, _cfg: frame)
     monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
     monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
     monkeypatch.setattr(batched_backend, "UltralyticsBatchedByteTracker", FakeBatchedDetector)
+    monkeypatch.setattr(camera_denoise_module, "create_camera_denoiser", lambda _cfg: SlowDenoiser())
 
     manager._run_camera_job_pair(
         records,
@@ -744,7 +755,8 @@ def test_dual_camera_metrics_use_full_shared_batch_latency(
         if record.metrics.get("last_processing_ms") is not None
     ]
     assert detect_values and max(detect_values) >= 18.0
-    assert processing_values and max(processing_values) >= 18.0
+    assert processing_values and max(processing_values) >= 33.0
+    assert all(record.metrics["camera_denoise_ms"] == 15.0 for record in records.values())
 
 
 def test_dual_camera_pair_scheduler_batches_face_id_across_ready_streams(
@@ -962,6 +974,7 @@ def test_single_camera_job_uses_latest_frame_reader(
     tmp_path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    import smartcampus.camera_denoise as camera_denoise_module
     import smartcampus.jobs as jobs_module
     import smartcampus.pipeline as pipeline_module
 
@@ -1017,10 +1030,23 @@ def test_single_camera_job_uses_latest_frame_reader(
             time.sleep(0.006)
             return frame, [], []
 
+    class SlowDenoiser:
+        active = True
+        metric_ema = 3.0
+
+        def process(self, frame):
+            time.sleep(0.01)
+            return type(
+                "FakeDenoiseResult",
+                (),
+                {"frame": frame, "active": True, "metric": 3.0, "processing_ms": 10.0},
+            )()
+
     monkeypatch.setattr(pipeline_module, "open_video_capture", fake_open_video_capture)
     monkeypatch.setattr(pipeline_module, "normalize_camera_frame", lambda frame, _cfg: frame)
     monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
     monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
+    monkeypatch.setattr(camera_denoise_module, "create_camera_denoiser", lambda _cfg: SlowDenoiser())
 
     manager._run_camera_job(record, 0, config, EnrollmentStore([]))
 
@@ -1028,6 +1054,8 @@ def test_single_camera_job_uses_latest_frame_reader(
     assert record.status == "completed"
     assert metrics["capture_total_frames"] > metrics["processed_frames"]
     assert metrics["capture_unique_frames"] > metrics["unique_frames"]
+    assert metrics["camera_denoise_ms"] == 10.0
+    assert metrics["last_processing_ms"] >= 15.0
 
 
 def test_stop_marks_running_job_as_stopping(tmp_path) -> None:

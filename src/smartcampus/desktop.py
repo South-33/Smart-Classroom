@@ -877,12 +877,14 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_trend.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.metric_worksplit_current_labels = {
             "Detect": _make_worksplit_value_label(),
+            "Denoise": _make_worksplit_value_label(),
             "Face": _make_worksplit_value_label(),
             "Draw": _make_worksplit_value_label(),
             "Other": _make_worksplit_value_label(),
         }
         self.metric_worksplit_average_labels = {
             "Detect": _make_worksplit_value_label(),
+            "Denoise": _make_worksplit_value_label(),
             "Face": _make_worksplit_value_label(),
             "Draw": _make_worksplit_value_label(),
             "Other": _make_worksplit_value_label(),
@@ -3109,18 +3111,22 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 f"{visible_faces} face / {visible_tracks} track" + ("" if visible_tracks == 1 else "s")
             )
         detect_ms = metrics.get("current_detect_ms", metrics.get("detect_ms"))
+        denoise_ms = metrics.get("current_camera_denoise_ms", metrics.get("camera_denoise_ms"))
         face_ms = metrics.get("current_face_ms", metrics.get("face_ms"))
         render_ms = metrics.get("current_render_ms", metrics.get("render_ms"))
         other_ms = metrics.get("current_other_ms", metrics.get("other_ms"))
         average_detect_ms = metrics.get("average_detect_ms")
+        average_denoise_ms = metrics.get("average_camera_denoise_ms")
         average_face_ms = metrics.get("average_face_ms")
         average_render_ms = metrics.get("average_render_ms")
         average_other_ms = metrics.get("average_other_ms")
         self.metric_worksplit_current_labels["Detect"].setText(format_metric_value(detect_ms, decimals=1, suffix=" ms"))
+        self.metric_worksplit_current_labels["Denoise"].setText(format_metric_value(denoise_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_current_labels["Face"].setText(format_metric_value(face_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_current_labels["Draw"].setText(format_metric_value(render_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_current_labels["Other"].setText(format_metric_value(other_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_average_labels["Detect"].setText(format_metric_value(average_detect_ms, decimals=1, suffix=" ms"))
+        self.metric_worksplit_average_labels["Denoise"].setText(format_metric_value(average_denoise_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_average_labels["Face"].setText(format_metric_value(average_face_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_average_labels["Draw"].setText(format_metric_value(average_render_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_average_labels["Other"].setText(format_metric_value(average_other_ms, decimals=1, suffix=" ms"))

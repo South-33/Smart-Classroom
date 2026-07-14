@@ -3,6 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 import cv2
+import time
 from types import SimpleNamespace
 
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, GuestMemoryConfig, LivenessConfig, ModelConfig
@@ -878,7 +879,10 @@ def test_configure_camera_capture_applies_v4l2_uvc_controls(monkeypatch: pytest.
     assert commands[-1] == commands[0]
 
 
-def test_process_source_reports_negotiated_camera_fps_not_startup_burst(tmp_path) -> None:
+def test_process_source_reports_negotiated_camera_fps_and_includes_denoise_time(
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     class FakeCapture:
         def __init__(self) -> None:
             self._reads = 0
@@ -906,6 +910,14 @@ def test_process_source_reports_negotiated_camera_fps_not_startup_burst(tmp_path
             return None
 
     opened: list[tuple[float, int, int, dict | None]] = []
+    timings: list[tuple[float, dict | None]] = []
+
+    class SlowDenoiser:
+        def process(self, frame):
+            time.sleep(0.01)
+            return SimpleNamespace(frame=frame, active=True, metric=3.0, processing_ms=10.0)
+
+    monkeypatch.setattr(pipeline_module, "create_camera_denoiser", lambda _camera: SlowDenoiser())
 
     pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
     pipeline.config = AppConfig(
@@ -948,6 +960,7 @@ def test_process_source_reports_negotiated_camera_fps_not_startup_burst(tmp_path
         events_path=tmp_path / "events.jsonl",
         display=False,
         on_source_opened=lambda fps, width, height, capture_info=None: opened.append((fps, width, height, capture_info)),
+        on_frame_timing=lambda _index, _timestamp, elapsed, payload: timings.append((elapsed, payload)),
     )
 
     assert opened
@@ -957,6 +970,9 @@ def test_process_source_reports_negotiated_camera_fps_not_startup_burst(tmp_path
     assert height == 120
     assert capture_info is not None
     assert capture_info["delivered_fps"] == 30.0
+    assert timings
+    assert all(elapsed >= 9.0 for elapsed, _payload in timings)
+    assert all(payload is not None and payload["camera_denoise_ms"] == 10.0 for _elapsed, payload in timings)
 
 
 def test_identity_updates_capture_pose_state() -> None:

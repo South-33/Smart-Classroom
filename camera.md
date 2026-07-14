@@ -90,7 +90,7 @@ The B0497 low-light ISP output can contain moving chroma/luma speckle that desta
 
 - Temporal IIR denoise is profile-scoped and detector-only.
 - Face detection, PAD, AdaFace, doorway geometry, snapshots, and rendering use the original frame.
-- Current B0497 values: IIR alpha `0.15`, trigger hysteresis `3.5/2.5`, cheap probe size `160 x 90`, detector max side `800`.
+- Current B0497 values: IIR alpha `0.15`, trigger hysteresis `3.5/2.5`, cheap probe size `160 x 90`, active-state metric interval `6`, detector max side `800`.
 - Display-only bbox smoothing uses beta `0.45`; it must not alter classifier geometry.
 - Re-run `tools/benchmark_camera_denoise_runtime.py` before changing this path.
 
@@ -130,6 +130,8 @@ Do not optimize by blindly skipping additional AI observations. Improve detector
 - A July 15 Jetson full-pipeline cap sweep found `640` only about 5-6% faster than `800` on `arducam front.mkv` and `ardu cam low light.mkv`. All caps kept one person track, but the harness produced no usable face samples, so it did not prove face opportunity or bbox stability. Keep `800` because the earlier raw-noise jitter sweep favored it.
 - A July 15 Jetson clock A/B found GPU+EMC with CPU dynamic matched full `jetson_clocks` within noise and raised four full-pipeline clips from `18.83/12.17/27.48/22.68 FPS` to `24.44/18.57/39.88/34.01 FPS`; the full-clock load peaked near `10.1W` and `56.8C`.
 - Cached FP32 TensorRT SCRFD raised those same GPU+EMC clips again to `25.87/20.21/41.11/35.52 FPS` with identical tracks, events, quality outcomes, embeddings, and matches versus CUDA SCRFD.
+- The real 1080p60 B0497 path measured `21.95 FPS` in 25W dynamic mode and `30.05 FPS` with the reversible 25W GPU+EMC lease; the leased run peaked at `9.76W` and `52.7C`. MAXN Super reached `35.70 FPS` in a short test but remains a soak-test candidate, not the 24/7 default.
+- `Process Cap FPS` includes detector-input copies, low-light denoise, inference, identity/render work, exposure observation, and stage-frame publication. Compare it with observed FPS from `tools/benchmark_live_camera.py`; a large gap indicates scheduler/capture overhead rather than missing stage timing.
 - A single physical camera and synthetic dual-stream tests have validated the scheduler architecture. A final two-physical-camera Jetson run is still required.
 - Physical Jetson testing confirmed Backlight Compensation `1` brightens the dark image in `Auto Mode (0)` but has no visible effect in `Manual Mode (1)`. This is why firmware low-light is a separate emergency state rather than another manual exposure step.
 - If a face remains dark at requested exposure `400` while scene luma is above the firmware-mode threshold, this is backlight rather than ambient darkness and the controller intentionally stays manual. The next experiment is a calibrated exposure/gain tradeoff or added illumination, not forcing whole-frame firmware auto.

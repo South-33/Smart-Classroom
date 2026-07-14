@@ -504,6 +504,23 @@ def test_desktop_metrics_keep_face_gate_visible_when_counters_are_zero() -> None
     window.close()
 
 
+def test_desktop_metrics_show_camera_denoise_in_work_split() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+
+    window._update_metrics(
+        {
+            "current_camera_denoise_ms": 10.25,
+            "average_camera_denoise_ms": 9.75,
+        }
+    )
+
+    assert window.metric_worksplit_current_labels["Denoise"].text() == "10.2 ms"
+    assert window.metric_worksplit_average_labels["Denoise"].text() == "9.8 ms"
+
+    window.close()
+
+
 def test_desktop_metrics_show_dual_batch_adaptive_wait_and_cross_stream_faceid() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())

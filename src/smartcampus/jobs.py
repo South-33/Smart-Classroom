@@ -757,6 +757,7 @@ class JobManager:
                         break
                     continue
 
+                frame_started = time.perf_counter()
                 frame = np.asarray(frame_state.frame).copy()
                 detector_frame = (
                     np.asarray(frame_state.detector_frame).copy()
@@ -767,7 +768,6 @@ class JobManager:
                 if denoise_result is not None:
                     detector_frame = denoise_result.frame
                 freshness_payload = ai_input_freshness_monitor.update(detector_frame, frame_state.timestamp_ms)
-                frame_started = time.perf_counter()
                 rendered, snapshots, events = pipeline.process_frame(
                     frame,
                     frame_state.frame_index,
@@ -1247,6 +1247,10 @@ class JobManager:
                 if not ready_slots:
                     continue
 
+                frame_started_by_slot = {
+                    slot_id: time.perf_counter()
+                    for slot_id in ready_slots
+                }
                 frames = {
                     slot_id: np.asarray(state_snapshot[slot_id].frame).copy()
                     for slot_id in ready_slots
@@ -1327,9 +1331,9 @@ class JobManager:
                     record: JobRecord,
                     frame_writer: Callable[..., None],
                     shared_context: dict[str, Any] | None,
+                    frame_started: float,
                 ) -> None:
                     try:
-                        frame_started = time.perf_counter()
                         if shared_context is not None:
                             current_track_ids = pipeline.prepare_identity_frame(
                                 frame_state.frame_index,
@@ -1437,10 +1441,7 @@ class JobManager:
                             and source_slots[camera_indices[slot_id]][0] == slot_id
                         ):
                             exposure_metrics = exposure_controller.observe(frame, snapshots)
-                        processing_ms = (
-                            detect_ms_for_frame
-                            + ((time.perf_counter() - frame_started) * 1000.0)
-                        )
+                        processing_ms = (time.perf_counter() - frame_started) * 1000.0
                         timing_payload = dict(freshness_payload)
                         if pipeline.last_frame_breakdown:
                             timing_payload.update(pipeline.last_frame_breakdown)
@@ -1479,6 +1480,7 @@ class JobManager:
                                 records[slot_id],
                                 frame_writers[slot_id],
                                 shared_faceid_context,
+                                frame_started_by_slot[slot_id],
                             ),
                             daemon=False,
                         )

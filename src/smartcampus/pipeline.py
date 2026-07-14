@@ -2399,6 +2399,7 @@ class DoorwayPipeline:
                     if frame_index == 0:
                         raise RuntimeError(f"Unable to read frames from source: {source}")
                     break
+                frame_started_monotonic = cv2.getTickCount()
                 if is_camera:
                     frame = normalize_camera_frame(frame, self.config.camera)
                     detector_frame = frame
@@ -2424,7 +2425,6 @@ class DoorwayPipeline:
                         (frame_width, frame_height)
                     )
 
-                frame_started_monotonic = cv2.getTickCount()
                 rendered, snapshots, frame_events = self.process_frame(
                     frame,
                     frame_index,

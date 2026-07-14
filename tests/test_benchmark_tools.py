@@ -14,6 +14,7 @@ from tools import benchmark_dual_faceid_scheduler_sim
 from tools import benchmark_dual_scheduler_sim
 from tools import benchmark_face_detector
 from tools import benchmark_full_pipeline
+from tools import benchmark_live_camera
 from tools import benchmark_yolo_only
 from tools import camera_diagnostics
 from tools import calibrate_camera_exposure
@@ -25,6 +26,41 @@ from tools import jetson_prepare_yolo_engine
 from tools import jetson_remote_loop
 from tools import jetson_smoke_test
 from tools import tune_detector_max_side
+
+
+def test_live_camera_benchmark_summarizes_observed_and_stage_throughput() -> None:
+    summary = benchmark_live_camera.summarize_samples(
+        [
+            {
+                "current_capture_unique_fps": 46.0,
+                "current_processed_fps": 20.0,
+                "current_processing_ms": 50.0,
+                "current_detect_ms": 38.0,
+                "current_camera_denoise_ms": 10.0,
+                "camera_denoise_active": True,
+                "camera_profile_id": "arducam",
+            },
+            {
+                "current_capture_unique_fps": 48.0,
+                "current_processed_fps": 16.0,
+                "current_processing_ms": 62.5,
+                "current_detect_ms": 50.0,
+                "current_camera_denoise_ms": 10.5,
+                "camera_denoise_active": True,
+                "camera_profile_id": "arducam",
+            },
+        ],
+        processed_frames_delta=45,
+        measured_seconds=3.0,
+    )
+
+    assert summary["observed_processed_fps"] == 15.0
+    assert summary["current_capture_unique_fps"] == 47.0
+    assert summary["current_processed_fps"] == 18.0
+    assert summary["current_processing_ms"] == 56.25
+    assert summary["current_camera_denoise_ms"] == 10.25
+    assert summary["camera_denoise_active"] is True
+    assert summary["camera_profile_id"] == "arducam"
 
 
 def test_yolo_benchmark_resolves_models_without_duplicates() -> None:

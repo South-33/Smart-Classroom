@@ -167,6 +167,7 @@ Run in this order so failures are easy to localize:
 python tools/check_runtime_acceleration.py --allow-cpu --json
 python tools/benchmark_yolo_only.py
 python tools/benchmark_full_pipeline.py --max-frames 300 --output output/jetson_full_pipeline.json
+python tools/benchmark_live_camera.py --camera 0 --output output/jetson_live_camera.json
 python tools/benchmark_dual_stream.py --output output/jetson_dual_stream.json
 ```
 
@@ -243,7 +244,9 @@ The sweep restores the original controls, writes its evidence to `runtime/camera
 
 July 2026 USB/capture probe: the four Type-A ports can negotiate SuperSpeed when tested individually. In the current two-camera layout, Arducam is on the `5000M` USB3 path and directly reads `1920x1080` YUYV at `60 FPS`; the 16MP camera is on `480M` USB2 but still measures `2320x1744` MJPG at `29.97 FPS` because MJPG is compressed. Keep the Arducam on the SuperSpeed path first because it falls back to `1280x720@10` when it negotiates USB2.
 
-The Jetson Arducam runtime profile keeps low-light temporal denoise enabled, but only on the detector input copy. The camera reader and displayed/raw frame stay unsmeared and measured `1920x1080` YUYV capture at `60.03 FPS`; the denoised AI path measured about `16.3 AI-input FPS` and `23.1 processed FPS` with TensorRT YOLO, `camera_denoise_active=true`, and `average_camera_denoise_ms=14.65`. Do not move denoise back into the camera reader or preview normalization path without proving it still preserves raw capture freshness.
+The Jetson Arducam runtime profile keeps low-light temporal denoise enabled, but only on the detector input copy. The camera reader and displayed/raw frame stay unsmeared. The configured `metric_interval=6` path measured `10.32ms` average on the low-light fixture (`9.45ms` filter-only); the interval-1 generic path was `14.60ms`. Do not move denoise into the camera reader or preview normalization path without proving it preserves raw capture freshness.
+
+`tools/benchmark_live_camera.py` waits for model startup and the first processed frame before warmup, then reports both observed wall-clock throughput and latency-derived capacity. Its timing includes input copies, denoise, detector, identity, rendering, exposure observation, and stage-frame publication. This is the authoritative harness for a real connected camera; fixture benchmarks remain useful for repeatable behavioral comparisons.
 
 OpenCV is deliberately told to use the V4L2 backend on Jetson. V4L2 is the Linux kernel camera API, and the app already consumes CPU BGR frames for detection, identity, and display. Treat GStreamer as an optimization candidate only after a direct benchmark shows it improves this exact UVC-to-BGR path.
 
@@ -266,6 +269,16 @@ July 15 four-clip full-pipeline A/B at 180 frames per clip:
 GPU+EMC matches the blanket maximum-clock policy within run noise while retaining CPU power management. The low-light clip still spends about `21ms` per frame in SCRFD because unusable profile/cheek observations are intentionally rechecked; accelerate that detector path before weakening face-quality policy or skipping YOLO frames.
 
 Cached FP32 TensorRT SCRFD reduced the 90-frame low-light face-detector median from `17.79ms` to `12.00ms` with the same `90/90` successes and `0.742` median confidence. In the full GPU+EMC four-clip run, it raised throughput again from `24.44/18.57/39.88/34.01 FPS` to `25.87/20.21/41.11/35.52 FPS`. Tracks, usable tracks, entry events, face-check counts, quality outcomes, embedding counts, and match counts were identical to the CUDA run.
+
+July 15 real B0497 live-camera A/B used the effective Jetson config, `1920x1080` YUYV at `60 FPS`, active low-light denoise, and a dark empty scene:
+
+| Power/clock policy | Observed FPS | Capacity FPS | Detect | Denoise | Peak input | Peak temp |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 25W dynamic | 21.95 | 22.56 | 29.51ms | 10.73ms | not sampled | not sampled |
+| 25W + GPU/EMC lease | 30.05 | 31.40 | 18.38ms | 10.37ms | 9.76W | 52.7C |
+| MAXN Super + GPU/EMC lease | 35.70 | 37.55 | 15.52ms | 8.12ms | 10.58W | 55.2C |
+
+Use the supported `25W` mode plus the reversible GPU/EMC lease for the 24/7 pilot. It improved observed live throughput by about `37%` without changing detector size, confidence, tracking, face cadence, or denoise. MAXN Super added another `18.8%` in this short run, but NVIDIA documents MAXN as an uncapped/experimental mode and does not recommend prolonged heavy use without the appropriate MAXN flash configuration. Treat it as a soak-test candidate, not the deployment default. The dark empty scene had no face work, so repeat with representative people and both physical cameras before final acceptance.
 
 ## Optimization Boundaries
 

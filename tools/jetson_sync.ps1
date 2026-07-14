@@ -147,17 +147,44 @@ function Format-Bytes {
     return "$Bytes B"
 }
 
+function Get-SyncFiles {
+    $pending = [System.Collections.Generic.Stack[System.IO.DirectoryInfo]]::new()
+    $pending.Push([System.IO.DirectoryInfo]::new($repoRoot))
+    while ($pending.Count -gt 0) {
+        $directory = $pending.Pop()
+        try {
+            $items = Get-ChildItem -LiteralPath $directory.FullName -Force -ErrorAction Stop
+        }
+        catch {
+            Write-Warning ("Skipping unreadable sync directory {0}: {1}" -f $directory.FullName, $_.Exception.Message)
+            continue
+        }
+        foreach ($item in $items) {
+            $relative = Get-RelativeSyncPath $item.FullName
+            if ($item.PSIsContainer) {
+                if (
+                    -not (Test-SyncExcluded -RelativePath $relative -IsDirectory:$true) -and
+                    -not ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
+                ) {
+                    $pending.Push([System.IO.DirectoryInfo]$item)
+                }
+                continue
+            }
+            if (-not (Test-SyncExcluded -RelativePath $relative -IsDirectory:$false)) {
+                $item
+            }
+        }
+    }
+}
+
 function Get-SyncPlan {
-    $files = Get-ChildItem -LiteralPath $repoRoot -Recurse -Force -File | Where-Object {
-        $relative = Get-RelativeSyncPath $_.FullName
-        -not (Test-SyncExcluded -RelativePath $relative -IsDirectory:$false)
-    } | ForEach-Object {
+    $files = @(Get-SyncFiles | ForEach-Object {
         $relative = Get-RelativeSyncPath $_.FullName
         [pscustomobject]@{
             Path = Convert-ToSyncPath $relative
             Length = [int64]$_.Length
         }
-    }
+    })
     $totalBytes = ($files | Measure-Object -Property Length -Sum).Sum
     if ($null -eq $totalBytes) { $totalBytes = 0 }
     [pscustomobject]@{
