@@ -122,6 +122,88 @@ def test_weighted_subject_quantile_favors_darker_useful_subject() -> None:
     assert _weighted_quantile([50.0, 180.0], [30.0, 10.0], 0.35) == 50.0
 
 
+def test_fast_profile_corrects_underexposure_in_one_command() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            face_target_luma=140,
+            filter_speed=1.0,
+            min_step_ratio=0.05,
+            max_step_ratio=20.0,
+        ),
+        setter=lambda *args: writes.append(args),
+    )
+    frame = np.full((200, 300, 3), 50, dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        bbox=(80, 25, 200, 195),
+        face_bbox=(110, 40, 170, 100),
+        sample_age_frames=0,
+    )
+
+    controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 400)]
+
+
+def test_fast_profile_corrects_scene_overexposure_in_one_command() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            scene_target_luma=110,
+            filter_speed=1.0,
+            min_step_ratio=0.05,
+            max_step_ratio=20.0,
+        ),
+        setter=lambda *args: writes.append(args),
+    )
+
+    controller.observe(np.full((200, 300, 3), 250, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 66)]
+
+
+def test_fast_profile_uses_darkest_valid_subject() -> None:
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            face_target_luma=140,
+            filter_speed=1.0,
+            min_step_ratio=0.05,
+            max_step_ratio=20.0,
+            multi_subject_quantile=0.0,
+        ),
+        setter=lambda *_args: None,
+    )
+    frame = np.full((200, 300, 3), 220, dtype=np.uint8)
+    frame[40:100, 40:100] = 45
+    frame[40:100, 200:260] = 150
+    snapshots = [
+        SimpleNamespace(
+            bbox=(20, 20, 120, 195),
+            face_bbox=(40, 40, 100, 100),
+            sample_age_frames=0,
+        ),
+        SimpleNamespace(
+            bbox=(180, 20, 280, 195),
+            face_bbox=(200, 40, 260, 100),
+            sample_age_frames=0,
+        ),
+    ]
+
+    telemetry = controller.observe(frame, snapshots, now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_roi_count"] == 2
+    assert telemetry["adaptive_exposure_measured_luma"] == 45.0
+    assert telemetry["adaptive_exposure_requested_exposure"] == 400
+
+
 def test_configured_camera_exposure_is_controller_start_value() -> None:
     profile = _profile()
     profile.uvc_controls["exposure_time_absolute"] = 173

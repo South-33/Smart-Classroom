@@ -71,12 +71,16 @@ JETSON_CAMERA_PROFILES = {
             "initial_exposure": 150,
             "min_exposure": 20,
             "max_exposure": 400,
-            "face_target_luma": 125,
-            "person_target_luma": 115,
-            "scene_target_luma": 105,
-            "deadband_luma": 10,
-            "update_interval_seconds": 0.25,
+            "face_target_luma": 140,
+            "person_target_luma": 130,
+            "scene_target_luma": 110,
+            "deadband_luma": 8,
+            "update_interval_seconds": 0.1,
             "subject_hold_seconds": 1.25,
+            "filter_speed": 1.0,
+            "min_step_ratio": 0.05,
+            "max_step_ratio": 20.0,
+            "multi_subject_quantile": 0.0,
         },
         "flip_vertical": False,
         "flip_horizontal": False,
@@ -196,7 +200,7 @@ def write_runtime_config(
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build a Jetson-local TensorRT engine for the YOLO detector.")
-    parser.add_argument("--model", default="yolo26s.pt", help="Source YOLO .pt model path.")
+    parser.add_argument("--model", default="yolo26n.pt", help="Source YOLO .pt model path.")
     parser.add_argument("--output", help="Destination .engine path. Defaults beside the source model.")
     parser.add_argument("--imgsz", type=_positive_int, default=800, help="Export image size.")
     parser.add_argument("--batch", type=_positive_int, default=2, help="Maximum TensorRT batch size.")

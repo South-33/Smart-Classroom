@@ -177,13 +177,13 @@ If benchmark defaults need local fixture paths, adjust only the command argument
 On Orin Nano Super, the detector is the primary bottleneck. Build YOLO TensorRT engines on the Jetson itself because TensorRT plans are tied to the target GPU, TensorRT version, and shape profile.
 
 ```bash
-python tools/jetson_prepare_yolo_engine.py --model yolo26s.pt --imgsz 800 --batch 2 --write-config --face-det-size 320
-python tools/benchmark_yolo_only.py --model yolo26s.engine --mode predict track --max-frames 120
+python tools/jetson_prepare_yolo_engine.py --model yolo26n.pt --imgsz 800 --batch 2 --write-config --face-det-size 320
+python tools/benchmark_yolo_only.py --model yolo26n.engine --mode predict track --max-frames 120
 python tools/benchmark_full_pipeline.py --config .codex/jetson_runtime_config.json --max-frames 120
 python -m smartcampus.desktop
 ```
 
-The first dynamic FP16 `yolo26s.engine` build on the current Orin Nano Super took about `18m` and produced a `22.6MB` local engine. Keep the `.engine` file local and ignored; do not commit it. The prep command writes `.codex/jetson_runtime_config.json`, also ignored, so Jetson desktop runs auto-select the local TensorRT engine and Jetson-calibrated SCRFD size without breaking laptop defaults. Use `SMARTCAMPUS_CONFIG=/path/to/config.json` or `--config` only when intentionally overriding the default. PyTorch `half=True` was tested first and was slightly slower on this board while emitting per-frame deprecation warnings, so do not add it as a production runtime switch unless a fresh benchmark reverses that result.
+The current pilot uses a dynamic FP16 `yolo26n.engine` built on the Orin Nano Super; it is about `8.8MB`. Keep `.engine` files local and ignored because TensorRT plans are hardware/version specific. The prep command writes `.codex/jetson_runtime_config.json`, also ignored, so Jetson desktop runs auto-select the local TensorRT engine and Jetson-calibrated SCRFD size without breaking laptop defaults. Use `SMARTCAMPUS_CONFIG=/path/to/config.json` or `--config` only when intentionally overriding the default. PyTorch `half=True` was tested first and was slightly slower on this board while emitting per-frame deprecation warnings, so do not add it as a production runtime switch unless a fresh benchmark reverses that result.
 
 On the configured pilot Jetson, `~/.local/bin/smartcampus-desktop` wraps the venv command, so a normal terminal can launch the operator app with:
 
@@ -204,11 +204,17 @@ Latest July 2026 sanity run after the remote-desktop and camera bring-up, using 
 - Jetson Orin Nano Super: `15.38 FPS` on `phone_indoor_fullbody_walk.MOV`, `17.78 FPS` on `phone_backlit_close_walk.MOV`.
 - Current laptop Python environment: `31.18 FPS` and `40.32 FPS` on the same clips, but ONNX Runtime reported CPU-only face detection locally, so treat this as current-environment comparison rather than ideal laptop-GPU ceiling.
 
+The subsequent same-board `yolo26n.engine` comparison promoted `n` for the constrained Jetson pilot while leaving the portable YOLO26s preset family unchanged:
+
+- Indoor/backlit YOLO-only tracking improved from `23.17/20.04` to `28.86/25.44 FPS`; full live-like throughput improved from `14.04/17.00` to `16.92/19.79 FPS`.
+- Post-suppression usable-track yield stayed effectively equal on those fixtures. On three real Arducam clips, `n` retained or increased person observations; on the one-person low-light clip it reduced duplicate tracks from `1.78` to `0.99` per frame and improved full throughput from `9.76` to `11.09 FPS`.
+- Dual detector true batch improved from `16.87` to `18.20` pair-FPS, stacked inference from `18.54` to `21.35`, and parallel per-camera inference from `15.30` to `18.02`; person-box yield was `1.08` versus `1.02` per pair.
+
 Use the LAN SSH alias from `.codex/jetson.env` when available; it avoids overlay-network SSH prompts and is faster for repeated benchmark loops. Keep the overlay-network alias as the remote fallback.
 
-The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The current 16MP profile mirrors the tuned OBS intent with `2320x1744` MJPG first, `30 FPS`, manual exposure near the DirectShow `-5` setting (`exposure_time_absolute=313`), max gain, max saturation, 60 Hz anti-flicker, and backlight compensation `2`; it falls back through lower MJPG modes if the high mode is unavailable. The Arducam B0497 profile prefers `1920x1080` YUYV at `60 FPS`, manual UVC exposure with a calibrated `150` baseline, 60 Hz anti-flicker, and backlight compensation `1`. Its optional face-priority controller continuously meters empty-scene capture frames in idle preview and live runs, then lets current face boxes or YOLO head regions preempt that scene target as soon as AI evidence arrives. UVC updates are bounded and asynchronous at up to 4 Hz. The desktop Camera tab toggles and persists that controller.
+The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The current 16MP profile mirrors the tuned OBS intent with `2320x1744` MJPG first, `30 FPS`, manual exposure near the DirectShow `-5` setting (`exposure_time_absolute=313`), max gain, max saturation, 60 Hz anti-flicker, and backlight compensation `2`; it falls back through lower MJPG modes if the high mode is unavailable. The Arducam B0497 profile prefers `1920x1080` YUYV at `60 FPS`, manual UVC exposure with a calibrated `150` baseline, 60 Hz anti-flicker, and backlight compensation `1`. Its optional face-priority controller continuously meters empty-scene capture frames in idle preview and live runs, then lets current face boxes or YOLO head regions preempt that scene target as soon as AI evidence arrives. The pilot profile applies the full proportional correction in one command and uses the darkest valid subject when multiple people are visible. UVC updates are bounded and asynchronous at up to 10 Hz. The desktop Camera tab toggles and persists that controller.
 
-The exposure controller is not HDR and does not add a model pass. `tools/benchmark_adaptive_exposure.py` measured about `1.02 ms` per 1080p two-face metering update, or roughly `0.41%` of one CPU core at 4 Hz, on the pilot Orin.
+The exposure controller is not HDR and does not add a model pass. `tools/benchmark_adaptive_exposure.py` measured about `1.02 ms` per 1080p two-face metering update, or roughly `1.02%` of one CPU core at 10 Hz, on the pilot Orin.
 
 July 2026 USB/capture probe: the four Type-A ports can negotiate SuperSpeed when tested individually. In the current two-camera layout, Arducam is on the `5000M` USB3 path and directly reads `1920x1080` YUYV at `60 FPS`; the 16MP camera is on `480M` USB2 but still measures `2320x1744` MJPG at `29.97 FPS` because MJPG is compressed. Keep the Arducam on the SuperSpeed path first because it falls back to `1280x720@10` when it negotiates USB2.
 
