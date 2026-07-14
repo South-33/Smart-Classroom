@@ -223,10 +223,13 @@ class _IntSlider(_FloatSlider):  # pragma: no cover - exercised in manual deskto
 
 
 class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual desktop runs
+    overlay_clicked = Signal()
+
     def __init__(self, text: str = "") -> None:
         super().__init__(text)
         self._frame_image: QImage | None = None
         self._overlay_lines: list[str] = []
+        self._overlay_rect = QRect()
 
     def setText(self, text: str) -> None:  # noqa: N802 - Qt API
         self._frame_image = None
@@ -247,10 +250,24 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
 
     def setOverlayLines(self, lines: list[str]) -> None:  # noqa: N802 - Qt API
         self._overlay_lines = list(lines)
+        self.setCursor(Qt.CursorShape.PointingHandCursor if self._overlay_lines else Qt.CursorShape.ArrowCursor)
+        self.setToolTip("Clear displayed doorway events" if self._overlay_lines else "")
         self.update()
+
+    def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and not self._overlay_rect.isNull()
+            and self._overlay_rect.contains(event.position().toPoint())
+        ):
+            self.overlay_clicked.emit()
+            event.accept()
+            return
+        super().mousePressEvent(event)
 
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt API
         super().paintEvent(event)
+        self._overlay_rect = QRect()
         if self._frame_image is None or self._frame_image.isNull():
             return
         image_width = self._frame_image.width()
@@ -289,6 +306,7 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
         box_x = target.right() - box_width - 14
         box_y = target.bottom() - box_height - 14
         box = QRect(box_x, box_y, box_width, box_height)
+        self._overlay_rect = box
         painter.fillRect(box, QColor(3, 10, 8, 210))
         painter.setPen(QColor(78, 216, 152))
         painter.drawRect(box)
@@ -531,6 +549,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.diagnostic_history_key: str | None = None
         self._last_identity_profile_refresh = 0.0
         self._identity_profile_refresh_interval = 2.0
+        self._current_doorway_events: list[dict] = []
+        self._current_reconciled_entry_events: list[dict] = []
+        self._dismissed_doorway_event_keys: set[tuple[object, ...]] = set()
 
         self.setWindowTitle("SmartCampus Desktop Harness")
         self.resize(1680, 980)
@@ -606,6 +627,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             stage_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             stage_label.setMinimumSize(320, 220)
             stage_label.setOverlayLines([])
+            stage_label.overlay_clicked.connect(self._clear_displayed_doorway_events)
             stage_card_layout.addWidget(stage_label, 1)
             slot_meta = QLabel("No frame selected")
             slot_meta.setObjectName("muted")
@@ -2224,7 +2246,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     self._set_metric_mode("run")
                     self._update_metrics(focused_payload.get("metrics") or {})
                     self._update_tracks(focused_payload.get("tracks") or [])
-                    self._update_events(focused_payload.get("events") or [])
+                    self._update_events(
+                        focused_payload.get("events") or [],
+                        focused_payload.get("reconciled_entry_events") or [],
+                    )
                     self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
                     self._set_focus_hint()
         elif self.preview_active:
@@ -2857,7 +2882,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self._set_metric_mode("run")
                 self._update_metrics(focused_payload.get("metrics") or {})
                 self._update_tracks(focused_payload.get("tracks") or [])
-                self._update_events(focused_payload.get("events") or [])
+                self._update_events(
+                    focused_payload.get("events") or [],
+                    focused_payload.get("reconciled_entry_events") or [],
+                )
                 self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
         elif self.stopping_camera_job_ids:
             self.status_chip.setText("STOPPING")
@@ -2959,7 +2987,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._set_metric_mode("run")
         self._update_metrics(payload.get("metrics") or {})
         self._update_tracks(payload["tracks"])
-        self._update_events(payload["events"])
+        self._update_events(payload["events"], payload.get("reconciled_entry_events") or [])
         self._update_stage(payload)
         if payload["status"] == "completed" and payload["source_kind"] == "video" and not self.frame_history:
             history_payload = self.runtime.get_frame_history(self.current_job_id, start=0, limit=5000)
@@ -3228,29 +3256,113 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             format_enrollment_session_summary(track.get("enrollment_session"), track["decision_reason"])
         )
 
-    def _update_events(self, events: list[dict]) -> None:
+    def _doorway_event_key(self, event: dict, *, reconciled: bool) -> tuple[object, ...]:
+        scope = self.current_job_id or "no-job"
+        if reconciled:
+            return (
+                scope,
+                "reconciled",
+                str(event.get("event_id") or ""),
+                str(event.get("status") or ""),
+                int(event.get("last_update_frame_index") or -1),
+                round(float(event.get("confidence") or 0.0), 3),
+            )
+        return (
+            scope,
+            "raw",
+            int(event.get("track_id") or -1),
+            int(event.get("frame_index") or -1),
+            str(event.get("direction") or ""),
+        )
+
+    def _clear_displayed_doorway_events(self) -> None:
+        self._dismissed_doorway_event_keys.update(
+            self._doorway_event_key(event, reconciled=False)
+            for event in self._current_doorway_events
+        )
+        self._dismissed_doorway_event_keys.update(
+            self._doorway_event_key(event, reconciled=True)
+            for event in self._current_reconciled_entry_events
+        )
+        self._update_events(self._current_doorway_events, self._current_reconciled_entry_events)
+        self.status_message.setText("Doorway event display cleared")
+
+    def _update_events(self, events: list[dict], reconciled_entry_events: list[dict] | None = None) -> None:
+        self._current_doorway_events = list(events)
+        self._current_reconciled_entry_events = list(reconciled_entry_events or [])
+        visible_events = [
+            event
+            for event in self._current_doorway_events
+            if self._doorway_event_key(event, reconciled=False) not in self._dismissed_doorway_event_keys
+        ]
+        visible_reconciled = [
+            event
+            for event in self._current_reconciled_entry_events
+            if self._doorway_event_key(event, reconciled=True) not in self._dismissed_doorway_event_keys
+        ]
         self.event_list.clear()
         counts: dict[tuple[str, str], int] = {}
-        entered_counts: dict[str, int] = {}
         single_live_camera = len(self.active_camera_job_ids) == 1
-        for event in events:
-            direction = str(event.get("direction") or "")
-            label = str(event.get("label") or "Unknown")
-            key = (direction, label)
-            counts[key] = counts.get(key, 0) + 1
-            action = "possible entry" if direction == "entry" and single_live_camera else (
-                "entered" if direction == "entry" else "left"
-            )
-            self.event_list.addItem(
-                f"{action} | {label} | count {counts[key]} | frame {event['frame_index']}"
-            )
-            if direction == "entry":
-                entered_counts[label] = entered_counts.get(label, 0) + 1
+        if visible_reconciled:
+            for event in visible_reconciled:
+                status = str(event.get("status") or "pending").lower()
+                label = str(event.get("label") or "Unknown")
+                confidence = max(0.0, min(1.0, float(event.get("confidence") or 0.0)))
+                self.event_list.addItem(
+                    f"{status.replace('_', ' ')} entry | {label} | confidence {confidence:.0%} | "
+                    f"frame {int(event.get('last_update_frame_index') or event.get('first_seen_frame_index') or -1)}"
+                )
+        else:
+            for event in visible_events:
+                direction = str(event.get("direction") or "")
+                label = str(event.get("label") or "Unknown")
+                key = (direction, label)
+                counts[key] = counts.get(key, 0) + 1
+                action = "possible entry" if direction == "entry" and single_live_camera else (
+                    "entered" if direction == "entry" else "left"
+                )
+                confidence = _coerce_float(event.get("confidence"))
+                confidence_text = "" if confidence is None else f" | confidence {confidence:.0%}"
+                self.event_list.addItem(
+                    f"{action} | {label} | count {counts[key]}{confidence_text} | frame {event['frame_index']}"
+                )
 
-        overlay_lines = [
-            f"{'POSSIBLE ENTRY' if single_live_camera else 'ENTERED'} {label} x{count}"
-            for label, count in sorted(entered_counts.items(), key=lambda item: (-item[1], item[0].lower()))[:4]
-        ]
+        overlay_groups: dict[tuple[str, str], dict[str, float | int | None]] = {}
+        for event in visible_reconciled:
+            status = str(event.get("status") or "pending").lower()
+            if status not in {"pending", "provisional", "confirmed"}:
+                continue
+            action = "ENTERED" if status == "confirmed" else "POSSIBLE ENTRY"
+            label = str(event.get("label") or "Unknown")
+            key = (action, label)
+            group = overlay_groups.setdefault(key, {"count": 0, "confidence": None})
+            group["count"] = int(group["count"] or 0) + 1
+            confidence = _coerce_float(event.get("confidence"))
+            if confidence is not None:
+                group["confidence"] = max(float(group["confidence"] or 0.0), confidence)
+
+        if not self._current_reconciled_entry_events:
+            for event in visible_events:
+                if str(event.get("direction") or "") != "entry":
+                    continue
+                action = "POSSIBLE ENTRY" if single_live_camera else "ENTERED"
+                label = str(event.get("label") or "Unknown")
+                key = (action, label)
+                group = overlay_groups.setdefault(key, {"count": 0, "confidence": None})
+                group["count"] = int(group["count"] or 0) + 1
+                confidence = _coerce_float(event.get("confidence"))
+                if confidence is not None:
+                    group["confidence"] = max(float(group["confidence"] or 0.0), confidence)
+
+        overlay_lines = []
+        sorted_groups = sorted(
+            overlay_groups.items(),
+            key=lambda item: (-int(item[1]["count"] or 0), item[0][1].lower()),
+        )
+        for (action, label), group in sorted_groups[:4]:
+            confidence = group["confidence"]
+            confidence_text = "" if confidence is None else f" CONF {float(confidence):.0%}"
+            overlay_lines.append(f"{action} {label}{confidence_text} x{int(group['count'] or 0)}")
         for stage_label in self.stage_labels.values():
             if hasattr(stage_label, "setOverlayLines"):
                 stage_label.setOverlayLines(overlay_lines)

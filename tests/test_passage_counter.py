@@ -49,6 +49,8 @@ def test_passage_counter_counts_approach_then_near_disappearance_as_entry() -> N
         )
 
     assert [event.direction for event in events] == ["entry"]
+    assert events[0].confidence is not None
+    assert 0.0 <= events[0].confidence <= 1.0
 
 
 def test_passage_counter_counts_direct_approach_after_track_disappears() -> None:

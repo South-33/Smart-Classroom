@@ -185,3 +185,4 @@ class DoorEvent:
     occupancy: int
     frame_index: int
     timestamp_ms: float
+    confidence: float | None = None

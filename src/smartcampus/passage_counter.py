@@ -183,6 +183,7 @@ class DoorPassageCounter:
             occupancy=self.occupancy,
             frame_index=decision.frame_index,
             timestamp_ms=decision.timestamp_ms,
+            confidence=decision.confidence,
         )
 
     def _event_direction(self, detected_direction: str) -> str:
