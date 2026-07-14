@@ -19,6 +19,18 @@ from smartcampus.jobs import (
 from smartcampus.types import PersonTrack, TrackSnapshot
 
 
+def test_job_manager_applies_live_camera_orientation_override(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    config = CameraConfig(flip_vertical=False, flip_horizontal=False)
+    frame = np.arange(18, dtype=np.uint8).reshape(2, 3, 3)
+
+    assert np.array_equal(manager.normalize_camera_frame(0, frame, config), frame)
+
+    manager.set_camera_orientation(0, flip_vertical=True, flip_horizontal=False)
+
+    assert np.array_equal(manager.normalize_camera_frame(0, frame, config), np.flipud(frame))
+
+
 def make_track(
     embedding: np.ndarray | None,
     *,

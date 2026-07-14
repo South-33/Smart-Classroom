@@ -42,8 +42,10 @@ try:  # pragma: no cover - exercised manually when PySide6 is installed
         QPushButton,
         QScrollArea,
         QSlider,
+        QSpinBox,
         QSplitter,
         QStatusBar,
+        QStyle,
         QTableWidget,
         QTableWidgetItem,
         QTabWidget,
@@ -509,6 +511,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.preview_notifier.frame_ready.connect(self._tick_camera_preview)
         self.camera_slot_combos: dict[str, QComboBox] = {}
         self.camera_slot_hints: dict[str, QLabel] = {}
+        self.camera_control_combo: QComboBox | None = None
+        self.camera_controls_layout: QVBoxLayout | None = None
+        self.camera_controls_status: QLabel | None = None
+        self._loading_camera_controls = False
         self.stage_cards: dict[str, QWidget] = {}
         self.stage_labels: dict[str, QLabel] = {}
         self.stage_meta_labels: dict[str, QLabel] = {}
@@ -625,6 +631,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.tabs.addTab(self._wrap_tab_content(self._build_run_tab()), "RUN")
         self.tabs.addTab(self._wrap_tab_content(self._build_enrollment_tab()), "ENROLL")
         self.tabs.addTab(self._wrap_tab_content(self._build_benchmark_tab()), "BENCH")
+        self.tabs.addTab(self._wrap_tab_content(self._build_camera_controls_tab()), "CAMERA")
         self.tabs.currentChanged.connect(self._on_tab_changed)
         side_layout.addWidget(self.tabs)
         splitter.addWidget(side_panel)
@@ -1134,6 +1141,162 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         layout.addStretch(1)
         return tab
 
+    def _build_camera_controls_tab(self) -> QWidget:
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(8)
+
+        device_group = QGroupBox("CAMERA")
+        device_layout = QHBoxLayout(device_group)
+        self.camera_control_combo = QComboBox()
+        self.camera_control_combo.currentIndexChanged.connect(lambda _index: self._refresh_camera_controls())
+        refresh_button = QPushButton()
+        refresh_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_BrowserReload))
+        refresh_button.setToolTip("Refresh available controls")
+        refresh_button.setFixedWidth(34)
+        refresh_button.clicked.connect(self._refresh_camera_controls)
+        device_layout.addWidget(self.camera_control_combo, 1)
+        device_layout.addWidget(refresh_button)
+        layout.addWidget(device_group)
+
+        self.camera_controls_status = QLabel("Select a camera")
+        self.camera_controls_status.setObjectName("muted")
+        self.camera_controls_status.setWordWrap(True)
+        layout.addWidget(self.camera_controls_status)
+
+        controls_group = QGroupBox("AVAILABLE CONTROLS")
+        self.camera_controls_layout = QVBoxLayout(controls_group)
+        self.camera_controls_layout.setSpacing(6)
+        layout.addWidget(controls_group)
+        layout.addStretch(1)
+        return tab
+
+    def _populate_camera_control_devices(self, cameras: list[dict]) -> None:
+        if self.camera_control_combo is None:
+            return
+        previous = self.camera_control_combo.currentData()
+        self.camera_control_combo.blockSignals(True)
+        self.camera_control_combo.clear()
+        self.camera_control_combo.addItem("Choose a camera", None)
+        for camera in cameras:
+            self.camera_control_combo.addItem(str(camera["name"]), int(camera["index"]))
+        selected = self.camera_control_combo.findData(previous)
+        if selected < 0 and cameras:
+            selected = 1
+        self.camera_control_combo.setCurrentIndex(max(0, selected))
+        self.camera_control_combo.blockSignals(False)
+
+    def _clear_camera_control_rows(self) -> None:
+        if self.camera_controls_layout is None:
+            return
+        while self.camera_controls_layout.count():
+            item = self.camera_controls_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+    def _refresh_camera_controls(self) -> None:
+        if self.camera_control_combo is None or self.camera_controls_layout is None:
+            return
+        camera_index = self.camera_control_combo.currentData()
+        self._clear_camera_control_rows()
+        if camera_index is None:
+            if self.camera_controls_status is not None:
+                self.camera_controls_status.setText("Select a camera")
+            return
+        try:
+            payload = self.runtime.camera_controls(int(camera_index))
+        except Exception as exc:
+            if self.camera_controls_status is not None:
+                self.camera_controls_status.setText(str(exc))
+            return
+        if self.camera_controls_status is not None:
+            self.camera_controls_status.setText(
+                f"{payload['camera_name']} | profile {payload['profile_id']} | live + saved"
+            )
+        self._loading_camera_controls = True
+        try:
+            for control in payload.get("controls") or []:
+                self._add_camera_control_row(int(camera_index), control)
+        finally:
+            self._loading_camera_controls = False
+
+    def _add_camera_control_row(self, camera_index: int, control: dict) -> None:
+        if self.camera_controls_layout is None:
+            return
+        row = QWidget()
+        row_layout = QHBoxLayout(row)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        label = QLabel(str(control.get("label") or control.get("name")))
+        label.setMinimumWidth(185)
+        row_layout.addWidget(label)
+        control_name = str(control["name"])
+        current_value = control.get("value")
+        disabled = bool(control.get("inactive") or control.get("read_only"))
+
+        if control.get("type") in {"menu", "integer_menu"} and control.get("options"):
+            editor = QComboBox()
+            for option in control["options"]:
+                editor.addItem(str(option["label"]), int(option["value"]))
+            selected = editor.findData(int(current_value or 0))
+            editor.setCurrentIndex(max(0, selected))
+            editor.currentIndexChanged.connect(
+                lambda _index, widget=editor, name=control_name: self._apply_camera_control(
+                    camera_index, name, widget.currentData()
+                )
+            )
+        elif control.get("type") == "bool":
+            editor = QCheckBox()
+            editor.setChecked(bool(current_value))
+            editor.stateChanged.connect(
+                lambda _state, widget=editor, name=control_name: self._apply_camera_control(
+                    camera_index, name, widget.isChecked()
+                )
+            )
+        else:
+            editor = QSpinBox()
+            minimum = control.get("minimum")
+            maximum = control.get("maximum")
+            editor.setRange(
+                -2_147_483_647 if minimum is None else int(minimum),
+                2_147_483_647 if maximum is None else int(maximum),
+            )
+            editor.setSingleStep(max(1, int(control.get("step") or 1)))
+            editor.setValue(int(current_value or 0))
+            editor.editingFinished.connect(
+                lambda widget=editor, name=control_name: self._apply_camera_control(
+                    camera_index, name, widget.value()
+                )
+            )
+        editor.setEnabled(not disabled)
+        row_layout.addWidget(editor, 1)
+
+        reset_button = QPushButton()
+        reset_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_BrowserReload))
+        reset_button.setToolTip("Reset to camera default")
+        reset_button.setFixedWidth(34)
+        reset_button.setEnabled(not disabled and control.get("default") is not None)
+        reset_button.clicked.connect(
+            lambda _checked=False, name=control_name, value=control.get("default"): self._apply_camera_control(
+                camera_index, name, value
+            )
+        )
+        row_layout.addWidget(reset_button)
+        self.camera_controls_layout.addWidget(row)
+
+    def _apply_camera_control(self, camera_index: int, name: str, value: Any) -> None:
+        if self._loading_camera_controls or value is None:
+            return
+        try:
+            self.runtime.set_camera_control(camera_index, name, value)
+        except Exception as exc:
+            self._show_error(str(exc))
+            self._refresh_camera_controls()
+            return
+        self._show_info(f"Camera {camera_index}: {name} = {value}")
+        self._refresh_camera_controls()
+
     def _build_benchmark_tab(self) -> QWidget:
         tab = QWidget()
         layout = QVBoxLayout(tab)
@@ -1524,6 +1687,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _populate_camera_list(self, cameras: list[dict]) -> None:
         self.current_camera_devices = cameras
+        self._populate_camera_control_devices(cameras)
         previous_selection = {
             slot_id: None if self._selected_camera(slot_id) is None else int(self._selected_camera(slot_id)["index"])
             for slot_id in self.CAMERA_SLOT_IDS
@@ -1649,6 +1813,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _on_tab_changed(self, _index: int) -> None:
         if self._identity_tab_is_active():
             self._refresh_active_enrollment_if_due(force=True)
+        elif self.tabs.tabText(self.tabs.currentIndex()) == "CAMERA":
+            self._refresh_camera_controls()
 
     def _refresh_benchmarks(self) -> None:
         selected_event_ids = set(self._selected_event_ids())

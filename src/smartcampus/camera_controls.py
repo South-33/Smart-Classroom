@@ -1,0 +1,112 @@
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+from typing import Any
+
+
+_CONTROL_RE = re.compile(
+    r"^\s*([A-Za-z0-9_]+)\s+0x[0-9A-Fa-f]+\s+\(([^)]+)\)\s*:\s*(.*)$"
+)
+_MENU_RE = re.compile(r"^\s*(\d+)\s*:\s*(.+?)\s*$")
+_ATTRIBUTE_RE = re.compile(r"\b(min|max|step|default|value)=(-?\d+(?:\.\d+)?)")
+
+
+class CameraControlError(RuntimeError):
+    pass
+
+
+def parse_v4l2_controls(output: str) -> list[dict[str, Any]]:
+    controls: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    for line in output.splitlines():
+        match = _CONTROL_RE.match(line)
+        if match:
+            name, control_type, details = match.groups()
+            attrs = {key: _number(value) for key, value in _ATTRIBUTE_RE.findall(details)}
+            flags_match = re.search(r"\bflags=([^\s]+(?:,\s*[^\s]+)*)", details)
+            flags = [] if flags_match is None else [part.strip() for part in flags_match.group(1).split(",")]
+            current = {
+                "name": name,
+                "label": name.replace("_", " ").title(),
+                "type": control_type.strip().lower(),
+                "minimum": attrs.get("min"),
+                "maximum": attrs.get("max"),
+                "step": attrs.get("step", 1),
+                "default": attrs.get("default"),
+                "value": attrs.get("value"),
+                "options": [],
+                "flags": flags,
+                "inactive": "inactive" in flags,
+                "read_only": "read-only" in flags,
+                "source": "driver",
+            }
+            controls.append(current)
+            continue
+        menu_match = _MENU_RE.match(line)
+        if current is not None and current["type"] in {"menu", "integer_menu"} and menu_match:
+            current["options"].append({"value": int(menu_match.group(1)), "label": menu_match.group(2)})
+    return controls
+
+
+def list_camera_controls(camera_index: int) -> list[dict[str, Any]]:
+    if not sys.platform.startswith("linux"):
+        return []
+    executable = shutil.which("v4l2-ctl")
+    if executable is None:
+        raise CameraControlError("v4l2-ctl is not installed")
+    result = subprocess.run(
+        [executable, "-d", f"/dev/video{int(camera_index)}", "--list-ctrls-menus"],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=3.0,
+    )
+    if result.returncode != 0:
+        raise CameraControlError(result.stderr.strip() or f"Unable to query camera {camera_index} controls")
+    return parse_v4l2_controls(result.stdout)
+
+
+def set_camera_control(camera_index: int, name: str, value: int | float | bool) -> None:
+    controls = {item["name"]: item for item in list_camera_controls(camera_index)}
+    control = controls.get(str(name))
+    if control is None:
+        raise CameraControlError(f"Camera {camera_index} does not expose control '{name}'")
+    if control["read_only"]:
+        raise CameraControlError(f"Camera control '{name}' is read-only")
+    normalized = _normalize_value(control, value)
+    executable = shutil.which("v4l2-ctl")
+    if executable is None:
+        raise CameraControlError("v4l2-ctl is not installed")
+    result = subprocess.run(
+        [executable, "-d", f"/dev/video{int(camera_index)}", "--set-ctrl", f"{name}={normalized}"],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=3.0,
+    )
+    if result.returncode != 0:
+        raise CameraControlError(result.stderr.strip() or f"Unable to set camera control '{name}'")
+
+
+def _normalize_value(control: dict[str, Any], value: int | float | bool) -> str:
+    if control["type"] == "bool":
+        return "1" if bool(value) else "0"
+    number = int(round(float(value)))
+    minimum = control.get("minimum")
+    maximum = control.get("maximum")
+    if minimum is not None and number < int(minimum):
+        raise CameraControlError(f"{control['name']} must be >= {int(minimum)}")
+    if maximum is not None and number > int(maximum):
+        raise CameraControlError(f"{control['name']} must be <= {int(maximum)}")
+    options = {int(item["value"]) for item in control.get("options") or []}
+    if options and number not in options:
+        raise CameraControlError(f"{control['name']} does not support value {number}")
+    return str(number)
+
+
+def _number(value: str) -> int | float:
+    number = float(value)
+    return int(number) if number.is_integer() else number

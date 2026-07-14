@@ -598,6 +598,8 @@ To disable liveness checking entirely:
 
 Camera orientation is configured per named camera profile. `flip_vertical` handles upside-down mounted modules, and `flip_horizontal` mirrors operator-facing cameras. The local `config.json` maps only `Integrated Camera` to `integrated_camera_mirrored`; USB camera profiles keep `flip_horizontal: false`.
 
+The desktop `CAMERA` tab discovers the controls actually exposed by the selected Linux V4L2 device, applies changes while preview or live processing is active, and saves values into that camera's matched profile in the runtime config. Software orientation changes are also live. The Jetson Arducam baseline uses manual exposure (`auto_exposure=1`) with `exposure_time_absolute=400`; explicit runtime-config regeneration preserves later UI tuning instead of restoring defaults.
+
 ---
 
 ## What to Measure

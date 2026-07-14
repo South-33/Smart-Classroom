@@ -16,6 +16,57 @@ import smartcampus.runtime as runtime_module
 from smartcampus.runtime import SmartCampusRuntime
 
 
+def test_runtime_camera_control_persists_to_matched_device_profile(tmp_path, monkeypatch) -> None:
+    import smartcampus.camera_controls as camera_controls_module
+
+    config_path = tmp_path / "jetson_runtime_config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profile_id": "default",
+                    "device_profiles": {"Arducam B0497": "jetson_arducam"},
+                    "profiles": {
+                        "jetson_arducam": {
+                            "flip_vertical": False,
+                            "flip_horizontal": False,
+                            "uvc_controls": {"gain": 100},
+                        }
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        config_path=config_path,
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    monkeypatch.setattr(runtime, "_camera_name_hint_for_index", lambda _index: "Arducam B0497 (USB3)")
+    applied: list[tuple[int, str, object]] = []
+    monkeypatch.setattr(
+        camera_controls_module,
+        "set_camera_control",
+        lambda index, name, value: applied.append((index, name, value)),
+    )
+    monkeypatch.setattr(camera_controls_module, "list_camera_controls", lambda _index: [])
+
+    runtime.set_camera_control(0, "gain", 321)
+    runtime.set_camera_control(0, "flip_vertical", True)
+
+    saved = json.loads(config_path.read_text(encoding="utf-8"))
+    profile = saved["camera"]["profiles"]["jetson_arducam"]
+    assert applied == [(0, "gain", 321)]
+    assert profile["uvc_controls"]["gain"] == 321
+    assert profile["flip_vertical"] is True
+    controls = {item["name"]: item for item in runtime.camera_controls(0)["controls"]}
+    assert controls["flip_vertical"]["value"] == 1
+
+
 def test_runtime_exposes_yolo26_main_presets(tmp_path) -> None:
     runtime = SmartCampusRuntime(
         jobs_dir=tmp_path / "jobs",

@@ -55,7 +55,8 @@ JETSON_CAMERA_PROFILES = {
         "exposure": None,
         "backlight_compensation": 1,
         "uvc_controls": {
-            "auto_exposure": 0,
+            "auto_exposure": 1,
+            "exposure_time_absolute": 400,
             "brightness": 0,
             "contrast": 10,
             "saturation": 10,
@@ -141,6 +142,12 @@ def write_runtime_config(
     face_det_size: int,
     jetson_camera_profiles: bool = True,
 ) -> Path:
+    existing_payload: dict[str, Any] = {}
+    if output_config_path.exists():
+        try:
+            existing_payload = json.loads(output_config_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            existing_payload = {}
     payload = json.loads(base_config_path.read_text(encoding="utf-8"))
     model = payload.setdefault("model", {})
     model["yolo_model"] = str(engine_path)
@@ -152,6 +159,19 @@ def write_runtime_config(
         device_profiles.update(JETSON_CAMERA_DEVICE_PROFILES)
         profiles = camera.setdefault("profiles", {})
         profiles.update(JETSON_CAMERA_PROFILES)
+        existing_profiles = dict((existing_payload.get("camera") or {}).get("profiles") or {})
+        for profile_id in JETSON_CAMERA_PROFILES:
+            existing_profile = dict(existing_profiles.get(profile_id) or {})
+            if not existing_profile:
+                continue
+            generated_profile = profiles[profile_id]
+            generated_profile["uvc_controls"] = {
+                **dict(generated_profile.get("uvc_controls") or {}),
+                **dict(existing_profile.get("uvc_controls") or {}),
+            }
+            for key in ("flip_vertical", "flip_horizontal"):
+                if key in existing_profile:
+                    generated_profile[key] = bool(existing_profile[key])
     output_config_path.parent.mkdir(parents=True, exist_ok=True)
     output_config_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return output_config_path

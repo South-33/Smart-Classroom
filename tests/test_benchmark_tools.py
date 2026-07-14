@@ -613,8 +613,44 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 100
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_fps"] == [60, 90, 30, 15]
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_resolutions"][0] == [1920, 1080]
-    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["auto_exposure"] == 0
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["auto_exposure"] == 1
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["exposure_time_absolute"] == 400
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["flip_vertical"] is False
+
+
+def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_path: Path) -> None:
+    base_config = tmp_path / "config.json"
+    base_config.write_text(json.dumps({"model": {}}), encoding="utf-8")
+    output_config = tmp_path / ".codex" / "jetson_runtime_config.json"
+    output_config.parent.mkdir(parents=True)
+    output_config.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profiles": {
+                        "jetson_arducam_b0497_1080p60_yuyv": {
+                            "uvc_controls": {"gain": 777, "exposure_time_absolute": 321},
+                            "flip_vertical": True,
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    jetson_prepare_yolo_engine.write_runtime_config(
+        base_config_path=base_config,
+        output_config_path=output_config,
+        engine_path=Path("yolo26s.engine"),
+        face_det_size=320,
+    )
+
+    payload = json.loads(output_config.read_text(encoding="utf-8"))
+    profile = payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]
+    assert profile["uvc_controls"]["gain"] == 777
+    assert profile["uvc_controls"]["exposure_time_absolute"] == 321
+    assert profile["flip_vertical"] is True
 
 
 def test_jetson_remote_loop_builds_scp_command_with_options(tmp_path: Path) -> None:

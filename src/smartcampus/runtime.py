@@ -947,10 +947,95 @@ class SmartCampusRuntime:
             )
         return {"cameras": cameras}
 
+    def camera_controls(self, camera_index: int) -> dict:
+        from .camera_controls import list_camera_controls
+
+        camera_cfg = self._resolved_camera_config_for_index(camera_index)
+        flip_vertical, flip_horizontal = self.job_manager.camera_orientation(camera_index, camera_cfg)
+        controls = list_camera_controls(camera_index)
+        controls.extend(
+            [
+                {
+                    "name": "flip_vertical",
+                    "label": "Flip Vertical",
+                    "type": "bool",
+                    "value": int(flip_vertical),
+                    "default": int(camera_cfg.active_profile().flip_vertical),
+                    "minimum": 0,
+                    "maximum": 1,
+                    "step": 1,
+                    "options": [],
+                    "flags": [],
+                    "inactive": False,
+                    "read_only": False,
+                    "source": "software",
+                },
+                {
+                    "name": "flip_horizontal",
+                    "label": "Flip Horizontal",
+                    "type": "bool",
+                    "value": int(flip_horizontal),
+                    "default": int(camera_cfg.active_profile().flip_horizontal),
+                    "minimum": 0,
+                    "maximum": 1,
+                    "step": 1,
+                    "options": [],
+                    "flags": [],
+                    "inactive": False,
+                    "read_only": False,
+                    "source": "software",
+                },
+            ]
+        )
+        return {
+            "camera_index": int(camera_index),
+            "camera_name": self._camera_name_hint_for_index(camera_index) or f"Camera {camera_index}",
+            "profile_id": camera_cfg.profile_id,
+            "controls": controls,
+        }
+
+    def set_camera_control(self, camera_index: int, name: str, value: int | float | bool) -> dict:
+        from .camera_controls import set_camera_control
+
+        normalized_name = str(name).strip()
+        if normalized_name in {"flip_vertical", "flip_horizontal"}:
+            camera_cfg = self._resolved_camera_config_for_index(camera_index)
+            vertical, horizontal = self.job_manager.camera_orientation(camera_index, camera_cfg)
+            if normalized_name == "flip_vertical":
+                vertical = bool(value)
+            else:
+                horizontal = bool(value)
+            self.job_manager.set_camera_orientation(
+                camera_index,
+                flip_vertical=vertical,
+                flip_horizontal=horizontal,
+            )
+        else:
+            set_camera_control(camera_index, normalized_name, value)
+        self._persist_camera_control(camera_index, normalized_name, value)
+        return self.camera_controls(camera_index)
+
+    def _persist_camera_control(self, camera_index: int, name: str, value: int | float | bool) -> None:
+        if self.config_path is None or not self.config_path.exists():
+            return
+        payload = json.loads(self.config_path.read_text(encoding="utf-8"))
+        camera_payload = payload.setdefault("camera", {})
+        camera_cfg = load_config(self.config_path).camera
+        profile_id = camera_cfg.resolved_profile_id(self._camera_name_hint_for_index(camera_index))
+        if profile_id == "default":
+            target = camera_payload
+        else:
+            target = camera_payload.setdefault("profiles", {}).setdefault(profile_id, {})
+        if name in {"flip_vertical", "flip_horizontal"}:
+            target[name] = bool(value)
+        else:
+            target.setdefault("uvc_controls", {})[name] = value
+        temporary = self.config_path.with_suffix(self.config_path.suffix + ".tmp")
+        temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(self.config_path)
+
     def preview_camera(self, camera_index: int) -> dict:
         from .camera_denoise import create_camera_denoiser
-        from .pipeline import normalize_camera_frame
-
         with self.preview_lock:
             session = self.preview_sessions.get(camera_index)
             if session is None:
@@ -979,7 +1064,7 @@ class SmartCampusRuntime:
             raise RuntimeError("Camera preview frame is unavailable")
         camera_cfg = session.get("config") or self._resolved_camera_config_for_index(camera_index)
         normalize_started = time.perf_counter()
-        frame = np.ascontiguousarray(normalize_camera_frame(frame, camera_cfg))
+        frame = np.ascontiguousarray(self.job_manager.normalize_camera_frame(camera_index, frame, camera_cfg))
         denoiser = session.get("denoiser")
         denoise_result = denoiser.process(frame) if denoiser is not None else None
         normalize_ms = (time.perf_counter() - normalize_started) * 1000.0

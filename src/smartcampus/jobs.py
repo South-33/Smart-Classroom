@@ -336,6 +336,35 @@ class JobManager:
         self.root_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
         self._jobs: dict[str, JobRecord] = {}
+        self._camera_orientation_overrides: dict[int, tuple[bool, bool]] = {}
+
+    def set_camera_orientation(self, camera_index: int, *, flip_vertical: bool, flip_horizontal: bool) -> None:
+        with self._lock:
+            self._camera_orientation_overrides[int(camera_index)] = (bool(flip_vertical), bool(flip_horizontal))
+
+    def camera_orientation(self, camera_index: int, camera_cfg) -> tuple[bool, bool]:
+        with self._lock:
+            override = self._camera_orientation_overrides.get(int(camera_index))
+        if override is not None:
+            return override
+        profile = camera_cfg.active_profile()
+        return bool(profile.flip_vertical), bool(profile.flip_horizontal)
+
+    def normalize_camera_frame(self, camera_index: int, frame: np.ndarray, camera_cfg) -> np.ndarray:
+        from .pipeline import normalize_camera_frame
+
+        normalized = normalize_camera_frame(frame, camera_cfg)
+        profile = camera_cfg.active_profile()
+        desired_vertical, desired_horizontal = self.camera_orientation(camera_index, camera_cfg)
+        delta_vertical = bool(profile.flip_vertical) != desired_vertical
+        delta_horizontal = bool(profile.flip_horizontal) != desired_horizontal
+        if delta_vertical and delta_horizontal:
+            return cv2.flip(normalized, -1)
+        if delta_vertical:
+            return cv2.flip(normalized, 0)
+        if delta_horizontal:
+            return cv2.flip(normalized, 1)
+        return normalized
 
     def create_video_job(
         self,
@@ -575,7 +604,7 @@ class JobManager:
             ok, probe = capture.read()
             if not ok or probe is None or probe.size == 0:
                 raise RuntimeError(f"Unable to read frames from source: {camera_index}")
-            probe = normalize_camera_frame(probe, config.camera)
+            probe = self.normalize_camera_frame(camera_index, probe, config.camera)
             if not _frame_has_signal(probe):
                 raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
             camera_denoiser = create_camera_denoiser(config.camera)
@@ -625,7 +654,7 @@ class JobManager:
                                 read_state.ended = True
                                 read_condition.notify_all()
                             return
-                        frame = normalize_camera_frame(frame, config.camera)
+                        frame = self.normalize_camera_frame(camera_index, frame, config.camera)
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
                         if previous_timestamp_ms is not None:
                             interval_seconds = max(0.001, (timestamp_ms - previous_timestamp_ms) / 1000.0)
@@ -938,7 +967,7 @@ class JobManager:
                 if not ok or probe is None or probe.size == 0:
                     capture.release()
                     raise RuntimeError(f"Unable to read frames from source: {camera_index}")
-                probe = normalize_camera_frame(probe, config.camera)
+                probe = self.normalize_camera_frame(camera_index, probe, config.camera)
                 if not _frame_has_signal(probe):
                     capture.release()
                     raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
@@ -1041,7 +1070,7 @@ class JobManager:
                                     read_states[slot_id].ended = True
                                 read_condition.notify_all()
                             return
-                        frame = normalize_camera_frame(frame, config.camera)
+                        frame = self.normalize_camera_frame(camera_index, frame, config.camera)
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
                         with read_condition:
                             for slot_id in slots:
