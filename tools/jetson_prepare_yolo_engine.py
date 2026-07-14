@@ -53,7 +53,7 @@ JETSON_CAMERA_PROFILES = {
         "fps": 60,
         "forced_fps": None,
         "exposure": None,
-        "backlight_compensation": 1,
+        "backlight_compensation": 0,
         "uvc_controls": {
             "auto_exposure": 1,
             "exposure_time_absolute": 150,
@@ -63,7 +63,7 @@ JETSON_CAMERA_PROFILES = {
             "white_balance_automatic": 1,
             "gain": 100,
             "power_line_frequency": 2,
-            "backlight_compensation": 1,
+            "backlight_compensation": 0,
         },
         "adaptive_exposure": {
             "available": True,
@@ -84,6 +84,20 @@ JETSON_CAMERA_PROFILES = {
             "face_meter_percentile": 25.0,
             "person_meter_percentile": 30.0,
             "scene_meter_percentile": 60.0,
+            "firmware_low_light_available": True,
+            "firmware_low_light_backlight_control": "backlight_compensation",
+            "firmware_low_light_auto_control": "auto_exposure",
+            "firmware_low_light_normal_backlight_value": 0,
+            "firmware_low_light_enabled_backlight_value": 1,
+            "firmware_low_light_manual_exposure_value": 1,
+            "firmware_low_light_auto_exposure_value": 0,
+            "firmware_low_light_enable_scene_luma": 45.0,
+            "firmware_low_light_disable_scene_luma": 170.0,
+            "firmware_low_light_exit_exposure": 100,
+            "firmware_low_light_probe_interval_seconds": 0.5,
+            "firmware_low_light_min_dwell_seconds": 2.0,
+            "exposure_response_power": 1.0,
+            "post_write_settle_seconds": 0.06,
         },
         "flip_vertical": False,
         "flip_horizontal": False,
@@ -193,6 +207,19 @@ def write_runtime_config(
                 **dict(generated_profile.get("adaptive_exposure") or {}),
                 **dict(existing_profile.get("adaptive_exposure") or {}),
             }
+            adaptive = generated_profile["adaptive_exposure"]
+            if adaptive.get("firmware_low_light_available"):
+                controls = generated_profile["uvc_controls"]
+                controls[str(adaptive["firmware_low_light_auto_control"])] = int(
+                    adaptive["firmware_low_light_manual_exposure_value"]
+                )
+                controls[str(adaptive["firmware_low_light_backlight_control"])] = int(
+                    adaptive["firmware_low_light_normal_backlight_value"]
+                )
+                exposure = int(controls["exposure_time_absolute"])
+                if not int(adaptive["min_exposure"]) <= exposure <= int(adaptive["max_exposure"]):
+                    exposure = int(adaptive["initial_exposure"])
+                controls["exposure_time_absolute"] = exposure
             for key in ("flip_vertical", "flip_horizontal"):
                 if key in existing_profile:
                     generated_profile[key] = bool(existing_profile[key])

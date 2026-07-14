@@ -358,11 +358,16 @@ class JobManager:
         if controller is not None:
             controller.set_enabled(bool(enabled))
 
-    def set_camera_exposure_baseline(self, camera_index: int, exposure: int | float) -> None:
+    def set_camera_control_state(
+        self,
+        camera_index: int,
+        name: str,
+        value: int | float | bool,
+    ) -> None:
         with self._lock:
             controller = self._adaptive_exposure_controllers.get(int(camera_index))
         if controller is not None:
-            controller.set_current_exposure(int(round(float(exposure))))
+            controller.set_current_control(name, value)
 
     def _register_adaptive_exposure_controller(self, camera_index: int, controller: Any) -> None:
         if controller is None:

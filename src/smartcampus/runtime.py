@@ -1039,8 +1039,7 @@ class SmartCampusRuntime:
             )
         else:
             set_camera_control(camera_index, normalized_name, value)
-            if normalized_name == "exposure_time_absolute":
-                self.job_manager.set_camera_exposure_baseline(camera_index, value)
+            self.job_manager.set_camera_control_state(camera_index, normalized_name, value)
         self._persist_camera_control(camera_index, normalized_name, value)
         return self.camera_controls(camera_index)
 

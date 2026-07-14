@@ -710,10 +710,10 @@ def configure_camera_capture(
                     continue
                 frame = normalize_camera_frame(frame, camera_cfg)
                 if _frame_has_signal(frame):
-                    # Arducam's B0497 low-light procedure starts the stream
-                    # before switching backlight compensation into HCG mode.
-                    # Reapply only native UVC controls here so format/FPS
-                    # negotiation is not restarted after the first good frame.
+                    # Some UVC controls only stick after streaming begins.
+                    # Reapply the profile's normal startup state here; the
+                    # exposure controller may enter firmware low-light mode
+                    # later without restarting format/FPS negotiation.
                     _apply_v4l2_uvc_controls(camera_index, camera_cfg)
                     actual_h, actual_w = frame.shape[:2]
                     negotiation.delivered_width = int(actual_w)

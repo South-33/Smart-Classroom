@@ -154,6 +154,20 @@ class AdaptiveExposureConfig:
     face_meter_percentile: float = 30.0
     person_meter_percentile: float = 35.0
     scene_meter_percentile: float = 60.0
+    firmware_low_light_available: bool = False
+    firmware_low_light_backlight_control: str = "backlight_compensation"
+    firmware_low_light_auto_control: str = "auto_exposure"
+    firmware_low_light_normal_backlight_value: int = 0
+    firmware_low_light_enabled_backlight_value: int = 1
+    firmware_low_light_manual_exposure_value: int = 1
+    firmware_low_light_auto_exposure_value: int = 0
+    firmware_low_light_enable_scene_luma: float = 45.0
+    firmware_low_light_disable_scene_luma: float = 170.0
+    firmware_low_light_exit_exposure: int = 100
+    firmware_low_light_probe_interval_seconds: float = 0.5
+    firmware_low_light_min_dwell_seconds: float = 2.0
+    exposure_response_power: float = 1.0
+    post_write_settle_seconds: float = 0.0
     face_padding_ratio: float = 0.08
     head_width_ratio: float = 0.62
     head_height_ratio: float = 0.38
@@ -491,6 +505,78 @@ def _parse_adaptive_exposure(
         ),
         scene_meter_percentile=float(
             value.get("scene_meter_percentile", default.scene_meter_percentile)
+        ),
+        firmware_low_light_available=bool(
+            value.get("firmware_low_light_available", default.firmware_low_light_available)
+        ),
+        firmware_low_light_backlight_control=str(
+            value.get(
+                "firmware_low_light_backlight_control",
+                default.firmware_low_light_backlight_control,
+            )
+        ),
+        firmware_low_light_auto_control=str(
+            value.get("firmware_low_light_auto_control", default.firmware_low_light_auto_control)
+        ),
+        firmware_low_light_normal_backlight_value=int(
+            value.get(
+                "firmware_low_light_normal_backlight_value",
+                default.firmware_low_light_normal_backlight_value,
+            )
+        ),
+        firmware_low_light_enabled_backlight_value=int(
+            value.get(
+                "firmware_low_light_enabled_backlight_value",
+                default.firmware_low_light_enabled_backlight_value,
+            )
+        ),
+        firmware_low_light_manual_exposure_value=int(
+            value.get(
+                "firmware_low_light_manual_exposure_value",
+                default.firmware_low_light_manual_exposure_value,
+            )
+        ),
+        firmware_low_light_auto_exposure_value=int(
+            value.get(
+                "firmware_low_light_auto_exposure_value",
+                default.firmware_low_light_auto_exposure_value,
+            )
+        ),
+        firmware_low_light_enable_scene_luma=float(
+            value.get(
+                "firmware_low_light_enable_scene_luma",
+                default.firmware_low_light_enable_scene_luma,
+            )
+        ),
+        firmware_low_light_disable_scene_luma=float(
+            value.get(
+                "firmware_low_light_disable_scene_luma",
+                default.firmware_low_light_disable_scene_luma,
+            )
+        ),
+        firmware_low_light_exit_exposure=int(
+            value.get(
+                "firmware_low_light_exit_exposure",
+                default.firmware_low_light_exit_exposure,
+            )
+        ),
+        firmware_low_light_probe_interval_seconds=float(
+            value.get(
+                "firmware_low_light_probe_interval_seconds",
+                default.firmware_low_light_probe_interval_seconds,
+            )
+        ),
+        firmware_low_light_min_dwell_seconds=float(
+            value.get(
+                "firmware_low_light_min_dwell_seconds",
+                default.firmware_low_light_min_dwell_seconds,
+            )
+        ),
+        exposure_response_power=float(
+            value.get("exposure_response_power", default.exposure_response_power)
+        ),
+        post_write_settle_seconds=float(
+            value.get("post_write_settle_seconds", default.post_write_settle_seconds)
         ),
         face_padding_ratio=float(value.get("face_padding_ratio", default.face_padding_ratio)),
         head_width_ratio=float(value.get("head_width_ratio", default.head_width_ratio)),

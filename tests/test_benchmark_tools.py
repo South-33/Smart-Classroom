@@ -16,6 +16,7 @@ from tools import benchmark_face_detector
 from tools import benchmark_full_pipeline
 from tools import benchmark_yolo_only
 from tools import camera_diagnostics
+from tools import calibrate_camera_exposure
 from tools import check_runtime_acceleration
 from tools import evaluate_pad_models
 from tools import evaluate_passage_counter
@@ -33,6 +34,17 @@ def test_yolo_benchmark_resolves_models_without_duplicates() -> None:
     )
 
     assert models == ["yolo26n.pt", "yolo26s.pt"]
+
+
+def test_camera_exposure_calibration_recovers_inverse_response_gamma() -> None:
+    exposures = np.asarray([20, 40, 80, 160, 320], dtype=np.float64)
+    lumas = 7.0 * np.power(exposures, 0.55)
+
+    fit = calibrate_camera_exposure.fit_response_power(exposures, lumas)
+
+    assert fit["response_gamma"] == pytest.approx(0.55, abs=1e-5)
+    assert fit["exposure_response_power"] == pytest.approx(1.0 / 0.55, abs=1e-5)
+    assert fit["r_squared"] == pytest.approx(1.0)
 
 
 def test_yolo_benchmark_prefers_requested_models_verbatim() -> None:
@@ -615,10 +627,11 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_resolutions"][0] == [1920, 1080]
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["auto_exposure"] == 1
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["exposure_time_absolute"] == 150
-    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["backlight_compensation"] == 1
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["backlight_compensation"] == 0
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["enabled"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["available"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["initial_exposure"] == 150
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["firmware_low_light_available"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["flip_vertical"] is False
 
 
@@ -655,6 +668,45 @@ def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_pat
     assert profile["uvc_controls"]["gain"] == 777
     assert profile["uvc_controls"]["exposure_time_absolute"] == 321
     assert profile["flip_vertical"] is True
+
+
+def test_jetson_runtime_config_resets_exposure_outside_controller_bounds(tmp_path: Path) -> None:
+    base_config = tmp_path / "config.json"
+    base_config.write_text(json.dumps({"model": {}}), encoding="utf-8")
+    output_config = tmp_path / ".codex" / "jetson_runtime_config.json"
+    output_config.parent.mkdir(parents=True)
+    output_config.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profiles": {
+                        "jetson_arducam_b0497_1080p60_yuyv": {
+                            "uvc_controls": {
+                                "auto_exposure": 0,
+                                "exposure_time_absolute": 1000,
+                                "backlight_compensation": 1,
+                            }
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    jetson_prepare_yolo_engine.write_runtime_config(
+        base_config_path=base_config,
+        output_config_path=output_config,
+        engine_path=Path("yolo26n.engine"),
+        face_det_size=320,
+    )
+
+    profile = json.loads(output_config.read_text(encoding="utf-8"))["camera"]["profiles"][
+        "jetson_arducam_b0497_1080p60_yuyv"
+    ]
+    assert profile["uvc_controls"]["auto_exposure"] == 1
+    assert profile["uvc_controls"]["exposure_time_absolute"] == 150
+    assert profile["uvc_controls"]["backlight_compensation"] == 0
 
 
 def test_jetson_remote_loop_builds_scp_command_with_options(tmp_path: Path) -> None:

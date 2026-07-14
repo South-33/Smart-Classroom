@@ -27,10 +27,32 @@ def _profile(**overrides: object) -> CameraProfile:
     )
 
 
-def _wait_for_write(writes: list[tuple[int, str, int]]) -> None:
+def _wait_for_write(writes: list[tuple[int, str, int]], count: int = 1) -> None:
     deadline = time.monotonic() + 0.5
-    while not writes and time.monotonic() < deadline:
+    while len(writes) < count and time.monotonic() < deadline:
         time.sleep(0.005)
+
+
+def _firmware_low_light_profile(exposure: int = 150, *, active: bool = False) -> CameraProfile:
+    profile = _profile(
+        face_target_luma=140,
+        person_target_luma=130,
+        scene_target_luma=110,
+        filter_speed=1.0,
+        min_step_ratio=0.05,
+        max_step_ratio=20.0,
+        firmware_low_light_available=True,
+        firmware_low_light_probe_interval_seconds=0.0,
+        firmware_low_light_min_dwell_seconds=0.0,
+    )
+    profile.uvc_controls.update(
+        {
+            "exposure_time_absolute": exposure,
+            "auto_exposure": 0 if active else 1,
+            "backlight_compensation": 1 if active else 0,
+        }
+    )
+    return profile
 
 
 def test_face_region_outranks_bright_scene() -> None:
@@ -142,6 +164,146 @@ def test_fast_profile_corrects_underexposure_in_one_command() -> None:
     )
 
     controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 400)]
+
+
+def test_calibrated_response_power_corrects_gamma_encoded_luma_in_one_command() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        face_target_luma=100,
+        filter_speed=1.0,
+        min_step_ratio=0.05,
+        max_step_ratio=20.0,
+        exposure_response_power=2.0,
+    )
+    profile.uvc_controls["exposure_time_absolute"] = 50
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+    frame = np.full((200, 300, 3), 50, dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        bbox=(80, 25, 200, 195),
+        face_bbox=(110, 40, 170, 100),
+        sample_age_frames=0,
+    )
+
+    controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 200)]
+
+
+def test_post_write_settle_window_ignores_stale_frame() -> None:
+    clock = [1.0]
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            scene_target_luma=100,
+            filter_speed=1.0,
+            min_step_ratio=0.05,
+            max_step_ratio=20.0,
+            post_write_settle_seconds=0.06,
+        ),
+        setter=lambda *args: writes.append(args),
+        clock=lambda: clock[0],
+    )
+    dark = np.full((180, 320, 3), 50, dtype=np.uint8)
+
+    controller.observe(dark, [])
+    _wait_for_write(writes)
+    clock[0] = 1.03
+    settling = controller.observe(dark, [])
+    clock[0] = 1.07
+    settled = controller.observe(dark, [])
+    controller.close()
+
+    assert settling["adaptive_exposure_source"] == "settling"
+    assert settled["adaptive_exposure_source"] == "scene"
+
+
+def test_firmware_low_light_waits_for_manual_exposure_ceiling() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _firmware_low_light_profile(150),
+        setter=lambda *args: writes.append(args),
+        getter=lambda *_args: 1000,
+    )
+    dark = np.full((180, 320, 3), 10, dtype=np.uint8)
+
+    controller.observe(dark, [], now=1.0)
+    _wait_for_write(writes)
+    controller.observe(dark, [], now=1.1)
+    _wait_for_write(writes, 3)
+    controller.close()
+
+    assert writes == [
+        (0, "exposure_time_absolute", 400),
+        (0, "backlight_compensation", 1),
+        (0, "auto_exposure", 0),
+    ]
+
+
+def test_firmware_low_light_uses_scene_not_dark_face_to_enter() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _firmware_low_light_profile(400),
+        setter=lambda *args: writes.append(args),
+        getter=lambda *_args: 1000,
+    )
+    frame = np.full((200, 300, 3), 220, dtype=np.uint8)
+    frame[40:100, 110:170] = 25
+    snapshot = SimpleNamespace(
+        bbox=(80, 25, 200, 195),
+        face_bbox=(110, 40, 170, 100),
+        sample_age_frames=0,
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_measured_luma"] == 25.0
+    assert telemetry["adaptive_exposure_scene_luma"] == 220.0
+    assert writes == []
+
+
+def test_firmware_low_light_auto_mode_owns_exposure_until_ambient_recovers() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _firmware_low_light_profile(400, active=True),
+        setter=lambda *args: writes.append(args),
+        getter=lambda *_args: 50,
+    )
+    controller._maybe_probe_firmware_exposure()
+
+    telemetry = controller.observe(np.full((180, 320, 3), 20, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes, 3)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_firmware_low_light_active"] is True
+    assert telemetry["adaptive_exposure_firmware_exposure"] == 50
+    assert writes == [
+        (0, "auto_exposure", 1),
+        (0, "exposure_time_absolute", 400),
+        (0, "backlight_compensation", 0),
+    ]
+
+
+def test_manual_exposure_above_controller_ceiling_is_corrected() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _firmware_low_light_profile(150),
+        setter=lambda *args: writes.append(args),
+        getter=lambda *_args: 1000,
+    )
+
+    controller.set_current_exposure(1000)
     _wait_for_write(writes)
     controller.close()
 

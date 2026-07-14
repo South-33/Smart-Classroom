@@ -12,6 +12,7 @@ _CONTROL_RE = re.compile(
 )
 _MENU_RE = re.compile(r"^\s*(\d+)\s*:\s*(.+?)\s*$")
 _ATTRIBUTE_RE = re.compile(r"\b(min|max|step|default|value)=(-?\d+(?:\.\d+)?)")
+_CONTROL_VALUE_RE = re.compile(r"^\s*[A-Za-z0-9_]+\s*:\s*(-?\d+(?:\.\d+)?)")
 
 
 class CameraControlError(RuntimeError):
@@ -67,6 +68,26 @@ def list_camera_controls(camera_index: int) -> list[dict[str, Any]]:
     if result.returncode != 0:
         raise CameraControlError(result.stderr.strip() or f"Unable to query camera {camera_index} controls")
     return parse_v4l2_controls(result.stdout)
+
+
+def read_camera_control(camera_index: int, name: str) -> int | float:
+    """Read one known V4L2 control without enumerating the full control surface."""
+    executable = shutil.which("v4l2-ctl")
+    if executable is None:
+        raise CameraControlError("v4l2-ctl is not installed")
+    result = subprocess.run(
+        [executable, "-d", f"/dev/video{int(camera_index)}", "--get-ctrl", str(name)],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=3.0,
+    )
+    if result.returncode != 0:
+        raise CameraControlError(result.stderr.strip() or f"Unable to read camera control '{name}'")
+    match = _CONTROL_VALUE_RE.match(result.stdout)
+    if match is None:
+        raise CameraControlError(f"Unable to parse camera control '{name}': {result.stdout.strip()}")
+    return _number(match.group(1))
 
 
 def set_camera_control(camera_index: int, name: str, value: int | float | bool) -> None:
