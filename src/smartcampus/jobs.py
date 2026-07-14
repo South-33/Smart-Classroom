@@ -338,6 +338,7 @@ class JobManager:
         self._lock = threading.Lock()
         self._jobs: dict[str, JobRecord] = {}
         self._camera_orientation_overrides: dict[int, tuple[bool, bool]] = {}
+        self._camera_denoiser_enabled_overrides: dict[int, bool] = {}
         self._adaptive_exposure_controllers: dict[int, Any] = {}
 
     def set_camera_orientation(self, camera_index: int, *, flip_vertical: bool, flip_horizontal: bool) -> None:
@@ -351,6 +352,17 @@ class JobManager:
             return override
         profile = camera_cfg.active_profile()
         return bool(profile.flip_vertical), bool(profile.flip_horizontal)
+
+    def set_camera_denoiser_enabled(self, camera_index: int, enabled: bool) -> None:
+        with self._lock:
+            self._camera_denoiser_enabled_overrides[int(camera_index)] = bool(enabled)
+
+    def camera_denoiser_enabled(self, camera_index: int, camera_cfg) -> bool:
+        with self._lock:
+            override = self._camera_denoiser_enabled_overrides.get(int(camera_index))
+        if override is not None:
+            return override
+        return bool(camera_cfg.active_profile().low_light_denoise_enabled)
 
     def set_camera_adaptive_exposure(self, camera_index: int, enabled: bool) -> None:
         with self._lock:
@@ -641,7 +653,12 @@ class JobManager:
             probe = self.normalize_camera_frame(camera_index, probe, config.camera)
             if not _frame_has_signal(probe):
                 raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
-            camera_denoiser = create_camera_denoiser(config.camera)
+            denoise_enabled = self.camera_denoiser_enabled(camera_index, config.camera)
+            camera_denoiser = (
+                create_camera_denoiser(config.camera, enabled=True)
+                if denoise_enabled
+                else None
+            )
 
             reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
             active_camera_profile = config.camera.active_profile()
@@ -764,7 +781,22 @@ class JobManager:
                     if frame_state.detector_frame is not None
                     else frame
                 )
-                denoise_result = camera_denoiser.process(detector_frame) if camera_denoiser is not None else None
+                next_denoise_enabled = self.camera_denoiser_enabled(camera_index, config.camera)
+                if next_denoise_enabled:
+                    if camera_denoiser is None:
+                        camera_denoiser = create_camera_denoiser(config.camera, enabled=True)
+                    if camera_denoiser is not None and not denoise_enabled:
+                        camera_denoiser.reset()
+                    denoise_result = (
+                        camera_denoiser.process(detector_frame)
+                        if camera_denoiser is not None
+                        else None
+                    )
+                else:
+                    if camera_denoiser is not None and denoise_enabled:
+                        camera_denoiser.reset()
+                    denoise_result = None
+                denoise_enabled = next_denoise_enabled
                 if denoise_result is not None:
                     detector_frame = denoise_result.frame
                 freshness_payload = ai_input_freshness_monitor.update(detector_frame, frame_state.timestamp_ms)
@@ -784,11 +816,16 @@ class JobManager:
                 timing_payload = dict(freshness_payload)
                 if pipeline.last_frame_breakdown:
                     timing_payload.update(pipeline.last_frame_breakdown)
-                if camera_denoiser is not None:
+                timing_payload["camera_denoise_enabled"] = denoise_enabled
+                if denoise_enabled and camera_denoiser is not None:
                     timing_payload["camera_denoise_active"] = camera_denoiser.active
                     timing_payload["camera_denoise_metric"] = round(camera_denoiser.metric_ema, 3)
                     if denoise_result is not None:
                         timing_payload["camera_denoise_ms"] = round(denoise_result.processing_ms, 2)
+                else:
+                    timing_payload["camera_denoise_active"] = False
+                    timing_payload["camera_denoise_metric"] = 0.0
+                    timing_payload["camera_denoise_ms"] = 0.0
                 if exposure_metrics is not None:
                     timing_payload.update(exposure_metrics)
                 self._record_frame_metrics(record, processing_ms, timing_payload)
@@ -1023,7 +1060,11 @@ class JobManager:
                 if not _frame_has_signal(probe):
                     capture.release()
                     raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
-                denoiser = create_camera_denoiser(config.camera)
+                denoiser = (
+                    create_camera_denoiser(config.camera, enabled=True)
+                    if self.camera_denoiser_enabled(camera_index, config.camera)
+                    else None
+                )
                 source_denoisers[camera_index] = denoiser
                 first_frames[slot_id] = probe
                 first_detector_frames[slot_id] = probe
@@ -1266,8 +1307,19 @@ class JobManager:
                     if slot_id in frames
                 }
                 denoise_results: dict[str, Any] = {}
+                denoise_enabled_by_slot: dict[str, bool] = {}
                 for slot_id in list(detector_frames):
-                    denoiser = source_denoisers.get(camera_indices[slot_id])
+                    camera_index = camera_indices[slot_id]
+                    denoise_enabled = self.camera_denoiser_enabled(camera_index, configs[slot_id].camera)
+                    denoise_enabled_by_slot[slot_id] = denoise_enabled
+                    denoiser = source_denoisers.get(camera_index)
+                    if not denoise_enabled:
+                        if denoiser is not None:
+                            denoiser.reset()
+                        continue
+                    if denoiser is None:
+                        denoiser = create_camera_denoiser(configs[slot_id].camera, enabled=True)
+                        source_denoisers[camera_index] = denoiser
                     if denoiser is None:
                         continue
                     denoise_result = denoiser.process(detector_frames[slot_id])
@@ -1285,6 +1337,12 @@ class JobManager:
                     payload["dual_single_frame_batch"] = len(ready_slots) == 1
                     payload["dual_batch_wait_ms"] = round(batch_wait_seconds * 1000.0, 2)
                     payload["dual_adaptive_batch_wait_ms"] = round(adaptive_wait_seconds * 1000.0, 2)
+                for slot_id, denoise_enabled in denoise_enabled_by_slot.items():
+                    freshness_payloads[slot_id]["camera_denoise_enabled"] = denoise_enabled
+                    if not denoise_enabled:
+                        freshness_payloads[slot_id]["camera_denoise_active"] = False
+                        freshness_payloads[slot_id]["camera_denoise_metric"] = 0.0
+                        freshness_payloads[slot_id]["camera_denoise_ms"] = 0.0
                 for slot_id, denoise_result in denoise_results.items():
                     freshness_payloads[slot_id]["camera_denoise_active"] = bool(denoise_result.active)
                     freshness_payloads[slot_id]["camera_denoise_metric"] = round(float(denoise_result.metric), 3)

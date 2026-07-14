@@ -222,8 +222,14 @@ class ConditionalLowLightDenoiser:
             )
 
 
-def create_camera_denoiser(camera_cfg: CameraConfig) -> ConditionalLowLightDenoiser | None:
+def create_camera_denoiser(
+    camera_cfg: CameraConfig,
+    *,
+    enabled: bool | None = None,
+) -> ConditionalLowLightDenoiser | None:
     profile = camera_cfg.active_profile()
-    if not profile.low_light_denoise_enabled:
+    if enabled is None:
+        enabled = profile.low_light_denoise_enabled
+    if not enabled:
         return None
     return ConditionalLowLightDenoiser(profile)

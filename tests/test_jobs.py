@@ -31,6 +31,17 @@ def test_job_manager_applies_live_camera_orientation_override(tmp_path) -> None:
     assert np.array_equal(manager.normalize_camera_frame(0, frame, config), np.flipud(frame))
 
 
+def test_job_manager_applies_live_camera_denoise_override(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    config = CameraConfig(low_light_denoise_enabled=True)
+
+    assert manager.camera_denoiser_enabled(0, config) is True
+
+    manager.set_camera_denoiser_enabled(0, False)
+
+    assert manager.camera_denoiser_enabled(0, config) is False
+
+
 def make_track(
     embedding: np.ndarray | None,
     *,
@@ -660,7 +671,7 @@ def test_dual_camera_metrics_use_full_shared_batch_latency(
             model=ModelConfig(),
             doorway=DoorwayConfig(),
             face=FaceConfig(),
-            camera=CameraConfig(camera_role=slot_id, fps=60.0),
+            camera=CameraConfig(camera_role=slot_id, fps=60.0, low_light_denoise_enabled=True),
         )
         for slot_id in records
     }
@@ -735,7 +746,7 @@ def test_dual_camera_metrics_use_full_shared_batch_latency(
     monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
     monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
     monkeypatch.setattr(batched_backend, "UltralyticsBatchedByteTracker", FakeBatchedDetector)
-    monkeypatch.setattr(camera_denoise_module, "create_camera_denoiser", lambda _cfg: SlowDenoiser())
+    monkeypatch.setattr(camera_denoise_module, "create_camera_denoiser", lambda _cfg, **_kwargs: SlowDenoiser())
 
     manager._run_camera_job_pair(
         records,
@@ -992,7 +1003,7 @@ def test_single_camera_job_uses_latest_frame_reader(
         model=ModelConfig(),
         doorway=DoorwayConfig(),
         face=FaceConfig(),
-        camera=CameraConfig(fps=60.0),
+        camera=CameraConfig(fps=60.0, low_light_denoise_enabled=True),
     )
 
     class FakeCapture:
@@ -1046,7 +1057,7 @@ def test_single_camera_job_uses_latest_frame_reader(
     monkeypatch.setattr(pipeline_module, "normalize_camera_frame", lambda frame, _cfg: frame)
     monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
     monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
-    monkeypatch.setattr(camera_denoise_module, "create_camera_denoiser", lambda _cfg: SlowDenoiser())
+    monkeypatch.setattr(camera_denoise_module, "create_camera_denoiser", lambda _cfg, **_kwargs: SlowDenoiser())
 
     manager._run_camera_job(record, 0, config, EnrollmentStore([]))
 

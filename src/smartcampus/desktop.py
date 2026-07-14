@@ -1215,10 +1215,14 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         for camera in cameras:
             self.camera_control_combo.addItem(str(camera["name"]), int(camera["index"]))
         selected = self.camera_control_combo.findData(previous)
-        if selected < 0 and cameras:
+        if len(cameras) == 1:
             selected = 1
+        elif selected < 0:
+            selected = 0
         self.camera_control_combo.setCurrentIndex(max(0, selected))
         self.camera_control_combo.blockSignals(False)
+        if len(cameras) == 1:
+            self._refresh_camera_controls()
 
     def _clear_camera_control_rows(self) -> None:
         if self.camera_controls_layout is None:
@@ -1280,7 +1284,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 )
             )
         elif control.get("type") == "bool":
-            editor = QCheckBox()
+            editor = QCheckBox("Enabled")
+            editor.setAccessibleName(str(control.get("label") or control_name))
             editor.setChecked(bool(current_value))
             editor.stateChanged.connect(
                 lambda _state, widget=editor, name=control_name: self._apply_camera_control(

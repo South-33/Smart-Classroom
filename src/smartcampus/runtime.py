@@ -957,10 +957,26 @@ class SmartCampusRuntime:
 
         camera_cfg = self._resolved_camera_config_for_index(camera_index)
         flip_vertical, flip_horizontal = self.job_manager.camera_orientation(camera_index, camera_cfg)
+        denoise_enabled = self.job_manager.camera_denoiser_enabled(camera_index, camera_cfg)
         controls = list_camera_controls(camera_index)
         active_profile = camera_cfg.active_profile()
         controls.extend(
             [
+                {
+                    "name": "low_light_denoise_enabled",
+                    "label": "Low-Light Detector Denoise",
+                    "type": "bool",
+                    "value": int(denoise_enabled),
+                    "default": int(active_profile.low_light_denoise_enabled),
+                    "minimum": 0,
+                    "maximum": 1,
+                    "step": 1,
+                    "options": [],
+                    "flags": [],
+                    "inactive": False,
+                    "read_only": False,
+                    "source": "software",
+                },
                 {
                     "name": "flip_vertical",
                     "label": "Flip Vertical",
@@ -1025,6 +1041,8 @@ class SmartCampusRuntime:
         normalized_name = str(name).strip()
         if normalized_name == "adaptive_exposure_enabled":
             self.job_manager.set_camera_adaptive_exposure(camera_index, bool(value))
+        elif normalized_name == "low_light_denoise_enabled":
+            self.job_manager.set_camera_denoiser_enabled(camera_index, bool(value))
         elif normalized_name in {"flip_vertical", "flip_horizontal"}:
             camera_cfg = self._resolved_camera_config_for_index(camera_index)
             vertical, horizontal = self.job_manager.camera_orientation(camera_index, camera_cfg)
@@ -1058,6 +1076,8 @@ class SmartCampusRuntime:
             adaptive_payload = target.setdefault("adaptive_exposure", {})
             adaptive_payload["available"] = True
             adaptive_payload["enabled"] = bool(value)
+        elif name == "low_light_denoise_enabled":
+            target[name] = bool(value)
         elif name in {"flip_vertical", "flip_horizontal"}:
             target[name] = bool(value)
         else:
@@ -1087,7 +1107,12 @@ class SmartCampusRuntime:
                 session = {
                     "capture": capture,
                     "config": camera_cfg,
-                    "denoiser": create_camera_denoiser(camera_cfg),
+                    "denoiser": (
+                        create_camera_denoiser(camera_cfg, enabled=True)
+                        if self.job_manager.camera_denoiser_enabled(camera_index, camera_cfg)
+                        else None
+                    ),
+                    "denoise_enabled": self.job_manager.camera_denoiser_enabled(camera_index, camera_cfg),
                     "exposure_controller": exposure_controller,
                     "report": capture_report,
                 }
@@ -1113,8 +1138,21 @@ class SmartCampusRuntime:
             if exposure_controller is not None
             else {}
         )
+        denoise_enabled = self.job_manager.camera_denoiser_enabled(camera_index, camera_cfg)
         denoiser = session.get("denoiser")
-        denoise_result = denoiser.process(frame) if denoiser is not None else None
+        was_denoise_enabled = bool(session.get("denoise_enabled"))
+        if denoise_enabled:
+            if denoiser is None:
+                denoiser = create_camera_denoiser(camera_cfg, enabled=True)
+                session["denoiser"] = denoiser
+            if denoiser is not None and not was_denoise_enabled:
+                denoiser.reset()
+            denoise_result = denoiser.process(frame) if denoiser is not None else None
+        else:
+            if denoiser is not None and was_denoise_enabled:
+                denoiser.reset()
+            denoise_result = None
+        session["denoise_enabled"] = denoise_enabled
         normalize_ms = (time.perf_counter() - normalize_started) * 1000.0
 
         width = int(frame.shape[1])
@@ -1144,6 +1182,7 @@ class SmartCampusRuntime:
             "frame_timestamp_ms": None if frame_timestamp_ms is None else round(float(frame_timestamp_ms), 2),
             "read_ms": round(float(read_ms), 3),
             "normalize_ms": round(float(normalize_ms), 3),
+            "camera_denoise_enabled": denoise_enabled,
             "camera_denoise_active": None if denoise_result is None else denoise_result.active,
             "camera_denoise_metric": None if denoise_result is None else round(denoise_result.metric, 3),
             "camera_denoise_ms": None if denoise_result is None else round(denoise_result.processing_ms, 3),

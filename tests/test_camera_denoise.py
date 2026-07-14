@@ -80,6 +80,12 @@ def test_camera_denoiser_is_disabled_by_default() -> None:
     assert create_camera_denoiser(CameraConfig()) is None
 
 
+def test_camera_denoiser_can_be_created_when_live_software_toggle_enables_it() -> None:
+    denoiser = create_camera_denoiser(CameraConfig(), enabled=True)
+
+    assert denoiser is not None
+
+
 def test_camera_denoiser_temporal_iir_blending_and_active_transition() -> None:
     cfg = CameraConfig(
         low_light_denoise_enabled=True,

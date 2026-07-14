@@ -89,6 +89,7 @@ The controller is ordinary exposure control, not multi-frame HDR. It cannot reco
 The B0497 low-light ISP output can contain moving chroma/luma speckle that destabilizes YOLO boxes.
 
 - Temporal IIR denoise is profile-scoped and detector-only.
+- The Camera tab's `Low-Light Detector Denoise` control switches this path live and saves the choice to the selected camera profile; turning it back on resets temporal state before the next detector frame.
 - Face detection, PAD, AdaFace, doorway geometry, snapshots, and rendering use the original frame.
 - Current B0497 values: IIR alpha `0.15`, trigger hysteresis `3.5/2.5`, cheap probe size `160 x 90`, active-state metric interval `6`, detector max side `800`.
 - Display-only bbox smoothing uses beta `0.45`; it must not alter classifier geometry.

@@ -36,6 +36,7 @@ def test_runtime_camera_control_persists_to_matched_device_profile(tmp_path, mon
                         "jetson_arducam": {
                             "flip_vertical": False,
                             "flip_horizontal": False,
+                            "low_light_denoise_enabled": True,
                             "uvc_controls": {"gain": 100},
                             "adaptive_exposure": {"available": True, "enabled": True},
                         }
@@ -67,10 +68,17 @@ def test_runtime_camera_control_persists_to_matched_device_profile(tmp_path, mon
         "set_camera_adaptive_exposure",
         lambda index, enabled: adaptive_changes.append((index, enabled)),
     )
+    denoise_changes: list[tuple[int, bool]] = []
+    monkeypatch.setattr(
+        runtime.job_manager,
+        "set_camera_denoiser_enabled",
+        lambda index, enabled: denoise_changes.append((index, enabled)),
+    )
 
     runtime.set_camera_control(0, "gain", 321)
     runtime.set_camera_control(0, "flip_vertical", True)
     runtime.set_camera_control(0, "adaptive_exposure_enabled", False)
+    runtime.set_camera_control(0, "low_light_denoise_enabled", False)
 
     saved = json.loads(config_path.read_text(encoding="utf-8"))
     profile = saved["camera"]["profiles"]["jetson_arducam"]
@@ -79,10 +87,13 @@ def test_runtime_camera_control_persists_to_matched_device_profile(tmp_path, mon
     assert profile["flip_vertical"] is True
     assert profile["adaptive_exposure"]["available"] is True
     assert profile["adaptive_exposure"]["enabled"] is False
+    assert profile["low_light_denoise_enabled"] is False
     assert adaptive_changes == [(0, False)]
+    assert denoise_changes == [(0, False)]
     controls = {item["name"]: item for item in runtime.camera_controls(0)["controls"]}
     assert controls["flip_vertical"]["value"] == 1
     assert controls["adaptive_exposure_enabled"]["value"] == 0
+    assert controls["low_light_denoise_enabled"]["value"] == 0
 
 
 def test_runtime_exposes_yolo26_main_presets(tmp_path) -> None:

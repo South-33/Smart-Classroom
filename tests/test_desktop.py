@@ -78,6 +78,14 @@ class _FakeDesktopRuntime:
     def runtime_cameras(self):
         return {"cameras": []}
 
+    def camera_controls(self, camera_index: int):
+        return {
+            "camera_index": camera_index,
+            "camera_name": f"Camera {camera_index}",
+            "profile_id": "default",
+            "controls": [],
+        }
+
     def get_active_enrollment(self, _backend_id):
         return {"embedding_backend": "adaface", "identities": [], "labels": [], "count": 0}
 
@@ -167,6 +175,17 @@ def test_format_metric_value_formats_numbers_and_missing_values() -> None:
 
 def test_format_work_split_parts_use_fixed_short_segments() -> None:
     assert format_work_split_parts(33.8, None, 2.6, 1.2) == ("det 33.8", "face --", "draw 2.6", "other 1.2")
+
+
+def test_camera_controls_auto_select_the_only_camera() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+
+    window._populate_camera_control_devices([{"name": "Arducam", "index": 4}])
+
+    assert window.camera_control_combo is not None
+    assert window.camera_control_combo.currentData() == 4
+    window.close()
 
 
 def test_fit_frame_to_size_downscales_without_upscaling() -> None:
