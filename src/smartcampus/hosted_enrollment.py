@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,8 @@ import time
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+import numpy as np
 
 from .config import default_config_payload
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
@@ -54,6 +57,113 @@ def default_enrollment_config(runtime: SmartCampusRuntime):
 
 def worker_args(token: str | None) -> dict[str, str]:
     return {} if not token else {"workerToken": token}
+
+
+_MAX_SYNC_EMBEDDINGS = 64
+
+
+def _embedding_key(embedding: object) -> str:
+    values = np.asarray(embedding, dtype=np.float32).reshape(-1)
+    if values.size == 0 or values.size > 2048 or not np.all(np.isfinite(values)):
+        raise ValueError("Identity sync received an invalid embedding")
+    return hashlib.sha256(values.tobytes()).hexdigest()
+
+
+def _identity_payload(label: str, embeddings: list[object]) -> dict[str, Any]:
+    unique: dict[str, list[float]] = {}
+    for embedding in embeddings:
+        values = np.asarray(embedding, dtype=np.float32).reshape(-1)
+        key = _embedding_key(values)
+        unique[key] = values.tolist()
+    entries = list(unique.items())[-_MAX_SYNC_EMBEDDINGS:]
+    keys = [key for key, _embedding in entries]
+    return {
+        "label": label,
+        "embeddings": [embedding for _key, embedding in entries],
+        "embeddingKeys": keys,
+        "contentHash": hashlib.sha256("\n".join(keys).encode("ascii")).hexdigest(),
+    }
+
+
+def sync_enrollment_identities(
+    client: ConvexHttpClient,
+    runtime: SmartCampusRuntime,
+    token: str | None,
+) -> int:
+    """Converge backend-specific matching templates without uploading raw enrollment media."""
+    if not token:
+        return 0
+
+    with runtime.enrollment_lock:
+        runtime._reload_enrollment_registry_if_changed_locked()
+        local_payloads = {
+            backend: {
+                record.label: _identity_payload(record.label, list(record.embeddings))
+                for record in store.records
+                if record.embeddings
+            }
+            for backend, store in runtime.enrollment_registry.stores.items()
+        }
+
+    cloud_backends = client.query(
+        "identitySync:listBackendsForWorker",
+        {"workerToken": token},
+    )
+    changed_identities = 0
+    registry_changed = False
+    for backend in sorted(set(local_payloads) | {str(value) for value in cloud_backends}):
+        cloud_records = client.query(
+            "identitySync:listForWorker",
+            {"embeddingBackend": backend, "workerToken": token},
+        )
+        cloud_by_label = {str(record["label"]): record for record in cloud_records}
+        labels = sorted(set(local_payloads.get(backend, {})) | set(cloud_by_label))
+        for label in labels:
+            local = local_payloads.get(backend, {}).get(label)
+            cloud = cloud_by_label.get(label)
+            local_keys = set(local["embeddingKeys"]) if local is not None else set()
+            cloud_keys = set(cloud.get("embeddingKeys", [])) if cloud is not None else set()
+
+            if local is not None and not local_keys.issubset(cloud_keys):
+                cloud = client.mutation(
+                    "identitySync:mergeForWorker",
+                    {
+                        "embeddingBackend": backend,
+                        **local,
+                        "workerToken": token,
+                    },
+                )
+                if cloud is None:
+                    raise RuntimeError(f"Cloud identity merge returned no record for '{label}'")
+                cloud_keys = set(cloud.get("embeddingKeys", []))
+                changed_identities += 1
+
+            if cloud is None or not cloud_keys:
+                continue
+            cloud_embeddings = cloud.get("embeddings", [])
+            cloud_embedding_keys = cloud.get("embeddingKeys", [])
+            if len(cloud_embeddings) != len(cloud_embedding_keys):
+                raise ValueError(f"Cloud identity '{label}' has mismatched embedding metadata")
+            missing_embeddings: list[np.ndarray] = []
+            for key, embedding in zip(cloud_embedding_keys, cloud_embeddings):
+                if _embedding_key(embedding) != key:
+                    raise ValueError(f"Cloud identity '{label}' failed embedding integrity validation")
+                if key not in local_keys:
+                    missing_embeddings.append(np.asarray(embedding, dtype=np.float32))
+            if not missing_embeddings:
+                continue
+            with runtime.enrollment_lock:
+                store = runtime.enrollment_registry.get_store(backend)
+                store.upsert_embeddings(label, missing_embeddings, backend)
+            local_keys.update(_embedding_key(embedding) for embedding in missing_embeddings)
+            registry_changed = True
+            changed_identities += 1
+
+    if registry_changed:
+        with runtime.enrollment_lock:
+            runtime.enrollment_registry.save(runtime.enrollment_registry_path)
+            runtime._enrollment_registry_mtime = runtime._registry_mtime()
+    return changed_identities
 
 
 def _read_env_file(path: Path) -> dict[str, str]:
@@ -312,6 +422,7 @@ class HostedEnrollmentPuller:
         self._last_error: str | None = None
         self._last_result: str = "idle"
         self._last_processed_count = 0
+        self._last_synced_identity_count = 0
 
     @property
     def enabled(self) -> bool:
@@ -324,6 +435,7 @@ class HostedEnrollmentPuller:
                 "last_error": self._last_error,
                 "last_result": self._last_result,
                 "last_processed_count": self._last_processed_count,
+                "last_synced_identity_count": self._last_synced_identity_count,
                 "convex_url": self.convex_url,
             }
 
@@ -337,6 +449,10 @@ class HostedEnrollmentPuller:
             count = int(state["last_processed_count"])
             suffix = "" if count == 1 else "s"
             return f"Hosted enrollment sync processed {count} session{suffix}"
+        if state["last_synced_identity_count"]:
+            count = int(state["last_synced_identity_count"])
+            noun = "identity" if count == 1 else "identities"
+            return f"Cloud enrollment sync updated {count} {noun}"
         return "Hosted enrollment sync ready"
 
     def start(self) -> None:
@@ -348,6 +464,7 @@ class HostedEnrollmentPuller:
             self._last_error = None
             self._last_result = "starting"
             self._last_processed_count = 0
+            self._last_synced_identity_count = 0
         self._thread = threading.Thread(target=self._run, name="HostedEnrollmentPuller", daemon=True)
         self._thread.start()
 
@@ -361,7 +478,13 @@ class HostedEnrollmentPuller:
             self._running = False
 
     def poll_once(self) -> int:
-        return poll_uploaded_sessions(self.client, self.runtime, self.worker_token, self.limit)
+        synced = sync_enrollment_identities(self.client, self.runtime, self.worker_token)
+        processed = poll_uploaded_sessions(self.client, self.runtime, self.worker_token, self.limit)
+        if processed:
+            synced += sync_enrollment_identities(self.client, self.runtime, self.worker_token)
+        with self._state_lock:
+            self._last_synced_identity_count = synced
+        return processed
 
     def _run(self) -> None:
         self.logger(f"[convex-enrollment] connected to {self.convex_url}")

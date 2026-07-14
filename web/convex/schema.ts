@@ -60,4 +60,16 @@ export default defineSchema({
     createdAt: v.number(),
     uploadedAt: v.optional(v.number()),
   }).index("by_session", ["sessionId"]).index("by_object_key", ["objectKey"]),
+
+  enrollmentIdentities: defineTable({
+    embeddingBackend: v.string(),
+    label: v.string(),
+    embeddings: v.array(v.array(v.number())),
+    embeddingKeys: v.array(v.string()),
+    contentHash: v.string(),
+    revision: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_backend", ["embeddingBackend"])
+    .index("by_backend_label", ["embeddingBackend", "label"]),
 });

@@ -9,7 +9,13 @@ import pytest
 
 from smartcampus.desktop import build_run_config_from_preset
 from smartcampus.desktop import main as desktop_main
-from smartcampus.hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env, timeline_from_frames
+from smartcampus.hosted_enrollment import (
+    HostedEnrollmentPuller,
+    _embedding_key,
+    hosted_enrollment_puller_from_env,
+    sync_enrollment_identities,
+    timeline_from_frames,
+)
 from smartcampus.guest_memory import GuestMemoryStore, GuestSample
 from smartcampus.identity import EnrollmentSample, EnrollmentStore
 import smartcampus.runtime as runtime_module
@@ -422,6 +428,7 @@ def test_hosted_enrollment_puller_background_loop_processes_sessions(tmp_path, m
         return 2
 
     monkeypatch.setattr("smartcampus.hosted_enrollment.poll_uploaded_sessions", fake_poll)
+    monkeypatch.setattr("smartcampus.hosted_enrollment.sync_enrollment_identities", lambda *_args: 0)
 
     puller.start()
     deadline = time.time() + 2.0
@@ -432,6 +439,93 @@ def test_hosted_enrollment_puller_background_loop_processes_sessions(tmp_path, m
     assert calls == [("https://example.convex.cloud", "secret-token", 2)]
     assert puller.snapshot()["last_result"] == "processed"
     assert puller.snapshot()["last_processed_count"] == 2
+
+
+class _IdentitySyncClient:
+    def __init__(self, records: dict[str, list[dict]] | None = None) -> None:
+        self.records = records or {}
+        self.mutations: list[dict] = []
+
+    def query(self, path: str, args: dict):
+        assert args["workerToken"] == "secret-token"
+        if path == "identitySync:listBackendsForWorker":
+            return sorted(self.records)
+        if path == "identitySync:listForWorker":
+            return list(self.records.get(args["embeddingBackend"], []))
+        raise AssertionError(path)
+
+    def mutation(self, path: str, args: dict):
+        assert path == "identitySync:mergeForWorker"
+        assert args["workerToken"] == "secret-token"
+        self.mutations.append(args)
+        record = {
+            "embeddingBackend": args["embeddingBackend"],
+            "label": args["label"],
+            "embeddings": args["embeddings"],
+            "embeddingKeys": args["embeddingKeys"],
+            "contentHash": args["contentHash"],
+            "revision": 1,
+        }
+        self.records.setdefault(args["embeddingBackend"], []).append(record)
+        return record
+
+
+def test_identity_sync_pulls_backend_specific_cloud_identity(tmp_path) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    embedding = np.linspace(-0.5, 0.5, 512, dtype=np.float32)
+    key = _embedding_key(embedding)
+    client = _IdentitySyncClient({
+        "adaface-scrfd-ir101-ms1mv2": [{
+            "embeddingBackend": "adaface-scrfd-ir101-ms1mv2",
+            "label": "student-1",
+            "embeddings": [embedding.tolist()],
+            "embeddingKeys": [key],
+            "contentHash": key,
+            "revision": 1,
+        }]
+    })
+
+    changed = sync_enrollment_identities(client, runtime, "secret-token")
+
+    store = runtime.backend_store_for_id("adaface-scrfd-ir101-ms1mv2")
+    assert changed == 1
+    assert store.summaries() == [{"label": "student-1", "embedding_count": 1}]
+    assert client.mutations == []
+    assert runtime.enrollment_registry_path.exists()
+
+
+def test_identity_sync_publishes_only_matching_templates(tmp_path) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    backend = "adaface-scrfd-ir101-ms1mv2"
+    embedding = np.ones(512, dtype=np.float32)
+    runtime.backend_store_for_id(backend).upsert_samples(
+        "student-1",
+        [EnrollmentSample(embedding=embedding, quality_score=0.91, pose_bucket="frontal")],
+        backend,
+    )
+    client = _IdentitySyncClient()
+
+    changed = sync_enrollment_identities(client, runtime, "secret-token")
+
+    assert changed == 1
+    assert len(client.mutations) == 1
+    mutation = client.mutations[0]
+    assert mutation["embeddingBackend"] == backend
+    assert mutation["label"] == "student-1"
+    assert mutation["embeddingKeys"] == [_embedding_key(embedding)]
+    assert "samples" not in mutation
 
 
 def test_runtime_probe_camera_config_uses_project_config(tmp_path) -> None:
