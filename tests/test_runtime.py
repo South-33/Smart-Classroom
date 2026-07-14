@@ -1025,12 +1025,21 @@ def test_runtime_cameras_skips_linux_metadata_video_nodes(tmp_path, monkeypatch:
 
 def test_build_run_config_from_preset_keeps_project_camera_config() -> None:
     preset_config = {
-        "model": {"preset_id": "preset-a", "person_confidence": 0.3},
+        "model": {
+            "preset_id": "preset-a",
+            "person_confidence": 0.3,
+            "yolo_model": "yolo26s.pt",
+            "face_det_size": [640, 640],
+        },
         "doorway": {"axis": "x"},
         "face": {"hold_threshold": 0.42, "face_check_interval": 2},
         "camera": {"profile_id": "stale-preset-camera", "preferred_resolutions": [[1920, 1080]]},
     }
     base_config = {
+        "model": {
+            "yolo_model": "yolo26s.engine",
+            "face_det_size": [320, 320],
+        },
         "camera": {
             "profile_id": "default",
             "preferred_resolutions": [[2048, 1536], [1920, 1080]],
@@ -1054,6 +1063,9 @@ def test_build_run_config_from_preset_keeps_project_camera_config() -> None:
     assert payload["camera"] == base_config["camera"]
     assert payload["liveness"] == base_config["liveness"]
     assert payload["model"]["person_confidence"] == 0.55
+    assert payload["model"]["preset_id"] == "preset-a"
+    assert payload["model"]["yolo_model"] == "yolo26s.engine"
+    assert payload["model"]["face_det_size"] == [320, 320]
     assert payload["face"]["use_enrollment_memory"] is False
 
 

@@ -330,12 +330,18 @@ def build_run_config_from_preset(
     use_enrollment_memory: bool = True,
 ) -> dict:
     base = dict(base_config or {})
+    base_model = dict(base.get("model") or {})
+    model = {
+        **base_model,
+        **dict(preset_config.get("model") or {}),
+        "person_confidence": round(person_confidence, 2),
+    }
+    # Presets choose the model family; deployment config chooses optimized artifacts and input sizes.
+    for key in ("yolo_model", "face_det_size"):
+        if key in base_model:
+            model[key] = base_model[key]
     return {
-        "model": {
-            **dict(base.get("model") or {}),
-            **dict(preset_config.get("model") or {}),
-            "person_confidence": round(person_confidence, 2),
-        },
+        "model": model,
         "doorway": {
             **dict(base.get("doorway") or {}),
             **dict(preset_config.get("doorway") or {}),
@@ -599,7 +605,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             stage_label.setObjectName("stageLabel")
             stage_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             stage_label.setMinimumSize(320, 220)
-            stage_label.setOverlayLines(["ENTERED --"])
+            stage_label.setOverlayLines([])
             stage_card_layout.addWidget(stage_label, 1)
             slot_meta = QLabel("No frame selected")
             slot_meta.setObjectName("muted")
@@ -3226,12 +3232,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.event_list.clear()
         counts: dict[tuple[str, str], int] = {}
         entered_counts: dict[str, int] = {}
+        single_live_camera = len(self.active_camera_job_ids) == 1
         for event in events:
             direction = str(event.get("direction") or "")
             label = str(event.get("label") or "Unknown")
             key = (direction, label)
             counts[key] = counts.get(key, 0) + 1
-            action = "entered" if direction == "entry" else "left"
+            action = "possible entry" if direction == "entry" and single_live_camera else (
+                "entered" if direction == "entry" else "left"
+            )
             self.event_list.addItem(
                 f"{action} | {label} | count {counts[key]} | frame {event['frame_index']}"
             )
@@ -3239,9 +3248,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 entered_counts[label] = entered_counts.get(label, 0) + 1
 
         overlay_lines = [
-            f"ENTERED {label} x{count}"
+            f"{'POSSIBLE ENTRY' if single_live_camera else 'ENTERED'} {label} x{count}"
             for label, count in sorted(entered_counts.items(), key=lambda item: (-item[1], item[0].lower()))[:4]
-        ] or ["ENTERED --"]
+        ]
         for stage_label in self.stage_labels.values():
             if hasattr(stage_label, "setOverlayLines"):
                 stage_label.setOverlayLines(overlay_lines)
