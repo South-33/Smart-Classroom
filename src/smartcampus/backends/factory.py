@@ -6,7 +6,7 @@ from .opencv_sface_embedder import OpenCvSFaceEmbedder
 from ..config import AppConfig
 
 
-def create_face_embedder(config: AppConfig):
+def create_face_embedder(config: AppConfig, *, shared_embedding_source=None):
     if config.model.face_backend == "opencv_sface":
         return OpenCvSFaceEmbedder(
             detector_model=config.model.opencv_face_detector,
@@ -18,7 +18,8 @@ def create_face_embedder(config: AppConfig):
             det_size=config.model.face_det_size,
             providers=config.model.face_providers,
             model_path=config.model.adaface_model_path,
-            face_config=config.face
+            face_config=config.face,
+            shared_embedding_source=shared_embedding_source,
         )
     return InsightFaceEmbedder(
         det_size=config.model.face_det_size,

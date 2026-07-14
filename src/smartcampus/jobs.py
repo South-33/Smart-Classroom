@@ -881,6 +881,7 @@ class JobManager:
                     record.metrics["last_processing_ms"] = None
                     record.metrics["average_processing_ms"] = None
 
+            shared_face_embedding_source = None
             for slot_id in ordered_slots:
                 record = records[slot_id]
                 config = configs[slot_id]
@@ -899,8 +900,15 @@ class JobManager:
                     enable_tracker=False,
                     guest_memory_store=guest_memory_store,
                     entry_reconciler=entry_reconciler,
+                    shared_face_embedding_source=shared_face_embedding_source,
                 )
                 pipelines[slot_id] = pipeline
+                if (
+                    shared_face_embedding_source is None
+                    and hasattr(pipeline, "face_embedder")
+                    and hasattr(pipeline.face_embedder, "model")
+                ):
+                    shared_face_embedding_source = pipeline.face_embedder
                 frame_writers[slot_id] = self._make_frame_bundle_writer(record, events_file, frame_log_file, pipeline)
                 freshness_monitors[slot_id] = _FrameFreshnessMonitor()
                 capture_freshness_monitors[slot_id] = _FrameFreshnessMonitor()

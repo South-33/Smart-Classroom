@@ -559,6 +559,7 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
         def __init__(self, config: AppConfig, _enrollment_store: EnrollmentStore, **_kwargs) -> None:
             self.__class__.init_kwargs.append(dict(_kwargs))
             self.slot_id = config.camera.camera_role
+            self.face_embedder = type("FakeEmbedder", (), {"model": object()})()
             self.last_frame_breakdown = {"detect_ms": 0.0, "face_ms": 0.0, "render_ms": 0.0}
             self.active_enrollment_track_ids: set[int] = set()
 
@@ -612,6 +613,8 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
     assert all(kwargs["enable_tracker"] is False for kwargs in FakePipeline.init_kwargs)
     assert all(kwargs["guest_memory_store"] is None for kwargs in FakePipeline.init_kwargs)
     assert FakePipeline.init_kwargs[0]["entry_reconciler"] is FakePipeline.init_kwargs[1]["entry_reconciler"]
+    assert FakePipeline.init_kwargs[0]["shared_face_embedding_source"] is None
+    assert FakePipeline.init_kwargs[1]["shared_face_embedding_source"] is not None
     assert (0,) in FakeBatchedDetector.calls
     assert records["A"].metrics["dual_batch_size"] == 1
     assert records["A"].status == "stopped"

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import threading
 import tempfile
 import urllib.request
 
@@ -70,7 +71,8 @@ class AdaFaceEmbedder:
         det_size: tuple[int, int],
         providers: tuple[str, ...],
         model_path: str | None,
-        face_config: FaceConfig
+        face_config: FaceConfig,
+        shared_embedding_source: "AdaFaceEmbedder | None" = None,
     ) -> None:
         try:
             from insightface.app import FaceAnalysis
@@ -82,8 +84,14 @@ class AdaFaceEmbedder:
         resolved_providers = resolve_face_providers(providers)
         self.detector = FaceAnalysis(name="buffalo_l", providers=resolved_providers, allowed_modules=["detection"])
         self.detector.prepare(ctx_id=0, det_size=det_size)
-        self.model_path = self._ensure_model_file(model_path)
-        self.model = self._load_model(self.model_path)
+        if shared_embedding_source is None:
+            self.model_path = self._ensure_model_file(model_path)
+            self.model = self._load_model(self.model_path)
+            self._model_lock = threading.RLock()
+        else:
+            self.model_path = shared_embedding_source.model_path
+            self.model = shared_embedding_source.model
+            self._model_lock = shared_embedding_source._model_lock
 
 
     def detect_best(
@@ -281,9 +289,10 @@ class AdaFaceEmbedder:
     def _encode(self, aligned_bgr: np.ndarray) -> tuple[np.ndarray, float]:
         tensor = torch.from_numpy(aligned_bgr.transpose(2, 0, 1)).unsqueeze(0).to(device=self.device, dtype=torch.float32)
         tensor = (tensor / 255.0 - 0.5) / 0.5
-        with torch.inference_mode():
-            with torch.autocast("cuda", enabled=self.device.type == "cuda"):
-                embedding, norm = self.model(tensor)
+        with self._model_lock:
+            with torch.inference_mode():
+                with torch.autocast("cuda", enabled=self.device.type == "cuda"):
+                    embedding, norm = self.model(tensor)
         return embedding.squeeze(0).detach().cpu().float().numpy(), float(norm.squeeze().detach().cpu().float().item())
 
     def _encode_batch(self, aligned_bgrs: list[np.ndarray]) -> tuple[list[np.ndarray], list[float]]:
@@ -293,9 +302,10 @@ class AdaFaceEmbedder:
             for bgr in aligned_bgrs
         ]).to(self.device)                              # (N, 3, 112, 112)
         batch = (batch / 255.0 - 0.5) / 0.5
-        with torch.inference_mode():
-            with torch.autocast("cuda", enabled=self.device.type == "cuda"):
-                embeddings, norms = self.model(batch)  # (N, 512), (N, 1)
+        with self._model_lock:
+            with torch.inference_mode():
+                with torch.autocast("cuda", enabled=self.device.type == "cuda"):
+                    embeddings, norms = self.model(batch)  # (N, 512), (N, 1)
         result = embeddings.detach().cpu().float()      # always float32 after autocast
         norm_result = norms.detach().cpu().float().reshape(-1)
         return [result[i].numpy() for i in range(result.shape[0])], [float(norm_result[i].item()) for i in range(norm_result.shape[0])]

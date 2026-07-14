@@ -827,6 +827,7 @@ class DoorwayPipeline:
         enable_tracker: bool = True,
         guest_memory_store: GuestMemoryStore | None = None,
         entry_reconciler: DoorEntryReconciler | None = None,
+        shared_face_embedding_source: object | None = None,
     ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
@@ -848,7 +849,11 @@ class DoorwayPipeline:
             if enable_tracker
             else None
         )
-        self.face_embedder = create_face_embedder(config)
+        self.face_embedder = (
+            create_face_embedder(config)
+            if shared_face_embedding_source is None
+            else create_face_embedder(config, shared_embedding_source=shared_face_embedding_source)
+        )
         self.doorway = DoorPassageCounter(
             PassageCounterConfig(
                 min_track_frames=config.doorway.passage_min_track_frames,
