@@ -56,7 +56,7 @@ JETSON_CAMERA_PROFILES = {
         "backlight_compensation": 1,
         "uvc_controls": {
             "auto_exposure": 1,
-            "exposure_time_absolute": 400,
+            "exposure_time_absolute": 150,
             "brightness": 0,
             "contrast": 10,
             "saturation": 10,
@@ -64,6 +64,19 @@ JETSON_CAMERA_PROFILES = {
             "gain": 100,
             "power_line_frequency": 2,
             "backlight_compensation": 1,
+        },
+        "adaptive_exposure": {
+            "available": True,
+            "enabled": True,
+            "initial_exposure": 150,
+            "min_exposure": 20,
+            "max_exposure": 400,
+            "face_target_luma": 125,
+            "person_target_luma": 115,
+            "scene_target_luma": 105,
+            "deadband_luma": 10,
+            "update_interval_seconds": 0.5,
+            "subject_hold_seconds": 1.25,
         },
         "flip_vertical": False,
         "flip_horizontal": False,
@@ -168,6 +181,10 @@ def write_runtime_config(
             generated_profile["uvc_controls"] = {
                 **dict(generated_profile.get("uvc_controls") or {}),
                 **dict(existing_profile.get("uvc_controls") or {}),
+            }
+            generated_profile["adaptive_exposure"] = {
+                **dict(generated_profile.get("adaptive_exposure") or {}),
+                **dict(existing_profile.get("adaptive_exposure") or {}),
             }
             for key in ("flip_vertical", "flip_horizontal"):
                 if key in existing_profile:

@@ -683,6 +683,7 @@ class SmartCampusRuntime:
             "events": self.job_manager.read_events(record),
             "reconciled_entry_events": list(record.latest_reconciled_entry_events),
             "entry_shadow_confirmation": record.latest_entry_shadow_confirmation,
+            "passage_decision": record.latest_passage_decision,
             "analysis": self.job_manager.get_analysis(record),
             "output_video_url": f"/api/jobs/{job_id}/video" if record.output_video_name else None,
             "frame_url": f"/api/jobs/{job_id}/frame" if self.job_manager.has_latest_frame(record) else None,
@@ -953,6 +954,7 @@ class SmartCampusRuntime:
         camera_cfg = self._resolved_camera_config_for_index(camera_index)
         flip_vertical, flip_horizontal = self.job_manager.camera_orientation(camera_index, camera_cfg)
         controls = list_camera_controls(camera_index)
+        active_profile = camera_cfg.active_profile()
         controls.extend(
             [
                 {
@@ -987,6 +989,25 @@ class SmartCampusRuntime:
                 },
             ]
         )
+        if active_profile.adaptive_exposure.available:
+            controls.insert(
+                0,
+                {
+                    "name": "adaptive_exposure_enabled",
+                    "label": "Face-Priority Auto Exposure",
+                    "type": "bool",
+                    "value": int(active_profile.adaptive_exposure.enabled),
+                    "default": int(active_profile.adaptive_exposure.enabled),
+                    "minimum": 0,
+                    "maximum": 1,
+                    "step": 1,
+                    "options": [],
+                    "flags": [],
+                    "inactive": False,
+                    "read_only": False,
+                    "source": "software",
+                },
+            )
         return {
             "camera_index": int(camera_index),
             "camera_name": self._camera_name_hint_for_index(camera_index) or f"Camera {camera_index}",
@@ -998,7 +1019,9 @@ class SmartCampusRuntime:
         from .camera_controls import set_camera_control
 
         normalized_name = str(name).strip()
-        if normalized_name in {"flip_vertical", "flip_horizontal"}:
+        if normalized_name == "adaptive_exposure_enabled":
+            self.job_manager.set_camera_adaptive_exposure(camera_index, bool(value))
+        elif normalized_name in {"flip_vertical", "flip_horizontal"}:
             camera_cfg = self._resolved_camera_config_for_index(camera_index)
             vertical, horizontal = self.job_manager.camera_orientation(camera_index, camera_cfg)
             if normalized_name == "flip_vertical":
@@ -1012,6 +1035,8 @@ class SmartCampusRuntime:
             )
         else:
             set_camera_control(camera_index, normalized_name, value)
+            if normalized_name == "exposure_time_absolute":
+                self.job_manager.set_camera_exposure_baseline(camera_index, value)
         self._persist_camera_control(camera_index, normalized_name, value)
         return self.camera_controls(camera_index)
 
@@ -1026,7 +1051,11 @@ class SmartCampusRuntime:
             target = camera_payload
         else:
             target = camera_payload.setdefault("profiles", {}).setdefault(profile_id, {})
-        if name in {"flip_vertical", "flip_horizontal"}:
+        if name == "adaptive_exposure_enabled":
+            adaptive_payload = target.setdefault("adaptive_exposure", {})
+            adaptive_payload["available"] = True
+            adaptive_payload["enabled"] = bool(value)
+        elif name in {"flip_vertical", "flip_horizontal"}:
             target[name] = bool(value)
         else:
             target.setdefault("uvc_controls", {})[name] = value

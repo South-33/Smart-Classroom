@@ -77,11 +77,20 @@ def set_camera_control(camera_index: int, name: str, value: int | float | bool) 
     if control["read_only"]:
         raise CameraControlError(f"Camera control '{name}' is read-only")
     normalized = _normalize_value(control, value)
+    write_camera_control(camera_index, name, normalized)
+
+
+def write_camera_control(camera_index: int, name: str, value: int | float | bool | str) -> None:
+    """Write a known control without repeating device discovery.
+
+    Callers that accept operator input must use set_camera_control(). Runtime
+    controllers use this path only after their bounds came from trusted config.
+    """
     executable = shutil.which("v4l2-ctl")
     if executable is None:
         raise CameraControlError("v4l2-ctl is not installed")
     result = subprocess.run(
-        [executable, "-d", f"/dev/video{int(camera_index)}", "--set-ctrl", f"{name}={normalized}"],
+        [executable, "-d", f"/dev/video{int(camera_index)}", "--set-ctrl", f"{name}={value}"],
         check=False,
         capture_output=True,
         text=True,

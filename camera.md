@@ -196,6 +196,7 @@ What to remember:
 - Needs direct validation against B0496 / IMX462 in the actual doorway because smaller pixels may still lose on the darkest walking faces
 - Arrival probe on Windows confirmed the practical SmartCampus profile: DirectShow/YUY2 `1920 x 1080 @ 60 fps` with Arducam ultra-low-light enabled through UVC backlight compensation `1`; `3840 x 2160 @ 15` and `1280 x 720 @ 90` also work, while `2560 x 1440 @ 30` is not exposed and falls back to 1080p.
 - Low-light mode creates moving RGB/luma speckle that makes YOLO boxes visibly jitter. Raw PNG validation now uses detector-only temporal IIR (`alpha=0.15`), a stricter two-stage dark-speckle trigger (`3.5/2.5` hysteresis), `detector_max_side=800`, and display-only bbox smoothing (`beta=0.45`); FaceID/PAD/rendering stay on raw unsmeared frames, normal phone/Arducam-front clips stayed off, and raw noisy person/black captures triggered.
+- Jetson doorway calibration on 2026-07-14 found manual exposure `150` a better motion/detail baseline than `400`, while the sensor's whole-frame auto mode darkened a close face against the bright room. The B0497 runtime therefore uses a lightweight face-priority controller: current face boxes, then YOLO head regions, then empty-scene metering, with bounded filtered UVC updates at 2 Hz. On the Orin Nano Super, `tools/benchmark_adaptive_exposure.py` measured about `0.98 ms` per 1080p two-face update (`~0.20%` of one CPU core at 2 Hz); this is exposure control, not multi-frame HDR.
 
 #### e-con See3CAM_CU81 / AR0821 HDR
 

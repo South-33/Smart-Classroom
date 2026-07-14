@@ -37,6 +37,7 @@ def test_runtime_camera_control_persists_to_matched_device_profile(tmp_path, mon
                             "flip_vertical": False,
                             "flip_horizontal": False,
                             "uvc_controls": {"gain": 100},
+                            "adaptive_exposure": {"available": True, "enabled": True},
                         }
                     },
                 }
@@ -60,17 +61,28 @@ def test_runtime_camera_control_persists_to_matched_device_profile(tmp_path, mon
         lambda index, name, value: applied.append((index, name, value)),
     )
     monkeypatch.setattr(camera_controls_module, "list_camera_controls", lambda _index: [])
+    adaptive_changes: list[tuple[int, bool]] = []
+    monkeypatch.setattr(
+        runtime.job_manager,
+        "set_camera_adaptive_exposure",
+        lambda index, enabled: adaptive_changes.append((index, enabled)),
+    )
 
     runtime.set_camera_control(0, "gain", 321)
     runtime.set_camera_control(0, "flip_vertical", True)
+    runtime.set_camera_control(0, "adaptive_exposure_enabled", False)
 
     saved = json.loads(config_path.read_text(encoding="utf-8"))
     profile = saved["camera"]["profiles"]["jetson_arducam"]
     assert applied == [(0, "gain", 321)]
     assert profile["uvc_controls"]["gain"] == 321
     assert profile["flip_vertical"] is True
+    assert profile["adaptive_exposure"]["available"] is True
+    assert profile["adaptive_exposure"]["enabled"] is False
+    assert adaptive_changes == [(0, False)]
     controls = {item["name"]: item for item in runtime.camera_controls(0)["controls"]}
     assert controls["flip_vertical"]["value"] == 1
+    assert controls["adaptive_exposure_enabled"]["value"] == 0
 
 
 def test_runtime_exposes_yolo26_main_presets(tmp_path) -> None:

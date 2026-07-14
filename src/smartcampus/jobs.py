@@ -233,6 +233,7 @@ class JobRecord:
     latest_tracks: list[TrackSnapshot] = field(default_factory=list)
     latest_reconciled_entry_events: list[dict] = field(default_factory=list)
     latest_entry_shadow_confirmation: dict[str, object] | None = None
+    latest_passage_decision: dict[str, object] | None = None
     track_observations: dict[int, list[dict]] = field(default_factory=dict)
     last_observed_face_hits: dict[int, int] = field(default_factory=dict)
     frame_count: int = 0
@@ -337,6 +338,7 @@ class JobManager:
         self._lock = threading.Lock()
         self._jobs: dict[str, JobRecord] = {}
         self._camera_orientation_overrides: dict[int, tuple[bool, bool]] = {}
+        self._adaptive_exposure_controllers: dict[int, Any] = {}
 
     def set_camera_orientation(self, camera_index: int, *, flip_vertical: bool, flip_horizontal: bool) -> None:
         with self._lock:
@@ -349,6 +351,31 @@ class JobManager:
             return override
         profile = camera_cfg.active_profile()
         return bool(profile.flip_vertical), bool(profile.flip_horizontal)
+
+    def set_camera_adaptive_exposure(self, camera_index: int, enabled: bool) -> None:
+        with self._lock:
+            controller = self._adaptive_exposure_controllers.get(int(camera_index))
+        if controller is not None:
+            controller.set_enabled(bool(enabled))
+
+    def set_camera_exposure_baseline(self, camera_index: int, exposure: int | float) -> None:
+        with self._lock:
+            controller = self._adaptive_exposure_controllers.get(int(camera_index))
+        if controller is not None:
+            controller.set_current_exposure(int(round(float(exposure))))
+
+    def _register_adaptive_exposure_controller(self, camera_index: int, controller: Any) -> None:
+        if controller is None:
+            return
+        with self._lock:
+            self._adaptive_exposure_controllers[int(camera_index)] = controller
+
+    def _unregister_adaptive_exposure_controller(self, camera_index: int, controller: Any) -> None:
+        if controller is None:
+            return
+        with self._lock:
+            if self._adaptive_exposure_controllers.get(int(camera_index)) is controller:
+                self._adaptive_exposure_controllers.pop(int(camera_index), None)
 
     def normalize_camera_frame(self, camera_index: int, frame: np.ndarray, camera_cfg) -> np.ndarray:
         from .pipeline import normalize_camera_frame
@@ -569,6 +596,7 @@ class JobManager:
         enrollment_store: EnrollmentStore,
         guest_memory_store: GuestMemoryStore | None = None,
     ) -> None:
+        from .adaptive_exposure import create_adaptive_exposure_controller
         from .camera_denoise import create_camera_denoiser
         from .pipeline import _FrameFreshnessMonitor, _frame_has_signal, normalize_camera_frame, open_video_capture
 
@@ -592,6 +620,7 @@ class JobManager:
         stop_reader = threading.Event()
         read_state = _CameraReadState()
         reader_thread: threading.Thread | None = None
+        exposure_controller = None
 
         try:
             pipeline = DoorwayPipeline(config, enrollment_store, guest_memory_store=guest_memory_store)
@@ -611,6 +640,8 @@ class JobManager:
 
             reported_fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
             active_camera_profile = config.camera.active_profile()
+            exposure_controller = create_adaptive_exposure_controller(camera_index, active_camera_profile)
+            self._register_adaptive_exposure_controller(camera_index, exposure_controller)
             if active_camera_profile.forced_fps is not None:
                 fps = active_camera_profile.forced_fps
             elif capture_negotiation is not None and capture_negotiation.delivered_fps is not None:
@@ -734,6 +765,11 @@ class JobManager:
                     frame_state.timestamp_ms,
                     detector_frame=detector_frame,
                 )
+                exposure_metrics = (
+                    exposure_controller.observe(frame, snapshots)
+                    if exposure_controller is not None
+                    else None
+                )
                 frame_writer(rendered, snapshots, events, frame_state.frame_index, frame_state.timestamp_ms)
                 processing_ms = (time.perf_counter() - frame_started) * 1000.0
                 timing_payload = dict(freshness_payload)
@@ -744,6 +780,8 @@ class JobManager:
                     timing_payload["camera_denoise_metric"] = round(camera_denoiser.metric_ema, 3)
                     if denoise_result is not None:
                         timing_payload["camera_denoise_ms"] = round(denoise_result.processing_ms, 2)
+                if exposure_metrics is not None:
+                    timing_payload.update(exposure_metrics)
                 self._record_frame_metrics(record, processing_ms, timing_payload)
 
             with self._lock:
@@ -762,6 +800,9 @@ class JobManager:
                 reader_thread.join(timeout=1.0)
             if capture is not None:
                 capture.release()
+            if exposure_controller is not None:
+                self._unregister_adaptive_exposure_controller(camera_index, exposure_controller)
+                exposure_controller.close()
             if frame_log_file is not None:
                 frame_log_file.close()
             if event_file is not None:
@@ -868,6 +909,7 @@ class JobManager:
         enrollment_stores: dict[str, EnrollmentStore],
         guest_memory_store: GuestMemoryStore | None = None,
     ) -> None:
+        from .adaptive_exposure import create_adaptive_exposure_controller
         from .backends.ultralytics_batched import UltralyticsBatchedByteTracker
         from .camera_denoise import create_camera_denoiser
         from .pipeline import _FrameFreshnessMonitor, _frame_has_signal, normalize_camera_frame, open_video_capture
@@ -889,6 +931,7 @@ class JobManager:
         source_captures: dict[int, cv2.VideoCapture] = {}
         source_configs: dict[int, AppConfig] = {}
         source_denoisers: dict[int, Any] = {}
+        source_exposure_controllers: dict[int, Any] = {}
         source_capture_infos: dict[int, dict | None] = {}
         source_reported_fps: dict[int, float | None] = {}
         source_dimensions: dict[int, tuple[int, int]] = {}
@@ -987,6 +1030,14 @@ class JobManager:
                 width = int(probe.shape[1])
                 height = int(probe.shape[0])
                 active_camera_profile = config.camera.active_profile()
+                source_exposure_controllers[camera_index] = create_adaptive_exposure_controller(
+                    camera_index,
+                    active_camera_profile,
+                )
+                self._register_adaptive_exposure_controller(
+                    camera_index,
+                    source_exposure_controllers[camera_index],
+                )
                 if active_camera_profile.forced_fps is not None:
                     fps = active_camera_profile.forced_fps
                 elif capture_negotiation is not None and capture_negotiation.delivered_fps is not None:
@@ -1365,6 +1416,13 @@ class JobManager:
                             frame_state.frame_index,
                             frame_state.timestamp_ms,
                         )
+                        exposure_controller = source_exposure_controllers.get(camera_indices[slot_id])
+                        exposure_metrics = None
+                        if (
+                            exposure_controller is not None
+                            and source_slots[camera_indices[slot_id]][0] == slot_id
+                        ):
+                            exposure_metrics = exposure_controller.observe(frame, snapshots)
                         processing_ms = (
                             detect_ms_for_frame
                             + ((time.perf_counter() - frame_started) * 1000.0)
@@ -1372,6 +1430,8 @@ class JobManager:
                         timing_payload = dict(freshness_payload)
                         if pipeline.last_frame_breakdown:
                             timing_payload.update(pipeline.last_frame_breakdown)
+                        if exposure_metrics is not None:
+                            timing_payload.update(exposure_metrics)
                         self._record_frame_metrics(record, processing_ms, timing_payload)
                     except Exception as exc:
                         if shared_context is not None:
@@ -1438,6 +1498,10 @@ class JobManager:
             if not any(reader.is_alive() for reader in reader_threads):
                 for capture in source_captures.values():
                     capture.release()
+            for camera_index, controller in source_exposure_controllers.items():
+                self._unregister_adaptive_exposure_controller(camera_index, controller)
+                if controller is not None:
+                    controller.close()
             for slot_id, frame_log_file in frame_log_files.items():
                 if frame_log_file is not None:
                     frame_log_file.close()
@@ -1665,6 +1729,9 @@ class JobManager:
                     record.metrics["camera_denoise_active"] = bool(freshness_metrics.get("camera_denoise_active"))
                 if "camera_denoise_metric" in freshness_metrics:
                     record.metrics["camera_denoise_metric"] = freshness_metrics.get("camera_denoise_metric")
+                for key, value in freshness_metrics.items():
+                    if str(key).startswith("adaptive_exposure_"):
+                        record.metrics[str(key)] = value
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
         if first_timestamp_ms is None or frame_count <= 1:
@@ -2146,6 +2213,10 @@ class JobManager:
                 record.latest_entry_shadow_confirmation = (
                     None if shadow_confirmation is None else dict(shadow_confirmation)
                 )
+                doorway = None if pipeline is None else getattr(pipeline, "doorway", None)
+                passage_decisions = [] if doorway is None else getattr(doorway, "decisions", [])
+                if passage_decisions:
+                    record.latest_passage_decision = asdict(passage_decisions[-1])
                 record.latest_stage_frame = latest_stage_frame
                 record.latest_stage_frame_index = int(frame_index)
                 record.latest_frame_bytes_dirty = True

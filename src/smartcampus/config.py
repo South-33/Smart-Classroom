@@ -131,6 +131,32 @@ class EnrollmentPoseConfig:
 
 
 @dataclass(slots=True)
+class AdaptiveExposureConfig:
+    available: bool = False
+    enabled: bool = False
+    control_name: str = "exposure_time_absolute"
+    initial_exposure: int = 150
+    min_exposure: int = 20
+    max_exposure: int = 400
+    face_target_luma: float = 125.0
+    person_target_luma: float = 115.0
+    scene_target_luma: float = 105.0
+    deadband_luma: float = 10.0
+    update_interval_seconds: float = 0.5
+    subject_hold_seconds: float = 1.25
+    filter_speed: float = 0.55
+    min_step_ratio: float = 0.72
+    max_step_ratio: float = 1.35
+    min_change_ratio: float = 0.04
+    clipped_fraction_limit: float = 0.12
+    clipped_step_ratio: float = 0.82
+    multi_subject_quantile: float = 0.35
+    face_padding_ratio: float = 0.08
+    head_width_ratio: float = 0.62
+    head_height_ratio: float = 0.38
+
+
+@dataclass(slots=True)
 class CameraProfile:
     preferred_backend_order: tuple[str, ...] = DEFAULT_CAMERA_BACKEND_ORDER
     preferred_resolutions: tuple[tuple[int, int], ...] = DEFAULT_CAMERA_PREFERRED_RESOLUTIONS
@@ -141,6 +167,7 @@ class CameraProfile:
     exposure: float | None = None
     backlight_compensation: float | None = None
     uvc_controls: dict[str, int | float | bool] = field(default_factory=dict)
+    adaptive_exposure: AdaptiveExposureConfig = field(default_factory=AdaptiveExposureConfig)
     flip_vertical: bool = False
     flip_horizontal: bool = False
     low_light_denoise_enabled: bool = False
@@ -190,6 +217,7 @@ class CameraConfig:
     exposure: float | None = None
     backlight_compensation: float | None = None
     uvc_controls: dict[str, int | float | bool] = field(default_factory=dict)
+    adaptive_exposure: AdaptiveExposureConfig = field(default_factory=AdaptiveExposureConfig)
     # Flip native camera frames vertically after read(); useful when the module
     # is mounted upside down in the terminal enclosure.
     flip_vertical: bool = False
@@ -246,6 +274,7 @@ class CameraConfig:
                 exposure=self.exposure,
                 backlight_compensation=self.backlight_compensation,
                 uvc_controls=dict(self.uvc_controls),
+                adaptive_exposure=replace(self.adaptive_exposure),
                 flip_vertical=self.flip_vertical,
                 flip_horizontal=self.flip_horizontal,
                 low_light_denoise_enabled=self.low_light_denoise_enabled,
@@ -419,6 +448,44 @@ def _parse_uvc_controls(value: object, default: dict[str, int | float | bool]) -
     return parsed
 
 
+def _parse_adaptive_exposure(
+    value: object,
+    default: AdaptiveExposureConfig,
+) -> AdaptiveExposureConfig:
+    if not isinstance(value, dict):
+        return replace(default)
+    return AdaptiveExposureConfig(
+        available=bool(value.get("available", default.available)),
+        enabled=bool(value.get("enabled", default.enabled)),
+        control_name=str(value.get("control_name", default.control_name)),
+        initial_exposure=int(value.get("initial_exposure", default.initial_exposure)),
+        min_exposure=int(value.get("min_exposure", default.min_exposure)),
+        max_exposure=int(value.get("max_exposure", default.max_exposure)),
+        face_target_luma=float(value.get("face_target_luma", default.face_target_luma)),
+        person_target_luma=float(value.get("person_target_luma", default.person_target_luma)),
+        scene_target_luma=float(value.get("scene_target_luma", default.scene_target_luma)),
+        deadband_luma=float(value.get("deadband_luma", default.deadband_luma)),
+        update_interval_seconds=float(
+            value.get("update_interval_seconds", default.update_interval_seconds)
+        ),
+        subject_hold_seconds=float(value.get("subject_hold_seconds", default.subject_hold_seconds)),
+        filter_speed=float(value.get("filter_speed", default.filter_speed)),
+        min_step_ratio=float(value.get("min_step_ratio", default.min_step_ratio)),
+        max_step_ratio=float(value.get("max_step_ratio", default.max_step_ratio)),
+        min_change_ratio=float(value.get("min_change_ratio", default.min_change_ratio)),
+        clipped_fraction_limit=float(
+            value.get("clipped_fraction_limit", default.clipped_fraction_limit)
+        ),
+        clipped_step_ratio=float(value.get("clipped_step_ratio", default.clipped_step_ratio)),
+        multi_subject_quantile=float(
+            value.get("multi_subject_quantile", default.multi_subject_quantile)
+        ),
+        face_padding_ratio=float(value.get("face_padding_ratio", default.face_padding_ratio)),
+        head_width_ratio=float(value.get("head_width_ratio", default.head_width_ratio)),
+        head_height_ratio=float(value.get("head_height_ratio", default.head_height_ratio)),
+    )
+
+
 def _parse_camera_profile(
     value: object,
     default: CameraProfile,
@@ -450,6 +517,9 @@ def _parse_camera_profile(
             float(value["backlight_compensation"]) if value["backlight_compensation"] is not None else None
         ),
         uvc_controls=_parse_uvc_controls(value.get("uvc_controls"), default.uvc_controls),
+        adaptive_exposure=_parse_adaptive_exposure(
+            value.get("adaptive_exposure"), default.adaptive_exposure
+        ),
         flip_vertical=default.flip_vertical if "flip_vertical" not in value else bool(value["flip_vertical"]),
         flip_horizontal=default.flip_horizontal if "flip_horizontal" not in value else bool(value["flip_horizontal"]),
         low_light_denoise_enabled=(
@@ -715,6 +785,19 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("camera low_light_denoise_processing_size must be >= 32x32")
     if active_camera_profile.low_light_denoise_metric_interval < 1:
         raise ValueError("camera low_light_denoise_metric_interval must be >= 1")
+    ae = active_camera_profile.adaptive_exposure
+    if ae.min_exposure < 1 or ae.max_exposure < ae.min_exposure:
+        raise ValueError("camera adaptive exposure bounds must satisfy 1 <= min_exposure <= max_exposure")
+    if not ae.min_exposure <= ae.initial_exposure <= ae.max_exposure:
+        raise ValueError("camera adaptive initial_exposure must be within its exposure bounds")
+    if not 0.0 < ae.filter_speed <= 1.0:
+        raise ValueError("camera adaptive filter_speed must be in (0, 1]")
+    if not 0.0 < ae.min_step_ratio <= 1.0 <= ae.max_step_ratio:
+        raise ValueError("camera adaptive step ratios must straddle 1.0")
+    if ae.update_interval_seconds < 0.0 or ae.subject_hold_seconds < 0.0:
+        raise ValueError("camera adaptive exposure timing values must be >= 0")
+    if not 0.0 <= ae.multi_subject_quantile <= 1.0:
+        raise ValueError("camera adaptive multi_subject_quantile must be between 0 and 1")
     if len(config.model.face_det_size) != 2 or any(value < 32 for value in config.model.face_det_size):
         raise ValueError("model.face_det_size must contain two integers >= 32")
     lv = config.liveness
@@ -815,6 +898,9 @@ def load_config_payload(payload: dict | None) -> AppConfig:
         exposure=camera_exposure,
         backlight_compensation=camera_backlight_compensation,
         uvc_controls=camera_uvc_controls,
+        adaptive_exposure=_parse_adaptive_exposure(
+            camera.get("adaptive_exposure"), defaults.camera.adaptive_exposure
+        ),
         flip_vertical=camera_flip_vertical,
         flip_horizontal=camera_flip_horizontal,
         low_light_denoise_enabled=bool(
@@ -1017,6 +1103,7 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             exposure=camera_exposure,
             backlight_compensation=camera_backlight_compensation,
             uvc_controls=camera_uvc_controls,
+            adaptive_exposure=replace(default_camera_profile.adaptive_exposure),
             flip_vertical=camera_flip_vertical,
             flip_horizontal=camera_flip_horizontal,
             low_light_denoise_enabled=default_camera_profile.low_light_denoise_enabled,

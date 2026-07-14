@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+import time
+
+import numpy as np
+
+from smartcampus.adaptive_exposure import (
+    AdaptiveExposureController,
+    _weighted_quantile,
+    create_adaptive_exposure_controller,
+)
+from smartcampus.config import AdaptiveExposureConfig, CameraProfile
+
+
+def _profile(**overrides: object) -> CameraProfile:
+    config = AdaptiveExposureConfig(
+        enabled=True,
+        update_interval_seconds=0.0,
+        subject_hold_seconds=0.0,
+        **overrides,
+    )
+    return CameraProfile(
+        uvc_controls={"exposure_time_absolute": 150},
+        adaptive_exposure=config,
+    )
+
+
+def _wait_for_write(writes: list[tuple[int, str, int]]) -> None:
+    deadline = time.monotonic() + 0.5
+    while not writes and time.monotonic() < deadline:
+        time.sleep(0.005)
+
+
+def test_face_region_outranks_bright_scene() -> None:
+    frame = np.full((200, 300, 3), 245, dtype=np.uint8)
+    frame[40:100, 110:170] = 45
+    snapshot = SimpleNamespace(bbox=(80, 25, 200, 195), face_bbox=(110, 40, 170, 100))
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(2, _profile(), setter=lambda *args: writes.append(args))
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "face"
+    assert telemetry["adaptive_exposure_roi_count"] == 1
+    assert writes[0][2] > 150
+
+
+def test_person_head_region_is_used_before_face_detection() -> None:
+    frame = np.full((200, 300, 3), 220, dtype=np.uint8)
+    frame[20:90, 110:190] = 55
+    snapshot = SimpleNamespace(bbox=(90, 20, 210, 195), face_bbox=None)
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(0, _profile(), setter=lambda *args: writes.append(args))
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "person"
+    assert writes[0][2] > 150
+
+
+def test_stale_face_box_falls_back_to_current_person_head() -> None:
+    frame = np.full((200, 300, 3), 220, dtype=np.uint8)
+    frame[20:90, 110:190] = 55
+    snapshot = SimpleNamespace(
+        bbox=(90, 20, 210, 195),
+        face_bbox=(10, 10, 40, 40),
+        sample_age_frames=3,
+    )
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(0, _profile(), setter=lambda *args: writes.append(args))
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "person"
+    assert writes[0][2] > 150
+
+
+def test_bright_empty_scene_reduces_exposure() -> None:
+    frame = np.full((180, 320, 3), 250, dtype=np.uint8)
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(0, _profile(), setter=lambda *args: writes.append(args))
+
+    telemetry = controller.observe(frame, [], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "scene"
+    assert writes[0][2] < 150
+
+
+def test_weighted_subject_quantile_favors_darker_useful_subject() -> None:
+    assert _weighted_quantile([50.0, 140.0, 180.0], [10.0, 10.0, 10.0], 0.35) == 140.0
+    assert _weighted_quantile([50.0, 180.0], [30.0, 10.0], 0.35) == 50.0
+
+
+def test_configured_camera_exposure_is_controller_start_value() -> None:
+    profile = _profile()
+    profile.uvc_controls["exposure_time_absolute"] = 173
+    controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)
+
+    assert controller.telemetry()["adaptive_exposure_exposure"] == 173
+    controller.close()
+
+
+def test_profile_availability_controls_runtime_controller_creation() -> None:
+    unavailable = _profile()
+    assert create_adaptive_exposure_controller(0, unavailable) is None
+
+    available = _profile()
+    available.adaptive_exposure.available = True
+    available.adaptive_exposure.enabled = False
+    controller = create_adaptive_exposure_controller(0, available)
+
+    assert controller is not None
+    assert controller.telemetry()["adaptive_exposure_enabled"] is False
+    controller.set_enabled(True)
+    assert controller.telemetry()["adaptive_exposure_enabled"] is True
+    controller.close()

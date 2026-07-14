@@ -40,6 +40,9 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.camera.low_light_denoise_enabled is False
     assert config.camera.low_light_denoise_processing_size == (320, 180)
     assert config.camera.low_light_denoise_use_gpu is False
+    assert config.camera.adaptive_exposure.enabled is False
+    assert config.camera.adaptive_exposure.available is False
+    assert config.camera.adaptive_exposure.initial_exposure == 150
 
 
 def test_empty_payload_uses_same_defaults_as_none() -> None:

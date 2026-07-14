@@ -9,6 +9,7 @@ from typing import Any
 
 import cv2
 import joblib
+import numpy as np
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -61,9 +62,37 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+class OnnxProbabilityModel:
+    def __init__(self, session: Any) -> None:
+        self.session = session
+
+    def predict_proba(self, features: np.ndarray) -> np.ndarray:
+        input_name = self.session.get_inputs()[0].name
+        outputs = self.session.run(None, {input_name: np.asarray(features, dtype=np.float32)})
+        for output in outputs:
+            array = np.asarray(output)
+            if array.ndim == 2 and array.shape[1] >= 2:
+                return array.astype(np.float32, copy=False)
+            if isinstance(output, list) and output and isinstance(output[0], dict):
+                return np.asarray(
+                    [[float(row.get(0, 0.0)), float(row.get(1, 0.0))] for row in output],
+                    dtype=np.float32,
+                )
+        raise RuntimeError("ONNX entry classifier did not return two-class probabilities")
+
+
+def load_model_payload(path: Path) -> dict:
+    if path.suffix.casefold() != ".onnx":
+        return joblib.load(path)
+    import onnxruntime as ort
+
+    session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+    return {"model": OnnxProbabilityModel(session)}
+
+
 def main() -> None:
     args = parse_args()
-    model_payload = joblib.load(args.model)
+    model_payload = load_model_payload(args.model)
     feature_index = {name: index for index, name in enumerate(FEATURE_NAMES)}
     suite_items = args.suite_item or list(DEFAULT_ITEMS)
     results = [

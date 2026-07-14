@@ -551,7 +551,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._identity_profile_refresh_interval = 2.0
         self._current_doorway_events: list[dict] = []
         self._current_reconciled_entry_events: list[dict] = []
+        self._current_passage_decision: dict | None = None
         self._dismissed_doorway_event_keys: set[tuple[object, ...]] = set()
+        self._dismissed_passage_decision_keys: set[tuple[int, int]] = set()
 
         self.setWindowTitle("SmartCampus Desktop Harness")
         self.resize(1680, 980)
@@ -2249,6 +2251,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     self._update_events(
                         focused_payload.get("events") or [],
                         focused_payload.get("reconciled_entry_events") or [],
+                        focused_payload.get("passage_decision"),
                     )
                     self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
                     self._set_focus_hint()
@@ -2885,6 +2888,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self._update_events(
                     focused_payload.get("events") or [],
                     focused_payload.get("reconciled_entry_events") or [],
+                    focused_payload.get("passage_decision"),
                 )
                 self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
         elif self.stopping_camera_job_ids:
@@ -2987,7 +2991,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._set_metric_mode("run")
         self._update_metrics(payload.get("metrics") or {})
         self._update_tracks(payload["tracks"])
-        self._update_events(payload["events"], payload.get("reconciled_entry_events") or [])
+        self._update_events(
+            payload["events"],
+            payload.get("reconciled_entry_events") or [],
+            payload.get("passage_decision"),
+        )
         self._update_stage(payload)
         if payload["status"] == "completed" and payload["source_kind"] == "video" and not self.frame_history:
             history_payload = self.runtime.get_frame_history(self.current_job_id, start=0, limit=5000)
@@ -3280,6 +3288,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self._doorway_event_key(event, reconciled=False)
             for event in self._current_doorway_events
         )
+        if self._current_passage_decision is not None:
+            self._dismissed_passage_decision_keys.add(
+                (
+                    int(self._current_passage_decision.get("track_id") or -1),
+                    int(self._current_passage_decision.get("frame_index") or -1),
+                )
+            )
         self._dismissed_doorway_event_keys.update(
             self._doorway_event_key(event, reconciled=True)
             for event in self._current_reconciled_entry_events
@@ -3287,9 +3302,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._update_events(self._current_doorway_events, self._current_reconciled_entry_events)
         self.status_message.setText("Doorway event display cleared")
 
-    def _update_events(self, events: list[dict], reconciled_entry_events: list[dict] | None = None) -> None:
+    def _update_events(
+        self,
+        events: list[dict],
+        reconciled_entry_events: list[dict] | None = None,
+        passage_decision: dict | None = None,
+    ) -> None:
         self._current_doorway_events = list(events)
         self._current_reconciled_entry_events = list(reconciled_entry_events or [])
+        self._current_passage_decision = None if passage_decision is None else dict(passage_decision)
         visible_events = [
             event
             for event in self._current_doorway_events
@@ -3325,6 +3346,23 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 confidence_text = "" if confidence is None else f" | confidence {confidence:.0%}"
                 self.event_list.addItem(
                     f"{action} | {label} | count {counts[key]}{confidence_text} | frame {event['frame_index']}"
+                )
+        decision_key = None if self._current_passage_decision is None else (
+            int(self._current_passage_decision.get("track_id") or -1),
+            int(self._current_passage_decision.get("frame_index") or -1),
+        )
+        if (
+            not visible_events
+            and not visible_reconciled
+            and self._current_passage_decision
+            and decision_key not in self._dismissed_passage_decision_keys
+        ):
+            decision = self._current_passage_decision
+            if decision.get("direction") is None:
+                self.event_list.addItem(
+                    f"not entry | {decision.get('reason') or 'insufficient passage evidence'} | "
+                    f"confidence {float(decision.get('confidence') or 0.0):.0%} | "
+                    f"frame {int(decision.get('frame_index') or -1)}"
                 )
 
         overlay_groups: dict[tuple[str, str], dict[str, float | int | None]] = {}
@@ -3363,6 +3401,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             confidence = group["confidence"]
             confidence_text = "" if confidence is None else f" CONF {float(confidence):.0%}"
             overlay_lines.append(f"{action} {label}{confidence_text} x{int(group['count'] or 0)}")
+        if not overlay_lines and (self.active_camera_job_ids or self.current_job_id is not None):
+            overlay_lines.append("ENTRY --")
         for stage_label in self.stage_labels.values():
             if hasattr(stage_label, "setOverlayLines"):
                 stage_label.setOverlayLines(overlay_lines)
