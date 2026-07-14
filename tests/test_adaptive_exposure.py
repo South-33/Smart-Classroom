@@ -148,6 +148,39 @@ def test_fast_profile_corrects_underexposure_in_one_command() -> None:
     assert writes == [(0, "exposure_time_absolute", 400)]
 
 
+def test_backlit_face_ignores_clipped_background_when_subject_is_dark() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            face_target_luma=140,
+            filter_speed=1.0,
+            min_step_ratio=0.05,
+            max_step_ratio=20.0,
+            clipped_fraction_limit=0.12,
+            clipped_step_ratio=0.82,
+            face_meter_percentile=25.0,
+        ),
+        setter=lambda *args: writes.append(args),
+    )
+    frame = np.full((200, 300, 3), 250, dtype=np.uint8)
+    frame[55:100, 115:165] = 42
+    snapshot = SimpleNamespace(
+        bbox=(80, 25, 200, 195),
+        face_bbox=(110, 40, 170, 110),
+        sample_age_frames=0,
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "face"
+    assert telemetry["adaptive_exposure_measured_luma"] == 42.0
+    assert telemetry["adaptive_exposure_clipped_fraction"] > 0.12
+    assert writes == [(0, "exposure_time_absolute", 400)]
+
+
 def test_fast_profile_corrects_scene_overexposure_in_one_command() -> None:
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(

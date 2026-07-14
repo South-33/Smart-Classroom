@@ -49,6 +49,8 @@ def main() -> None:
             enabled=True,
             update_interval_seconds=0.0,
             subject_hold_seconds=0.0,
+            face_meter_percentile=25.0,
+            person_meter_percentile=30.0,
         ),
     )
     controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)

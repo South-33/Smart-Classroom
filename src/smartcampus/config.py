@@ -151,6 +151,9 @@ class AdaptiveExposureConfig:
     clipped_fraction_limit: float = 0.12
     clipped_step_ratio: float = 0.82
     multi_subject_quantile: float = 0.35
+    face_meter_percentile: float = 30.0
+    person_meter_percentile: float = 35.0
+    scene_meter_percentile: float = 60.0
     face_padding_ratio: float = 0.08
     head_width_ratio: float = 0.62
     head_height_ratio: float = 0.38
@@ -479,6 +482,15 @@ def _parse_adaptive_exposure(
         clipped_step_ratio=float(value.get("clipped_step_ratio", default.clipped_step_ratio)),
         multi_subject_quantile=float(
             value.get("multi_subject_quantile", default.multi_subject_quantile)
+        ),
+        face_meter_percentile=float(
+            value.get("face_meter_percentile", default.face_meter_percentile)
+        ),
+        person_meter_percentile=float(
+            value.get("person_meter_percentile", default.person_meter_percentile)
+        ),
+        scene_meter_percentile=float(
+            value.get("scene_meter_percentile", default.scene_meter_percentile)
         ),
         face_padding_ratio=float(value.get("face_padding_ratio", default.face_padding_ratio)),
         head_width_ratio=float(value.get("head_width_ratio", default.head_width_ratio)),

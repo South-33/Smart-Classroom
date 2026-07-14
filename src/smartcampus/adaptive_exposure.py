@@ -107,7 +107,12 @@ class AdaptiveExposureController:
             regions = [_scene_region(frame.shape)]
         self._last_source = source
 
-        samples = [_region_sample(frame, region) for region in regions]
+        meter_percentile = {
+            "face": self.config.face_meter_percentile,
+            "person": self.config.person_meter_percentile,
+            "scene": self.config.scene_meter_percentile,
+        }[source]
+        samples = [_region_sample(frame, region, meter_percentile) for region in regions]
         samples = [sample for sample in samples if sample is not None]
         if not samples:
             return self.telemetry()
@@ -121,7 +126,7 @@ class AdaptiveExposureController:
             "person": self.config.person_target_luma,
             "scene": self.config.scene_target_luma,
         }[source]
-        requested = self._next_exposure(measured_luma, target_luma, clipped_fraction)
+        requested = self._next_exposure(measured_luma, target_luma, clipped_fraction, source)
 
         with self._lock:
             self._telemetry.source = source
@@ -156,13 +161,19 @@ class AdaptiveExposureController:
         self._queue_latest(None)
         self._writer.join(timeout=1.0)
 
-    def _next_exposure(self, measured: float, target: float, clipped_fraction: float) -> int:
+    def _next_exposure(
+        self,
+        measured: float,
+        target: float,
+        clipped_fraction: float,
+        source: str,
+    ) -> int:
         error = target - measured
         if abs(error) <= self.config.deadband_luma:
             return self._exposure
         ratio = target / max(8.0, measured)
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
-        if clipped_fraction >= self.config.clipped_fraction_limit:
+        if clipped_fraction >= self.config.clipped_fraction_limit and (source == "scene" or error <= 0):
             ratio = min(ratio, self.config.clipped_step_ratio)
         raw_target = self._exposure * ratio
         filtered = self._exposure + self.config.filter_speed * (raw_target - self._exposure)
@@ -246,6 +257,7 @@ def _metering_regions(
 def _region_sample(
     frame: np.ndarray,
     bbox: tuple[int, int, int, int],
+    percentile: float,
 ) -> tuple[float, float, float] | None:
     x1, y1, x2, y2 = bbox
     crop = frame[y1:y2, x1:x2]
@@ -259,7 +271,7 @@ def _region_sample(
     else:
         pixels = sampled.astype(np.float32)
         luma = (pixels[..., 0] * 0.114) + (pixels[..., 1] * 0.587) + (pixels[..., 2] * 0.299)
-    measured = float(np.percentile(luma, 60.0))
+    measured = float(np.percentile(luma, max(0.0, min(100.0, percentile))))
     clipped = float(np.mean(luma >= 250.0))
     area_weight = max(1.0, float(np.sqrt((x2 - x1) * (y2 - y1))))
     return measured, area_weight, clipped

@@ -874,6 +874,8 @@ def test_configure_camera_capture_applies_v4l2_uvc_controls(monkeypatch: pytest.
         "--set-ctrl",
         "auto_exposure=1,exposure_time_absolute=313,saturation=128,gain=100",
     ]
+    assert len(commands) == 3
+    assert commands[-1] == commands[0]
 
 
 def test_process_source_reports_negotiated_camera_fps_not_startup_burst(tmp_path) -> None:
