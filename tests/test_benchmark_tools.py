@@ -614,6 +614,7 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_fps"] == [60, 90, 30, 15]
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_resolutions"][0] == [1920, 1080]
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["auto_exposure"] == 0
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["flip_vertical"] is False
 
 
 def test_jetson_remote_loop_builds_scp_command_with_options(tmp_path: Path) -> None:

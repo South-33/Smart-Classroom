@@ -64,7 +64,7 @@ JETSON_CAMERA_PROFILES = {
             "power_line_frequency": 2,
             "backlight_compensation": 1,
         },
-        "flip_vertical": True,
+        "flip_vertical": False,
         "flip_horizontal": False,
         # Keep temporal denoise enabled for the noisy Arducam image, but avoid
         # recomputing the low-light trigger metric on every 1080p60 frame.
