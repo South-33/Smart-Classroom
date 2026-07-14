@@ -56,6 +56,8 @@ class AdaptiveExposureController:
         self._commands: queue.Queue[int | None] = queue.Queue(maxsize=1)
         self._stop = threading.Event()
         self._lock = threading.Lock()
+        self._meter_lock = threading.Lock()
+        self._last_source = "idle"
         self._writer = threading.Thread(
             target=self._writer_loop,
             name=f"adaptive-exposure-{self.camera_index}",
@@ -70,23 +72,40 @@ class AdaptiveExposureController:
         *,
         now: float | None = None,
     ) -> dict[str, bool | float | int | str | None]:
+        with self._meter_lock:
+            return self._observe_locked(frame, snapshots, now=now)
+
+    def _observe_locked(
+        self,
+        frame: np.ndarray,
+        snapshots: Sequence[TrackSnapshot],
+        *,
+        now: float | None = None,
+    ) -> dict[str, bool | float | int | str | None]:
         if not self._enabled:
             return self.telemetry()
         current_time = self._clock() if now is None else float(now)
-        if current_time - self._last_metered_at < self.config.update_interval_seconds:
+        source, regions = _metering_regions(frame.shape, snapshots, self.config)
+        if regions:
+            # Refresh subject presence on every AI observation even when the
+            # slower UVC metering cadence suppresses this particular update.
+            self._last_subject_at = current_time
+        subject_priority = bool(regions) and self._last_source in {"idle", "scene"}
+        if (
+            not subject_priority
+            and current_time - self._last_metered_at < self.config.update_interval_seconds
+        ):
             return self.telemetry()
         self._last_metered_at = current_time
 
-        source, regions = _metering_regions(frame.shape, snapshots, self.config)
-        if regions:
-            self._last_subject_at = current_time
-        elif current_time - self._last_subject_at < self.config.subject_hold_seconds:
-            with self._lock:
-                self._telemetry.source = "subject_hold"
-            return self.telemetry()
-        else:
+        if not regions:
+            if current_time - self._last_subject_at < self.config.subject_hold_seconds:
+                with self._lock:
+                    self._telemetry.source = "subject_hold"
+                return self.telemetry()
             source = "scene"
             regions = [_scene_region(frame.shape)]
+        self._last_source = source
 
         samples = [_region_sample(frame, region) for region in regions]
         samples = [sample for sample in samples if sample is not None]

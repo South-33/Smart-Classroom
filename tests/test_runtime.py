@@ -636,6 +636,59 @@ def test_preview_camera_does_not_reprobe_after_frame_failure(tmp_path, monkeypat
     assert runtime.preview_camera_index is None
 
 
+def test_preview_camera_runs_and_closes_scene_exposure_controller(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import smartcampus.adaptive_exposure as exposure_module
+
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    class FakeCapture:
+        def read(self):
+            return True, np.full((12, 16, 3), 240, dtype=np.uint8)
+
+        def get(self, _prop: int) -> float:
+            return 30.0
+
+        def release(self) -> None:
+            pass
+
+    class FakeController:
+        def __init__(self) -> None:
+            self.observations: list[tuple[tuple[int, ...], tuple]] = []
+            self.closed = False
+
+        def observe(self, frame, snapshots):
+            self.observations.append((frame.shape, tuple(snapshots)))
+            return {"adaptive_exposure_source": "scene", "adaptive_exposure_exposure": 120}
+
+        def close(self) -> None:
+            self.closed = True
+
+    controller = FakeController()
+    monkeypatch.setattr(runtime, "_probe_camera_capture", lambda _index: (FakeCapture(), None))
+    monkeypatch.setattr(
+        exposure_module,
+        "create_adaptive_exposure_controller",
+        lambda _index, _profile: controller,
+    )
+
+    payload = runtime.preview_camera(0)
+
+    assert controller.observations == [((12, 16, 3), ())]
+    assert payload["adaptive_exposure_source"] == "scene"
+    assert runtime.job_manager._adaptive_exposure_controllers[0] is controller
+
+    runtime.stop_camera_preview(0)
+
+    assert controller.closed is True
+    assert 0 not in runtime.job_manager._adaptive_exposure_controllers
+
+
 def test_preview_camera_applies_flip_from_project_config(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_path = tmp_path / "config.json"
     config_path.write_text(

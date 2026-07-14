@@ -642,6 +642,8 @@ class JobManager:
             active_camera_profile = config.camera.active_profile()
             exposure_controller = create_adaptive_exposure_controller(camera_index, active_camera_profile)
             self._register_adaptive_exposure_controller(camera_index, exposure_controller)
+            if exposure_controller is not None:
+                exposure_controller.observe(probe, ())
             if active_camera_profile.forced_fps is not None:
                 fps = active_camera_profile.forced_fps
             elif capture_negotiation is not None and capture_negotiation.delivered_fps is not None:
@@ -686,6 +688,8 @@ class JobManager:
                                 read_condition.notify_all()
                             return
                         frame = self.normalize_camera_frame(camera_index, frame, config.camera)
+                        if exposure_controller is not None:
+                            exposure_controller.observe(frame, ())
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
                         if previous_timestamp_ms is not None:
                             interval_seconds = max(0.001, (timestamp_ms - previous_timestamp_ms) / 1000.0)
@@ -1038,6 +1042,8 @@ class JobManager:
                     camera_index,
                     source_exposure_controllers[camera_index],
                 )
+                if source_exposure_controllers[camera_index] is not None:
+                    source_exposure_controllers[camera_index].observe(probe, ())
                 if active_camera_profile.forced_fps is not None:
                     fps = active_camera_profile.forced_fps
                 elif capture_negotiation is not None and capture_negotiation.delivered_fps is not None:
@@ -1122,6 +1128,9 @@ class JobManager:
                                 read_condition.notify_all()
                             return
                         frame = self.normalize_camera_frame(camera_index, frame, config.camera)
+                        exposure_controller = source_exposure_controllers.get(camera_index)
+                        if exposure_controller is not None:
+                            exposure_controller.observe(frame, ())
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
                         with read_condition:
                             for slot_id in slots:

@@ -75,7 +75,7 @@ JETSON_CAMERA_PROFILES = {
             "person_target_luma": 115,
             "scene_target_luma": 105,
             "deadband_luma": 10,
-            "update_interval_seconds": 0.5,
+            "update_interval_seconds": 0.25,
             "subject_hold_seconds": 1.25,
         },
         "flip_vertical": False,

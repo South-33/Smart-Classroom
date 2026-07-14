@@ -14,12 +14,13 @@ from smartcampus.config import AdaptiveExposureConfig, CameraProfile
 
 
 def _profile(**overrides: object) -> CameraProfile:
-    config = AdaptiveExposureConfig(
-        enabled=True,
-        update_interval_seconds=0.0,
-        subject_hold_seconds=0.0,
+    values = {
+        "enabled": True,
+        "update_interval_seconds": 0.0,
+        "subject_hold_seconds": 0.0,
         **overrides,
-    )
+    }
+    config = AdaptiveExposureConfig(**values)
     return CameraProfile(
         uvc_controls={"exposure_time_absolute": 150},
         adaptive_exposure=config,
@@ -93,6 +94,27 @@ def test_bright_empty_scene_reduces_exposure() -> None:
 
     assert telemetry["adaptive_exposure_source"] == "scene"
     assert writes[0][2] < 150
+
+
+def test_subject_evidence_preempts_recent_scene_metering() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(0, _profile(update_interval_seconds=0.5), setter=lambda *args: writes.append(args))
+    bright_scene = np.full((240, 320, 3), 240, dtype=np.uint8)
+    dark_subject = np.full((240, 320, 3), 35, dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        bbox=(100, 40, 220, 230),
+        face_bbox=(130, 50, 190, 120),
+        sample_age_frames=0,
+    )
+
+    controller.observe(bright_scene, [], now=1.0)
+    scene_telemetry = controller.telemetry()
+    subject_telemetry = controller.observe(dark_subject, [snapshot], now=1.05)
+    controller.close()
+
+    assert scene_telemetry["adaptive_exposure_source"] == "scene"
+    assert subject_telemetry["adaptive_exposure_source"] == "face"
+    assert subject_telemetry["adaptive_exposure_measured_luma"] == 35.0
 
 
 def test_weighted_subject_quantile_favors_darker_useful_subject() -> None:

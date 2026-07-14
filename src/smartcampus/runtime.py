@@ -326,6 +326,10 @@ class SmartCampusRuntime:
             capture = session.get("capture")
             if capture is not None:
                 capture.release()
+            controller = session.get("exposure_controller")
+            if controller is not None:
+                self.job_manager._unregister_adaptive_exposure_controller(index, controller)
+                controller.close()
 
     def app_config_from_payload(self, payload: dict) -> AppConfig:
         return load_config_payload(payload)
@@ -1064,6 +1068,7 @@ class SmartCampusRuntime:
         temporary.replace(self.config_path)
 
     def preview_camera(self, camera_index: int) -> dict:
+        from .adaptive_exposure import create_adaptive_exposure_controller
         from .camera_denoise import create_camera_denoiser
         with self.preview_lock:
             session = self.preview_sessions.get(camera_index)
@@ -1072,10 +1077,19 @@ class SmartCampusRuntime:
                 capture, capture_report = self._probe_camera_capture(camera_index)
                 if capture is None:
                     raise RuntimeError("Unable to open camera for preview")
+                exposure_controller = create_adaptive_exposure_controller(
+                    camera_index,
+                    camera_cfg.active_profile(),
+                )
+                self.job_manager._register_adaptive_exposure_controller(
+                    camera_index,
+                    exposure_controller,
+                )
                 session = {
                     "capture": capture,
                     "config": camera_cfg,
                     "denoiser": create_camera_denoiser(camera_cfg),
+                    "exposure_controller": exposure_controller,
                     "report": capture_report,
                 }
                 self.preview_sessions[camera_index] = session
@@ -1094,6 +1108,12 @@ class SmartCampusRuntime:
         camera_cfg = session.get("config") or self._resolved_camera_config_for_index(camera_index)
         normalize_started = time.perf_counter()
         frame = np.ascontiguousarray(self.job_manager.normalize_camera_frame(camera_index, frame, camera_cfg))
+        exposure_controller = session.get("exposure_controller")
+        exposure_metrics = (
+            exposure_controller.observe(frame, ())
+            if exposure_controller is not None
+            else {}
+        )
         denoiser = session.get("denoiser")
         denoise_result = denoiser.process(frame) if denoiser is not None else None
         normalize_ms = (time.perf_counter() - normalize_started) * 1000.0
@@ -1128,6 +1148,7 @@ class SmartCampusRuntime:
             "camera_denoise_active": None if denoise_result is None else denoise_result.active,
             "camera_denoise_metric": None if denoise_result is None else round(denoise_result.metric, 3),
             "camera_denoise_ms": None if denoise_result is None else round(denoise_result.processing_ms, 3),
+            **exposure_metrics,
         }
 
     def stop_camera_preview(self, camera_index: int | None = None) -> None:
