@@ -1,6 +1,10 @@
 # Guest Memory MVP Plan
 
-This note turns `docs/guest-memory-and-template-quality.md` into a repo-grounded implementation plan. It is intentionally conservative: build the first version from the current SCRFD, FaceQualityGate, PAD, AdaFace, and enrollment-store machinery before adding a new face-quality model.
+**Status (July 2026): implemented baseline; retained as design rationale and validation backlog.**
+
+The baseline described here now exists in `src/smartcampus/guest_memory.py` and is integrated into both batched and single-step identity paths in `src/smartcampus/pipeline.py`. It shares the accepted FaceQuality/PAD/AdaFace observation, persists through `SmartCampusRuntime`, resolves matching guest fragments when an enrolled identity is later accepted, and is covered by `tests/test_guest_memory.py` plus pipeline/runtime tests. `tools/rate_identity_profiles.py` provides the offline profile report.
+
+Sections phrased as proposals below record the design that led to the implementation. The remaining work is field calibration: repeated-visitor replay, false-merge measurement, retention policy, and privacy review. They are not evidence that the feature is production-validated.
 
 ## Goal
 
@@ -291,6 +295,8 @@ Likely integration points:
 Do not run a second SCRFD/AdaFace path for guests. The guest layer should consume the same observation already produced for student matching.
 
 ## MVP Build Order
+
+Implementation status: the store, scoring, retention, shared-observation pipeline integration, runtime persistence, profile UI, and deterministic tests are present. Candidate-window/update behavior lives directly in `GuestMemoryStore` and the pipeline rather than a separate `GuestMemoryManager` class. A dedicated repeated-visitor replay/evaluation harness and real-camera threshold sweep remain open; `tools/rate_identity_profiles.py` covers only offline profile inspection.
 
 1. Add `GuestMemoryStore` and pure unit tests for serialization, backend compatibility, matching, duplicate checks, and retention cleanup.
 2. Add sample usefulness and profile strength functions with deterministic tests.

@@ -1,12 +1,14 @@
 # Guest Memory and Template Quality
 
-This document is a high-level system design note for future SmartCampus work. It is not an implementation spec. The goal is to capture the product idea, the known research patterns, the major design decisions, and the risks to keep in mind when the feature is built later. For a repo-grounded MVP plan, see `docs/guest-memory-mvp-plan.md`.
+**Status (July 2026): design record; baseline implemented, field validation incomplete.**
+
+This document preserves the product rationale, research patterns, and risk model behind short-term guest memory. The baseline is now implemented in `src/smartcampus/guest_memory.py`, integrated after student matching, persisted by the shared runtime, and exposed in the desktop identity-profile surface. For implementation status and the remaining validation backlog, see `guest-memory-mvp-plan.md`.
 
 ## Product Idea
 
 SmartCampus can already label unknown people during a tracker lifetime. Those tracker-local labels should be treated as temporary, for example `Unknown-1`, `Unknown-2`, and so on. If an unknown person leaves and comes back later, the proposed guest-memory layer should assign a durable pseudonymous label instead of another temporary unknown label.
 
-The proposed feature is **short-term guest memory**:
+The implemented feature is **short-term guest memory**:
 
 - enrolled students are still recognized normally
 - tracker-local unknowns are shown as `Unknown-1`, `Unknown-2`, and so on
@@ -14,9 +16,9 @@ The proposed feature is **short-term guest memory**:
 - a returning unknown person can be matched back to the same guest label
 - weak guest profiles can improve over time as better face samples are observed
 - stable guest profiles stop updating aggressively
-
-The first implementation step is the offline profile-quality report in `src/smartcampus/profile_quality.py` and `tools/rate_identity_profiles.py`. It scores existing guest/enrollment templates without changing live capture behavior, so thresholds can be calibrated on local camera data before automatic add/replace decisions are trusted.
 - guest memory expires according to a retention policy
+
+The offline profile-quality report in `src/smartcampus/profile_quality.py` and `tools/rate_identity_profiles.py` scores existing guest/enrollment templates without changing live capture behavior. Use it to calibrate thresholds on local camera data before treating automatic add/replace decisions as field-proven.
 
 The concept is not "the system knows who this person is." It is closer to "this looks like the same unknown visitor we saw earlier."
 

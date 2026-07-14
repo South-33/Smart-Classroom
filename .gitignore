@@ -1,4 +1,5 @@
 __pycache__/
+.pytest_cache/
 *.pyc
 *.egg-info/
 .env
@@ -9,6 +10,8 @@ web/.env.*
 !web/.env.example
 .venv/
 .codex/
+.agent/
+.agents/
 .playwright-cli/
 data/
 output/
@@ -17,6 +20,7 @@ models/
 *.engine
 tmp/
 Liveness test/
+Classroom + Doorway + Hall Lidar scan/
 Arducam Noise/
 ardu_noise_capture_*/
 yolo11n.pt

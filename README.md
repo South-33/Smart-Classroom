@@ -447,8 +447,14 @@ src/smartcampus/
   desktop.py             - PySide6 desktop harness (primary)
   runtime.py             - shared app layer (desktop + server)
   pipeline.py            - frame loop, drawing, snapshot builder
+  adaptive_exposure.py   - asynchronous face/person-priority UVC exposure control
+  camera_controls.py     - V4L2/DirectShow camera control discovery and writes
+  camera_denoise.py      - profile-scoped detector-input denoise
   liveness.py            - PAD gate: AntiSpoofModel (ONNX) + EmbeddingVarianceGate
   passage_counter.py     - scale/path based doorway passage counter
+  entry_classifier.py    - bbox-sequence classifier and portable ONNX inference
+  entry_reconciler.py    - paired-camera pending/provisional/confirmed policy
+  guest_memory.py        - short-term pseudonymous identity memory
   identity.py            - enrollment store + cosine matching
   jobs.py                - enrollment sessions, benchmark jobs, UI data
   config.py              - AppConfig, FaceConfig, LivenessConfig, etc.
@@ -468,6 +474,7 @@ src/smartcampus/
 data/models/
   adaface_ir101_ms1mv2.pt - AdaFace weights (auto-downloaded on first run)
   antispoof.onnx          - FaceNox anti-spoof float model (auto-downloaded)
+  entry_classifier_lidar_corrected_v2.onnx - portable doorway shadow classifier
 
 tools/
   export_antispoof_mn3.py    - export kprokofi PyTorch weights -> ONNX
@@ -485,10 +492,14 @@ tools/
   calibrate_face_quality_gate.py - export quality-gate crop metrics/reason folders for threshold tuning
   test_antispoof.py          - debug harness: run exact crop/preprocess/infer on a saved frame
 
-web/ - browser debug console (frozen; not the active harness)
+web/         - hosted phone enrollment and Convex/R2 backend; its old debug console is secondary
+student-app/ - experimental Expo enrollment client, not the production operator surface
+docs/        - Jetson runbook plus design/history notes with explicit status headers
 ```
 
-Jetson pilot preparation lives in [`docs/jetson.md`](docs/jetson.md). Use it before first Xavier NX or Orin Nano Super bring-up; it keeps Jetson work scoped to portability and benchmark evidence instead of reshaping the project around the weaker Xavier test board.
+Jetson pilot preparation lives in [`docs/jetson.md`](docs/jetson.md). Use it for Orin Nano Super bring-up or Xavier NX compatibility work; it keeps edge changes scoped to portability and benchmark evidence.
+
+Documentation roles are intentionally narrow: this README is the pipeline and benchmark ledger, `camera.md` is the camera-selection and calibration ledger, and `docs/jetson.md` is the active edge runbook. The guest-memory documents under `docs/` preserve design rationale and now identify which parts are implemented versus still requiring field validation.
 
 ---
 
@@ -499,6 +510,8 @@ Jetson pilot preparation lives in [`docs/jetson.md`](docs/jetson.md). Use it bef
 ```bash
 pip install -e ".[prototype,desktop]"
 ```
+
+The main AdaFace backend imports PyTorch. On normal desktop Python installs, Ultralytics brings a compatible PyTorch dependency; on Jetson, do not replace NVIDIA's platform wheel with a generic PyPI wheel. Follow [`docs/jetson.md`](docs/jetson.md) for the board-specific environment.
 
 **Launch the desktop app**
 
@@ -565,7 +578,9 @@ Key settings in `config.example.json`:
     "enabled": true,
     "antispoof_enabled": false,
     "antispoof_threshold": 0.55,
+    "antispoof_blocks_identity": false,
     "antispoof_bbox_expand": 1.5,
+    "antispoof_providers": ["CPUExecutionProvider"],
     "antispoof_smoothing_window": 5,
     "antispoof_debug": false,
     "variance_enabled": true,
@@ -574,6 +589,8 @@ Key settings in `config.example.json`:
   }
 }
 ```
+
+`src/smartcampus/config.py` is the default source of truth. `config.example.json` is tested against those defaults for all non-hardware sections; `config.json` is the calibrated laptop deployment and `.codex/jetson_runtime_config.json` is the generated, ignored Jetson deployment. Do not copy deployment-specific thresholds back into the example by hand.
 
 To run a passive CNN PAD benchmark/telemetry pass, opt in explicitly:
 

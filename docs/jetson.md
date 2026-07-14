@@ -1,6 +1,6 @@
 # Jetson Pilot Runbook
 
-SmartCampus should use Jetson as the first pilot edge target, not as the long-term architecture ceiling. Use Xavier NX testing to harden ARM64, JetPack, camera, CUDA, TensorRT, and thermal behavior. Do not make drastic pipeline changes only because Xavier NX is slower than the planned Orin Nano Super pilot board or the later 4080-class scaled rig.
+SmartCampus uses the Jetson Orin Nano Super as the active first-pilot edge target, not as the long-term architecture ceiling. Xavier NX remains only a compatibility and pessimistic stress target. Optimize the measured Orin path without reshaping the later stronger-GPU architecture around either board.
 
 ## Target Boards
 
@@ -37,30 +37,17 @@ Use the Jetson GUI only when testing the actual desktop operator experience. For
 
 ## Current Orin Nano Super Pilot
 
-The active pilot board is reachable over Tailscale as:
+Last operational update: July 14, 2026. The desktop runtime, TensorRT detector config, camera controls, cloud enrollment sync, doorway shadow path, and face-priority exposure controller are deployed. Physical two-camera validation is still open; the latest live session had only the Arducam connected, and it was unplugged before the final software check.
 
-```text
-hostname: JetsonOrinNanoSuper
-user: jetsonnum
-lan ssh alias: jetson -> 192.168.3.49:22
-tailscale ssh alias: jetson-ts -> 100.80.147.100:2222
-repo: /home/jetsonnum/SmartCampus2
-```
+The pilot repo lives at `~/SmartCampus2`. Local credentials, host aliases, addresses, ports, and private connection details belong only in ignored `.codex/` files, especially `.codex/jetson.env`; do not add them to this runbook.
 
-Local credentials and private connection details live in ignored files under `.codex/`, especially `.codex/jetson.env`. Do not commit that folder.
-
-Remote desktop endpoints:
-
-- Real Ubuntu/GNOME monitor mirror: `http://100.80.147.100:6082/vnc.html`
-- Native TigerVNC mirror through the laptop tunnel: `127.0.0.1:5902`
-
-Use the `6082` noVNC endpoint or the `127.0.0.1:5902` TigerVNC tunnel when validating what the real operator desktop sees. XRDP was intentionally disabled because it creates a separate virtual session instead of mirroring the physical GNOME desktop. The board has a forced 1920x1080 fake DisplayPort EDID so the physical GNOME session continues to exist without a monitor attached. If that ever causes display trouble, roll it back on the Jetson with:
+Use the configured noVNC or TigerVNC tunnel when validating what the real operator desktop sees. XRDP is intentionally avoided because it creates a separate virtual session instead of mirroring the physical GNOME desktop. The board has a forced 1920x1080 fake DisplayPort EDID so the physical GNOME session continues to exist without a monitor attached. If that causes display trouble, roll it back on the Jetson with:
 
 ```bash
 sudo /usr/local/sbin/smartcampus-disable-fake-display
 ```
 
-TigerVNC currently mirrors Jetson-to-Windows clipboard directly, while Windows-to-Jetson paste is handled by a hidden laptop-side helper because TigerVNC 1.16.0 on this Windows setup did not reliably send clipboard changes back to x11vnc. The local helper files live under `C:\Users\Venom\.codex\jetson\` and the startup task is `Jetson Windows to Linux Clipboard Sync`. Paste into Jetson Terminal with `Ctrl+Shift+V`.
+TigerVNC mirrors Jetson-to-Windows clipboard directly. Any machine-specific reverse-clipboard helper belongs outside the repository under the local Codex configuration.
 
 The board currently runs Ubuntu 22.04 / L4T R36.4.7 userspace with a 5.15.148-tegra kernel. QSPI/UEFI still reports an older R36.4.3 bootloader, so `nv-l4t-bootloader-config.service` was disabled after it kept recreating the same post-install reboot notification. Re-enable that service only when intentionally revisiting bootloader capsule updates, preferably with SDK Manager or a recovery-flash plan ready.
 
@@ -217,15 +204,23 @@ Latest July 2026 sanity run after the remote-desktop and camera bring-up, using 
 - Jetson Orin Nano Super: `15.38 FPS` on `phone_indoor_fullbody_walk.MOV`, `17.78 FPS` on `phone_backlit_close_walk.MOV`.
 - Current laptop Python environment: `31.18 FPS` and `40.32 FPS` on the same clips, but ONNX Runtime reported CPU-only face detection locally, so treat this as current-environment comparison rather than ideal laptop-GPU ceiling.
 
-Use LAN SSH (`jetsonnum@192.168.3.49` in the current lab network) when available; it avoids Tailscale SSH check-mode prompts and is faster for repeated benchmark loops. The Tailscale address remains the anywhere fallback.
+Use the LAN SSH alias from `.codex/jetson.env` when available; it avoids overlay-network SSH prompts and is faster for repeated benchmark loops. Keep the overlay-network alias as the remote fallback.
 
-The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The current 16MP profile mirrors the tuned OBS intent with `2320x1744` MJPG first, `30 FPS`, manual exposure near the DirectShow `-5` setting (`exposure_time_absolute=313`), max gain, max saturation, 60 Hz anti-flicker, and backlight compensation `2`; it falls back through lower MJPG modes if the high mode is unavailable. The Arducam B0497 profile prefers `1920x1080` YUYV at `60 FPS`, auto exposure, default-ish gain/saturation/contrast, 60 Hz anti-flicker, and backlight compensation `1`.
+The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The current 16MP profile mirrors the tuned OBS intent with `2320x1744` MJPG first, `30 FPS`, manual exposure near the DirectShow `-5` setting (`exposure_time_absolute=313`), max gain, max saturation, 60 Hz anti-flicker, and backlight compensation `2`; it falls back through lower MJPG modes if the high mode is unavailable. The Arducam B0497 profile prefers `1920x1080` YUYV at `60 FPS`, manual UVC exposure with a calibrated `150` baseline, 60 Hz anti-flicker, and backlight compensation `1`. Its optional face-priority controller meters current face boxes, then YOLO head regions, then the empty scene and writes bounded exposure updates asynchronously at 2 Hz. The desktop Camera tab toggles and persists that controller.
+
+The exposure controller is not HDR and does not add a model pass. `tools/benchmark_adaptive_exposure.py` measured about `0.98 ms` per 1080p two-face metering update, or roughly `0.20%` of one CPU core at 2 Hz, on the pilot Orin.
 
 July 2026 USB/capture probe: the four Type-A ports can negotiate SuperSpeed when tested individually. In the current two-camera layout, Arducam is on the `5000M` USB3 path and directly reads `1920x1080` YUYV at `60 FPS`; the 16MP camera is on `480M` USB2 but still measures `2320x1744` MJPG at `29.97 FPS` because MJPG is compressed. Keep the Arducam on the SuperSpeed path first because it falls back to `1280x720@10` when it negotiates USB2.
 
 The Jetson Arducam runtime profile keeps low-light temporal denoise enabled, but only on the detector input copy. The camera reader and displayed/raw frame stay unsmeared and measured `1920x1080` YUYV capture at `60.03 FPS`; the denoised AI path measured about `16.3 AI-input FPS` and `23.1 processed FPS` with TensorRT YOLO, `camera_denoise_active=true`, and `average_camera_denoise_ms=14.65`. Do not move denoise back into the camera reader or preview normalization path without proving it still preserves raw capture freshness.
 
 OpenCV is deliberately told to use the V4L2 backend on Jetson. V4L2 is the Linux kernel camera API, and the app already consumes CPU BGR frames for detection, identity, and display. Treat GStreamer as an optimization candidate only after a direct benchmark shows it improves this exact UVC-to-BGR path.
+
+## Continuous Power And Thermal Policy
+
+The `25W` power mode is a performance envelope, not a command to draw 25 watts continuously. During the July desktop run, the board reported about `9.3W` input power and roughly `54-56C` CPU/GPU/SoC temperatures while the app was active. Those values leave substantial thermal margin.
+
+For a 24/7 pilot, keep the supported 25W mode only with adequate active cooling, use the normal TensorRT/runtime pacing rather than `jetson_clocks` as an always-on requirement, and validate a multi-hour soak with `tegrastats`. The acceptance signal is no thermal throttling, stable FPS/latency, no camera resets, and temperatures comfortably below the module's throttle point; the selected power-mode label alone does not establish safety. If the enclosure or ambient conditions raise sustained temperatures materially, reduce the power mode or improve cooling before deployment.
 
 ## Optimization Boundaries
 
