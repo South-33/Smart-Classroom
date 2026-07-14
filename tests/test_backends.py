@@ -5,6 +5,7 @@ import numpy as np
 from smartcampus.backends import ADAFACE_BACKEND_ID, INSIGHTFACE_BACKEND_ID, OPENCV_SFACE_BACKEND_ID, backend_id_for_name
 from smartcampus.backends.adaface_embedder import _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
 from smartcampus.backends import factory
+from smartcampus.backends import insightface_embedder
 from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 from smartcampus.utils import motion_anisotropy_score
@@ -54,6 +55,22 @@ def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypat
     factory.create_face_embedder(make_config("adaface"), shared_embedding_source=shared_source)
 
     assert captured["shared_embedding_source"] is shared_source
+
+
+def test_tensor_rt_face_provider_uses_fp32_engine_cache(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(insightface_embedder.os, "name", "posix")
+    monkeypatch.setenv(insightface_embedder.TRT_CACHE_ENV, str(tmp_path))
+
+    providers = insightface_embedder.resolve_face_providers(
+        ("TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider")
+    )
+
+    provider_name, options = providers[0]
+    assert provider_name == "TensorrtExecutionProvider"
+    assert options["trt_engine_cache_enable"] is True
+    assert options["trt_engine_cache_path"] == str(tmp_path)
+    assert options["trt_timing_cache_enable"] is True
+    assert "trt_fp16_enable" not in options
 
 
 def test_adaface_alignment_padding_keeps_template_centered() -> None:

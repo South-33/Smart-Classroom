@@ -17,6 +17,7 @@ import cv2
 from .backends import backend_id_for_name
 from .config import default_app_config, default_config_payload
 from .hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env
+from .jetson_performance import JetsonPerformanceLease
 from .jobs import CURRENT_METRIC_WINDOW_SECONDS, ROLLING_METRIC_WINDOW_SECONDS
 from .runtime import SmartCampusRuntime
 
@@ -3823,15 +3824,22 @@ def main() -> None:  # pragma: no cover - exercised manually when desktop deps a
     if QApplication is None:
         raise RuntimeError("PySide6 is not installed. Run: pip install -e .[desktop]")
     args, qt_args = parse_args(sys.argv[1:])
-    app = QApplication([sys.argv[0], *qt_args])
-    app.setApplicationName("SmartCampus Desktop")
-    runtime = SmartCampusRuntime(config_path=resolve_desktop_config_path(args.config))
-    hosted_enrollment_puller = hosted_enrollment_puller_from_env(runtime)
-    if hosted_enrollment_puller is not None:
-        hosted_enrollment_puller.start()
-    window = DesktopWindow(runtime, hosted_enrollment_puller=hosted_enrollment_puller)
-    window.show()
-    sys.exit(app.exec())
+    performance_lease = JetsonPerformanceLease()
+    performance_lease.acquire()
+    try:
+        app = QApplication([sys.argv[0], *qt_args])
+        app.setApplicationName("SmartCampus Desktop")
+        app.aboutToQuit.connect(performance_lease.release)
+        runtime = SmartCampusRuntime(config_path=resolve_desktop_config_path(args.config))
+        hosted_enrollment_puller = hosted_enrollment_puller_from_env(runtime)
+        if hosted_enrollment_puller is not None:
+            hosted_enrollment_puller.start()
+        window = DesktopWindow(runtime, hosted_enrollment_puller=hosted_enrollment_puller)
+        window.show()
+        exit_code = app.exec()
+    finally:
+        performance_lease.release()
+    raise SystemExit(exit_code)
 
 
 if __name__ == "__main__":  # pragma: no cover - module entrypoint

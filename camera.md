@@ -97,7 +97,7 @@ The B0497 low-light ISP output can contain moving chroma/luma speckle that desta
 ## Runtime and Throughput Contract
 
 - Jetson detector artifact: target-built `yolo26n.engine`; general laptop default remains YOLO26s.
-- Jetson SCRFD input: `320 x 320`.
+- Jetson SCRFD input: `320 x 320`, cached FP32 ONNX Runtime TensorRT with CUDA/CPU fallback.
 - Detector cap: `detector_max_side=800` until a real-clip sweep proves a smaller cap preserves all required people/face opportunities.
 - Capture readers run independently and retain only the latest frame. AI cadence may be `5-15 FPS` even while Camera A delivers 60 FPS and Camera B delivers 30 FPS.
 - Exactly two live cameras share opportunistic YOLO batching and same-batch AdaFace embedding, then keep identity and doorway state separate per stream.
@@ -116,9 +116,11 @@ Do not optimize by blindly skipping additional AI observations. Improve detector
 7. Verify exposure telemetry changes source `scene -> person -> face` and returns to scene after the subject hold period.
 8. Verify requested exposure reaches the needed value in one update and never blocks capture or inference.
 9. Run `tools/check_runtime_acceleration.py` before trusting Jetson throughput.
-10. With SmartCampus closed and the scene/lighting fixed, run `python tools/calibrate_camera_exposure.py --write-config .codex/jetson_runtime_config.json`; reject a fit with fewer than three usable samples or weak `r_squared`, then restart the app.
-11. Run the real Arducam clips through `tools/benchmark_full_pipeline.py`, `tools/tune_detector_max_side.py`, and the doorway evaluation harness before changing pilot defaults.
-12. For 24/7 operation, keep `nvfancontrol` active, log temperature/throttling, and use the selected `nvpmodel` power envelope. Do not use permanently forced clocks without a measured need.
+10. Generate the Jetson runtime config, then run `python tools/warm_face_detector_cache.py --config .codex/jetson_runtime_config.json`; rebuild the local SCRFD cache after model/runtime/TensorRT/hardware changes.
+11. Install the reversible GPU+EMC desktop lease with `sudo bash tools/install_jetson_performance_profile.sh`; confirm status is inactive after closing the desktop.
+12. With SmartCampus closed and the scene/lighting fixed, run `python tools/calibrate_camera_exposure.py --write-config .codex/jetson_runtime_config.json`; reject a fit with fewer than three usable samples or weak `r_squared`, then restart the app.
+13. Run the real Arducam clips through `tools/benchmark_full_pipeline.py`, `tools/tune_detector_max_side.py`, and the doorway evaluation harness before changing pilot defaults.
+14. For 24/7 operation, keep `nvfancontrol` active, log temperature/throttling, and use the selected `nvpmodel` power envelope. Keep CPU DVFS/idle active; do not replace the measured GPU+EMC lease with permanent blanket `jetson_clocks`.
 
 ## Known Evidence and Open Validation
 
@@ -126,6 +128,8 @@ Do not optimize by blindly skipping additional AI observations. Improve detector
 - B0497 low-light detector-only denoise removed misses and materially reduced bbox jitter on the local raw-noise sample without smearing face-ID inputs.
 - The exposure controller costs far below one CPU core at 10 Hz; it is not a meaningful throughput bottleneck.
 - A July 15 Jetson full-pipeline cap sweep found `640` only about 5-6% faster than `800` on `arducam front.mkv` and `ardu cam low light.mkv`. All caps kept one person track, but the harness produced no usable face samples, so it did not prove face opportunity or bbox stability. Keep `800` because the earlier raw-noise jitter sweep favored it.
+- A July 15 Jetson clock A/B found GPU+EMC with CPU dynamic matched full `jetson_clocks` within noise and raised four full-pipeline clips from `18.83/12.17/27.48/22.68 FPS` to `24.44/18.57/39.88/34.01 FPS`; the full-clock load peaked near `10.1W` and `56.8C`.
+- Cached FP32 TensorRT SCRFD raised those same GPU+EMC clips again to `25.87/20.21/41.11/35.52 FPS` with identical tracks, events, quality outcomes, embeddings, and matches versus CUDA SCRFD.
 - A single physical camera and synthetic dual-stream tests have validated the scheduler architecture. A final two-physical-camera Jetson run is still required.
 - Physical Jetson testing confirmed Backlight Compensation `1` brightens the dark image in `Auto Mode (0)` but has no visible effect in `Manual Mode (1)`. This is why firmware low-light is a separate emergency state rather than another manual exposure step.
 - If a face remains dark at requested exposure `400` while scene luma is above the firmware-mode threshold, this is backlight rather than ambient darkness and the controller intentionally stays manual. The next experiment is a calibrated exposure/gain tradeoff or added illumination, not forcing whole-frame firmware auto.

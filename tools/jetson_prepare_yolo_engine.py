@@ -186,6 +186,11 @@ def write_runtime_config(
     model = payload.setdefault("model", {})
     model["yolo_model"] = str(engine_path)
     model["face_det_size"] = [int(face_det_size), int(face_det_size)]
+    model["face_providers"] = [
+        "TensorrtExecutionProvider",
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider",
+    ]
     if jetson_camera_profiles:
         camera = payload.setdefault("camera", {})
         camera["preferred_backend_order"] = ["V4L2", "DEFAULT"]

@@ -178,6 +178,7 @@ On Orin Nano Super, the detector is the primary bottleneck. Build YOLO TensorRT 
 
 ```bash
 python tools/jetson_prepare_yolo_engine.py --model yolo26n.pt --imgsz 800 --batch 2 --write-config --face-det-size 320
+python tools/warm_face_detector_cache.py --config .codex/jetson_runtime_config.json
 python tools/benchmark_yolo_only.py --model yolo26n.engine --mode predict track --max-frames 120
 python tools/benchmark_full_pipeline.py --config .codex/jetson_runtime_config.json --max-frames 120
 python -m smartcampus.desktop
@@ -185,10 +186,25 @@ python -m smartcampus.desktop
 
 The current pilot uses a dynamic FP16 `yolo26n.engine` built on the Orin Nano Super; it is about `8.8MB`. Keep `.engine` files local and ignored because TensorRT plans are hardware/version specific. The prep command writes `.codex/jetson_runtime_config.json`, also ignored, so Jetson desktop runs auto-select the local TensorRT engine and Jetson-calibrated SCRFD size without breaking laptop defaults. Use `SMARTCAMPUS_CONFIG=/path/to/config.json` or `--config` only when intentionally overriding the default. PyTorch `half=True` was tested first and was slightly slower on this board while emitting per-frame deprecation warnings, so do not add it as a production runtime switch unless a fresh benchmark reverses that result.
 
+The generated Jetson config also runs SCRFD through ONNX Runtime TensorRT in FP32, with CUDA and CPU fallbacks. `tools/warm_face_detector_cache.py` builds the hardware-local engine before the first live person arrives. The cold build takes about `35s`; later processes load the cached engine from `~/.cache/smartcampus/tensorrt/scrfd`. Delete and rebuild that cache after changing the SCRFD model, ONNX Runtime version, TensorRT version, or Jetson hardware. Do not copy these cache files between devices.
+
 On the configured pilot Jetson, `~/.local/bin/smartcampus-desktop` wraps the venv command, so a normal terminal can launch the operator app with:
 
 ```bash
 smartcampus-desktop
+```
+
+Install the measured runtime performance profile once on the Jetson:
+
+```bash
+sudo bash tools/install_jetson_performance_profile.sh
+```
+
+The desktop then acquires a root-owned GPU+EMC clock lease on launch and restores the exact previous values on normal exit. CPU frequency scaling, CPU idle states, the NVIDIA `25W` power envelope, and `nvfancontrol` remain active. The hook is fail-open: a missing helper or denied noninteractive `sudo` logs a warning but never prevents SmartCampus from launching. Inspect or recover the profile with:
+
+```bash
+sudo /usr/local/sbin/smartcampus-jetson-performance status
+sudo /usr/local/sbin/smartcampus-jetson-performance restore --all
 ```
 
 July 2026 measurements with `detector_max_side=800`, `yolo26s.engine`, and 90 timed fixture frames:
@@ -233,9 +249,23 @@ OpenCV is deliberately told to use the V4L2 backend on Jetson. V4L2 is the Linux
 
 ## Continuous Power And Thermal Policy
 
-The `25W` power mode is a performance envelope, not a command to draw 25 watts continuously. During the July desktop run, the board reported about `9.3W` input power and roughly `54-56C` CPU/GPU/SoC temperatures while the app was active. A July 15 offline full-pipeline cap sweep with the camera unplugged reported about `6.5-6.7W`, roughly `53C`, zero swap, and short `99%` GPU bursts. Those values leave substantial thermal margin; the physical two-camera soak remains the deployment evidence that matters.
+The `25W` power mode is a performance envelope, not a command to draw 25 watts continuously. During the July desktop run, the board reported about `9.3W` input power and roughly `54-56C` CPU/GPU/SoC temperatures while the app was active. A July 15 offline full-pipeline cap sweep with the camera unplugged reported about `6.5-6.7W`, roughly `53C`, zero swap, and short `99%` GPU bursts. A later locked-clock fixture run peaked near `10.1W` and `56.8C`, with no thermal pressure. Those values leave substantial thermal margin; the physical two-camera soak remains the deployment evidence that matters.
 
-For a 24/7 pilot, keep the supported 25W mode only with adequate active cooling, use the normal TensorRT/runtime pacing rather than `jetson_clocks` as an always-on requirement, and validate a multi-hour soak with `tegrastats`. The acceptance signal is no thermal throttling, stable FPS/latency, no camera resets, and temperatures comfortably below the module's throttle point; the selected power-mode label alone does not establish safety. If the enclosure or ambient conditions raise sustained temperatures materially, reduce the power mode or improve cooling before deployment.
+For a 24/7 pilot, keep the supported 25W mode only with adequate active cooling and validate a multi-hour soak with `tegrastats`. The measured SmartCampus profile pins GPU and EMC only while the desktop holds a lease; it deliberately leaves CPU DVFS/idle and NVIDIA fan control alone. Do not replace it with a permanent blanket `jetson_clocks` boot tweak. The acceptance signal is no thermal throttling, stable FPS/latency, no camera resets, and temperatures comfortably below the module's throttle point; the selected power-mode label alone does not establish safety. If the enclosure or ambient conditions raise sustained temperatures materially, reduce the power mode or improve cooling before deployment.
+
+July 15 four-clip full-pipeline A/B at 180 frames per clip:
+
+| Clock policy | Arducam front | Arducam low light | Phone indoor | Phone backlit |
+| --- | ---: | ---: | ---: | ---: |
+| Dynamic | 18.83 FPS | 12.17 FPS | 27.48 FPS | 22.68 FPS |
+| CPU only pinned | 18.50 FPS | 12.07 FPS | 27.31 FPS | 22.98 FPS |
+| GPU only pinned | 23.22 FPS | 17.22 FPS | 37.24 FPS | 31.84 FPS |
+| GPU + EMC, CPU dynamic | 24.44 FPS | 18.57 FPS | 39.88 FPS | 34.01 FPS |
+| Full `jetson_clocks` | 24.64 FPS | 18.30 FPS | 39.77 FPS | 34.08 FPS |
+
+GPU+EMC matches the blanket maximum-clock policy within run noise while retaining CPU power management. The low-light clip still spends about `21ms` per frame in SCRFD because unusable profile/cheek observations are intentionally rechecked; accelerate that detector path before weakening face-quality policy or skipping YOLO frames.
+
+Cached FP32 TensorRT SCRFD reduced the 90-frame low-light face-detector median from `17.79ms` to `12.00ms` with the same `90/90` successes and `0.742` median confidence. In the full GPU+EMC four-clip run, it raised throughput again from `24.44/18.57/39.88/34.01 FPS` to `25.87/20.21/41.11/35.52 FPS`. Tracks, usable tracks, entry events, face-check counts, quality outcomes, embedding counts, and match counts were identical to the CUDA run.
 
 ## Optimization Boundaries
 

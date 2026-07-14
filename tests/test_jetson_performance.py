@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+from smartcampus import jetson_performance
+
+
+def test_non_jetson_does_not_invoke_helper(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("unused", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: False)
+    monkeypatch.setattr(jetson_performance.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError()))
+
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper)
+
+    assert lease.acquire() is False
+    assert lease.acquired is False
+
+
+def test_jetson_lease_uses_noninteractive_sudo_and_releases(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper)
+
+    assert lease.acquire() is True
+    assert lease.acquire() is True
+    assert lease.release() is True
+    assert lease.release() is False
+    assert calls == [
+        ["sudo", "-n", str(helper), "activate", "--owner-pid", str(lease.owner_pid)],
+        ["sudo", "-n", str(helper), "restore", "--owner-pid", str(lease.owner_pid)],
+    ]
+
+
+def test_failed_activation_is_nonfatal(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setattr(
+        jetson_performance.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=1, stdout="", stderr="permission denied"),
+    )
+
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper)
+
+    assert lease.acquire() is False
+    assert lease.acquired is False

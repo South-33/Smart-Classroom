@@ -610,6 +610,11 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     payload = json.loads(output_config.read_text(encoding="utf-8"))
     assert payload["model"]["yolo_model"] == "yolo26s.engine"
     assert payload["model"]["face_det_size"] == [320, 320]
+    assert payload["model"]["face_providers"] == [
+        "TensorrtExecutionProvider",
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider",
+    ]
     assert payload["doorway"]["entry_shadow_enabled"] is True
     assert payload["doorway"]["entry_classifier_model_path"] == (
         "data/models/entry_classifier_lidar_corrected_v2.onnx"
