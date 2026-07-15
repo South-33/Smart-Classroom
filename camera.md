@@ -33,7 +33,7 @@ SmartCampus profile:
 - Jetson: `jetson_arducam_b0497_1080p60_yuyv`, V4L2, `1920 x 1080 @ 60 FPS`, YUYV.
 - Fallback order: 1080p60 first, 720p90 second, 4K15 last. 4K is not useful for this real-time pilot.
 - Arducam defines Backlight Compensation `0` as normal sensitivity and `1` as the ultra-low-light control. Physical B0497 testing on the Jetson showed that changing this control in manual exposure mode does not visibly change the image; `Auto Mode (0)` plus Backlight Compensation `1` produces the brighter, noisy ultra-low-light image.
-- Normal startup is therefore `Manual Mode (1)` plus Backlight Compensation `0`. The face-priority controller enters firmware low-light mode only after manual exposure reaches `400` and a separate scene meter still reports genuine ambient darkness; it then writes Backlight Compensation `1` followed by `Auto Mode (0)`.
+- Normal startup is therefore `Manual Mode (1)` plus Backlight Compensation `0`. At 60 FPS the face-priority controller enters firmware low-light mode only after manual exposure reaches the measured frame-period ceiling of `160` and a separate scene meter still reports genuine ambient darkness; it then writes Backlight Compensation `1` followed by `Auto Mode (0)`.
 - The product and datasheet describe STARVIS 2/HDR capability, but the documented standard UVC control list does not expose a separate HDR switch. Do not claim that SmartCampus enables sensor HDR unless a B0497-specific extension control is discovered and verified on the device.
 
 Authoritative references:
@@ -72,15 +72,16 @@ Behavior:
 - Meter a darker percentile inside face/person crops so a small shadowed face is not averaged away by a bright wall.
 - With multiple subjects, meter the darkest valid subject. Slight overexposure of the brighter person is preferred to losing the darker face.
 - A dark subject may raise exposure even when the surrounding frame is clipped. Scene-only metering still protects highlights.
-- Apply the proportional correction in one update, bounded to `20-400`, rather than creeping through many AI frames.
+- Apply the proportional correction in one update, bounded to `20-160` at 60 FPS, rather than creeping through many AI frames.
 - The one-step law is `next = current * (target_luma / measured_luma) ^ exposure_response_power`. A power of `1` assumes linear output; `tools/calibrate_camera_exposure.py` fits the B0497's actual inverse response gamma from a fixed-scene exposure sweep and can save it into the matched runtime profile.
 - Ignore metering for `60 ms` after a manual UVC write. At 60 FPS this lets several newly exposed capture frames replace any stale frame before another decision.
-- If exposure has already reached `400` and central scene luma remains at or below `45`, enter the B0497 firmware's `Auto Mode (0) + Backlight Compensation 1` emergency mode. A dark face against a bright room does not trigger this transition.
+- If exposure has already reached `160` and central scene luma remains at or below `45`, enter the B0497 firmware's `Auto Mode (0) + Backlight Compensation 1` emergency mode. A dark face against a bright room does not trigger this transition.
 - While firmware low-light mode is active, the camera owns exposure and face-priority exposure writes pause. Poll the firmware exposure at `2 Hz`; return to `Manual Mode (1) + Backlight Compensation 0` only after a two-second dwell and strong scene brightness or firmware exposure at/below `100` demonstrates daylight headroom.
 - Observe raw capture frames continuously and accept fresh AI regions when available. The controller does not wait for every camera frame to pass through YOLO.
 - Limit metering and asynchronous UVC writes to `10 Hz`; inference is never blocked on a camera-control write.
+- While the Camera tab is open, its existing control widgets poll hardware values at `2 Hz`; controller-driven exposure changes appear live without rebuilding the panel or interrupting an active edit.
 
-`400` is a rescue ceiling, not the normal target. Under the usual UVC `100 us` exposure unit it can represent roughly `40 ms`, which can blur a walking face and limit unique sensor frames to around `25 FPS`. Keep `150` as the baseline and judge the ceiling by face-ID quality, not preview brightness alone. Gain remains fixed until a real B0497 sweep proves that automatic gain improves recognition without unacceptable noise.
+The ceiling follows frame period, not the driver's advertised numeric maximum. A fixed-scene Jetson sweep measured useful limits around `160` at 60 FPS, `320` at 30 FPS, and `650` at 15 FPS; at 60 FPS, luma was effectively flat from `175` through `800`. Keep `150` as the 60 FPS baseline. Raising the number past `160` cannot brighten that mode and only delays the firmware low-light fallback. Gain remains fixed until a real B0497 sweep proves that automatic gain improves recognition without unacceptable noise.
 
 The controller is ordinary exposure control, not multi-frame HDR. It cannot recover detail that the rolling-shutter frame never captured.
 
@@ -110,7 +111,7 @@ Do not optimize by blindly skipping additional AI observations. Improve detector
 
 1. Confirm the B0497 enumerates as USB 3 / SuperSpeed, not USB 2. Arducam documents that USB 2 limits it to `1280 x 720 @ 10 FPS`.
 2. Confirm negotiated format, resolution, and driver FPS in the desktop diagnostics. Camera A must show 1080p/YUYV/60; Camera B must show its own selected 4:3 MJPEG mode.
-3. Confirm normal startup reports `Manual Mode (1)` and Backlight Compensation `0`. In a genuinely dark scene at manual exposure `400`, confirm telemetry enters firmware low-light mode and the device changes to `Auto Mode (0)` plus Backlight Compensation `1`.
+3. Confirm normal startup reports `Manual Mode (1)` and Backlight Compensation `0`. In a genuinely dark scene at the 60 FPS manual ceiling of `160`, confirm telemetry enters firmware low-light mode and the device changes to `Auto Mode (0)` plus Backlight Compensation `1`.
 4. Focus the B0497 manually using real faces at the nearest crossing point, the natural terminal glance point, and the farthest useful approach. The factory `3 m-infinity` focus is not sufficient evidence.
 5. Set orientation and camera controls in the desktop `CAMERA` tab; saved profile values must survive restart.
 6. Test empty hall, bright backlight, close dark face, left/right approaches, walk-by, pause, partial entry/retreat, and one-person full entry.
@@ -119,7 +120,7 @@ Do not optimize by blindly skipping additional AI observations. Improve detector
 9. Run `tools/check_runtime_acceleration.py` before trusting Jetson throughput.
 10. Generate the Jetson runtime config, then run `python tools/warm_face_detector_cache.py --config .codex/jetson_runtime_config.json`; rebuild the local SCRFD cache after model/runtime/TensorRT/hardware changes.
 11. Install the reversible GPU+EMC desktop lease with `sudo bash tools/install_jetson_performance_profile.sh`; confirm status is inactive after closing the desktop.
-12. With SmartCampus closed and the scene/lighting fixed, run `python tools/calibrate_camera_exposure.py --write-config .codex/jetson_runtime_config.json`; reject a fit with fewer than three usable samples or weak `r_squared`, then restart the app.
+12. With SmartCampus closed and the scene/lighting fixed, run `python tools/calibrate_camera_exposure.py --write-config .codex/jetson_runtime_config.json`; the tool rejects fewer than three usable samples or `r_squared < 0.95` before changing config, then restart the app.
 13. Run the real Arducam clips through `tools/benchmark_full_pipeline.py`, `tools/tune_detector_max_side.py`, and the doorway evaluation harness before changing pilot defaults.
 14. For 24/7 operation, keep `nvfancontrol` active, log temperature/throttling, and use the selected `nvpmodel` power envelope. Keep CPU DVFS/idle active; do not replace the measured GPU+EMC lease with permanent blanket `jetson_clocks`.
 
@@ -128,6 +129,7 @@ Do not optimize by blindly skipping additional AI observations. Improve detector
 - B0497 callback capture has measured about `60 delivered FPS` at 1080p60 on Windows.
 - B0497 low-light detector-only denoise removed misses and materially reduced bbox jitter on the local raw-noise sample without smearing face-ID inputs.
 - The exposure controller costs far below one CPU core at 10 Hz; it is not a meaningful throughput bottleneck.
+- A July 15 B0497 fixed-scene sweep at 1080p60 produced response power `0.91422` with `R^2=0.990697`; the accepted Jetson runtime profile stores that fit and the measured `160` ceiling.
 - A July 15 Jetson full-pipeline cap sweep found `640` only about 5-6% faster than `800` on `arducam front.mkv` and `ardu cam low light.mkv`. All caps kept one person track, but the harness produced no usable face samples, so it did not prove face opportunity or bbox stability. Keep `800` because the earlier raw-noise jitter sweep favored it.
 - A July 15 Jetson clock A/B found GPU+EMC with CPU dynamic matched full `jetson_clocks` within noise and raised four full-pipeline clips from `18.83/12.17/27.48/22.68 FPS` to `24.44/18.57/39.88/34.01 FPS`; the full-clock load peaked near `10.1W` and `56.8C`.
 - Cached FP32 TensorRT SCRFD raised those same GPU+EMC clips again to `25.87/20.21/41.11/35.52 FPS` with identical tracks, events, quality outcomes, embeddings, and matches versus CUDA SCRFD.
@@ -135,4 +137,4 @@ Do not optimize by blindly skipping additional AI observations. Improve detector
 - `Process Cap FPS` includes detector-input copies, low-light denoise, inference, identity/render work, exposure observation, and stage-frame publication. Compare it with observed FPS from `tools/benchmark_live_camera.py`; a large gap indicates scheduler/capture overhead rather than missing stage timing.
 - A single physical camera and synthetic dual-stream tests have validated the scheduler architecture. A final two-physical-camera Jetson run is still required.
 - Physical Jetson testing confirmed Backlight Compensation `1` brightens the dark image in `Auto Mode (0)` but has no visible effect in `Manual Mode (1)`. This is why firmware low-light is a separate emergency state rather than another manual exposure step.
-- If a face remains dark at requested exposure `400` while scene luma is above the firmware-mode threshold, this is backlight rather than ambient darkness and the controller intentionally stays manual. The next experiment is a calibrated exposure/gain tradeoff or added illumination, not forcing whole-frame firmware auto.
+- If a face remains dark at requested exposure `160` while scene luma is above the firmware-mode threshold, this is backlight rather than ambient darkness and the controller intentionally stays manual. The next experiment is a calibrated exposure/gain tradeoff or added illumination, not forcing whole-frame firmware auto.

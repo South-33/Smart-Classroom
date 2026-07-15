@@ -70,7 +70,7 @@ JETSON_CAMERA_PROFILES = {
             "enabled": True,
             "initial_exposure": 150,
             "min_exposure": 20,
-            "max_exposure": 400,
+            "max_exposure": 160,
             "face_target_luma": 140,
             "person_target_luma": 130,
             "scene_target_luma": 110,

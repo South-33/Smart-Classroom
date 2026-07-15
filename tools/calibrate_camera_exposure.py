@@ -18,7 +18,7 @@ if str(ROOT_DIR / "src") not in sys.path:
 from smartcampus.camera_controls import read_camera_control, write_camera_control  # noqa: E402
 
 
-DEFAULT_EXPOSURES = (20, 30, 45, 65, 90, 125, 175, 240, 320, 400)
+DEFAULT_EXPOSURES = (20, 30, 45, 65, 90, 125, 145, 160)
 
 
 def fit_response_power(
@@ -47,6 +47,15 @@ def fit_response_power(
         "r_squared": round(r_squared, 6),
         "usable_samples": len(usable),
     }
+
+
+def validate_fit_quality(fit: dict[str, float | int], minimum_r_squared: float) -> None:
+    r_squared = float(fit["r_squared"])
+    if r_squared < minimum_r_squared:
+        raise ValueError(
+            f"Exposure response fit is too weak: r_squared={r_squared:.4f} "
+            f"< required {minimum_r_squared:.4f}"
+        )
 
 
 def _meter_frame(frame: np.ndarray, percentile: float) -> float:
@@ -84,11 +93,28 @@ def _restore_controls(camera_index: int, controls: dict[str, int]) -> None:
     write_camera_control(camera_index, "auto_exposure", controls["auto_exposure"])
 
 
-def _write_profile_power(config_path: Path, profile_id: str, response_power: float) -> None:
+def _write_profile_calibration(
+    config_path: Path,
+    profile_id: str,
+    *,
+    response_power: float,
+    max_exposure: int,
+) -> None:
     payload = json.loads(config_path.read_text(encoding="utf-8"))
     profile = payload.setdefault("camera", {}).setdefault("profiles", {}).setdefault(profile_id, {})
     adaptive = profile.setdefault("adaptive_exposure", {})
     adaptive["exposure_response_power"] = round(float(response_power), 6)
+    adaptive["max_exposure"] = int(max_exposure)
+    controls = profile.setdefault("uvc_controls", {})
+    initial_exposure = min(int(adaptive.get("initial_exposure", 150)), int(max_exposure))
+    controls["exposure_time_absolute"] = initial_exposure
+    if adaptive.get("firmware_low_light_available"):
+        controls[str(adaptive["firmware_low_light_auto_control"])] = int(
+            adaptive["firmware_low_light_manual_exposure_value"]
+        )
+        controls[str(adaptive["firmware_low_light_backlight_control"])] = int(
+            adaptive["firmware_low_light_normal_backlight_value"]
+        )
     temporary = config_path.with_suffix(config_path.suffix + ".tmp")
     temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     temporary.replace(config_path)
@@ -110,6 +136,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sample-frames", type=int, default=6)
     parser.add_argument("--percentile", type=float, default=60.0)
     parser.add_argument(
+        "--minimum-r-squared",
+        type=float,
+        default=0.95,
+        help="Reject the calibration before writing config when the response fit is weaker.",
+    )
+    parser.add_argument(
         "--output",
         type=Path,
         default=ROOT_DIR / "runtime" / "camera_exposure_calibration.json",
@@ -122,6 +154,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--profile-id",
         default="jetson_arducam_b0497_1080p60_yuyv",
+    )
+    parser.add_argument(
+        "--controller-max-exposure",
+        type=int,
+        default=160,
+        help="Controller ceiling to save with an accepted calibration.",
     )
     return parser.parse_args()
 
@@ -161,6 +199,7 @@ def main() -> None:
         _restore_controls(camera_index, original)
 
     fit = fit_response_power(args.exposures, measured_lumas)
+    validate_fit_quality(fit, float(args.minimum_r_squared))
     result = {
         "camera_index": camera_index,
         "resolution": [int(args.width), int(args.height)],
@@ -173,10 +212,11 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     if args.write_config is not None:
-        _write_profile_power(
+        _write_profile_calibration(
             args.write_config,
             str(args.profile_id),
-            float(fit["exposure_response_power"]),
+            response_power=float(fit["exposure_response_power"]),
+            max_exposure=int(args.controller_max_exposure),
         )
         print(f"updated {args.write_config}")
     print(json.dumps(result, indent=2))

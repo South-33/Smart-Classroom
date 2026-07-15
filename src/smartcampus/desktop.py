@@ -322,6 +322,10 @@ class _PreviewNotifier(QObject):  # pragma: no cover - exercised in manual deskt
     frame_ready = Signal()
 
 
+class _CameraControlsNotifier(QObject):  # pragma: no cover - exercised in manual desktop runs
+    values_ready = Signal(dict)
+
+
 def _set_table_item(table: QTableWidget, row: int, column: int, value: Any) -> None:
     table.setItem(row, column, QTableWidgetItem("" if value is None else str(value)))
 
@@ -539,7 +543,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.camera_control_combo: QComboBox | None = None
         self.camera_controls_layout: QVBoxLayout | None = None
         self.camera_controls_status: QLabel | None = None
+        self.camera_control_editors: dict[str, QWidget] = {}
         self._loading_camera_controls = False
+        self._camera_controls_poll_active = False
+        self.camera_controls_notifier = _CameraControlsNotifier()
+        self.camera_controls_notifier.values_ready.connect(self._apply_polled_camera_control_values)
         self.stage_cards: dict[str, QWidget] = {}
         self.stage_labels: dict[str, QLabel] = {}
         self.stage_meta_labels: dict[str, QLabel] = {}
@@ -571,6 +579,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.ui_timer.setInterval(1000)
         self.ui_timer.timeout.connect(self._flush_ui_fps)
         self.ui_timer.start()
+
+        self.camera_controls_timer = QTimer(self)
+        self.camera_controls_timer.setInterval(500)
+        self.camera_controls_timer.timeout.connect(self._poll_camera_control_values)
+        self.camera_controls_timer.start()
 
         self.preview_timer = QTimer(self)
         self.preview_timer.setTimerType(Qt.TimerType.PreciseTimer)
@@ -1225,6 +1238,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self._refresh_camera_controls()
 
     def _clear_camera_control_rows(self) -> None:
+        self.camera_control_editors.clear()
         if self.camera_controls_layout is None:
             return
         while self.camera_controls_layout.count():
@@ -1309,6 +1323,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             )
         editor.setEnabled(not disabled)
         row_layout.addWidget(editor, 1)
+        self.camera_control_editors[control_name] = editor
 
         reset_button = QPushButton()
         reset_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_BrowserReload))
@@ -1334,6 +1349,73 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
         self._show_info(f"Camera {camera_index}: {name} = {value}")
         self._refresh_camera_controls()
+
+    def _camera_controls_tab_is_active(self) -> bool:
+        return self.tabs.tabText(self.tabs.currentIndex()) == "CAMERA"
+
+    def _poll_camera_control_values(self) -> None:
+        if (
+            not self._camera_controls_tab_is_active()
+            or self._camera_controls_poll_active
+            or self.camera_control_combo is None
+            or not self.camera_control_editors
+        ):
+            return
+        camera_index = self.camera_control_combo.currentData()
+        if camera_index is None:
+            return
+        self._camera_controls_poll_active = True
+
+        def poll() -> None:
+            try:
+                payload = self.runtime.camera_controls(int(camera_index))
+            except Exception as exc:  # pragma: no cover - hardware/runtime surface
+                payload = {"camera_index": int(camera_index), "error": str(exc)}
+            self.camera_controls_notifier.values_ready.emit(payload)
+
+        threading.Thread(target=poll, daemon=True).start()
+
+    def _apply_polled_camera_control_values(self, payload: dict) -> None:
+        self._camera_controls_poll_active = False
+        if self.camera_control_combo is None:
+            return
+        selected_camera_index = self.camera_control_combo.currentData()
+        if selected_camera_index is None or int(payload.get("camera_index", -1)) != int(selected_camera_index):
+            return
+        error = payload.get("error")
+        if error:
+            if self.camera_controls_status is not None:
+                self.camera_controls_status.setText(str(error))
+            return
+        if self.camera_controls_status is not None:
+            self.camera_controls_status.setText(
+                f"{payload['camera_name']} | profile {payload['profile_id']} | live + saved"
+            )
+
+        for control in payload.get("controls") or []:
+            editor = self.camera_control_editors.get(str(control.get("name")))
+            value = control.get("value")
+            if editor is None or value is None:
+                continue
+            if isinstance(editor, QSpinBox):
+                line_edit = editor.lineEdit()
+                if editor.hasFocus() and line_edit is not None and line_edit.isModified():
+                    continue
+                editor.blockSignals(True)
+                editor.setValue(int(value))
+                editor.blockSignals(False)
+            elif isinstance(editor, QComboBox):
+                if editor.view().isVisible():
+                    continue
+                selected = editor.findData(int(value))
+                if selected >= 0:
+                    editor.blockSignals(True)
+                    editor.setCurrentIndex(selected)
+                    editor.blockSignals(False)
+            elif isinstance(editor, QCheckBox):
+                editor.blockSignals(True)
+                editor.setChecked(bool(value))
+                editor.blockSignals(False)
 
     def _build_benchmark_tab(self) -> QWidget:
         tab = QWidget()
@@ -1851,7 +1933,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _on_tab_changed(self, _index: int) -> None:
         if self._identity_tab_is_active():
             self._refresh_active_enrollment_if_due(force=True)
-        elif self.tabs.tabText(self.tabs.currentIndex()) == "CAMERA":
+        elif self._camera_controls_tab_is_active():
             self._refresh_camera_controls()
 
     def _refresh_benchmarks(self) -> None:

@@ -34,6 +34,7 @@ class _FakeDesktopRuntime:
         self.config_path = None
         self.stage_frame_index = 0
         self.identity_profiles_payload = {"profiles": []}
+        self.camera_controls_payload = {"controls": []}
 
     def get_model_presets(self):
         return {
@@ -83,7 +84,7 @@ class _FakeDesktopRuntime:
             "camera_index": camera_index,
             "camera_name": f"Camera {camera_index}",
             "profile_id": "default",
-            "controls": [],
+            **self.camera_controls_payload,
         }
 
     def get_active_enrollment(self, _backend_id):
@@ -185,6 +186,35 @@ def test_camera_controls_auto_select_the_only_camera() -> None:
 
     assert window.camera_control_combo is not None
     assert window.camera_control_combo.currentData() == 4
+    window.close()
+
+
+def test_camera_control_poll_updates_existing_editor_without_rebuilding() -> None:
+    _app()
+    runtime = _FakeDesktopRuntime()
+    runtime.camera_controls_payload = {
+        "controls": [
+            {
+                "name": "exposure_time_absolute",
+                "label": "Exposure Time Absolute",
+                "type": "integer",
+                "value": 66,
+                "minimum": 1,
+                "maximum": 1000,
+                "step": 1,
+                "default": 150,
+            }
+        ]
+    }
+    window = DesktopWindow(runtime)
+    window._populate_camera_control_devices([{"name": "Arducam", "index": 4}])
+    editor = window.camera_control_editors["exposure_time_absolute"]
+
+    runtime.camera_controls_payload["controls"][0]["value"] = 320
+    window._apply_polled_camera_control_values(runtime.camera_controls(4))
+
+    assert window.camera_control_editors["exposure_time_absolute"] is editor
+    assert editor.value() == 320
     window.close()
 
 

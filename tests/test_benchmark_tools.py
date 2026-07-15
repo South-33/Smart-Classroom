@@ -83,6 +83,62 @@ def test_camera_exposure_calibration_recovers_inverse_response_gamma() -> None:
     assert fit["r_squared"] == pytest.approx(1.0)
 
 
+def test_camera_exposure_calibration_rejects_weak_fit() -> None:
+    with pytest.raises(ValueError, match="fit is too weak"):
+        calibrate_camera_exposure.validate_fit_quality({"r_squared": 0.71}, 0.95)
+
+
+def test_camera_exposure_calibration_writes_curve_and_controller_ceiling(tmp_path: Path) -> None:
+    config_path = tmp_path / "runtime.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profiles": {
+                        "arducam": {
+                            "uvc_controls": {
+                                "auto_exposure": 0,
+                                "exposure_time_absolute": 400,
+                                "backlight_compensation": 1,
+                            },
+                            "adaptive_exposure": {
+                                "initial_exposure": 150,
+                                "firmware_low_light_available": True,
+                                "firmware_low_light_auto_control": "auto_exposure",
+                                "firmware_low_light_manual_exposure_value": 1,
+                                "firmware_low_light_backlight_control": "backlight_compensation",
+                                "firmware_low_light_normal_backlight_value": 0,
+                            },
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    calibrate_camera_exposure._write_profile_calibration(
+        config_path,
+        "arducam",
+        response_power=1.25,
+        max_exposure=160,
+    )
+
+    adaptive = json.loads(config_path.read_text(encoding="utf-8"))["camera"]["profiles"][
+        "arducam"
+    ]["adaptive_exposure"]
+    assert adaptive["exposure_response_power"] == 1.25
+    assert adaptive["max_exposure"] == 160
+    controls = json.loads(config_path.read_text(encoding="utf-8"))["camera"]["profiles"][
+        "arducam"
+    ]["uvc_controls"]
+    assert controls == {
+        "auto_exposure": 1,
+        "exposure_time_absolute": 150,
+        "backlight_compensation": 0,
+    }
+
+
 def test_yolo_benchmark_prefers_requested_models_verbatim() -> None:
     models = benchmark_yolo_only._resolve_models(
         {"model": {"yolo_model": "yolo26s.pt"}},
@@ -672,6 +728,7 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["enabled"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["available"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["initial_exposure"] == 150
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_exposure"] == 160
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["firmware_low_light_available"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["flip_vertical"] is False
 
@@ -687,7 +744,7 @@ def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_pat
                 "camera": {
                     "profiles": {
                         "jetson_arducam_b0497_1080p60_yuyv": {
-                            "uvc_controls": {"gain": 777, "exposure_time_absolute": 321},
+                            "uvc_controls": {"gain": 777, "exposure_time_absolute": 155},
                             "flip_vertical": True,
                         }
                     }
@@ -707,7 +764,7 @@ def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_pat
     payload = json.loads(output_config.read_text(encoding="utf-8"))
     profile = payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]
     assert profile["uvc_controls"]["gain"] == 777
-    assert profile["uvc_controls"]["exposure_time_absolute"] == 321
+    assert profile["uvc_controls"]["exposure_time_absolute"] == 155
     assert profile["flip_vertical"] is True
 
 
