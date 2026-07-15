@@ -20,6 +20,8 @@ class ExposureTelemetry:
     target_luma: float | None = None
     exposure: int | None = None
     requested_exposure: int | None = None
+    min_exposure: int | None = None
+    max_exposure: int | None = None
     roi_count: int = 0
     clipped_fraction: float = 0.0
     scene_luma: float | None = None
@@ -44,6 +46,7 @@ class AdaptiveExposureController:
         *,
         setter: Callable[[int, str, int], None] | None = None,
         getter: Callable[[int, str], int | float] | None = None,
+        exposure_bounds: tuple[int, int] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.camera_index = int(camera_index)
@@ -52,11 +55,15 @@ class AdaptiveExposureController:
         self._clock = clock
         self._setter = setter or _set_uvc_control
         self._getter = getter or _get_uvc_control
+        fallback_bounds = (int(self.config.min_exposure), int(self.config.max_exposure))
+        self._min_exposure, self._max_exposure = exposure_bounds or fallback_bounds
+        if self._min_exposure > self._max_exposure:
+            self._min_exposure, self._max_exposure = fallback_bounds
         configured_exposure = profile.uvc_controls.get(self.config.control_name)
         self._exposure = int(round(float(
             configured_exposure if configured_exposure is not None else self.config.initial_exposure
         )))
-        self._exposure = _clamp_int(self._exposure, self.config.min_exposure, self.config.max_exposure)
+        self._exposure = _clamp_int(self._exposure, self._min_exposure, self._max_exposure)
         self._last_metered_at = float("-inf")
         self._last_subject_at = float("-inf")
         self._auto_exposure_control_value = int(profile.uvc_controls.get(
@@ -71,10 +78,13 @@ class AdaptiveExposureController:
         self._firmware_exposure: int | None = None
         self._last_firmware_probe_at = float("-inf")
         self._last_firmware_low_light_transition_at = float("-inf")
+        self._firmware_low_light_candidate_since: float | None = None
         self._last_manual_exposure_write_at = float("-inf")
         self._telemetry = ExposureTelemetry(
             enabled=self._enabled,
             exposure=self._exposure,
+            min_exposure=self._min_exposure,
+            max_exposure=self._max_exposure,
             firmware_low_light_active=self._firmware_low_light_active,
             response_power=round(self.config.exposure_response_power, 4),
         )
@@ -177,6 +187,9 @@ class AdaptiveExposureController:
         )
         commands, requested = self._control_commands(
             requested,
+            source=source,
+            measured_luma=measured_luma,
+            target_luma=target_luma,
             scene_luma=scene_luma,
             now=current_time,
         )
@@ -205,11 +218,13 @@ class AdaptiveExposureController:
             self._telemetry.source = "idle" if self._enabled else "disabled"
             if not self._enabled and self._firmware_low_light_active:
                 reset_commands = self._leave_firmware_low_light_commands()
+            if not self._enabled:
+                self._firmware_low_light_candidate_since = None
         if reset_commands:
             self._queue_latest(reset_commands)
 
     def set_current_exposure(self, exposure: int) -> None:
-        value = _clamp_int(exposure, self.config.min_exposure, self.config.max_exposure)
+        value = _clamp_int(exposure, self._min_exposure, self._max_exposure)
         self._exposure = value
         with self._lock:
             self._telemetry.exposure = value
@@ -240,6 +255,7 @@ class AdaptiveExposureController:
             == self.config.firmware_low_light_enabled_backlight_value
         )
         self._firmware_low_light_active = active
+        self._firmware_low_light_candidate_since = None
         self._firmware_exposure = None
         self._last_firmware_low_light_transition_at = self._clock()
         with self._lock:
@@ -267,6 +283,9 @@ class AdaptiveExposureController:
         self,
         requested_exposure: int,
         *,
+        source: str,
+        measured_luma: float,
+        target_luma: float,
         scene_luma: float,
         now: float,
     ) -> tuple[tuple[tuple[str, int], ...], int]:
@@ -285,18 +304,36 @@ class AdaptiveExposureController:
                 self._firmware_exposure is not None
                 and self._firmware_exposure <= self.config.firmware_low_light_exit_exposure
             )
-            emergency_brightness = scene_luma >= self.config.firmware_low_light_disable_scene_luma
-            if dwell_elapsed and (firmware_has_headroom or emergency_brightness):
-                return self._leave_firmware_low_light_commands(), self.config.max_exposure
+            subject_underexposed = (
+                source in {"face", "person"}
+                and measured_luma < target_luma - self.config.deadband_luma
+            )
+            recovered_without_subject = (
+                source == "scene"
+                and scene_luma >= self.config.firmware_low_light_disable_scene_luma
+            )
+            recovered_with_subject = firmware_has_headroom and not subject_underexposed
+            if dwell_elapsed and (recovered_with_subject or recovered_without_subject):
+                return self._leave_firmware_low_light_commands(), self._max_exposure
             return (), self._exposure
 
-        should_enter = (
-            dwell_elapsed
-            and self._exposure >= self.config.max_exposure
-            and requested_exposure >= self.config.max_exposure
-            and scene_luma <= self.config.firmware_low_light_enable_scene_luma
+        dark_scene = scene_luma <= self.config.firmware_low_light_enable_scene_luma
+        low_light_candidate = (
+            self._exposure >= self._max_exposure
+            and requested_exposure >= self._max_exposure
+            and dark_scene
         )
-        if should_enter:
+        if not low_light_candidate:
+            self._firmware_low_light_candidate_since = None
+        elif self._firmware_low_light_candidate_since is None:
+            self._firmware_low_light_candidate_since = now
+        entry_hold_elapsed = (
+            self._firmware_low_light_candidate_since is not None
+            and now - self._firmware_low_light_candidate_since
+            >= self.config.firmware_low_light_entry_hold_seconds
+        )
+        if dwell_elapsed and low_light_candidate and entry_hold_elapsed:
+            self._firmware_low_light_candidate_since = None
             return self._enter_firmware_low_light_commands(), self._exposure
         commands = () if requested_exposure == self._exposure else (
             (self.config.control_name, requested_exposure),
@@ -321,7 +358,7 @@ class AdaptiveExposureController:
                 self.config.firmware_low_light_auto_control,
                 self.config.firmware_low_light_manual_exposure_value,
             ),
-            (self.config.control_name, self.config.max_exposure),
+            (self.config.control_name, self._max_exposure),
             (
                 self.config.firmware_low_light_backlight_control,
                 self.config.firmware_low_light_normal_backlight_value,
@@ -345,11 +382,11 @@ class AdaptiveExposureController:
             ratio = min(ratio, self.config.clipped_step_ratio)
         raw_target = self._exposure * ratio
         filtered = self._exposure + self.config.filter_speed * (raw_target - self._exposure)
-        requested = _clamp_int(round(filtered), self.config.min_exposure, self.config.max_exposure)
+        requested = _clamp_int(round(filtered), self._min_exposure, self._max_exposure)
         minimum_change = max(1, round(self._exposure * self.config.min_change_ratio))
         if abs(requested - self._exposure) < minimum_change:
             requested = self._exposure + (minimum_change if error > 0 else -minimum_change)
-            requested = _clamp_int(requested, self.config.min_exposure, self.config.max_exposure)
+            requested = _clamp_int(requested, self._min_exposure, self._max_exposure)
         return requested
 
     def _queue_latest(self, value: tuple[tuple[str, int], ...] | None) -> None:
@@ -401,6 +438,7 @@ class AdaptiveExposureController:
                 self._firmware_low_light_active = False
                 self._firmware_exposure = None
         if transitioned:
+            self._firmware_low_light_candidate_since = None
             self._last_firmware_low_light_transition_at = self._clock()
         with self._lock:
             if name == self.config.control_name:
@@ -439,7 +477,17 @@ def create_adaptive_exposure_controller(
 ) -> AdaptiveExposureController | None:
     if not profile.adaptive_exposure.available:
         return None
-    return AdaptiveExposureController(camera_index, profile)
+    exposure_bounds = _get_uvc_control_bounds(camera_index, profile.adaptive_exposure.control_name)
+    return AdaptiveExposureController(camera_index, profile, exposure_bounds=exposure_bounds)
+
+
+def _get_uvc_control_bounds(camera_index: int, name: str) -> tuple[int, int] | None:
+    try:
+        from .camera_controls import camera_control_bounds
+
+        return camera_control_bounds(camera_index, name)
+    except Exception:
+        return None
 
 
 def _metering_regions(

@@ -166,6 +166,7 @@ class AdaptiveExposureConfig:
     firmware_low_light_exit_exposure: int = 100
     firmware_low_light_probe_interval_seconds: float = 0.5
     firmware_low_light_min_dwell_seconds: float = 2.0
+    firmware_low_light_entry_hold_seconds: float = 0.75
     exposure_response_power: float = 1.0
     post_write_settle_seconds: float = 0.0
     face_padding_ratio: float = 0.08
@@ -570,6 +571,12 @@ def _parse_adaptive_exposure(
             value.get(
                 "firmware_low_light_min_dwell_seconds",
                 default.firmware_low_light_min_dwell_seconds,
+            )
+        ),
+        firmware_low_light_entry_hold_seconds=float(
+            value.get(
+                "firmware_low_light_entry_hold_seconds",
+                default.firmware_low_light_entry_hold_seconds,
             )
         ),
         exposure_response_power=float(

@@ -69,8 +69,8 @@ JETSON_CAMERA_PROFILES = {
             "available": True,
             "enabled": True,
             "initial_exposure": 150,
-            "min_exposure": 20,
-            "max_exposure": 160,
+            "min_exposure": 5,
+            "max_exposure": 10000,
             "face_target_luma": 140,
             "person_target_luma": 130,
             "scene_target_luma": 110,
@@ -84,7 +84,7 @@ JETSON_CAMERA_PROFILES = {
             "face_meter_percentile": 25.0,
             "person_meter_percentile": 30.0,
             "scene_meter_percentile": 60.0,
-            "firmware_low_light_available": True,
+            "firmware_low_light_available": False,
             "firmware_low_light_backlight_control": "backlight_compensation",
             "firmware_low_light_auto_control": "auto_exposure",
             "firmware_low_light_normal_backlight_value": 0,
@@ -96,6 +96,7 @@ JETSON_CAMERA_PROFILES = {
             "firmware_low_light_exit_exposure": 100,
             "firmware_low_light_probe_interval_seconds": 0.5,
             "firmware_low_light_min_dwell_seconds": 2.0,
+            "firmware_low_light_entry_hold_seconds": 0.75,
             "exposure_response_power": 1.0,
             "post_write_settle_seconds": 0.06,
         },
@@ -213,7 +214,12 @@ def write_runtime_config(
                 **dict(existing_profile.get("adaptive_exposure") or {}),
             }
             adaptive = generated_profile["adaptive_exposure"]
-            if adaptive.get("firmware_low_light_available"):
+            adaptive["firmware_low_light_available"] = bool(
+                JETSON_CAMERA_PROFILES[profile_id]["adaptive_exposure"][
+                    "firmware_low_light_available"
+                ]
+            )
+            if adaptive.get("enabled"):
                 controls = generated_profile["uvc_controls"]
                 controls[str(adaptive["firmware_low_light_auto_control"])] = int(
                     adaptive["firmware_low_light_manual_exposure_value"]

@@ -81,6 +81,18 @@ def test_camera_exposure_calibration_recovers_inverse_response_gamma() -> None:
     assert fit["response_gamma"] == pytest.approx(0.55, abs=1e-5)
     assert fit["exposure_response_power"] == pytest.approx(1.0 / 0.55, abs=1e-5)
     assert fit["r_squared"] == pytest.approx(1.0)
+    assert fit["fit_max_exposure"] == 320
+
+
+def test_camera_exposure_calibration_fits_responsive_prefix_before_plateau() -> None:
+    fit = calibrate_camera_exposure.fit_response_power(
+        [30, 45, 65, 90, 125, 175, 240, 400, 1000],
+        [14, 26, 39, 54, 74, 94, 94, 93, 92],
+    )
+
+    assert fit["fit_max_exposure"] == 175
+    assert fit["exposure_response_power"] == pytest.approx(0.9356, abs=0.001)
+    assert fit["r_squared"] > 0.98
 
 
 def test_camera_exposure_calibration_rejects_weak_fit() -> None:
@@ -88,7 +100,7 @@ def test_camera_exposure_calibration_rejects_weak_fit() -> None:
         calibrate_camera_exposure.validate_fit_quality({"r_squared": 0.71}, 0.95)
 
 
-def test_camera_exposure_calibration_writes_curve_and_controller_ceiling(tmp_path: Path) -> None:
+def test_camera_exposure_calibration_writes_curve_and_driver_bounds(tmp_path: Path) -> None:
     config_path = tmp_path / "runtime.json"
     config_path.write_text(
         json.dumps(
@@ -121,14 +133,16 @@ def test_camera_exposure_calibration_writes_curve_and_controller_ceiling(tmp_pat
         config_path,
         "arducam",
         response_power=1.25,
-        max_exposure=160,
+        min_exposure=1,
+        max_exposure=1000,
     )
 
     adaptive = json.loads(config_path.read_text(encoding="utf-8"))["camera"]["profiles"][
         "arducam"
     ]["adaptive_exposure"]
     assert adaptive["exposure_response_power"] == 1.25
-    assert adaptive["max_exposure"] == 160
+    assert adaptive["min_exposure"] == 1
+    assert adaptive["max_exposure"] == 1000
     controls = json.loads(config_path.read_text(encoding="utf-8"))["camera"]["profiles"][
         "arducam"
     ]["uvc_controls"]
@@ -137,6 +151,25 @@ def test_camera_exposure_calibration_writes_curve_and_controller_ceiling(tmp_pat
         "exposure_time_absolute": 150,
         "backlight_compensation": 0,
     }
+
+
+def test_camera_exposure_calibration_discards_repeated_frames() -> None:
+    class FakeCapture:
+        def __init__(self) -> None:
+            self._values = iter((0, 0, 1, 1, 2))
+
+        def read(self):
+            value = next(self._values)
+            return True, np.full((64, 64, 3), value, dtype=np.uint8)
+
+    frames, reads, _elapsed = calibrate_camera_exposure._read_unique_frames(
+        FakeCapture(),
+        3,
+        timeout_seconds=1.0,
+    )
+
+    assert reads == 5
+    assert [int(frame[0, 0, 0]) for frame in frames] == [0, 1, 2]
 
 
 def test_yolo_benchmark_prefers_requested_models_verbatim() -> None:
@@ -728,8 +761,8 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["enabled"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["available"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["initial_exposure"] == 150
-    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_exposure"] == 160
-    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["firmware_low_light_available"] is True
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_exposure"] == 10000
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["firmware_low_light_available"] is False
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["flip_vertical"] is False
 
 
@@ -744,7 +777,7 @@ def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_pat
                 "camera": {
                     "profiles": {
                         "jetson_arducam_b0497_1080p60_yuyv": {
-                            "uvc_controls": {"gain": 777, "exposure_time_absolute": 155},
+                            "uvc_controls": {"gain": 777, "exposure_time_absolute": 321},
                             "flip_vertical": True,
                         }
                     }
@@ -764,7 +797,7 @@ def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_pat
     payload = json.loads(output_config.read_text(encoding="utf-8"))
     profile = payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]
     assert profile["uvc_controls"]["gain"] == 777
-    assert profile["uvc_controls"]["exposure_time_absolute"] == 155
+    assert profile["uvc_controls"]["exposure_time_absolute"] == 321
     assert profile["flip_vertical"] is True
 
 
@@ -781,7 +814,7 @@ def test_jetson_runtime_config_resets_exposure_outside_controller_bounds(tmp_pat
                         "jetson_arducam_b0497_1080p60_yuyv": {
                             "uvc_controls": {
                                 "auto_exposure": 0,
-                                "exposure_time_absolute": 1000,
+                                "exposure_time_absolute": 10001,
                                 "backlight_compensation": 1,
                             }
                         }

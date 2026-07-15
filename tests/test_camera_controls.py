@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from smartcampus.camera_controls import CameraControlError, _normalize_value, parse_v4l2_controls
+from smartcampus.camera_controls import (
+    CameraControlError,
+    _normalize_value,
+    camera_control_bounds,
+    parse_v4l2_controls,
+)
 
 
 V4L2_OUTPUT = """
@@ -48,3 +53,18 @@ def test_normalize_camera_control_rejects_out_of_range_and_unknown_menu_values()
         _normalize_value(integer, 50)
     with pytest.raises(CameraControlError):
         _normalize_value(menu, 2)
+
+
+def test_camera_control_bounds_returns_driver_range(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "smartcampus.camera_controls.list_camera_controls",
+        lambda _index: [
+            {
+                "name": "exposure_time_absolute",
+                "minimum": 1,
+                "maximum": 1000,
+            }
+        ],
+    )
+
+    assert camera_control_bounds(0, "exposure_time_absolute") == (1, 1000)

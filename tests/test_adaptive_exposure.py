@@ -33,7 +33,12 @@ def _wait_for_write(writes: list[tuple[int, str, int]], count: int = 1) -> None:
         time.sleep(0.005)
 
 
-def _firmware_low_light_profile(exposure: int = 150, *, active: bool = False) -> CameraProfile:
+def _firmware_low_light_profile(
+    exposure: int = 150,
+    *,
+    active: bool = False,
+    entry_hold_seconds: float = 0.0,
+) -> CameraProfile:
     profile = _profile(
         face_target_luma=140,
         person_target_luma=130,
@@ -44,6 +49,7 @@ def _firmware_low_light_profile(exposure: int = 150, *, active: bool = False) ->
         firmware_low_light_available=True,
         firmware_low_light_probe_interval_seconds=0.0,
         firmware_low_light_min_dwell_seconds=0.0,
+        firmware_low_light_entry_hold_seconds=entry_hold_seconds,
     )
     profile.uvc_controls.update(
         {
@@ -247,7 +253,7 @@ def test_firmware_low_light_waits_for_manual_exposure_ceiling() -> None:
     ]
 
 
-def test_firmware_low_light_uses_scene_not_dark_face_to_enter() -> None:
+def test_firmware_low_light_does_not_enter_for_dark_face_in_bright_scene() -> None:
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
         0,
@@ -308,6 +314,75 @@ def test_manual_exposure_above_controller_ceiling_is_corrected() -> None:
     controller.close()
 
     assert writes == [(0, "exposure_time_absolute", 400)]
+
+
+def test_driver_exposure_bounds_override_profile_fallback() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _firmware_low_light_profile(150),
+        setter=lambda *args: writes.append(args),
+        getter=lambda *_args: 1000,
+        exposure_bounds=(1, 1000),
+    )
+
+    controller.set_current_exposure(1000)
+    telemetry = controller.telemetry()
+    controller.close()
+
+    assert writes == []
+    assert telemetry["adaptive_exposure_exposure"] == 1000
+    assert telemetry["adaptive_exposure_min_exposure"] == 1
+    assert telemetry["adaptive_exposure_max_exposure"] == 1000
+
+
+def test_dark_scene_enters_low_light_only_at_driver_ceiling() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _firmware_low_light_profile(400),
+        setter=lambda *args: writes.append(args),
+        getter=lambda *_args: 1000,
+        exposure_bounds=(1, 1000),
+    )
+    frame = np.full((200, 300, 3), 25, dtype=np.uint8)
+
+    controller.observe(frame, [], now=1.0)
+    _wait_for_write(writes)
+    controller.observe(frame, [], now=1.1)
+    _wait_for_write(writes, 3)
+    controller.close()
+
+    assert writes == [
+        (0, "exposure_time_absolute", 1000),
+        (0, "backlight_compensation", 1),
+        (0, "auto_exposure", 0),
+    ]
+
+
+def test_firmware_low_light_requires_sustained_dark_scene_at_ceiling() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _firmware_low_light_profile(400, entry_hold_seconds=0.75),
+        setter=lambda *args: writes.append(args),
+        getter=lambda *_args: 1000,
+    )
+    dark = np.full((180, 320, 3), 20, dtype=np.uint8)
+
+    controller.observe(dark, [], now=1.0)
+    controller.observe(dark, [], now=1.7)
+    assert writes == []
+    controller.observe(np.full_like(dark, 110), [], now=1.71)
+    controller.observe(dark, [], now=2.0)
+    controller.observe(dark, [], now=2.76)
+    _wait_for_write(writes, 2)
+    controller.close()
+
+    assert writes == [
+        (0, "backlight_compensation", 1),
+        (0, "auto_exposure", 0),
+    ]
 
 
 def test_backlit_face_ignores_clipped_background_when_subject_is_dark() -> None:
@@ -408,17 +483,22 @@ def test_configured_camera_exposure_is_controller_start_value() -> None:
     controller.close()
 
 
-def test_profile_availability_controls_runtime_controller_creation() -> None:
+def test_profile_availability_controls_runtime_controller_creation(monkeypatch) -> None:
     unavailable = _profile()
     assert create_adaptive_exposure_controller(0, unavailable) is None
 
     available = _profile()
     available.adaptive_exposure.available = True
     available.adaptive_exposure.enabled = False
+    monkeypatch.setattr(
+        "smartcampus.adaptive_exposure._get_uvc_control_bounds",
+        lambda _camera_index, _control_name: (1, 1000),
+    )
     controller = create_adaptive_exposure_controller(0, available)
 
     assert controller is not None
     assert controller.telemetry()["adaptive_exposure_enabled"] is False
+    assert controller.telemetry()["adaptive_exposure_max_exposure"] == 1000
     controller.set_enabled(True)
     assert controller.telemetry()["adaptive_exposure_enabled"] is True
     controller.close()
