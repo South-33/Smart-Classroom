@@ -385,7 +385,7 @@ def test_firmware_low_light_requires_sustained_dark_scene_at_ceiling() -> None:
     ]
 
 
-def test_backlit_face_ignores_clipped_background_when_subject_is_dark() -> None:
+def test_backlit_face_cannot_white_out_already_clipped_scene() -> None:
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
         0,
@@ -409,13 +409,62 @@ def test_backlit_face_ignores_clipped_background_when_subject_is_dark() -> None:
     )
 
     telemetry = controller.observe(frame, [snapshot], now=1.0)
-    _wait_for_write(writes)
     controller.close()
 
     assert telemetry["adaptive_exposure_source"] == "face"
     assert telemetry["adaptive_exposure_measured_luma"] == 42.0
-    assert telemetry["adaptive_exposure_clipped_fraction"] > 0.12
-    assert writes == [(0, "exposure_time_absolute", 400)]
+    assert telemetry["adaptive_exposure_scene_clipped_fraction"] > 0.4
+    assert telemetry["adaptive_exposure_requested_exposure"] == 150
+    assert writes == []
+
+
+def test_face_meter_ignores_dark_hair_band() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(face_target_luma=115, face_meter_percentile=45.0),
+        setter=lambda *args: writes.append(args),
+    )
+    frame = np.full((200, 300, 3), 120, dtype=np.uint8)
+    frame[40:65, 100:200] = 5
+    snapshot = SimpleNamespace(
+        bbox=(80, 20, 220, 195),
+        face_bbox=(100, 40, 200, 120),
+        sample_age_frames=0,
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_measured_luma"] == 120.0
+    assert writes == []
+
+
+def test_moderately_dark_face_still_gets_bounded_correction() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            face_target_luma=115,
+            face_meter_percentile=45.0,
+            filter_speed=1.0,
+            max_step_ratio=2.0,
+        ),
+        setter=lambda *args: writes.append(args),
+    )
+    frame = np.full((200, 300, 3), 100, dtype=np.uint8)
+    frame[40:120, 100:200] = 60
+    snapshot = SimpleNamespace(
+        bbox=(80, 20, 220, 195),
+        face_bbox=(100, 40, 200, 120),
+        sample_age_frames=0,
+    )
+
+    controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 288)]
 
 
 def test_fast_profile_corrects_scene_overexposure_in_one_command() -> None:

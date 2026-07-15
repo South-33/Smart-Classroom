@@ -69,10 +69,10 @@ Priority is:
 Behavior:
 
 - Start at `exposure_time_absolute=150`, the best measured balance of face brightness and walking detail.
-- Meter a darker percentile inside face/person crops so a small shadowed face is not averaged away by a bright wall.
-- With multiple subjects, meter the darkest valid subject. Slight overexposure of the brighter person is preferred to losing the darker face.
-- A dark subject may raise exposure even when the surrounding frame is clipped. Scene-only metering still protects highlights.
-- Apply the proportional correction in one update, bounded by the live V4L2 control metadata rather than a software-authored ceiling. The B0497 currently reports `5-10000`.
+- Meter the inset center of a fresh face box so hair, clothing, and bbox background do not own exposure. Use p45 for faces and p50 for person-head fallback rather than targeting the darkest pixels.
+- With multiple subjects, use the weighted median. One shadowed outlier cannot force every other subject and the room to white.
+- Protect detection with whole-scene clipping brakes: above 18% clipped pixels, limit upward subject correction to 1.15x; at 40% clipping, do not increase exposure at all.
+- Apply the proportional correction promptly but cap one subject-driven increase at 2x. Bounds still come from live V4L2 metadata (`5-10000` on the B0497), not a software-authored ceiling.
 - The one-step law is `next = current * (target_luma / measured_luma) ^ exposure_response_power`. A power of `1` assumes linear output; `tools/calibrate_camera_exposure.py` fits the B0497's actual inverse response gamma from a fixed-scene exposure sweep and can save it into the matched runtime profile.
 - Ignore metering for `60 ms` after a manual UVC write. At 60 FPS this lets several newly exposed capture frames replace any stale frame before another decision.
 - Do not automatically enter `Auto Mode (0) + Backlight Compensation 1`. Physical testing showed that the firmware may immediately lower exposure after a bright manual-max frame, producing a visible flash and darker subject. Re-enable this transition only after a separate low-light policy is calibrated and accepted.

@@ -25,6 +25,7 @@ class ExposureTelemetry:
     roi_count: int = 0
     clipped_fraction: float = 0.0
     scene_luma: float | None = None
+    scene_clipped_fraction: float = 0.0
     firmware_low_light_active: bool = False
     firmware_exposure: int | None = None
     firmware_low_light_transitions: int = 0
@@ -171,6 +172,7 @@ class AdaptiveExposureController:
         }[source]
         if source == "scene":
             scene_luma = measured_luma
+            scene_clipped_fraction = clipped_fraction
         else:
             scene_sample = _region_sample(
                 frame,
@@ -178,11 +180,13 @@ class AdaptiveExposureController:
                 self.config.scene_meter_percentile,
             )
             scene_luma = measured_luma if scene_sample is None else scene_sample[0]
+            scene_clipped_fraction = 0.0 if scene_sample is None else scene_sample[2]
 
         requested = self._exposure if self._firmware_low_light_active else self._next_exposure(
             measured_luma,
             target_luma,
             clipped_fraction,
+            scene_clipped_fraction,
             source,
         )
         commands, requested = self._control_commands(
@@ -201,6 +205,7 @@ class AdaptiveExposureController:
             self._telemetry.roi_count = len(samples)
             self._telemetry.clipped_fraction = round(clipped_fraction, 4)
             self._telemetry.scene_luma = round(scene_luma, 2)
+            self._telemetry.scene_clipped_fraction = round(scene_clipped_fraction, 4)
             self._telemetry.requested_exposure = requested
         if commands:
             self._queue_latest(commands)
@@ -370,6 +375,7 @@ class AdaptiveExposureController:
         measured: float,
         target: float,
         clipped_fraction: float,
+        scene_clipped_fraction: float,
         source: str,
     ) -> int:
         error = target - measured
@@ -378,6 +384,11 @@ class AdaptiveExposureController:
         response_power = max(0.25, min(4.0, self.config.exposure_response_power))
         ratio = (target / max(8.0, measured)) ** response_power
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
+        if source in {"face", "person"} and error > 0:
+            if scene_clipped_fraction >= self.config.subject_scene_clip_hard_limit:
+                return self._exposure
+            elif scene_clipped_fraction >= self.config.subject_scene_clip_soft_limit:
+                ratio = min(ratio, self.config.subject_scene_clip_step_ratio)
         if clipped_fraction >= self.config.clipped_fraction_limit and (source == "scene" or error <= 0):
             ratio = min(ratio, self.config.clipped_step_ratio)
         raw_target = self._exposure * ratio
@@ -506,7 +517,7 @@ def _metering_regions(
         if snapshot.face_bbox is not None and face_is_current:
             face = _clip_bbox(snapshot.face_bbox, width, height)
             if face is not None and _intersection_ratio(face, person) >= 0.65:
-                faces.append(_expand_bbox(face, width, height, config.face_padding_ratio))
+                faces.append(_inset_bbox(face, config.face_meter_inset_ratio))
                 continue
         x1, y1, x2, y2 = person
         person_width = x2 - x1
@@ -572,18 +583,14 @@ def _clip_bbox(
     return clipped if clipped[2] > clipped[0] and clipped[3] > clipped[1] else None
 
 
-def _expand_bbox(
-    bbox: tuple[int, int, int, int], width: int, height: int, ratio: float
+def _inset_bbox(
+    bbox: tuple[int, int, int, int], ratio: float
 ) -> tuple[int, int, int, int]:
     x1, y1, x2, y2 = bbox
-    pad_x = round((x2 - x1) * ratio)
-    pad_y = round((y2 - y1) * ratio)
-    return (
-        max(0, x1 - pad_x),
-        max(0, y1 - pad_y),
-        min(width, x2 + pad_x),
-        min(height, y2 + pad_y),
-    )
+    safe_ratio = max(0.0, min(0.35, float(ratio)))
+    inset_x = round((x2 - x1) * safe_ratio)
+    inset_y = round((y2 - y1) * safe_ratio)
+    return (x1 + inset_x, y1 + inset_y, x2 - inset_x, y2 - inset_y)
 
 
 def _intersection_ratio(

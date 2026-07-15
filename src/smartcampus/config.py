@@ -150,6 +150,9 @@ class AdaptiveExposureConfig:
     min_change_ratio: float = 0.04
     clipped_fraction_limit: float = 0.12
     clipped_step_ratio: float = 0.82
+    subject_scene_clip_soft_limit: float = 0.18
+    subject_scene_clip_hard_limit: float = 0.40
+    subject_scene_clip_step_ratio: float = 1.15
     multi_subject_quantile: float = 0.35
     face_meter_percentile: float = 30.0
     person_meter_percentile: float = 35.0
@@ -169,7 +172,7 @@ class AdaptiveExposureConfig:
     firmware_low_light_entry_hold_seconds: float = 0.75
     exposure_response_power: float = 1.0
     post_write_settle_seconds: float = 0.0
-    face_padding_ratio: float = 0.08
+    face_meter_inset_ratio: float = 0.15
     head_width_ratio: float = 0.62
     head_height_ratio: float = 0.38
 
@@ -495,6 +498,15 @@ def _parse_adaptive_exposure(
             value.get("clipped_fraction_limit", default.clipped_fraction_limit)
         ),
         clipped_step_ratio=float(value.get("clipped_step_ratio", default.clipped_step_ratio)),
+        subject_scene_clip_soft_limit=float(
+            value.get("subject_scene_clip_soft_limit", default.subject_scene_clip_soft_limit)
+        ),
+        subject_scene_clip_hard_limit=float(
+            value.get("subject_scene_clip_hard_limit", default.subject_scene_clip_hard_limit)
+        ),
+        subject_scene_clip_step_ratio=float(
+            value.get("subject_scene_clip_step_ratio", default.subject_scene_clip_step_ratio)
+        ),
         multi_subject_quantile=float(
             value.get("multi_subject_quantile", default.multi_subject_quantile)
         ),
@@ -585,7 +597,9 @@ def _parse_adaptive_exposure(
         post_write_settle_seconds=float(
             value.get("post_write_settle_seconds", default.post_write_settle_seconds)
         ),
-        face_padding_ratio=float(value.get("face_padding_ratio", default.face_padding_ratio)),
+        face_meter_inset_ratio=float(
+            value.get("face_meter_inset_ratio", default.face_meter_inset_ratio)
+        ),
         head_width_ratio=float(value.get("head_width_ratio", default.head_width_ratio)),
         head_height_ratio=float(value.get("head_height_ratio", default.head_height_ratio)),
     )
@@ -899,6 +913,12 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("camera adaptive filter_speed must be in (0, 1]")
     if not 0.0 < ae.min_step_ratio <= 1.0 <= ae.max_step_ratio:
         raise ValueError("camera adaptive step ratios must straddle 1.0")
+    if not 0.0 <= ae.subject_scene_clip_soft_limit < ae.subject_scene_clip_hard_limit <= 1.0:
+        raise ValueError("camera adaptive subject scene clip limits must satisfy 0 <= soft < hard <= 1")
+    if not 1.0 <= ae.subject_scene_clip_step_ratio <= ae.max_step_ratio:
+        raise ValueError("camera adaptive subject scene clip step ratio must be within [1, max_step_ratio]")
+    if not 0.0 <= ae.face_meter_inset_ratio <= 0.35:
+        raise ValueError("camera adaptive face_meter_inset_ratio must be between 0 and 0.35")
     if ae.update_interval_seconds < 0.0 or ae.subject_hold_seconds < 0.0:
         raise ValueError("camera adaptive exposure timing values must be >= 0")
     if not 0.0 <= ae.multi_subject_quantile <= 1.0:

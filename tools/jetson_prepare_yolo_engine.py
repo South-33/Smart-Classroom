@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 from pathlib import Path
 import shutil
@@ -71,18 +72,21 @@ JETSON_CAMERA_PROFILES = {
             "initial_exposure": 150,
             "min_exposure": 5,
             "max_exposure": 10000,
-            "face_target_luma": 140,
-            "person_target_luma": 130,
+            "face_target_luma": 115,
+            "person_target_luma": 105,
             "scene_target_luma": 110,
             "deadband_luma": 8,
             "update_interval_seconds": 0.1,
             "subject_hold_seconds": 1.25,
             "filter_speed": 1.0,
             "min_step_ratio": 0.05,
-            "max_step_ratio": 20.0,
-            "multi_subject_quantile": 0.0,
-            "face_meter_percentile": 25.0,
-            "person_meter_percentile": 30.0,
+            "max_step_ratio": 2.0,
+            "subject_scene_clip_soft_limit": 0.18,
+            "subject_scene_clip_hard_limit": 0.40,
+            "subject_scene_clip_step_ratio": 1.15,
+            "multi_subject_quantile": 0.5,
+            "face_meter_percentile": 45.0,
+            "person_meter_percentile": 50.0,
             "scene_meter_percentile": 60.0,
             "firmware_low_light_available": False,
             "firmware_low_light_backlight_control": "backlight_compensation",
@@ -99,6 +103,7 @@ JETSON_CAMERA_PROFILES = {
             "firmware_low_light_entry_hold_seconds": 0.75,
             "exposure_response_power": 1.0,
             "post_write_settle_seconds": 0.06,
+            "face_meter_inset_ratio": 0.15,
         },
         "flip_vertical": False,
         "flip_horizontal": False,
@@ -117,6 +122,19 @@ JETSON_CAMERA_PROFILES = {
         "low_light_denoise_use_gpu": False,
     },
 }
+
+JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS = (
+    "face_target_luma",
+    "person_target_luma",
+    "max_step_ratio",
+    "subject_scene_clip_soft_limit",
+    "subject_scene_clip_hard_limit",
+    "subject_scene_clip_step_ratio",
+    "multi_subject_quantile",
+    "face_meter_percentile",
+    "person_meter_percentile",
+    "face_meter_inset_ratio",
+)
 
 
 def _positive_int(value: str) -> int:
@@ -196,9 +214,9 @@ def write_runtime_config(
         camera = payload.setdefault("camera", {})
         camera["preferred_backend_order"] = ["V4L2", "DEFAULT"]
         device_profiles = camera.setdefault("device_profiles", {})
-        device_profiles.update(JETSON_CAMERA_DEVICE_PROFILES)
+        device_profiles.update(copy.deepcopy(JETSON_CAMERA_DEVICE_PROFILES))
         profiles = camera.setdefault("profiles", {})
-        profiles.update(JETSON_CAMERA_PROFILES)
+        profiles.update(copy.deepcopy(JETSON_CAMERA_PROFILES))
         existing_profiles = dict((existing_payload.get("camera") or {}).get("profiles") or {})
         for profile_id in JETSON_CAMERA_PROFILES:
             existing_profile = dict(existing_profiles.get(profile_id) or {})
@@ -214,10 +232,12 @@ def write_runtime_config(
                 **dict(existing_profile.get("adaptive_exposure") or {}),
             }
             adaptive = generated_profile["adaptive_exposure"]
+            generated_adaptive = JETSON_CAMERA_PROFILES[profile_id]["adaptive_exposure"]
+            for key in JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS:
+                if key in generated_adaptive:
+                    adaptive[key] = generated_adaptive[key]
             adaptive["firmware_low_light_available"] = bool(
-                JETSON_CAMERA_PROFILES[profile_id]["adaptive_exposure"][
-                    "firmware_low_light_available"
-                ]
+                generated_adaptive["firmware_low_light_available"]
             )
             if adaptive.get("enabled"):
                 controls = generated_profile["uvc_controls"]

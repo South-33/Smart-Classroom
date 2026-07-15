@@ -762,6 +762,9 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["available"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["initial_exposure"] == 150
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_exposure"] == 10000
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["face_target_luma"] == 115
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["face_meter_percentile"] == 45.0
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_step_ratio"] == 2.0
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["firmware_low_light_available"] is False
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["flip_vertical"] is False
 
@@ -778,6 +781,13 @@ def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_pat
                     "profiles": {
                         "jetson_arducam_b0497_1080p60_yuyv": {
                             "uvc_controls": {"gain": 777, "exposure_time_absolute": 321},
+                            "adaptive_exposure": {
+                                "enabled": False,
+                                "exposure_response_power": 0.98,
+                                "face_target_luma": 180,
+                                "face_meter_percentile": 10.0,
+                                "max_step_ratio": 20.0,
+                            },
                             "flip_vertical": True,
                         }
                     }
@@ -799,6 +809,11 @@ def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_pat
     assert profile["uvc_controls"]["gain"] == 777
     assert profile["uvc_controls"]["exposure_time_absolute"] == 321
     assert profile["flip_vertical"] is True
+    assert profile["adaptive_exposure"]["enabled"] is False
+    assert profile["adaptive_exposure"]["exposure_response_power"] == 0.98
+    assert profile["adaptive_exposure"]["face_target_luma"] == 115
+    assert profile["adaptive_exposure"]["face_meter_percentile"] == 45.0
+    assert profile["adaptive_exposure"]["max_step_ratio"] == 2.0
 
 
 def test_jetson_runtime_config_resets_exposure_outside_controller_bounds(tmp_path: Path) -> None:
