@@ -83,8 +83,8 @@ type UploadProgress = {
   total: number;
   detail?: string;
 };
-type AppRoute = "station" | "student" | "student2";
-type CaptureUx = "standard" | "nose-match";
+type AppRoute = "station" | "student" | "student2" | "student3";
+type CaptureUx = "standard" | "nose-match" | "sweep";
 
 function inferApiBase(): string {
   const configured = import.meta.env.VITE_API_BASE as string | undefined;
@@ -407,6 +407,7 @@ function HostedConfigError() {
 }
 
 function routeFromPathname(pathname: string): AppRoute {
+  if (pathname.includes("student3")) return "student3";
   if (pathname.includes("student2")) return "student2";
   if (pathname.includes("student")) return "student";
   return "station";
@@ -426,10 +427,10 @@ function RoutedApp({ storageMode }: { storageMode: "fastapi" | "convex-r2" }) {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  return route === "student" || route === "student2"
+  return route === "student" || route === "student2" || route === "student3"
     ? storageMode === "convex-r2"
-      ? <ConvexStudentCapture onNavigate={navigate} ux={route === "student2" ? "nose-match" : "standard"} />
-      : <StudentCapture onNavigate={navigate} storageMode="fastapi" ux={route === "student2" ? "nose-match" : "standard"} />
+      ? <ConvexStudentCapture onNavigate={navigate} ux={route === "student2" ? "nose-match" : route === "student3" ? "sweep" : "standard"} />
+      : <StudentCapture onNavigate={navigate} storageMode="fastapi" ux={route === "student2" ? "nose-match" : route === "student3" ? "sweep" : "standard"} />
     : <Station onNavigate={navigate} storageMode={storageMode} />;
 }
 
@@ -622,6 +623,7 @@ function Station({ onNavigate, storageMode }: { onNavigate: (route: AppRoute) =>
         <div className="header-actions">
           <button className="ghost-button" onClick={() => onNavigate("student")}>Open student view</button>
           <button className="ghost-button" onClick={() => onNavigate("student2")}>Open student2 view</button>
+          <button className="ghost-button" onClick={() => onNavigate("student3")}>Open student3 (sweep) view</button>
           <div className={`health-pill ${storageMode === "convex-r2" ? "ready" : health}`}>
             <span />{storageMode === "convex-r2" ? "Convex ready" : health === "ready" ? "Backend ready" : health}
           </div>
@@ -631,7 +633,10 @@ function Station({ onNavigate, storageMode }: { onNavigate: (route: AppRoute) =>
       <section className="hero-panel">
         <div>
           <span className="eyebrow">Student web link</span>
-          <strong>{studentUrl}</strong>
+          <div style={{ display: "flex", flexDirection: "column", gap: "4px", margin: "8px 0" }}>
+            <strong>Standard: {studentUrl}</strong>
+            <strong>Dynamic Sweep: {`${window.location.origin}/student3`}</strong>
+          </div>
           <p>Open this on the phone browser for the web enrollment flow. Use the Vercel HTTPS URL once deployed; local LAN HTTP can block iPhone camera.</p>
         </div>
         <div className="hero-side">
@@ -694,6 +699,11 @@ function StudentCapture({
   const framesRef = useRef<CapturedFrame[]>([]);
   const uploadingRef = useRef(false);
   const capturingRef = useRef(false);
+  const sweepCanvasesRef = useRef<Record<string, HTMLCanvasElement>>({});
+  const sweepBestScoresRef = useRef<Record<string, number>>({});
+  const sweepMetadataRef = useRef<Record<string, FaceGuidanceResult>>({});
+  const sweepTimerRef = useRef<number | null>(null);
+  const [sweepCapturedBuckets, setSweepCapturedBuckets] = useState<string[]>([]);
   const [studentId, setStudentId] = useState("");
   const [nameConfirmed, setNameConfirmed] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
@@ -715,16 +725,49 @@ function StudentCapture({
   });
 
   const activeStep = CAPTURE_STEPS[Math.min(activeStepIndex, CAPTURE_STEPS.length - 1)];
-  const guidanceLabel = captureGuidanceLabel(capturing, guidance, activeStep, modelReady, cameraReady);
+  let guidanceLabel = captureGuidanceLabel(capturing, guidance, activeStep, modelReady, cameraReady);
+  if (ux === "sweep") {
+    if (!capturing) {
+      guidanceLabel = {
+        primary: modelReady ? "Sweep Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed",
+        secondary: "Press Continue or check name to start sweep",
+      };
+    } else if (!guidance) {
+      guidanceLabel = { primary: "Loading face tracker", secondary: "" };
+    } else {
+      let primary = "Slowly sweep your face";
+      let secondary = "";
+      if (!sweepCapturedBuckets.includes("frontal")) {
+        primary = "Look straight at the camera";
+        secondary = "Frontal pose";
+      } else if (!sweepCapturedBuckets.includes("left") || !sweepCapturedBuckets.includes("left_34")) {
+        primary = "Slowly turn your head all the way left";
+        secondary = "Left profile";
+      } else if (!sweepCapturedBuckets.includes("right") || !sweepCapturedBuckets.includes("right_34")) {
+        primary = "Slowly turn your head all the way right";
+        secondary = "Right profile";
+      } else if (!sweepCapturedBuckets.includes("up")) {
+        primary = "Slowly tilt your chin up";
+        secondary = "Lift chin";
+      } else {
+        primary = "All angles captured!";
+        secondary = "Uploading...";
+      }
+      guidanceLabel = { primary, secondary };
+    }
+  }
+
   const captureTone = uploading
     ? "busy"
-    : guidance?.guideOk
-      ? "ready"
-      : capturing && guidance
-        ? "adjust"
-        : modelReady
-          ? "ready"
-          : "idle";
+    : ux === "sweep"
+      ? (capturing && guidance && guidance.faceCount === 1 ? "ready" : "idle")
+      : guidance?.guideOk
+        ? "ready"
+        : capturing && guidance
+          ? "adjust"
+          : modelReady
+            ? "ready"
+            : "idle";
 
   useEffect(() => {
     void startCamera();
@@ -740,6 +783,9 @@ function StudentCapture({
     return () => {
       stopGuidanceLoop();
       clearCaptureFlash();
+      if (sweepTimerRef.current) {
+        window.clearTimeout(sweepTimerRef.current);
+      }
       const stream = videoRef.current?.srcObject as MediaStream | null;
       stream?.getTracks().forEach((track) => track.stop());
     };
@@ -801,6 +847,26 @@ function StudentCapture({
     setCapturing(true);
     capturingRef.current = true;
     uploadingRef.current = false;
+
+    if (ux === "sweep") {
+      sweepCanvasesRef.current = {};
+      sweepBestScoresRef.current = {
+        frontal: -999999,
+        left_34: -999999,
+        left: -999999,
+        right_34: -999999,
+        right: -999999,
+        up: -999999,
+      };
+      sweepMetadataRef.current = {};
+      setSweepCapturedBuckets([]);
+
+      if (sweepTimerRef.current) window.clearTimeout(sweepTimerRef.current);
+      sweepTimerRef.current = window.setTimeout(() => {
+        void finishSweep();
+      }, 10000);
+    }
+
     rafRef.current = window.requestAnimationFrame(guidanceLoop);
   }
 
@@ -814,7 +880,7 @@ function StudentCapture({
     const videoElement = videoRef.current;
     const cameraElement = cameraRef.current;
     const landmarker = landmarkerRef.current;
-    const target = CAPTURE_STEPS[activeStepIndexRef.current];
+    const target = CAPTURE_STEPS[activeStepIndexRef.current] || CAPTURE_STEPS[0];
     if (!videoElement || !landmarker || !target || videoElement.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !videoElement.videoWidth || !videoElement.videoHeight) {
       rafRef.current = window.requestAnimationFrame(guidanceLoop);
       return;
@@ -900,6 +966,101 @@ function StudentCapture({
     stableSinceRef.current = analysis.stableSince;
     setGuidance(analysis.result);
 
+    if (ux === "sweep") {
+      if (!uploadingRef.current) {
+        const res = analysis.result;
+        const faceOk = res.faceCount === 1;
+        const lightOk = res.brightnessMean >= 65 && res.brightnessMean <= 215;
+        const blurOk = res.blurScore >= 24;
+        const scaleOk = res.scale >= 0.20 && res.scale <= 0.68;
+        const centerOk = res.centerOffset < 0.25;
+
+        const qualityOk = faceOk && lightOk && blurOk && scaleOk && centerOk;
+
+        if (qualityOk) {
+          const yaw = res.yaw;
+          const pitch = res.pitch;
+          const roll = res.roll;
+
+          const buckets: Array<{ bucket: PoseBucket; match: boolean; score: number }> = [
+            {
+              bucket: "frontal",
+              match: yaw >= -12 && yaw <= 12 && pitch >= -14 && pitch <= 14 && roll >= -10 && roll <= 10,
+              score: 100 - (Math.abs(yaw) + Math.abs(pitch)),
+            },
+            {
+              bucket: "left_34",
+              match: yaw >= -30 && yaw <= -14 && pitch >= -16 && pitch <= 16,
+              score: 100 - Math.abs(yaw - (-22)),
+            },
+            {
+              bucket: "left",
+              match: yaw >= -65 && yaw <= -38 && pitch >= -16 && pitch <= 16,
+              score: -yaw,
+            },
+            {
+              bucket: "right_34",
+              match: yaw >= 14 && yaw <= 30 && pitch >= -16 && pitch <= 16,
+              score: 100 - Math.abs(yaw - 22),
+            },
+            {
+              bucket: "right",
+              match: yaw >= 38 && yaw <= 65 && pitch >= -16 && pitch <= 16,
+              score: yaw,
+            },
+            {
+              bucket: "up",
+              match: pitch >= 20 && pitch <= 38 && yaw >= -16 && yaw <= 16,
+              score: pitch,
+            },
+          ];
+
+          let updatedAny = false;
+          for (const item of buckets) {
+            if (item.match) {
+              const currentBestScore = sweepBestScoresRef.current[item.bucket] ?? -999999;
+              if (item.score > currentBestScore) {
+                let canvas = sweepCanvasesRef.current[item.bucket];
+                if (!canvas) {
+                  canvas = document.createElement("canvas");
+                  sweepCanvasesRef.current[item.bucket] = canvas;
+                }
+                canvas.width = videoElement.videoWidth;
+                canvas.height = videoElement.videoHeight;
+                const ctx = canvas.getContext("2d");
+                if (ctx) {
+                  ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+                  sweepBestScoresRef.current[item.bucket] = item.score;
+                  sweepMetadataRef.current[item.bucket] = res;
+                  updatedAny = true;
+                }
+              }
+            }
+          }
+
+          if (updatedAny) {
+            const capturedList = Object.keys(sweepMetadataRef.current);
+            setSweepCapturedBuckets(capturedList);
+            setAcceptedFrameCount(capturedList.length);
+
+            setCaptureFlash("sweep-update");
+            if (captureFlashTimeoutRef.current) window.clearTimeout(captureFlashTimeoutRef.current);
+            captureFlashTimeoutRef.current = window.setTimeout(() => {
+              setCaptureFlash(null);
+              captureFlashTimeoutRef.current = null;
+            }, 300);
+
+            if (capturedList.length === 6) {
+              void finishSweep();
+              return;
+            }
+          }
+        }
+      }
+      rafRef.current = window.requestAnimationFrame(guidanceLoop);
+      return;
+    }
+
     if (analysis.result.ok && !uploadingRef.current) {
       const captured = await captureAcceptedFrame(target, analysis.result);
       if (!captured) {
@@ -942,6 +1103,88 @@ function StudentCapture({
       captureFlashTimeoutRef.current = null;
     }, 720);
     return true;
+  }
+
+  async function finishSweep() {
+    if (uploadingRef.current) return;
+    uploadingRef.current = true;
+    stopGuidanceLoop();
+    if (sweepTimerRef.current) {
+      window.clearTimeout(sweepTimerRef.current);
+      sweepTimerRef.current = null;
+    }
+    setCapturing(false);
+    capturingRef.current = false;
+    setUploading(true);
+    setGuidance(null);
+
+    const buckets = ["frontal", "left_34", "left", "right_34", "right", "up"];
+    const uploadBuckets = ["frontal", "left_34", "left", "right_34", "right", "vertical"];
+    const frames: CapturedFrame[] = [];
+
+    const promises = buckets.map(async (bucket, index) => {
+      const canvas = sweepCanvasesRef.current[bucket];
+      const metadata = sweepMetadataRef.current[bucket];
+      if (!canvas || !metadata) return;
+
+      const blob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(resolve, "image/jpeg", ENROLLMENT_JPEG_QUALITY);
+      });
+      if (blob) {
+        frames.push({
+          blob,
+          step: uploadBuckets[index],
+          timestampMs: Date.now() - startedAtRef.current,
+          guidance: metadata,
+        });
+      }
+    });
+
+    await Promise.all(promises);
+
+    framesRef.current = frames;
+    setAcceptedFrameCount(frames.length);
+
+    if (frames.length < 1) {
+      setError("No face frames were captured. Please try again and ensure your face is clearly visible.");
+      setUploading(false);
+      uploadingRef.current = false;
+      return;
+    }
+
+    const label = studentId.trim();
+    if (!label) {
+      setError("Enter your student ID before uploading.");
+      setUploading(false);
+      uploadingRef.current = false;
+      return;
+    }
+
+    if (storageMode === "convex-r2") {
+      if (!uploadFramesOverride) {
+        setError("Convex/R2 upload mode is not ready.");
+        setUploading(false);
+        uploadingRef.current = false;
+        return;
+      }
+      try {
+        await uploadFramesOverride(frames, label, setSession, setUploadProgress);
+      } catch (exc) {
+        setUploadProgress({
+          phase: "failed",
+          message: "Upload failed",
+          current: uploadProgress.current,
+          total: TARGET_FRAME_COUNT,
+          detail: exc instanceof Error ? exc.message : "Convex/R2 upload failed",
+        });
+        setError(exc instanceof Error ? exc.message : "Convex/R2 upload failed");
+      } finally {
+        setUploading(false);
+        uploadingRef.current = false;
+      }
+      return;
+    }
+    await uploadFrames(frames);
   }
 
   async function finishCapture() {
@@ -1071,14 +1314,14 @@ function StudentCapture({
         </div>
         {captureFlash ? <div className="capture-flash" key={captureFlash} /> : null}
         <canvas className="tracker-overlay" aria-hidden="true" ref={overlayCanvasRef} />
-        <div className={capturing ? `student-guidance active ${ux === "nose-match" ? "nose-match" : ""}` : "student-guidance idle"}>
+        <div className={capturing ? `student-guidance active ${ux === "nose-match" ? "nose-match" : ux === "sweep" ? "sweep" : ""}` : "student-guidance idle"}>
           {capturing && guidance ? (
             <>
-              <ProgressDots total={TARGET_FRAME_COUNT} completed={acceptedFrameCount} current={activeStepIndex} />
+              <ProgressDots total={TARGET_FRAME_COUNT} completed={acceptedFrameCount} current={ux === "sweep" ? -1 : activeStepIndex} />
               {ux === "standard" ? <PoseMeter guidance={guidance} step={activeStep} /> : null}
             </>
           ) : null}
-          <span className={guidance?.ok ? "ready" : "adjust"}>
+          <span className={(ux === "sweep" ? (guidance && guidance.faceCount === 1) : guidance?.ok) ? "ready" : "adjust"}>
             {guidanceLabel.primary}
           </span>
           {guidanceLabel.secondary ? (
@@ -1111,13 +1354,26 @@ function StudentCapture({
       </section>
       <section className="student-sheet">
         <div className="student-status-copy">
-          <strong>{session?.status === "completed" ? "Done" : capturing ? activeStep.title : "Ready"}</strong>
-          <span>{capturing ? activeStep.instruction : session ? getStatusCopy(session) : "Enter your student ID. Capture starts automatically when the tracker is ready."}</span>
+          <strong>{session?.status === "completed" ? "Done" : capturing ? (ux === "sweep" ? "Sweeping" : activeStep.title) : "Ready"}</strong>
+          <span>{capturing ? (ux === "sweep" ? "Slowly turn your head left, right, and tilt up." : activeStep.instruction) : session ? getStatusCopy(session) : "Enter your student ID. Capture starts automatically when the tracker is ready."}</span>
           <em>{cameraMode}</em>
         </div>
         <UploadProgressPanel progress={uploadProgress} uploading={uploading} capturedCount={acceptedFrameCount} />
         <div className="pose-row">
-          {CAPTURE_STEPS.map((step, index) => <em key={step.id} className={capturing && activeStep.id === step.id ? "active" : index < acceptedFrameCount ? "done" : ""}>{formatBucket(step.uploadBucket)}</em>)}
+          {CAPTURE_STEPS.map((step, index) => {
+            const bucketKey = step.uploadBucket === "vertical" ? "up" : step.uploadBucket;
+            const isDone = ux === "sweep"
+              ? sweepCapturedBuckets.includes(bucketKey)
+              : index < acceptedFrameCount;
+            const isActive = ux === "sweep"
+              ? capturing && !isDone
+              : capturing && activeStep.id === step.id;
+            return (
+              <em key={step.id} className={isActive ? "active" : isDone ? "done" : ""}>
+                {formatBucket(step.uploadBucket)}
+              </em>
+            );
+          })}
         </div>
         <div className="guidance-panel">
           <Metric label="Frames" value={`${acceptedFrameCount}/${TARGET_FRAME_COUNT}`} />
