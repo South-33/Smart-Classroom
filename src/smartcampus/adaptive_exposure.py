@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import asdict, dataclass
 import queue
 import threading
@@ -10,6 +11,9 @@ import numpy as np
 
 from .config import AdaptiveExposureConfig, CameraProfile
 from .types import TrackSnapshot
+
+logger = logging.getLogger(__name__)
+
 
 
 @dataclass(slots=True)
@@ -385,10 +389,29 @@ class AdaptiveExposureController:
         ratio = (target / max(8.0, measured)) ** response_power
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
         if source in {"face", "person"} and error > 0:
-            if scene_clipped_fraction >= self.config.subject_scene_clip_hard_limit:
+            # Prio face even further: allow background to clip up to 85% for faces, and 75% for people
+            hard_limit = 0.85 if source == "face" else 0.75
+            soft_limit = 0.60 if source == "face" else 0.45
+            
+            if scene_clipped_fraction >= hard_limit:
+                logger.info(
+                    "Adaptive exposure: clipping brake HALTED increase for %s (luma: %.1f, target: %.1f). "
+                    "Scene is %.1f%% clipped >= hard limit (%.1f%%).",
+                    source, measured, target,
+                    scene_clipped_fraction * 100.0,
+                    hard_limit * 100.0
+                )
                 return self._exposure
-            elif scene_clipped_fraction >= self.config.subject_scene_clip_soft_limit:
+            elif scene_clipped_fraction >= soft_limit:
+                old_ratio = ratio
                 ratio = min(ratio, self.config.subject_scene_clip_step_ratio)
+                logger.info(
+                    "Adaptive exposure: clipping brake limited increase ratio to %.2f (was %.2f) for %s. "
+                    "Scene is %.1f%% clipped >= soft limit (%.1f%%).",
+                    ratio, old_ratio, source,
+                    scene_clipped_fraction * 100.0,
+                    soft_limit * 100.0
+                )
         if clipped_fraction >= self.config.clipped_fraction_limit and (source == "scene" or error <= 0):
             ratio = min(ratio, self.config.clipped_step_ratio)
         raw_target = self._exposure * ratio

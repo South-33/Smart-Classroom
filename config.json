@@ -9,8 +9,14 @@
     "detector_max_side": 800,
     "track_bbox_smoothing_beta": 0.45,
     "face_backend": "adaface",
-    "face_det_size": [640, 640],
-    "face_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+    "face_det_size": [
+      640,
+      640
+    ],
+    "face_providers": [
+      "CUDAExecutionProvider",
+      "CPUExecutionProvider"
+    ],
     "adaface_model_path": "data/models/adaface_ir101_ms1mv2.pt",
     "opencv_face_detector": null,
     "opencv_face_recognizer": null
@@ -92,7 +98,9 @@
     "antispoof_enabled": false,
     "antispoof_bbox_expand": 1.5,
     "antispoof_blocks_identity": false,
-    "antispoof_providers": ["CPUExecutionProvider"],
+    "antispoof_providers": [
+      "CPUExecutionProvider"
+    ],
     "antispoof_debug": false,
     "antispoof_smoothing_window": 5
   },
@@ -102,9 +110,35 @@
     "camera_name": "",
     "calibration_profile": "",
     "profile_id": "default",
-    "preferred_backend_order": ["MSMF", "DEFAULT", "DSHOW"],
-    "preferred_resolutions": [[1920, 1080], [1280, 720], [960, 540], [640, 480]],
-    "preferred_fps": [30, 25, 20, 15],
+    "preferred_backend_order": [
+      "MSMF",
+      "DEFAULT",
+      "DSHOW"
+    ],
+    "preferred_resolutions": [
+      [
+        1920,
+        1080
+      ],
+      [
+        1280,
+        720
+      ],
+      [
+        960,
+        540
+      ],
+      [
+        640,
+        480
+      ]
+    ],
+    "preferred_fps": [
+      30,
+      25,
+      20,
+      15
+    ],
     "prefer_mjpeg": false,
     "fps": 30,
     "forced_fps": null,
@@ -120,7 +154,10 @@
     "low_light_denoise_ema_alpha": 0.2,
     "low_light_denoise_dark_luma_threshold": 45,
     "low_light_denoise_kernel_size": 7,
-    "low_light_denoise_processing_size": [320, 180],
+    "low_light_denoise_processing_size": [
+      320,
+      180
+    ],
     "low_light_denoise_use_gpu": false,
     "device_profiles": {
       "Integrated Camera": "integrated_camera_mirrored",
@@ -129,21 +166,66 @@
     },
     "profiles": {
       "integrated_camera_mirrored": {
-        "preferred_backend_order": ["DSHOW"],
-        "preferred_resolutions": [[1920, 1080], [1280, 720], [960, 540], [640, 480]],
-        "preferred_fps": [30, 25, 20, 15],
+        "preferred_backend_order": [
+          "DSHOW"
+        ],
+        "preferred_resolutions": [
+          [
+            1920,
+            1080
+          ],
+          [
+            1280,
+            720
+          ],
+          [
+            960,
+            540
+          ],
+          [
+            640,
+            480
+          ]
+        ],
+        "preferred_fps": [
+          30,
+          25,
+          20,
+          15
+        ],
         "prefer_mjpeg": false,
         "fps": 30,
         "forced_fps": null,
-        "exposure": null,
+        "exposure": -6,
         "backlight_compensation": null,
         "flip_vertical": false,
         "flip_horizontal": true
       },
       "arducam_b0497_1080p60": {
-        "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],
-        "preferred_resolutions": [[1920, 1080], [1280, 720], [3840, 2160]],
-        "preferred_fps": [60, 90, 15],
+        "preferred_backend_order": [
+          "DSHOW",
+          "MSMF",
+          "DEFAULT"
+        ],
+        "preferred_resolutions": [
+          [
+            1920,
+            1080
+          ],
+          [
+            1280,
+            720
+          ],
+          [
+            3840,
+            2160
+          ]
+        ],
+        "preferred_fps": [
+          60,
+          90,
+          15
+        ],
         "prefer_mjpeg": false,
         "fps": 60,
         "forced_fps": null,
@@ -151,7 +233,7 @@
         "backlight_compensation": 1,
         "flip_vertical": true,
         "flip_horizontal": false,
-        "low_light_denoise_enabled": true,
+        "low_light_denoise_enabled": false,
         "low_light_denoise_strategy": "temporal_iir",
         "low_light_denoise_iir_alpha": 0.15,
         "low_light_denoise_trigger_on": 3.5,
@@ -159,13 +241,84 @@
         "low_light_denoise_ema_alpha": 0.2,
         "low_light_denoise_dark_luma_threshold": 45,
         "low_light_denoise_kernel_size": 7,
-        "low_light_denoise_processing_size": [160, 90],
-        "low_light_denoise_use_gpu": false
+        "low_light_denoise_processing_size": [
+          160,
+          90
+        ],
+        "low_light_denoise_use_gpu": false,
+        "uvc_controls": {
+          "auto_exposure": 1,
+          "exposure_time_absolute": 100,
+          "gain": 100,
+          "backlight_compensation": 0
+        },
+        "adaptive_exposure": {
+          "available": true,
+          "enabled": true,
+          "control_name": "gain",
+          "initial_exposure": 100,
+          "min_exposure": 100,
+          "max_exposure": 16000,
+          "face_target_luma": 115.0,
+          "person_target_luma": 105.0,
+          "scene_target_luma": 110.0,
+          "deadband_luma": 8.0,
+          "update_interval_seconds": 0.1,
+          "subject_hold_seconds": 1.25,
+          "filter_speed": 1.0,
+          "min_step_ratio": 0.05,
+          "max_step_ratio": 2.0,
+          "subject_scene_clip_soft_limit": 0.18,
+          "subject_scene_clip_hard_limit": 0.40,
+          "subject_scene_clip_step_ratio": 1.15,
+          "multi_subject_quantile": 0.5,
+          "face_meter_percentile": 45.0,
+          "person_meter_percentile": 50.0,
+          "scene_meter_percentile": 60.0,
+          "firmware_low_light_available": false,
+          "exposure_response_power": 1.0,
+          "post_write_settle_seconds": 0.06,
+          "face_meter_inset_ratio": 0.15
+        }
       },
       "webcam_2k_4_3": {
-        "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],
-        "preferred_resolutions": [[2320,1744], [2048, 1536], [1600, 1200], [1280, 960], [1920, 1080], [1280, 720]],
-        "preferred_fps": [30, 25, 20, 15],
+        "preferred_backend_order": [
+          "DSHOW",
+          "MSMF",
+          "DEFAULT"
+        ],
+        "preferred_resolutions": [
+          [
+            2320,
+            1744
+          ],
+          [
+            2048,
+            1536
+          ],
+          [
+            1600,
+            1200
+          ],
+          [
+            1280,
+            960
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1280,
+            720
+          ]
+        ],
+        "preferred_fps": [
+          30,
+          25,
+          20,
+          15
+        ],
         "prefer_mjpeg": true,
         "fps": 30,
         "forced_fps": null,

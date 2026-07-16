@@ -84,6 +84,13 @@ class AdaFaceEmbedder:
         resolved_providers = resolve_face_providers(providers)
         self.detector = FaceAnalysis(name="buffalo_l", providers=resolved_providers, allowed_modules=["detection"])
         self.detector.prepare(ctx_id=0, det_size=det_size)
+        try:
+            active_providers = self.detector.models["detection"].session.get_providers()
+            if "TensorrtExecutionProvider" in providers and "TensorrtExecutionProvider" not in active_providers:
+                print("WARNING: TensorrtExecutionProvider was requested in config, but failed to load.")
+                print(f"Active providers are: {active_providers}. SCRFD face detector will run with degraded performance.")
+        except Exception:
+            pass
         if shared_embedding_source is None:
             self.model_path = self._ensure_model_file(model_path)
             self.model = self._load_model(self.model_path)

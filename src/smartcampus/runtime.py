@@ -332,7 +332,8 @@ class SmartCampusRuntime:
                 controller.close()
 
     def app_config_from_payload(self, payload: dict) -> AppConfig:
-        return load_config_payload(payload)
+        base_dir = None if self.config_path is None else self.config_path.expanduser().resolve().parent
+        return load_config_payload(payload, base_dir=base_dir)
 
     def preset_payload_for_id(self, preset_id: str) -> dict | None:
         preset = get_model_preset(preset_id)
@@ -1010,11 +1011,16 @@ class SmartCampusRuntime:
             ]
         )
         if active_profile.adaptive_exposure.available:
+            label = (
+                "Face-Priority Auto Gain"
+                if active_profile.adaptive_exposure.control_name == "gain"
+                else "Face-Priority Auto Exposure"
+            )
             controls.insert(
                 0,
                 {
                     "name": "adaptive_exposure_enabled",
-                    "label": "Face-Priority Auto Exposure",
+                    "label": label,
                     "type": "bool",
                     "value": int(active_profile.adaptive_exposure.enabled),
                     "default": int(active_profile.adaptive_exposure.enabled),

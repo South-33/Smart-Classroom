@@ -53,6 +53,10 @@ def parse_v4l2_controls(output: str) -> list[dict[str, Any]]:
 
 
 def list_camera_controls(camera_index: int) -> list[dict[str, Any]]:
+    if sys.platform == "win32":
+        from .windows_camera_controls import list_windows_camera_controls
+
+        return list_windows_camera_controls(camera_index)
     if not sys.platform.startswith("linux"):
         return []
     executable = shutil.which("v4l2-ctl")
@@ -72,6 +76,10 @@ def list_camera_controls(camera_index: int) -> list[dict[str, Any]]:
 
 def read_camera_control(camera_index: int, name: str) -> int | float:
     """Read one known V4L2 control without enumerating the full control surface."""
+    if sys.platform == "win32":
+        from .windows_camera_controls import read_windows_camera_control
+
+        return read_windows_camera_control(camera_index, name)
     executable = shutil.which("v4l2-ctl")
     if executable is None:
         raise CameraControlError("v4l2-ctl is not installed")
@@ -119,6 +127,11 @@ def write_camera_control(camera_index: int, name: str, value: int | float | bool
     Callers that accept operator input must use set_camera_control(). Runtime
     controllers use this path only after their bounds came from trusted config.
     """
+    if sys.platform == "win32":
+        from .windows_camera_controls import write_windows_camera_control
+
+        write_windows_camera_control(camera_index, name, value)
+        return
     executable = shutil.which("v4l2-ctl")
     if executable is None:
         raise CameraControlError("v4l2-ctl is not installed")

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from smartcampus.config import default_app_config, default_config_payload, load_config_payload
+from smartcampus.config import default_app_config, default_config_payload, load_config, load_config_payload
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +43,49 @@ def test_config_defaults_to_unlimited_face_checks() -> None:
     assert config.camera.adaptive_exposure.enabled is False
     assert config.camera.adaptive_exposure.available is False
     assert config.camera.adaptive_exposure.initial_exposure == 150
+
+
+def test_load_config_anchors_resource_paths_to_config_file(tmp_path: Path) -> None:
+    config_dir = tmp_path / "deployment"
+    config_dir.mkdir()
+    (config_dir / "configs").mkdir()
+    (config_dir / "configs" / "tracker.yaml").write_text("tracker_type: bytetrack\n", encoding="utf-8")
+    config_path = config_dir / "config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "model": {
+                    "yolo_model": "models/person.pt",
+                    "tracker": "configs/tracker.yaml",
+                    "adaface_model_path": "models/adaface.onnx",
+                },
+                "doorway": {
+                    "entry_classifier_model_path": "models/entry.onnx",
+                    "entry_scene_path": "configs/doorway.json",
+                },
+                "liveness": {"antispoof_model_path": "models/pad.onnx"},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    config = load_config(config_path)
+
+    assert config.model.yolo_model == str((config_dir / "models" / "person.pt").resolve())
+    assert config.model.tracker == str((config_dir / "configs" / "tracker.yaml").resolve())
+    assert config.model.adaface_model_path == str((config_dir / "models" / "adaface.onnx").resolve())
+    assert config.doorway.entry_classifier_model_path == str((config_dir / "models" / "entry.onnx").resolve())
+    assert config.doorway.entry_scene_path == str((config_dir / "configs" / "doorway.json").resolve())
+    assert config.liveness.antispoof_model_path == str((config_dir / "models" / "pad.onnx").resolve())
+
+
+def test_load_config_preserves_ultralytics_tracker_alias(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.json"
+    config_path.write_text(json.dumps({"model": {"tracker": "bytetrack.yaml"}}), encoding="utf-8")
+
+    config = load_config(config_path)
+
+    assert config.model.tracker == "bytetrack.yaml"
 
 
 def test_empty_payload_uses_same_defaults_as_none() -> None:

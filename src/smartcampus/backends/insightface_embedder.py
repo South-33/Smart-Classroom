@@ -74,6 +74,13 @@ class InsightFaceEmbedder:
         resolved_providers = resolve_face_providers(providers)
         self.app = FaceAnalysis(name="buffalo_l", providers=resolved_providers)
         self.app.prepare(ctx_id=0, det_size=det_size)
+        try:
+            active_providers = self.app.models["detection"].session.get_providers()
+            if "TensorrtExecutionProvider" in providers and "TensorrtExecutionProvider" not in active_providers:
+                print("WARNING: TensorrtExecutionProvider was requested in config, but failed to load.")
+                print(f"Active providers are: {active_providers}. SCRFD face detector will run with degraded performance.")
+        except Exception:
+            pass
 
     def best_face(self, frame: np.ndarray) -> FaceSearchResult:
         faces = self.app.get(frame)

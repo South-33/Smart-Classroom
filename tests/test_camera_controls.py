@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import pytest
 
+import smartcampus.camera_controls as camera_controls_module
 from smartcampus.camera_controls import (
     CameraControlError,
     _normalize_value,
     camera_control_bounds,
     parse_v4l2_controls,
 )
+from smartcampus.windows_camera_controls import _PropertySpec, _property_state
 
 
 V4L2_OUTPUT = """
@@ -68,3 +70,37 @@ def test_camera_control_bounds_returns_driver_range(monkeypatch) -> None:
     )
 
     assert camera_control_bounds(0, "exposure_time_absolute") == (1, 1000)
+
+
+def test_windows_camera_control_listing_uses_directshow_adapter(monkeypatch) -> None:
+    expected = [{"name": "brightness", "value": 128}]
+    monkeypatch.setattr(camera_controls_module.sys, "platform", "win32")
+    monkeypatch.setattr(
+        "smartcampus.windows_camera_controls.list_windows_camera_controls",
+        lambda index: expected if index == 3 else [],
+    )
+
+    assert camera_controls_module.list_camera_controls(3) == expected
+
+
+def test_directshow_property_state_accepts_comtypes_out_tuple_contract() -> None:
+    class FakeInterface:
+        def GetRange(self, property_id: int):
+            assert property_id == 4
+            return (-12, -3, 1, -6, 3)
+
+        def Get(self, property_id: int):
+            assert property_id == 4
+            return (-5, 1)
+
+    state = _property_state(FakeInterface(), _PropertySpec("exposure", "Exposure", 4, "camera"))
+
+    assert state == {
+        "minimum": -12,
+        "maximum": -3,
+        "step": 1,
+        "default": -6,
+        "caps": 3,
+        "value": -5,
+        "flags": 1,
+    }

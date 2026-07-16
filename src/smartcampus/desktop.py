@@ -360,7 +360,7 @@ def build_run_config_from_preset(
         "person_confidence": round(person_confidence, 2),
     }
     # Presets choose the model family; deployment config chooses optimized artifacts and input sizes.
-    for key in ("yolo_model", "face_det_size"):
+    for key in ("yolo_model", "face_det_size", "face_providers"):
         if key in base_model:
             model[key] = base_model[key]
     return {

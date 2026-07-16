@@ -96,6 +96,32 @@ def test_runtime_camera_control_persists_to_matched_device_profile(tmp_path, mon
     assert controls["low_light_denoise_enabled"]["value"] == 0
 
 
+def test_runtime_payload_resolves_resources_from_runtime_config(tmp_path) -> None:
+    config_path = tmp_path / "deployment" / "config.json"
+    config_path.parent.mkdir()
+    config_path.write_text("{}", encoding="utf-8")
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        config_path=config_path,
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    config = runtime.app_config_from_payload(
+        {
+            "model": {
+                "yolo_model": "models/person.pt",
+                "tracker": "configs/tracker.yaml",
+            }
+        }
+    )
+
+    assert config.model.yolo_model == str((config_path.parent / "models" / "person.pt").resolve())
+    assert config.model.tracker == "configs/tracker.yaml"
+
+
 def test_runtime_exposes_yolo26_main_presets(tmp_path) -> None:
     runtime = SmartCampusRuntime(
         jobs_dir=tmp_path / "jobs",

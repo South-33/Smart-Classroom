@@ -350,74 +350,14 @@ def apply_native_camera_controls(camera_index: int, camera_cfg: "CameraConfig") 
     if sys.platform != "win32":
         return
     try:
-        from ctypes import HRESULT, POINTER, c_long
-        from comtypes import COMMETHOD, GUID, IUnknown
-        from pygrabber.dshow_graph import SystemDeviceEnum
-        from pygrabber.dshow_ids import DeviceCategories
+        from .windows_camera_controls import apply_windows_camera_controls
     except Exception:
         return
-
-    class IAMCameraControl(IUnknown):
-        _case_insensitive_ = True
-        _iid_ = GUID("{C6E13370-30AC-11D0-A18C-00A0C9118956}")
-        _idlflags_ = []
-
-    IAMCameraControl._methods_ = [
-        COMMETHOD(
-            [],
-            HRESULT,
-            "GetRange",
-            (["in"], c_long, "Property"),
-            (["out"], POINTER(c_long), "pMin"),
-            (["out"], POINTER(c_long), "pMax"),
-            (["out"], POINTER(c_long), "pSteppingDelta"),
-            (["out"], POINTER(c_long), "pDefault"),
-            (["out"], POINTER(c_long), "pCapsFlags"),
-        ),
-        COMMETHOD(
-            [],
-            HRESULT,
-            "Set",
-            (["in"], c_long, "Property"),
-            (["in"], c_long, "lValue"),
-            (["in"], c_long, "Flags"),
-        ),
-    ]
-
-    CAMERA_CONTROL_EXPOSURE = 4
-    CAMERA_CONTROL_FLAGS_AUTO = 0x1
-    CAMERA_CONTROL_FLAGS_MANUAL = 0x2
-
-    try:
-        source_filter, _name = SystemDeviceEnum().get_filter_by_index(DeviceCategories.VideoInputDevice, camera_index)
-        camera_control = source_filter.QueryInterface(IAMCameraControl)
-        minimum = c_long()
-        maximum = c_long()
-        stepping_delta = c_long()
-        default_value = c_long()
-        caps_flags = c_long()
-        if profile.exposure is None:
-            camera_control.GetRange(
-                CAMERA_CONTROL_EXPOSURE,
-                minimum,
-                maximum,
-                stepping_delta,
-                default_value,
-                caps_flags,
-            )
-            camera_control.Set(
-                CAMERA_CONTROL_EXPOSURE,
-                int(default_value.value),
-                CAMERA_CONTROL_FLAGS_AUTO,
-            )
-            return
-        camera_control.Set(
-            CAMERA_CONTROL_EXPOSURE,
-            int(round(profile.exposure)),
-            CAMERA_CONTROL_FLAGS_MANUAL,
-        )
-    except Exception:
-        return
+    apply_windows_camera_controls(
+        camera_index,
+        profile.uvc_controls,
+        exposure=profile.exposure,
+    )
 
 
 def _fourcc_to_str(value: float | int | None) -> str | None:

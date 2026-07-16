@@ -955,7 +955,57 @@ def _parse_float3(value: object, default: tuple[float, float, float]) -> tuple[f
     return default
 
 
-def load_config_payload(payload: dict | None) -> AppConfig:
+def _resolve_config_resource_path(
+    value: str | None,
+    base_dir: Path,
+    *,
+    preserve_missing_alias: bool = False,
+) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return text
+    path = Path(text).expanduser()
+    if path.is_absolute():
+        return str(path)
+    resolved = (base_dir / path).resolve()
+    if preserve_missing_alias and not resolved.exists():
+        return text
+    return str(resolved)
+
+
+def _resolve_config_resource_paths(config: AppConfig, base_dir: Path) -> AppConfig:
+    """Anchor config-owned artifacts to the config file, not the process CWD."""
+    model = replace(
+        config.model,
+        yolo_model=_resolve_config_resource_path(config.model.yolo_model, base_dir) or config.model.yolo_model,
+        tracker=_resolve_config_resource_path(
+            config.model.tracker,
+            base_dir,
+            preserve_missing_alias=True,
+        )
+        or config.model.tracker,
+        adaface_model_path=_resolve_config_resource_path(config.model.adaface_model_path, base_dir),
+        opencv_face_detector=_resolve_config_resource_path(config.model.opencv_face_detector, base_dir),
+        opencv_face_recognizer=_resolve_config_resource_path(config.model.opencv_face_recognizer, base_dir),
+    )
+    doorway = replace(
+        config.doorway,
+        entry_classifier_model_path=_resolve_config_resource_path(
+            config.doorway.entry_classifier_model_path,
+            base_dir,
+        ),
+        entry_scene_path=_resolve_config_resource_path(config.doorway.entry_scene_path, base_dir),
+    )
+    liveness = replace(
+        config.liveness,
+        antispoof_model_path=_resolve_config_resource_path(config.liveness.antispoof_model_path, base_dir),
+    )
+    return replace(config, model=model, doorway=doorway, liveness=liveness)
+
+
+def load_config_payload(payload: dict | None, *, base_dir: str | Path | None = None) -> AppConfig:
     defaults = default_app_config()
 
     if payload is None:
@@ -1274,12 +1324,16 @@ def load_config_payload(payload: dict | None) -> AppConfig:
             variance_spoof_threshold=float(lv.get("variance_spoof_threshold", defaults.liveness.variance_spoof_threshold)),
         )
     )
-    return _validate_config(config)
+    validated = _validate_config(config)
+    if base_dir is None:
+        return validated
+    return _resolve_config_resource_paths(validated, Path(base_dir).expanduser().resolve())
 
 
 def load_config(path: str | Path | None) -> AppConfig:
     if path is None:
         return load_config_payload(None)
 
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
-    return load_config_payload(payload)
+    config_path = Path(path).expanduser().resolve()
+    payload = json.loads(config_path.read_text(encoding="utf-8"))
+    return load_config_payload(payload, base_dir=config_path.parent)
