@@ -31,7 +31,7 @@ Recommended flow:
 3. Enable SSH.
 4. Install Tailscale or keep both machines on the same LAN.
 5. Clone or sync this repository to the Jetson.
-6. Use laptop edits plus `tools/jetson_sync.ps1`, or VS Code Remote SSH when working directly in the Jetson checkout.
+6. Use laptop edits plus `dev.ps1 jetson sync`, or VS Code Remote SSH when intentionally working directly in the Jetson checkout.
 
 Use the Jetson GUI only when testing the actual desktop operator experience. For performance work, prefer headless command-line benchmarks so the desktop compositor and remote display do not distort timings.
 
@@ -53,28 +53,29 @@ The board currently runs Ubuntu 22.04 / L4T R36.4.7 userspace with a 5.15.148-te
 
 ## Laptop-to-Jetson Sync
 
-Use `tools\jetson.ps1` as the normal laptop-to-Jetson front door:
+Use the root developer helper as the normal laptop-to-Jetson front door:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 exec "python tools/jetson_smoke_test.py"
-powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 script .\tmp\probe_jetson.sh
-powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 plan
-powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 sync -WithDataModels
-powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 shell
+.\dev.ps1 jetson doctor
+.\dev.ps1 jetson exec "python tools/jetson_smoke_test.py"
+.\dev.ps1 jetson script .\tmp\probe_jetson.sh
+.\dev.ps1 jetson plan
+.\dev.ps1 jetson sync -WithDataModels
+.\dev.ps1 jetson shell
 ```
 
 The sync helper prints an estimated payload size, file count, and largest included files before copying anything. By default it excludes `.git`, `.codex`, virtual environments, `data/`, `models/`, `output/`, `tmp/`, local agent folders, Vercel output, node modules, private liveness fixtures, and large capture folders. It also protects Jetson runtime folders from `rsync --delete`.
 
 The wrapper keeps the day-to-day interface small while routing to the lower-level helpers. It is meant to remove the recurring hassles: PowerShell/SSH/Bash quoting, forgetting to activate `.venv`, forgetting to `cd` into the repo, accidentally syncing huge local fixtures, and LAN-vs-Tailscale target drift.
 
-For anything more complex than a tiny one-liner, `tools\jetson.ps1 exec`/`script` uses `tools\jetson_exec.ps1` under the hood; it stages a temporary Bash script on the Jetson so heredocs, quotes, `$` expansion, and regexes behave normally:
+For anything more complex than a tiny one-liner, `exec`/`script` stages a temporary Bash script on the Jetson so heredocs, quotes, `$` expansion, and regexes behave normally:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\jetson_exec.ps1 -Command "python tools/jetson_smoke_test.py"
-powershell -ExecutionPolicy Bypass -File tools\jetson_exec.ps1 -ScriptPath .\tmp\probe_jetson.sh
+.\dev.ps1 jetson exec "python tools/jetson_smoke_test.py"
+.\dev.ps1 jetson script .\tmp\probe_jetson.sh
 ```
 
-The helper automatically `cd`s to `/home/jetsonnum/SmartCampus2` and activates `.venv` unless `-NoCd` or `-NoVenv` is passed.
+The helper automatically enters the configured remote checkout and activates `.venv`. The lower-level scripts in `tools/` are implementation details for unusual debugging, not separate workflows to memorize.
 
 The saved school Wi-Fi connection is configured to autoconnect with priority `50`; credentials remain only in NetworkManager and are not stored in this repository. USB-C device mode is also active. During the July 15 Windows test, the USB Ethernet path initially worked at Jetson `192.168.55.1`, then Windows lost its RNDIS DHCP lease and fell back to a `169.254.x.x` address after the Wi-Fi transition. That was a host USB-network lease/link failure, not an SSH-key or SmartCampus failure. Prefer LAN SSH for normal work; if USB recovery is needed, reconnect the gadget interface and confirm the Windows adapter has a `192.168.55.x/24` address before debugging SSH.
 
@@ -82,6 +83,7 @@ Useful switches:
 
 - `-PlanOnly`: show what would sync without connecting or copying.
 - `-WithDataModels`: include `data/models/` for AdaFace/PAD model assets.
+- `-WithRootModels`: include root-level `.pt`/`.onnx`/`.engine` artifacts and `models/`; normal code syncs preserve but do not resend them.
 - `-WithLivenessTest`: include local liveness fixtures only when deliberately benchmarking.
 - `-All`: include git, data models, benchmarks, jobs, root models, and liveness fixtures.
 - `-Exclude "path/or/glob"`: leave a path out of the archive and protect it on the Jetson.

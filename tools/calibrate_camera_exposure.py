@@ -191,6 +191,18 @@ def _restore_controls(camera_index: int, controls: dict[str, int]) -> None:
     write_camera_control(camera_index, "auto_exposure", controls["auto_exposure"])
 
 
+def _assert_exposure_owned_profile(config_path: Path, profile_id: str) -> None:
+    payload = json.loads(config_path.read_text(encoding="utf-8"))
+    profile = payload.get("camera", {}).get("profiles", {}).get(profile_id, {})
+    adaptive = profile.get("adaptive_exposure", {})
+    control_name = str(adaptive.get("control_name") or "exposure_time_absolute")
+    if control_name != "exposure_time_absolute":
+        raise RuntimeError(
+            f"Profile {profile_id!r} is owned by adaptive control {control_name!r}; "
+            "use tools/calibrate_camera_gain.py for the current B0497 policy."
+        )
+
+
 def _write_profile_calibration(
     config_path: Path,
     profile_id: str,
@@ -199,6 +211,7 @@ def _write_profile_calibration(
     min_exposure: int,
     max_exposure: int,
 ) -> None:
+    _assert_exposure_owned_profile(config_path, profile_id)
     payload = json.loads(config_path.read_text(encoding="utf-8"))
     profile = payload.setdefault("camera", {}).setdefault("profiles", {}).setdefault(profile_id, {})
     adaptive = profile.setdefault("adaptive_exposure", {})
@@ -226,8 +239,9 @@ def _write_profile_calibration(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Fit the manual UVC exposure-to-luma response. Close SmartCampus and keep the "
-            "camera/lighting completely still while this runs."
+            "Diagnose a manual UVC exposure-to-luma response for an exposure-owned profile. "
+            "The current B0497 profile is gain-owned; use calibrate_camera_gain.py for it. "
+            "Close SmartCampus and keep the camera/lighting completely still while this runs."
         )
     )
     parser.add_argument("--camera", type=int, default=0)
@@ -266,7 +280,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=ROOT_DIR / "runtime" / "camera_exposure_calibration.json",
+        default=ROOT_DIR / "output" / "camera_exposure_diagnostic.json",
     )
     parser.add_argument(
         "--write-config",
@@ -282,6 +296,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    if args.write_config is not None:
+        _assert_exposure_owned_profile(args.write_config, str(args.profile_id))
     camera_index = int(args.camera)
     bounds = camera_control_bounds(camera_index, "exposure_time_absolute")
     if bounds is None:

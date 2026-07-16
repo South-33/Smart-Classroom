@@ -10,6 +10,7 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DOCUMENTS = [
     PROJECT_ROOT / "README.md",
+    PROJECT_ROOT / "AGENTS.md",
     PROJECT_ROOT / "camera.md",
     *sorted((PROJECT_ROOT / "docs").glob("*.md")),
 ]
@@ -25,6 +26,11 @@ def test_documentation_local_links_resolve() -> None:
                 missing.append(f"{document.relative_to(PROJECT_ROOT)} -> {target}")
 
     assert missing == []
+
+
+def test_project_agent_memory_has_the_required_identity() -> None:
+    first_line = (PROJECT_ROOT / "AGENTS.md").read_text(encoding="utf-8-sig").splitlines()[0]
+    assert first_line == "This is the project's AGENTS.md"
 
 
 def test_runtime_and_private_workspaces_are_not_tracked() -> None:

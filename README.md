@@ -447,7 +447,7 @@ src/smartcampus/
   desktop.py             - PySide6 desktop harness (primary)
   runtime.py             - shared app layer (desktop + server)
   pipeline.py            - frame loop, drawing, snapshot builder
-  adaptive_exposure.py   - asynchronous face/person-priority UVC exposure control
+  adaptive_exposure.py   - asynchronous face/person-priority UVC brightness control (legacy module name)
   camera_controls.py     - V4L2/DirectShow camera control discovery and writes
   camera_denoise.py      - profile-scoped detector-input denoise
   liveness.py            - PAD gate: AntiSpoofModel (ONNX) + EmbeddingVarianceGate
@@ -495,6 +495,7 @@ tools/
 web/         - hosted phone enrollment and Convex/R2 backend; its old debug console is secondary
 student-app/ - experimental Expo enrollment client, not the production operator surface
 docs/        - Jetson runbook plus design/history notes with explicit status headers
+dev.ps1      - Windows developer front door for doctor/desktop/test/web/Jetson work
 ```
 
 Jetson pilot preparation lives in [`docs/jetson.md`](docs/jetson.md). Use it for Orin Nano Super bring-up or Xavier NX compatibility work; it keeps edge changes scoped to portability and benchmark evidence.
@@ -504,6 +505,8 @@ Documentation roles are intentionally narrow: this README is the pipeline and be
 ---
 
 ## Quick Start
+
+For the complete laptop/Jetson workflow and a map of which document owns each concern, see [`docs/development.md`](docs/development.md).
 
 **Install**
 
@@ -515,11 +518,11 @@ The main AdaFace backend imports PyTorch. On normal desktop Python installs, Ult
 
 **Launch the desktop app**
 
-```bash
-python -m smartcampus.desktop
+```powershell
+.\dev.ps1 desktop
 ```
 
-On Windows, `start-desktop.bat` is the repo-pinned launcher and always uses `.venv`. An editable install also provides `smartcampus-desktop`, which can be run from any directory. Configuration-owned model, tracker, doorway, and PAD paths resolve relative to the selected config file rather than the shell's current directory.
+On Windows, `dev.ps1 desktop` and `start-desktop.bat` are repo-pinned launchers that always use `.venv`. An editable install also provides `smartcampus-desktop`, which can be run from any directory. Configuration-owned model, tracker, doorway, and PAD paths resolve relative to the selected config file rather than the shell's current directory.
 
 On first run, AdaFace weights download automatically (~249MB). If passive CNN PAD is explicitly enabled and `data/models/antispoof.onnx` is missing, the app downloads the float FaceNox MiniFASNetV2-SE release automatically.
 

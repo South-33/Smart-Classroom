@@ -40,6 +40,7 @@ $HostName = if ($HostName) { $HostName } else { $JetsonDefaults.HostName }
 $User = if ($User) { $User } else { $JetsonDefaults.User }
 $RemotePath = if ($RemotePath) { $RemotePath } else { $JetsonDefaults.RemotePath }
 $KeyPath = if ($KeyPath) { $KeyPath } else { $JetsonDefaults.KeyPath }
+Assert-JetsonClientTools -KeyPath $KeyPath -NeedsScp -NeedsTar
 if ($All) {
     $WithGit = $true
     $WithLivenessTest = $true
@@ -52,8 +53,9 @@ if ($All) {
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $archive = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus2-jetson-sync-{0}.tar.gz" -f ([System.Guid]::NewGuid().ToString("N")))
 $fileList = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus2-jetson-sync-files-{0}.txt" -f ([System.Guid]::NewGuid().ToString("N")))
-$remoteArchive = "/tmp/smartcampus2-jetson-sync.tar.gz"
-$remoteStage = "/tmp/smartcampus2-jetson-sync-stage"
+$syncId = [System.Guid]::NewGuid().ToString("N")
+$remoteArchive = "/tmp/smartcampus2-jetson-sync-$syncId.tar.gz"
+$remoteStage = "/tmp/smartcampus2-jetson-sync-$syncId-stage"
 
 function Convert-ToSyncPath {
     param([string]$Path)
@@ -85,6 +87,7 @@ function Test-SyncExcluded {
     if ($path -eq "" -or $path -eq ".") { return $false }
     if ($path -match '(^|/)(__pycache__|node_modules)(/|$)') { return $true }
     if ($path -like "*.pyc") { return $true }
+    if (-not $path.Contains("/") -and $path -like "*.ps1") { return $true }
 
     $alwaysExcludedPrefixes = @(
         ".agent/",
@@ -122,7 +125,10 @@ function Test-SyncExcluded {
 
     if (-not $WithGit -and $dirPath.StartsWith(".git/")) { return $true }
     if (-not $WithLivenessTest -and $dirPath.StartsWith("Liveness test/")) { return $true }
-    if (-not $WithRootModels -and $dirPath.StartsWith("models/")) { return $true }
+    if (-not $WithRootModels) {
+        if ($dirPath.StartsWith("models/")) { return $true }
+        if (-not $path.Contains("/") -and $path -match '\.(engine|onnx|pt)$') { return $true }
+    }
 
     if ($WithDataModels -or $WithDataBenchmarks -or $WithDataJobs) {
         if (-not $WithDataModels -and $dirPath.StartsWith("data/models/")) { return $true }
@@ -222,14 +228,14 @@ try {
         return
     }
 
-    ssh -i $KeyPath -o StrictHostKeyChecking=accept-new "$User@$HostName" "mkdir -p '$RemotePath'"
+    Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", "mkdir -p '$RemotePath'") "Could not create the Jetson checkout directory"
 
     $plan.Files | ForEach-Object { $_.Path } | Set-Content -LiteralPath $fileList -Encoding ascii
-    tar -czf $archive -T $fileList
+    Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList) "Could not create the Jetson sync archive"
     $archiveSize = (Get-Item -LiteralPath $archive).Length
     Write-Host ("Archive size       : {0}" -f (Format-Bytes $archiveSize))
 
-    scp -i $KeyPath -o StrictHostKeyChecking=accept-new $archive "$User@$HostName`:$remoteArchive"
+    Invoke-JetsonNative "scp" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", $archive, "$User@$HostName`:$remoteArchive") "Could not copy the sync archive to the Jetson"
 
     $deleteProtect = @(
         "/.codex/",
@@ -238,6 +244,7 @@ try {
         "/tmp/",
         "/*.engine",
         "/*.onnx",
+        "/*.pt",
         "/data/runtime/",
         "/data/student_enrollment_sessions/",
         "/data/trackers/",
@@ -270,7 +277,7 @@ try {
 
     $remoteRsyncExcludes = ($deleteProtect | ForEach-Object { "--exclude=" + (Quote-ForRemoteShell $_) }) -join " "
     $remoteCommand = "set -e; rm -rf '$remoteStage'; mkdir -p '$remoteStage'; tar -xzf '$remoteArchive' -C '$remoteStage'; rsync -a --delete $remoteRsyncExcludes '$remoteStage'/ '$RemotePath'/; rm -rf '$remoteStage' '$remoteArchive'; find '$RemotePath' -maxdepth 1 -type f -name '*.ps1' -delete; echo synced '$RemotePath'"
-    ssh -i $KeyPath -o StrictHostKeyChecking=accept-new "$User@$HostName" $remoteCommand
+    Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", $remoteCommand) "Jetson sync apply failed"
 }
 finally {
     Pop-Location

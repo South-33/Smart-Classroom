@@ -115,6 +115,7 @@ def test_camera_exposure_calibration_writes_curve_and_driver_bounds(tmp_path: Pa
                                 "backlight_compensation": 1,
                             },
                             "adaptive_exposure": {
+                                "control_name": "exposure_time_absolute",
                                 "initial_exposure": 150,
                                 "firmware_low_light_available": True,
                                 "firmware_low_light_auto_control": "auto_exposure",
@@ -152,6 +153,37 @@ def test_camera_exposure_calibration_writes_curve_and_driver_bounds(tmp_path: Pa
         "exposure_time_absolute": 150,
         "backlight_compensation": 0,
     }
+
+
+def test_exposure_calibration_refuses_to_overwrite_gain_owned_profile(tmp_path: Path) -> None:
+    config_path = tmp_path / "config.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profiles": {
+                        "arducam": {
+                            "adaptive_exposure": {
+                                "control_name": "gain",
+                                "min_exposure": 100,
+                                "max_exposure": 16000,
+                            }
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RuntimeError, match="calibrate_camera_gain.py"):
+        calibrate_camera_exposure._write_profile_calibration(
+            config_path,
+            "arducam",
+            response_power=1.25,
+            min_exposure=1,
+            max_exposure=1000,
+        )
 
 
 def test_camera_exposure_calibration_discards_repeated_frames() -> None:

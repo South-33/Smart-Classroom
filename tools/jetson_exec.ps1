@@ -39,6 +39,7 @@ $HostName = if ($HostName) { $HostName } else { $JetsonDefaults.HostName }
 $User = if ($User) { $User } else { $JetsonDefaults.User }
 $RemotePath = if ($RemotePath) { $RemotePath } else { $JetsonDefaults.RemotePath }
 $KeyPath = if ($KeyPath) { $KeyPath } else { $JetsonDefaults.KeyPath }
+Assert-JetsonClientTools -KeyPath $KeyPath -NeedsScp
 
 if ($Command -and $ScriptPath) {
     throw "Use either -Command or -ScriptPath, not both."
@@ -68,10 +69,13 @@ else {
 $preamble = @()
 $preamble += "set -euo pipefail"
 if (-not $NoCd) {
-    $preamble += "cd $(Quote-Remote $RemotePath)"
+    $quotedRemotePath = Quote-Remote $RemotePath
+    $preamble += "if [ ! -d $quotedRemotePath ]; then echo 'SmartCampus remote repo is missing: $RemotePath' >&2; exit 20; fi"
+    $preamble += "cd $quotedRemotePath"
 }
 if (-not $NoVenv) {
-    $preamble += "if [ -f .venv/bin/activate ]; then . .venv/bin/activate; fi"
+    $preamble += "if [ ! -f .venv/bin/activate ]; then echo 'SmartCampus remote venv is missing: $RemotePath/.venv' >&2; exit 21; fi"
+    $preamble += ". .venv/bin/activate"
 }
 
 $scriptText = ConvertTo-Lf (($preamble -join "`n") + "`n" + $body.TrimEnd() + "`n")
@@ -81,10 +85,8 @@ $remoteScript = "/tmp/smartcampus-jetson-exec-$([System.Guid]::NewGuid().ToStrin
 try {
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($localScript, $scriptText, $utf8NoBom)
-    scp -q -i $KeyPath -o StrictHostKeyChecking=accept-new $localScript "$User@$HostName`:$remoteScript"
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    ssh -i $KeyPath -o StrictHostKeyChecking=accept-new "$User@$HostName" "bash $(Quote-Remote $remoteScript); status=`$?; rm -f $(Quote-Remote $remoteScript); exit `$status"
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Invoke-JetsonNative "scp" @("-q", "-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", $localScript, "$User@$HostName`:$remoteScript") "Could not copy the temporary command to the Jetson"
+    Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", "bash $(Quote-Remote $remoteScript); status=`$?; rm -f $(Quote-Remote $remoteScript); exit `$status") "Jetson command failed"
 }
 finally {
     if (Test-Path $localScript) {

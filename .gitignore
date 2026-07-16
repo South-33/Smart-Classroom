@@ -1,6 +1,11 @@
 __pycache__/
 .pytest_cache/
+/pytest-cache-files-*/
+.coverage
+htmlcov/
+.ruff_cache/
 *.pyc
+*.log
 *.egg-info/
 .env
 .env.*
