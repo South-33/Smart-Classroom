@@ -165,6 +165,7 @@ JETSON_CAMERA_PROFILES = {
 }
 
 JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS = (
+    "control_name",
     "face_target_luma",
     "person_target_luma",
     "max_step_ratio",
@@ -175,6 +176,13 @@ JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS = (
     "face_meter_percentile",
     "person_meter_percentile",
     "face_meter_inset_ratio",
+)
+
+JETSON_ADAPTIVE_EXPOSURE_CALIBRATION_KEYS = (
+    "initial_exposure",
+    "min_exposure",
+    "max_exposure",
+    "exposure_response_power",
 )
 
 
@@ -274,6 +282,15 @@ def write_runtime_config(
             }
             adaptive = generated_profile["adaptive_exposure"]
             generated_adaptive = JETSON_CAMERA_PROFILES[profile_id]["adaptive_exposure"]
+            existing_adaptive = dict(existing_profile.get("adaptive_exposure") or {})
+            controller_changed = (
+                existing_adaptive.get("control_name") is not None
+                and existing_adaptive.get("control_name") != generated_adaptive.get("control_name")
+            )
+            if controller_changed:
+                for key in JETSON_ADAPTIVE_EXPOSURE_CALIBRATION_KEYS:
+                    if key in generated_adaptive:
+                        adaptive[key] = generated_adaptive[key]
             for key in JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS:
                 if key in generated_adaptive:
                     adaptive[key] = generated_adaptive[key]
@@ -288,10 +305,16 @@ def write_runtime_config(
                 controls[str(adaptive["firmware_low_light_backlight_control"])] = int(
                     adaptive["firmware_low_light_normal_backlight_value"]
                 )
-                exposure = int(controls["exposure_time_absolute"])
-                if not int(adaptive["min_exposure"]) <= exposure <= int(adaptive["max_exposure"]):
-                    exposure = int(adaptive["initial_exposure"])
-                controls["exposure_time_absolute"] = exposure
+                control_name = str(adaptive["control_name"])
+                generated_controls = JETSON_CAMERA_PROFILES[profile_id]["uvc_controls"]
+                if control_name != "exposure_time_absolute":
+                    controls["exposure_time_absolute"] = int(
+                        generated_controls["exposure_time_absolute"]
+                    )
+                control_value = int(controls.get(control_name, adaptive["initial_exposure"]))
+                if not int(adaptive["min_exposure"]) <= control_value <= int(adaptive["max_exposure"]):
+                    control_value = int(adaptive["initial_exposure"])
+                controls[control_name] = control_value
             for key in ("flip_vertical", "flip_horizontal"):
                 if key in existing_profile:
                     generated_profile[key] = bool(existing_profile[key])

@@ -196,7 +196,7 @@
         "prefer_mjpeg": false,
         "fps": 30,
         "forced_fps": null,
-        "exposure": -6,
+        "exposure": null,
         "backlight_compensation": null,
         "flip_vertical": false,
         "flip_horizontal": true
@@ -230,7 +230,7 @@
         "fps": 60,
         "forced_fps": null,
         "exposure": null,
-        "backlight_compensation": 1,
+        "backlight_compensation": 0,
         "flip_vertical": true,
         "flip_horizontal": false,
         "low_light_denoise_enabled": false,

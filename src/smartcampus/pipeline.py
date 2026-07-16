@@ -652,8 +652,8 @@ def configure_camera_capture(
                 if _frame_has_signal(frame):
                     # Some UVC controls only stick after streaming begins.
                     # Reapply the profile's normal startup state here; the
-                    # exposure controller may enter firmware low-light mode
-                    # later without restarting format/FPS negotiation.
+                    # The adaptive UVC controller may update brightness later
+                    # without restarting format/FPS negotiation.
                     _apply_v4l2_uvc_controls(camera_index, camera_cfg)
                     actual_h, actual_w = frame.shape[:2]
                     negotiation.delivered_width = int(actual_w)

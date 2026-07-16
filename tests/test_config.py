@@ -150,11 +150,19 @@ def test_config_example_keeps_documented_camera_profiles() -> None:
 
     assert example.camera.resolved_profile_id("Arducam B0497") == "arducam_b0497_1080p60"
     assert example.camera.active_profile("Arducam B0497").fps == 60.0
-    assert example.camera.active_profile("Arducam B0497").low_light_denoise_enabled is True
+    assert example.camera.active_profile("Arducam B0497").low_light_denoise_enabled is False
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_iir_alpha == 0.15
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_trigger_on == 3.5
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_processing_size == (160, 90)
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_use_gpu is False
+    assert example.camera.active_profile("Arducam B0497").uvc_controls == {
+        "auto_exposure": 1,
+        "exposure_time_absolute": 100,
+        "gain": 100,
+        "backlight_compensation": 0,
+    }
+    assert example.camera.active_profile("Arducam B0497").adaptive_exposure.control_name == "gain"
+    assert example.camera.active_profile("Arducam B0497").adaptive_exposure.enabled is True
     assert example.camera.resolved_profile_id("16MP USB Camera") == "webcam_2k_4_3"
     assert example.camera.active_profile("16MP USB Camera").prefer_mjpeg is True
 

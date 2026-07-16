@@ -18,7 +18,7 @@ from smartcampus.config import AdaptiveExposureConfig, CameraProfile  # noqa: E4
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Benchmark face-priority exposure metering without camera I/O.")
+    parser = argparse.ArgumentParser(description="Benchmark subject-priority UVC metering without camera I/O.")
     parser.add_argument("--iterations", type=int, default=2_000)
     parser.add_argument("--width", type=int, default=1_920)
     parser.add_argument("--height", type=int, default=1_080)

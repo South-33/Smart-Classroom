@@ -42,7 +42,7 @@ class ExposureTelemetry:
 
 
 class AdaptiveExposureController:
-    """Face-priority UVC exposure controller with a non-blocking device writer."""
+    """Subject-priority UVC brightness controller with a non-blocking device writer."""
 
     def __init__(
         self,
@@ -395,7 +395,7 @@ class AdaptiveExposureController:
             
             if scene_clipped_fraction >= hard_limit:
                 logger.info(
-                    "Adaptive exposure: clipping brake HALTED increase for %s (luma: %.1f, target: %.1f). "
+                    "Adaptive brightness: clipping brake HALTED increase for %s (luma: %.1f, target: %.1f). "
                     "Scene is %.1f%% clipped >= hard limit (%.1f%%).",
                     source, measured, target,
                     scene_clipped_fraction * 100.0,
@@ -406,7 +406,7 @@ class AdaptiveExposureController:
                 old_ratio = ratio
                 ratio = min(ratio, self.config.subject_scene_clip_step_ratio)
                 logger.info(
-                    "Adaptive exposure: clipping brake limited increase ratio to %.2f (was %.2f) for %s. "
+                    "Adaptive brightness: clipping brake limited increase ratio to %.2f (was %.2f) for %s. "
                     "Scene is %.1f%% clipped >= soft limit (%.1f%%).",
                     ratio, old_ratio, source,
                     scene_clipped_fraction * 100.0,

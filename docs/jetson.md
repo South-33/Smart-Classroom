@@ -37,7 +37,7 @@ Use the Jetson GUI only when testing the actual desktop operator experience. For
 
 ## Current Orin Nano Super Pilot
 
-Last operational update: July 15, 2026. The desktop runtime, TensorRT detector config, camera controls, cloud enrollment sync, doorway shadow path, and face-priority exposure controller are deployed. Physical two-camera validation is still open; the latest live session had only the Arducam connected, and it was unplugged before the final software check.
+Last operational update: July 16, 2026. The desktop runtime, TensorRT detector config, camera controls, cloud enrollment sync, doorway shadow path, and face-priority gain controller are deployed. Physical two-camera validation is still open.
 
 The pilot repo lives at `~/SmartCampus2`. Local credentials, host aliases, addresses, ports, and private connection details belong only in ignored `.codex/` files, especially `.codex/jetson.env`; do not add them to this runbook.
 
@@ -75,6 +75,8 @@ powershell -ExecutionPolicy Bypass -File tools\jetson_exec.ps1 -ScriptPath .\tmp
 ```
 
 The helper automatically `cd`s to `/home/jetsonnum/SmartCampus2` and activates `.venv` unless `-NoCd` or `-NoVenv` is passed.
+
+The saved school Wi-Fi connection is configured to autoconnect with priority `50`; credentials remain only in NetworkManager and are not stored in this repository. USB-C device mode is also active. During the July 15 Windows test, the USB Ethernet path initially worked at Jetson `192.168.55.1`, then Windows lost its RNDIS DHCP lease and fell back to a `169.254.x.x` address after the Wi-Fi transition. That was a host USB-network lease/link failure, not an SSH-key or SmartCampus failure. Prefer LAN SSH for normal work; if USB recovery is needed, reconnect the gadget interface and confirm the Windows adapter has a `192.168.55.x/24` address before debugging SSH.
 
 Useful switches:
 
@@ -229,22 +231,22 @@ The subsequent same-board `yolo26n.engine` comparison promoted `n` for the const
 
 Use the LAN SSH alias from `.codex/jetson.env` when available; it avoids overlay-network SSH prompts and is faster for repeated benchmark loops. Keep the overlay-network alias as the remote fallback.
 
-The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The current 16MP profile mirrors the tuned OBS intent with `2320x1744` MJPG first, `30 FPS`, manual exposure near the DirectShow `-5` setting (`exposure_time_absolute=313`), max gain, max saturation, 60 Hz anti-flicker, and backlight compensation `2`; it falls back through lower MJPG modes if the high mode is unavailable. The Arducam B0497 profile prefers `1920x1080` YUYV at `60 FPS`, `Manual Mode (1)`, a calibrated exposure `150` baseline, 60 Hz anti-flicker, and Backlight Compensation `0`. Physical Jetson testing showed Backlight Compensation `1` brightens the dark image only in firmware `Auto Mode (0)`, not in manual mode. The face-priority controller therefore uses manual exposure normally and enters `Auto Mode (0) + Backlight Compensation 1` only after exposure reaches `400` and a separate scene meter remains at or below luma `45`. Firmware mode owns exposure while active; a `2 Hz` asynchronous exposure readback plus central-scene luma detects recovered light, then the controller returns to `Manual Mode (1) + Backlight Compensation 0` after a two-second dwell. Face boxes and YOLO head regions still preempt normal manual metering, but a dark face against a bright room cannot trigger firmware low-light. UVC updates remain bounded and asynchronous at up to 10 Hz. The desktop Camera tab toggles and persists that controller.
+The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The current 16MP profile mirrors the tuned OBS intent with `2320x1744` MJPG first and `30 FPS`; it falls back through lower MJPG modes if the high mode is unavailable. The B0497 prefers `1920x1080` YUYV at `60 FPS`, `Manual Mode (1)`, `Exposure Time Absolute=100`, 60 Hz anti-flicker, and Backlight Compensation `0`. Face-priority control now adjusts `Gain` over the calibrated profile range while exposure remains fixed, preserving capture cadence and walking detail. Face boxes and YOLO head regions preempt empty-scene metering; UVC writes remain bounded and asynchronous at up to 10 Hz. Firmware auto/ultra-low-light switching is disabled. The desktop Camera tab toggles and persists the controller.
 
-The exposure controller is not HDR and does not add a model pass. `tools/benchmark_adaptive_exposure.py` measured about `1.02 ms` per 1080p two-face metering update, or roughly `1.02%` of one CPU core at 10 Hz, on the pilot Orin.
+The gain controller is not HDR and does not add a model pass. `tools/benchmark_adaptive_exposure.py` measured about `1.02 ms` per 1080p two-face metering update, or roughly `1.02%` of one CPU core at 10 Hz, on the pilot Orin.
 
-Calibrate the B0497 manual response with SmartCampus closed and a completely fixed scene/lighting setup:
+Calibrate the B0497 gain response with SmartCampus closed and a completely fixed scene/lighting setup:
 
 ```bash
-python tools/calibrate_camera_exposure.py \
+python tools/calibrate_camera_gain.py \
   --write-config .codex/jetson_runtime_config.json
 ```
 
-The sweep restores the original controls, writes its evidence to `runtime/camera_exposure_calibration.json`, and stores the fitted inverse response gamma as `adaptive_exposure.exposure_response_power`. Accept only a fit with at least three usable non-black/non-clipped samples and strong `r_squared`; otherwise repeat under representative doorway lighting. Restart the desktop after writing the config.
+The sweep restores the original gain, prints its measurements and fit, and stores the fitted inverse response gamma as `adaptive_exposure.exposure_response_power` when `--write-config` is supplied. Accept only a fit with at least three usable non-black/non-clipped samples and strong `r_squared`; otherwise repeat under representative doorway lighting. Restart the desktop after writing the config.
 
 July 2026 USB/capture probe: the four Type-A ports can negotiate SuperSpeed when tested individually. In the current two-camera layout, Arducam is on the `5000M` USB3 path and directly reads `1920x1080` YUYV at `60 FPS`; the 16MP camera is on `480M` USB2 but still measures `2320x1744` MJPG at `29.97 FPS` because MJPG is compressed. Keep the Arducam on the SuperSpeed path first because it falls back to `1280x720@10` when it negotiates USB2.
 
-The Jetson Arducam runtime profile keeps low-light temporal denoise enabled, but only on the detector input copy. The camera reader and displayed/raw frame stay unsmeared. The configured `metric_interval=6` path measured `10.32ms` average on the low-light fixture (`9.45ms` filter-only); the interval-1 generic path was `14.60ms`. Do not move denoise into the camera reader or preview normalization path without proving it preserves raw capture freshness.
+The Jetson Arducam runtime profile keeps low-light temporal denoise available but disabled by default. When enabled, it affects only the detector input copy; the camera reader and displayed/raw frame stay unsmeared. The configured `metric_interval=6` path measured `10.32ms` average on the low-light fixture (`9.45ms` filter-only); the interval-1 generic path was `14.60ms`. Do not move denoise into the camera reader or preview normalization path without proving it preserves raw capture freshness.
 
 `tools/benchmark_live_camera.py` waits for model startup and the first processed frame before warmup, then reports both observed wall-clock throughput and latency-derived capacity. Its timing includes input copies, denoise, detector, identity, rendering, exposure observation, and stage-frame publication. This is the authoritative harness for a real connected camera; fixture benchmarks remain useful for repeatable behavioral comparisons.
 

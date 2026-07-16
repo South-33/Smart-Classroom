@@ -18,6 +18,7 @@ from tools import benchmark_live_camera
 from tools import benchmark_yolo_only
 from tools import camera_diagnostics
 from tools import calibrate_camera_exposure
+from tools import calibrate_camera_gain
 from tools import check_runtime_acceleration
 from tools import evaluate_pad_models
 from tools import evaluate_passage_counter
@@ -170,6 +171,57 @@ def test_camera_exposure_calibration_discards_repeated_frames() -> None:
 
     assert reads == 5
     assert [int(frame[0, 0, 0]) for frame in frames] == [0, 1, 2]
+
+
+def test_camera_gain_calibration_recovers_inverse_response_gamma() -> None:
+    gains = np.asarray([100, 200, 400, 800, 1600], dtype=np.float64)
+    lumas = 4.0 * np.power(gains, 0.42)
+
+    fit = calibrate_camera_gain.fit_response_power(gains, lumas)
+
+    assert fit["response_gamma"] == pytest.approx(0.42, abs=1e-5)
+    assert fit["exposure_response_power"] == pytest.approx(1.0 / 0.42, abs=1e-5)
+    assert fit["r_squared"] == pytest.approx(1.0)
+    assert fit["fit_max_gain"] == 1600
+
+
+def test_camera_gain_calibration_marks_profile_as_gain_controlled(tmp_path: Path) -> None:
+    config_path = tmp_path / "runtime.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profiles": {
+                        "arducam": {
+                            "adaptive_exposure": {
+                                "control_name": "exposure_time_absolute",
+                                "initial_exposure": 150,
+                            }
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    calibrate_camera_gain._write_profile_calibration(
+        config_path,
+        "arducam",
+        response_power=1.75,
+        min_gain=100,
+        max_gain=16000,
+    )
+
+    adaptive = json.loads(config_path.read_text(encoding="utf-8"))["camera"]["profiles"][
+        "arducam"
+    ]["adaptive_exposure"]
+    assert adaptive["available"] is True
+    assert adaptive["control_name"] == "gain"
+    assert adaptive["exposure_response_power"] == 1.75
+    assert adaptive["min_exposure"] == 100
+    assert adaptive["max_exposure"] == 16000
+    assert adaptive["initial_exposure"] == 150
 
 
 def test_yolo_benchmark_prefers_requested_models_verbatim() -> None:
@@ -816,7 +868,7 @@ def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_pat
     assert profile["adaptive_exposure"]["max_step_ratio"] == 2.0
 
 
-def test_jetson_runtime_config_resets_exposure_outside_controller_bounds(tmp_path: Path) -> None:
+def test_jetson_runtime_config_resets_gain_outside_controller_bounds(tmp_path: Path) -> None:
     base_config = tmp_path / "config.json"
     base_config.write_text(json.dumps({"model": {}}), encoding="utf-8")
     output_config = tmp_path / ".codex" / "jetson_runtime_config.json"
@@ -830,6 +882,7 @@ def test_jetson_runtime_config_resets_exposure_outside_controller_bounds(tmp_pat
                             "uvc_controls": {
                                 "auto_exposure": 0,
                                 "exposure_time_absolute": 25000,
+                                "gain": 25000,
                                 "backlight_compensation": 1,
                             }
                         }
@@ -852,7 +905,54 @@ def test_jetson_runtime_config_resets_exposure_outside_controller_bounds(tmp_pat
     ]
     assert profile["uvc_controls"]["auto_exposure"] == 1
     assert profile["uvc_controls"]["exposure_time_absolute"] == 100
+    assert profile["uvc_controls"]["gain"] == 100
     assert profile["uvc_controls"]["backlight_compensation"] == 0
+
+
+def test_jetson_runtime_config_migrates_stale_exposure_calibration_to_gain(tmp_path: Path) -> None:
+    base_config = tmp_path / "config.json"
+    base_config.write_text(json.dumps({"model": {}}), encoding="utf-8")
+    output_config = tmp_path / ".codex" / "jetson_runtime_config.json"
+    output_config.parent.mkdir(parents=True)
+    output_config.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profiles": {
+                        "jetson_arducam_b0497_1080p60_yuyv": {
+                            "uvc_controls": {"exposure_time_absolute": 175, "gain": 777},
+                            "adaptive_exposure": {
+                                "control_name": "exposure_time_absolute",
+                                "initial_exposure": 150,
+                                "min_exposure": 5,
+                                "max_exposure": 10000,
+                                "exposure_response_power": 0.98,
+                            },
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    jetson_prepare_yolo_engine.write_runtime_config(
+        base_config_path=base_config,
+        output_config_path=output_config,
+        engine_path=Path("yolo26n.engine"),
+        face_det_size=320,
+    )
+
+    profile = json.loads(output_config.read_text(encoding="utf-8"))["camera"]["profiles"][
+        "jetson_arducam_b0497_1080p60_yuyv"
+    ]
+    assert profile["uvc_controls"]["exposure_time_absolute"] == 100
+    assert profile["uvc_controls"]["gain"] == 777
+    assert profile["adaptive_exposure"]["control_name"] == "gain"
+    assert profile["adaptive_exposure"]["initial_exposure"] == 100
+    assert profile["adaptive_exposure"]["min_exposure"] == 100
+    assert profile["adaptive_exposure"]["max_exposure"] == 16000
+    assert profile["adaptive_exposure"]["exposure_response_power"] == 1.0
 
 
 def test_jetson_remote_loop_builds_scp_command_with_options(tmp_path: Path) -> None:

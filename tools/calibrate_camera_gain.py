@@ -152,6 +152,8 @@ def _write_profile_calibration(
     payload = json.loads(config_path.read_text(encoding="utf-8"))
     profile = payload.setdefault("camera", {}).setdefault("profiles", {}).setdefault(profile_id, {})
     adaptive = profile.setdefault("adaptive_exposure", {})
+    adaptive["available"] = True
+    adaptive["control_name"] = "gain"
     adaptive["exposure_response_power"] = round(float(response_power), 6)
     adaptive["min_exposure"] = int(min_gain)
     adaptive["max_exposure"] = int(max_gain)
