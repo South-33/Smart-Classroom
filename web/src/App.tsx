@@ -704,6 +704,9 @@ function StudentCapture({
   const sweepMetadataRef = useRef<Record<string, FaceGuidanceResult>>({});
   const sweepTimerRef = useRef<number | null>(null);
   const [sweepCapturedBuckets, setSweepCapturedBuckets] = useState<string[]>([]);
+  const [sweepOnboardingStarted, setSweepOnboardingStarted] = useState(false);
+  const [sweepRetryPresents, setSweepRetryPresents] = useState(false);
+  const [sweepMissingBuckets, setSweepMissingBuckets] = useState<string[]>([]);
   const [studentId, setStudentId] = useState("");
   const [nameConfirmed, setNameConfirmed] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
@@ -828,15 +831,17 @@ function StudentCapture({
     captureFlashRef.current = null;
   }
 
-  function startCapture() {
+  function startCapture(keepExisting = false) {
     if (!cameraReady || !modelReady || capturing || uploading) return;
-    framesRef.current = [];
+    if (!keepExisting) {
+      framesRef.current = [];
+      setAcceptedFrameCount(0);
+    }
     activeStepIndexRef.current = 0;
     previousLandmarksRef.current = null;
     stableSinceRef.current = null;
     startedAtRef.current = Date.now();
     setActiveStepIndex(0);
-    setAcceptedFrameCount(0);
     clearCaptureFlash();
     captureFlashRef.current = null;
     setCaptureFlash(null);
@@ -849,17 +854,21 @@ function StudentCapture({
     uploadingRef.current = false;
 
     if (ux === "sweep") {
-      sweepCanvasesRef.current = {};
-      sweepBestScoresRef.current = {
-        frontal: -999999,
-        left_34: -999999,
-        left: -999999,
-        right_34: -999999,
-        right: -999999,
-        up: -999999,
-      };
-      sweepMetadataRef.current = {};
-      setSweepCapturedBuckets([]);
+      if (!keepExisting) {
+        sweepCanvasesRef.current = {};
+        sweepBestScoresRef.current = {
+          frontal: -999999,
+          left_34: -999999,
+          left: -999999,
+          right_34: -999999,
+          right: -999999,
+          up: -999999,
+        };
+        sweepMetadataRef.current = {};
+        setSweepCapturedBuckets([]);
+      } else {
+        setAcceptedFrameCount(sweepCapturedBuckets.length);
+      }
 
       if (sweepTimerRef.current) window.clearTimeout(sweepTimerRef.current);
       sweepTimerRef.current = window.setTimeout(() => {
@@ -872,9 +881,15 @@ function StudentCapture({
 
   useEffect(() => {
     if (nameConfirmed && cameraReady && modelReady && !capturing && !uploading && !session) {
-      startCapture();
+      if (ux === "sweep") {
+        if (sweepOnboardingStarted) {
+          startCapture();
+        }
+      } else {
+        startCapture();
+      }
     }
-  }, [nameConfirmed, cameraReady, modelReady]);
+  }, [nameConfirmed, cameraReady, modelReady, sweepOnboardingStarted]);
 
   async function guidanceLoop(now: number) {
     const videoElement = videoRef.current;
@@ -1107,6 +1122,25 @@ function StudentCapture({
 
   async function finishSweep() {
     if (uploadingRef.current) return;
+
+    // Check if we are missing any slots before finalizing
+    const required = ["frontal", "left_34", "left", "right_34", "right", "up"];
+    const missing = required.filter(b => !sweepBestScoresRef.current[b] || sweepBestScoresRef.current[b] === -999999);
+    
+    if (missing.length > 0) {
+      setSweepMissingBuckets(missing);
+      setSweepRetryPresents(true);
+      stopGuidanceLoop();
+      if (sweepTimerRef.current) {
+        window.clearTimeout(sweepTimerRef.current);
+        sweepTimerRef.current = null;
+      }
+      setCapturing(false);
+      capturingRef.current = false;
+      setGuidance(null);
+      return;
+    }
+
     uploadingRef.current = true;
     stopGuidanceLoop();
     if (sweepTimerRef.current) {
@@ -1348,6 +1382,67 @@ function StudentCapture({
               >
                 Continue
               </button>
+            </div>
+          </div>
+        ) : null}
+
+        {nameConfirmed && !sweepOnboardingStarted && ux === "sweep" ? (
+          <div className="sweep-onboarding">
+            <div className="sweep-onboarding-container">
+              <video
+                className="sweep-video-preview"
+                src="/sweep-instructional.mp4"
+                autoPlay
+                loop
+                muted
+                playsInline
+              />
+              <div className="sweep-onboarding-card">
+                <h2>Dynamic Sweep Enrollment</h2>
+                <p>For best results, you will turn your head slowly to capture different angles:</p>
+                <ul>
+                  <li>Look straight forward at the camera.</li>
+                  <li>Turn slowly all the way left, then return to center.</li>
+                  <li>Turn slowly all the way right, then return to center.</li>
+                  <li>Tilt your chin up slowly, then return to center.</li>
+                </ul>
+                <button onClick={() => {
+                  setSweepOnboardingStarted(true);
+                  startCapture();
+                }}>
+                  Start Sweep
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {sweepRetryPresents && ux === "sweep" ? (
+          <div className="sweep-retry-overlay">
+            <div className="sweep-retry-card">
+              <h3>We missed a few angles</h3>
+              <p>To ensure high accuracy, we need you to retry the following poses:</p>
+              <div className="sweep-missed-list">
+                {sweepMissingBuckets.map(b => (
+                  <span key={b} className="sweep-missed-badge">
+                    {b === "up" ? "Chin Lift" : b === "left_34" ? "Partial Left" : b === "right_34" ? "Partial Right" : b === "left" ? "Full Left" : b === "right" ? "Full Right" : "Frontal"}
+                  </span>
+                ))}
+              </div>
+              <div className="sweep-retry-actions">
+                <button className="btn-retry-missing" onClick={() => {
+                  setSweepRetryPresents(false);
+                  startCapture(true); // Keep existing captured frames
+                }}>
+                  Retry Missing Poses
+                </button>
+                <button className="btn-restart-full" onClick={() => {
+                  setSweepRetryPresents(false);
+                  startCapture(false); // Restart from scratch
+                }}>
+                  Restart Full Sweep
+                </button>
+              </div>
             </div>
           </div>
         ) : null}
