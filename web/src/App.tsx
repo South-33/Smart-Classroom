@@ -986,32 +986,32 @@ function StudentCapture({
             {
               bucket: "frontal",
               match: yaw >= -12 && yaw <= 12 && pitch >= -14 && pitch <= 14 && roll >= -10 && roll <= 10,
-              score: 100 - (Math.abs(yaw) + Math.abs(pitch)),
+              score: Math.max(0, Math.round(100 - (Math.abs(yaw) + Math.abs(pitch)))),
             },
             {
               bucket: "left_34",
               match: yaw >= -30 && yaw <= -14 && pitch >= -16 && pitch <= 16,
-              score: 100 - Math.abs(yaw - (-22)),
+              score: Math.max(0, Math.round(100 - Math.abs(yaw - (-22)))),
             },
             {
               bucket: "left",
               match: yaw >= -65 && yaw <= -38 && pitch >= -16 && pitch <= 16,
-              score: -yaw,
+              score: Math.min(100, Math.round((-yaw / 60) * 100)),
             },
             {
               bucket: "right_34",
               match: yaw >= 14 && yaw <= 30 && pitch >= -16 && pitch <= 16,
-              score: 100 - Math.abs(yaw - 22),
+              score: Math.max(0, Math.round(100 - Math.abs(yaw - 22))),
             },
             {
               bucket: "right",
               match: yaw >= 38 && yaw <= 65 && pitch >= -16 && pitch <= 16,
-              score: yaw,
+              score: Math.min(100, Math.round((yaw / 60) * 100)),
             },
             {
               bucket: "up",
               match: pitch >= 20 && pitch <= 38 && yaw >= -16 && yaw <= 16,
-              score: pitch,
+              score: Math.min(100, Math.round((pitch / 30) * 100)),
             },
           ];
 
