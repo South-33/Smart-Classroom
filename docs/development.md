@@ -14,6 +14,7 @@ From the repository root on Windows:
 .\dev.ps1 test tests/test_camera_controls.py -q
 .\dev.ps1 web-build       # production-build web/
 .\dev.ps1 clean           # remove caches and generated web build output only
+.\dev.ps1 link status     # inspect direct Ethernet and USB-C Jetson links
 ```
 
 `start-desktop.bat` remains the double-click launcher. The global `smartcampus-desktop` command is convenient, but `dev.ps1 desktop` and `start-desktop.bat` are safer during development because they always use this checkout's `.venv` and current source.
@@ -57,6 +58,32 @@ Keep source edits on the laptop and treat the Jetson as a hardware runner:
 The first setup step is copying `configs/jetson.env.example` to `.codex/jetson.env` and replacing its local values. Do not put passwords, private URLs, or tokens in tracked files.
 
 Use `plan` before any sync containing model or fixture switches. Normal sync preserves the Jetson's `.codex`, `.venv`, runtime state, output, generated TensorRT engines, root model artifacts, downloaded models, and Node dependencies without resending them. See [jetson.md](jetson.md) for installation, performance profiles, camera bring-up, and benchmark evidence.
+
+### Working Without Wi-Fi
+
+The preferred offline link is a direct Ethernet cable. The Jetson profile uses `192.168.77.2/24`; from an Administrator PowerShell on the laptop:
+
+```powershell
+.\dev.ps1 link ethernet
+$env:SMARTCAMPUS_JETSON_HOST="192.168.77.2"
+.\dev.ps1 jetson doctor
+```
+
+Restore the laptop's wired adapter before reconnecting it to a normal DHCP network:
+
+```powershell
+.\dev.ps1 link dhcp
+```
+
+USB-C device mode is the cable-only fallback. NVIDIA exposes the Jetson as `192.168.55.1`; Windows normally receives `192.168.55.100`. If Windows falls back to a `169.254.x.x` address, connect a data-capable USB cable and run:
+
+```powershell
+.\dev.ps1 link usb
+$env:SMARTCAMPUS_JETSON_HOST="192.168.55.1"
+.\dev.ps1 jetson doctor
+```
+
+The USB-C connector is data-only on the Orin Nano developer kit, so keep the Jetson on its normal DC power supply.
 
 ## Repository Map
 

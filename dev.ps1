@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "doctor", "desktop", "test", "web-build", "clean", "jetson")]
+    [ValidateSet("help", "doctor", "desktop", "test", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -32,6 +32,10 @@ function Show-Help {
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
     Write-Host "  .\dev.ps1 clean               Remove disposable caches and build output"
+    Write-Host "  .\dev.ps1 link status         Show offline Jetson link adapters"
+    Write-Host "  .\dev.ps1 link ethernet       Set Ethernet to laptop 192.168.77.1/24"
+    Write-Host "  .\dev.ps1 link usb            Set Jetson USB/RNDIS to 192.168.55.100/24"
+    Write-Host "  .\dev.ps1 link dhcp           Restore the Ethernet adapter to DHCP"
     Write-Host "  .\dev.ps1 jetson doctor       Check SSH and the remote Jetson checkout"
     Write-Host "  .\dev.ps1 jetson help         Show all Jetson commands"
 }
@@ -133,6 +137,91 @@ function Remove-DisposableCaches {
     }
 }
 
+function Test-IsAdministrator {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Find-UsbEthernetAdapter {
+    return Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue |
+        Where-Object { $_.InterfaceDescription -match "Remote NDIS|RNDIS|USB.*Ethernet" } |
+        Sort-Object @{ Expression = { $_.Status -eq "Up" }; Descending = $true } |
+        Select-Object -First 1
+}
+
+function Test-TcpPort {
+    param([string]$HostName, [int]$Port, [int]$TimeoutMilliseconds = 500)
+    $client = [Net.Sockets.TcpClient]::new()
+    try {
+        $pending = $client.BeginConnect($HostName, $Port, $null, $null)
+        if (-not $pending.AsyncWaitHandle.WaitOne($TimeoutMilliseconds, $false)) { return $false }
+        $client.EndConnect($pending)
+        return $true
+    }
+    catch { return $false }
+    finally { $client.Dispose() }
+}
+
+function Set-StaticLinkAddress {
+    param([string]$AdapterName, [string]$Address)
+    if (-not (Test-IsAdministrator)) {
+        throw "Changing adapter addresses requires an Administrator PowerShell."
+    }
+    $adapter = Get-NetAdapter -Name $AdapterName -ErrorAction Stop
+    Write-Host ("Configuring {0} ({1})" -f $adapter.Name, $adapter.InterfaceDescription)
+    Set-NetIPInterface -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -Dhcp Disabled -ErrorAction Stop
+    Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object { $_.IPAddress -ne $Address } |
+        Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue
+    if (-not (Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -IPAddress $Address -ErrorAction SilentlyContinue)) {
+        New-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -IPAddress $Address -PrefixLength 24 -ErrorAction Stop | Out-Null
+    }
+    Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue
+    Write-Host "Configured $($adapter.Name) as $Address/24 with no gateway."
+}
+
+function Invoke-Link {
+    $mode = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "status" }
+    $adapterOverride = if ($ActionArgs.Count -ge 2) { $ActionArgs[1] } else { $null }
+    switch ($mode) {
+        "status" {
+            Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -eq "Ethernet" -or $_.InterfaceDescription -match "Remote NDIS|RNDIS|USB.*Ethernet" } |
+                Select-Object Name, InterfaceDescription, Status, LinkSpeed |
+                Format-Table -AutoSize
+            foreach ($target in @("192.168.77.2", "192.168.55.1")) {
+                $reachable = Test-TcpPort -HostName $target -Port 22
+                Write-Host ("SSH {0,-15}: {1}" -f $target, $(if ($reachable) { "reachable" } else { "not reachable" }))
+            }
+        }
+        "ethernet" {
+            Set-StaticLinkAddress -AdapterName $(if ($adapterOverride) { $adapterOverride } else { "Ethernet" }) -Address "192.168.77.1"
+            Write-Host 'Use: $env:SMARTCAMPUS_JETSON_HOST="192.168.77.2"; .\dev.ps1 jetson doctor'
+        }
+        "usb" {
+            $adapter = if ($adapterOverride) { Get-NetAdapter -Name $adapterOverride -ErrorAction Stop } else { Find-UsbEthernetAdapter }
+            if ($null -eq $adapter) {
+                throw "No Jetson USB/RNDIS adapter found. Connect a data-capable cable to the Jetson USB-C device-mode port first."
+            }
+            Set-StaticLinkAddress -AdapterName $adapter.Name -Address "192.168.55.100"
+            Write-Host 'Use: $env:SMARTCAMPUS_JETSON_HOST="192.168.55.1"; .\dev.ps1 jetson doctor'
+        }
+        "dhcp" {
+            if (-not (Test-IsAdministrator)) { throw "Restoring DHCP requires an Administrator PowerShell." }
+            $adapterName = if ($adapterOverride) { $adapterOverride } else { "Ethernet" }
+            $adapter = Get-NetAdapter -Name $adapterName -ErrorAction Stop
+            Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+                Where-Object { $_.PrefixOrigin -eq "Manual" } |
+                Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue
+            Set-NetIPInterface -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -Dhcp Enabled -ErrorAction Stop
+            Set-DnsClientServerAddress -InterfaceIndex $adapter.ifIndex -ResetServerAddresses -ErrorAction SilentlyContinue
+            Write-Host "Restored DHCP on $($adapter.Name)."
+        }
+        default { throw "Usage: .\dev.ps1 link status|ethernet|usb|dhcp [adapter name]" }
+    }
+}
+
 Push-Location $repoRoot
 try {
     switch ($Action) {
@@ -151,6 +240,7 @@ try {
             Invoke-NativeChecked "pnpm" @("--dir", "web", "build") "Web build failed"
         }
         "clean" { Remove-DisposableCaches }
+        "link" { Invoke-Link }
         "jetson" {
             $jetson = Join-Path $repoRoot "tools\jetson.ps1"
             & $jetson @ActionArgs

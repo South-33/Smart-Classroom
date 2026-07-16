@@ -79,6 +79,8 @@ The helper automatically enters the configured remote checkout and activates `.v
 
 The saved school Wi-Fi connection is configured to autoconnect with priority `50`; credentials remain only in NetworkManager and are not stored in this repository. USB-C device mode is also active. During the July 15 Windows test, the USB Ethernet path initially worked at Jetson `192.168.55.1`, then Windows lost its RNDIS DHCP lease and fell back to a `169.254.x.x` address after the Wi-Fi transition. That was a host USB-network lease/link failure, not an SSH-key or SmartCampus failure. Prefer LAN SSH for normal work; if USB recovery is needed, reconnect the gadget interface and confirm the Windows adapter has a `192.168.55.x/24` address before debugging SSH.
 
+For offline laptop work, the Jetson also has a persistent `SmartCampus Laptop Link` Ethernet profile on `192.168.77.2/24`, with no gateway and `never-default` enabled so it cannot steal the internet route from Wi-Fi. `dev.ps1 link ethernet` configures the Windows adapter as `192.168.77.1/24`; `dev.ps1 link dhcp` restores it afterward. This direct Gigabit Ethernet path is the preferred no-Wi-Fi connection. USB-C/RNDIS remains the simpler cable-only fallback and can be made deterministic with `dev.ps1 link usb`. The exact commands are kept in [`development.md`](development.md#working-without-wi-fi).
+
 Useful switches:
 
 - `-PlanOnly`: show what would sync without connecting or copying.

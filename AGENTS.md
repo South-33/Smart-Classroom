@@ -3,6 +3,7 @@ This is the project's AGENTS.md
 # Notes
 - `src/smartcampus/config.py` is the portable config/schema source of truth; keep `default_app_config()`, `default_config_payload()`, and non-hardware sections of `config.example.json` aligned, while `config.json` and ignored `.codex/jetson_runtime_config.json` remain deployment-specific.
 - Use `dev.ps1` for normal laptop work and `dev.ps1 jetson ...` / `tools/jetson.ps1` for remote work; machine-specific SSH facts belong only in ignored `.codex/jetson.env`, templated by `configs/jetson.env.example`.
+- Offline Jetson links use direct Ethernet `192.168.77.1 -> 192.168.77.2` (preferred) or NVIDIA USB-C/RNDIS `192.168.55.100 -> 192.168.55.1`; configure the Windows side with `dev.ps1 link ...` and keep gateways off these point-to-point profiles.
 - Documentation has one owner per concern: `README.md` is the pipeline/benchmark ledger, `camera.md` is the camera ledger, `docs/jetson.md` is the edge runbook, and `docs/development.md` is the workflow/index; update the owner instead of repeating operational instructions.
 - PAD fixtures under local-only `Liveness test/` are private; rerun `tools/evaluate_pad_models.py --include-videos --sample-every 30` before changing PAD defaults, and never commit fixtures/manifests.
 - Passive CNN PAD is disabled in live defaults and FaceNox is advisory/benchmark-only until local video evidence proves acceptable false rejects; keep model-specific preprocessing/class order and SCRFD landmark-guided PAD crops.
