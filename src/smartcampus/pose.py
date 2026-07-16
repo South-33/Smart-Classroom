@@ -58,7 +58,16 @@ def _solve_head_pose(points_2d: np.ndarray, frame_size: tuple[int, int]) -> tupl
             flags=cv2.SOLVEPNP_ITERATIVE
         )
     except cv2.error:
-        return None
+        try:
+            success, rotation_vector, _translation_vector = cv2.solvePnP(
+                _CANONICAL_FACE_POINTS,
+                points_2d,
+                camera_matrix,
+                distortion,
+                flags=cv2.SOLVEPNP_SQPNP
+            )
+        except cv2.error:
+            return None
 
     if not success:
         return None
