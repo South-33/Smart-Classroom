@@ -74,28 +74,31 @@ class AdaFaceEmbedder:
         face_config: FaceConfig,
         shared_embedding_source: "AdaFaceEmbedder | None" = None,
     ) -> None:
-        try:
-            from insightface.app import FaceAnalysis
-        except ImportError as exc:
-            raise RuntimeError("InsightFace is required for SCRFD detection. Run: pip install -e .[prototype]") from exc
-
         self.face_config = face_config
         self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
-        resolved_providers = resolve_face_providers(providers)
-        self.detector = FaceAnalysis(name="buffalo_l", providers=resolved_providers, allowed_modules=["detection"])
-        self.detector.prepare(ctx_id=0, det_size=det_size)
-        try:
-            active_providers = self.detector.models["detection"].session.get_providers()
-            if "TensorrtExecutionProvider" in providers and "TensorrtExecutionProvider" not in active_providers:
-                print("WARNING: TensorrtExecutionProvider was requested in config, but failed to load.")
-                print(f"Active providers are: {active_providers}. SCRFD face detector will run with degraded performance.")
-        except Exception:
-            pass
         if shared_embedding_source is None:
+            try:
+                from insightface.app import FaceAnalysis
+            except ImportError as exc:
+                raise RuntimeError("InsightFace is required for SCRFD detection. Run: pip install -e .[prototype]") from exc
+
+            resolved_providers = resolve_face_providers(providers)
+            self.detector = FaceAnalysis(name="buffalo_l", providers=resolved_providers, allowed_modules=["detection"])
+            self.detector.prepare(ctx_id=0, det_size=det_size)
+            self._detector_lock = threading.RLock()
+            try:
+                active_providers = self.detector.models["detection"].session.get_providers()
+                if "TensorrtExecutionProvider" in providers and "TensorrtExecutionProvider" not in active_providers:
+                    print("WARNING: TensorrtExecutionProvider was requested in config, but failed to load.")
+                    print(f"Active providers are: {active_providers}. SCRFD face detector will run with degraded performance.")
+            except Exception:
+                pass
             self.model_path = self._ensure_model_file(model_path)
             self.model = self._load_model(self.model_path)
             self._model_lock = threading.RLock()
         else:
+            self.detector = shared_embedding_source.detector
+            self._detector_lock = shared_embedding_source._detector_lock
             self.model_path = shared_embedding_source.model_path
             self.model = shared_embedding_source.model
             self._model_lock = shared_embedding_source._model_lock
@@ -113,7 +116,8 @@ class AdaFaceEmbedder:
 
         Returns (detection, None) on success or (None, rejection_reason) on failure.
         """
-        faces = self.detector.get(frame)
+        with self._detector_lock:
+            faces = self.detector.get(frame)
         if not faces:
             if brightness_score(frame) < 45.0:
                 return None, "Track crop too dark for a usable face"

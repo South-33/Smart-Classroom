@@ -53,9 +53,10 @@ Keep source edits on the laptop and treat the Jetson as a hardware runner:
 .\dev.ps1 jetson sync
 .\dev.ps1 jetson smoke
 .\dev.ps1 jetson shell
+.\dev.ps1 jetson vnc
 ```
 
-The first setup step is copying `configs/jetson.env.example` to `.codex/jetson.env` and replacing its local values. Do not put passwords, private URLs, or tokens in tracked files.
+The first setup step is copying `configs/jetson.env.example` to `.codex/jetson.env` and replacing its local values. Put the stable Tailscale address first in `JETSON_HOSTS`, followed by LAN and cable-only fallbacks. Every helper selects the first endpoint with a reachable SSH port, so moving between school, home, Ethernet, and USB does not require editing config or setting an environment variable. `SMARTCAMPUS_JETSON_HOST` remains available as a one-command override. Do not put passwords, private URLs, or tokens in tracked files.
 
 Use `plan` before any sync containing model or fixture switches. Normal sync preserves the Jetson's `.codex`, `.venv`, runtime state, output, generated TensorRT engines, root model artifacts, downloaded models, and Node dependencies without resending them. See [jetson.md](jetson.md) for installation, performance profiles, camera bring-up, and benchmark evidence.
 
@@ -65,7 +66,6 @@ The preferred offline link is a direct Ethernet cable. The Jetson profile uses `
 
 ```powershell
 .\dev.ps1 link ethernet
-$env:SMARTCAMPUS_JETSON_HOST="192.168.77.2"
 .\dev.ps1 jetson doctor
 ```
 
@@ -79,7 +79,6 @@ USB-C device mode is the cable-only fallback. NVIDIA exposes the Jetson as `192.
 
 ```powershell
 .\dev.ps1 link usb
-$env:SMARTCAMPUS_JETSON_HOST="192.168.55.1"
 .\dev.ps1 jetson doctor
 ```
 

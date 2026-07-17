@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 sync -WithLivenessTest
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("exec", "script", "run", "shell", "sync", "plan", "smoke", "doctor", "desktop", "help")]
+    [ValidateSet("exec", "script", "run", "shell", "sync", "plan", "smoke", "doctor", "desktop", "vnc", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -61,6 +61,7 @@ function Show-Help {
     Write-Host "  tools\jetson.ps1 sync -WithLivenessTest"
     Write-Host "  tools\jetson.ps1 shell"
     Write-Host "  tools\jetson.ps1 desktop"
+    Write-Host "  tools\jetson.ps1 vnc"
     Write-Host ""
     Write-Host "Notes:"
     Write-Host "  exec/script automatically cd to the Jetson repo and activate .venv."
@@ -73,6 +74,7 @@ function Invoke-Doctor {
     Assert-JetsonClientTools
     Write-Host "SmartCampus Jetson doctor"
     Write-Host ("Target      : {0}@{1}" -f $JetsonDefaults.User, $JetsonDefaults.HostName)
+    Write-Host ("Routes      : {0}" -f ($JetsonDefaults.HostCandidates -join " -> "))
     Write-Host ("SSH key     : {0}" -f $JetsonDefaults.KeyPath)
     Write-Host ("Remote repo : {0}" -f $JetsonDefaults.RemotePath)
 
@@ -145,6 +147,9 @@ switch ($Action) {
     }
     "desktop" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ NoCd = $true; NoVenv = $true; Command = "bash -lc 'smartcampus-desktop'" }
+    }
+    "vnc" {
+        Invoke-Helper "jetson_vnc.ps1" $Args
     }
     "help" {
         Show-Help

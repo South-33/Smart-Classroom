@@ -8,7 +8,7 @@ This is the project's AGENTS.md
 - PAD fixtures under local-only `Liveness test/` are private; rerun `tools/evaluate_pad_models.py --include-videos --sample-every 30` before changing PAD defaults, and never commit fixtures/manifests.
 - Passive CNN PAD is disabled in live defaults and FaceNox is advisory/benchmark-only until local video evidence proves acceptable false rejects; keep model-specific preprocessing/class order and SCRFD landmark-guided PAD crops.
 - `FaceQualityGate` runs after SCRFD and before PAD/AdaFace; a bad crop defers only that observation and must not consume face cadence/budget or poison identity evidence.
-- AdaFace batches only already-scheduled same-frame candidates (including paired streams); do not delay faces to manufacture batches or move SCRFD/PAD preparation into the detector scheduler.
+- AdaFace batches only already-scheduled same-frame candidates (including paired streams); paired pipelines also share one locked SCRFD TensorRT session to avoid Jetson OOM. Do not delay faces to manufacture batches or move SCRFD/PAD preparation into the detector scheduler.
 - Guest memory reuses the same quality/PAD/AdaFace observation after student matching fails; keep it separate from enrollment, store no raw crops, transfer liveness on valid track reuse, and resolve matching fragments when a guest becomes a student.
 - Identity matching is backend-specific and uses accept/hold/unknown plus distinct-label top-two margins; never mix backend embeddings or collapse the policy to one threshold.
 - Guided enrollment starts before the first usable embedding, tolerates delayed/recent evidence, and writes curated samples plus a template to the active backend registry; strict live-only or landmark-only gates stall real enrollment.

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 
 from smartcampus.backends import ADAFACE_BACKEND_ID, INSIGHTFACE_BACKEND_ID, OPENCV_SFACE_BACKEND_ID, backend_id_for_name
@@ -55,6 +57,36 @@ def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypat
     factory.create_face_embedder(make_config("adaface"), shared_embedding_source=shared_source)
 
     assert captured["shared_embedding_source"] is shared_source
+
+
+def test_shared_adaface_source_reuses_detector_and_model() -> None:
+    from smartcampus.backends.adaface_embedder import AdaFaceEmbedder
+    import threading
+
+    detector = object()
+    model = object()
+    detector_lock = threading.RLock()
+    model_lock = threading.RLock()
+    source = SimpleNamespace(
+        detector=detector,
+        _detector_lock=detector_lock,
+        model_path="shared.pt",
+        model=model,
+        _model_lock=model_lock,
+    )
+
+    shared = AdaFaceEmbedder(
+        det_size=(320, 320),
+        providers=("CPUExecutionProvider",),
+        model_path=None,
+        face_config=FaceConfig(),
+        shared_embedding_source=source,
+    )
+
+    assert shared.detector is detector
+    assert shared._detector_lock is detector_lock
+    assert shared.model is model
+    assert shared._model_lock is model_lock
 
 
 def test_tensor_rt_face_provider_uses_fp32_engine_cache(monkeypatch, tmp_path) -> None:

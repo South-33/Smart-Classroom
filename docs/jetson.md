@@ -37,11 +37,11 @@ Use the Jetson GUI only when testing the actual desktop operator experience. For
 
 ## Current Orin Nano Super Pilot
 
-Last operational update: July 16, 2026. The desktop runtime, TensorRT detector config, camera controls, cloud enrollment sync, doorway shadow path, and face-priority gain controller are deployed. Physical two-camera validation is still open.
+Last operational update: July 17, 2026. The desktop runtime, TensorRT detector config, camera controls, cloud enrollment sync, doorway shadow path, and face-priority gain controller are deployed. A physical two-camera startup/throughput acceptance run now passes after sharing SCRFD state; longer behavioral and soak validation remain open.
 
 The pilot repo lives at `~/SmartCampus2`. Local credentials, host aliases, addresses, ports, and private connection details belong only in ignored `.codex/` files, especially `.codex/jetson.env`; do not add them to this runbook.
 
-Use the configured noVNC or TigerVNC tunnel when validating what the real operator desktop sees. XRDP is intentionally avoided because it creates a separate virtual session instead of mirroring the physical GNOME desktop. The board has a forced 1920x1080 fake DisplayPort EDID so the physical GNOME session continues to exist without a monitor attached. If that causes display trouble, roll it back on the Jetson with:
+Use `dev.ps1 jetson vnc` when validating what the real operator desktop sees. It selects the first reachable configured route, creates or reuses the localhost-only `5902 -> Jetson localhost:5900` SSH tunnel, and opens TigerVNC. Tailscale reachability alone does not create that local tunnel. XRDP is intentionally avoided because it creates a separate virtual session instead of mirroring the physical GNOME desktop. The board has a forced 1920x1080 fake DisplayPort EDID so the physical GNOME session continues to exist without a monitor attached. If that causes display trouble, roll it back on the Jetson with:
 
 ```bash
 sudo /usr/local/sbin/smartcampus-disable-fake-display
@@ -62,6 +62,7 @@ Use the root developer helper as the normal laptop-to-Jetson front door:
 .\dev.ps1 jetson plan
 .\dev.ps1 jetson sync -WithDataModels
 .\dev.ps1 jetson shell
+.\dev.ps1 jetson vnc
 ```
 
 The sync helper prints an estimated payload size, file count, and largest included files before copying anything. By default it excludes `.git`, `.codex`, virtual environments, `data/`, `models/`, `output/`, `tmp/`, local agent folders, Vercel output, node modules, private liveness fixtures, and large capture folders. It also protects Jetson runtime folders from `rsync --delete`.

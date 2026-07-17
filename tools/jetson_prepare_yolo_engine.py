@@ -251,6 +251,27 @@ def write_runtime_config(
         except (OSError, ValueError):
             existing_payload = {}
     payload = json.loads(base_config_path.read_text(encoding="utf-8"))
+    base_dir = base_config_path.resolve().parent
+
+    # The generated config lives under .codex/, while its model and scene paths
+    # originate in the repository config. Preserve their original ownership
+    # instead of accidentally resolving them below .codex/ at runtime.
+    for section_name, keys in {
+        "model": ("adaface_model_path", "opencv_face_detector", "opencv_face_recognizer"),
+        "doorway": ("entry_classifier_model_path", "entry_scene_path"),
+        "liveness": ("antispoof_model_path",),
+    }.items():
+        section = payload.get(section_name)
+        if not isinstance(section, dict):
+            continue
+        for key in keys:
+            value = section.get(key)
+            if not value:
+                continue
+            path = Path(str(value)).expanduser()
+            if not path.is_absolute():
+                section[key] = str((base_dir / path).resolve())
+
     model = payload.setdefault("model", {})
     model["yolo_model"] = str(engine_path)
     model["face_det_size"] = [int(face_det_size), int(face_det_size)]

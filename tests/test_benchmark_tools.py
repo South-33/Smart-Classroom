@@ -825,10 +825,12 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
         "CPUExecutionProvider",
     ]
     assert payload["doorway"]["entry_shadow_enabled"] is True
-    assert payload["doorway"]["entry_classifier_model_path"] == (
-        "data/models/entry_classifier_lidar_corrected_v2.onnx"
+    assert payload["doorway"]["entry_classifier_model_path"] == str(
+        (tmp_path / "data/models/entry_classifier_lidar_corrected_v2.onnx").resolve()
     )
-    assert payload["doorway"]["entry_scene_path"] == "configs/doorway_scene.json"
+    assert payload["doorway"]["entry_scene_path"] == str(
+        (tmp_path / "configs/doorway_scene.json").resolve()
+    )
     assert payload["camera"]["preferred_backend_order"] == ["V4L2", "DEFAULT"]
     assert payload["camera"]["device_profiles"]["16MP USB Camera"] == "jetson_16mp_usb_720p25_mjpg"
     assert payload["camera"]["device_profiles"]["Arducam B0497"] == "jetson_arducam_b0497_1080p60_yuyv"
