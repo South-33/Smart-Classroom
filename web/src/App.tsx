@@ -9,6 +9,7 @@ import {
   loadFaceLandmarker,
   getFaceTessellation,
   type FaceGuidanceResult,
+  type PoseBucket,
   type PoseTarget,
   type GuidePath,
 } from "./faceGuidance";
@@ -349,7 +350,7 @@ function buildTimelineFromFrames(frames: CapturedFrame[]): Array<{ bucket: strin
 }
 
 function finiteMetric(value: number | undefined): number | undefined {
-  return Number.isFinite(value) ? Number(value.toFixed(3)) : undefined;
+  return value !== undefined && Number.isFinite(value) ? Number(value.toFixed(3)) : undefined;
 }
 
 function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMetadata | undefined {
@@ -1584,11 +1585,11 @@ function PoseMeter({ guidance, step }: { guidance: FaceGuidanceResult; step: Cap
       : (value < (target[0] + target[1]) / 2 ? "→" : "←");
   const holdProgress = guidance.holdProgress ?? 0;
   const holdCircumference = 2 * Math.PI * 15;
-  const markerStyle = {
+  const markerStyle: CSSProperties & Record<`--${string}`, string> = {
     ...(vertical ? { top: `${markerPct}%` } : { left: `${markerPct}%` }),
     "--marker-color": `hsl(${markerHue} 88% 58%)`,
     "--marker-glow": `hsla(${markerHue} 88% 58% / .38)`,
-  } as CSSProperties;
+  };
 
   return (
     <div className={`pose-meter ${vertical ? "vertical" : "horizontal"} ${guidance.guideOk ? "guide-ok" : ""} ${guidance.guideOk && inTarget ? "matched" : ""}`} aria-hidden="true">

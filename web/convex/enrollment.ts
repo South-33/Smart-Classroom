@@ -156,3 +156,28 @@ export const updateProcessingStatus = mutation({
     await ctx.db.patch(args.sessionId, patch);
   },
 });
+
+export const retrySessionForWorker = mutation({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    workerToken: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const expectedToken = process.env.MODEL_WORKER_TOKEN;
+    if (expectedToken && args.workerToken !== expectedToken) throw new Error("Invalid worker token");
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) throw new Error("Enrollment session not found");
+    if (session.status !== "failed" && session.status !== "processing") {
+      throw new Error(`Only failed or interrupted sessions can be retried (status=${session.status})`);
+    }
+    await ctx.db.patch(args.sessionId, {
+      status: "uploaded",
+      error: undefined,
+      latestRejectionReason: undefined,
+      completedAt: undefined,
+      processingStartedAt: undefined,
+      updatedAt: Date.now(),
+    });
+    return { retried: true };
+  },
+});

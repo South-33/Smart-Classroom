@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
-from .config import default_config_payload
+from .config import default_config_payload, load_config
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
 from .runtime import ROOT_DIR, SmartCampusRuntime
 
@@ -42,14 +42,23 @@ class ConvexHttpClient:
         try:
             with urlopen(request, timeout=30) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-        except (HTTPError, URLError, TimeoutError) as exc:
-            raise RuntimeError(f"Convex {function_type} {path} failed: {exc}") from exc
+        except HTTPError as exc:
+            message = f"Convex {function_type} {path} failed: {exc}"
+            if exc.code in {408, 429} or exc.code >= 500:
+                raise HostedEnrollmentTransportError(message) from exc
+            raise RuntimeError(message) from exc
+        except (URLError, TimeoutError) as exc:
+            raise HostedEnrollmentTransportError(
+                f"Convex {function_type} {path} failed: {exc}"
+            ) from exc
         if payload.get("status") != "success":
             raise RuntimeError(str(payload.get("errorMessage") or f"Convex {function_type} {path} failed"))
         return payload.get("value")
 
 
 def default_enrollment_config(runtime: SmartCampusRuntime):
+    if runtime.config_path is not None and runtime.config_path.exists():
+        return load_config(runtime.config_path)
     preset_payload = runtime.preset_payload_for_id("yolo26s-bytetrack-adaface-efficient")
     config_payload = preset_payload["config"] if preset_payload is not None else default_config_payload()
     return runtime.app_config_from_payload(config_payload)
@@ -60,6 +69,10 @@ def worker_args(token: str | None) -> dict[str, str]:
 
 
 _MAX_SYNC_EMBEDDINGS = 64
+
+
+class HostedEnrollmentTransportError(RuntimeError):
+    """A network/storage failure that can be retried without new capture data."""
 
 
 def _embedding_key(embedding: object) -> str:
@@ -94,13 +107,28 @@ def sync_enrollment_identities(
     if not token:
         return 0
 
+    cloud_deletions = client.query(
+        "identitySync:listDeletionsForWorker",
+        {"workerToken": token},
+    )
+    deleted_keys = {
+        (str(record["embeddingBackend"]), str(record["label"]))
+        for record in cloud_deletions
+    }
+    changed_identities = 0
+    registry_changed = False
     with runtime.enrollment_lock:
         runtime._reload_enrollment_registry_if_changed_locked()
+        for backend, label in deleted_keys:
+            store = runtime.enrollment_registry.stores.get(backend)
+            if store is not None and store.delete(label):
+                registry_changed = True
+                changed_identities += 1
         local_payloads = {
             backend: {
                 record.label: _identity_payload(record.label, list(record.embeddings))
                 for record in store.records
-                if record.embeddings
+                if record.embeddings and (backend, record.label) not in deleted_keys
             }
             for backend, store in runtime.enrollment_registry.stores.items()
         }
@@ -109,8 +137,6 @@ def sync_enrollment_identities(
         "identitySync:listBackendsForWorker",
         {"workerToken": token},
     )
-    changed_identities = 0
-    registry_changed = False
     for backend in sorted(set(local_payloads) | {str(value) for value in cloud_backends}):
         cloud_records = client.query(
             "identitySync:listForWorker",
@@ -119,6 +145,8 @@ def sync_enrollment_identities(
         cloud_by_label = {str(record["label"]): record for record in cloud_records}
         labels = sorted(set(local_payloads.get(backend, {})) | set(cloud_by_label))
         for label in labels:
+            if (backend, label) in deleted_keys:
+                continue
             local = local_payloads.get(backend, {}).get(label)
             cloud = cloud_by_label.get(label)
             local_keys = set(local["embeddingKeys"]) if local is not None else set()
@@ -134,7 +162,7 @@ def sync_enrollment_identities(
                     },
                 )
                 if cloud is None:
-                    raise RuntimeError(f"Cloud identity merge returned no record for '{label}'")
+                    continue
                 cloud_keys = set(cloud.get("embeddingKeys", []))
                 changed_identities += 1
 
@@ -196,7 +224,7 @@ def download_frame(url: str, target: Path) -> None:
         with urlopen(url, timeout=30) as response:
             target.write_bytes(response.read())
     except (HTTPError, URLError, TimeoutError) as exc:
-        raise RuntimeError(f"Unable to download enrollment frame: {exc}") from exc
+        raise HostedEnrollmentTransportError(f"Unable to download enrollment frame: {exc}") from exc
 
 
 _GUIDANCE_NUMERIC_FIELDS = (
@@ -315,7 +343,6 @@ def process_uploaded_session(client: ConvexHttpClient, runtime: SmartCampusRunti
     if not frames:
         raise RuntimeError("Uploaded session has no uploaded frame records")
 
-    update_processing_status(client, session_id=session_id, token=token, status="processing")
     downloads = client.action(
         "r2:createFrameDownloadUrls",
         {
@@ -333,6 +360,11 @@ def process_uploaded_session(client: ConvexHttpClient, runtime: SmartCampusRunti
             download_frame(download["url"], frame_path)
             frame_paths.append(frame_path)
 
+        # Keep the session retryable as `uploaded` until all remote reads have
+        # succeeded. From here onward failures are deterministic processing
+        # failures and may be surfaced as `failed`.
+        update_processing_status(client, session_id=session_id, token=token, status="processing")
+
         config = default_enrollment_config(runtime)
         store = runtime.store_for_config(config)
         result = enroll_from_frame_files(
@@ -344,6 +376,15 @@ def process_uploaded_session(client: ConvexHttpClient, runtime: SmartCampusRunti
             trust_challenge_pose=True,
         )
         if result.status == "completed":
+            if token:
+                client.mutation(
+                    "identitySync:reviveForWorker",
+                    {
+                        "embeddingBackend": result.embedding_backend,
+                        "label": result.label,
+                        "workerToken": token,
+                    },
+                )
             with runtime.enrollment_lock:
                 runtime.enrollment_registry.save(runtime.enrollment_registry_path)
         payload = video_enrollment_result_payload(result, store)
@@ -383,6 +424,9 @@ def poll_uploaded_sessions(client: ConvexHttpClient, runtime: SmartCampusRuntime
                     else ""
                 )
             )
+            processed += 1
+        except HostedEnrollmentTransportError as exc:
+            print(f"[convex-enrollment] {session_id} deferred: {exc}")
         except Exception as exc:
             update_processing_status(
                 client,
@@ -393,7 +437,7 @@ def poll_uploaded_sessions(client: ConvexHttpClient, runtime: SmartCampusRuntime
                 error=str(exc),
             )
             print(f"[convex-enrollment] {session_id} failed: {exc}")
-        processed += 1
+            processed += 1
     return processed
 
 
@@ -445,6 +489,8 @@ class HostedEnrollmentPuller:
             return "Hosted enrollment sync idle"
         if state["last_error"]:
             return f"Hosted enrollment sync error: {state['last_error']}"
+        if state["last_result"] == "waiting_for_live_run":
+            return "Enrollment uploaded; waiting for the live run to stop"
         if state["last_result"] == "processed":
             count = int(state["last_processed_count"])
             suffix = "" if count == 1 else "s"
@@ -479,12 +525,36 @@ class HostedEnrollmentPuller:
 
     def poll_once(self) -> int:
         synced = sync_enrollment_identities(self.client, self.runtime, self.worker_token)
+        if self.runtime.has_active_inference_jobs():
+            with self._state_lock:
+                self._last_result = "waiting_for_live_run"
+                self._last_synced_identity_count = synced
+            return 0
         processed = poll_uploaded_sessions(self.client, self.runtime, self.worker_token, self.limit)
         if processed:
             synced += sync_enrollment_identities(self.client, self.runtime, self.worker_token)
         with self._state_lock:
             self._last_synced_identity_count = synced
         return processed
+
+    def delete_identity(self, embedding_backend: str, label: str) -> None:
+        if not self.worker_token:
+            raise RuntimeError("Cloud identity deletion requires MODEL_WORKER_TOKEN")
+        self.client.mutation(
+            "identitySync:deleteForWorker",
+            {
+                "embeddingBackend": embedding_backend,
+                "label": label,
+                "workerToken": self.worker_token,
+            },
+        )
+        self.runtime.delete_active_enrollment(label, embedding_backend)
+
+    def retry_session(self, session_id: str) -> None:
+        self.client.mutation(
+            "enrollment:retrySessionForWorker",
+            {"sessionId": session_id, **worker_args(self.worker_token)},
+        )
 
     def _run(self) -> None:
         self.logger(f"[convex-enrollment] connected to {self.convex_url}")
@@ -503,7 +573,8 @@ class HostedEnrollmentPuller:
 
                 with self._state_lock:
                     self._last_error = None
-                    self._last_result = "processed" if processed > 0 else "idle"
+                    if self._last_result != "waiting_for_live_run":
+                        self._last_result = "processed" if processed > 0 else "idle"
                     self._last_processed_count = processed
                 if processed == 0:
                     self._stop_event.wait(self.poll_seconds)

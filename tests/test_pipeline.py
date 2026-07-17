@@ -588,6 +588,34 @@ def test_face_check_cadence_is_per_track_not_global_modulo() -> None:
     assert state.last_face_check_frame_index == 3
 
 
+def test_face_check_cadence_uses_processed_frames_when_source_frames_jump() -> None:
+    pipeline = DoorwayPipeline(
+        AppConfig(
+            model=ModelConfig(face_backend="insightface"),
+            doorway=DoorwayConfig(),
+            face=FaceConfig(face_check_interval=3, max_face_checks_per_track=None),
+            camera=CameraConfig(),
+            guest_memory=GuestMemoryConfig(enabled=False),
+            liveness=LivenessConfig(enabled=False),
+        ),
+        FakeEnrollmentStore(),
+        enable_tracker=False,
+    )
+    pipeline.enrollment_store = FakeEnrollmentStore()
+    pipeline.face_embedder = FakeFaceEmbedder()
+    frame = np.zeros((240, 240, 3), dtype=np.uint8)
+    track = PersonTrack(track_id=7, bbox=(10, 10, 140, 180), confidence=0.92)
+
+    for source_frame_index in (0, 20, 40, 60):
+        pipeline.process_frame_with_tracks(
+            frame, source_frame_index, float(source_frame_index), [track]
+        )
+
+    assert pipeline.face_embedder.calls == 2
+    assert pipeline.identity_states[7].last_face_check_frame_index == 60
+    assert pipeline.identity_states[7].last_face_check_sequence_index == 3
+
+
 def test_pipeline_can_skip_internal_tracker_for_external_track_callers(monkeypatch: pytest.MonkeyPatch) -> None:
     tracker_calls = 0
 

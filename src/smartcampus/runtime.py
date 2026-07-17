@@ -677,6 +677,9 @@ class SmartCampusRuntime:
             raise KeyError("Job not found")
         return record
 
+    def has_active_inference_jobs(self) -> bool:
+        return self.job_manager.has_active_inference_jobs()
+
     def get_job(self, job_id: str) -> dict:
         record = self.get_job_record(job_id)
         return {

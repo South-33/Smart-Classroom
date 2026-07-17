@@ -225,6 +225,7 @@ class _IntSlider(_FloatSlider):  # pragma: no cover - exercised in manual deskto
 
 class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual desktop runs
     overlay_clicked = Signal()
+    double_clicked = Signal()
 
     def __init__(self, text: str = "") -> None:
         super().__init__(text)
@@ -254,6 +255,19 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
         self.setCursor(Qt.CursorShape.PointingHandCursor if self._overlay_lines else Qt.CursorShape.ArrowCursor)
         self.setToolTip("Clear displayed doorway events" if self._overlay_lines else "")
         self.update()
+
+    def frameImage(self) -> QImage | None:  # noqa: N802 - Qt API
+        return self._frame_image
+
+    def overlayLines(self) -> list[str]:  # noqa: N802 - Qt API
+        return list(self._overlay_lines)
+
+    def mouseDoubleClickEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.double_clicked.emit()
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt API
         if (
@@ -316,6 +330,38 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
         for line in visible_lines:
             painter.drawText(box_x + pad_x, y, line)
             y += line_height + gap
+
+
+class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop surface
+    closed = Signal()
+
+    def __init__(self, slot_ids: list[str]) -> None:
+        super().__init__()
+        self.setWindowTitle("SmartCampus Camera View")
+        container = QWidget()
+        layout = QHBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(2)
+        self.labels: dict[str, _VideoStageLabel] = {}
+        for slot_id in slot_ids:
+            label = _VideoStageLabel(f"CAMERA {slot_id}")
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setStyleSheet("background: #000; color: #4a6878; border: none;")
+            label.double_clicked.connect(self.close)
+            layout.addWidget(label, 1)
+            self.labels[slot_id] = label
+        self.setCentralWidget(container)
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt API
+        if event.key() in {Qt.Key.Key_Escape, Qt.Key.Key_F11}:
+            self.close()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
+        self.closed.emit()
+        super().closeEvent(event)
 
 
 class _PreviewNotifier(QObject):  # pragma: no cover - exercised in manual desktop runs
@@ -495,6 +541,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.stopping_camera_job_ids: dict[str, str] = {}
         self.camera_job_payloads: dict[str, dict] = {}
         self.focused_stream_slot = self.ALL_STREAMS_FOCUS
+        self._fullscreen_stage_window: _FullscreenStageWindow | None = None
         self._last_focusable_stream_count = 0
         self.current_frame_index = 0
         self.current_video_path: str | None = None
@@ -624,6 +671,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.status_chip.setObjectName("statusChip")
         stage_head.addWidget(title)
         stage_head.addStretch(1)
+        self.fullscreen_stage_button = QPushButton()
+        self.fullscreen_stage_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarMaxButton))
+        self.fullscreen_stage_button.setToolTip("Fullscreen visible camera feeds")
+        self.fullscreen_stage_button.setFixedSize(30, 28)
+        self.fullscreen_stage_button.clicked.connect(self._show_visible_feeds_fullscreen)
+        stage_head.addWidget(self.fullscreen_stage_button)
         stage_head.addWidget(self.status_chip)
         stage_layout.addLayout(stage_head)
 
@@ -644,6 +697,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             stage_label.setMinimumSize(320, 220)
             stage_label.setOverlayLines([])
             stage_label.overlay_clicked.connect(self._clear_displayed_doorway_events)
+            stage_label.double_clicked.connect(
+                lambda checked=False, selected_slot=slot_id: self._show_stage_fullscreen([selected_slot])
+            )
             stage_card_layout.addWidget(stage_label, 1)
             slot_meta = QLabel("No frame selected")
             slot_meta.setObjectName("muted")
@@ -3295,6 +3351,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.status_message.setText(self.hosted_enrollment_puller.status_text())
 
     def closeEvent(self, event) -> None:  # pragma: no cover - UI surface
+        if self._fullscreen_stage_window is not None:
+            self._fullscreen_stage_window.close()
         self._stop_camera_preview()
         if self.hosted_enrollment_puller is not None:
             self.hosted_enrollment_puller.stop()
@@ -3500,6 +3558,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         for stage_label in self.stage_labels.values():
             if hasattr(stage_label, "setOverlayLines"):
                 stage_label.setOverlayLines(overlay_lines)
+        fullscreen_window = getattr(self, "_fullscreen_stage_window", None)
+        if fullscreen_window is not None:
+            for stage_label in fullscreen_window.labels.values():
+                stage_label.setOverlayLines(overlay_lines)
 
     def _update_stage(self, payload: dict) -> None:
         if self.current_job_id is None:
@@ -3536,6 +3598,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             target_label.setFrameImage(image)
         else:
             target_label.setPixmap(QPixmap.fromImage(image))
+        self._update_fullscreen_stage(slot_id, image)
         self.ui_refresh_frames += 1
 
     def _set_stage_from_pixmap(self, pixmap: QPixmap, *, slot_id: str = "A") -> None:
@@ -3557,7 +3620,43 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             transform_mode,
         )
         target_label.setPixmap(scaled)
+        self._update_fullscreen_stage(slot_id, pixmap.toImage())
         self.ui_refresh_frames += 1
+
+    def _show_visible_feeds_fullscreen(self) -> None:
+        slots = [slot_id for slot_id, card in self.stage_cards.items() if card.isVisible()]
+        self._show_stage_fullscreen(slots or ["A"])
+
+    def _show_stage_fullscreen(self, slot_ids: list[str]) -> None:
+        slots = [slot_id for slot_id in slot_ids if slot_id in self.stage_labels]
+        if not slots:
+            return
+        if self._fullscreen_stage_window is not None:
+            self._fullscreen_stage_window.close()
+        window = _FullscreenStageWindow(slots)
+        window.closed.connect(self._clear_fullscreen_stage_window)
+        self._fullscreen_stage_window = window
+        for slot_id in slots:
+            source = self.stage_labels[slot_id]
+            target = window.labels[slot_id]
+            if hasattr(source, "frameImage") and source.frameImage() is not None:
+                target.setFrameImage(source.frameImage().copy())
+            elif source.pixmap() is not None and not source.pixmap().isNull():
+                target.setFrameImage(source.pixmap().toImage())
+            else:
+                target.setText(source.text() or f"CAMERA {slot_id}")
+            if hasattr(source, "overlayLines"):
+                target.setOverlayLines(source.overlayLines())
+        window.showFullScreen()
+
+    def _clear_fullscreen_stage_window(self) -> None:
+        self._fullscreen_stage_window = None
+
+    def _update_fullscreen_stage(self, slot_id: str, image: QImage) -> None:
+        window = self._fullscreen_stage_window
+        if window is None or slot_id not in window.labels:
+            return
+        window.labels[slot_id].setFrameImage(image.copy())
 
     def _select_frame_index(self, index: int) -> None:
         if self.current_job_id is None or not self.frame_history:
@@ -3748,6 +3847,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         try:
             if identity["kind"] == "guest":
                 self.runtime.delete_guest_profile(identity["id"])
+            elif self.hosted_enrollment_puller is not None and self.hosted_enrollment_puller.worker_token:
+                self.hosted_enrollment_puller.delete_identity(backend_id, identity["label"])
             else:
                 self.runtime.delete_active_enrollment(identity["label"], backend_id)
         except Exception as exc:  # pragma: no cover - UI surface

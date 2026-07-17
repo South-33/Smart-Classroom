@@ -1585,6 +1585,13 @@ class JobManager:
         with self._lock:
             return self._jobs.get(job_id)
 
+    def has_active_inference_jobs(self) -> bool:
+        with self._lock:
+            return any(
+                record.status in {"queued", "running", "stopping"}
+                for record in self._jobs.values()
+            )
+
     def stop(self, job_id: str) -> JobRecord | None:
         with self._lock:
             record = self._jobs.get(job_id)

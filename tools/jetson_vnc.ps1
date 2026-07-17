@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 Assert-JetsonClientTools
 
 $taskName = "SmartCampus Jetson VNC Tunnel"
-$tunnelScript = Join-Path $PSScriptRoot "jetson_vnc_tunnel.ps1"
+$tunnelLauncher = Join-Path $PSScriptRoot "jetson_vnc_tunnel.vbs"
 
 function Test-LocalVncPort {
     $client = [Net.Sockets.TcpClient]::new()
@@ -33,9 +33,13 @@ function Test-LocalVncPort {
 }
 
 if ($Mode -eq "install") {
-    $powerShellPath = Join-Path $PSHOME "powershell.exe"
-    $taskArguments = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$tunnelScript`""
-    $action = New-ScheduledTaskAction -Execute $powerShellPath -Argument $taskArguments
+    $existingTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    if ($null -ne $existingTask) {
+        Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    }
+    $windowsScriptHost = Join-Path $env:SystemRoot "System32\wscript.exe"
+    $taskArguments = "//B //Nologo `"$tunnelLauncher`""
+    $action = New-ScheduledTaskAction -Execute $windowsScriptHost -Argument $taskArguments
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
     $settings = New-ScheduledTaskSettingsSet `
         -AllowStartIfOnBatteries `

@@ -37,6 +37,7 @@ while ($true) {
             "-L", "127.0.0.1:5902:127.0.0.1:5900",
             "-o", "BatchMode=yes",
             "-o", "ExitOnForwardFailure=yes",
+            "-o", "ConnectTimeout=5",
             "-o", "ServerAliveInterval=15",
             "-o", "ServerAliveCountMax=2",
             "-o", "StrictHostKeyChecking=accept-new",
@@ -49,5 +50,7 @@ while ($true) {
         # Network and Jetson availability are expected to change while this
         # background task is alive. The next loop resolves routes again.
     }
-    Start-Sleep -Seconds 5
+    # Network and board availability can change while this background task is
+    # alive. Retry quietly without leaving a terminal or busy-looping offline.
+    Start-Sleep -Seconds 15
 }

@@ -66,6 +66,14 @@ export const listForWorker = query({
   },
 });
 
+export const listDeletionsForWorker = query({
+  args: { workerToken: v.string() },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
+    return await ctx.db.query("enrollmentIdentityDeletions").collect();
+  },
+});
+
 export const mergeForWorker = mutation({
   args: {
     embeddingBackend: v.string(),
@@ -80,6 +88,12 @@ export const mergeForWorker = mutation({
     const embeddingBackend = args.embeddingBackend.trim();
     const label = args.label.trim();
     validateIdentity(embeddingBackend, label, args.embeddings, args.embeddingKeys);
+
+    const deletion = await ctx.db
+      .query("enrollmentIdentityDeletions")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", label))
+      .unique();
+    if (deletion) return null;
 
     const existing = await ctx.db
       .query("enrollmentIdentities")
@@ -115,5 +129,51 @@ export const mergeForWorker = mutation({
       updatedAt: Date.now(),
     });
     return await ctx.db.get(existing._id);
+  },
+});
+
+export const deleteForWorker = mutation({
+  args: {
+    embeddingBackend: v.string(),
+    label: v.string(),
+    workerToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
+    const embeddingBackend = args.embeddingBackend.trim();
+    const label = args.label.trim();
+    const existing = await ctx.db
+      .query("enrollmentIdentities")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", label))
+      .unique();
+    if (existing) await ctx.db.delete(existing._id);
+
+    const deletion = await ctx.db
+      .query("enrollmentIdentityDeletions")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", label))
+      .unique();
+    if (deletion) {
+      await ctx.db.patch(deletion._id, { deletedAt: Date.now() });
+    } else {
+      await ctx.db.insert("enrollmentIdentityDeletions", { embeddingBackend, label, deletedAt: Date.now() });
+    }
+    return { deleted: Boolean(existing) };
+  },
+});
+
+export const reviveForWorker = mutation({
+  args: {
+    embeddingBackend: v.string(),
+    label: v.string(),
+    workerToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
+    const deletion = await ctx.db
+      .query("enrollmentIdentityDeletions")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", args.embeddingBackend.trim()).eq("label", args.label.trim()))
+      .unique();
+    if (deletion) await ctx.db.delete(deletion._id);
+    return { revived: Boolean(deletion) };
   },
 });

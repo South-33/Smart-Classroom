@@ -72,4 +72,12 @@ export default defineSchema({
   })
     .index("by_backend", ["embeddingBackend"])
     .index("by_backend_label", ["embeddingBackend", "label"]),
+
+  enrollmentIdentityDeletions: defineTable({
+    embeddingBackend: v.string(),
+    label: v.string(),
+    deletedAt: v.number(),
+  })
+    .index("by_backend", ["embeddingBackend"])
+    .index("by_backend_label", ["embeddingBackend", "label"]),
 });

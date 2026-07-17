@@ -58,7 +58,7 @@ Keep source edits on the laptop and treat the Jetson as a hardware runner:
 
 The first setup step is copying `configs/jetson.env.example` to `.codex/jetson.env` and replacing its local values. Put the stable Tailscale address first in `JETSON_HOSTS`, followed by LAN and cable-only fallbacks. Every helper selects the first endpoint with a reachable SSH port, so moving between school, home, Ethernet, and USB does not require editing config or setting an environment variable. `SMARTCAMPUS_JETSON_HOST` remains available as a one-command override. Do not put passwords, private URLs, or tokens in tracked files.
 
-Install the optional Windows logon supervisor once with `dev.ps1 jetson vnc install`. It keeps the localhost SSH tunnel available and reconnects after Jetson reboots or route changes; it does not open the TigerVNC window at every login. Use `dev.ps1 jetson vnc status` to inspect it and `dev.ps1 jetson vnc uninstall` to remove it.
+Install the optional Windows logon supervisor once with `dev.ps1 jetson vnc install`. It silently keeps the localhost SSH tunnel available and reconnects after Jetson reboots or route changes; it leaves no terminal open and does not open TigerVNC at every login. Use `dev.ps1 jetson vnc status` to inspect it and `dev.ps1 jetson vnc uninstall` to remove it.
 
 Use `plan` before any sync containing model or fixture switches. Normal sync preserves the Jetson's `.codex`, `.venv`, runtime state, output, generated TensorRT engines, root model artifacts, downloaded models, and Node dependencies without resending them. See [jetson.md](jetson.md) for installation, performance profiles, camera bring-up, and benchmark evidence.
 

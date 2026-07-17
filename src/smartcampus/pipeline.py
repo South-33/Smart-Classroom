@@ -827,6 +827,8 @@ class DoorwayPipeline:
         self.entry_shadow_scene = None
         self.entry_shadow_last_evaluated_samples: dict[int, int] = {}
         self.last_entry_shadow_confirmation: dict[str, object] | None = None
+        self._identity_sequence_index = -1
+        self._identity_sequence_source_frame_index = -1
         self._initialize_entry_shadow()
         # Track IDs with an active (collecting) enrollment session — face-check cap is
         # bypassed for these so the session can always get a fresh live embedding.
@@ -884,6 +886,10 @@ class DoorwayPipeline:
             self.entry_shadow_last_evaluated_samples = {}
         if not hasattr(self, "last_entry_shadow_confirmation"):
             self.last_entry_shadow_confirmation = None
+        if not hasattr(self, "_identity_sequence_index"):
+            self._identity_sequence_index = -1
+        if not hasattr(self, "_identity_sequence_source_frame_index"):
+            self._identity_sequence_source_frame_index = -1
 
     def _initialize_entry_shadow(self) -> None:
         doorway = self.config.doorway
@@ -940,9 +946,14 @@ class DoorwayPipeline:
             self._count_face_gate(f"quality_skip_{reason}")
 
     @staticmethod
-    def _restore_face_check_marker(state: IdentityState, previous_frame_index: int) -> None:
+    def _restore_face_check_marker(
+        state: IdentityState,
+        previous_frame_index: int,
+        previous_sequence_index: int,
+    ) -> None:
         state.face_checks = max(0, state.face_checks - 1)
         state.last_face_check_frame_index = previous_frame_index
+        state.last_face_check_sequence_index = previous_sequence_index
 
     def _evaluate_face_quality(
         self,
@@ -1104,9 +1115,14 @@ class DoorwayPipeline:
             and state.guest_memory_status in {"matched", "updated", "held"}
         ):
             interval = max(interval, int(self.config.guest_memory.recheck_interval_frames))
-        if state.last_face_check_frame_index < 0:
+        sequence_index = (
+            self._identity_sequence_index
+            if self._identity_sequence_source_frame_index == frame_index
+            else frame_index
+        )
+        if state.last_face_check_sequence_index < 0:
             return True
-        return (frame_index - state.last_face_check_frame_index) >= interval
+        return (sequence_index - state.last_face_check_sequence_index) >= interval
 
     def _sample_state(self, state: IdentityState, frame_index: int) -> tuple[str, int | None]:
         if state.last_face_frame_index < 0:
@@ -1574,8 +1590,14 @@ class DoorwayPipeline:
             return self._identity_display_label(state)
 
         previous_face_check_frame_index = state.last_face_check_frame_index
+        previous_face_check_sequence_index = state.last_face_check_sequence_index
         state.face_checks += 1
         state.last_face_check_frame_index = frame_index
+        state.last_face_check_sequence_index = (
+            self._identity_sequence_index
+            if self._identity_sequence_source_frame_index == frame_index
+            else frame_index
+        )
         self._count_face_gate("face_checks_scheduled")
 
         # ── Two-step path: detect → antispoof → embed → variance → match ──────
@@ -1610,7 +1632,9 @@ class DoorwayPipeline:
                 landmarks=pre.landmarks,
             )
             if not quality.usable_for_liveness and not quality.usable_for_face_id:
-                self._restore_face_check_marker(state, previous_face_check_frame_index)
+                self._restore_face_check_marker(
+                    state, previous_face_check_frame_index, previous_face_check_sequence_index
+                )
                 return self._identity_display_label(state)
 
             # 2. Optional FaceNox PAD on CPU. When enabled, it runs before
@@ -1634,7 +1658,9 @@ class DoorwayPipeline:
                         return self._identity_display_label(state)  # AdaFace GPU skipped only in blocking mode
 
             if not quality.usable_for_face_id:
-                self._restore_face_check_marker(state, previous_face_check_frame_index)
+                self._restore_face_check_marker(
+                    state, previous_face_check_frame_index, previous_face_check_sequence_index
+                )
                 return self._identity_display_label(state)
 
             # 3. AdaFace embedding on GPU. PAD failure does not block by default.
@@ -1699,7 +1725,9 @@ class DoorwayPipeline:
                 landmarks=observation.landmarks,
             )
             if not quality.usable_for_liveness and not quality.usable_for_face_id:
-                self._restore_face_check_marker(state, previous_face_check_frame_index)
+                self._restore_face_check_marker(
+                    state, previous_face_check_frame_index, previous_face_check_sequence_index
+                )
                 return self._identity_display_label(state)
 
             if state.locked_label is not None:
@@ -1748,7 +1776,9 @@ class DoorwayPipeline:
                 state.last_liveness_status = variance.status
 
             if not quality.usable_for_face_id:
-                self._restore_face_check_marker(state, previous_face_check_frame_index)
+                self._restore_face_check_marker(
+                    state, previous_face_check_frame_index, previous_face_check_sequence_index
+                )
                 return self._identity_display_label(state)
 
             embedding = observation.embedding
@@ -1844,8 +1874,14 @@ class DoorwayPipeline:
                 continue
 
             previous_face_check_frame_index = state.last_face_check_frame_index
+            previous_face_check_sequence_index = state.last_face_check_sequence_index
             state.face_checks += 1
             state.last_face_check_frame_index = frame_index
+            state.last_face_check_sequence_index = (
+                self._identity_sequence_index
+                if self._identity_sequence_source_frame_index == frame_index
+                else frame_index
+            )
             self._count_face_gate("face_checks_scheduled")
 
             self._count_face_gate("face_detect_runs")
@@ -1869,7 +1905,9 @@ class DoorwayPipeline:
                 landmarks=pre.landmarks,
             )
             if not quality.usable_for_liveness and not quality.usable_for_face_id:
-                self._restore_face_check_marker(state, previous_face_check_frame_index)
+                self._restore_face_check_marker(
+                    state, previous_face_check_frame_index, previous_face_check_sequence_index
+                )
                 labels[track.track_id] = self._identity_display_label(state)
                 continue
 
@@ -1893,7 +1931,9 @@ class DoorwayPipeline:
                         continue
 
             if not quality.usable_for_face_id:
-                self._restore_face_check_marker(state, previous_face_check_frame_index)
+                self._restore_face_check_marker(
+                    state, previous_face_check_frame_index, previous_face_check_sequence_index
+                )
                 labels[track.track_id] = self._identity_display_label(state)
                 continue
 
@@ -2082,6 +2122,8 @@ class DoorwayPipeline:
         non_person_detections: list[SceneDetection] | None = None,
     ) -> set[int]:
         self._ensure_runtime_state()
+        self._identity_sequence_index += 1
+        self._identity_sequence_source_frame_index = frame_index
         if self.tracker is not None and hasattr(self.tracker, "last_non_person_detections"):
             self.tracker.last_non_person_detections = list(non_person_detections or [])
         current_track_ids = {track.track_id for track in tracks}

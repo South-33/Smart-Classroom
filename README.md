@@ -26,7 +26,7 @@ A real-time camera-based doorway tracking system for campus environments. It det
 Frame
   -> YOLO26s -> person bboxes
       -> ByteTrack -> tracked persons                         ~14-25ms detect+track on 1080p live-like clips
-          -> (per track, every face_check_interval frames)
+          -> (per track, every face_check_interval processed AI observations)
               -> SCRFD -> face bbox + keypoints               CUDA first, CPU fallback
               -> FaceQualityGate                              size/landmarks/profile/blur/exposure/entropy
                  -> BAD CROP -> defer this observation only
@@ -647,6 +647,7 @@ Do not rank pipelines by a single synthetic score.
 Recent harness work established a few durable rules:
 
 - Keep the default live preset at `yolo26s-bytetrack-adaface-efficient` with `face_check_interval=3`.
+  - Cadence is measured in processed AI observations, not raw camera frame IDs, so a 60 FPS camera feeding a 10-20 FPS Jetson pipeline does not accidentally run face recognition on every inference.
   - On the live-like full-pipeline sweep this beat `face_check_interval=2` by about `4.5%` on average across `7` clips, with low-teens gains on harder clips.
   - `face_check_interval=4` was slightly faster again, but `3` kept more face-check opportunities for the same stack.
 - Keep `model.detector_max_side=800` as the current live default for the Arducam-tuned stack.
@@ -749,7 +750,7 @@ $env:MODEL_WORKER_TOKEN="same-token-as-convex"
 python -m smartcampus.desktop
 ```
 
-Open the hosted Vercel `/student` route on the phone, enter the student name/ID, and complete the guided capture. The capture plan is one frontal frame, three-quarter left, hard left, three-quarter right, hard right, and chin-up; hard side poses are intentionally stricter than three-quarter poses and allow more landmark jitter while keeping the same auto-capture hold time as the other poses. `/student2` is the alternate nose-dot matching UX for the same capture/upload flow. Browser guidance gives distance/framing priority over turn prompts and uses a pose-aware distance band so same-distance side/tilt poses do not falsely ask the user to move closer or back. The flow intentionally skips tilt-down and distance/depth captures because local AdaFace ablations favored the symmetric side-angle plus tilt-up gallery with one backend template embedding. The desktop app's background sync downloads the frames, runs the same local quality/AdaFace enrollment code, saves `data/runtime/enrollment_registry.json`, and updates Convex to `completed` or `failed`.
+Open the hosted Vercel `/student` route on the phone, enter the student name/ID, and complete the guided capture. The capture plan is one frontal frame, three-quarter left, hard left, three-quarter right, hard right, and chin-up; hard side poses are intentionally stricter than three-quarter poses and allow more landmark jitter while keeping the same auto-capture hold time as the other poses. `/student2` is the alternate nose-dot matching UX for the same capture/upload flow. Browser guidance gives distance/framing priority over turn prompts and uses a pose-aware distance band so same-distance side/tilt poses do not falsely ask the user to move closer or back. The flow intentionally skips tilt-down and distance/depth captures because local AdaFace ablations favored the symmetric side-angle plus tilt-up gallery with one backend template embedding. The desktop app's background sync downloads the frames, runs the same local quality/AdaFace enrollment code, saves `data/runtime/enrollment_registry.json`, and updates Convex to `completed` or `failed`. Hosted face processing pauses while a live camera job is active so it cannot allocate a second SCRFD/AdaFace stack or steal Jetson throughput. Network/R2 timeouts leave the already-uploaded session retryable; deterministic image/quality failures remain failed. Cloud identity deletion writes a tombstone so another machine cannot republish a stale local copy.
 
 If you want the same sync without the UI open, the manual fallback still exists:
 

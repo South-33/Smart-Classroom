@@ -490,6 +490,34 @@ def test_hosted_enrollment_puller_background_loop_processes_sessions(tmp_path, m
     assert puller.snapshot()["last_processed_count"] == 2
 
 
+def test_hosted_enrollment_defers_gpu_work_during_live_inference(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    puller = HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="secret-token",
+    )
+    monkeypatch.setattr(runtime, "has_active_inference_jobs", lambda: True)
+    monkeypatch.setattr("smartcampus.hosted_enrollment.sync_enrollment_identities", lambda *_args: 1)
+
+    def fail_if_polled(*_args):
+        raise AssertionError("hosted face processing must not compete with a live run")
+
+    monkeypatch.setattr("smartcampus.hosted_enrollment.poll_uploaded_sessions", fail_if_polled)
+
+    assert puller.poll_once() == 0
+    assert puller.snapshot()["last_result"] == "waiting_for_live_run"
+    assert puller.snapshot()["last_synced_identity_count"] == 1
+
+
 class _IdentitySyncClient:
     def __init__(self, records: dict[str, list[dict]] | None = None) -> None:
         self.records = records or {}
@@ -497,6 +525,8 @@ class _IdentitySyncClient:
 
     def query(self, path: str, args: dict):
         assert args["workerToken"] == "secret-token"
+        if path == "identitySync:listDeletionsForWorker":
+            return []
         if path == "identitySync:listBackendsForWorker":
             return sorted(self.records)
         if path == "identitySync:listForWorker":
@@ -518,6 +548,31 @@ class _IdentitySyncClient:
         self.records.setdefault(args["embeddingBackend"], []).append(record)
         return record
 
+
+def test_identity_sync_applies_cloud_deletion_tombstone(tmp_path) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    backend = "adaface-scrfd-ir101-ms1mv2"
+    runtime.backend_store_for_id(backend).upsert_embeddings(
+        "student-1", [np.ones(512, dtype=np.float32)], backend
+    )
+
+    class TombstoneClient(_IdentitySyncClient):
+        def query(self, path: str, args: dict):
+            if path == "identitySync:listDeletionsForWorker":
+                return [{"embeddingBackend": backend, "label": "student-1"}]
+            return super().query(path, args)
+
+    changed = sync_enrollment_identities(TombstoneClient(), runtime, "secret-token")
+
+    assert changed == 1
+    assert runtime.backend_store_for_id(backend).summaries() == []
+    assert runtime.enrollment_registry_path.exists()
 
 def test_identity_sync_pulls_backend_specific_cloud_identity(tmp_path) -> None:
     runtime = SmartCampusRuntime(

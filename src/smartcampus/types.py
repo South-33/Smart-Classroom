@@ -99,6 +99,7 @@ class IdentityState:
     face_hits: int = 0
     face_checks: int = 0
     last_face_check_frame_index: int = -1
+    last_face_check_sequence_index: int = -1
     last_liveness_status: str = "disabled"
     last_liveness_score: float | None = None
     last_liveness_variance: float | None = None
