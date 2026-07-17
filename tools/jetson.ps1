@@ -61,7 +61,7 @@ function Show-Help {
     Write-Host "  tools\jetson.ps1 sync -WithLivenessTest"
     Write-Host "  tools\jetson.ps1 shell"
     Write-Host "  tools\jetson.ps1 desktop"
-    Write-Host "  tools\jetson.ps1 vnc"
+    Write-Host "  tools\jetson.ps1 vnc [open|install|status|uninstall]"
     Write-Host ""
     Write-Host "Notes:"
     Write-Host "  exec/script automatically cd to the Jetson repo and activate .venv."

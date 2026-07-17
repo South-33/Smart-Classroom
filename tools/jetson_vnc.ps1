@@ -7,11 +7,18 @@ Selects the first reachable configured Jetson route, reuses an existing local
 port 5902 tunnel when present, or starts a hidden SSH tunnel from local 5902 to
 the Jetson-local x11vnc listener on port 5900. TigerVNC is launched when found.
 #>
-param()
+param(
+    [Parameter(Position = 0)]
+    [ValidateSet("open", "install", "uninstall", "status")]
+    [string]$Mode = "open"
+)
 
 $ErrorActionPreference = "Stop"
 . $PSScriptRoot\jetson_env.ps1
 Assert-JetsonClientTools
+
+$taskName = "SmartCampus Jetson VNC Tunnel"
+$tunnelScript = Join-Path $PSScriptRoot "jetson_vnc_tunnel.ps1"
 
 function Test-LocalVncPort {
     $client = [Net.Sockets.TcpClient]::new()
@@ -23,6 +30,60 @@ function Test-LocalVncPort {
     }
     catch { return $false }
     finally { $client.Dispose() }
+}
+
+if ($Mode -eq "install") {
+    $powerShellPath = Join-Path $PSHOME "powershell.exe"
+    $taskArguments = "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$tunnelScript`""
+    $action = New-ScheduledTaskAction -Execute $powerShellPath -Argument $taskArguments
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+    $settings = New-ScheduledTaskSettingsSet `
+        -AllowStartIfOnBatteries `
+        -DontStopIfGoingOnBatteries `
+        -StartWhenAvailable `
+        -ExecutionTimeLimit ([TimeSpan]::Zero) `
+        -MultipleInstances IgnoreNew
+    Register-ScheduledTask `
+        -TaskName $taskName `
+        -Action $action `
+        -Trigger $trigger `
+        -Settings $settings `
+        -Description "Keep the localhost SSH tunnel to the SmartCampus Jetson VNC server available." `
+        -Force | Out-Null
+    Start-ScheduledTask -TaskName $taskName
+    Write-Host "Installed and started the Windows logon VNC tunnel supervisor."
+    exit 0
+}
+
+if ($Mode -eq "uninstall") {
+    $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    if ($null -ne $task) {
+        Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+        Write-Host "Removed the Windows logon VNC tunnel supervisor."
+    }
+    else {
+        Write-Host "The Windows logon VNC tunnel supervisor is not installed."
+    }
+    exit 0
+}
+
+if ($Mode -eq "status") {
+    $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    if ($null -eq $task) {
+        Write-Host "VNC autostart: not installed"
+    }
+    else {
+        $info = Get-ScheduledTaskInfo -TaskName $taskName
+        if ($task.State -eq "Running") {
+            Write-Host "VNC autostart: running"
+        }
+        else {
+            Write-Host ("VNC autostart: {0}; last exit code {1}" -f $task.State, $info.LastTaskResult)
+        }
+    }
+    Write-Host ("Local tunnel : {0}" -f $(if (Test-LocalVncPort) { "ready" } else { "not ready" }))
+    exit 0
 }
 
 if (-not (Test-LocalVncPort)) {

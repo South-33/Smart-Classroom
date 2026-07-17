@@ -38,6 +38,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 link dhcp           Restore the Ethernet adapter to DHCP"
     Write-Host "  .\dev.ps1 jetson doctor       Check SSH and the remote Jetson checkout"
     Write-Host "  .\dev.ps1 jetson vnc          Open the mirrored Jetson desktop"
+    Write-Host "  .\dev.ps1 jetson vnc install  Keep its SSH tunnel alive after Windows logon"
     Write-Host "  .\dev.ps1 jetson help         Show all Jetson commands"
 }
 
