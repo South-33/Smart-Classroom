@@ -4,10 +4,12 @@ import time
 import threading
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QBoxLayout
 import numpy as np
 
 from smartcampus.desktop import (
+    _FullscreenStageWindow,
+    _fullscreen_layout_direction,
     _PreviewFreshnessMonitor,
     fit_frame_to_size,
     format_enrollment_session_summary,
@@ -24,6 +26,29 @@ def _app() -> QApplication:
     if app is None:
         app = QApplication([])
     return app
+
+
+def test_fullscreen_layout_auto_follows_display_shape() -> None:
+    assert _fullscreen_layout_direction("auto", width=1920, height=1080, feed_count=2) == "horizontal"
+    assert _fullscreen_layout_direction("auto", width=1080, height=1920, feed_count=2) == "vertical"
+
+
+def test_fullscreen_layout_honors_explicit_mode_and_single_feed() -> None:
+    assert _fullscreen_layout_direction("vertical", width=1920, height=1080, feed_count=2) == "vertical"
+    assert _fullscreen_layout_direction("horizontal", width=1080, height=1920, feed_count=2) == "horizontal"
+    assert _fullscreen_layout_direction("vertical", width=1080, height=1920, feed_count=1) == "horizontal"
+
+
+def test_fullscreen_window_switches_between_side_and_stack() -> None:
+    _app()
+    window = _FullscreenStageWindow(["A", "B"], layout_mode="horizontal")
+
+    assert window.stage_layout.direction() == QBoxLayout.Direction.LeftToRight
+    window.setLayoutMode("vertical")
+    assert window.stage_layout.direction() == QBoxLayout.Direction.TopToBottom
+    assert window.mode_buttons["vertical"].isChecked()
+
+    window.close()
 
 
 class _FakeDesktopRuntime:

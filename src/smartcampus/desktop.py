@@ -26,6 +26,8 @@ try:  # pragma: no cover - exercised manually when PySide6 is installed
     from PySide6.QtGui import QAction, QColor, QImage, QPainter, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
+        QBoxLayout,
+        QButtonGroup,
         QComboBox,
         QCheckBox,
         QFileDialog,
@@ -42,6 +44,7 @@ try:  # pragma: no cover - exercised manually when PySide6 is installed
         QMessageBox,
         QPushButton,
         QScrollArea,
+        QSizePolicy,
         QSlider,
         QSpinBox,
         QSplitter,
@@ -83,6 +86,23 @@ DIAGNOSTIC_HISTORY_SECONDS = 30.0
 ROOT_DIR = Path(__file__).resolve().parents[2]
 JETSON_RUNTIME_CONFIG = ROOT_DIR / ".codex" / "jetson_runtime_config.json"
 SMARTCAMPUS_CONFIG_ENV = "SMARTCAMPUS_CONFIG"
+
+
+def _fullscreen_layout_direction(
+    mode: str,
+    *,
+    width: int,
+    height: int,
+    feed_count: int,
+) -> str:
+    if feed_count <= 1:
+        return "horizontal"
+    normalized = str(mode).strip().lower()
+    if normalized == "vertical":
+        return "vertical"
+    if normalized == "horizontal":
+        return "horizontal"
+    return "horizontal" if max(1, width) >= max(1, height) * 1.25 else "vertical"
 
 
 def _fps_from_timestamp_window(timestamps_ms: deque[float], current_timestamp_ms: float, window_ms: float) -> float | None:
@@ -334,23 +354,106 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
 
 class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop surface
     closed = Signal()
+    layout_mode_changed = Signal(str)
 
-    def __init__(self, slot_ids: list[str]) -> None:
+    def __init__(self, slot_ids: list[str], *, layout_mode: str = "auto") -> None:
         super().__init__()
         self.setWindowTitle("SmartCampus Camera View")
+        self.slot_ids = list(slot_ids)
+        self.layout_mode = layout_mode if layout_mode in {"auto", "horizontal", "vertical"} else "auto"
+
         container = QWidget()
-        layout = QHBoxLayout(container)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2)
+        root_layout = QVBoxLayout(container)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
+
+        self.toolbar = QWidget()
+        self.toolbar.setObjectName("fullscreenToolbar")
+        toolbar_layout = QHBoxLayout(self.toolbar)
+        toolbar_layout.setContentsMargins(10, 6, 8, 6)
+        toolbar_layout.setSpacing(6)
+        toolbar_layout.addStretch(1)
+        self.mode_group = QButtonGroup(self)
+        self.mode_group.setExclusive(True)
+        self.mode_buttons: dict[str, QPushButton] = {}
+        for mode, label, tooltip in (
+            ("auto", "AUTO", "Choose layout from the display shape"),
+            ("horizontal", "SIDE", "Show feeds side by side"),
+            ("vertical", "STACK", "Stack feeds vertically"),
+        ):
+            button = QPushButton(label)
+            button.setCheckable(True)
+            button.setChecked(mode == self.layout_mode)
+            button.setToolTip(tooltip)
+            button.setFixedHeight(30)
+            button.clicked.connect(
+                lambda checked=False, selected_mode=mode: checked and self.setLayoutMode(selected_mode)
+            )
+            self.mode_group.addButton(button)
+            self.mode_buttons[mode] = button
+            toolbar_layout.addWidget(button)
+        close_button = QPushButton()
+        close_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarNormalButton))
+        close_button.setToolTip("Exit fullscreen")
+        close_button.setFixedSize(34, 30)
+        close_button.clicked.connect(self.close)
+        toolbar_layout.addWidget(close_button)
+        self.toolbar.setVisible(len(self.slot_ids) > 1)
+        root_layout.addWidget(self.toolbar)
+
+        self.stage_host = QWidget()
+        self.stage_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight, self.stage_host)
+        self.stage_layout.setContentsMargins(0, 0, 0, 0)
+        self.stage_layout.setSpacing(2)
         self.labels: dict[str, _VideoStageLabel] = {}
         for slot_id in slot_ids:
             label = _VideoStageLabel(f"CAMERA {slot_id}")
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setMinimumSize(0, 0)
+            label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
             label.setStyleSheet("background: #000; color: #4a6878; border: none;")
             label.double_clicked.connect(self.close)
-            layout.addWidget(label, 1)
+            self.stage_layout.addWidget(label, 1)
             self.labels[slot_id] = label
+        root_layout.addWidget(self.stage_host, 1)
         self.setCentralWidget(container)
+        self.setStyleSheet(
+            "#fullscreenToolbar { background: #060a0d; border-bottom: 1px solid #1a2830; }"
+            "#fullscreenToolbar QPushButton { min-width: 58px; padding: 3px 10px; color: #94a6ae; "
+            "background: #0c1317; border: 1px solid #263238; }"
+            "#fullscreenToolbar QPushButton:checked { color: #dff7ea; background: #123127; "
+            "border-color: #43b77d; }"
+        )
+        self._apply_layout_direction()
+
+    def setLayoutMode(self, mode: str) -> None:  # noqa: N802 - Qt API
+        normalized = mode if mode in {"auto", "horizontal", "vertical"} else "auto"
+        if normalized == self.layout_mode:
+            return
+        self.layout_mode = normalized
+        self.mode_buttons[normalized].setChecked(True)
+        self._apply_layout_direction()
+        self.layout_mode_changed.emit(normalized)
+
+    def _apply_layout_direction(self) -> None:
+        direction = _fullscreen_layout_direction(
+            self.layout_mode,
+            width=self.width(),
+            height=self.height(),
+            feed_count=len(self.slot_ids),
+        )
+        qt_direction = (
+            QBoxLayout.Direction.TopToBottom
+            if direction == "vertical"
+            else QBoxLayout.Direction.LeftToRight
+        )
+        if self.stage_layout.direction() != qt_direction:
+            self.stage_layout.setDirection(qt_direction)
+
+    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
+        super().resizeEvent(event)
+        if self.layout_mode == "auto":
+            self._apply_layout_direction()
 
     def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt API
         if event.key() in {Qt.Key.Key_Escape, Qt.Key.Key_F11}:
@@ -542,6 +645,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.camera_job_payloads: dict[str, dict] = {}
         self.focused_stream_slot = self.ALL_STREAMS_FOCUS
         self._fullscreen_stage_window: _FullscreenStageWindow | None = None
+        self._fullscreen_layout_mode = "auto"
         self._last_focusable_stream_count = 0
         self.current_frame_index = 0
         self.current_video_path: str | None = None
@@ -3633,8 +3737,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
         if self._fullscreen_stage_window is not None:
             self._fullscreen_stage_window.close()
-        window = _FullscreenStageWindow(slots)
+        window = _FullscreenStageWindow(slots, layout_mode=self._fullscreen_layout_mode)
         window.closed.connect(self._clear_fullscreen_stage_window)
+        window.layout_mode_changed.connect(self._remember_fullscreen_layout_mode)
         self._fullscreen_stage_window = window
         for slot_id in slots:
             source = self.stage_labels[slot_id]
@@ -3647,7 +3752,14 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 target.setText(source.text() or f"CAMERA {slot_id}")
             if hasattr(source, "overlayLines"):
                 target.setOverlayLines(source.overlayLines())
+        source_screen = self.screen()
+        if source_screen is not None:
+            window.setGeometry(source_screen.geometry())
         window.showFullScreen()
+
+    def _remember_fullscreen_layout_mode(self, mode: str) -> None:
+        if mode in {"auto", "horizontal", "vertical"}:
+            self._fullscreen_layout_mode = mode
 
     def _clear_fullscreen_stage_window(self) -> None:
         self._fullscreen_stage_window = None
