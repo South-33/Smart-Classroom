@@ -161,6 +161,87 @@ export const deleteForWorker = mutation({
   },
 });
 
+export const renameForWorker = mutation({
+  args: {
+    embeddingBackend: v.string(),
+    oldLabel: v.string(),
+    newLabel: v.string(),
+    workerToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
+    const embeddingBackend = args.embeddingBackend.trim();
+    const oldLabel = args.oldLabel.trim();
+    const newLabel = args.newLabel.trim();
+    if (!embeddingBackend || !oldLabel || !newLabel) throw new Error("Backend and labels are required");
+    if (oldLabel === newLabel) return { renamed: false, unchanged: true };
+
+    const existing = await ctx.db
+      .query("enrollmentIdentities")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", oldLabel))
+      .unique();
+    if (!existing) throw new Error(`Identity '${oldLabel}' was not found`);
+    const collision = await ctx.db
+      .query("enrollmentIdentities")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", newLabel))
+      .unique();
+    if (collision) throw new Error(`Identity '${newLabel}' already exists`);
+
+    const oldDeletion = await ctx.db
+      .query("enrollmentIdentityDeletions")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", oldLabel))
+      .unique();
+    if (oldDeletion) {
+      await ctx.db.patch(oldDeletion._id, { deletedAt: Date.now() });
+    } else {
+      await ctx.db.insert("enrollmentIdentityDeletions", { embeddingBackend, label: oldLabel, deletedAt: Date.now() });
+    }
+    const newDeletion = await ctx.db
+      .query("enrollmentIdentityDeletions")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", newLabel))
+      .unique();
+    if (newDeletion) await ctx.db.delete(newDeletion._id);
+    await ctx.db.patch(existing._id, {
+      label: newLabel,
+      revision: existing.revision + 1,
+      updatedAt: Date.now(),
+    });
+    return { renamed: true, oldLabel, newLabel };
+  },
+});
+
+export const clearBackendForWorker = mutation({
+  args: {
+    embeddingBackend: v.string(),
+    labels: v.array(v.string()),
+    workerToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
+    const embeddingBackend = args.embeddingBackend.trim();
+    if (!embeddingBackend) throw new Error("Backend is required");
+    const identities = await ctx.db
+      .query("enrollmentIdentities")
+      .withIndex("by_backend", (q) => q.eq("embeddingBackend", embeddingBackend))
+      .collect();
+    const now = Date.now();
+    const labels = new Set(args.labels.map((label) => label.trim()).filter(Boolean));
+    for (const identity of identities) {
+      await ctx.db.delete(identity._id);
+      labels.add(identity.label);
+    }
+    for (const label of labels) {
+      const deletion = await ctx.db
+        .query("enrollmentIdentityDeletions")
+        .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", label))
+        .unique();
+      if (deletion) await ctx.db.patch(deletion._id, { deletedAt: now });
+      else await ctx.db.insert("enrollmentIdentityDeletions", { embeddingBackend, label, deletedAt: now });
+    }
+    return { deleted: identities.length, tombstoned: labels.size };
+  },
+});
+
 export const reviveForWorker = mutation({
   args: {
     embeddingBackend: v.string(),

@@ -791,6 +791,55 @@ def test_enrollment_tab_poll_refresh_picks_up_new_profiles() -> None:
     window.close()
 
 
+def test_enrollment_tab_routes_cloud_backed_rename_and_clear_through_puller() -> None:
+    _app()
+    runtime = _FakeDesktopRuntime()
+    runtime.identity_profiles_payload = {
+        "profiles": [
+            {
+                "kind": "enrollment",
+                "id": "OldName",
+                "label": "OldName",
+                "embedding_count": 8,
+                "rating": {},
+            }
+        ]
+    }
+
+    class FakePuller:
+        worker_token = "secret-token"
+
+        def __init__(self) -> None:
+            self.calls = []
+
+        def status_text(self):
+            return "ready"
+
+        def stop(self):
+            return None
+
+        def rename_identity(self, backend, old_label, new_label):
+            self.calls.append(("rename", backend, old_label, new_label))
+
+        def clear_backend(self, backend):
+            self.calls.append(("clear", backend))
+
+    puller = FakePuller()
+    window = DesktopWindow(runtime, hosted_enrollment_puller=puller)
+    window.tabs.setCurrentIndex(1)
+    window.identity_table.selectRow(0)
+    window.identity_name.setText("NewName")
+
+    window._rename_identity()
+    window._clear_enrollment_store()
+
+    assert puller.calls == [
+        ("rename", "adaface-scrfd-ir101-ms1mv2", "OldName", "NewName"),
+        ("clear", "adaface-scrfd-ir101-ms1mv2"),
+    ]
+    window.close()
+
+
 def test_desktop_metrics_trend_is_text_stats_without_sparkline() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())

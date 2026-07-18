@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import hashlib
 import json
 from pathlib import Path
 import platform
@@ -36,6 +37,31 @@ RUNTIME_DIR = ROOT_DIR / "data" / "runtime"
 LEGACY_ACTIVE_ENROLLMENT_PATH = RUNTIME_DIR / "active_enrollment.json"
 ENROLLMENT_REGISTRY_PATH = RUNTIME_DIR / "enrollment_registry.json"
 GUEST_MEMORY_PATH = RUNTIME_DIR / "guest_memory.json"
+PROFILE_QUALITY_CACHE_VERSION = 1
+
+
+def _enrollment_rating_fingerprint(embedding_backend: str, record, records, config) -> str:
+    digest = hashlib.sha256()
+    digest.update(f"enrollment-rating-v{PROFILE_QUALITY_CACHE_VERSION}\0{embedding_backend}\0".encode("utf-8"))
+    digest.update(repr(config).encode("utf-8"))
+    for candidate in sorted(records, key=lambda item: item.label):
+        digest.update(b"\0label\0")
+        digest.update(candidate.label.encode("utf-8"))
+        for embedding in candidate.embeddings:
+            digest.update(np.asarray(embedding, dtype=np.float32).reshape(-1).tobytes())
+        if candidate is record:
+            for sample in candidate.samples or []:
+                digest.update(
+                    repr(
+                        (
+                            sample.quality_score, sample.usefulness, sample.liveness_status,
+                            sample.liveness_score, sample.embedding_norm, sample.pose_bucket,
+                            sample.face_size, sample.frame_index, sample.timestamp_ms,
+                            sample.bucket, sample.diversity_score, sample.is_template,
+                        )
+                    ).encode("utf-8")
+                )
+    return digest.hexdigest()
 
 
 def _guest_possible_enrollment_matches(profile, enrollment_records, config) -> list[dict]:
@@ -133,10 +159,12 @@ class SmartCampusRuntime:
         self.enrollment_registry_path = enrollment_registry_path
         self.legacy_active_enrollment_path = legacy_active_enrollment_path
         self.guest_memory_path = guest_memory_path
+        self.profile_quality_cache_path = self.runtime_dir / "profile_quality_cache.json"
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
         self.enrollment_lock = threading.RLock()
         self.guest_memory_lock = threading.RLock()
         self.preview_lock = threading.RLock()
+        self.profile_quality_cache_lock = threading.RLock()
         self.preview_sessions: dict[int, dict] = {}
         self.enrollment_registry = EnrollmentRegistry.load(
             self.enrollment_registry_path,
@@ -147,8 +175,43 @@ class SmartCampusRuntime:
             self.guest_memory_path,
             config=default_app_config().guest_memory,
         )
+        self._profile_quality_cache = self._load_profile_quality_cache()
         self.job_manager = JobManager(self.jobs_dir)
         self.benchmark_manager = BenchmarkManager(self.benchmarks_dir, self.job_manager)
+
+    def _load_profile_quality_cache(self) -> dict[str, dict]:
+        try:
+            payload = json.loads(self.profile_quality_cache_path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, OSError, ValueError, TypeError):
+            return {}
+        if payload.get("version") != PROFILE_QUALITY_CACHE_VERSION or not isinstance(payload.get("ratings"), dict):
+            return {}
+        return {str(key): value for key, value in payload["ratings"].items() if isinstance(value, dict)}
+
+    def _save_profile_quality_cache(self) -> None:
+        self._profile_quality_cache = dict(list(self._profile_quality_cache.items())[-512:])
+        payload = {"version": PROFILE_QUALITY_CACHE_VERSION, "ratings": self._profile_quality_cache}
+        temporary_path = self.profile_quality_cache_path.with_suffix(".tmp")
+        temporary_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temporary_path.replace(self.profile_quality_cache_path)
+
+    def _cached_enrollment_rating(self, embedding_backend: str, record, records, config) -> tuple[dict, bool]:
+        key = _enrollment_rating_fingerprint(embedding_backend, record, records, config)
+        with self.profile_quality_cache_lock:
+            cached = self._profile_quality_cache.get(key)
+        if cached is not None:
+            return cached, True
+        comparisons = embedding_profiles_from_enrollment_records(records)
+        payload = rate_enrollment_record(record, config=config, comparison_profiles=comparisons).to_payload()
+        with self.profile_quality_cache_lock:
+            self._profile_quality_cache[key] = payload
+            try:
+                self._save_profile_quality_cache()
+            except OSError:
+                # Ratings remain available in-memory if a deployment's runtime
+                # directory becomes temporarily read-only.
+                pass
+        return payload, False
 
     @property
     def preview_capture(self) -> cv2.VideoCapture | None:
@@ -455,27 +518,33 @@ class SmartCampusRuntime:
             guest_profiles = [profile for profile in self.guest_memory_store.profiles if not profile.is_resolved]
             guest_config = self.guest_memory_store.config
 
-        comparisons = (
+        guest_comparisons = (
             embedding_profiles_from_enrollment_records(enrollment_records)
             + embedding_profiles_from_guest_profiles(guest_profiles)
         )
         profiles: list[dict] = []
         for record in enrollment_records:
-            report = rate_enrollment_record(record, config=guest_config, comparison_profiles=comparisons)
-            payload = report.to_payload()
+            payload, rating_cached = self._cached_enrollment_rating(
+                embedding_backend, record, enrollment_records, guest_config
+            )
+            captured_count = sum(1 for sample in (record.samples or []) if not sample.is_template)
+            template_count = sum(1 for sample in (record.samples or []) if sample.is_template)
             profiles.append(
                 {
                     "kind": "enrollment",
                     "id": record.label,
                     "label": record.label,
                     "embedding_count": len(record.embeddings),
-                    "sample_count": 0 if record.samples is None else len(record.samples),
+                    "captured_embedding_count": captured_count,
+                    "template_embedding_count": template_count,
+                    "sample_count": captured_count,
                     "metadata": "samples" if record.samples else "embeddings_only",
                     "rating": payload,
+                    "rating_cached": rating_cached,
                 }
             )
         for profile in guest_profiles:
-            report = rate_guest_profile(profile, config=guest_config, comparison_profiles=comparisons)
+            report = rate_guest_profile(profile, config=guest_config, comparison_profiles=guest_comparisons)
             payload = report.to_payload()
             profiles.append(
                 {

@@ -280,6 +280,102 @@ def test_runtime_identity_profiles_include_enrollment_and_guests(tmp_path) -> No
     assert "metadata_missing" not in enrollment_profile["rating"]["sample_ratings"][0]["reasons"]
 
 
+def test_enrollment_rating_cache_persists_and_refreshes_for_confusion_risk(tmp_path) -> None:
+    registry_path = tmp_path / "runtime" / "registry.json"
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=registry_path,
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    backend = "adaface-scrfd-ir101-ms1mv2"
+    store = runtime.backend_store_for_id(backend)
+    store.upsert_samples(
+        "South",
+        [
+            EnrollmentSample(embedding=np.array([1.0, 0.0], dtype=np.float32), quality_score=0.9, pose_bucket="frontal"),
+            EnrollmentSample(
+                embedding=np.array([0.99, 0.01], dtype=np.float32),
+                quality_score=0.9,
+                pose_bucket="template",
+                is_template=True,
+            ),
+        ],
+        backend,
+    )
+    runtime.enrollment_registry.save(registry_path)
+
+    first = runtime.get_identity_profiles(backend)["profiles"][0]
+    second = runtime.get_identity_profiles(backend)["profiles"][0]
+
+    assert first["rating_cached"] is False
+    assert second["rating_cached"] is True
+    assert first["embedding_count"] == 2
+    assert first["captured_embedding_count"] == 1
+    assert first["template_embedding_count"] == 1
+    assert first["rating"]["sample_count"] == 1
+
+    restarted = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs-2",
+        benchmarks_dir=tmp_path / "benchmarks-2",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=registry_path,
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    assert restarted.get_identity_profiles(backend)["profiles"][0]["rating_cached"] is True
+
+    restarted.backend_store_for_id(backend).upsert_embeddings(
+        "NearSouth", [np.array([0.999, 0.01], dtype=np.float32)], backend
+    )
+    refreshed = restarted.get_identity_profiles(backend)["profiles"]
+    south = next(profile for profile in refreshed if profile["label"] == "South")
+    assert south["rating_cached"] is False
+    assert south["rating"]["status"] == "confusion_risk"
+
+
+def test_hosted_identity_rename_and_clear_update_cloud_before_local(tmp_path) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    backend = "adaface-scrfd-ir101-ms1mv2"
+    runtime.backend_store_for_id(backend).upsert_embeddings(
+        "OldName", [np.ones(2, dtype=np.float32)], backend
+    )
+    puller = HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="secret-token",
+    )
+
+    class RecordingClient:
+        def __init__(self) -> None:
+            self.calls = []
+
+        def mutation(self, path, args):
+            self.calls.append((path, args))
+            return {}
+
+    client = RecordingClient()
+    puller.client = client
+
+    puller.rename_identity(backend, "OldName", "NewName")
+    assert [call[0] for call in client.calls[:2]] == [
+        "identitySync:mergeForWorker",
+        "identitySync:renameForWorker",
+    ]
+    assert runtime.backend_store_for_id(backend).summaries() == [{"label": "NewName", "embedding_count": 1}]
+
+    puller.clear_backend(backend)
+    assert client.calls[2][0] == "identitySync:clearBackendForWorker"
+    assert client.calls[2][1]["labels"] == ["NewName"]
+    assert runtime.backend_store_for_id(backend).summaries() == []
+
+
 def test_runtime_guest_profile_reports_possible_enrollment_match(tmp_path) -> None:
     runtime = SmartCampusRuntime(
         jobs_dir=tmp_path / "jobs",

@@ -30,7 +30,8 @@ ENROLLMENT_CAPTURE_PLAN = (
     ("left", 1, "Turn farther left"),
     ("right_34", 1, "Turn partly right"),
     ("right", 1, "Turn farther right"),
-    ("vertical", 1, "Tilt slightly up")
+    ("vertical", 1, "Lift your chin slightly"),
+    ("down", 1, "Lower your chin slightly")
 )
 ENROLLMENT_TARGET_SAMPLES = sum(target for _bucket, target, _instruction in ENROLLMENT_CAPTURE_PLAN)
 ENROLLMENT_DURATION_SECONDS = 10.0
@@ -2101,6 +2102,8 @@ class JobManager:
                 return "Turn farther right"
             if target_bucket == "vertical":
                 return "Tilt your head up a bit more"
+            if target_bucket == "down":
+                return "Lower your chin a bit more"
             return "Face the camera clearly"
 
         if target_bucket == "frontal":
@@ -2140,9 +2143,13 @@ class JobManager:
                 return "Level your face, then turn partly right"
             return "Turn partly right"
         if target_bucket == "vertical":
-            if pose_bucket == "vertical":
+            if track.pose_pitch_deg is not None and float(track.pose_pitch_deg) >= session.pose_vertical_pitch_min_deg:
                 return "Hold steady with your chin lifted"
             return "Tilt your head up a bit more"
+        if target_bucket == "down":
+            if track.pose_pitch_deg is not None and float(track.pose_pitch_deg) <= -session.pose_vertical_pitch_min_deg:
+                return "Hold steady with your chin lowered"
+            return "Lower your chin a bit more"
         return "Face the camera clearly"
 
     def _pose_verified_for_target(
@@ -2182,7 +2189,17 @@ class JobManager:
         elif target_bucket == "right":
             verified = self._track_yaw_in_range(track, 38.0, 58.0)
         elif target_bucket == "vertical":
-            verified = track.pose_bucket == "vertical" and bool(track.pose_verified)
+            verified = (
+                track.pose_pitch_deg is not None
+                and float(track.pose_pitch_deg) >= session.pose_vertical_pitch_min_deg
+                and bool(track.pose_verified)
+            )
+        elif target_bucket == "down":
+            verified = (
+                track.pose_pitch_deg is not None
+                and float(track.pose_pitch_deg) <= -session.pose_vertical_pitch_min_deg
+                and bool(track.pose_verified)
+            )
         else:
             verified = track.pose_bucket == target_bucket and bool(track.pose_verified)
 

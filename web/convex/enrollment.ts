@@ -18,7 +18,7 @@ export const createSession = mutation({
       deviceLabel: args.deviceLabel,
       frameCount: 0,
       acceptedCount: 0,
-      targetCount: args.targetCount ?? 8,
+      targetCount: args.targetCount ?? 7,
       savedEmbeddingCount: 0,
       templateEmbeddingCount: 0,
       createdAt: now,

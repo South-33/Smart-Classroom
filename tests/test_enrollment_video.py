@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
-from smartcampus.enrollment_video import _evaluate_frame
+from smartcampus.enrollment_video import _evaluate_frame, _pose_matches_target
 from smartcampus.types import FaceObservation, FacePose
 
 
@@ -114,3 +114,13 @@ def test_untrusted_side_prompt_still_rejects_profile_geometry_quality_reason() -
 
     assert sample is None
     assert result.latest_rejection_reason == "Face quality deferred: profile_or_cheek"
+
+
+def test_vertical_enrollment_prompts_distinguish_chin_up_and_down() -> None:
+    up = FacePose(yaw_deg=0.0, pitch_deg=22.0, roll_deg=0.0, face_size=96, bucket="vertical", verified=True, reason="up")
+    down = FacePose(yaw_deg=0.0, pitch_deg=-22.0, roll_deg=0.0, face_size=96, bucket="vertical", verified=True, reason="down")
+
+    assert _pose_matches_target(up, "vertical") is True
+    assert _pose_matches_target(up, "down") is False
+    assert _pose_matches_target(down, "vertical") is False
+    assert _pose_matches_target(down, "down") is True

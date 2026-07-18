@@ -1,6 +1,6 @@
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 
-export type PoseBucket = "frontal" | "left_34" | "right_34" | "left" | "right" | "up";
+export type PoseBucket = "frontal" | "left_34" | "right_34" | "left" | "right" | "up" | "down";
 
 export type PoseTarget = {
   bucket: PoseBucket;
@@ -169,6 +169,7 @@ const POSE_GUIDE_PATHS: Record<PoseBucket, StaticGuidePath[]> = {
   left: LEFT_GUIDE,
   right: mirrorGuide(LEFT_GUIDE),
   up: UP_GUIDE,
+  down: UP_GUIDE,
 };
 
 const POSE_TARGETS: PoseTarget[] = [
@@ -178,6 +179,7 @@ const POSE_TARGETS: PoseTarget[] = [
   { bucket: "left", title: "Turn left", instruction: "Use a deeper left turn", yaw: [-58, -38], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "right", title: "Turn right", instruction: "Use a deeper right turn", yaw: [38, 58], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [20, 36], roll: [-12, 12] },
+  { bucket: "down", title: "Lower chin", instruction: "Keep eyes visible while lowering slightly", yaw: [-16, 16], pitch: [-36, -20], roll: [-12, 12] },
 ];
 
 const HOLD_MS = 700;

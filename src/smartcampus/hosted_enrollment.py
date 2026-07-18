@@ -550,6 +550,41 @@ class HostedEnrollmentPuller:
         )
         self.runtime.delete_active_enrollment(label, embedding_backend)
 
+    def rename_identity(self, embedding_backend: str, old_label: str, new_label: str) -> None:
+        if not self.worker_token:
+            raise RuntimeError("Cloud identity rename requires MODEL_WORKER_TOKEN")
+        with self.runtime.enrollment_lock:
+            store = self.runtime.enrollment_registry.get_store(embedding_backend)
+            record = next((item for item in store.records if item.label == old_label), None)
+            if record is None:
+                raise KeyError("Identity not found")
+            identity = _identity_payload(record.label, list(record.embeddings))
+        self.client.mutation(
+            "identitySync:mergeForWorker",
+            {"embeddingBackend": embedding_backend, **identity, "workerToken": self.worker_token},
+        )
+        self.client.mutation(
+            "identitySync:renameForWorker",
+            {
+                "embeddingBackend": embedding_backend,
+                "oldLabel": old_label,
+                "newLabel": new_label,
+                "workerToken": self.worker_token,
+            },
+        )
+        self.runtime.rename_active_enrollment(old_label, new_label, embedding_backend)
+
+    def clear_backend(self, embedding_backend: str) -> None:
+        if not self.worker_token:
+            raise RuntimeError("Cloud identity clear requires MODEL_WORKER_TOKEN")
+        with self.runtime.enrollment_lock:
+            labels = [record.label for record in self.runtime.enrollment_registry.get_store(embedding_backend).records]
+        self.client.mutation(
+            "identitySync:clearBackendForWorker",
+            {"embeddingBackend": embedding_backend, "labels": labels, "workerToken": self.worker_token},
+        )
+        self.runtime.clear_active_enrollment(embedding_backend)
+
     def retry_session(self, session_id: str) -> None:
         self.client.mutation(
             "enrollment:retrySessionForWorker",

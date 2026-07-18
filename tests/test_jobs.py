@@ -132,7 +132,7 @@ def test_start_enrollment_session_creates_collecting_state(tmp_path) -> None:
 
     assert session["status"] == "collecting"
     assert session["accepted_count"] == 0
-    assert session["target_count"] == 6
+    assert session["target_count"] == 7
     assert session["coverage"][0]["bucket"] == "frontal"
     assert session["pose_target_bucket"] == "frontal"
     assert session["pose_streak_count"] == 1
@@ -206,17 +206,16 @@ def test_commit_completed_session_persists_all_embeddings(tmp_path) -> None:
         np.array([0.994, 0.026], dtype=np.float32),
         np.array([0.993, -0.031], dtype=np.float32),
         np.array([0.991, 0.038], dtype=np.float32),
-        np.array([0.989, -0.044], dtype=np.float32),
-        np.array([0.988, 0.049], dtype=np.float32)
+        np.array([0.989, -0.044], dtype=np.float32)
     ]
     session.status = "completed"
 
     payload = manager.commit_enrollment_session(record, track_id=1, store=store)
 
     assert payload["persisted"] is True
-    assert payload["saved_embedding_count"] == 9
+    assert payload["saved_embedding_count"] == 8
     assert payload["template_embedding_count"] == 1
-    assert store.summaries() == [{"label": "ASouth", "embedding_count": 9}]
+    assert store.summaries() == [{"label": "ASouth", "embedding_count": 8}]
 
 
 def test_commit_completed_session_persists_sample_metadata(tmp_path) -> None:

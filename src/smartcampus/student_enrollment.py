@@ -8,7 +8,13 @@ from typing import Any, Callable
 from uuid import uuid4
 
 from .config import AppConfig
-from .enrollment_video import VideoEnrollmentResult, enroll_from_frame_files, enroll_from_video, video_enrollment_result_payload
+from .enrollment_video import (
+    TARGET_SAMPLE_COUNT,
+    VideoEnrollmentResult,
+    enroll_from_frame_files,
+    enroll_from_video,
+    video_enrollment_result_payload,
+)
 from .identity import EnrollmentStore
 
 
@@ -33,7 +39,7 @@ class StudentEnrollmentSession:
     error: str | None = None
     latest_rejection_reason: str | None = None
     accepted_count: int = 0
-    target_count: int = 8
+    target_count: int = TARGET_SAMPLE_COUNT
     saved_embedding_count: int = 0
     template_embedding_count: int = 0
     quality_score: float | None = None

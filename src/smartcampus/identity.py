@@ -160,9 +160,16 @@ class EnrollmentStore:
 
     def rename(self, old_label: str, new_label: str) -> bool:
         with self._lock:
+            old_label = old_label.strip()
+            new_label = new_label.strip()
+            if not new_label:
+                raise ValueError("Enrollment label cannot be empty")
             record = self._find_record(old_label)
             if record is None:
                 return False
+            existing = self._find_record(new_label)
+            if existing is not None and existing is not record:
+                raise ValueError(f"Identity '{new_label}' already exists")
             record.label = new_label
             return True
 

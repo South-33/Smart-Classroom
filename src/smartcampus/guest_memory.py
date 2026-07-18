@@ -588,7 +588,7 @@ def _should_replace_sample(existing: GuestSample, candidate: GuestSample) -> boo
 
 def _select_profile_samples(samples: list[GuestSample], limit: int) -> list[GuestSample]:
     selected: list[GuestSample] = []
-    for pose in ("frontal", "left_34", "left", "right_34", "right", "vertical", None):
+    for pose in ("frontal", "left_34", "left", "right_34", "right", "vertical", "down", None):
         pose_samples = [sample for sample in samples if sample.pose_bucket == pose]
         if not pose_samples:
             continue
@@ -622,7 +622,7 @@ def _diversity_component(samples: list[GuestSample]) -> float:
 def _pose_score(bucket: str | None) -> float:
     if bucket == "frontal":
         return 1.0
-    if bucket in {"left_34", "right_34", "left", "right", "vertical"}:
+    if bucket in {"left_34", "right_34", "left", "right", "vertical", "down"}:
         return 0.72
     return 0.55
 

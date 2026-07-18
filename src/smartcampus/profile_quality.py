@@ -11,7 +11,7 @@ from .identity import EnrollmentRecord, EnrollmentSample
 from .utils import cosine_similarity, l2_normalize
 
 
-POSE_BUCKETS = ("frontal", "left_34", "left", "right_34", "right", "vertical")
+POSE_BUCKETS = ("frontal", "left_34", "left", "right_34", "right", "vertical", "down")
 
 
 class ProfileLike(Protocol):
@@ -118,10 +118,11 @@ def rate_enrollment_record(
     config: GuestMemoryConfig | None = None,
     comparison_profiles: Iterable[EmbeddingProfile] = (),
 ) -> ProfileQualityReport:
-    metadata_is_known = bool(record.samples)
+    captured_samples = [sample for sample in (record.samples or []) if not sample.is_template]
+    metadata_is_known = bool(captured_samples)
     samples = (
-        [_guest_sample_from_enrollment_sample(sample, index) for index, sample in enumerate(record.samples or [])]
-        if record.samples
+        [_guest_sample_from_enrollment_sample(sample, index) for index, sample in enumerate(captured_samples)]
+        if captured_samples
         else [
             GuestSample(
                 embedding=np.asarray(embedding, dtype=np.float32),
@@ -357,17 +358,19 @@ def _coverage(samples: list[GuestSample]) -> float:
     buckets = {sample.pose_bucket for sample in samples if sample.pose_bucket}
     score = 0.0
     if "frontal" in buckets:
-        score += 0.38
+        score += 0.32
     if "left_34" in buckets:
-        score += 0.12
-    if "right_34" in buckets:
-        score += 0.12
-    if "left" in buckets:
-        score += 0.14
-    if "right" in buckets:
-        score += 0.14
-    if "vertical" in buckets:
         score += 0.10
+    if "right_34" in buckets:
+        score += 0.10
+    if "left" in buckets:
+        score += 0.12
+    if "right" in buckets:
+        score += 0.12
+    if "vertical" in buckets:
+        score += 0.08
+    if "down" in buckets:
+        score += 0.08
     useful_count = sum(1 for sample in samples if sample.usefulness >= 0.72)
     score += min(0.12, useful_count * 0.03)
     return _clamp01(score)

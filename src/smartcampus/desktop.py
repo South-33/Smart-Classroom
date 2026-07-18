@@ -3878,7 +3878,14 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         backend_id = self._selected_backend_id()
         if backend_id is None:
             return
-        self.runtime.clear_active_enrollment(backend_id)
+        try:
+            if self.hosted_enrollment_puller is not None and self.hosted_enrollment_puller.worker_token:
+                self.hosted_enrollment_puller.clear_backend(backend_id)
+            else:
+                self.runtime.clear_active_enrollment(backend_id)
+        except Exception as exc:  # pragma: no cover - UI surface
+            self._show_error(str(exc))
+            return
         self._refresh_active_enrollment()
 
     def _sync_identity_selection(self) -> None:
@@ -3899,6 +3906,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             f"score {rating.get('score_10')} / 10 | {rating.get('status')}",
             f"cohesion {rating.get('cohesion')} | coverage {rating.get('coverage')} | separation {rating.get('separation_score')}",
         ]
+        if identity.get("kind") == "enrollment" and identity.get("template_embedding_count"):
+            lines.insert(
+                1,
+                f"{identity.get('captured_embedding_count', 0)} captured + "
+                f"{identity.get('template_embedding_count', 0)} matching template",
+            )
         if rating.get("nearest_other_label") is not None:
             lines.append(f"nearest {rating.get('nearest_other_label')} sim {rating.get('nearest_other_similarity')}")
         possible_matches = identity.get("possible_matches") or []
@@ -3940,6 +3953,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         try:
             if identity["kind"] == "guest":
                 self.runtime.rename_guest_profile(identity["id"], new_label)
+            elif self.hosted_enrollment_puller is not None and self.hosted_enrollment_puller.worker_token:
+                self.hosted_enrollment_puller.rename_identity(backend_id, identity["label"], new_label)
             else:
                 self.runtime.rename_active_enrollment(identity["label"], new_label, backend_id)
         except Exception as exc:  # pragma: no cover - UI surface

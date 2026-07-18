@@ -75,7 +75,7 @@ type FrameGuidanceMetadata = {
 };
 type CaptureStep = PoseTarget & {
   id: string;
-  uploadBucket: "frontal" | "left_34" | "right_34" | "left" | "right" | "vertical";
+  uploadBucket: "frontal" | "left_34" | "right_34" | "left" | "right" | "vertical" | "down";
 };
 type UploadProgress = {
   phase: "idle" | "creating" | "preparing" | "uploading" | "marking" | "uploaded" | "processing" | "completed" | "failed";
@@ -84,7 +84,7 @@ type UploadProgress = {
   total: number;
   detail?: string;
 };
-type AppRoute = "station" | "student" | "student2" | "student3";
+type AppRoute = "station" | "student";
 type CaptureUx = "standard" | "nose-match" | "sweep";
 
 function inferApiBase(): string {
@@ -138,6 +138,7 @@ const CAPTURE_STEPS: CaptureStep[] = [
   { ...POSE_TARGET_BY_BUCKET.right_34, id: "right-34-1", uploadBucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn" },
   { ...POSE_TARGET_BY_BUCKET.right, id: "right-1", uploadBucket: "right", title: "Turn right", instruction: "Use a deeper right turn" },
   { ...POSE_TARGET_BY_BUCKET.up, id: "vertical-1", uploadBucket: "vertical", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly" },
+  { ...POSE_TARGET_BY_BUCKET.down, id: "down-1", uploadBucket: "down", title: "Lower chin", instruction: "Keep eyes visible while lowering slightly" },
 ];
 const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
 function formatBucket(bucket: string): string {
@@ -147,6 +148,7 @@ function formatBucket(bucket: string): string {
   if (bucket === "left") return "Left";
   if (bucket === "right") return "Right";
   if (bucket === "vertical") return "Up";
+  if (bucket === "down") return "Down";
   return bucket;
 }
 
@@ -408,8 +410,6 @@ function HostedConfigError() {
 }
 
 function routeFromPathname(pathname: string): AppRoute {
-  if (pathname.includes("student3")) return "student3";
-  if (pathname.includes("student2")) return "student2";
   if (pathname.includes("student")) return "student";
   return "station";
 }
@@ -423,15 +423,18 @@ function RoutedApp({ storageMode }: { storageMode: "fastapi" | "convex-r2" }) {
   }
 
   useEffect(() => {
+    if (route === "student" && window.location.pathname !== "/student") {
+      window.history.replaceState(null, "", "/student");
+    }
     const onPopState = () => setRoute(routeFromPathname(window.location.pathname));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  return route === "student" || route === "student2" || route === "student3"
+  return route === "student"
     ? storageMode === "convex-r2"
-      ? <ConvexStudentCapture onNavigate={navigate} ux={route === "student2" ? "nose-match" : route === "student3" ? "sweep" : "standard"} />
-      : <StudentCapture onNavigate={navigate} storageMode="fastapi" ux={route === "student2" ? "nose-match" : route === "student3" ? "sweep" : "standard"} />
+      ? <ConvexStudentCapture onNavigate={navigate} ux="sweep" />
+      : <StudentCapture onNavigate={navigate} storageMode="fastapi" ux="sweep" />
     : <Station onNavigate={navigate} storageMode={storageMode} />;
 }
 
@@ -622,9 +625,7 @@ function Station({ onNavigate, storageMode }: { onNavigate: (route: AppRoute) =>
           <h1>Enrollment Station</h1>
         </div>
         <div className="header-actions">
-          <button className="ghost-button" onClick={() => onNavigate("student")}>Open student view</button>
-          <button className="ghost-button" onClick={() => onNavigate("student2")}>Open student2 view</button>
-          <button className="ghost-button" onClick={() => onNavigate("student3")}>Open student3 (sweep) view</button>
+          <button className="ghost-button" onClick={() => onNavigate("student")}>Open enrollment</button>
           <div className={`health-pill ${storageMode === "convex-r2" ? "ready" : health}`}>
             <span />{storageMode === "convex-r2" ? "Convex ready" : health === "ready" ? "Backend ready" : health}
           </div>
@@ -635,8 +636,7 @@ function Station({ onNavigate, storageMode }: { onNavigate: (route: AppRoute) =>
         <div>
           <span className="eyebrow">Student web link</span>
           <div style={{ display: "flex", flexDirection: "column", gap: "4px", margin: "8px 0" }}>
-            <strong>Standard: {studentUrl}</strong>
-            <strong>Dynamic Sweep: {`${window.location.origin}/student3`}</strong>
+            <strong>Enrollment: {studentUrl}</strong>
           </div>
           <p>Open this on the phone browser for the web enrollment flow. Use the Vercel HTTPS URL once deployed; local LAN HTTP can block iPhone camera.</p>
         </div>
@@ -753,6 +753,9 @@ function StudentCapture({
       } else if (!sweepCapturedBuckets.includes("up")) {
         primary = "Slowly tilt your chin up";
         secondary = "Lift chin";
+      } else if (!sweepCapturedBuckets.includes("down")) {
+        primary = "Slowly lower your chin";
+        secondary = "Lower chin";
       } else {
         primary = "All angles captured!";
         secondary = "Uploading...";
@@ -864,6 +867,7 @@ function StudentCapture({
           right_34: -999999,
           right: -999999,
           up: -999999,
+          down: -999999,
         };
         sweepMetadataRef.current = {};
         setSweepCapturedBuckets([]);
@@ -1029,6 +1033,11 @@ function StudentCapture({
               match: pitch >= 20 && pitch <= 38 && yaw >= -16 && yaw <= 16,
               score: Math.min(100, Math.round((pitch / 30) * 100)),
             },
+            {
+              bucket: "down",
+              match: pitch >= -38 && pitch <= -20 && yaw >= -16 && yaw <= 16,
+              score: Math.min(100, Math.round((-pitch / 30) * 100)),
+            },
           ];
 
           let updatedAny = false;
@@ -1066,7 +1075,7 @@ function StudentCapture({
               captureFlashTimeoutRef.current = null;
             }, 300);
 
-            if (capturedList.length === 6) {
+            if (capturedList.length === TARGET_FRAME_COUNT) {
               void finishSweep();
               return;
             }
@@ -1125,7 +1134,7 @@ function StudentCapture({
     if (uploadingRef.current) return;
 
     // Check if we are missing any slots before finalizing
-    const required = ["frontal", "left_34", "left", "right_34", "right", "up"];
+    const required = ["frontal", "left_34", "left", "right_34", "right", "up", "down"];
     const missing = required.filter(b => !sweepBestScoresRef.current[b] || sweepBestScoresRef.current[b] === -999999);
     
     if (missing.length > 0) {
@@ -1153,8 +1162,8 @@ function StudentCapture({
     setUploading(true);
     setGuidance(null);
 
-    const buckets = ["frontal", "left_34", "left", "right_34", "right", "up"];
-    const uploadBuckets = ["frontal", "left_34", "left", "right_34", "right", "vertical"];
+    const buckets = ["frontal", "left_34", "left", "right_34", "right", "up", "down"];
+    const uploadBuckets: CapturedFrame["step"][] = ["frontal", "left_34", "left", "right_34", "right", "vertical", "down"];
     const frames: CapturedFrame[] = [];
 
     const promises = buckets.map(async (bucket, index) => {

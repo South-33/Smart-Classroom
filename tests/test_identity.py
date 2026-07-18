@@ -86,6 +86,17 @@ def test_match_uses_distinct_labels_for_second_best() -> None:
     assert result.score_margin == pytest.approx(result.best_score - result.second_score)
 
 
+def test_rename_rejects_an_existing_identity_label() -> None:
+    store = EnrollmentStore([], embedding_backend="adaface-test")
+    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], "adaface-test")
+    store.add("bob", [np.array([0.0, 1.0], dtype=np.float32)], "adaface-test")
+
+    with pytest.raises(ValueError, match="already exists"):
+        store.rename("alice", "bob")
+
+    assert [summary["label"] for summary in store.summaries()] == ["alice", "bob"]
+
+
 def test_registry_loads_legacy_store_and_persists_multiple_backends(tmp_path) -> None:
     legacy_path = tmp_path / "active_enrollment.json"
     registry_path = tmp_path / "enrollment_registry.json"

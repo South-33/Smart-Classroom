@@ -22,7 +22,8 @@ CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
     ("left", 1, "Turn farther left"),
     ("right_34", 1, "Turn partly right"),
     ("right", 1, "Turn farther right"),
-    ("vertical", 1, "Tilt slightly up"),
+    ("vertical", 1, "Lift your chin slightly"),
+    ("down", 1, "Lower your chin slightly"),
 )
 TARGET_SAMPLE_COUNT = sum(target for _bucket, target, _instruction in CAPTURE_PLAN)
 MAX_SAMPLES_PER_BUCKET = 5
@@ -455,7 +456,11 @@ def _pose_matches_target(pose: Any, target_bucket: str) -> bool:
     if target_bucket == "right":
         return _yaw_in_range(pose, 38.0, 58.0)
     if target_bucket == "vertical":
-        return pose.bucket == "vertical" and bool(pose.verified)
+        pitch = getattr(pose, "pitch_deg", None)
+        return pitch is not None and float(pitch) >= 12.0 and bool(pose.verified)
+    if target_bucket == "down":
+        pitch = getattr(pose, "pitch_deg", None)
+        return pitch is not None and float(pitch) <= -12.0 and bool(pose.verified)
     return pose.bucket == target_bucket and bool(pose.verified)
 
 
