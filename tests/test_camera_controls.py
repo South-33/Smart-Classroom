@@ -7,7 +7,9 @@ from smartcampus.camera_controls import (
     CameraControlError,
     _normalize_value,
     camera_control_bounds,
+    linux_camera_usb_speed_mbps,
     parse_v4l2_controls,
+    require_arducam_superspeed,
 )
 from smartcampus.windows_camera_controls import _PropertySpec, _property_state
 
@@ -70,6 +72,30 @@ def test_camera_control_bounds_returns_driver_range(monkeypatch) -> None:
     )
 
     assert camera_control_bounds(0, "exposure_time_absolute") == (1, 1000)
+
+
+def test_arducam_superspeed_guard_accepts_5000_mbps_link(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(camera_controls_module.sys, "platform", "linux")
+    node = tmp_path / "video0"
+    device = node / "device"
+    device.mkdir(parents=True)
+    (node / "name").write_text("Arducam B0497 (USB3 8.3MP)", encoding="utf-8")
+    (device / "speed").write_text("5000\n", encoding="utf-8")
+
+    assert linux_camera_usb_speed_mbps(0, sysfs_root=tmp_path) == 5000
+    require_arducam_superspeed(0, sysfs_root=tmp_path)
+
+
+def test_arducam_superspeed_guard_rejects_usb2_link(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(camera_controls_module.sys, "platform", "linux")
+    node = tmp_path / "video0"
+    device = node / "device"
+    device.mkdir(parents=True)
+    (node / "name").write_text("Arducam B0497 (USB3 8.3MP)", encoding="utf-8")
+    (device / "speed").write_text("480\n", encoding="utf-8")
+
+    with pytest.raises(CameraControlError, match="must use a SuperSpeed USB port"):
+        require_arducam_superspeed(0, sysfs_root=tmp_path)
 
 
 def test_windows_camera_control_listing_uses_directshow_adapter(monkeypatch) -> None:

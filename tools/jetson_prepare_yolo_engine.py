@@ -17,6 +17,7 @@ JETSON_CAMERA_DEVICE_PROFILES = {
 }
 JETSON_CAMERA_PROFILES = {
     "jetson_16mp_usb_720p25_mjpg": {
+        "doorway_role": "inside_cam",
         "preferred_backend_order": ["V4L2", "DEFAULT"],
         "preferred_resolutions": [[2320, 1744], [2048, 1536], [1920, 1080], [1280, 720], [640, 480]],
         "preferred_fps": [30, 25, 20, 15, 10],
@@ -24,21 +25,24 @@ JETSON_CAMERA_PROFILES = {
         "fps": 30,
         "forced_fps": None,
         "exposure": None,
-        "backlight_compensation": 2,
+        "backlight_compensation": 1,
         "uvc_controls": {
             "auto_exposure": 1,
             "exposure_dynamic_framerate": 0,
-            "exposure_time_absolute": 55,
+            # Provisional real-scene setting. Native packet timing proves up
+            # to 333 yields 30 fresh FPS, but cadence alone cannot prove moving
+            # face sharpness; 250 was rejected as visibly too dark.
+            "exposure_time_absolute": 313,
             "brightness": 0,
             "contrast": 32,
             "saturation": 128,
             "hue": 0,
             "gamma": 100,
             "white_balance_automatic": 1,
-            "gain": 10,
-            "power_line_frequency": 2,
+            "gain": 100,
+            "power_line_frequency": 1,
             "sharpness": 3,
-            "backlight_compensation": 2,
+            "backlight_compensation": 1,
             "zoom_absolute": 0,
             "pan_absolute": 0,
             "tilt_absolute": 0,
@@ -47,8 +51,8 @@ JETSON_CAMERA_PROFILES = {
             "available": True,
             "enabled": True,
             "control_name": "gain",
-            "initial_exposure": 10,
-            "min_exposure": 1,
+            "initial_exposure": 100,
+            "min_exposure": 0,
             "max_exposure": 100,
             "face_target_luma": 115,
             "person_target_luma": 105,
@@ -83,10 +87,12 @@ JETSON_CAMERA_PROFILES = {
             "post_write_settle_seconds": 0.06,
             "face_meter_inset_ratio": 0.15,
         },
+        "low_light_denoise_enabled": False,
         "flip_vertical": False,
         "flip_horizontal": False,
     },
     "jetson_arducam_b0497_1080p60_yuyv": {
+        "doorway_role": "outside_cam",
         "preferred_backend_order": ["V4L2", "DEFAULT"],
         "preferred_resolutions": [[1920, 1080], [1280, 720], [3840, 2160]],
         "preferred_fps": [60, 90, 30, 15],
@@ -148,8 +154,8 @@ JETSON_CAMERA_PROFILES = {
         },
         "flip_vertical": False,
         "flip_horizontal": False,
-        # Keep temporal denoise enabled for the noisy Arducam image, but avoid
-        # recomputing the low-light trigger metric on every 1080p60 frame.
+        # Keep the calibrated denoise implementation available for explicit
+        # diagnostics, but never enable it by default in a camera profile.
         "low_light_denoise_enabled": False,
         "low_light_denoise_strategy": "temporal_iir",
         "low_light_denoise_iir_alpha": 0.15,

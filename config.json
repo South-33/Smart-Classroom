@@ -37,13 +37,20 @@
     "passage_min_progress_ratio": 0.08,
     "passage_min_secondary_progress_ratio": 0.08,
     "passage_stable_window_fraction": 0.25,
-    "entry_shadow_enabled": true,
-    "entry_classifier_model_path": "data/models/entry_classifier_lidar_corrected_v2.onnx",
-    "entry_scene_path": "configs/doorway_scene.json",
+    "entry_shadow_enabled": false,
+    "entry_classifier_model_path": null,
+    "entry_scene_path": null,
     "entry_classifier_interval_frames": 5,
     "entry_probability_threshold": 0.5,
     "entry_min_visible_tail_ratio": 0.2,
-    "entry_provisional_settlement_ms": 10000.0
+    "entry_min_peak_area_fraction": 0.04,
+    "entry_provisional_settlement_ms": 10000.0,
+    "motion_classifier_enabled": true,
+    "outside_motion_model_path": "data/models/doorway_motion_outside_v1.onnx",
+    "inside_motion_model_path": "data/models/doorway_motion_inside_v1.onnx",
+    "motion_scene_path": "configs/doorway_scene.json",
+    "motion_classifier_interval_frames": 3,
+    "motion_handoff_window_ms": 8000.0
   },
   "face": {
     "min_face_size": 50,
@@ -202,6 +209,7 @@
         "flip_horizontal": true
       },
       "arducam_b0497_1080p60": {
+        "doorway_role": "outside_cam",
         "preferred_backend_order": [
           "DSHOW",
           "MSMF",
@@ -282,6 +290,7 @@
         }
       },
       "webcam_2k_4_3": {
+        "doorway_role": "inside_cam",
         "preferred_backend_order": [
           "DSHOW",
           "MSMF",
@@ -322,8 +331,41 @@
         "prefer_mjpeg": true,
         "fps": 30,
         "forced_fps": null,
-        "exposure": -5,
+        "exposure": -6,
         "backlight_compensation": null,
+        "uvc_controls": {
+          "saturation": 128,
+          "gain": 100,
+          "backlight_compensation": 1
+        },
+        "adaptive_exposure": {
+          "available": true,
+          "enabled": true,
+          "control_name": "gain",
+          "initial_exposure": 100,
+          "min_exposure": 0,
+          "max_exposure": 100,
+          "face_target_luma": 115.0,
+          "person_target_luma": 105.0,
+          "scene_target_luma": 110.0,
+          "deadband_luma": 8.0,
+          "update_interval_seconds": 0.1,
+          "subject_hold_seconds": 1.25,
+          "filter_speed": 1.0,
+          "min_step_ratio": 0.05,
+          "max_step_ratio": 2.0,
+          "subject_scene_clip_soft_limit": 0.18,
+          "subject_scene_clip_hard_limit": 0.4,
+          "subject_scene_clip_step_ratio": 1.15,
+          "multi_subject_quantile": 0.5,
+          "face_meter_percentile": 45.0,
+          "person_meter_percentile": 50.0,
+          "scene_meter_percentile": 60.0,
+          "firmware_low_light_available": false,
+          "exposure_response_power": 1.0,
+          "post_write_settle_seconds": 0.06,
+          "face_meter_inset_ratio": 0.15
+        },
         "flip_vertical": true,
         "flip_horizontal": false
       }

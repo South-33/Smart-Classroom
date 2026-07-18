@@ -56,7 +56,14 @@ class DoorwayConfig:
     entry_classifier_interval_frames: int = 5
     entry_probability_threshold: float = 0.5
     entry_min_visible_tail_ratio: float = 0.2
+    entry_min_peak_area_fraction: float = 0.04
     entry_provisional_settlement_ms: float = 10_000.0
+    motion_classifier_enabled: bool = True
+    outside_motion_model_path: str | None = "data/models/doorway_motion_outside_v1.onnx"
+    inside_motion_model_path: str | None = "data/models/doorway_motion_inside_v1.onnx"
+    motion_scene_path: str | None = "configs/doorway_scene.json"
+    motion_classifier_interval_frames: int = 3
+    motion_handoff_window_ms: float = 8_000.0
 
 
 @dataclass(slots=True)
@@ -179,6 +186,7 @@ class AdaptiveExposureConfig:
 
 @dataclass(slots=True)
 class CameraProfile:
+    doorway_role: str = ""
     preferred_backend_order: tuple[str, ...] = DEFAULT_CAMERA_BACKEND_ORDER
     preferred_resolutions: tuple[tuple[int, int], ...] = DEFAULT_CAMERA_PREFERRED_RESOLUTIONS
     preferred_fps: tuple[float, ...] = DEFAULT_CAMERA_PREFERRED_FPS
@@ -286,6 +294,7 @@ class CameraConfig:
         resolved_profile_id = self.resolved_profile_id(device_name)
         if resolved_profile_id == "default":
             return CameraProfile(
+                doorway_role="",
                 preferred_backend_order=self.preferred_backend_order,
                 preferred_resolutions=self.preferred_resolutions,
                 preferred_fps=self.preferred_fps,
@@ -612,6 +621,7 @@ def _parse_camera_profile(
     if not isinstance(value, dict):
         return default
     return CameraProfile(
+        doorway_role=str(value.get("doorway_role", default.doorway_role)).strip(),
         preferred_backend_order=_parse_str_tuple(
             value.get("preferred_backend_order"),
             default.preferred_backend_order,
@@ -850,12 +860,24 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("doorway.entry_probability_threshold must be between 0 and 1")
     if not 0.0 <= doorway.entry_min_visible_tail_ratio <= 1.0:
         raise ValueError("doorway.entry_min_visible_tail_ratio must be between 0 and 1")
+    if not 0.0 <= doorway.entry_min_peak_area_fraction <= 1.0:
+        raise ValueError("doorway.entry_min_peak_area_fraction must be between 0 and 1")
     if doorway.entry_provisional_settlement_ms < 0.0:
         raise ValueError("doorway.entry_provisional_settlement_ms must be >= 0")
     if doorway.entry_shadow_enabled and (
         not doorway.entry_classifier_model_path or not doorway.entry_scene_path
     ):
         raise ValueError("entry shadow mode requires classifier model and scene paths")
+    if doorway.motion_classifier_interval_frames < 1:
+        raise ValueError("doorway.motion_classifier_interval_frames must be >= 1")
+    if doorway.motion_handoff_window_ms <= 0.0:
+        raise ValueError("doorway.motion_handoff_window_ms must be > 0")
+    if doorway.motion_classifier_enabled and (
+        not doorway.outside_motion_model_path
+        or not doorway.inside_motion_model_path
+        or not doorway.motion_scene_path
+    ):
+        raise ValueError("doorway motion classification requires both role models and motion_scene_path")
     if config.camera.camera_role not in {"standalone", "inside_cam", "outside_cam"}:
         raise ValueError("camera.camera_role must be standalone, inside_cam, or outside_cam")
     if not config.camera.profile_id.strip():
@@ -867,6 +889,11 @@ def _validate_config(config: AppConfig) -> AppConfig:
             raise ValueError("camera.device_profiles keys must not be empty")
         if profile_id != "default" and profile_id not in config.camera.profiles:
             raise ValueError(f"camera.device_profiles['{pattern}'] references unknown profile '{profile_id}'")
+    for profile_id, profile in config.camera.profiles.items():
+        if profile.doorway_role not in {"", "standalone", "inside_cam", "outside_cam"}:
+            raise ValueError(
+                f"camera.profiles['{profile_id}'].doorway_role must be standalone, inside_cam, or outside_cam"
+            )
     active_camera_profile = config.camera.active_profile()
     if not active_camera_profile.preferred_backend_order:
         raise ValueError("camera preferred_backend_order must not be empty")
@@ -997,6 +1024,15 @@ def _resolve_config_resource_paths(config: AppConfig, base_dir: Path) -> AppConf
             base_dir,
         ),
         entry_scene_path=_resolve_config_resource_path(config.doorway.entry_scene_path, base_dir),
+        outside_motion_model_path=_resolve_config_resource_path(
+            config.doorway.outside_motion_model_path,
+            base_dir,
+        ),
+        inside_motion_model_path=_resolve_config_resource_path(
+            config.doorway.inside_motion_model_path,
+            base_dir,
+        ),
+        motion_scene_path=_resolve_config_resource_path(config.doorway.motion_scene_path, base_dir),
     )
     liveness = replace(
         config.liveness,
@@ -1064,6 +1100,7 @@ def load_config_payload(payload: dict | None, *, base_dir: str | Path | None = N
     )[0]
 
     default_camera_profile = CameraProfile(
+        doorway_role="",
         preferred_backend_order=camera_preferred_backend_order,
         preferred_resolutions=camera_preferred_resolutions,
         preferred_fps=camera_preferred_fps,
@@ -1197,8 +1234,33 @@ def load_config_payload(payload: dict | None, *, base_dir: str | Path | None = N
             entry_min_visible_tail_ratio=float(
                 doorway.get("entry_min_visible_tail_ratio", defaults.doorway.entry_min_visible_tail_ratio)
             ),
+            entry_min_peak_area_fraction=float(
+                doorway.get("entry_min_peak_area_fraction", defaults.doorway.entry_min_peak_area_fraction)
+            ),
             entry_provisional_settlement_ms=float(
                 doorway.get("entry_provisional_settlement_ms", defaults.doorway.entry_provisional_settlement_ms)
+            ),
+            motion_classifier_enabled=bool(
+                doorway.get("motion_classifier_enabled", defaults.doorway.motion_classifier_enabled)
+            ),
+            outside_motion_model_path=doorway.get(
+                "outside_motion_model_path", defaults.doorway.outside_motion_model_path
+            ) or None,
+            inside_motion_model_path=doorway.get(
+                "inside_motion_model_path", defaults.doorway.inside_motion_model_path
+            ) or None,
+            motion_scene_path=doorway.get("motion_scene_path", defaults.doorway.motion_scene_path) or None,
+            motion_classifier_interval_frames=max(
+                1,
+                int(
+                    doorway.get(
+                        "motion_classifier_interval_frames",
+                        defaults.doorway.motion_classifier_interval_frames,
+                    )
+                ),
+            ),
+            motion_handoff_window_ms=float(
+                doorway.get("motion_handoff_window_ms", defaults.doorway.motion_handoff_window_ms)
             ),
         ),
         face=FaceConfig(

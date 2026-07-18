@@ -800,7 +800,7 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
                 },
                 "doorway": {
                     "entry_shadow_enabled": True,
-                    "entry_classifier_model_path": "data/models/entry_classifier_lidar_corrected_v2.onnx",
+                    "entry_classifier_model_path": "data/models/entry_classifier_lidar_inside_v3.onnx",
                     "entry_scene_path": "configs/doorway_scene.json",
                 },
             }
@@ -826,7 +826,7 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     ]
     assert payload["doorway"]["entry_shadow_enabled"] is True
     assert payload["doorway"]["entry_classifier_model_path"] == str(
-        (tmp_path / "data/models/entry_classifier_lidar_corrected_v2.onnx").resolve()
+        (tmp_path / "data/models/entry_classifier_lidar_inside_v3.onnx").resolve()
     )
     assert payload["doorway"]["entry_scene_path"] == str(
         (tmp_path / "configs/doorway_scene.json").resolve()
@@ -838,7 +838,15 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["preferred_resolutions"][0] == [2320, 1744]
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["fps"] == 30
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["saturation"] == 128
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 10
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["exposure_time_absolute"] == 313
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["power_line_frequency"] == 1
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 100
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["backlight_compensation"] == 1
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["control_name"] == "gain"
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["initial_exposure"] == 100
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["min_exposure"] == 0
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["max_exposure"] == 100
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["low_light_denoise_enabled"] is False
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_fps"] == [60, 90, 30, 15]
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_resolutions"][0] == [1920, 1080]
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["auto_exposure"] == 1
@@ -852,7 +860,13 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["face_meter_percentile"] == 45.0
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_step_ratio"] == 2.0
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["firmware_low_light_available"] is False
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["low_light_denoise_enabled"] is False
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["flip_vertical"] is False
+
+    assert (
+        payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]
+        is not payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]
+    )
 
 
 def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_path: Path) -> None:

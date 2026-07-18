@@ -130,6 +130,8 @@ CONFIDENCE_BANDS: tuple[tuple[float, float], ...] = (
 RECOMMENDED_ENTRY_THRESHOLD = 0.99
 RECOMMENDED_NOT_ENTRY_THRESHOLD = 0.03
 RECOMMENDED_MIN_VISIBLE_RATIO = 0.20
+RECOMMENDED_ENTRY_MIN_VISIBLE_TAIL_RATIO = 0.20
+RECOMMENDED_ENTRY_MIN_PEAK_AREA = 0.04
 RECOMMENDED_ENTRY_MIN_FLOOR_COMMIT_MARGIN = -1.20
 RECOMMENDED_NOT_ENTRY_VISIBLE_RATIO = 0.95
 RECOMMENDED_NOT_ENTRY_TAIL_AREA = 0.05
@@ -139,6 +141,8 @@ POLICY_PARAM_NAMES: tuple[str, ...] = (
     "entry_threshold",
     "not_entry_threshold",
     "min_visible_ratio",
+    "entry_min_visible_tail_ratio",
+    "entry_min_peak_area",
     "entry_min_floor_commit_margin",
     "not_entry_visible_ratio",
     "not_entry_tail_area",
@@ -170,6 +174,8 @@ class InsideEntryConfirmation:
     probability: float
     model_with_persistent_presence: bool
     stable_geometry_commit: bool
+    size_committed: bool
+    peak_area: float
     visible_tail_ratio: float
     floor_last_commit_margin: float
     reason: str
@@ -181,6 +187,7 @@ def evaluate_inside_entry_confirmation(
     *,
     probability_threshold: float = 0.5,
     min_visible_tail_ratio: float = 0.2,
+    min_peak_area_fraction: float = RECOMMENDED_ENTRY_MIN_PEAK_AREA,
     stable_tail_commit_ratio: float = 0.9,
     stable_visible_tail_ratio: float = 0.8,
     min_floor_commit_margin: float = 0.0,
@@ -188,19 +195,26 @@ def evaluate_inside_entry_confirmation(
     values = np.asarray(features, dtype=np.float32).reshape(-1)
     feature_index = {name: index for index, name in enumerate(FEATURE_NAMES)}
     visible_tail = float(values[feature_index["visible_tail_ratio"]])
+    peak_area = float(values[feature_index["max_area"]])
     floor_last_committed = float(values[feature_index["floor_last_committed"]])
     floor_tail_commit_ratio = float(values[feature_index["floor_tail_commit_ratio"]])
     floor_last_commit_margin = float(values[feature_index["floor_last_commit_margin"]])
-    model_with_persistent_presence = probability >= probability_threshold and visible_tail >= min_visible_tail_ratio
+    size_committed = peak_area >= min_peak_area_fraction
+    model_with_persistent_presence = (
+        probability >= probability_threshold
+        and visible_tail >= min_visible_tail_ratio
+        and size_committed
+    )
     stable_geometry_commit = (
         floor_last_committed >= 1.0
         and floor_tail_commit_ratio >= stable_tail_commit_ratio
         and floor_last_commit_margin >= min_floor_commit_margin
         and visible_tail >= stable_visible_tail_ratio
+        and size_committed
     )
     confirmed = model_with_persistent_presence or stable_geometry_commit
     reason = (
-        "model and persistent inside presence"
+        "model, near-camera size, and persistent inside presence"
         if model_with_persistent_presence
         else "stable calibrated floor commit"
         if stable_geometry_commit
@@ -211,6 +225,8 @@ def evaluate_inside_entry_confirmation(
         probability=float(probability),
         model_with_persistent_presence=bool(model_with_persistent_presence),
         stable_geometry_commit=bool(stable_geometry_commit),
+        size_committed=bool(size_committed),
+        peak_area=peak_area,
         visible_tail_ratio=visible_tail,
         floor_last_commit_margin=floor_last_commit_margin,
         reason=reason,
@@ -470,7 +486,7 @@ def _floor_point_from_bbox_row(
     yaw = math.radians(float(params.get("camera_yaw_deg") or 180.0))
     pitch = math.radians(float(params.get("camera_pitch_deg") or -5.0))
     fov = float(params.get("fov_deg") or 80.0)
-    focal = (frame_height / 2.0) / math.tan(math.radians(fov) / 2.0)
+    focal = (frame_width / 2.0) / math.tan(math.radians(fov) / 2.0)
     if focal <= 0:
         return None
 
@@ -606,6 +622,8 @@ def default_hybrid_policy() -> dict[str, float]:
         "entry_threshold": RECOMMENDED_ENTRY_THRESHOLD,
         "not_entry_threshold": RECOMMENDED_NOT_ENTRY_THRESHOLD,
         "min_visible_ratio": RECOMMENDED_MIN_VISIBLE_RATIO,
+        "entry_min_visible_tail_ratio": RECOMMENDED_ENTRY_MIN_VISIBLE_TAIL_RATIO,
+        "entry_min_peak_area": RECOMMENDED_ENTRY_MIN_PEAK_AREA,
         "entry_min_floor_commit_margin": RECOMMENDED_ENTRY_MIN_FLOOR_COMMIT_MARGIN,
         "not_entry_visible_ratio": RECOMMENDED_NOT_ENTRY_VISIBLE_RATIO,
         "not_entry_tail_area": RECOMMENDED_NOT_ENTRY_TAIL_AREA,
@@ -818,6 +836,8 @@ def hybrid_policy_predictions(
     entry_threshold: float = RECOMMENDED_ENTRY_THRESHOLD,
     not_entry_threshold: float = RECOMMENDED_NOT_ENTRY_THRESHOLD,
     min_visible_ratio: float = RECOMMENDED_MIN_VISIBLE_RATIO,
+    entry_min_visible_tail_ratio: float = RECOMMENDED_ENTRY_MIN_VISIBLE_TAIL_RATIO,
+    entry_min_peak_area: float = RECOMMENDED_ENTRY_MIN_PEAK_AREA,
     entry_min_floor_commit_margin: float = RECOMMENDED_ENTRY_MIN_FLOOR_COMMIT_MARGIN,
     not_entry_visible_ratio: float = RECOMMENDED_NOT_ENTRY_VISIBLE_RATIO,
     not_entry_tail_area: float = RECOMMENDED_NOT_ENTRY_TAIL_AREA,
@@ -832,8 +852,11 @@ def hybrid_policy_predictions(
     feature_index = {name: index for index, name in enumerate(FEATURE_NAMES)}
     visible = matrix[:, feature_index["visible_ratio"]]
     enough_visible = visible >= float(min_visible_ratio)
-    entry_mask = (probabilities >= float(entry_threshold)) & (
-        matrix[:, feature_index["floor_max_commit_margin"]] > float(entry_min_floor_commit_margin)
+    entry_mask = (
+        (probabilities >= float(entry_threshold))
+        & (matrix[:, feature_index["visible_tail_ratio"]] >= float(entry_min_visible_tail_ratio))
+        & (matrix[:, feature_index["max_area"]] >= float(entry_min_peak_area))
+        & (matrix[:, feature_index["floor_max_commit_margin"]] > float(entry_min_floor_commit_margin))
     )
     not_entry_domain_mask = (
         (visible >= float(not_entry_visible_ratio))
@@ -860,6 +883,8 @@ def hybrid_policy_report(
     entry_threshold: float = RECOMMENDED_ENTRY_THRESHOLD,
     not_entry_threshold: float = RECOMMENDED_NOT_ENTRY_THRESHOLD,
     min_visible_ratio: float = RECOMMENDED_MIN_VISIBLE_RATIO,
+    entry_min_visible_tail_ratio: float = RECOMMENDED_ENTRY_MIN_VISIBLE_TAIL_RATIO,
+    entry_min_peak_area: float = RECOMMENDED_ENTRY_MIN_PEAK_AREA,
     entry_min_floor_commit_margin: float = RECOMMENDED_ENTRY_MIN_FLOOR_COMMIT_MARGIN,
     not_entry_visible_ratio: float = RECOMMENDED_NOT_ENTRY_VISIBLE_RATIO,
     not_entry_tail_area: float = RECOMMENDED_NOT_ENTRY_TAIL_AREA,
@@ -872,6 +897,8 @@ def hybrid_policy_report(
         entry_threshold=entry_threshold,
         not_entry_threshold=not_entry_threshold,
         min_visible_ratio=min_visible_ratio,
+        entry_min_visible_tail_ratio=entry_min_visible_tail_ratio,
+        entry_min_peak_area=entry_min_peak_area,
         entry_min_floor_commit_margin=entry_min_floor_commit_margin,
         not_entry_visible_ratio=not_entry_visible_ratio,
         not_entry_tail_area=not_entry_tail_area,
@@ -935,6 +962,8 @@ def predict_track_boxes(
             entry_threshold=entry_threshold,
             not_entry_threshold=not_entry_threshold,
             min_visible_ratio=min_visible_ratio,
+            entry_min_visible_tail_ratio=policy["entry_min_visible_tail_ratio"],
+            entry_min_peak_area=policy["entry_min_peak_area"],
             entry_min_floor_commit_margin=policy["entry_min_floor_commit_margin"],
             not_entry_visible_ratio=policy["not_entry_visible_ratio"],
             not_entry_tail_area=policy["not_entry_tail_area"],

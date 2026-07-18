@@ -36,6 +36,9 @@ class ReconcilerConfig:
     anonymous_min_confidence: float = 0.45
     anonymous_match_penalty: float = 0.04
     identity_episode_merge_ms: float = 60 * 1000.0
+    motion_handoff_window_ms: float = 8 * 1000.0
+    motion_min_pending_confidence: float = 0.01
+    motion_min_confirmable_pending_confidence: float = 0.01
 
 
 @dataclass(slots=True)
@@ -48,6 +51,7 @@ class EntryHypothesis:
     identity_key: str | None = None
     label: str | None = None
     evidence: str = ""
+    source: str = "passage"
     event_id: str | None = None
 
 
@@ -79,6 +83,7 @@ class ReconciledEntryEvent:
     doorway_track_id: int
     identity_key: str | None
     label: str | None
+    source: str = "passage"
     evidence: list[dict[str, object]] = field(default_factory=list)
     confirmed_by_camera_id: str | None = None
     confirmed_by_track_id: int | None = None
@@ -105,10 +110,16 @@ class DoorEntryReconciler:
         self._pending_by_identity: dict[str, list[str]] = {}
         self._pending_unidentified: list[str] = []
         self._last_inside_seen_by_identity: dict[str, float] = {}
+        self._consumed_inside_tracks: set[tuple[str, int]] = set()
 
     def add_entry_hypothesis(self, hypothesis: EntryHypothesis) -> ReconciledEntryEvent | None:
         confidence = max(0.0, min(1.0, float(hypothesis.confidence)))
-        if confidence < self.config.min_pending_confidence:
+        minimum_confidence = (
+            self.config.motion_min_pending_confidence
+            if hypothesis.source == "paired_motion"
+            else self.config.min_pending_confidence
+        )
+        if confidence < minimum_confidence:
             return None
         identity_key = _clean_key(hypothesis.identity_key)
         if identity_key is not None:
@@ -135,9 +146,14 @@ class DoorEntryReconciler:
             doorway_track_id=int(hypothesis.track_id),
             identity_key=identity_key,
             label=hypothesis.label,
+            source=hypothesis.source,
             evidence=[
                 {
-                    "kind": "doorway_hypothesis",
+                    "kind": (
+                        "outside_motion_approach"
+                        if hypothesis.source == "paired_motion"
+                        else "doorway_hypothesis"
+                    ),
                     "camera_id": hypothesis.camera_id,
                     "track_id": int(hypothesis.track_id),
                     "timestamp_ms": float(hypothesis.timestamp_ms),
@@ -165,6 +181,8 @@ class DoorEntryReconciler:
         group = _camera_group(hypothesis.camera_id)
         for event in self._open_candidates(identity_key, timestamp_ms, window_ms=self.config.identity_episode_merge_ms):
             if event.status != PENDING:
+                continue
+            if event.source != hypothesis.source:
                 continue
             if _camera_group(event.doorway_camera_id) != group:
                 continue
@@ -201,6 +219,82 @@ class DoorEntryReconciler:
         if observation.camera_role == "outside_cam":
             return self._reject_from_outside(identity_key, observation)
         return []
+
+    def observe_doorway_arrival(self, observation: PresenceObservation) -> list[ReconciledEntryEvent]:
+        """Confirm one pending approach with one new inside doorway arrival.
+
+        Unlike generic presence reconciliation, this path may be anonymous. The
+        motion classifier has already established that the inside track starts
+        at the doorway handoff and moves away into the room.
+        """
+
+        if observation.camera_role != "inside_cam" or not observation.doorway_arrival:
+            return []
+        if observation.confidence < self.config.inside_confirm_threshold:
+            return []
+        if observation.track_id is None:
+            return []
+        observation_key = (observation.camera_id, int(observation.track_id))
+        if observation_key in self._consumed_inside_tracks:
+            return []
+        candidate = self._motion_handoff_candidate(observation)
+        if candidate is None:
+            return []
+
+        identity_key = _clean_key(observation.identity_key)
+        if candidate.identity_key is None and identity_key is not None:
+            self._attach_identity(candidate, identity_key)
+        candidate.status = CONFIRMED
+        candidate.updated_at_ms = float(observation.timestamp_ms)
+        candidate.last_update_frame_index = int(observation.frame_index)
+        candidate.confidence = _combine_confidence(candidate.confidence, observation.confidence)
+        candidate.confirmed_by_camera_id = observation.camera_id
+        candidate.confirmed_by_track_id = int(observation.track_id)
+        candidate.label = observation.label or candidate.label
+        candidate.evidence.append(_observation_evidence("inside_motion_confirmation", observation))
+        self._drop_pending_index(candidate)
+        self._consumed_inside_tracks.add(observation_key)
+        return [candidate]
+
+    def _motion_handoff_candidate(self, observation: PresenceObservation) -> ReconciledEntryEvent | None:
+        timestamp_ms = float(observation.timestamp_ms)
+        identity_key = _clean_key(observation.identity_key)
+        camera_group = _camera_group(observation.camera_id)
+        window_ms = min(self.config.confirmation_window_ms, self.config.motion_handoff_window_ms)
+        candidates: list[ReconciledEntryEvent] = []
+        for event in self.events.values():
+            if event.status != PENDING:
+                continue
+            if _camera_group(event.doorway_camera_id) != camera_group:
+                continue
+            age_ms = timestamp_ms - event.created_at_ms
+            if age_ms < 0.0 or age_ms > window_ms:
+                continue
+            minimum_confidence = (
+                self.config.motion_min_confirmable_pending_confidence
+                if event.source == "paired_motion"
+                else self.config.min_confirmable_pending_confidence
+            )
+            if event.confidence < minimum_confidence:
+                continue
+            if identity_key is not None and event.identity_key not in {None, identity_key}:
+                continue
+            candidates.append(event)
+        if not candidates:
+            return None
+
+        identity_matches = [event for event in candidates if identity_key is not None and event.identity_key == identity_key]
+        if len(identity_matches) == 1:
+            return identity_matches[0]
+        if len(identity_matches) > 1:
+            candidates = identity_matches
+
+        # The physical pilot normally passes one person at a time. Anonymous
+        # arrivals therefore consume pending approaches FIFO. A duplicate or
+        # fragmented inside track cannot consume another event because its
+        # (camera, track) key is remembered above.
+        candidates.sort(key=lambda event: (event.created_at_ms, event.event_id))
+        return candidates[0]
 
     def expire_stale(self, now_ms: float) -> list[ReconciledEntryEvent]:
         updated = self.finalize_provisional(now_ms)

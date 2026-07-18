@@ -23,6 +23,7 @@ class SimCamera:
     yaw_deg: float = 180.0
     pitch_deg: float = -5.0
     fov_deg: float = 76.0
+    vfov_deg: float | None = None
     width: int = 1280
     height: int = 720
     fps: float = 30.0
@@ -52,6 +53,16 @@ class SimScene:
     hall_near_y: float = -0.18
     hall_far_y: float = -1.15
     hall_route_half_width: float = 1.85
+    door_open_fraction: float = 1.0
+    door_open_fractions: tuple[float, ...] = (0.5, 1.0)
+    door_open_fraction_weights: tuple[float, ...] = (0.78, 0.22)
+    terminal_side: int = 1
+    fixed_glass_width: float = 0.0
+    outside_handoff_min_y: float = -0.45
+    outside_handoff_max_y: float = 0.05
+    inside_handoff_min_y: float = 0.20
+    inside_handoff_max_y: float = 0.75
+    inside_confirmation_y: float = 0.75
 
 
 @dataclass(slots=True)
@@ -64,6 +75,9 @@ class SimConfig:
     jitter_px: float = 3.0
     missing_frame_rate: float = 0.015
     fragmentation_rate: float = 0.0
+    forced_tail_dropout_rate: float = 0.20
+    forced_tail_dropout_min_fraction: float = 0.35
+    forced_tail_dropout_max_fraction: float = 0.92
     min_body_height: float = 1.45
     max_body_height: float = 1.95
     min_body_width: float = 0.36
@@ -80,6 +94,7 @@ class SimConfig:
         }
     )
     camera_slots: tuple[str, ...] = ("A", "B")
+    camera_roles: tuple[str, ...] = ("hall_facing", "inside_facing")
     observation_fps: tuple[float, ...] = (5.0, 7.5, 10.0, 12.5, 15.0, 20.0, 25.0, 30.0)
     observation_fps_weights: tuple[float, ...] = (0.15, 0.18, 0.24, 0.18, 0.15, 0.04, 0.03, 0.03)
     min_route_seconds: float = 1.2
@@ -92,6 +107,8 @@ class SimConfig:
     track_lost_tail_frames: int = 4
     reject_unobservable_entries: bool = True
     min_observable_commit_ms: float = 100.0
+    door_open_fractions: tuple[float, ...] = ()
+    door_open_fraction_weights: tuple[float, ...] = ()
 
 
 @dataclass(slots=True)
@@ -121,20 +138,64 @@ class SimPairedEpisode:
     inside_sample: SimSample
 
 
+OUTSIDE_MOTION_LABELS: tuple[str, ...] = (
+    "outside_approach",
+    "outside_pass_by",
+    "outside_retreat",
+    "outside_wait",
+    "outside_unknown",
+)
+
+INSIDE_MOTION_LABELS: tuple[str, ...] = (
+    "inside_arrival_away",
+    "inside_away_existing",
+    "inside_toward_door",
+    "inside_pass_by",
+    "inside_wait",
+    "inside_unknown",
+)
+
+
 CAMERA_PROFILE_SPECS: dict[str, dict[str, float | int | str]] = {
     # camera.md: Arducam B0497C / IMX678 practical SmartCampus profile:
     # DirectShow/YUY2 1920 x 1080 @ 60 fps; selected for ~80-90 degree terminal framing.
-    "arducam_b0497_1080p60": {"width": 1920, "height": 1080, "fps": 60.0, "fov_deg": 88.0},
+    "arducam_b0497_1080p60": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 60.0,
+        "fov_deg": 88.0,
+        "vfov_deg": 72.0,
+    },
     # camera.md: Arducam B0496 / IMX462 listed 1080p60, 85 degree HFOV.
-    "arducam_b0496_1080p60": {"width": 1920, "height": 1080, "fps": 60.0, "fov_deg": 85.0},
+    "arducam_b0496_1080p60": {
+        "width": 1920,
+        "height": 1080,
+        "fps": 60.0,
+        "fov_deg": 85.0,
+        "vfov_deg": 58.0,
+    },
     # camera.md: validated Windows/Jetson 16MP ELP mode, retaining its native-ish 4:3 framing.
-    "elp_16mp_1080p30": {"width": 2320, "height": 1744, "fps": 30.0, "fov_deg": 80.0},
+    "elp_16mp_1080p30": {
+        "width": 2320,
+        "height": 1744,
+        "fps": 30.0,
+        "fov_deg": 80.0,
+        "vfov_deg": 64.5,
+    },
     # Useful lower-res/high-FPS stress profile from camera.md Arducam modes.
-    "arducam_b0497_720p90": {"width": 1280, "height": 720, "fps": 90.0, "fov_deg": 88.0},
+    "arducam_b0497_720p90": {
+        "width": 1280,
+        "height": 720,
+        "fps": 90.0,
+        "fov_deg": 88.0,
+        "vfov_deg": 72.0,
+    },
 }
 
 
 def scene_from_dict(payload: dict) -> SimScene:
+    if payload.get("scene_kind") == "doorway_semantic_v2":
+        return _scene_from_semantic_payload(payload)
     if payload.get("schema_version") and isinstance(payload.get("objects"), list):
         return _scene_from_builder_payload(payload)
     door_payload = payload.get("door") or {}
@@ -156,6 +217,7 @@ def scene_from_dict(payload: dict) -> SimScene:
             yaw_deg=float(camera_payload.get("yaw_deg", 180.0)),
             pitch_deg=float(camera_payload.get("pitch_deg", -5.0)),
             fov_deg=float(camera_payload.get("fov_deg", 76.0)),
+            vfov_deg=_optional_float(camera_payload.get("vfov_deg")),
             width=int(camera_payload.get("width", 1280)),
             height=int(camera_payload.get("height", 720)),
             fps=float(camera_payload.get("fps", 30.0)),
@@ -169,6 +231,7 @@ def scene_from_dict(payload: dict) -> SimScene:
                 yaw_deg=float(item.get("yaw_deg", 180.0)),
                 pitch_deg=float(item.get("pitch_deg", -5.0)),
                 fov_deg=float(item.get("fov_deg", 76.0)),
+                vfov_deg=_optional_float(item.get("vfov_deg")),
                 width=int(item.get("width", 1280)),
                 height=int(item.get("height", 720)),
                 fps=float(item.get("fps", 30.0)),
@@ -207,10 +270,23 @@ def generate_samples(scene: SimScene, config: SimConfig) -> list[SimSample]:
     samples: list[SimSample] = []
     rejected_invisible = 0
     rejected_unobservable_entries = 0
-    entry_types = ("direct_entry", "pause_then_enter", "left_sweep_entry", "right_sweep_entry", "near_camera_entry")
+    rejected_label_mismatch = 0
+    entry_types = (
+        "direct_entry",
+        "pause_then_enter",
+        "queued_entry",
+        "queue_leader",
+        "queue_follower",
+        "left_sweep_entry",
+        "right_sweep_entry",
+        "near_camera_entry",
+    )
     negative_types = (
         "walk_past_near",
         "walk_past_far",
+        "approach_then_side_left",
+        "approach_then_side_right",
+        "track_loss_before_commit",
         "turn_away",
         "half_enter_back_out",
         "half_enter_back_out",
@@ -222,14 +298,47 @@ def generate_samples(scene: SimScene, config: SimConfig) -> list[SimSample]:
         "edge_clip_no_cross",
         "stand_then_leave",
     )
+    inside_negative_types = (
+        "deep_enter_back_out",
+        "enter_pause_retreat",
+        "inside_existing_away",
+        "inside_toward_door",
+        "inside_pass_left",
+        "inside_pass_right",
+        "inside_wait",
+        "inside_track_loss",
+    )
+    target_entry_count = round(config.count * _clamp(config.entry_fraction, 0.0, 1.0))
+    target_not_entry_count = config.count - target_entry_count
+    accepted_entry_count = 0
+    accepted_not_entry_count = 0
+    accepted_routes_by_role: dict[str, dict[str, int]] = {}
     attempts = 0
     max_attempts = max(config.count * 30, config.count + 100)
     while len(samples) < config.count and attempts < max_attempts:
         attempts += 1
         index = len(samples)
-        intended_entry = rng.random() < config.entry_fraction
-        subtype = rng.choice(entry_types) if intended_entry else negative_types[index % len(negative_types)]
-        authored_camera = rng.choice(scene.cameras) if scene.cameras else None
+        remaining_entry = target_entry_count - accepted_entry_count
+        remaining_not_entry = target_not_entry_count - accepted_not_entry_count
+        intended_entry = rng.randrange(remaining_entry + remaining_not_entry) < remaining_entry
+        open_fraction = _choose_door_open_fraction(scene, config, rng)
+        physical_scene = replace(scene, door_open_fraction=open_fraction)
+        eligible_cameras = tuple(camera for camera in physical_scene.cameras if camera.role in config.camera_roles)
+        authored_camera = (
+            rng.choice(eligible_cameras)
+            if eligible_cameras
+            else (rng.choice(physical_scene.cameras) if physical_scene.cameras else None)
+        )
+        camera_role = authored_camera.role if authored_camera is not None else "hall_facing"
+        role_route_counts = accepted_routes_by_role.setdefault(camera_role, {})
+        if intended_entry:
+            available_entry_types = entry_types + (
+                ("side_by_side_left", "side_by_side_right") if open_fraction >= 0.95 else ()
+            )
+            subtype = _underused_route(rng, available_entry_types, role_route_counts)
+        else:
+            role_negative_types = inside_negative_types if camera_role == "inside_facing" else negative_types
+            subtype = _underused_route(rng, role_negative_types, role_route_counts)
         profile_id = (
             config.camera_profile_by_role.get(authored_camera.role, "arducam_b0497_1080p60")
             if authored_camera
@@ -245,7 +354,7 @@ def generate_samples(scene: SimScene, config: SimConfig) -> list[SimSample]:
         else:
             effective_fps = None
         sample_scene = _scene_for_camera_variant(
-            scene,
+            physical_scene,
             profile_id=profile_id,
             slot_id=slot_id,
             authored_camera=authored_camera,
@@ -281,16 +390,29 @@ def generate_samples(scene: SimScene, config: SimConfig) -> list[SimSample]:
             camera_slot_id=slot_id,
             track_lost_tail_frames=config.track_lost_tail_frames,
             min_observable_commit_ms=config.min_observable_commit_ms,
+            forced_tail_dropout_rate=config.forced_tail_dropout_rate,
+            forced_tail_dropout_min_fraction=config.forced_tail_dropout_min_fraction,
+            forced_tail_dropout_max_fraction=config.forced_tail_dropout_max_fraction,
+            observation_rng=None,
         )
         sample.params["route_seconds"] = round(route_seconds, 3) if route_seconds is not None else round(frames / sample_scene.camera.fps, 3)
         sample.params["native_camera_fps"] = CAMERA_PROFILE_SPECS.get(profile_id, {}).get("fps", authored_camera.fps if authored_camera else None)
         if bool(sample.params.get("out_of_scope_unobservable_entry")) and config.reject_unobservable_entries:
             rejected_unobservable_entries += 1
             continue
+        expected_label = "entry" if intended_entry else "not_entry"
+        if sample.label != expected_label:
+            rejected_label_mismatch += 1
+            continue
         if _visible_frame_count(sample.frames) < config.min_track_visible_frames:
             rejected_invisible += 1
             continue
         samples.append(sample)
+        role_route_counts[subtype] = role_route_counts.get(subtype, 0) + 1
+        if intended_entry:
+            accepted_entry_count += 1
+        else:
+            accepted_not_entry_count += 1
     if len(samples) < config.count:
         raise RuntimeError(
             f"only generated {len(samples)} visible doorway tracks after {attempts} attempts; "
@@ -302,6 +424,7 @@ def generate_samples(scene: SimScene, config: SimConfig) -> list[SimSample]:
         sample.params["generator_samples_per_second"] = round(len(samples) / max(elapsed, 1e-9), 2)
         sample.params["generator_rejected_invisible_tracks"] = rejected_invisible
         sample.params["generator_rejected_unobservable_entries"] = rejected_unobservable_entries
+        sample.params["generator_rejected_label_mismatches"] = rejected_label_mismatch
     return samples
 
 
@@ -319,23 +442,67 @@ def generate_paired_episodes(scene: SimScene, config: SimConfig) -> list[SimPair
 
     rng = random.Random(config.seed)
     episodes: list[SimPairedEpisode] = []
-    entry_types = ("direct_entry", "pause_then_enter", "left_sweep_entry", "right_sweep_entry", "near_camera_entry")
+    entry_types = (
+        "direct_entry",
+        "pause_then_enter",
+        "queued_entry",
+        "queue_leader",
+        "queue_follower",
+        "left_sweep_entry",
+        "right_sweep_entry",
+        "near_camera_entry",
+    )
     negative_types = (
         "walk_past_near",
         "walk_past_far",
+        "approach_then_side_left",
+        "approach_then_side_right",
+        "track_loss_before_commit",
         "turn_away",
+        "shallow_enter_back_out",
         "half_enter_back_out",
+        "deep_enter_back_out",
+        "enter_pause_retreat",
         "pause_near_threshold",
         "pass_beside",
         "edge_clip_no_cross",
         "stand_then_leave",
+        "inside_existing_away",
+        "inside_toward_door",
+        "inside_pass_left",
+        "inside_pass_right",
+        "inside_wait",
+        "inside_track_loss",
     )
+    inside_only_types = {
+        "inside_existing_away",
+        "inside_toward_door",
+        "inside_pass_left",
+        "inside_pass_right",
+        "inside_wait",
+        "inside_track_loss",
+    }
+    target_entry_count = round(config.count * _clamp(config.entry_fraction, 0.0, 1.0))
+    target_not_entry_count = config.count - target_entry_count
+    accepted_entry_count = 0
+    accepted_not_entry_count = 0
+    accepted_route_counts: dict[str, int] = {}
     attempts = 0
     while len(episodes) < config.count and attempts < max(config.count * 20, 100):
         attempts += 1
         index = len(episodes)
-        intended_entry = rng.random() < config.entry_fraction
-        path_type = rng.choice(entry_types) if intended_entry else negative_types[index % len(negative_types)]
+        remaining_entry = target_entry_count - accepted_entry_count
+        remaining_not_entry = target_not_entry_count - accepted_not_entry_count
+        intended_entry = rng.randrange(remaining_entry + remaining_not_entry) < remaining_entry
+        open_fraction = _choose_door_open_fraction(scene, config, rng)
+        physical_scene = replace(scene, door_open_fraction=open_fraction)
+        if intended_entry:
+            available_entry_types = entry_types + (
+                ("side_by_side_left", "side_by_side_right") if open_fraction >= 0.95 else ()
+            )
+            path_type = _underused_route(rng, available_entry_types, accepted_route_counts)
+        else:
+            path_type = _underused_route(rng, negative_types, accepted_route_counts)
         route_seconds = rng.uniform(config.min_route_seconds, config.max_route_seconds)
         route_seed = rng.randrange(1, 2**31)
         samples_by_role: dict[str, SimSample] = {}
@@ -343,7 +510,7 @@ def generate_paired_episodes(scene: SimScene, config: SimConfig) -> list[SimPair
             profile_id = config.camera_profile_by_role[camera.role]
             effective_fps = _choose_observation_fps(config, rng)
             sample_scene = _scene_for_camera_variant(
-                scene,
+                physical_scene,
                 profile_id=profile_id,
                 slot_id=camera.camera_id,
                 authored_camera=camera,
@@ -374,6 +541,12 @@ def generate_paired_episodes(scene: SimScene, config: SimConfig) -> list[SimPair
                 camera_slot_id=camera.camera_id,
                 track_lost_tail_frames=config.track_lost_tail_frames,
                 min_observable_commit_ms=config.min_observable_commit_ms,
+                forced_tail_dropout_rate=config.forced_tail_dropout_rate,
+                forced_tail_dropout_min_fraction=config.forced_tail_dropout_min_fraction,
+                forced_tail_dropout_max_fraction=config.forced_tail_dropout_max_fraction,
+                observation_rng=random.Random(
+                    route_seed ^ (0x45D9F3B if camera.role == "hall_facing" else 0x119DE1F3)
+                ),
             )
             sample.params["route_seconds"] = round(route_seconds, 3)
             sample.params["paired_route_seed"] = route_seed
@@ -381,9 +554,16 @@ def generate_paired_episodes(scene: SimScene, config: SimConfig) -> list[SimPair
 
         outside_sample = samples_by_role["hall_facing"]
         inside_sample = samples_by_role["inside_facing"]
-        if _visible_frame_count(outside_sample.frames) < config.min_track_visible_frames:
+        if path_type in inside_only_types:
+            if _visible_frame_count(inside_sample.frames) < config.min_track_visible_frames:
+                continue
+        elif _visible_frame_count(outside_sample.frames) < config.min_track_visible_frames:
             continue
         if intended_entry and inside_sample.label != "entry":
+            continue
+        if not intended_entry and (
+            outside_sample.label != "not_entry" or inside_sample.label != "not_entry"
+        ):
             continue
         label = "entry" if intended_entry else "not_entry"
         episodes.append(
@@ -395,6 +575,11 @@ def generate_paired_episodes(scene: SimScene, config: SimConfig) -> list[SimPair
                 inside_sample=inside_sample,
             )
         )
+        accepted_route_counts[path_type] = accepted_route_counts.get(path_type, 0) + 1
+        if intended_entry:
+            accepted_entry_count += 1
+        else:
+            accepted_not_entry_count += 1
     if len(episodes) < config.count:
         raise RuntimeError(f"only generated {len(episodes)} paired episodes after {attempts} attempts")
     return episodes
@@ -406,6 +591,17 @@ def _choose_observation_fps(config: SimConfig, rng: random.Random) -> float:
     if len(config.observation_fps_weights) == len(config.observation_fps):
         return float(rng.choices(config.observation_fps, weights=config.observation_fps_weights, k=1)[0])
     return float(rng.choice(config.observation_fps))
+
+
+def _underused_route(
+    rng: random.Random,
+    route_types: tuple[str, ...],
+    accepted_counts: dict[str, int],
+) -> str:
+    unique_routes = tuple(dict.fromkeys(route_types))
+    highest_count = max(accepted_counts.get(route, 0) for route in unique_routes)
+    weights = tuple((highest_count - accepted_counts.get(route, 0)) + 1 for route in unique_routes)
+    return rng.choices(unique_routes, weights=weights, k=1)[0]
 
 
 def write_dataset(scene: SimScene, samples: list[SimSample], output_dir: Path) -> dict:
@@ -445,6 +641,12 @@ def write_dataset(scene: SimScene, samples: list[SimSample], output_dir: Path) -
     )
     (output_dir / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
+
+
+def sample_to_dict(sample: SimSample) -> dict:
+    """Serialize one generated track window using the runtime feature contract."""
+
+    return _sample_to_dict(sample)
 
 
 def evaluate_samples(scene: SimScene, samples: Iterable[SimSample]) -> dict:
@@ -543,22 +745,40 @@ def _generate_sample(
     camera_slot_id: str,
     track_lost_tail_frames: int,
     min_observable_commit_ms: float,
+    forced_tail_dropout_rate: float,
+    forced_tail_dropout_min_fraction: float,
+    forced_tail_dropout_max_fraction: float,
+    observation_rng: random.Random | None,
 ) -> SimSample:
+    observation_rng = observation_rng or rng
     body_height = rng.uniform(min_body_height, max_body_height)
-    body_width = rng.uniform(min_body_width, max_body_width)
-    lane_offset = rng.uniform(-scene.lane_width * 0.5, scene.lane_width * 0.5)
+    sampled_max_body_width = min(max_body_width, 0.58) if negative_subtype in {
+        "side_by_side_left",
+        "side_by_side_right",
+    } else max_body_width
+    body_width = rng.uniform(min_body_width, sampled_max_body_width)
+    opening_min_x, opening_max_x = _usable_opening_bounds(scene)
+    center_min_x = opening_min_x + (body_width * 0.5) + 0.02
+    center_max_x = opening_max_x - (body_width * 0.5) - 0.02
+    if center_min_x > center_max_x:
+        center_min_x = center_max_x = (opening_min_x + opening_max_x) * 0.5
+    lane_offset = rng.uniform(center_min_x, center_max_x) - scene.entry_lane_x
     hall_y_min = min(scene.hall_far_y, scene.hall_near_y)
     hall_y_max = max(scene.hall_far_y, scene.hall_near_y)
     x_start = rng.uniform(scene.entry_lane_x - scene.hall_route_half_width, scene.entry_lane_x + scene.hall_route_half_width)
     y_start = rng.uniform(hall_y_min, hall_y_max)
     door_half_width = scene.door.width * 0.5
-    x_target = _clamp(scene.entry_lane_x + lane_offset, -door_half_width * 0.86, door_half_width * 0.86)
+    x_target = _clamp(scene.entry_lane_x + lane_offset, center_min_x, center_max_x)
+    if negative_subtype == "side_by_side_left":
+        x_target = center_min_x
+    elif negative_subtype == "side_by_side_right":
+        x_target = center_max_x
     y_end = scene.entry_end_y + rng.uniform(0.0, 0.7)
     approach_angle_deg = rng.uniform(-max_approach_angle_deg, max_approach_angle_deg)
     x_end = _clamp(
         x_target + (math.tan(math.radians(approach_angle_deg)) * 0.22),
-        -door_half_width * 0.9,
-        door_half_width * 0.9,
+        center_min_x,
+        center_max_x,
     )
     if negative_subtype == "left_sweep_entry":
         x_start = scene.entry_lane_x - rng.uniform(scene.door.width * 0.9, scene.hall_route_half_width)
@@ -568,6 +788,27 @@ def _generate_sample(
         cam_x, cam_y, _ = scene.camera.position
         x_start = cam_x + rng.uniform(-0.28, 0.28)
         y_start = cam_y - rng.uniform(0.18, 0.75)
+    elif negative_subtype == "inside_existing_away":
+        x_start = rng.uniform(-scene.door.width * 1.5, scene.door.width * 1.5)
+        y_start = rng.uniform(scene.inside_handoff_max_y + 0.25, scene.entry_end_y)
+        x_end = x_start + rng.uniform(-0.45, 0.45)
+        y_end = y_start + rng.uniform(0.7, 1.8)
+    elif negative_subtype == "inside_toward_door":
+        x_start = rng.uniform(opening_min_x, opening_max_x)
+        y_start = rng.uniform(scene.inside_confirmation_y + 0.4, scene.entry_end_y + 0.9)
+        x_end = _clamp(x_start + rng.uniform(-0.25, 0.25), center_min_x, center_max_x)
+        y_end = scene.inside_handoff_min_y + rng.uniform(0.02, 0.20)
+    elif negative_subtype in {"inside_pass_left", "inside_pass_right"}:
+        direction = -1.0 if negative_subtype.endswith("left") else 1.0
+        x_start = -direction * rng.uniform(scene.door.width * 0.7, scene.door.width * 1.8)
+        x_end = direction * rng.uniform(scene.door.width * 0.7, scene.door.width * 1.8)
+        y_start = rng.uniform(scene.inside_handoff_max_y + 0.2, scene.entry_end_y + 0.8)
+        y_end = y_start + rng.uniform(-0.18, 0.18)
+    elif negative_subtype in {"inside_wait", "inside_track_loss"}:
+        x_start = rng.uniform(-scene.door.width, scene.door.width)
+        y_start = rng.uniform(scene.inside_handoff_max_y + 0.15, scene.entry_end_y + 0.8)
+        x_end = x_start + rng.uniform(-0.10, 0.10)
+        y_end = y_start + rng.uniform(-0.10, 0.18)
     pause_fraction = rng.uniform(0.15, 0.35)
     linger_fraction = rng.uniform(min_linger_fraction, max_linger_fraction)
     track_id = 1
@@ -577,6 +818,18 @@ def _generate_sample(
     centers_y: list[float] = []
     visible_centers_x: list[float] = []
     visible_centers_y: list[float] = []
+    sway_amplitude = rng.uniform(0.0, 0.045)
+    sway_frequency = rng.uniform(0.4, 1.6)
+    sway_phase = rng.uniform(-math.pi, math.pi)
+    dropout_start_fraction = None
+    if observation_rng.random() < _clamp(forced_tail_dropout_rate, 0.0, 1.0):
+        dropout_min, dropout_max = sorted(
+            (
+                _clamp(forced_tail_dropout_min_fraction, 0.05, 0.98),
+                _clamp(forced_tail_dropout_max_fraction, 0.05, 0.98),
+            )
+        )
+        dropout_start_fraction = observation_rng.uniform(dropout_min, dropout_max)
     for frame_index in range(frame_count):
         t = frame_index / max(1, frame_count - 1)
         progress = _ease_in_out(t)
@@ -595,17 +848,28 @@ def _generate_sample(
         )
         centers_x.append(x)
         centers_y.append(y)
-        x += math.sin(t * math.tau * rng.uniform(0.4, 1.6)) * rng.uniform(0.0, 0.045)
+        x += math.sin((t * math.tau * sway_frequency) + sway_phase) * sway_amplitude
         bbox = _project_body_bbox(scene, x, y, body_width, body_height)
         visible = 0.0
         if bbox is not None:
             bbox, visible = _clip_bbox(bbox, scene.camera.width, scene.camera.height)
             if bbox is not None and jitter_px > 0:
-                bbox = _jitter_bbox(rng, bbox, jitter_px, scene.camera.width, scene.camera.height)
-        if rng.random() < missing_frame_rate:
+                bbox = _jitter_bbox(observation_rng, bbox, jitter_px, scene.camera.width, scene.camera.height)
+        if observation_rng.random() < missing_frame_rate:
             bbox = None
             visible = 0.0
-        if bbox is not None and rng.random() < fragmentation_rate:
+        if negative_subtype in {"track_loss_before_commit", "inside_track_loss"} and t >= 0.72:
+            bbox = None
+            visible = 0.0
+        if dropout_start_fraction is not None and t >= dropout_start_fraction:
+            bbox = None
+            visible = 0.0
+        if negative_subtype == "queue_follower" and progress < 0.52:
+            # The leader owns the same line of sight. The follower becomes a
+            # fresh observable track only after the leader clears the terminal.
+            bbox = None
+            visible = 0.0
+        if bbox is not None and observation_rng.random() < fragmentation_rate:
             current_track_id += 1
         if bbox is not None and visible > 0.0:
             visible_centers_x.append(x)
@@ -623,7 +887,7 @@ def _generate_sample(
     final_center_y = centers_y[-1] if centers_y else y_start
     final_center_x = centers_x[-1] if centers_x else x_start
     crossed_threshold = max_center_y >= scene.door.threshold_y
-    finished_inside_door = abs(final_center_x - scene.door.center[0]) <= door_half_width * 0.98
+    finished_inside_door = opening_min_x <= final_center_x <= opening_max_x
     world_committed_entry = max_center_y >= scene.entry_commit_y and final_center_y >= scene.entry_commit_y and finished_inside_door
     visible_after_commit = sum(1 for value in visible_centers_y if value >= scene.entry_commit_y)
     visible_after_threshold = sum(1 for value in visible_centers_y if value >= scene.door.threshold_y)
@@ -633,7 +897,7 @@ def _generate_sample(
     last_visible_center_y = visible_centers_y[-1] if visible_centers_y else None
     last_visible_center_x = visible_centers_x[-1] if visible_centers_x else None
     hall_camera_provisional = (
-        scene.source_schema == "doorway_scene_builder_v1"
+        scene.source_schema in {"doorway_scene_builder_v1", "doorway_semantic_v2"}
         and scene.camera.role == "hall_facing"
         and world_committed_entry
     )
@@ -641,6 +905,13 @@ def _generate_sample(
     label = "entry" if committed_entry else "not_entry"
     route_frame_count = len(frames)
     frames = _trim_to_observed_track(frames, max_tail_missing=track_lost_tail_frames)
+    motion_label = _motion_label_for_observation(
+        scene,
+        path_type=negative_subtype or "direct_entry",
+        intended_entry=intended_entry,
+        visible_centers_x=visible_centers_x,
+        visible_centers_y=visible_centers_y,
+    )
     return SimSample(
         sample_id=sample_id,
         label=label,
@@ -653,16 +924,28 @@ def _generate_sample(
             "hall_start_x": round(x_start, 3),
             "hall_start_y": round(y_start, 3),
             "door_target_x": round(x_target, 3),
+            "door_open_fraction": round(scene.door_open_fraction, 3),
+            "usable_opening_min_x": round(opening_min_x, 3),
+            "usable_opening_max_x": round(opening_max_x, 3),
+            "crowd_mode": (
+                "side_by_side"
+                if negative_subtype in {"side_by_side_left", "side_by_side_right"}
+                else "queue"
+                if negative_subtype in {"queued_entry", "queue_leader", "queue_follower"}
+                else "single"
+            ),
             "approach_angle_deg": round(approach_angle_deg, 2),
             "frame_count": len(frames),
             "route_frame_count": route_frame_count,
             "path_type": negative_subtype or "entry",
             "camera_profile": camera_profile_id,
             "camera_slot": camera_slot_id,
+            "camera_role": scene.camera.role,
             "frame_width": scene.camera.width,
             "frame_height": scene.camera.height,
             "fps": round(scene.camera.fps, 3),
             "fov_deg": round(scene.camera.fov_deg, 3),
+            "vfov_deg": None if scene.camera.vfov_deg is None else round(scene.camera.vfov_deg, 3),
             "camera_x": round(scene.camera.position[0], 3),
             "camera_y": round(scene.camera.position[1], 3),
             "camera_height": round(scene.camera.position[2], 3),
@@ -671,7 +954,14 @@ def _generate_sample(
             "entry_pause_fraction": round(entry_pause_fraction, 3),
             "linger_fraction": round(linger_fraction, 3),
             "intended_entry": intended_entry,
+            "motion_label": motion_label,
+            "forced_tail_dropout": dropout_start_fraction is not None,
+            "forced_tail_dropout_fraction": (
+                None if dropout_start_fraction is None else round(dropout_start_fraction, 4)
+            ),
             "door_threshold_y": round(scene.door.threshold_y, 3),
+            "door_center_x": round(scene.door.center[0], 3),
+            "door_width": round(scene.door.width, 3),
             "entry_commit_y": round(scene.entry_commit_y, 3),
             "max_center_y": round(max_center_y, 3),
             "final_center_y": round(final_center_y, 3),
@@ -722,6 +1012,7 @@ def _scene_for_camera_variant(
             width=int(spec["width"]),
             height=int(spec["height"]),
             fov_deg=float(spec["fov_deg"]),
+            vfov_deg=_optional_float(spec.get("vfov_deg")),
             fps=min(float(effective_fps or native_fps), native_fps),
         )
         return replace(scene, camera=camera)
@@ -731,6 +1022,7 @@ def _scene_for_camera_variant(
         width=int(spec["width"]),
         height=int(spec["height"]),
         fov_deg=float(spec["fov_deg"]),
+        vfov_deg=_optional_float(spec.get("vfov_deg")),
         fps=float(effective_fps or spec["fps"]),
     )
     slot_sign = -1.0 if str(slot_id).upper() == "B" else 1.0
@@ -755,6 +1047,90 @@ def _scene_for_camera_variant(
         camera=camera,
         entry_lane_x=base_lane_x + rng.uniform(-0.08, 0.08) * slot_sign,
     )
+
+
+def _motion_label_for_observation(
+    scene: SimScene,
+    *,
+    path_type: str,
+    intended_entry: bool,
+    visible_centers_x: list[float],
+    visible_centers_y: list[float],
+) -> str:
+    """Label only motion that the selected camera had enough geometry to see."""
+
+    role = scene.camera.role
+    unknown = "inside_unknown" if role == "inside_facing" else "outside_unknown"
+    if len(visible_centers_y) < 4:
+        return unknown
+
+    first_x = visible_centers_x[0]
+    last_x = visible_centers_x[-1]
+    first_y = visible_centers_y[0]
+    last_y = visible_centers_y[-1]
+    min_y = min(visible_centers_y)
+    max_y = max(visible_centers_y)
+    x_range = max(visible_centers_x) - min(visible_centers_x)
+    y_range = max_y - min_y
+
+    if role == "hall_facing":
+        if path_type == "track_loss_before_commit":
+            return "outside_unknown"
+        if intended_entry:
+            reached_handoff = max_y >= scene.outside_handoff_min_y
+            coherent_approach = last_y - first_y >= 0.30 or y_range >= 0.45
+            return "outside_approach" if reached_handoff and coherent_approach else "outside_unknown"
+        if path_type in {
+            "walk_past_near",
+            "walk_past_far",
+            "approach_then_side_left",
+            "approach_then_side_right",
+            "pass_beside",
+            "edge_clip_no_cross",
+        }:
+            return "outside_pass_by" if x_range >= 0.55 else "outside_unknown"
+        if path_type in {
+            "turn_away",
+            "shallow_enter_back_out",
+            "half_enter_back_out",
+            "deep_enter_back_out",
+            "enter_pause_retreat",
+        }:
+            reached_handoff = max_y >= scene.outside_handoff_min_y
+            returned_to_hall = last_y <= max_y - 0.22
+            return "outside_retreat" if reached_handoff and returned_to_hall else "outside_unknown"
+        if path_type in {"pause_near_threshold", "stand_then_leave", "queue_wait"}:
+            return "outside_wait"
+        return "outside_unknown"
+
+    if role == "inside_facing":
+        if intended_entry:
+            originated_at_handoff = first_y <= scene.inside_handoff_max_y
+            reached_confirmation = max_y >= scene.inside_confirmation_y
+            persistent_away_motion = last_y - first_y >= 0.35 and last_y >= scene.inside_confirmation_y
+            return (
+                "inside_arrival_away"
+                if originated_at_handoff and reached_confirmation and persistent_away_motion
+                else "inside_unknown"
+            )
+        if path_type in {
+            "shallow_enter_back_out",
+            "half_enter_back_out",
+            "deep_enter_back_out",
+            "enter_pause_retreat",
+            "inside_toward_door",
+        }:
+            toward_door = first_y - last_y >= 0.18 or (max_y - last_y >= 0.18 and y_range >= 0.22)
+            return "inside_toward_door" if toward_door else "inside_unknown"
+        if path_type == "inside_existing_away":
+            originated_beyond_handoff = first_y > scene.inside_handoff_max_y
+            moved_away = last_y - first_y >= 0.35
+            return "inside_away_existing" if originated_beyond_handoff and moved_away else "inside_unknown"
+        if path_type in {"inside_pass_left", "inside_pass_right"}:
+            return "inside_pass_by" if abs(last_x - first_x) >= 0.45 else "inside_unknown"
+        if path_type == "inside_wait":
+            return "inside_wait"
+        return "inside_unknown"
 
 
 def _scene_from_builder_payload(payload: dict) -> SimScene:
@@ -826,6 +1202,7 @@ def _scene_from_builder_payload(payload: dict) -> SimScene:
                 yaw_deg=yaw_deg,
                 pitch_deg=float(item.get("pitch", -6.0)),
                 fov_deg=float(item.get("hfov", 88.0)),
+                vfov_deg=_optional_float(item.get("vfov")),
                 width=int(item.get("width", 1920)),
                 height=int(item.get("heightPx", 1080)),
                 fps=float(item.get("fps", 60.0)),
@@ -859,8 +1236,119 @@ def _scene_from_builder_payload(payload: dict) -> SimScene:
     )
 
 
+def _scene_from_semantic_payload(payload: dict) -> SimScene:
+    geometry = payload.get("geometry") or {}
+    doorway = geometry.get("doorway") or {}
+    cameras = payload.get("cameras") or ()
+    zones = geometry.get("zones") or {}
+    if not cameras:
+        raise ValueError("semantic doorway scene must contain cameras")
+
+    x_min = float(doorway["x_min"])
+    x_max = float(doorway["x_max"])
+    threshold_y = float(doorway.get("threshold_y", 0.0))
+    door_width = x_max - x_min
+    if door_width <= 0.1:
+        raise ValueError("semantic doorway width must be greater than 0.1 m")
+    origin_x = (x_min + x_max) * 0.5
+
+    hall = zones.get("hall") or {}
+    inside = zones.get("inside") or {}
+    hall_x_min = float(hall.get("x_min", origin_x - 3.0)) - origin_x
+    hall_x_max = float(hall.get("x_max", origin_x + 3.0)) - origin_x
+    hall_y_min = float(hall.get("y_min", threshold_y - 2.0)) - threshold_y
+    hall_y_max = float(hall.get("y_max", threshold_y - 0.05)) - threshold_y
+    inside_y_min = float(inside.get("y_min", threshold_y + 0.05)) - threshold_y
+    inside_y_max = float(inside.get("y_max", threshold_y + 4.0)) - threshold_y
+
+    parsed_cameras: list[SimCamera] = []
+    for index, item in enumerate(cameras):
+        profile_id = str(item.get("profile_id") or "arducam_b0497_1080p60")
+        spec = CAMERA_PROFILE_SPECS.get(profile_id, CAMERA_PROFILE_SPECS["arducam_b0497_1080p60"])
+        parsed_cameras.append(
+            SimCamera(
+                camera_id=str(item.get("id", f"camera_{index + 1}")),
+                name=str(item.get("name", f"Camera {index + 1}")),
+                role=str(item.get("role", "hall_facing")),
+                position=(
+                    float(item["x"]) - origin_x,
+                    float(item["y"]) - threshold_y,
+                    float(item.get("height", 1.55)),
+                ),
+                yaw_deg=float(item.get("yaw_deg", 180.0)),
+                pitch_deg=float(item.get("pitch_deg", 0.0)),
+                fov_deg=float(item.get("hfov_deg", spec["fov_deg"])),
+                vfov_deg=float(item.get("vfov_deg", spec.get("vfov_deg") or 0.0)) or None,
+                width=int(item.get("width", spec["width"])),
+                height=int(item.get("height_px", spec["height"])),
+                fps=float(item.get("fps", spec["fps"])),
+            )
+        )
+
+    active_id = str(payload.get("active_camera_id") or "")
+    active_camera = next((camera for camera in parsed_cameras if camera.camera_id == active_id), parsed_cameras[0])
+    opening_fractions = tuple(float(value) for value in doorway.get("opening_fractions", (0.5, 1.0)))
+    opening_weights = tuple(float(value) for value in doorway.get("opening_fraction_weights", (0.78, 0.22)))
+    fixed_glass = geometry.get("fixed_glass") or {}
+    evidence_zones = geometry.get("evidence_zones") or {}
+    outside_handoff = evidence_zones.get("outside_handoff") or {}
+    inside_handoff = evidence_zones.get("inside_handoff") or {}
+    inside_confirmation = evidence_zones.get("inside_confirmation") or {}
+    terminal_side = 1 if str(doorway.get("opening_anchor", "terminal_side")).lower() == "terminal_side" else -1
+    inside_extent = max(0.5, inside_y_max)
+    return SimScene(
+        version=int(payload.get("schema_version", 2)),
+        room_size=(max(door_width * 2.0, hall_x_max - hall_x_min), max(inside_extent - hall_y_min, 2.0), 2.7),
+        door=SimDoor(
+            center=(0.0, 0.0, float(doorway.get("height", 2.35)) * 0.5),
+            width=door_width,
+            height=float(doorway.get("height", 2.35)),
+            threshold_y=0.0,
+        ),
+        camera=active_camera,
+        cameras=tuple(parsed_cameras),
+        source_schema="doorway_semantic_v2",
+        entry_lane_x=0.0,
+        entry_start_y=(hall_y_min + hall_y_max) * 0.5,
+        entry_end_y=min(inside_extent - 0.2, max(1.2, inside_y_min + 1.4)),
+        entry_commit_y=float(inside_confirmation.get("y_min", min(0.75, max(0.35, inside_extent * 0.09)))) - threshold_y,
+        lane_width=door_width,
+        hall_near_y=min(-0.05, hall_y_max),
+        hall_far_y=min(hall_y_min, -0.5),
+        hall_route_half_width=max(abs(hall_x_min), abs(hall_x_max)),
+        door_open_fraction=1.0,
+        door_open_fractions=opening_fractions,
+        door_open_fraction_weights=opening_weights,
+        terminal_side=terminal_side,
+        fixed_glass_width=max(0.0, float(fixed_glass.get("x_max", x_max)) - float(fixed_glass.get("x_min", x_max))),
+        outside_handoff_min_y=float(outside_handoff.get("y_min", threshold_y - 0.45)) - threshold_y,
+        outside_handoff_max_y=float(outside_handoff.get("y_max", threshold_y + 0.05)) - threshold_y,
+        inside_handoff_min_y=float(inside_handoff.get("y_min", threshold_y + 0.20)) - threshold_y,
+        inside_handoff_max_y=float(inside_handoff.get("y_max", threshold_y + 0.75)) - threshold_y,
+        inside_confirmation_y=float(inside_confirmation.get("y_min", threshold_y + 0.75)) - threshold_y,
+    )
+
+
 def _dot2(left: tuple[float, float], right: tuple[float, float]) -> float:
     return (left[0] * right[0]) + (left[1] * right[1])
+
+
+def _choose_door_open_fraction(scene: SimScene, config: SimConfig, rng: random.Random) -> float:
+    choices = config.door_open_fractions or scene.door_open_fractions or (scene.door_open_fraction,)
+    weights = config.door_open_fraction_weights or scene.door_open_fraction_weights
+    if len(weights) == len(choices):
+        selected = rng.choices(choices, weights=weights, k=1)[0]
+    else:
+        selected = rng.choice(choices)
+    return _clamp(float(selected), 0.2, 1.0)
+
+
+def _usable_opening_bounds(scene: SimScene) -> tuple[float, float]:
+    half_width = scene.door.width * 0.5
+    usable_width = scene.door.width * _clamp(scene.door_open_fraction, 0.2, 1.0)
+    if scene.terminal_side >= 0:
+        return half_width - usable_width, half_width
+    return -half_width, -half_width + usable_width
 
 
 def _path_position(
@@ -878,6 +1366,18 @@ def _path_position(
     linger_fraction: float,
 ) -> tuple[float, float]:
     if intended_entry:
+        if negative_subtype in {"queued_entry", "queue_follower"}:
+            approach_end = 0.24
+            release_at = min(0.74, 0.52 + linger_fraction)
+            waiting_y = scene.door.threshold_y - 0.48
+            if progress < approach_end:
+                p = progress / approach_end
+                return _lerp(x_start, x_end, p), _lerp(y_start, waiting_y, p)
+            if progress < release_at:
+                sway = math.sin(progress * math.tau * 1.3) * 0.025
+                return x_end + sway, waiting_y
+            p = (progress - release_at) / max(1e-6, 1.0 - release_at)
+            return _lerp(x_end, x_end, p), _lerp(waiting_y, y_end, p)
         if negative_subtype == "pause_then_enter":
             hold_until = min(0.78, entry_pause_fraction + linger_fraction)
             if progress < entry_pause_fraction:
@@ -892,6 +1392,20 @@ def _path_position(
         bend = math.sin(progress * math.pi) * (0.1 if negative_subtype == "near_camera_entry" else 0.18)
         return _lerp(x_start, x_end, progress) + bend, _lerp(y_start, y_end, progress)
     threshold = scene.door.threshold_y
+    if negative_subtype in {
+        "inside_existing_away",
+        "inside_toward_door",
+        "inside_pass_left",
+        "inside_pass_right",
+        "inside_track_loss",
+    }:
+        bend = math.sin(progress * math.pi) * 0.06
+        return _lerp(x_start, x_end, progress) + bend, _lerp(y_start, y_end, progress)
+    if negative_subtype == "inside_wait":
+        return (
+            _lerp(x_start, x_end, progress) + math.sin(progress * math.tau * 1.5) * 0.025,
+            _lerp(y_start, y_end, progress),
+        )
     if negative_subtype == "turn_away":
         if progress < 0.58:
             p = progress / 0.58
@@ -908,12 +1422,45 @@ def _path_position(
         else:
             hall_y = scene.hall_far_y - abs(math.sin(x_start)) * 0.65
         return _lerp(hall_start_x, hall_end_x, progress), hall_y + math.sin(progress * math.pi) * 0.08
-    if negative_subtype == "half_enter_back_out":
-        if progress < 0.55:
-            p = progress / 0.55
-            return _lerp(x_start, x_end, p), _lerp(y_start, threshold + 0.12, p)
-        p = (progress - 0.55) / 0.45
-        return _lerp(x_end, x_start - 0.2, p), _lerp(threshold + 0.12, threshold - 0.55, p)
+    if negative_subtype in {"approach_then_side_left", "approach_then_side_right"}:
+        turn_at = 0.58
+        near_y = threshold - 0.12
+        side_sign = -1.0 if negative_subtype.endswith("left") else 1.0
+        if progress < turn_at:
+            p = progress / turn_at
+            return _lerp(x_start, x_end, p), _lerp(y_start, near_y, p)
+        p = (progress - turn_at) / (1.0 - turn_at)
+        side_x = side_sign * max(scene.hall_route_half_width, scene.door.width * 2.2)
+        return _lerp(x_end, side_x, p), near_y - (0.12 * math.sin(p * math.pi))
+    if negative_subtype == "track_loss_before_commit":
+        return _lerp(x_start, x_end, min(1.0, progress / 0.68)), _lerp(
+            y_start,
+            threshold - 0.20,
+            min(1.0, progress / 0.68),
+        )
+    if negative_subtype in {
+        "shallow_enter_back_out",
+        "half_enter_back_out",
+        "deep_enter_back_out",
+        "enter_pause_retreat",
+    }:
+        depth_by_type = {
+            "shallow_enter_back_out": threshold + 0.08,
+            "half_enter_back_out": threshold + 0.16,
+            "deep_enter_back_out": min(scene.entry_commit_y - 0.05, threshold + 0.28),
+            "enter_pause_retreat": min(scene.entry_commit_y - 0.08, threshold + 0.22),
+        }
+        deepest_y = depth_by_type[negative_subtype]
+        approach_end = 0.48 if negative_subtype == "enter_pause_retreat" else 0.58
+        retreat_start = min(0.78, approach_end + linger_fraction) if negative_subtype == "enter_pause_retreat" else approach_end
+        if progress < approach_end:
+            p = progress / approach_end
+            return _lerp(x_start, x_end, p), _lerp(y_start, deepest_y, p)
+        if progress < retreat_start:
+            sway = math.sin(progress * math.tau * 1.5) * 0.025
+            return x_end + sway, deepest_y
+        p = (progress - retreat_start) / max(1e-6, 1.0 - retreat_start)
+        return _lerp(x_end, x_start - 0.2, p), _lerp(deepest_y, threshold - 0.55, p)
     if negative_subtype == "pause_near_threshold":
         if progress < pause_fraction:
             p = progress / pause_fraction
@@ -979,9 +1526,17 @@ def _project_point(camera: SimCamera, point: tuple[float, float, float]) -> tupl
     z2 = (y1 * sin_pitch) + (z * cos_pitch)
     if y2 <= 0.05:
         return None
-    f = (camera.height / 2.0) / math.tan(math.radians(camera.fov_deg) / 2.0)
-    sx = (camera.width / 2.0) + (x1 * f / y2)
-    sy = (camera.height / 2.0) - (z2 * f / y2)
+    # Camera profiles and the scene builder store horizontal FOV. One focal
+    # length in pixel units projects both axes; deriving it from image height
+    # incorrectly widened every 16:9 synthetic camera view.
+    fx = (camera.width / 2.0) / math.tan(math.radians(camera.fov_deg) / 2.0)
+    fy = (
+        (camera.height / 2.0) / math.tan(math.radians(camera.vfov_deg) / 2.0)
+        if camera.vfov_deg is not None and camera.vfov_deg > 0.0
+        else fx
+    )
+    sx = (camera.width / 2.0) + (x1 * fx / y2)
+    sy = (camera.height / 2.0) - (z2 * fy / y2)
     return sx, sy
 
 
@@ -1063,6 +1618,12 @@ def _tuple3(value: object, fallback: tuple[float, float, float]) -> tuple[float,
     if isinstance(value, (list, tuple)) and len(value) == 3:
         return float(value[0]), float(value[1]), float(value[2])
     return fallback
+
+
+def _optional_float(value: object) -> float | None:
+    if value is None:
+        return None
+    return float(value)
 
 
 def _lerp(a: float, b: float, t: float) -> float:

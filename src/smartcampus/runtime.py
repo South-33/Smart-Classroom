@@ -304,7 +304,7 @@ class SmartCampusRuntime:
         try:
             node_index = int(index_path.read_text(encoding="utf-8").strip())
         except (OSError, ValueError):
-            return True
+            return not sys.platform.startswith("linux")
         return node_index == 0
 
     def _probe_camera_capture(self, camera_index: int) -> tuple[cv2.VideoCapture | None, dict | None]:
@@ -671,14 +671,19 @@ class SmartCampusRuntime:
         resolved_configs: dict[str, AppConfig] = {}
         resolved_payloads: dict[str, dict] = {}
         resolved_stores: dict[str, EnrollmentStore] = {}
+        shared_camera_source = len(set(camera_indices.values())) < len(camera_indices)
 
         for slot_id, camera_index in camera_indices.items():
             config = self.app_config_from_payload(config_payload)
             resolved_camera_config = self._resolved_camera_config_for_payload(camera_index, config)
             slot_payload = json.loads(json.dumps(config_payload))
-            is_entry_side = slot_id == "A"
-            lane_direction = "entry" if is_entry_side else "exit"
-            camera_role = "outside_cam" if is_entry_side else "inside_cam"
+            profile_role = resolved_camera_config.active_profile().doorway_role
+            camera_role = (
+                profile_role
+                if profile_role in {"outside_cam", "inside_cam"} and not shared_camera_source
+                else "outside_cam" if slot_id == "A" else "inside_cam"
+            )
+            lane_direction = "entry" if camera_role == "outside_cam" else "exit"
             slot_payload["doorway"] = {
                 **dict(slot_payload.get("doorway") or {}),
                 "passage_direction": lane_direction,
@@ -961,6 +966,8 @@ class SmartCampusRuntime:
         return info
 
     def runtime_cameras(self, max_index: int = 4) -> dict:
+        from .camera_controls import linux_camera_usb_speed_mbps
+
         limit = max(1, min(8, int(max_index)))
         name_hints = self._windows_camera_name_hints()
         if name_hints:
@@ -1021,6 +1028,7 @@ class SmartCampusRuntime:
                     "requested_backend": None if capture_report is None else capture_report.get("requested_backend"),
                     "requested_fourcc": None if capture_report is None else capture_report.get("requested_fourcc"),
                     "profile_id": None if capture_report is None else capture_report.get("profile_id"),
+                    "usb_speed_mbps": linux_camera_usb_speed_mbps(index),
                 }
             )
         return {"cameras": cameras}

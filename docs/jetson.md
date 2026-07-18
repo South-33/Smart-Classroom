@@ -60,12 +60,12 @@ Use the root developer helper as the normal laptop-to-Jetson front door:
 .\dev.ps1 jetson exec "python tools/jetson_smoke_test.py"
 .\dev.ps1 jetson script .\tmp\probe_jetson.sh
 .\dev.ps1 jetson plan
-.\dev.ps1 jetson sync -WithDataModels
+.\dev.ps1 jetson sync
 .\dev.ps1 jetson shell
 .\dev.ps1 jetson vnc
 ```
 
-The sync helper prints an estimated payload size, file count, and largest included files before copying anything. By default it excludes `.git`, `.codex`, virtual environments, `data/`, `models/`, `output/`, `tmp/`, local agent folders, Vercel output, node modules, private liveness fixtures, and large capture folders. It also protects Jetson runtime folders from `rsync --delete`.
+The sync helper prints an estimated payload size, file count, and largest included files before copying anything. By default it excludes `.git`, `.codex`, virtual environments, unpromoted `data/`, `models/`, `output/`, `tmp/`, local agent folders, Vercel output, node modules, private liveness fixtures, and large capture folders. The promoted doorway ONNX is the deliberate exception: normal sync copies that small runtime artifact without transferring every model. Device-local runtime/data folders remain protected from `rsync --delete`.
 
 The wrapper keeps the day-to-day interface small while routing to the lower-level helpers. It is meant to remove the recurring hassles: PowerShell/SSH/Bash quoting, forgetting to activate `.venv`, forgetting to `cd` into the repo, accidentally syncing huge local fixtures, and LAN-vs-Tailscale target drift.
 
@@ -236,7 +236,7 @@ The subsequent same-board `yolo26n.engine` comparison promoted `n` for the const
 
 Use the LAN SSH alias from `.codex/jetson.env` when available; it avoids overlay-network SSH prompts and is faster for repeated benchmark loops. Keep the overlay-network alias as the remote fallback.
 
-The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The current 16MP profile mirrors the tuned OBS intent with `2320x1744` MJPG first and `30 FPS`; it falls back through lower MJPG modes if the high mode is unavailable. The B0497 prefers `1920x1080` YUYV at `60 FPS`, `Manual Mode (1)`, `Exposure Time Absolute=100`, 60 Hz anti-flicker, and Backlight Compensation `0`. Face-priority control now adjusts `Gain` over the calibrated profile range while exposure remains fixed, preserving capture cadence and walking detail. Face boxes and YOLO head regions preempt empty-scene metering; UVC writes remain bounded and asynchronous at up to 10 Hz. Firmware auto/ultra-low-light switching is disabled. The desktop Camera tab toggles and persists the controller.
+The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The ELP profile uses `2320x1744` MJPG at requested `30 FPS`, Manual Mode `1`, provisional fixed Exposure Time Absolute `313` (`250` was too dark), Gain `0..100` starting at `100`, Saturation `128`, 50 Hz anti-flicker, Backlight Compensation `1`, and dynamic framerate off. The B0497 prefers `1920x1080` YUYV at `60 FPS`, Manual Mode `1`, fixed Exposure Time Absolute `100`, its separately calibrated gain range, 60 Hz anti-flicker, and Backlight Compensation `0`. Each physical camera owns an independent face-priority gain controller; exposure remains fixed to protect walking detail. Face boxes and YOLO head regions preempt empty-scene metering; UVC writes remain bounded and asynchronous at up to 10 Hz. Firmware auto/ultra-low-light switching is disabled. The desktop Camera tab toggles and persists each controller.
 
 The gain controller is not HDR and does not add a model pass. `tools/benchmark_adaptive_exposure.py` measured about `1.02 ms` per 1080p two-face metering update, or roughly `1.02%` of one CPU core at 10 Hz, on the pilot Orin.
 
@@ -251,7 +251,7 @@ The sweep restores the original gain, prints its measurements and fit, and store
 
 July 2026 USB/capture probe: the four Type-A ports can negotiate SuperSpeed when tested individually. In the current two-camera layout, Arducam is on the `5000M` USB3 path and directly reads `1920x1080` YUYV at `60 FPS`; the 16MP camera is on `480M` USB2 but still measures `2320x1744` MJPG at `29.97 FPS` because MJPG is compressed. Keep the Arducam on the SuperSpeed path first because it falls back to `1280x720@10` when it negotiates USB2.
 
-The Jetson Arducam runtime profile keeps low-light temporal denoise available but disabled by default. When enabled, it affects only the detector input copy; the camera reader and displayed/raw frame stay unsmeared. The configured `metric_interval=6` path measured `10.32ms` average on the low-light fixture (`9.45ms` filter-only); the interval-1 generic path was `14.60ms`. Do not move denoise into the camera reader or preview normalization path without proving it preserves raw capture freshness.
+All portable and Jetson camera profiles default low-light detector denoise off. The Arducam profile keeps the calibrated temporal implementation available only for explicit experiments; when deliberately enabled, it affects only the detector input copy while the camera reader and displayed/raw frame stay unsmeared. The configured `metric_interval=6` path measured `10.32ms` average on the low-light fixture (`9.45ms` filter-only); the interval-1 generic path was `14.60ms`. Do not enable it by default or move it into the camera reader/preview path without new evidence.
 
 `tools/benchmark_live_camera.py` waits for model startup and the first processed frame before warmup, then reports both observed wall-clock throughput and latency-derived capacity. Its timing includes input copies, denoise, detector, identity, rendering, exposure observation, and stage-frame publication. This is the authoritative harness for a real connected camera; fixture benchmarks remain useful for repeatable behavioral comparisons.
 
@@ -313,6 +313,7 @@ The Orin Nano Super pilot is ready for a real decision only after:
 - `tools/jetson_smoke_test.py` passes import checks.
 - `tools/check_runtime_acceleration.py` sees expected GPU acceleration, or missing acceleration is explicitly accepted.
 - Both cameras pass `tools/camera_diagnostics.py` independently.
+- A representative slow-walking doorway capture compares ELP `313/350/400` using brightness, face-crop sharpness, and identity stability before replacing the provisional fixed `313` shutter.
 - Single-camera full-pipeline benchmark is measured with `persist_video` off.
 - Two-camera benchmark is measured with the intended camera pair.
 - `tegrastats` shows acceptable thermals and no obvious memory pressure during the run.

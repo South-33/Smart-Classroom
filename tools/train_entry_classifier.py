@@ -36,6 +36,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-body-width", type=float, default=0.70)
     parser.add_argument("--camera-profile", action="append", dest="camera_profiles", help="Camera profile id to sample. Repeatable.")
     parser.add_argument("--camera-slot", action="append", dest="camera_slots", help="Camera slot to sample, e.g. A or B. Repeatable.")
+    parser.add_argument("--camera-role", action="append", dest="camera_roles", choices=("hall_facing", "inside_facing"), help="Authored camera role to sample. Repeatable.")
     parser.add_argument("--observation-fps", action="append", type=float, dest="observation_fps", help="Effective tracker FPS to sample. Repeatable; defaults are weighted toward the Jetson's 5-15 FPS range.")
     parser.add_argument("--min-route-seconds", type=float, default=1.2)
     parser.add_argument("--max-route-seconds", type=float, default=6.0)
@@ -67,6 +68,7 @@ def main() -> None:
                 max_body_width=args.max_body_width,
                 camera_profiles=tuple(args.camera_profiles or ("arducam_b0497_1080p60", "elp_16mp_1080p30")),
                 camera_slots=tuple(args.camera_slots or ("A", "B")),
+                camera_roles=tuple(args.camera_roles or ("hall_facing", "inside_facing")),
                 observation_fps=tuple(args.observation_fps or (5, 7.5, 10, 12.5, 15, 20, 25, 30)),
                 min_route_seconds=args.min_route_seconds,
                 max_route_seconds=args.max_route_seconds,

@@ -4,6 +4,7 @@ import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
 
@@ -17,6 +18,55 @@ _CONTROL_VALUE_RE = re.compile(r"^\s*[A-Za-z0-9_]+\s*:\s*(-?\d+(?:\.\d+)?)")
 
 class CameraControlError(RuntimeError):
     pass
+
+
+ARDUCAM_B0497_NAME = "arducam b0497"
+USB_SUPERSPEED_MIN_MBPS = 5_000
+
+
+def linux_camera_usb_speed_mbps(
+    camera_index: int,
+    *,
+    sysfs_root: Path = Path("/sys/class/video4linux"),
+) -> int | None:
+    if not sys.platform.startswith("linux"):
+        return None
+    device_path = sysfs_root / f"video{int(camera_index)}" / "device"
+    try:
+        resolved = device_path.resolve(strict=True)
+    except OSError:
+        return None
+    for candidate in (resolved, *resolved.parents):
+        try:
+            return int(round(float((candidate / "speed").read_text(encoding="utf-8").strip())))
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def require_arducam_superspeed(
+    camera_index: int,
+    *,
+    sysfs_root: Path = Path("/sys/class/video4linux"),
+) -> None:
+    if not sys.platform.startswith("linux"):
+        return
+    name_path = sysfs_root / f"video{int(camera_index)}" / "name"
+    try:
+        camera_name = name_path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return
+    if ARDUCAM_B0497_NAME not in camera_name.casefold():
+        return
+    speed_mbps = linux_camera_usb_speed_mbps(camera_index, sysfs_root=sysfs_root)
+    if speed_mbps is not None and speed_mbps >= USB_SUPERSPEED_MIN_MBPS:
+        return
+    negotiated = "unknown" if speed_mbps is None else f"{speed_mbps} Mb/s"
+    raise CameraControlError(
+        f"{camera_name} must use a SuperSpeed USB port (5000 Mb/s or faster); "
+        f"the current link is {negotiated}. Move the Arducam to the Jetson's "
+        "SuperSpeed port and reconnect it before starting SmartCampus."
+    )
 
 
 def parse_v4l2_controls(output: str) -> list[dict[str, Any]]:

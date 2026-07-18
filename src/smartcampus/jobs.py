@@ -986,8 +986,15 @@ class JobManager:
             float(configs[slot_id].doorway.entry_provisional_settlement_ms)
             for slot_id in ordered_slots
         )
+        motion_handoff_window_ms = min(
+            float(configs[slot_id].doorway.motion_handoff_window_ms)
+            for slot_id in ordered_slots
+        )
         entry_reconciler = DoorEntryReconciler(
-            ReconcilerConfig(provisional_settlement_ms=max(0.0, settlement_ms))
+            ReconcilerConfig(
+                provisional_settlement_ms=max(0.0, settlement_ms),
+                motion_handoff_window_ms=max(0.0, motion_handoff_window_ms),
+            )
         )
 
         try:
@@ -999,6 +1006,26 @@ class JobManager:
                     record.metrics["processed_fps"] = None
                     record.metrics["last_processing_ms"] = None
                     record.metrics["average_processing_ms"] = None
+
+            first_config = configs[ordered_slots[0]]
+            configured_tracker_frame_rates = [
+                configs[slot_id].camera.active_profile().fps
+                or first_config.camera.active_profile().fps
+                or 30.0
+                for slot_id in ordered_slots
+            ]
+            # TensorRT must own its execution context before the shared SCRFD/AdaFace
+            # sessions are loaded on memory-constrained Jetsons.
+            detector = UltralyticsBatchedByteTracker(
+                model_name=first_config.model.yolo_model,
+                tracker_name=first_config.model.tracker,
+                confidence=first_config.model.person_confidence,
+                detector_max_side=first_config.model.detector_max_side,
+                detector_iou=first_config.model.detector_iou,
+                stream_count=len(ordered_slots),
+                frame_rate=int(round(first_config.camera.active_profile().fps or 30.0)),
+                frame_rates=configured_tracker_frame_rates,
+            )
 
             shared_face_embedding_source = None
             for slot_id in ordered_slots:
@@ -1109,7 +1136,6 @@ class JobManager:
                 source_dimensions[camera_index] = (width, height)
                 self._record_source_info(record, float(fps), width, height, capture_info)
 
-            first_config = configs[ordered_slots[0]]
             tracker_frame_rates = [
                 source_reported_fps.get(camera_indices[slot_id])
                 or configs[slot_id].camera.active_profile().fps
@@ -1117,16 +1143,8 @@ class JobManager:
                 or 30.0
                 for slot_id in ordered_slots
             ]
-            detector = UltralyticsBatchedByteTracker(
-                model_name=first_config.model.yolo_model,
-                tracker_name=first_config.model.tracker,
-                confidence=first_config.model.person_confidence,
-                detector_max_side=first_config.model.detector_max_side,
-                detector_iou=first_config.model.detector_iou,
-                stream_count=len(ordered_slots),
-                frame_rate=int(round(first_config.camera.active_profile().fps or 30.0)),
-                frame_rates=tracker_frame_rates,
-            )
+            if hasattr(detector, "set_frame_rates"):
+                detector.set_frame_rates(tracker_frame_rates)
 
             batch_wait_seconds = dual_camera_batch_wait_seconds(tuple(source_reported_fps.values()))
             with self._lock:

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from statistics import median
 from typing import Iterable
 
@@ -162,6 +162,15 @@ class DoorPassageCounter:
 
     def _finalize_track(self, track_id: int, state: PassageTrackState) -> DoorEvent | None:
         decision = self._decide(track_id, state)
+        if self.config.event_direction in {"entry", "exit"} and decision.direction == "exit":
+            # A lane camera sees a valid passage as approach/growth toward the
+            # terminal. Shrink-away is a retreat from that camera, not the
+            # configured semantic lane direction.
+            decision = replace(
+                decision,
+                direction=None,
+                reason="track shrank away from passage camera",
+            )
         self.decisions.append(decision)
         if decision.direction is None:
             state.counted = True

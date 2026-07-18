@@ -1423,14 +1423,24 @@ def test_create_camera_job_resolves_device_specific_profile_id(tmp_path, monkeyp
             {
                 "camera": {
                     "profile_id": "default",
-                    "device_profiles": {"16MP USB Camera": "webcam_2k_4_3"},
+                    "device_profiles": {
+                        "16MP USB Camera": "webcam_2k_4_3",
+                        "Arducam B0497": "arducam_b0497_1080p60",
+                    },
                     "profiles": {
                         "webcam_2k_4_3": {
+                            "doorway_role": "inside_cam",
                             "preferred_backend_order": ["DSHOW"],
                             "preferred_resolutions": [[2048, 1536]],
                             "preferred_fps": [30],
                             "prefer_mjpeg": True,
-                        }
+                        },
+                        "arducam_b0497_1080p60": {
+                            "doorway_role": "outside_cam",
+                            "preferred_backend_order": ["DSHOW"],
+                            "preferred_resolutions": [[1920, 1080]],
+                            "preferred_fps": [60],
+                        },
                     },
                 }
             }
@@ -1446,7 +1456,7 @@ def test_create_camera_job_resolves_device_specific_profile_id(tmp_path, monkeyp
         enrollment_registry_path=tmp_path / "runtime" / "registry.json",
         legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
     )
-    monkeypatch.setattr(runtime, "_windows_camera_name_hints", lambda: ["Integrated Camera", "16MP USB Camera"])
+    monkeypatch.setattr(runtime, "_windows_camera_name_hints", lambda: ["16MP USB Camera", "Arducam B0497"])
 
     captured: dict = {}
 
@@ -1466,26 +1476,36 @@ def test_create_camera_job_resolves_device_specific_profile_id(tmp_path, monkeyp
     monkeypatch.setattr(runtime.job_manager, "create_camera_job", fake_create_camera_job)
 
     payload = runtime.create_camera_job(
-        1,
+        0,
         {
             "model": {"face_backend": "adaface"},
             "camera": {
                 "profile_id": "default",
-                "device_profiles": {"16MP USB Camera": "webcam_2k_4_3"},
+                "device_profiles": {
+                    "16MP USB Camera": "webcam_2k_4_3",
+                    "Arducam B0497": "arducam_b0497_1080p60",
+                },
                 "profiles": {
                     "webcam_2k_4_3": {
+                        "doorway_role": "inside_cam",
                         "preferred_backend_order": ["DSHOW"],
                         "preferred_resolutions": [[2048, 1536]],
                         "preferred_fps": [30],
                         "prefer_mjpeg": True,
-                    }
+                    },
+                    "arducam_b0497_1080p60": {
+                        "doorway_role": "outside_cam",
+                        "preferred_backend_order": ["DSHOW"],
+                        "preferred_resolutions": [[1920, 1080]],
+                        "preferred_fps": [60],
+                    },
                 },
             },
         },
     )
 
     assert payload == {"job_id": "job123", "status": "running"}
-    assert captured["camera_index"] == 1
+    assert captured["camera_index"] == 0
     assert captured["profile_id"] == "webcam_2k_4_3"
     assert captured["passage_direction"] == "entry"
     assert captured["payload_profile_id"] == "webcam_2k_4_3"
@@ -1501,14 +1521,24 @@ def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch:
             {
                 "camera": {
                     "profile_id": "default",
-                    "device_profiles": {"16MP USB Camera": "webcam_2k_4_3"},
+                    "device_profiles": {
+                        "16MP USB Camera": "webcam_2k_4_3",
+                        "Arducam B0497": "arducam_b0497_1080p60",
+                    },
                     "profiles": {
                         "webcam_2k_4_3": {
+                            "doorway_role": "inside_cam",
                             "preferred_backend_order": ["DSHOW"],
                             "preferred_resolutions": [[2320, 1744], [2048, 1536]],
                             "preferred_fps": [30],
                             "prefer_mjpeg": True,
-                        }
+                        },
+                        "arducam_b0497_1080p60": {
+                            "doorway_role": "outside_cam",
+                            "preferred_backend_order": ["DSHOW"],
+                            "preferred_resolutions": [[1920, 1080]],
+                            "preferred_fps": [60],
+                        },
                     },
                 }
             }
@@ -1525,7 +1555,7 @@ def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch:
         legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
     )
     monkeypatch.setattr(runtime_module.sys, "platform", "win32")
-    monkeypatch.setattr(runtime, "_windows_camera_name_hints", lambda: ["Integrated Camera", "16MP USB Camera"])
+    monkeypatch.setattr(runtime, "_windows_camera_name_hints", lambda: ["16MP USB Camera", "Arducam B0497"])
 
     captured: dict[str, dict] = {}
 
@@ -1580,14 +1610,24 @@ def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch:
             "model": {"face_backend": "adaface"},
             "camera": {
                 "profile_id": "default",
-                "device_profiles": {"16MP USB Camera": "webcam_2k_4_3"},
+                "device_profiles": {
+                    "16MP USB Camera": "webcam_2k_4_3",
+                    "Arducam B0497": "arducam_b0497_1080p60",
+                },
                 "profiles": {
                     "webcam_2k_4_3": {
+                        "doorway_role": "inside_cam",
                         "preferred_backend_order": ["DSHOW"],
                         "preferred_resolutions": [[2320, 1744], [2048, 1536]],
                         "preferred_fps": [30],
                         "prefer_mjpeg": True,
-                    }
+                    },
+                    "arducam_b0497_1080p60": {
+                        "doorway_role": "outside_cam",
+                        "preferred_backend_order": ["DSHOW"],
+                        "preferred_resolutions": [[1920, 1080]],
+                        "preferred_fps": [60],
+                    },
                 },
             },
         },
@@ -1600,12 +1640,15 @@ def test_create_camera_job_pair_resolves_profile_per_slot(tmp_path, monkeypatch:
         }
     }
     assert captured["camera_indices"] == {"A": 0, "B": 1}
-    assert captured["profile_ids"] == {"A": "default", "B": "webcam_2k_4_3"}
-    assert captured["passage_directions"] == {"A": "entry", "B": "exit"}
-    assert captured["camera_roles"] == {"A": "outside_cam", "B": "inside_cam"}
-    assert captured["payload_profile_ids"] == {"A": "default", "B": "webcam_2k_4_3"}
-    assert captured["payload_passage_directions"] == {"A": "entry", "B": "exit"}
-    assert captured["payload_camera_roles"] == {"A": "outside_cam", "B": "inside_cam"}
+    assert captured["profile_ids"] == {"A": "webcam_2k_4_3", "B": "arducam_b0497_1080p60"}
+    assert captured["passage_directions"] == {"A": "exit", "B": "entry"}
+    assert captured["camera_roles"] == {"A": "inside_cam", "B": "outside_cam"}
+    assert captured["payload_profile_ids"] == {
+        "A": "webcam_2k_4_3",
+        "B": "arducam_b0497_1080p60",
+    }
+    assert captured["payload_passage_directions"] == {"A": "exit", "B": "entry"}
+    assert captured["payload_camera_roles"] == {"A": "inside_cam", "B": "outside_cam"}
     assert captured["backend_orders"] == {"A": ("DSHOW",), "B": ("DSHOW",)}
     assert captured["payload_backend_orders"] == {"A": ("DSHOW",), "B": ("DSHOW",)}
     assert captured["embedding_backends"] == {

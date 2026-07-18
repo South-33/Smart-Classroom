@@ -165,6 +165,16 @@ def test_config_example_keeps_documented_camera_profiles() -> None:
     assert example.camera.active_profile("Arducam B0497").adaptive_exposure.enabled is True
     assert example.camera.resolved_profile_id("16MP USB Camera") == "webcam_2k_4_3"
     assert example.camera.active_profile("16MP USB Camera").prefer_mjpeg is True
+    assert example.camera.active_profile("16MP USB Camera").exposure == -6.0
+    assert example.camera.active_profile("16MP USB Camera").uvc_controls == {
+        "saturation": 128,
+        "gain": 100,
+        "backlight_compensation": 1,
+    }
+    assert example.camera.active_profile("16MP USB Camera").adaptive_exposure.control_name == "gain"
+    assert example.camera.active_profile("16MP USB Camera").adaptive_exposure.enabled is True
+    assert example.camera.active_profile("16MP USB Camera").adaptive_exposure.min_exposure == 0
+    assert example.camera.active_profile("16MP USB Camera").adaptive_exposure.max_exposure == 100
 
 
 def test_liveness_defer_config_round_trips() -> None:
@@ -225,6 +235,7 @@ def test_camera_profile_can_override_capture_preferences() -> None:
                 "preferred_resolutions": [[1920, 1080]],
                 "profiles": {
                     "webcam_2k_4_3": {
+                        "doorway_role": "inside_cam",
                         "preferred_backend_order": ["DSHOW", "MSMF"],
                         "preferred_resolutions": [[2048, 1536], [1600, 1200]],
                         "preferred_fps": [30, 15],
@@ -328,6 +339,7 @@ def test_camera_device_profiles_can_override_profile_by_name() -> None:
                         "flip_horizontal": True,
                     },
                     "webcam_2k_4_3": {
+                        "doorway_role": "inside_cam",
                         "preferred_backend_order": ["DSHOW"],
                         "preferred_resolutions": [[2048, 1536]],
                         "preferred_fps": [30],
@@ -355,6 +367,7 @@ def test_camera_device_profiles_can_override_profile_by_name() -> None:
     assert usb_profile.backlight_compensation == 1.0
     assert usb_profile.flip_vertical is True
     assert usb_profile.flip_horizontal is False
+    assert usb_profile.doorway_role == "inside_cam"
 
 
 def test_camera_device_profiles_can_select_arducam_b0497_profile() -> None:
@@ -366,6 +379,7 @@ def test_camera_device_profiles_can_select_arducam_b0497_profile() -> None:
                 },
                 "profiles": {
                     "arducam_b0497_1080p60": {
+                        "doorway_role": "outside_cam",
                         "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],
                         "preferred_resolutions": [[1920, 1080], [1280, 720], [3840, 2160]],
                         "preferred_fps": [60, 90, 15],
@@ -389,6 +403,7 @@ def test_camera_device_profiles_can_select_arducam_b0497_profile() -> None:
     assert profile.prefer_mjpeg is False
     assert profile.fps == 60.0
     assert profile.backlight_compensation == 1.0
+    assert profile.doorway_role == "outside_cam"
     assert profile.flip_vertical is True
     assert profile.low_light_denoise_enabled is True
 

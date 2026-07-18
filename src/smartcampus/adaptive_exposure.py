@@ -414,7 +414,9 @@ class AdaptiveExposureController:
                 )
         if clipped_fraction >= self.config.clipped_fraction_limit and (source == "scene" or error <= 0):
             ratio = min(ratio, self.config.clipped_step_ratio)
-        raw_target = self._exposure * ratio
+        # Gain ranges commonly include zero. Use a one-unit multiplicative
+        # seed so a dark frame can recover after the controller reaches zero.
+        raw_target = max(1.0, float(self._exposure)) * ratio
         filtered = self._exposure + self.config.filter_speed * (raw_target - self._exposure)
         requested = _clamp_int(round(filtered), self._min_exposure, self._max_exposure)
         minimum_change = max(1, round(self._exposure * self.config.min_change_ratio))

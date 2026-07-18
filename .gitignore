@@ -23,6 +23,14 @@ output/
 models/
 *.onnx
 *.engine
+
+# The paired doorway classifiers are small runtime artifacts; keep only promoted builds.
+!data/
+data/*
+!data/models/
+data/models/*
+!data/models/doorway_motion_outside_v1.onnx
+!data/models/doorway_motion_inside_v1.onnx
 tmp/
 Liveness test/
 Classroom + Doorway + Hall Lidar scan/

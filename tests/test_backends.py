@@ -8,7 +8,7 @@ from smartcampus.backends import ADAFACE_BACKEND_ID, INSIGHTFACE_BACKEND_ID, OPE
 from smartcampus.backends.adaface_embedder import _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
 from smartcampus.backends import factory
 from smartcampus.backends import insightface_embedder
-from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape
+from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape, warmup_tensorrt_detector
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 from smartcampus.utils import motion_anisotropy_score
 from tools.export_antispoof_mn3 import _auto_detect_kprokofi_config
@@ -135,6 +135,39 @@ def test_detector_imgsz_for_shape_caps_longest_side_preserving_aspect_ratio() ->
 
 def test_detector_imgsz_for_shape_does_not_upscale_small_frames() -> None:
     assert detector_imgsz_for_shape((480, 640, 3), 960) == (480, 640)
+
+
+def test_tensorrt_detector_warmup_reserves_requested_batch_and_shape() -> None:
+    calls: list[tuple[object, dict]] = []
+
+    class FakeModel:
+        def predict(self, source, **kwargs):
+            calls.append((source, kwargs))
+
+    warmup_tensorrt_detector(FakeModel(), "detector.engine", 800, batch_size=2)
+
+    source, kwargs = calls[0]
+    assert isinstance(source, list)
+    assert len(source) == 2
+    assert all(frame.shape == (800, 800, 3) for frame in source)
+    assert kwargs == {"imgsz": 800, "verbose": False}
+
+
+def test_tensorrt_detector_warmup_leaves_portable_models_lazy() -> None:
+    class FakeModel:
+        def predict(self, source, **kwargs):
+            raise AssertionError("portable models should not be warmed during construction")
+
+    warmup_tensorrt_detector(FakeModel(), "yolo26s.pt", 800)
+
+
+def test_tensorrt_detector_warmup_explains_recovery() -> None:
+    class BrokenModel:
+        def predict(self, source, **kwargs):
+            raise AttributeError("'NoneType' object has no attribute 'set_input_shape'")
+
+    with np.testing.assert_raises_regex(RuntimeError, "rebuild the engine on this machine"):
+        warmup_tensorrt_detector(BrokenModel(), "detector.engine", 800)
 
 
 def test_motion_anisotropy_score_is_zero_for_flat_image() -> None:

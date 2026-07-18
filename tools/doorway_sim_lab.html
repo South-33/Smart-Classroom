@@ -2,1765 +2,207 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Doorway 3D Camera Lab</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Doorway Evidence Verifier</title>
   <style>
-    :root {
-      color: #f5f2ea;
-      background: #080b0c;
-      font-family: "Segoe UI", system-ui, sans-serif;
-      --panel: #121719;
-      --line: rgba(245, 242, 234, .14);
-      --muted: rgba(245, 242, 234, .62);
-      --green: #7df29a;
-      --red: #ff806a;
-      --blue: #78c9ff;
-      --yellow: #f1c75b;
-      --orange: #ffb45f;
-      --gray: #8c9491;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-width: 360px; background: #080b0c; }
-    main {
-      width: min(1740px, calc(100vw - 24px));
-      margin: 0 auto;
-      padding: 12px 0 24px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 360px;
-      gap: 12px;
-      min-height: 100vh;
-    }
-    .stage { display: grid; grid-template-rows: 56px minmax(420px, 1fr) 310px 150px; gap: 12px; min-height: calc(100vh - 36px); }
-    header, section, aside {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--panel);
-      overflow: hidden;
-    }
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 14px;
-      gap: 12px;
-    }
-    h1 { margin: 0; font-size: 24px; line-height: 1; letter-spacing: 0; }
-    h2, .eyebrow, label span, .stat span {
-      margin: 0;
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 850;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-    }
-    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-    button, select {
-      min-height: 34px;
-      border: 1px solid var(--line);
-      border-radius: 7px;
-      color: #f5f2ea;
-      background: rgba(245, 242, 234, .08);
-      font-weight: 800;
-    }
-    button { padding: 0 12px; cursor: pointer; }
-    select { padding: 0 30px 0 10px; }
-    button.primary { color: #071b10; background: var(--green); border-color: transparent; }
-    .view { position: relative; min-height: 0; }
-    .view canvas { display: block; width: 100%; height: 100%; }
-    .view-label {
-      position: absolute;
-      left: 12px;
-      top: 10px;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 8px 10px;
-      border: 1px solid rgba(245, 242, 234, .12);
-      border-radius: 7px;
-      background: rgba(8, 11, 12, .72);
-      backdrop-filter: blur(8px);
-      pointer-events: none;
-    }
-    .view-label strong { font-size: 13px; }
-    .hint {
-      position: absolute;
-      right: 12px;
-      top: 10px;
-      max-width: min(420px, calc(100% - 24px));
-      padding: 8px 10px;
-      border-radius: 7px;
-      background: rgba(8, 11, 12, .72);
-      color: var(--muted);
-      font-size: 12px;
-      pointer-events: none;
-    }
-    #bboxOverlay { position: absolute; inset: 0; pointer-events: none; }
-    .panel { padding: 12px; overflow: auto; max-height: calc(100vh - 24px); display: grid; gap: 12px; align-content: start; }
-    .group { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-    label { display: grid; grid-template-columns: 116px minmax(0, 1fr) 58px; gap: 9px; align-items: center; min-height: 30px; }
-    input[type="range"] { width: 100%; accent-color: var(--green); }
-    output { text-align: right; font-family: Consolas, monospace; color: #fffaf0; font-size: 12px; }
-    .toggle-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .toggle-row label {
-      display: flex;
-      min-height: 34px;
-      align-items: center;
-      gap: 8px;
-      padding: 0 10px;
-      border: 1px solid var(--line);
-      border-radius: 7px;
-      background: rgba(245, 242, 234, .045);
-      color: #f5f2ea;
-      font-size: 13px;
-      font-weight: 750;
-    }
-    .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding: 10px; }
-    .stat { display: grid; gap: 4px; border: 1px solid var(--line); border-radius: 7px; padding: 10px; background: rgba(245, 242, 234, .045); }
-    .stat strong { font-size: 17px; color: #fffaf0; line-height: 1.12; overflow-wrap: anywhere; }
-    .stat small { color: var(--muted); line-height: 1.2; }
-    .legend { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 12px; color: var(--muted); font-size: 12px; font-weight: 750; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-    .scan-status {
-      display: grid;
-      gap: 4px;
-      padding: 10px;
-      border: 1px solid var(--line);
-      border-radius: 7px;
-      background: rgba(245, 242, 234, .045);
-    }
-    .scan-status strong { font-size: 13px; color: #fffaf0; }
-    .scan-status small { color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
-    .button-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .button-row button { width: 100%; }
-    button.active { color: #071b10; background: var(--yellow); border-color: transparent; }
-    @media (max-width: 1000px) {
-      main { grid-template-columns: 1fr; }
-      .panel { max-height: none; }
-      .stage { grid-template-rows: auto 440px 280px auto; }
-      header { align-items: flex-start; flex-direction: column; padding: 12px; }
-      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
+    :root { color-scheme: dark; --bg:#090d0e; --panel:#111718; --line:#2a3434; --text:#eef1ec; --muted:#98a29e; --green:#7fe39a; --amber:#f1c75b; --red:#ff8673; --blue:#78c7ff; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:14px/1.35 "Segoe UI",sans-serif; letter-spacing:0; }
+    button,select,input { font:inherit; color:inherit; }
+    button,select { min-height:36px; border:1px solid var(--line); background:#182021; border-radius:5px; padding:0 11px; }
+    button:hover,select:hover { border-color:#64716e; }
+    button.primary { color:#061008; background:var(--green); border-color:var(--green); font-weight:700; }
+    header { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); background:#0e1314; }
+    h1 { margin:0 auto 0 0; font-size:20px; }
+    .eyebrow { color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; }
+    main { display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:10px; padding:10px; min-height:calc(100vh - 61px); }
+    .views { min-width:0; display:grid; grid-template-rows:minmax(420px,1fr) auto; gap:10px; }
+    .world-wrap,.pov,.inspector { position:relative; overflow:hidden; border:1px solid var(--line); background:var(--panel); border-radius:6px; }
+    canvas { display:block; width:100%; height:100%; }
+    #world { min-height:420px; }
+    .view-label { position:absolute; z-index:2; top:10px; left:10px; padding:7px 9px; background:rgba(7,10,11,.84); border:1px solid var(--line); border-radius:4px; pointer-events:none; }
+    .view-label strong { display:block; }
+    .view-label small { color:var(--muted); }
+    .pov-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .pov { aspect-ratio:16/9; min-height:240px; }
+    .pov.elp { aspect-ratio:2320/1744; }
+    .bbox-layer { position:absolute; inset:0; pointer-events:none; }
+    .inspector { padding:14px; overflow:auto; }
+    .section { padding:0 0 14px; margin:0 0 14px; border-bottom:1px solid var(--line); }
+    .section:last-child { border:0; margin:0; }
+    .section h2 { margin:0 0 10px; color:#cdd5d1; font-size:12px; text-transform:uppercase; }
+    label.row { display:grid; grid-template-columns:110px 1fr; align-items:center; gap:10px; margin:8px 0; color:var(--muted); }
+    input[type="range"] { width:100%; accent-color:var(--green); }
+    .facts { display:grid; grid-template-columns:1fr auto; gap:7px 12px; }
+    .facts dt { color:var(--muted); }
+    .facts dd { margin:0; text-align:right; font-weight:650; }
+    .evidence { display:grid; gap:8px; }
+    .evidence-row { padding:9px; border:1px solid var(--line); border-left:3px solid var(--amber); background:#0d1213; }
+    .evidence-row.confirmed { border-left-color:var(--green); }
+    .evidence-row.rejected { border-left-color:var(--red); }
+    .evidence-row span { display:block; color:var(--muted); font-size:11px; text-transform:uppercase; }
+    .evidence-row strong { display:block; margin-top:3px; overflow-wrap:anywhere; }
+    .legend { display:flex; flex-wrap:wrap; gap:9px; color:var(--muted); font-size:12px; }
+    .dot { display:inline-block; width:9px; height:9px; margin-right:4px; border-radius:50%; }
+    .status { color:var(--muted); font-size:12px; }
+    @media (max-width:1050px) { main { grid-template-columns:1fr; } .inspector { max-height:none; } }
+    @media (max-width:700px) { header { align-items:stretch; flex-wrap:wrap; } h1 { width:100%; } header select,header button { flex:1 1 calc(50% - 5px); min-width:0; } .pov-grid { grid-template-columns:minmax(0,1fr); min-width:0; } .pov { min-width:0; min-height:0; } .views { grid-template-rows:380px auto; } #world { min-height:380px; } }
   </style>
 </head>
 <body>
+  <header>
+    <div><div class="eyebrow">Physical scene and paired evidence</div><h1>Doorway Evidence Verifier</h1></div>
+    <select id="route" aria-label="Behavior"></select>
+    <select id="opening" aria-label="Door opening"><option value="0.5">Half opening</option><option value="1">Full opening</option></select>
+    <button id="shuffle" title="Choose another behavior">Shuffle</button>
+    <button id="play" class="primary">Pause</button>
+  </header>
   <main>
-    <div class="stage">
-      <header>
-        <div>
-        <p class="eyebrow">Synthetic training verifier</p>
-          <h1>Doorway 3D Camera Lab</h1>
+    <section class="views">
+      <div class="world-wrap">
+        <div class="view-label"><strong>Free 3D view</strong><small>Drag to orbit, wheel to zoom. Frustums show nominal measured optics.</small></div>
+        <canvas id="world"></canvas>
+      </div>
+      <div class="pov-grid">
+        <div class="pov">
+          <div class="view-label"><strong>Arducam outside POV</strong><small>1920x1080, 88 x 72 deg, hall-facing</small></div>
+          <canvas id="outsidePov"></canvas><canvas id="outsideBoxes" class="bbox-layer"></canvas>
         </div>
-        <div class="actions">
-          <select id="routeSelect" aria-label="Route"></select>
-          <button id="shuffleRoutes">Shuffle</button>
-          <button id="playPause" class="primary">Pause</button>
+        <div class="pov elp">
+          <div class="view-label"><strong>ELP inside POV</strong><small>2320x1744, 80 x 64.5 deg, inside-facing</small></div>
+          <canvas id="insidePov"></canvas><canvas id="insideBoxes" class="bbox-layer"></canvas>
         </div>
-      </header>
-
-      <section class="view">
-        <canvas id="worldView"></canvas>
-        <div class="view-label"><strong>Free 3D view</strong><span class="eyebrow">drag to orbit, wheel to zoom</span></div>
-        <div class="hint">Colors follow the corrected training scope: green = trainable entry, red = trainable not-entry, orange = abstain/unknown, gray = out of direct-camera scope.</div>
+      </div>
+    </section>
+    <aside class="inspector">
+      <section class="section">
+        <h2>Evidence timeline</h2>
+        <div class="evidence">
+          <div class="evidence-row" id="truthRow"><span>Physical truth</span><strong id="truth">-</strong></div>
+          <div class="evidence-row" id="outsideRow"><span>Outside camera</span><strong id="outsideEvidence">-</strong></div>
+          <div class="evidence-row" id="insideRow"><span>Inside camera</span><strong id="insideEvidence">-</strong></div>
+          <div class="evidence-row" id="resultRow"><span>Paired result</span><strong id="result">-</strong></div>
+        </div>
       </section>
-
-      <section class="view">
-        <canvas id="cameraView"></canvas>
-        <canvas id="bboxOverlay"></canvas>
-        <div class="view-label"><strong>Terminal camera POV</strong><span class="eyebrow" id="povLabel"></span></div>
+      <section class="section">
+        <h2>Scene truth</h2>
+        <dl class="facts">
+          <dt>Active asset</dt><dd>Labeled OBJ</dd>
+          <dt>Clear opening</dt><dd>1.44 m</dd>
+          <dt>Normal lane</dt><dd>0.72 m</dd>
+          <dt>Fixed glass</dt><dd>0.18 m, transparent + solid</dd>
+          <dt>Sliding pane</dt><dd>Not rendered; transparent</dd>
+          <dt>Camera mount</dt><dd>Terminal-side glass</dd>
+        </dl>
       </section>
-
-      <section class="stats">
-        <div class="stat"><span>Training target</span><strong id="routeLabel">--</strong><small id="routeReason">--</small></div>
-        <div class="stat"><span>Current bbox</span><strong id="bboxStatus">--</strong><small id="bboxReason">--</small></div>
-        <div class="stat"><span>Observable commit</span><strong id="commitStat">--</strong><small id="commitReason">--</small></div>
-        <div class="stat"><span>Sequence shape</span><strong id="shapeStat">--</strong><small id="shapeReason">--</small></div>
-        <div class="stat"><span>Policy gate</span><strong id="policyStat">--</strong><small id="policyReason">--</small></div>
-        <div class="stat"><span>Camera profile</span><strong id="profileStat">--</strong><small id="distanceStat">--</small></div>
+      <section class="section">
+        <h2>Variation preview</h2>
+        <label class="row"><span>Person height</span><input id="height" type="range" min="1.4" max="2.0" step="0.01" value="1.72"></label>
+        <label class="row"><span>Speed</span><input id="speed" type="range" min="0.25" max="2.5" step="0.05" value="1"></label>
+        <label class="row"><span>Pose variant</span><select id="pose"><option value="nominal">Nominal cameras</option><option value="min">Min tolerance</option><option value="max">Max tolerance</option></select></label>
+        <div class="status" id="assetStatus">Loading labeled scene...</div>
       </section>
-    </div>
-
-    <aside class="panel">
-      <div class="group">
-        <h2>Scene Geometry</h2>
-        <div class="scan-status">
-          <strong id="scanStatus">Loading clean geometry...</strong>
-          <small id="scanDetails">The straight-wall proxy controls collision checks. Raw LiDAR remains an optional visual reference.</small>
+      <section class="section">
+        <h2>Meaning</h2>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--green)"></i>entry person</span>
+          <span><i class="dot" style="background:var(--red)"></i>not-entry person</span>
+          <span><i class="dot" style="background:var(--amber)"></i>camera hardware</span>
+          <span><i class="dot" style="background:var(--blue)"></i>glass/threshold</span>
         </div>
-        <div id="scanControls"></div>
-        <div class="button-row">
-          <button id="pickDoor">Place doorway</button>
-          <button id="pickHall">Set hall direction</button>
-        </div>
-        <div class="button-row">
-          <button id="drawWall">Draw walls</button>
-          <button id="selectWall">Select wall</button>
-        </div>
-        <div class="button-row">
-          <button id="moveWall">Move wall</button>
-          <button id="deleteWall">Delete selected</button>
-        </div>
-        <div class="scan-status">
-          <strong id="wallSelection">No wall selected</strong>
-          <small id="wallSelectionDetails">Select a clean wall to move or edit it.</small>
-        </div>
-        <div id="wallControls"></div>
-        <div class="button-row">
-          <button id="rotateWall">Rotate 90°</button>
-          <button id="undoWall">Undo wall edit</button>
-        </div>
-        <div class="button-row">
-          <button id="resetWalls">Reset detected walls</button>
-          <button id="clearWallSelection">Clear selection</button>
-        </div>
-        <div class="button-row">
-          <button id="frameDoorway">Frame doorway</button>
-          <button id="frameScan">Frame scan</button>
-        </div>
-        <div class="button-row">
-          <button id="topScan">Top view</button>
-          <button id="resetScan">Reset alignment</button>
-        </div>
-        <div class="button-row">
-          <button id="saveLayout" class="primary">Save layout</button>
-          <button id="exportLayout">Export JSON</button>
-        </div>
-      </div>
-      <div class="group">
-        <h2>Camera</h2>
-        <label><span>Camera</span><select id="cameraSelect"></select><output></output></label>
-        <div class="button-row">
-          <button id="addCamera">Add camera</button>
-          <button id="removeCamera">Remove camera</button>
-        </div>
-        <div class="button-row">
-          <button id="placeCamera">Place camera base</button>
-          <button id="duplicateCamera">Duplicate camera</button>
-        </div>
-        <label><span>Profile</span><select id="profileSelect"></select><output></output></label>
-        <div id="cameraControls"></div>
-      </div>
-      <div class="group">
-        <h2>Variation</h2>
-        <div id="variationControls"></div>
-      </div>
-      <div class="group">
-        <h2>Door & Motion</h2>
-        <div id="doorControls"></div>
-        <div id="sceneControls"></div>
-      </div>
-      <div class="group">
-        <h2>Training Scope</h2>
-        <div id="trainingControls"></div>
-      </div>
-      <div class="group">
-        <h2>Display</h2>
-        <div class="toggle-row">
-          <label><input id="showGhosts" type="checkbox" checked> Ghost routes</label>
-          <label><input id="showFrustum" type="checkbox" checked> Aim range</label>
-          <label><input id="showBboxes" type="checkbox" checked> BBox overlay</label>
-          <label><input id="showMany" type="checkbox"> Many people</label>
-          <label><input id="showCommit" type="checkbox" checked> Commit band</label>
-          <label><input id="showTrainingMarks" type="checkbox" checked> Evidence ticks</label>
-          <label><input id="showProxy" type="checkbox" checked> Clean walls</label>
-          <label><input id="showScan" type="checkbox"> Raw LiDAR</label>
-          <label><input id="showSchematic" type="checkbox"> Simple room</label>
-        </div>
-      </div>
-      <div class="legend">
-        <span><i class="dot" style="background: var(--green)"></i> entry</span>
-        <span><i class="dot" style="background: var(--red)"></i> not entry</span>
-        <span><i class="dot" style="background: var(--orange)"></i> unknown</span>
-        <span><i class="dot" style="background: var(--gray)"></i> out of scope</span>
-        <span><i class="dot" style="background: var(--blue)"></i> glass threshold</span>
-        <span><i class="dot" style="background: var(--yellow)"></i> camera variation</span>
-      </div>
+      </section>
     </aside>
   </main>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/"
-      }
-    }
-  </script>
+  <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.165.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.165.0/examples/jsm/"}}</script>
   <script type="module">
     import * as THREE from "three";
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { OBJLoader } from "three/addons/loaders/OBJLoader.js";
 
-    const scanUrl = "../Classroom%20%2B%20Doorway%20%2B%20Hall%20Lidar%20scan/24_6_2026.glb";
-    const proxyUrl = "../Classroom%20%2B%20Doorway%20%2B%20Hall%20Lidar%20scan/24_6_2026.proxy.json";
-    const layoutStorageKey = "smartcampus-doorway-layout-v4";
-
-    const profiles = {
-      arducam_b0497_1080p60: { label: "Arducam B0497 1080p60", width: 1920, height: 1080, fps: 60, hfov: 88 },
-      elp_16mp_1080p30: { label: "ELP 16MP 1080p30", width: 1920, height: 1080, fps: 30, hfov: 80 }
+    const ASSET = "../configs/doorway_scene_mesh.obj";
+    const DOOR_HALF = .72;
+    const cameras = {
+      outside: { name:"Arducam B0497", role:"outside", x:.81, y:.138, h:1.616, yaw:160, pitch:-6, hfov:88, vfov:72, aspect:16/9, color:0xf1c75b },
+      inside: { name:"ELP 16MP", role:"inside", x:.81, y:.224, h:1.681, yaw:20, pitch:-6, hfov:80, vfov:64.5, aspect:2320/1744, color:0xff806a }
     };
-
-    const statusStyles = {
-      entry: { color: 0x7df29a, css: "#7df29a", fill: "rgba(125,242,154,.12)", title: "entry" },
-      not_entry: { color: 0xff806a, css: "#ff806a", fill: "rgba(255,128,106,.12)", title: "not entry" },
-      unknown: { color: 0xffb45f, css: "#ffb45f", fill: "rgba(255,180,95,.13)", title: "unknown" },
-      out_of_scope: { color: 0x8c9491, css: "#8c9491", fill: "rgba(140,148,145,.14)", title: "out of scope" }
-    };
-
-    const tunedPolicy = {
-      entryThreshold: 0.995,
-      notEntryThreshold: 0.015,
-      minVisibleRatio: 0.05,
-      entryMinFloorCommitMargin: -2.2,
-      notEntryVisibleRatio: 0.95,
-      notEntryTailArea: 0.02,
-      notEntryPeakRetention: 0.7
-    };
-
     const routes = [
-      { id: "direct_entry", label: "entry", color: 0x7df29a, points: [[-0.85,-1.65],[-0.35,-1.05],[-0.08,-0.18],[0.0,0.8]] },
-      { id: "left_sweep_entry", label: "entry", color: 0x7df29a, points: [[-1.7,-1.58],[-0.85,-1.12],[-0.28,-0.35],[0.02,0.86]] },
-      { id: "right_sweep_entry", label: "entry", color: 0x7df29a, points: [[1.65,-1.58],[0.95,-1.1],[0.32,-0.35],[0.04,0.82]] },
-      { id: "pause_then_enter", label: "entry", color: 0x7df29a, pauseAt: .46, pauseLength: .22, points: [[0.25,-1.62],[0.12,-0.78],[0.03,-0.2],[0.02,0.92]] },
-      { id: "near_camera_entry", label: "entry", color: 0x7df29a, points: [[0.9,-1.0],[0.72,-0.46],[0.34,-0.12],[0.03,0.82]] },
-      { id: "barely_observed_entry", label: "entry", color: 0xffb45f, points: [[0.95,-1.0],[0.76,-0.42],[0.26,-0.18],[0.03,0.28]] },
-      { id: "real_clip_unknown_shape", label: "entry", color: 0xffb45f, points: [[-0.82,-1.62],[-0.22,-0.78],[0.22,-0.18],[0.48,-0.28],[0.66,-0.52]] },
-      { id: "walk_past_near", label: "not_entry", color: 0xff806a, points: [[-2.05,-0.42],[-0.9,-0.34],[0.55,-0.32],[2.1,-0.46]] },
-      { id: "walk_past_far", label: "not_entry", color: 0xff806a, points: [[-2.2,-1.45],[-0.8,-1.25],[0.95,-1.18],[2.2,-1.45]] },
-      { id: "half_enter_back_out", label: "not_entry", color: 0xff806a, points: [[-0.8,-1.58],[-0.22,-0.72],[0.02,-0.03],[-0.46,-0.78],[-1.2,-1.35]] },
-      { id: "stand_then_leave", label: "not_entry", color: 0xff806a, pauseAt: .42, pauseLength: .28, points: [[0.6,-1.65],[0.42,-0.8],[0.22,-0.16],[1.1,-0.78]] },
-      { id: "pass_beside", label: "not_entry", color: 0xff806a, points: [[1.5,-1.55],[1.25,-0.9],[1.1,-0.4],[1.5,-0.42],[2.0,-0.5]] },
-      { id: "edge_clip_no_cross", label: "not_entry", color: 0xff806a, points: [[0.48,-1.15],[0.45,-0.62],[0.45,-0.2],[0.62,-0.5]] }
+      { id:"direct_entry", title:"Direct entry", truth:"entry", out:"outside_approach", inside:"inside_arrival_away", points:[[.2,-1.75],[.28,-.75],[.36,-.18],[.36,.75],[.22,2.2]] },
+      { id:"left_entry", title:"Entry from hall left", truth:"entry", out:"outside_approach", inside:"inside_arrival_away", points:[[-3.6,-1.2],[-1.2,-.8],[.12,-.25],[.28,.8],[.05,2.2]] },
+      { id:"right_entry", title:"Entry from hall right", truth:"entry", out:"outside_approach", inside:"inside_arrival_away", points:[[4.8,-1.25],[2.0,-.8],[.58,-.24],[.45,.9],[.2,2.2]] },
+      { id:"pause_entry", title:"Pause, then enter", truth:"entry", out:"outside_approach", inside:"inside_arrival_away", pause:[.38,.58], points:[[.42,-1.7],[.38,-.55],[.34,-.25],[.34,.8],[.12,2.2]] },
+      { id:"walk_by_near", title:"Walk by close", truth:"not_entry", out:"outside_pass_by", inside:"inside_unknown", points:[[-4.2,-.42],[-1.4,-.34],[1.5,-.36],[5.4,-.5]] },
+      { id:"walk_by_far", title:"Walk by far", truth:"not_entry", out:"outside_pass_by", inside:"inside_unknown", points:[[5.3,-1.55],[2,-1.4],[-1.6,-1.45],[-4.2,-1.55]] },
+      { id:"approach_retreat", title:"Approach, then retreat", truth:"not_entry", out:"outside_retreat", inside:"inside_unknown", points:[[-1.5,-1.5],[-.1,-.55],[.35,-.18],[-.6,-.8],[-2.2,-1.5]] },
+      { id:"partial_back_out", title:"Partial entry, then back out", truth:"not_entry", out:"outside_retreat", inside:"inside_toward_door", points:[[.1,-1.55],[.32,-.4],[.38,.38],[.32,-.22],[-.7,-1.1]] },
+      { id:"wait_door", title:"Wait at doorway", truth:"not_entry", out:"outside_wait", inside:"inside_unknown", pause:[.28,.82], points:[[.2,-1.5],[.35,-.35],[.37,-.28],[-.8,-1.15]] },
+      { id:"yolo_loss", title:"YOLO loses track near door", truth:"not_entry", out:"outside_unknown", inside:"inside_unknown", hideOutsideAfter:.68, points:[[-1.1,-1.5],[-.2,-.65],[.35,-.2],[.35,-.2]] },
+      { id:"entry_outside_loss", title:"True entry, outside track lost", truth:"entry", out:"outside_unknown", inside:"inside_arrival_away", hideOutsideAfter:.45, points:[[-1.1,-1.5],[-.2,-.65],[.35,-.2],[.35,.8],[.2,2.2]] },
+      { id:"entry_inside_loss", title:"True entry, inside track lost", truth:"entry", out:"outside_approach", inside:"inside_unknown", hideInsideAfter:.67, points:[[.2,-1.5],[.3,-.55],[.35,-.18],[.35,.8],[.2,2.2]] },
+      { id:"inside_existing_away", title:"Already inside, walking away", truth:"not_entry", out:"outside_unknown", inside:"inside_away_existing", points:[[-.8,1.1],[-.6,1.6],[-.3,2.5]] },
+      { id:"inside_toward", title:"Inside person toward door", truth:"not_entry", out:"outside_unknown", inside:"inside_toward_door", points:[[-.2,2.5],[.1,1.2],[.35,.3]] },
+      { id:"inside_pass", title:"Inside lateral pass", truth:"not_entry", out:"outside_unknown", inside:"inside_pass_by", points:[[-2.7,1.2],[-.8,1.25],[1.2,1.2],[2.8,1.3]] },
+      { id:"queue", title:"Two-person queue", truth:"entry", out:"outside_approach", inside:"inside_arrival_away", queue:true, points:[[.25,-1.75],[.32,-.6],[.36,-.2],[.34,.8],[.15,2.2]] },
+      { id:"two_abreast", title:"Two abreast (full opening only)", truth:"entry", out:"outside_approach x2", inside:"inside_arrival_away x2", abreast:true, requiresFull:true, points:[[0,-1.7],[0,-.6],[0,-.15],[0,.9],[0,2.2]] }
     ];
 
-    const state = {
-      profile: "arducam_b0497_1080p60",
-      side: "right",
-      route: "direct_entry",
-      playing: true,
-      timeScale: 0.55,
-      doorWidth: 1.05,
-      cameraX: 0.72,
-      cameraZ: -0.16,
-      cameraHeight: 1.35,
-      yawDeg: 14,
-      pitchDeg: -6,
-      yawRangeDeg: 9,
-      pitchRangeDeg: 4,
-      heightRangeM: 0.1,
-      personHeight: 1.72,
-      personRadius: 0.2,
-      ghostCount: 6,
-      entryCommitZ: -0.18,
-      minObservableCommitMs: 100,
-      trackLostTailFrames: 4,
-      doorX: -0.83,
-      doorY: 0,
-      doorZ: -2.44,
-      doorYawDeg: 0,
-      scanX: 0,
-      scanY: 0,
-      scanZ: 0,
-      scanYawDeg: 0,
-      scanScale: 1,
-      scanOpacity: 0.58
-    };
-
-    const cameraStateKeys = [
-      "profile", "cameraX", "cameraZ", "cameraHeight", "yawDeg", "pitchDeg",
-      "yawRangeDeg", "pitchRangeDeg", "heightRangeM"
-    ];
-    let cameraSlots = [
-      {
-        id: "outside_camera",
-        name: "Outside camera",
-        profile: "arducam_b0497_1080p60",
-        cameraX: .72,
-        cameraZ: -.16,
-        cameraHeight: 1.35,
-        yawDeg: 14,
-        pitchDeg: -6,
-        yawRangeDeg: 9,
-        pitchRangeDeg: 4,
-        heightRangeM: .1
-      },
-      {
-        id: "inside_camera",
-        name: "Inside camera",
-        profile: "arducam_b0497_1080p60",
-        cameraX: -.72,
-        cameraZ: .16,
-        cameraHeight: 1.35,
-        yawDeg: 194,
-        pitchDeg: -6,
-        yawRangeDeg: 9,
-        pitchRangeDeg: 4,
-        heightRangeM: .1
-      }
-    ];
-    let activeCameraId = "outside_camera";
-
-    const worldCanvas = document.getElementById("worldView");
-    const cameraCanvas = document.getElementById("cameraView");
-    const overlayCanvas = document.getElementById("bboxOverlay");
-    const worldRenderer = new THREE.WebGLRenderer({ canvas: worldCanvas, antialias: true });
-    const povRenderer = new THREE.WebGLRenderer({ canvas: cameraCanvas, antialias: true });
-    worldRenderer.setPixelRatio(window.devicePixelRatio || 1);
-    povRenderer.setPixelRatio(window.devicePixelRatio || 1);
-    worldRenderer.setClearColor(0x0d1213);
-    povRenderer.setClearColor(0x111719);
-    worldRenderer.outputColorSpace = THREE.SRGBColorSpace;
-    povRenderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0x0d1213, 12, 28);
-    const worldCamera = new THREE.PerspectiveCamera(50, 1, 0.02, 60);
-    worldCamera.position.set(3.2, 3.1, -4.4);
-    const controls = new OrbitControls(worldCamera, worldCanvas);
-    controls.target.set(0, .7, -.25);
-    controls.enableDamping = true;
-
-    const povCamera = new THREE.PerspectiveCamera(88, 16 / 9, 0.02, 18);
-    const root = new THREE.Group();
-    const routeGroup = new THREE.Group();
-    const ghostGroup = new THREE.Group();
-    const frustumGroup = new THREE.Group();
-    const peopleGroup = new THREE.Group();
-    const doorwayRig = new THREE.Group();
-    doorwayRig.name = "Movable doorway and camera rig";
-    const scanGroup = new THREE.Group();
-    scanGroup.name = "Actual iPhone LiDAR scan";
-    const proxyGroup = new THREE.Group();
-    proxyGroup.name = "Straight-wall architectural proxy";
-    scanGroup.add(proxyGroup);
-    doorwayRig.add(root, routeGroup, ghostGroup, peopleGroup);
-    scene.add(scanGroup, doorwayRig, frustumGroup);
-
-    let scanModel = null;
-    let scanRawBounds = null;
-    let scanGroundOffset = new THREE.Vector3();
-    let proxyData = null;
-    let layoutWasRestored = false;
-    let restoredWalls = null;
-    let editableWalls = [];
-    let wallUndoStack = [];
-    let pendingWallStart = null;
-    let calibrationMode = null;
-    const routeAnalysisCache = new Map();
-    const scanRaycaster = new THREE.Raycaster();
-    const scanPointer = new THREE.Vector2();
-
-    const mat = {
-      floorHall: new THREE.MeshStandardMaterial({ color: 0x202927, roughness: .86 }),
-      floorRoom: new THREE.MeshStandardMaterial({ color: 0x1b2a30, roughness: .82 }),
-      wall: new THREE.MeshStandardMaterial({ color: 0xd5d9d3, roughness: .7 }),
-      glass: new THREE.MeshPhysicalMaterial({ color: 0x8fd2ff, transparent: true, opacity: .34, roughness: .12, transmission: .35 }),
-      terminal: new THREE.MeshStandardMaterial({ color: 0xff806a, roughness: .48 }),
-      terminalInactive: new THREE.MeshStandardMaterial({ color: 0xf1c75b, roughness: .58 }),
-      camera: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .4 }),
-      entry: new THREE.MeshStandardMaterial({ color: 0x7df29a, roughness: .55 }),
-      negative: new THREE.MeshStandardMaterial({ color: 0xff806a, roughness: .55 }),
-      proxyWall: new THREE.MeshBasicMaterial({ color: 0xc5d0cc, transparent: true, opacity: .9 }),
-      proxyFloor: new THREE.MeshBasicMaterial({ color: 0x32413e, transparent: true, opacity: .78 }),
-      proxyHall: new THREE.MeshBasicMaterial({ color: 0x315e4a, transparent: true, opacity: .82 }),
-      proxyRoom: new THREE.MeshBasicMaterial({ color: 0x2a5571, transparent: true, opacity: .82 })
-    };
-
-    restoreLayout();
-    buildStaticScene();
-    const mainPerson = createPerson(0x7df29a);
-    peopleGroup.add(mainPerson.group);
-    const ghostPeople = Array.from({ length: 9 }, (_, index) => {
-      const route = routes[(index + 5) % routes.length];
-      const person = createPerson(route.color);
-      person.route = route;
-      person.offset = index / 9;
-      peopleGroup.add(person.group);
-      return person;
-    });
-
-    setupUi();
-    rebuildSceneBits();
-    loadArchitectureProxy();
-    loadActualScan();
-    let started = performance.now();
-
-    function buildStaticScene() {
-      scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x24302d, 1.7));
-      const key = new THREE.DirectionalLight(0xffffff, 2.1);
-      key.position.set(-3, 5, -4);
-      scene.add(key);
-
-      const hall = new THREE.Mesh(new THREE.BoxGeometry(5.6, .04, 3.2), mat.floorHall);
-      hall.position.set(0, -.02, -1.55);
-      hall.userData.schematic = true;
-      const room = new THREE.Mesh(new THREE.BoxGeometry(5.6, .04, 3.5), mat.floorRoom);
-      room.position.set(0, -.021, 1.75);
-      room.userData.schematic = true;
-      root.add(hall, room);
-
-      const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.6, .08), mat.wall);
-      wallLeft.position.set(-1.55, 1.3, 0);
-      wallLeft.userData.schematic = true;
-      const wallRight = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.6, .08), mat.wall);
-      wallRight.position.set(1.55, 1.3, 0);
-      wallRight.userData.schematic = true;
-      const wallTop = new THREE.Mesh(new THREE.BoxGeometry(1.25, .5, .08), mat.wall);
-      wallTop.position.set(0, 2.35, 0);
-      wallTop.userData.schematic = true;
-      root.add(wallLeft, wallRight, wallTop);
-
-      const grid = new THREE.GridHelper(6, 24, 0x4f6b64, 0x2b3936);
-      grid.position.y = .004;
-      grid.userData.schematic = true;
-      root.add(grid);
-      updateSchematicVisibility();
-    }
-
-    function rebuildSceneBits() {
-      routeAnalysisCache.clear();
-      removeChildren(routeGroup);
-      removeChildren(ghostGroup);
-      removeChildren(frustumGroup);
-      root.children.filter((child) => child.userData.dynamic).forEach((child) => {
-        root.remove(child);
-        disposeObject(child);
-      });
-      applyDoorwayTransform();
-      if (proxyData) buildArchitectureProxy();
-
-      const threshold = new THREE.Mesh(new THREE.BoxGeometry(state.doorWidth, .035, .035), mat.glass);
-      threshold.position.set(0, .035, 0);
-      threshold.userData.dynamic = true;
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(state.doorWidth, 2.05, .035), mat.glass);
-      glass.position.set(0, 1.05, .015);
-      glass.userData.dynamic = true;
-      root.add(threshold, glass);
-
-      captureActiveCamera();
-      for (const cameraSlot of cameraSlots) {
-        const active = cameraSlot.id === activeCameraId;
-        const marker = new THREE.Group();
-        marker.name = cameraSlot.name;
-        marker.position.set(cameraSlot.cameraX, cameraSlot.cameraHeight, cameraSlot.cameraZ);
-        marker.rotation.y = THREE.MathUtils.degToRad(cameraSlot.yawDeg);
-        marker.userData.dynamic = true;
-        marker.userData.cameraId = cameraSlot.id;
-        marker.userData.hideInPov = active;
-        const terminal = new THREE.Mesh(
-          new THREE.BoxGeometry(.2, .3, .13),
-          active ? mat.terminal : mat.terminalInactive
-        );
-        const lens = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .035, 24), mat.camera);
-        lens.rotation.x = Math.PI / 2;
-        lens.position.set(0, .04, -.08);
-        marker.add(terminal, lens);
-        root.add(marker);
-      }
-
-      updateCameraPose();
-      drawCommitBand();
-      drawRoutes();
-      drawGhostRoutes();
-      drawAimVariation();
-      applyScanTransform();
-      updateSchematicVisibility();
-      refreshRouteSelectLabels();
-      saveLayout(false);
-    }
-
-    async function loadArchitectureProxy() {
-      try {
-        const response = await fetch(proxyUrl);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        proxyData = await response.json();
-        editableWalls = (restoredWalls?.length ? restoredWalls : proxyData.walls).map((wall) => ({ ...wall }));
-        if (!layoutWasRestored && proxyData.suggested_doorway) {
-          state.doorX = proxyData.suggested_doorway.x;
-          state.doorZ = proxyData.suggested_doorway.z;
-          state.doorYawDeg = proxyData.suggested_doorway.yaw_deg;
-          state.doorWidth = proxyData.suggested_doorway.opening_width;
-          syncSliderGroup("doorControls");
-          syncSliderGroup("sceneControls");
-        }
-        buildArchitectureProxy();
-        applyDoorwayTransform();
-        rebuildSceneBits();
-        setScanStatus(
-          "Clean collision geometry loaded",
-          `${proxyData.walls.length} straight wall segments, ${(proxyData.wall_height).toFixed(2)}m wall height. Suggested doorway came from the measured 1.62m opening.`
-        );
-        frameActualScan();
-      } catch (error) {
-        console.error("Failed to load doorway proxy", error);
-        setScanStatus("Clean geometry failed to load", `${error?.message || error}. Raw LiDAR can still be used for visual placement.`);
-      }
-    }
-
-    function buildArchitectureProxy() {
-      clearProxyGeometry();
-      if (!proxyData) return;
-      const bounds = proxyData.floor_bounds;
-      const zones = proxyData.zones?.length ? proxyData.zones : [{
-        id: "scan_floor",
-        min_x: bounds.min_x,
-        max_x: bounds.max_x,
-        min_z: bounds.min_z,
-        max_z: bounds.max_z,
-        color: "default"
-      }];
-      for (const zone of zones) {
-        const floor = new THREE.Mesh(
-          new THREE.BoxGeometry(zone.max_x - zone.min_x, .035, zone.max_z - zone.min_z),
-          zone.color === "hall" ? mat.proxyHall : zone.color === "room" ? mat.proxyRoom : mat.proxyFloor
-        );
-        floor.name = zone.label || zone.id;
-        floor.position.set((zone.min_x + zone.max_x) / 2, -.018, (zone.min_z + zone.max_z) / 2);
-        floor.userData.proxyFloor = true;
-        proxyGroup.add(floor);
-      }
-
-      const doorwayOpening = doorOpeningInScan();
-      for (const wall of editableWalls) {
-        for (const piece of wallPiecesAfterDoor(wall, doorwayOpening)) {
-          const length = piece.end - piece.start;
-          if (length < .04) continue;
-          const geometry = piece.axis === "x"
-            ? new THREE.BoxGeometry(proxyData.wall_thickness, proxyData.wall_height, length)
-            : new THREE.BoxGeometry(length, proxyData.wall_height, proxyData.wall_thickness);
-          const mesh = new THREE.Mesh(geometry, mat.proxyWall);
-          mesh.name = wall.id;
-          mesh.position.y = proxyData.wall_height / 2;
-          if (piece.axis === "x") mesh.position.set(piece.coordinate, mesh.position.y, (piece.start + piece.end) / 2);
-          else mesh.position.set((piece.start + piece.end) / 2, mesh.position.y, piece.coordinate);
-          mesh.userData.proxyWall = wall;
-          proxyGroup.add(mesh);
-        }
-      }
-      proxyGroup.visible = document.getElementById("showProxy")?.checked ?? true;
-    }
-
-    function doorOpeningInScan() {
-      doorwayRig.updateMatrixWorld(true);
-      scanGroup.updateMatrixWorld(true);
-      const left = scanGroup.worldToLocal(
-        doorwayRig.localToWorld(new THREE.Vector3(-state.doorWidth / 2, 0, 0))
-      );
-      const right = scanGroup.worldToLocal(
-        doorwayRig.localToWorld(new THREE.Vector3(state.doorWidth / 2, 0, 0))
-      );
-      return { left, right };
-    }
-
-    function wallPiecesAfterDoor(wall, doorwayOpening = doorOpeningInScan()) {
-      const { left, right } = doorwayOpening;
-      let openingStart;
-      let openingEnd;
-      let aligned = false;
-      if (wall.axis === "z") {
-        aligned = Math.abs(left.z - right.z) < .18 && Math.abs((left.z + right.z) / 2 - wall.coordinate) < .25;
-        openingStart = Math.min(left.x, right.x);
-        openingEnd = Math.max(left.x, right.x);
-      } else {
-        aligned = Math.abs(left.x - right.x) < .18 && Math.abs((left.x + right.x) / 2 - wall.coordinate) < .25;
-        openingStart = Math.min(left.z, right.z);
-        openingEnd = Math.max(left.z, right.z);
-      }
-      if (!aligned || openingEnd <= wall.start || openingStart >= wall.end) return [{ ...wall }];
-      const pieces = [];
-      if (openingStart > wall.start) pieces.push({ ...wall, end: Math.min(openingStart, wall.end) });
-      if (openingEnd < wall.end) pieces.push({ ...wall, start: Math.max(openingEnd, wall.start) });
-      return pieces;
-    }
-
-    function clearProxyGeometry() {
-      while (proxyGroup.children.length) {
-        const child = proxyGroup.children.pop();
-        child.geometry?.dispose?.();
-      }
-    }
-
-    function loadActualScan() {
-      setScanStatus("Loading actual doorway scan...", scanUrl);
-      new GLTFLoader().load(
-        scanUrl,
-        (gltf) => {
-          clearScan();
-          scanModel = gltf.scene;
-          scanModel.name = "Polycam LiDAR mesh";
-          scanRawBounds = new THREE.Box3().setFromObject(scanModel);
-          const center = scanRawBounds.getCenter(new THREE.Vector3());
-          const floorY = proxyData?.floor_y_raw ?? -1.77;
-          scanGroundOffset.set(-center.x, -floorY, -center.z);
-          scanModel.position.copy(scanGroundOffset);
-          scanModel.traverse((child) => {
-            if (!child.isMesh) return;
-            child.castShadow = false;
-            child.receiveShadow = true;
-            child.material = Array.isArray(child.material)
-              ? child.material.map((material) => material.clone())
-              : child.material.clone();
-          });
-          scanGroup.add(scanModel);
-          applyScanTransform();
-          updateScanMaterial();
-          const size = scanRawBounds.getSize(new THREE.Vector3());
-          setScanStatus(
-            proxyData ? "Clean collision geometry and raw scan loaded" : "Actual scan loaded; clean geometry is still loading",
-            `${size.x.toFixed(2)}m wide x ${size.y.toFixed(2)}m high x ${size.z.toFixed(2)}m deep. Raw mesh is grounded to the fitted floor plane, not its noisy lowest vertex.`
-          );
-          if (!proxyData) frameActualScan();
-        },
-        undefined,
-        (error) => {
-          console.error("Failed to load doorway scan", error);
-          setScanStatus("Scan failed to load", `${error?.message || error}. Serve the repository root so the GLB path is reachable.`);
-        }
-      );
-    }
-
-    function clearScan() {
-      if (!scanModel) return;
-      scanGroup.remove(scanModel);
-      scanModel.traverse?.((node) => {
-        node.geometry?.dispose?.();
-        if (Array.isArray(node.material)) node.material.forEach((material) => material.dispose?.());
-        else node.material?.dispose?.();
-      });
-      scanModel = null;
-    }
-
-    function setScanStatus(status, details) {
-      document.getElementById("scanStatus").textContent = status;
-      document.getElementById("scanDetails").textContent = details;
-    }
-
-    function applyScanTransform() {
-      scanGroup.position.set(state.scanX, state.scanY, state.scanZ);
-      scanGroup.rotation.set(0, THREE.MathUtils.degToRad(state.scanYawDeg), 0);
-      scanGroup.scale.setScalar(state.scanScale);
-      if (scanModel) scanModel.visible = document.getElementById("showScan")?.checked ?? false;
-      proxyGroup.visible = document.getElementById("showProxy")?.checked ?? true;
-      scanGroup.updateMatrixWorld(true);
-      updateScanMaterial();
-    }
-
-    function applyDoorwayTransform() {
-      doorwayRig.position.set(state.doorX, state.doorY, state.doorZ);
-      doorwayRig.rotation.set(0, THREE.MathUtils.degToRad(state.doorYawDeg), 0);
-      doorwayRig.updateMatrixWorld(true);
-    }
-
-    function updateScanMaterial() {
-      if (!scanModel) return;
-      scanModel.traverse((child) => {
-        if (!child.isMesh) return;
-        const materials = Array.isArray(child.material) ? child.material : [child.material];
-        materials.forEach((material) => {
-          material.transparent = state.scanOpacity < .995;
-          material.opacity = state.scanOpacity;
-          material.depthWrite = state.scanOpacity >= .4;
-          material.needsUpdate = true;
-        });
-      });
-    }
-
-    function updateSchematicVisibility() {
-      const visible = document.getElementById("showSchematic")?.checked ?? false;
-      root.children.forEach((child) => {
-        if (child.userData.schematic) child.visible = visible;
-      });
-    }
-
-    function frameActualScan() {
-      if (!scanModel && !proxyGroup.children.length) return;
-      const bounds = new THREE.Box3().setFromObject(scanGroup);
-      const center = bounds.getCenter(new THREE.Vector3());
-      const size = bounds.getSize(new THREE.Vector3());
-      const maxDimension = Math.max(size.x, size.y, size.z);
-      const distance = Math.max(3, maxDimension / (2 * Math.tan(THREE.MathUtils.degToRad(worldCamera.fov * .5))) * 1.08);
-      worldCamera.up.set(0, 1, 0);
-      controls.target.copy(center);
-      worldCamera.position.copy(center).add(new THREE.Vector3(distance * .62, distance * .44, -distance * .72));
-      worldCamera.near = Math.max(.02, distance / 1000);
-      worldCamera.far = Math.max(60, distance * 4);
-      worldCamera.updateProjectionMatrix();
-      controls.update();
-    }
-
-    function frameDoorway() {
-      worldCamera.up.set(0, 1, 0);
-      controls.target.set(state.doorX, state.doorY + .85, state.doorZ);
-      const offset = new THREE.Vector3(3.4, 2.8, -4.4)
-        .applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(state.doorYawDeg));
-      worldCamera.position.copy(controls.target).add(offset);
-      worldCamera.near = .02;
-      worldCamera.far = 60;
-      worldCamera.updateProjectionMatrix();
-      controls.update();
-    }
-
-    function showTopView() {
-      const bounds = scanModel ? new THREE.Box3().setFromObject(scanGroup) : new THREE.Box3(
-        new THREE.Vector3(-3, 0, -3),
-        new THREE.Vector3(3, 2.5, 3)
-      );
-      const center = bounds.getCenter(new THREE.Vector3());
-      const size = bounds.getSize(new THREE.Vector3());
-      const verticalFov = THREE.MathUtils.degToRad(worldCamera.fov);
-      const horizontalFov = 2 * Math.atan(Math.tan(verticalFov / 2) * Math.max(.2, worldCamera.aspect));
-      const fitDepth = size.z / (2 * Math.tan(verticalFov / 2));
-      const fitWidth = size.x / (2 * Math.tan(horizontalFov / 2));
-      const height = Math.max(5, Math.max(fitDepth, fitWidth) * 1.16);
-      controls.target.set(center.x, 0, center.z);
-      worldCamera.up.set(0, 0, -1);
-      worldCamera.position.set(center.x, height, center.z + .001);
-      worldCamera.lookAt(controls.target);
-      worldCamera.updateProjectionMatrix();
-      controls.update();
-    }
-
-    function resetScanAlignment() {
-      state.scanX = 0;
-      state.scanY = 0;
-      state.scanZ = 0;
-      state.scanYawDeg = 0;
-      state.scanScale = 1;
-      syncSliderGroup("scanControls");
-      applyScanTransform();
-      frameActualScan();
-    }
-
-    function setCalibrationMode(mode) {
-      calibrationMode = calibrationMode === mode ? null : mode;
-      if (calibrationMode !== "drawWall") pendingWallStart = null;
-      controls.enabled = !calibrationMode;
-      document.getElementById("pickDoor").classList.toggle("active", calibrationMode === "door");
-      document.getElementById("pickHall").classList.toggle("active", calibrationMode === "hall");
-      document.getElementById("drawWall").classList.toggle("active", calibrationMode === "drawWall");
-      document.getElementById("deleteWall").classList.toggle("active", calibrationMode === "deleteWall");
-      document.getElementById("placeCamera").classList.toggle("active", calibrationMode === "camera");
-      if (calibrationMode === "door") {
-        setScanStatus("Click the actual doorway floor center", "The doorway, terminal camera, and every local route move together to this physical point.");
-      } else if (calibrationMode === "hall") {
-        setScanStatus("Click any floor point on the hallway side", "The movable doorway rig rotates so this direction becomes local negative Z, matching all approach routes.");
-      } else if (calibrationMode === "drawWall") {
-        document.getElementById("showScan").checked = true;
-        state.scanOpacity = Math.min(state.scanOpacity, .4);
-        syncSliderGroup("scanControls");
-        applyScanTransform();
-        showTopView();
-        setScanStatus("Draw wall: click its two endpoints", "Walls snap horizontal or vertical in scan coordinates. Continue drawing pairs of points; click Draw walls again to finish.");
-      } else if (calibrationMode === "deleteWall") {
-        setScanStatus("Delete wall: click a clean wall block", "The selected wall segment is removed from rendering and collision checks. Undo remains available.");
-      } else if (calibrationMode === "camera") {
-        setScanStatus(`Place ${activeCameraSlot()?.name || "camera"}`, "Click its floor position. Existing height and aim are retained, then refine them with the camera sliders.");
-      } else if (proxyData) {
-        setScanStatus(
-          "Automatic room, hallway, and doorway layout active",
-          `Door center x ${state.doorX.toFixed(2)}, z ${state.doorZ.toFixed(2)}; ${editableWalls.length} straight collision-wall segments. Manual tools are optional corrections.`
-        );
-      } else if (scanRawBounds) {
-        const size = scanRawBounds.getSize(new THREE.Vector3());
-        setScanStatus(
-          "Actual scan loaded; verify doorway alignment",
-          `${size.x.toFixed(2)}m wide x ${size.y.toFixed(2)}m high x ${size.z.toFixed(2)}m deep. Origin and direction can be refined with the two calibration picks.`
-        );
-      }
-    }
-
-    function handleScanCalibration(event) {
-      if (!calibrationMode || (!scanModel && !proxyData)) return;
-      const rect = worldCanvas.getBoundingClientRect();
-      scanPointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      scanPointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-      scanRaycaster.setFromCamera(scanPointer, worldCamera);
-      const targets = [proxyGroup];
-      if (scanModel) targets.push(scanModel);
-      const hit = scanRaycaster.intersectObjects(targets, true)[0];
-      if (!hit) {
-        setScanStatus("No scan surface selected", "Try again on a visible floor surface in the LiDAR mesh.");
-        return;
-      }
-      if (calibrationMode === "deleteWall") {
-        const wall = hit.object?.userData?.proxyWall;
-        if (!wall) {
-          setScanStatus("No clean wall selected", "Click one of the straight proxy wall blocks, not the floor or raw LiDAR.");
-          return;
-        }
-        pushWallUndo();
-        editableWalls = editableWalls.filter((item) => item.id !== wall.id);
-        buildArchitectureProxy();
-        rebuildSceneBits();
-        saveLayout(true);
-        setScanStatus("Wall deleted", `${wall.id} no longer blocks generated paths. Use Undo wall edit if that was the wrong segment.`);
-        return;
-      }
-      if (calibrationMode === "drawWall") {
-        const localPoint = scanGroup.worldToLocal(hit.point.clone());
-        localPoint.y = 0;
-        if (!pendingWallStart) {
-          pendingWallStart = localPoint;
-          setScanStatus("Wall start placed; click the endpoint", `Start: x ${localPoint.x.toFixed(2)}, z ${localPoint.z.toFixed(2)}.`);
-          return;
-        }
-        const dx = localPoint.x - pendingWallStart.x;
-        const dz = localPoint.z - pendingWallStart.z;
-        const axis = Math.abs(dx) >= Math.abs(dz) ? "z" : "x";
-        const wall = axis === "z"
-          ? {
-              id: `manual_wall_${Date.now()}`,
-              axis,
-              coordinate: (pendingWallStart.z + localPoint.z) / 2,
-              start: Math.min(pendingWallStart.x, localPoint.x),
-              end: Math.max(pendingWallStart.x, localPoint.x)
-            }
-          : {
-              id: `manual_wall_${Date.now()}`,
-              axis,
-              coordinate: (pendingWallStart.x + localPoint.x) / 2,
-              start: Math.min(pendingWallStart.z, localPoint.z),
-              end: Math.max(pendingWallStart.z, localPoint.z)
-            };
-        pendingWallStart = null;
-        if (wall.end - wall.start < .3) {
-          setScanStatus("Wall was too short", "Click endpoints at least 0.30m apart.");
-          return;
-        }
-        pushWallUndo();
-        editableWalls.push(wall);
-        buildArchitectureProxy();
-        rebuildSceneBits();
-        saveLayout(true);
-        setScanStatus("Wall added; draw another or exit wall mode", `${wall.axis.toUpperCase()} plane at ${wall.coordinate.toFixed(2)}m, length ${(wall.end - wall.start).toFixed(2)}m.`);
-        return;
-      }
-      if (calibrationMode === "camera") {
-        const localPoint = doorwayRig.worldToLocal(hit.point.clone());
-        state.cameraX = localPoint.x;
-        state.cameraZ = localPoint.z;
-        captureActiveCamera();
-        syncSliderGroup("cameraControls");
-        setCalibrationMode(null);
-        rebuildSceneBits();
-        saveLayout(true);
-        setScanStatus(`${activeCameraSlot()?.name || "Camera"} placed`, "Adjust height, yaw, and pitch while watching the terminal POV.");
-        return;
-      }
-      if (calibrationMode === "door") {
-        const localPoint = scanGroup.worldToLocal(hit.point.clone());
-        const floorPoint = scanGroup.localToWorld(new THREE.Vector3(localPoint.x, 0, localPoint.z));
-        state.doorX = hit.point.x;
-        state.doorY = floorPoint.y;
-        state.doorZ = hit.point.z;
-        syncSliderGroup("doorControls");
-        applyDoorwayTransform();
-        setCalibrationMode(null);
-        frameDoorway();
-        saveLayout(true);
-        setScanStatus("Doorway placed", "Now choose Set hall direction and click a hallway-floor point to orient the camera and every generated route.");
-        return;
-      }
-      const hallVector = new THREE.Vector2(hit.point.x - state.doorX, hit.point.z - state.doorZ);
-      if (hallVector.length() < .25) {
-        setScanStatus("Hall direction point is too close", "Click farther away from the threshold, on the hallway side.");
-        return;
-      }
-      state.doorYawDeg = THREE.MathUtils.radToDeg(Math.atan2(-hallVector.x, -hallVector.y));
-      while (state.doorYawDeg > 180) state.doorYawDeg -= 360;
-      while (state.doorYawDeg < -180) state.doorYawDeg += 360;
-      syncSliderGroup("doorControls");
-      applyDoorwayTransform();
-      setCalibrationMode(null);
-      frameDoorway();
-      saveLayout(true);
-      setScanStatus("Door origin and hallway direction calibrated", "Blue threshold should overlap the real sliding-door floor line; use offsets/yaw only for fine correction.");
-    }
-
-    function pushWallUndo() {
-      wallUndoStack.push(editableWalls.map((wall) => ({ ...wall })));
-      if (wallUndoStack.length > 30) wallUndoStack.shift();
-    }
-
-    function undoWallEdit() {
-      const previous = wallUndoStack.pop();
-      if (!previous) {
-        setScanStatus("Nothing to undo", "No wall edits have been made in this session.");
-        return;
-      }
-      editableWalls = previous;
-      buildArchitectureProxy();
-      rebuildSceneBits();
-      saveLayout(true);
-      setScanStatus("Wall edit undone", `${editableWalls.length} wall segments are active.`);
-    }
-
-    function resetDetectedWalls() {
-      if (!proxyData) return;
-      pushWallUndo();
-      editableWalls = proxyData.walls.map((wall) => ({ ...wall }));
-      buildArchitectureProxy();
-      rebuildSceneBits();
-      saveLayout(true);
-      setScanStatus("Detected wall draft restored", "The automatic straight-wall extraction is active again; manual edits can continue from here.");
-    }
-
-    function refreshRouteSelectLabels() {
-      const routeSelect = document.getElementById("routeSelect");
-      const currentValue = routeSelect.value;
-      for (const option of routeSelect.options) {
-        const route = routes.find((item) => item.id === option.value);
-        if (!route) continue;
-        const analysis = routeAnalysis(route);
-        option.textContent = `${route.id} - ${statusStyles[analysis.status].title}`;
-      }
-      routeSelect.value = currentValue;
-    }
-
-    function drawCommitBand() {
-      if (!document.getElementById("showCommit").checked) return;
-      const thresholdLine = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(-state.doorWidth / 2, .08, 0),
-          new THREE.Vector3(state.doorWidth / 2, .08, 0)
-        ]),
-        new THREE.LineBasicMaterial({ color: 0x78c9ff, transparent: true, opacity: .9 })
-      );
-      thresholdLine.userData.dynamic = true;
-      const commitLine = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(-state.doorWidth / 2, .11, state.entryCommitZ),
-          new THREE.Vector3(state.doorWidth / 2, .11, state.entryCommitZ)
-        ]),
-        new THREE.LineBasicMaterial({ color: 0xf1c75b, transparent: true, opacity: .95 })
-      );
-      commitLine.userData.dynamic = true;
-      const band = new THREE.Mesh(
-        new THREE.BoxGeometry(state.doorWidth, .012, Math.max(.03, Math.abs(state.entryCommitZ))),
-        new THREE.MeshBasicMaterial({ color: 0xf1c75b, transparent: true, opacity: .08, depthWrite: false })
-      );
-      band.position.set(0, .045, state.entryCommitZ / 2);
-      band.userData.dynamic = true;
-      root.add(thresholdLine, commitLine, band);
-    }
-
-    function drawRoutes() {
-      for (const route of routes) {
-        const points = smoothRoute(route, 64).map(([x, z]) => new THREE.Vector3(x, .028, z));
-        const analysis = routeAnalysis(route);
-        const line = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(points),
-          new THREE.LineBasicMaterial({ color: statusStyles[analysis.status].color, transparent: true, opacity: route.id === state.route ? .95 : .24 })
-        );
-        routeGroup.add(line);
-      }
-      if (document.getElementById("showTrainingMarks").checked) drawTrainingTicks(routes.find((item) => item.id === state.route) || routes[0]);
-    }
-
-    function drawTrainingTicks(route) {
-      const analysis = routeAnalysis(route);
-      for (const tick of analysis.ticks) {
-        const material = new THREE.MeshBasicMaterial({
-          color: tick.committed ? statusStyles.entry.color : 0x8c9491,
-          transparent: true,
-          opacity: tick.visible ? .95 : .24
-        });
-        const marker = new THREE.Mesh(new THREE.SphereGeometry(tick.visible ? .026 : .018, 10, 8), material);
-        marker.position.set(tick.x, .09, tick.z);
-        routeGroup.add(marker);
-      }
-    }
-
-    function drawAimVariation() {
-      if (!document.getElementById("showFrustum").checked) return;
-      const origin = terminalCameraPosition();
-      const rangePairs = [
-        [-state.yawRangeDeg, -state.pitchRangeDeg],
-        [state.yawRangeDeg, -state.pitchRangeDeg],
-        [-state.yawRangeDeg, state.pitchRangeDeg],
-        [state.yawRangeDeg, state.pitchRangeDeg],
-        [0, 0]
-      ];
-      for (const [yawOffset, pitchOffset] of rangePairs) {
-        const end = origin.clone().add(cameraDirection(yawOffset, pitchOffset).multiplyScalar(2.2));
-        frustumGroup.add(new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints([origin, end]),
-          new THREE.LineBasicMaterial({ color: yawOffset || pitchOffset ? 0xf1c75b : 0xff806a, transparent: true, opacity: yawOffset || pitchOffset ? .45 : .95 })
-        ));
-      }
-    }
-
-    function createPerson(color) {
-      const group = new THREE.Group();
-      const material = new THREE.MeshStandardMaterial({ color, roughness: .6 });
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(state.personRadius, state.personHeight - state.personRadius * 2, 8, 18), material);
-      body.position.y = state.personHeight / 2;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(state.personRadius * .72, 18, 12), material);
-      head.position.y = state.personHeight + .13;
-      group.add(body, head);
-      return {
-        group,
-        body,
-        head,
-        route: routes[0],
-        offset: 0,
-        geometryHeight: state.personHeight,
-        geometryRadius: state.personRadius
-      };
-    }
-
-    function updatePerson(person, route, t, collisionFraction = 1) {
-      const eased = routeTime(route, Math.min(t, collisionFraction));
-      const [x, z] = sampleRoute(route, eased);
-      person.group.position.set(x, 0, z);
-      const [nx, nz] = sampleRoute(route, Math.min(.999, eased + .01));
-      person.group.rotation.y = Math.atan2(nx - x, nz - z);
-      if (person.geometryHeight !== state.personHeight || person.geometryRadius !== state.personRadius) {
-        person.body.geometry.dispose();
-        person.head.geometry.dispose();
-        person.body.geometry = new THREE.CapsuleGeometry(state.personRadius, Math.max(.2, state.personHeight - state.personRadius * 2), 8, 18);
-        person.head.geometry = new THREE.SphereGeometry(state.personRadius * .72, 18, 12);
-        person.body.position.y = state.personHeight / 2;
-        person.head.position.y = state.personHeight + .13;
-        person.geometryHeight = state.personHeight;
-        person.geometryRadius = state.personRadius;
-      }
-    }
-
-    function setupUi() {
-      const routeSelect = document.getElementById("routeSelect");
-      routeSelect.innerHTML = routes.map((route) => `<option value="${route.id}">${route.id}</option>`).join("");
-      routeSelect.value = state.route;
-      routeSelect.addEventListener("change", () => { state.route = routeSelect.value; rebuildSceneBits(); });
-
-      const profileSelect = document.getElementById("profileSelect");
-      profileSelect.innerHTML = Object.entries(profiles).map(([id, profile]) => `<option value="${id}">${profile.label}</option>`).join("");
-      profileSelect.value = state.profile;
-      profileSelect.addEventListener("change", () => {
-        state.profile = profileSelect.value;
-        captureActiveCamera();
-        applyProfile();
-      });
-      refreshCameraSelect();
-      document.getElementById("cameraSelect").addEventListener("change", (event) => selectCamera(event.target.value));
-      document.getElementById("addCamera").addEventListener("click", addCamera);
-      document.getElementById("duplicateCamera").addEventListener("click", duplicateCamera);
-      document.getElementById("removeCamera").addEventListener("click", removeCamera);
-      document.getElementById("placeCamera").addEventListener("click", () => setCalibrationMode("camera"));
-      document.getElementById("shuffleRoutes").addEventListener("click", () => {
-        state.route = routes[Math.floor(Math.random() * routes.length)].id;
-        routeSelect.value = state.route;
-        started = performance.now();
-        rebuildSceneBits();
-      });
-      document.getElementById("playPause").addEventListener("click", () => {
-        state.playing = !state.playing;
-        document.getElementById("playPause").textContent = state.playing ? "Pause" : "Play";
-      });
-      for (const id of ["showGhosts", "showFrustum", "showMany", "showCommit", "showTrainingMarks"]) document.getElementById(id).addEventListener("change", rebuildSceneBits);
-      document.getElementById("showBboxes").addEventListener("change", drawOverlay);
-      document.getElementById("showScan").addEventListener("change", applyScanTransform);
-      document.getElementById("showProxy").addEventListener("change", applyScanTransform);
-      document.getElementById("showSchematic").addEventListener("change", updateSchematicVisibility);
-      document.getElementById("frameScan").addEventListener("click", frameActualScan);
-      document.getElementById("frameDoorway").addEventListener("click", frameDoorway);
-      document.getElementById("topScan").addEventListener("click", showTopView);
-      document.getElementById("resetScan").addEventListener("click", resetScanAlignment);
-      document.getElementById("pickDoor").addEventListener("click", () => setCalibrationMode("door"));
-      document.getElementById("pickHall").addEventListener("click", () => setCalibrationMode("hall"));
-      document.getElementById("drawWall").addEventListener("click", () => setCalibrationMode("drawWall"));
-      document.getElementById("deleteWall").addEventListener("click", () => setCalibrationMode("deleteWall"));
-      document.getElementById("undoWall").addEventListener("click", undoWallEdit);
-      document.getElementById("resetWalls").addEventListener("click", resetDetectedWalls);
-      document.getElementById("saveLayout").addEventListener("click", () => saveLayout(true));
-      document.getElementById("exportLayout").addEventListener("click", exportLayout);
-      worldCanvas.addEventListener("pointerdown", handleScanCalibration);
-
-      addSliders("scanControls", [
-        ["Offset X", "scanX", -10, 10, .05],
-        ["Floor Y", "scanY", -2.5, 2.5, .02],
-        ["Offset Z", "scanZ", -10, 10, .05],
-        ["Yaw", "scanYawDeg", -180, 180, 1],
-        ["Scale", "scanScale", .8, 1.2, .005],
-        ["Opacity", "scanOpacity", .08, 1, .02]
-      ]);
-      addSliders("doorControls", [
-        ["Door X", "doorX", -7, 7, .02],
-        ["Door floor", "doorY", -.5, 1, .01],
-        ["Door Z", "doorZ", -5, 5, .02],
-        ["Door yaw", "doorYawDeg", -180, 180, 1]
-      ]);
-      addSliders("cameraControls", [
-        ["Camera X", "cameraX", -2, 2, .01],
-        ["Camera Z", "cameraZ", -1.5, 1.5, .01],
-        ["Height", "cameraHeight", .75, 2.1, .01],
-        ["Yaw", "yawDeg", -180, 360, 1],
-        ["Pitch", "pitchDeg", -28, 10, 1],
-        ["Speed", "timeScale", .1, 3.0, .05]
-      ]);
-      addSliders("variationControls", [
-        ["Yaw range", "yawRangeDeg", 0, 25, 1],
-        ["Pitch range", "pitchRangeDeg", 0, 12, 1],
-        ["Height range", "heightRangeM", 0, .35, .01]
-      ]);
-      addSliders("sceneControls", [
-        ["Door width", "doorWidth", .72, 1.55, .01],
-        ["Person height", "personHeight", 1.35, 2.05, .01],
-        ["Body radius", "personRadius", .14, .32, .01],
-        ["Ghost count", "ghostCount", 0, 12, 1]
-      ]);
-      addSliders("trainingControls", [
-        ["Commit Z", "entryCommitZ", -.45, .15, .01],
-        ["Min commit ms", "minObservableCommitMs", 0, 300, 10],
-        ["Lost tail", "trackLostTailFrames", 0, 10, 1]
-      ]);
-      applyProfile();
-    }
-
-    function addSliders(rootId, rows) {
-      const rootElement = document.getElementById(rootId);
-      rootElement.innerHTML = rows.map(([label, key, min, max, step]) => `
-        <label>
-          <span>${label}</span>
-          <input type="range" min="${min}" max="${max}" step="${step}" value="${state[key]}" data-key="${key}" data-step="${step}">
-          <output>${formatValue(state[key], step)}</output>
-        </label>
-      `).join("");
-      rootElement.querySelectorAll("input").forEach((input) => {
-        input.addEventListener("input", () => {
-          state[input.dataset.key] = Number(input.value);
-          input.nextElementSibling.textContent = formatValue(state[input.dataset.key], Number(input.dataset.step));
-          if (rootId === "scanControls") applyScanTransform();
-          else {
-            if (rootId === "cameraControls" || rootId === "variationControls") captureActiveCamera();
-            rebuildSceneBits();
-          }
-          saveLayout(false);
-        });
-      });
-    }
-
-    function syncSliderGroup(rootId) {
-      document.querySelectorAll(`#${rootId} input[data-key]`).forEach((input) => {
-        input.value = state[input.dataset.key];
-        input.nextElementSibling.textContent = formatValue(state[input.dataset.key], Number(input.dataset.step));
-      });
-    }
-
-    function activeCameraSlot() {
-      return cameraSlots.find((camera) => camera.id === activeCameraId) || cameraSlots[0];
-    }
-
-    function captureActiveCamera() {
-      const camera = activeCameraSlot();
-      if (!camera) return;
-      for (const key of cameraStateKeys) camera[key] = state[key];
-    }
-
-    function loadActiveCamera() {
-      const camera = activeCameraSlot();
-      if (!camera) return;
-      for (const key of cameraStateKeys) state[key] = camera[key];
-      const profileSelect = document.getElementById("profileSelect");
-      if (profileSelect) profileSelect.value = state.profile;
-      syncSliderGroup("cameraControls");
-      syncSliderGroup("variationControls");
-    }
-
-    function refreshCameraSelect() {
-      const select = document.getElementById("cameraSelect");
-      if (!select) return;
-      select.innerHTML = cameraSlots.map((camera) => `<option value="${camera.id}">${camera.name}</option>`).join("");
-      select.value = activeCameraId;
-    }
-
-    function selectCamera(cameraId) {
-      captureActiveCamera();
-      activeCameraId = cameraId;
-      loadActiveCamera();
-      applyProfile();
-      refreshCameraSelect();
-      saveLayout(false);
-    }
-
-    function duplicateCamera() {
-      captureActiveCamera();
-      const source = activeCameraSlot();
-      const id = `camera_${Date.now()}`;
-      const copy = {
-        ...source,
-        id,
-        name: `Camera ${cameraSlots.length + 1}`,
-        cameraX: THREE.MathUtils.clamp(source.cameraX - .18, -2, 2),
-        cameraZ: THREE.MathUtils.clamp(source.cameraZ + .08, -1.5, 1.5)
-      };
-      cameraSlots.push(copy);
-      activeCameraId = id;
-      loadActiveCamera();
-      refreshCameraSelect();
-      applyProfile();
-      saveLayout(true);
-    }
-
-    function addCamera() {
-      duplicateCamera();
-    }
-
-    function removeCamera() {
-      if (cameraSlots.length <= 1) {
-        setScanStatus("At least one camera is required", "Add another camera before removing the current one.");
-        return;
-      }
-      const index = cameraSlots.findIndex((camera) => camera.id === activeCameraId);
-      cameraSlots.splice(Math.max(0, index), 1);
-      activeCameraId = cameraSlots[Math.max(0, index - 1)].id;
-      loadActiveCamera();
-      refreshCameraSelect();
-      applyProfile();
-      saveLayout(true);
-    }
-
-    function layoutPayload() {
-      captureActiveCamera();
-      const keys = [
-        "doorX", "doorY", "doorZ", "doorYawDeg", "doorWidth",
-        "cameraX", "cameraZ", "cameraHeight", "yawDeg", "pitchDeg",
-        "entryCommitZ", "minObservableCommitMs", "trackLostTailFrames",
-        "scanX", "scanY", "scanZ", "scanYawDeg", "scanScale"
-      ];
-      return {
-        schema_version: 1,
-        source_scan: "Classroom + Doorway + Hall Lidar scan/24_6_2026.glb",
-        saved_at: new Date().toISOString(),
-        values: Object.fromEntries(keys.map((key) => [key, state[key]])),
-        walls: editableWalls.map((wall) => ({ ...wall })),
-        active_camera_id: activeCameraId,
-        cameras: cameraSlots.map((camera) => ({ ...camera }))
-      };
-    }
-
-    function restoreLayout() {
-      try {
-        const raw = localStorage.getItem(layoutStorageKey);
-        if (!raw) return;
-        const saved = JSON.parse(raw);
-        if (!saved?.values) return;
-        for (const [key, value] of Object.entries(saved.values)) {
-          if (key in state && Number.isFinite(value)) state[key] = value;
-        }
-        if (Array.isArray(saved.walls)) restoredWalls = saved.walls.map((wall) => ({ ...wall }));
-        if (Array.isArray(saved.cameras) && saved.cameras.length) {
-          cameraSlots = saved.cameras.map((camera) => ({ ...camera }));
-          activeCameraId = cameraSlots.some((camera) => camera.id === saved.active_camera_id)
-            ? saved.active_camera_id
-            : cameraSlots[0].id;
-          const camera = activeCameraSlot();
-          for (const key of cameraStateKeys) state[key] = camera[key];
-        }
-        layoutWasRestored = true;
-      } catch (error) {
-        console.warn("Could not restore saved doorway layout", error);
-      }
-    }
-
-    function saveLayout(showStatus) {
-      try {
-        localStorage.setItem(layoutStorageKey, JSON.stringify(layoutPayload()));
-        if (showStatus) setScanStatus("Layout saved in this browser", "Doorway, terminal camera, training boundary, and scan alignment will restore on the next load.");
-      } catch (error) {
-        if (showStatus) setScanStatus("Layout could not be saved", error?.message || String(error));
-      }
-    }
-
-    function exportLayout() {
-      const blob = new Blob([JSON.stringify(layoutPayload(), null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "smartcampus_doorway_layout.json";
-      link.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function applyProfile() {
-      const profile = profiles[state.profile];
-      povCamera.fov = horizontalToVerticalFov(profile.hfov, profile.width / profile.height);
-      povCamera.aspect = profile.width / profile.height;
-      povCamera.updateProjectionMatrix();
-      document.getElementById("profileStat").textContent = `${activeCameraSlot()?.name || "Camera"} / ${profile.label}`;
-      document.getElementById("povLabel").textContent = `${activeCameraSlot()?.name || "Camera"} / ${profile.width}x${profile.height} @ ${profile.fps} FPS / ${profile.hfov} HFOV`;
-      rebuildSceneBits();
-    }
-
-    function updateCameraPose() {
-      doorwayRig.updateMatrixWorld(true);
-      const position = terminalCameraPosition();
-      povCamera.position.copy(position);
-      povCamera.up.set(0, 1, 0);
-      povCamera.lookAt(position.clone().add(cameraDirection(0, 0)));
-      const helperCamera = new THREE.PerspectiveCamera(povCamera.fov, povCamera.aspect, povCamera.near, 2.2);
-      helperCamera.position.copy(povCamera.position);
-      helperCamera.quaternion.copy(povCamera.quaternion);
-      const helper = new THREE.CameraHelper(helperCamera);
-      helper.material.color.setHex(0xff806a);
-      helper.material.transparent = true;
-      helper.material.opacity = .36;
-      frustumGroup.add(helper);
-    }
-
-    function terminalCameraPosition() {
-      return doorwayRig.localToWorld(new THREE.Vector3(state.cameraX, state.cameraHeight, state.cameraZ));
-    }
-
-    function cameraDirection(yawOffsetDeg, pitchOffsetDeg) {
-      const yaw = THREE.MathUtils.degToRad(state.yawDeg + yawOffsetDeg);
-      const pitch = THREE.MathUtils.degToRad(state.pitchDeg + pitchOffsetDeg);
-      const localDirection = new THREE.Vector3(
-        -Math.sin(yaw) * Math.cos(pitch),
-        Math.sin(pitch),
-        -Math.cos(yaw) * Math.cos(pitch)
-      ).normalize();
-      return localDirection.applyQuaternion(doorwayRig.getWorldQuaternion(new THREE.Quaternion())).normalize();
-    }
-
-    let lastVisualFrame = 0;
-
-    function animate(now = performance.now()) {
-      requestAnimationFrame(animate);
-      if (now - lastVisualFrame < 1000 / 30) return;
-      lastVisualFrame = now;
-      resizeRenderers();
-      controls.update();
-      const elapsed = ((performance.now() - started) / 2200 * state.timeScale) % 1;
-      const route = routes.find((item) => item.id === state.route) || routes[0];
-      const t = state.playing ? elapsed : routeTime(route, .52);
-      const analysis = routeAnalysis(route);
-      updatePerson(mainPerson, route, t, analysis.collisionFraction);
-      mainPerson.body.material.color.setHex(statusStyles[analysis.status].color);
-      mainPerson.head.material.color.setHex(statusStyles[analysis.status].color);
-      for (let i = 0; i < ghostPeople.length; i++) {
-        const ghost = ghostPeople[i];
-        ghost.group.visible = document.getElementById("showMany").checked && i < state.ghostCount;
-        if (ghost.group.visible) {
-          const ghostAnalysis = routeAnalysis(ghost.route);
-          updatePerson(ghost, ghost.route, (elapsed + ghost.offset) % 1, ghostAnalysis.collisionFraction);
-          ghost.body.material.color.setHex(statusStyles[ghostAnalysis.status].color);
-          ghost.head.material.color.setHex(statusStyles[ghostAnalysis.status].color);
-        }
-      }
-      ghostGroup.visible = document.getElementById("showGhosts").checked;
-      frustumGroup.visible = document.getElementById("showFrustum").checked;
-      updateStats(route, analysis);
-      worldRenderer.render(scene, worldCamera);
-      const hiddenForPov = [];
-      scene.traverse((child) => {
-        if (child.userData.hideInPov && child.visible) {
-          child.visible = false;
-          hiddenForPov.push(child);
-        }
-      });
-      const previousFrustumVisible = frustumGroup.visible;
-      frustumGroup.visible = false;
-      povRenderer.render(scene, povCamera);
-      frustumGroup.visible = previousFrustumVisible;
-      hiddenForPov.forEach((child) => { child.visible = true; });
-      drawOverlay();
-    }
-
-    function drawOverlay() {
-      const canvas = overlayCanvas;
-      const rect = cameraCanvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      const pixelWidth = Math.max(1, Math.round(rect.width * dpr));
-      const pixelHeight = Math.max(1, Math.round(rect.height * dpr));
-      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-        canvas.width = pixelWidth;
-        canvas.height = pixelHeight;
-      }
-      canvas.style.width = `${rect.width}px`;
-      canvas.style.height = `${rect.height}px`;
-      const ctx = canvas.getContext("2d");
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (!document.getElementById("showBboxes").checked) return;
-      const route = routes.find((item) => item.id === state.route) || routes[0];
-      const analysis = routeAnalysis(route);
-      const box = projectedPersonBox(mainPerson);
-      if (!box) return;
-      const style = statusStyles[analysis.status];
-      ctx.lineWidth = 3 * dpr;
-      ctx.strokeStyle = style.css;
-      ctx.fillStyle = style.fill;
-      ctx.strokeRect(box.x, box.y, box.w, box.h);
-      ctx.fillRect(box.x, box.y, box.w, box.h);
-      ctx.font = `${12 * dpr}px Segoe UI, sans-serif`;
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.fillText(style.title, box.x + 6 * dpr, Math.max(16 * dpr, box.y - 7 * dpr));
-    }
-
-    function projectedPersonBox(person) {
-      return personBoxAt(person.group.position.x, person.group.position.z);
-    }
-
-    function personBoxAt(x, z) {
-      const half = state.personRadius;
-      const height = state.personHeight + .26;
-      const points = [
-        new THREE.Vector3(x - half, 0, z),
-        new THREE.Vector3(x + half, 0, z),
-        new THREE.Vector3(x - half, height, z),
-        new THREE.Vector3(x + half, height, z),
-        new THREE.Vector3(x, height * .5, z - half),
-        new THREE.Vector3(x, height * .5, z + half)
-      ].map((point) => doorwayRig.localToWorld(point));
-      const rect = cameraCanvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      const projected = [];
-      for (const point of points) {
-        const local = point.clone().project(povCamera);
-        if (local.z < -1 || local.z > 1) continue;
-        projected.push({
-          x: (local.x * .5 + .5) * rect.width * dpr,
-          y: (-local.y * .5 + .5) * rect.height * dpr
-        });
-      }
-      if (!projected.length) return null;
-      const minX = Math.max(0, Math.min(...projected.map((p) => p.x)));
-      const minY = Math.max(0, Math.min(...projected.map((p) => p.y)));
-      const maxX = Math.min(rect.width * dpr, Math.max(...projected.map((p) => p.x)));
-      const maxY = Math.min(rect.height * dpr, Math.max(...projected.map((p) => p.y)));
-      if (maxX - minX < 8 || maxY - minY < 8) return null;
-      return { x: minX, y: minY, w: maxX - minX, h: maxY - minY, visibleFraction: projected.length / points.length };
-    }
-
-    function updateStats(route, analysis) {
-      const box = projectedPersonBox(mainPerson);
-      document.getElementById("routeLabel").textContent = statusStyles[analysis.status].title;
-      document.getElementById("routeReason").textContent = analysis.reason;
-      document.getElementById("bboxStatus").textContent = box ? `visible / ${analysis.visibleRatio}%` : `hidden / ${analysis.visibleRatio}%`;
-      document.getElementById("bboxReason").textContent = `${analysis.observedFrames} observed frames, current ${(mainPerson.group.position.z).toFixed(2)}z`;
-      document.getElementById("commitStat").textContent = `${analysis.commitVisibleFrames}/${analysis.minCommitFrames} frames`;
-      document.getElementById("commitReason").textContent = `${state.minObservableCommitMs.toFixed(0)}ms min @ ${profiles[state.profile].fps}fps, commit z ${state.entryCommitZ.toFixed(2)}`;
-      document.getElementById("shapeStat").textContent = `${analysis.areaGrowth.toFixed(1)}x growth`;
-      document.getElementById("shapeReason").textContent = `peak->last ${analysis.areaPeakToLast.toFixed(2)}, tail missing ${Math.round(analysis.tailMissingRatio * 100)}%`;
-      document.getElementById("policyStat").textContent = analysis.policyAction;
-      document.getElementById("policyReason").textContent = analysis.policyReason;
-      document.getElementById("distanceStat").textContent = `${profiles[state.profile].width}x${profiles[state.profile].height} / ${profiles[state.profile].hfov} HFOV`;
-      document.getElementById("profileStat").textContent = `${activeCameraSlot()?.name || "Camera"} / ${profiles[state.profile].label}`;
-    }
-
-    function routeAnalysis(route) {
-      const cached = routeAnalysisCache.get(route.id);
-      if (cached) return cached;
-      const profile = profiles[state.profile];
-      const samples = 96;
-      const minCommitFrames = Math.max(2, Math.ceil(profile.fps * state.minObservableCommitMs / 1000));
-      const raw = [];
-      const ticks = [];
-      let firstCollisionIndex = -1;
-      const collisionContext = proxyCollisionContext();
-      for (let i = 0; i < samples; i++) {
-        const [x, z] = sampleRoute(route, i / (samples - 1));
-        const box = personBoxAt(x, z);
-        const area = box ? box.w * box.h : 0;
-        const isVisible = Boolean(box);
-        const isCommitted = z >= state.entryCommitZ;
-        const collision = proxyCollisionAt(x, z, collisionContext);
-        if (collision && firstCollisionIndex < 0) firstCollisionIndex = i;
-        raw.push({ x, z, box, area, isVisible, isCommitted, collision });
-        if (i % 6 === 0 || i === samples - 1) ticks.push({ x, z, visible: isVisible, committed: isVisible && isCommitted });
-      }
-
-      const visibleIndexes = raw.map((point, index) => point.isVisible ? index : -1).filter((index) => index >= 0);
-      const firstVisibleIndex = visibleIndexes.length ? visibleIndexes[0] : 0;
-      const lastVisibleIndex = visibleIndexes.length ? visibleIndexes[visibleIndexes.length - 1] : -1;
-      const observedEnd = lastVisibleIndex >= 0
-        ? Math.min(samples - 1, lastVisibleIndex + state.trackLostTailFrames)
-        : samples - 1;
-      const observed = raw.slice(firstVisibleIndex, observedEnd + 1);
-      const visiblePoints = observed.filter((point) => point.isVisible);
-      const visible = visiblePoints.length;
-      const commitVisibleFrames = visiblePoints.filter((point) => point.isCommitted).length;
-      const maxZ = Math.max(...raw.map((point) => point.z));
-      const finalPoint = raw[raw.length - 1];
-      const finalX = finalPoint.x;
-      const finalZ = finalPoint.z;
-      const firstArea = visiblePoints.length ? visiblePoints[0].area : 0;
-      const lastArea = visiblePoints.length ? visiblePoints[visiblePoints.length - 1].area : 0;
-      const maxArea = visiblePoints.reduce((best, point) => Math.max(best, point.area), 0);
-      const tailWindow = observed.slice(-Math.max(1, Math.ceil(observed.length * .2)));
-      const tailTotal = tailWindow.length;
-      const tailMissing = tailWindow.filter((point) => !point.isVisible).length;
-      const visibleRatioRaw = observed.length ? visible / observed.length : 0;
-      const visibleRatio = Math.round(visibleRatioRaw * 100);
-      const finalInsideDoor = Math.abs(finalX) <= state.doorWidth * .5 * .98;
-      const worldCommitted = maxZ >= state.entryCommitZ && finalZ >= state.entryCommitZ && finalInsideDoor;
-      const observableCommit = commitVisibleFrames >= minCommitFrames;
-      const areaGrowth = firstArea > 0 ? lastArea / firstArea : 0;
-      const areaPeakToLast = maxArea > 0 ? lastArea / maxArea : 0;
-      const tailMissingRatio = tailTotal > 0 ? tailMissing / tailTotal : 0;
-      let status = "not_entry";
-      let reason = "negative route in training scope";
-      let policyAction = "can emit not_entry";
-      let policyReason = `prob <= ${tunedPolicy.notEntryThreshold}, otherwise abstain`;
-      if (firstCollisionIndex >= 0) {
-        status = "out_of_scope";
-        reason = "route intersects a solid wall in the clean scan proxy";
-        policyAction = "discard";
-        policyReason = "invalid physical path is never generated or used for training";
-      } else if (!visible) {
-        status = "out_of_scope";
-        reason = "no tracked boxes in the terminal POV";
-        policyAction = "discard";
-        policyReason = "bbox classifier cannot classify a missing track";
-      } else if (visibleRatioRaw < tunedPolicy.minVisibleRatio) {
-        status = "out_of_scope";
-        reason = "too little visible track to train honestly";
-        policyAction = "unknown";
-        policyReason = "wait for another camera or more frames";
-      } else if (route.label === "entry") {
-        if (worldCommitted && observableCommit) {
-          status = "entry";
-          reason = "world commit is visible long enough";
-          policyAction = "can emit entry";
-          policyReason = `prob >= ${tunedPolicy.entryThreshold}, commit margin gate kept`;
-        } else if (worldCommitted) {
-          status = "out_of_scope";
-          reason = "world entry, but direct camera evidence is too short";
-          policyAction = "unknown";
-          policyReason = "inside camera must reconcile";
-        } else {
-          status = "unknown";
-          reason = "entry-like motion without a visible committed finish";
-          policyAction = "unknown";
-          policyReason = "bbox-only classifier should abstain";
-        }
-      }
-      const result = {
-        status,
-        reason,
-        policyAction,
-        policyReason,
-        visibleRatio,
-        commitVisibleFrames,
-        minCommitFrames,
-        worldCommitted,
-        observableCommit,
-        areaGrowth,
-        areaPeakToLast,
-        tailMissingRatio,
-        observedFrames: observed.length,
-        collisionFraction: firstCollisionIndex >= 0 ? Math.max(0, firstCollisionIndex / (samples - 1) - .015) : 1,
-        ticks
-      };
-      routeAnalysisCache.set(route.id, result);
-      return result;
-    }
-
-    function proxyCollisionContext() {
-      if (!proxyData) return null;
-      doorwayRig.updateMatrixWorld(true);
-      scanGroup.updateMatrixWorld(true);
-      const doorwayOpening = doorOpeningInScan();
-      return {
-        doorwayToScan: new THREE.Matrix4().copy(scanGroup.matrixWorld).invert().multiply(doorwayRig.matrixWorld),
-        walls: editableWalls.flatMap((wall) => wallPiecesAfterDoor(wall, doorwayOpening))
-      };
-    }
-
-    function proxyCollisionAt(x, z, context) {
-      if (!context) return false;
-      const point = new THREE.Vector3(x, 0, z).applyMatrix4(context.doorwayToScan);
-      const clearance = state.personRadius + proxyData.wall_thickness / 2;
-      for (const wall of context.walls) {
-        if (wall.axis === "x") {
-          const nearestZ = THREE.MathUtils.clamp(point.z, wall.start, wall.end);
-          if (Math.hypot(point.x - wall.coordinate, point.z - nearestZ) < clearance) return true;
-        } else {
-          const nearestX = THREE.MathUtils.clamp(point.x, wall.start, wall.end);
-          if (Math.hypot(point.z - wall.coordinate, point.x - nearestX) < clearance) return true;
-        }
-      }
-      return false;
-    }
-
-    function resizeRenderers() {
-      const worldChanged = resizeRenderer(worldRenderer, worldCamera, worldCanvas);
-      const povChanged = resizeRenderer(povRenderer, povCamera, cameraCanvas);
-      if (worldChanged || povChanged) routeAnalysisCache.clear();
-    }
-
-    function resizeRenderer(renderer, camera, canvas) {
-      const rect = canvas.getBoundingClientRect();
-      const width = Math.max(1, Math.round(rect.width));
-      const height = Math.max(1, Math.round(rect.height));
-      if (canvas.dataset.cssWidth === String(width) && canvas.dataset.cssHeight === String(height)) return false;
-      canvas.dataset.cssWidth = String(width);
-      canvas.dataset.cssHeight = String(height);
-      renderer.setSize(width, height, false);
-      if (camera === worldCamera) camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-      return true;
-    }
-
-    function drawRouteObject(route, opacity) {
-      const points = smoothRoute(route, 80).map(([x, z]) => new THREE.Vector3(x, .055, z));
-      const analysis = routeAnalysis(route);
-      return new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(points),
-        new THREE.LineBasicMaterial({ color: statusStyles[analysis.status].color, transparent: true, opacity })
-      );
-    }
-
-    function drawGhostRoutes() {
-      removeChildren(ghostGroup);
-      for (const route of routes) ghostGroup.add(drawRouteObject(route, .22));
-    }
-
-    function smoothRoute(route, steps) {
-      return Array.from({ length: steps }, (_, index) => sampleRoute(route, index / (steps - 1)));
-    }
-
-    function routeTime(route, t) {
-      if (!route.pauseAt || !route.pauseLength) return t;
-      if (t < route.pauseAt) return t * route.pauseAt / route.pauseAt;
-      if (t < route.pauseAt + route.pauseLength) return route.pauseAt;
-      return route.pauseAt + ((t - route.pauseAt - route.pauseLength) / (1 - route.pauseAt - route.pauseLength)) * (1 - route.pauseAt);
-    }
-
-    function sampleRoute(route, t) {
-      const points = route.points;
-      const scaled = THREE.MathUtils.clamp(t, 0, .999) * (points.length - 1);
-      const index = Math.floor(scaled);
-      const local = scaled - index;
-      const left = points[index];
-      const right = points[Math.min(points.length - 1, index + 1)];
-      return [THREE.MathUtils.lerp(left[0], right[0], local), THREE.MathUtils.lerp(left[1], right[1], local)];
-    }
-
-    function removeChildren(group) {
-      while (group.children.length) {
-        const child = group.children.pop();
-        if (child.geometry) child.geometry.dispose();
-        if (child.material) child.material.dispose?.();
-      }
-    }
-
-    function disposeObject(object) {
-      object.traverse?.((child) => {
-        child.geometry?.dispose?.();
-        if (Array.isArray(child.material)) child.material.forEach((material) => material.dispose?.());
-        else if (child.material && !Object.values(mat).includes(child.material)) child.material.dispose?.();
-      });
-    }
-
-    function formatValue(value, step) {
-      return Number(value).toFixed(step < .1 ? 2 : step < 1 ? 1 : 0);
-    }
-
-    function horizontalToVerticalFov(hfovDeg, aspect) {
-      return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(hfovDeg) / 2) / aspect));
-    }
-
-    animate();
+    const state = { route:"direct_entry", opening:.5, playing:true, speed:1, height:1.72, pose:"nominal" };
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1011); scene.fog = new THREE.Fog(0x0b1011,11,24);
+    scene.add(new THREE.HemisphereLight(0xeaf4ef,0x24302d,2.4));
+    const sun = new THREE.DirectionalLight(0xffffff,2.0); sun.position.set(-3,7,4); scene.add(sun);
+    const worldRenderer = renderer("world"); const outsideRenderer = renderer("outsidePov"); const insideRenderer = renderer("insidePov");
+    const worldCamera = new THREE.PerspectiveCamera(48,1,.02,60); worldCamera.position.set(4.5,4.6,5.7);
+    const controls = new OrbitControls(worldCamera,document.getElementById("world")); controls.target.set(0,.9,0); controls.enableDamping=true;
+    const pov = { outside:new THREE.PerspectiveCamera(cameras.outside.vfov,cameras.outside.aspect,.02,30), inside:new THREE.PerspectiveCamera(cameras.inside.vfov,cameras.inside.aspect,.02,30) };
+    const dynamic = new THREE.Group(); scene.add(dynamic);
+    const people = [];
+
+    function renderer(id){ const r=new THREE.WebGLRenderer({canvas:document.getElementById(id),antialias:true}); r.setPixelRatio(Math.min(2,devicePixelRatio||1)); r.outputColorSpace=THREE.SRGBColorSpace; return r; }
+    function simToWorld(x,y,h=0){ return new THREE.Vector3(x,h,-y); }
+    function cameraDirection(c,pose){ const d=poseDelta(pose); const yaw=THREE.MathUtils.degToRad(c.yaw+d.yaw), pitch=THREE.MathUtils.degToRad(c.pitch+d.pitch); return new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).normalize(); }
+    function poseDelta(p){ return p==="min"?{yaw:-5,pitch:-3,h:-.08}:p==="max"?{yaw:5,pitch:3,h:.08}:{yaw:0,pitch:0,h:0}; }
+    function configureCamera(key){ const c=cameras[key],d=poseDelta(state.pose),cam=pov[key]; cam.position.copy(simToWorld(c.x,c.y,c.h+d.h)); cam.up.set(0,1,0); cam.lookAt(cam.position.clone().add(cameraDirection(c,state.pose))); cam.fov=c.vfov; cam.aspect=c.aspect; cam.updateProjectionMatrix(); }
+
+    new OBJLoader().load(ASSET,(obj)=>{
+      obj.rotation.x=-Math.PI/2; obj.position.x=-2.35;
+      obj.traverse((child)=>{ if(!child.isMesh)return; const n=child.name.toUpperCase(); if(n.startsWith("LABEL_")||n.startsWith("LEGEND_")){child.visible=false;return;} let color=0xd4d4cf,opacity=1; if(n.includes("CLASSROOM_GREEN"))color=0x45945d; else if(n.includes("HALLWAY_AMBER"))color=0xd99a2d; else if(n.includes("GLASS")){color=0x4ecff5;opacity=.28;} else if(n.includes("CAMERA_ASSEMBLY"))color=0x9ea5a1; else if(n.includes("TERMINAL"))color=0x222a2d; child.material=new THREE.MeshStandardMaterial({color,roughness:.72,transparent:opacity<1,opacity,depthWrite:opacity>=1}); });
+      scene.add(obj); document.getElementById("assetStatus").textContent="Labeled OBJ loaded. Geometry, glass, and camera assembly are active.";
+    },undefined,(error)=>{ document.getElementById("assetStatus").textContent=`OBJ failed: ${error?.message||error}`; });
+
+    function rebuild(){
+      people.length=0;
+      while(dynamic.children.length){ const c=dynamic.children.pop(); c.traverse?.((o)=>{o.geometry?.dispose?.(); if(o.material&&!Array.isArray(o.material))o.material.dispose?.();}); }
+      const route=currentRoute(); if(route.requiresFull&&state.opening<1){ state.opening=1; document.getElementById("opening").value="1"; }
+      const threshold=new THREE.Mesh(new THREE.BoxGeometry(1.44,.018,.035),new THREE.MeshBasicMaterial({color:0x78c7ff})); threshold.position.set(0,.018,0); dynamic.add(threshold);
+      const openMin=state.opening===.5?0:-DOOR_HALF,openMax=DOOR_HALF;
+      const lane=new THREE.Mesh(new THREE.BoxGeometry(openMax-openMin,.012,.12),new THREE.MeshBasicMaterial({color:0x7fe39a,transparent:true,opacity:.8})); lane.position.set((openMin+openMax)/2,.03,-.03); dynamic.add(lane);
+      addRouteLine(route,0);
+      if(route.abreast){ addRouteLine(route,-.3); addRouteLine(route,.3); people.push(createPerson(-.3),createPerson(.3)); }
+      else if(route.queue){ people.push(createPerson(0),createPerson(0)); }
+      else people.push(createPerson(0));
+      addCameras(); updateEvidence();
+    }
+    function addRouteLine(route,xOffset){ const pts=route.points.map(([x,y])=>simToWorld(x+xOffset,y,.04)); const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:route.truth==="entry"?0x7fe39a:0xff8673,transparent:true,opacity:.8})); dynamic.add(line); }
+    function createPerson(xOffset){ const g=new THREE.Group(),m=new THREE.MeshStandardMaterial({color:currentRoute().truth==="entry"?0x7fe39a:0xff8673,roughness:.62}); const radius=.19; const body=new THREE.Mesh(new THREE.CapsuleGeometry(radius,Math.max(.4,state.height-radius*2),8,14),m); body.position.y=state.height/2; const head=new THREE.Mesh(new THREE.SphereGeometry(radius*.72,16,12),m); head.position.y=state.height+.06; g.add(body,head); g.userData={xOffset,body,head}; dynamic.add(g); return g; }
+    function addCameras(){ for(const key of ["outside","inside"]){ const c=cameras[key],p=simToWorld(c.x,c.y,c.h),box=new THREE.Mesh(new THREE.BoxGeometry(.13,.12,.16),new THREE.MeshStandardMaterial({color:c.color,roughness:.5})); box.position.copy(p); box.lookAt(p.clone().add(cameraDirection(c,"nominal"))); dynamic.add(box); const helperCam=new THREE.PerspectiveCamera(c.vfov,c.aspect,.05,2.8); helperCam.position.copy(p); helperCam.lookAt(p.clone().add(cameraDirection(c,"nominal"))); const helper=new THREE.CameraHelper(helperCam); helper.material.color.setHex(c.color); helper.material.transparent=true; helper.material.opacity=.36; dynamic.add(helper); } }
+    function currentRoute(){ return routes.find(r=>r.id===state.route)||routes[0]; }
+    function routeProgress(route,t){ if(!route.pause)return t; const [a,b]=route.pause;if(t<a)return t;if(t<b)return a;return a+(t-b)*(1-a)/(1-b); }
+    function samplePath(points,t){ const clamped=THREE.MathUtils.clamp(t,0,1),scaled=clamped*(points.length-1),i=Math.min(points.length-2,Math.floor(scaled)),p=scaled-i,a=points[i],b=points[i+1]; return [THREE.MathUtils.lerp(a[0],b[0],p),THREE.MathUtils.lerp(a[1],b[1],p)]; }
+    function placePerson(person,t,index){ const route=currentRoute(); let localT=t; if(route.queue&&index===1)localT=Math.max(0,(t-.34)/.66); const [x,y]=samplePath(route.points,routeProgress(route,localT)); person.position.copy(simToWorld(x+person.userData.xOffset,y,0)); const [nx,ny]=samplePath(route.points,Math.min(.999,routeProgress(route,localT)+.01)); person.rotation.y=Math.atan2((nx+person.userData.xOffset)-(x+person.userData.xOffset),-(ny-y)); person.visible=true; if(route.hideOutsideAfter!==undefined&&t>=route.hideOutsideAfter)person.userData.outsideHidden=true;else person.userData.outsideHidden=false; if(route.hideInsideAfter!==undefined&&t>=route.hideInsideAfter)person.userData.insideHidden=true;else person.userData.insideHidden=false; }
+
+    function updateEvidence(){ const r=currentRoute(),confirmed=r.out.startsWith("outside_approach")&&r.inside.startsWith("inside_arrival_away"); setText("truth",r.truth); setText("outsideEvidence",r.out); setText("insideEvidence",r.inside); setText("result",confirmed?"confirmed_entry":r.out.startsWith("outside_approach")?"pending_then_expire":"no_entry"); document.getElementById("truthRow").className=`evidence-row ${r.truth==="entry"?"confirmed":"rejected"}`; document.getElementById("outsideRow").className=`evidence-row ${r.out.includes("unknown")?"":"confirmed"}`; document.getElementById("insideRow").className=`evidence-row ${r.inside.includes("unknown")?"":"confirmed"}`; document.getElementById("resultRow").className=`evidence-row ${confirmed?"confirmed":"rejected"}`; }
+    function setText(id,v){document.getElementById(id).textContent=v;}
+    function resize(r,cam){ const c=r.domElement,rect=c.getBoundingClientRect(),w=Math.max(1,Math.round(rect.width*(devicePixelRatio||1))),h=Math.max(1,Math.round(rect.height*(devicePixelRatio||1))); if(c.width!==w||c.height!==h)r.setSize(rect.width,rect.height,false); if(cam===worldCamera){cam.aspect=rect.width/Math.max(1,rect.height);cam.updateProjectionMatrix();} }
+    function drawBoxes(key,cam){ const canvas=document.getElementById(key==="outside"?"outsideBoxes":"insideBoxes"),base=document.getElementById(key==="outside"?"outsidePov":"insidePov"),rect=base.getBoundingClientRect(),dpr=devicePixelRatio||1; canvas.width=Math.max(1,Math.round(rect.width*dpr));canvas.height=Math.max(1,Math.round(rect.height*dpr)); const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height); for(const p of people){ if(!p.visible||p.userData[`${key}Hidden`])continue; const box=projectBox(p,cam,canvas.width,canvas.height);if(!box)continue;ctx.strokeStyle=key==="outside"?"#f1c75b":"#ff806a";ctx.lineWidth=2*dpr;ctx.strokeRect(box.x,box.y,box.w,box.h); } }
+    function projectBox(person,cam,w,h){ const center=person.position,half=.24,top=state.height+.24,pts=[]; for(const dx of [-half,half])for(const dy of [0,top]){const p=new THREE.Vector3(center.x+dx,dy,center.z).project(cam); if(p.z>=1)continue;pts.push(p);} if(!pts.length)return null; const xs=pts.map(p=>(p.x*.5+.5)*w),ys=pts.map(p=>(-.5*p.y+.5)*h),x1=Math.max(0,Math.min(...xs)),x2=Math.min(w,Math.max(...xs)),y1=Math.max(0,Math.min(...ys)),y2=Math.min(h,Math.max(...ys)); if(x2-x1<2||y2-y1<2)return null;return{x:x1,y:y1,w:x2-x1,h:y2-y1}; }
+
+    const routeSelect=document.getElementById("route");routeSelect.innerHTML=routes.map(r=>`<option value="${r.id}">${r.title}</option>`).join("");routeSelect.onchange=()=>{state.route=routeSelect.value;rebuild();};
+    document.getElementById("opening").onchange=e=>{state.opening=Number(e.target.value);rebuild();};
+    document.getElementById("shuffle").onclick=()=>{const eligible=routes.filter(r=>!r.requiresFull||state.opening===1),r=eligible[Math.floor(Math.random()*eligible.length)];state.route=r.id;routeSelect.value=r.id;rebuild();};
+    document.getElementById("play").onclick=e=>{state.playing=!state.playing;e.target.textContent=state.playing?"Pause":"Play";};
+    document.getElementById("height").oninput=e=>{state.height=Number(e.target.value);rebuild();};document.getElementById("speed").oninput=e=>state.speed=Number(e.target.value);document.getElementById("pose").onchange=e=>state.pose=e.target.value;
+    let started=performance.now();rebuild();
+    function animate(now){requestAnimationFrame(animate);const t=state.playing?((now-started)/5000*state.speed)%1:.58;people.forEach((p,i)=>placePerson(p,t,i));controls.update();configureCamera("outside");configureCamera("inside");resize(worldRenderer,worldCamera);resize(outsideRenderer,pov.outside);resize(insideRenderer,pov.inside);worldRenderer.render(scene,worldCamera);const vis=[];people.forEach(p=>{if(p.userData.outsideHidden){vis.push(p);p.visible=false;}});outsideRenderer.render(scene,pov.outside);vis.forEach(p=>p.visible=true);drawBoxes("outside",pov.outside);vis.length=0;people.forEach(p=>{if(p.userData.insideHidden){vis.push(p);p.visible=false;}});insideRenderer.render(scene,pov.inside);vis.forEach(p=>p.visible=true);drawBoxes("inside",pov.inside);}
+    requestAnimationFrame(animate);
   </script>
 </body>
 </html>

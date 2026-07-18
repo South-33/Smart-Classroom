@@ -4,14 +4,16 @@ This file is the camera ledger for the SmartCampus doorway pilot. It records the
 
 ## Pilot Geometry
 
-- One terminal is mounted at the edge of a narrow glass sliding doorway, near handle height rather than above the door.
-- The camera is very close to the crossing path and aims slightly inward toward the usable doorway opening.
-- People may approach from the left, right, or front; walk past; pause; partially enter and retreat; or enter one at a time.
+- One terminal is mounted on the fixed 18 cm terminal-side glass panel of a 1.44 m clear sliding doorway, near handle height rather than above the door.
+- The hall-facing B0497 and inside-facing ELP are back-to-back on that panel and each aims slightly inward toward its useful half of the opening. Their authored poses and tolerances live in `configs/doorway_scene.json`.
+- The sliding pane is transparent and is not a visibility occluder; the fixed panel and current opening remain navigation collisions.
+- People may approach from the left, right, or front; walk past; pause; partially enter and retreat; or queue. The half-open 0.72 m lane is normally one-person traffic; full-opening/two-abreast traffic is a rarer robustness case.
 - The hall-facing camera produces provisional passage evidence. The inside-facing camera confirms arrival when both cameras are installed.
 - Camera frames are captured at their negotiated native rates. The Jetson processes the newest available frame at roughly `5-15 FPS`; stale captured frames are discarded rather than queued.
 - The two cameras are intentionally distinct. Do not force them to share resolution, aspect ratio, FOV, transport, or native FPS.
+- `Camera A` and `Camera B` are desktop selection slots, not doorway semantics. Runtime roles follow the matched camera profile: Arducam is `outside_cam` and ELP is `inside_cam` even when the user swaps their slot order.
 
-## Camera A: Arducam B0497 / IMX678
+## Outside Camera: Arducam B0497 / IMX678
 
 Role: primary hall-facing terminal camera and current image-quality reference.
 
@@ -43,7 +45,7 @@ Authoritative references:
 - [Arducam USB3 UVC quick-start guide](https://docs.arducam.com/UVC-Camera/USB3-UVC-Camera-Kit/Quick-Start-Guide/)
 - [Arducam ultra-low-light application note](https://docs.arducam.com/UVC-Camera/Appilcation-Note/Ultra%20Low%20Light%20Mode/)
 
-## Camera B: ELP 16MP / IMX298
+## Inside Camera: ELP 16MP / IMX298
 
 Role: inside-facing confirmation camera and current second-camera hardware.
 
@@ -53,12 +55,22 @@ Operational facts we rely on:
 - Current preferred mode: `2320 x 1744 @ 30 FPS`, MJPEG, about `80 deg` horizontal FOV.
 - Fallbacks: `2048 x 1536`, `1600 x 1200`, `1280 x 960`, `1920 x 1080`, then `1280 x 720`.
 - Current orientation is vertical flip on, horizontal flip off.
+- Laptop/DirectShow uses manual exposure `-6` (about 15.6 ms), starts gain at `100`, keeps saturation at `128`, and uses backlight compensation `1`; its ELP-specific controller may use the full reported gain range `0-100`.
+- Jetson/V4L2 currently fixes the ELP provisionally at `exposure_time_absolute=313`, starts gain at `100`, keeps saturation at `128`, uses backlight compensation `1`, and selects 50 Hz anti-flicker; `250` was rejected as visibly too dark. A decode-free native MJPEG packet sweep at 2320x1744 requested 30 FPS measured `29.958` fresh non-identical packets/s at `250`, `29.959` at `313`, `29.876` at `333`, `28.428` at `350`, `24.898` at `400`, `19.931` at `500`, and `9.984` at `1000`, with zero adjacent identical packet hashes. Above the one-frame boundary, median packet intervals tracked the control directly (`35.178`, `40.160`, `50.173`, and `100.156` ms respectively), proving this camera lowers fresh-frame cadence instead of duplicating frames. Packet cadence establishes `333` as the full-30-fresh-FPS ceiling, not as a walking-sharpness or Windows-appearance guarantee. Keep `313` until an on-site `313/350/400` slow-walking face-crop A/B selects the brightness/blur tradeoff; its independent controller adjusts only gain over `0..100`.
+- The Jetson ELP has its own gain controller using the verified live driver bounds `0-100`. It may reduce gain to zero when clipping demands it, but it never shares state or limits with the Arducam controller.
 - It is a confirmation view, not a clone of the Arducam view. Its 4:3 framing, lower native FPS, compressed transport, and indoor position stay represented independently in simulation and runtime configuration.
 - Listing-derived IMX298/lens details are less trustworthy than the negotiated modes measured by `tools/camera_diagnostics.py`; prefer measured behavior when they disagree.
 
+### Pending ELP walking validation
+
+- Keep Manual Mode `1`, dynamic framerate off, gain `100`, saturation `128`, backlight compensation `1`, denoise off, and the same classroom lighting for every pass.
+- Capture at least three comparable slow doorway walks at each fixed exposure `313`, `350`, and `400`; include approach, sideways motion, and the normal face-to-camera distance.
+- Compare original face crops, visible eye/nose edge smear, AdaFace similarity stability, and accept/hold/unknown outcomes. Packet FPS and non-identical hashes prove freshness but are not blur scores.
+- Select the highest exposure that does not materially worsen moving face detail or identity stability versus `313`, then update the Jetson runtime generator, OBS source, this ledger, and the deployment-specific runtime config together.
+
 ## Gain Policy
 
-The B0497 whole-frame automatic exposure made a close face too dark against the bright doorway and could lengthen frame integration. SmartCampus now keeps exposure manual and fixed, then uses a lightweight subject-priority gain controller.
+The B0497 whole-frame automatic exposure made a close face too dark against the bright doorway and could lengthen frame integration. SmartCampus now keeps exposure manual and fixed, then uses one lightweight subject-priority gain controller per physical camera. Paired ELP and Arducam runs own separate controller instances, bounds, current gain, metering history, and asynchronous writers.
 
 Priority is:
 
@@ -100,16 +112,16 @@ The B0497 low-light ISP output can contain moving chroma/luma speckle that desta
 - Jetson detector artifact: target-built `yolo26n.engine`; general laptop default remains YOLO26s.
 - Jetson SCRFD input: `320 x 320`, cached FP32 ONNX Runtime TensorRT with CUDA/CPU fallback.
 - Detector cap: `detector_max_side=800` until a real-clip sweep proves a smaller cap preserves all required people/face opportunities.
-- Capture readers run independently and retain only the latest frame. AI cadence may be `5-15 FPS` even while Camera A delivers 60 FPS and Camera B delivers 30 FPS.
+- Capture readers run independently and retain only the latest frame. AI cadence may be `5-15 FPS` even while the Arducam delivers 60 FPS and the ELP delivers 30 FPS.
 - Exactly two live cameras share opportunistic YOLO batching and same-batch AdaFace embedding, then keep identity and doorway state separate per stream.
-- The doorway classifier itself is CPU-cheap; detector and face-ID work dominate Jetson latency.
+- The paired doorway classifiers are CPU-only and small (2.68 MB combined). Their measured Windows p95 is below 0.7 ms per completed track window; record the Jetson result with `tools/benchmark_doorway_motion.py` before treating that number as cross-platform evidence. Detector and face-ID work should still dominate.
 
 Do not optimize by blindly skipping additional AI observations. Improve detector/runtime cost first, then validate any lower input size against person retention, face opportunity, duplicate tracks, and entry evidence on the real clips.
 
 ## Installation Checklist
 
 1. Confirm the B0497 enumerates as USB 3 / SuperSpeed, not USB 2. Arducam documents that USB 2 limits it to `1280 x 720 @ 10 FPS`.
-2. Confirm negotiated format, resolution, and driver FPS in the desktop diagnostics. Camera A must show 1080p/YUYV/60; Camera B must show its own selected 4:3 MJPEG mode.
+2. Confirm negotiated format, resolution, and driver FPS in the desktop diagnostics. The outside Arducam must show 1080p/YUYV/60; the inside ELP must show its selected 4:3 MJPEG mode, regardless of desktop slot order.
 3. Confirm startup and sustained operation report `Manual Mode (1)`, `Exposure Time Absolute=100`, and Backlight Compensation `0`. Neither a dark subject nor a dark scene may automatically switch the camera to firmware auto/low-light.
 4. Focus the B0497 manually using real faces at the nearest crossing point, the natural terminal glance point, and the farthest useful approach. The factory `3 m-infinity` focus is not sufficient evidence.
 5. Set orientation and camera controls in the desktop `CAMERA` tab; saved profile values must survive restart.

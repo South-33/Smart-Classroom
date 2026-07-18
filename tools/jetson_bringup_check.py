@@ -11,6 +11,7 @@ from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT_DIR = ROOT_DIR / "output" / "jetson_bringup"
+DEFAULT_CONFIG_PATH = ROOT_DIR / ".codex" / "jetson_runtime_config.json"
 SUMMARY_TAIL_CHARS = 4000
 
 
@@ -159,6 +160,8 @@ def write_markdown_report(summary: dict[str, Any], report_path: Path) -> None:
 def build_steps(args: argparse.Namespace) -> list[tuple[str, list[str]]]:
     python = sys.executable
     output_dir = args.output_dir
+    config_path = getattr(args, "config", DEFAULT_CONFIG_PATH)
+    config_args = ["--config", str(config_path)] if config_path is not None and config_path.is_file() else []
     steps: list[tuple[str, list[str]]] = [
         (
             "smoke",
@@ -181,13 +184,37 @@ def build_steps(args: argparse.Namespace) -> list[tuple[str, list[str]]]:
             ],
         ),
     ]
-    for camera_index in args.camera or []:
+    camera_indices = args.camera
+    if camera_indices is None:
+        steps.append(
+            (
+                "cameras",
+                [
+                    python,
+                    "tools/camera_diagnostics.py",
+                    *config_args,
+                    "--max-index",
+                    "8",
+                    "--preview-frames",
+                    str(args.camera_frames),
+                    "--warmup-frames",
+                    str(args.camera_warmup_frames),
+                    "--log-every",
+                    str(args.camera_log_every),
+                    "--json-output",
+                    str(output_dir / "cameras.json"),
+                    "--fail-on-error",
+                ],
+            )
+        )
+    for camera_index in camera_indices or []:
         steps.append(
             (
                 f"camera-{camera_index}",
                 [
                     python,
                     "tools/camera_diagnostics.py",
+                    *config_args,
                     "--camera",
                     str(camera_index),
                     "--preview-frames",
@@ -244,10 +271,16 @@ def _positive_int(value: str) -> int:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run the SmartCampus Jetson bring-up check sequence.")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
-    parser.add_argument("--camera", type=int, action="append", help="Camera index to probe. Can be passed multiple times.")
-    parser.add_argument("--camera-frames", type=_positive_int, default=120)
-    parser.add_argument("--camera-warmup-frames", type=int, default=20)
-    parser.add_argument("--camera-log-every", type=int, default=30)
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
+    parser.add_argument(
+        "--camera",
+        type=int,
+        action="append",
+        help="Camera index to probe. Omit to discover and check all primary capture devices.",
+    )
+    parser.add_argument("--camera-frames", type=_positive_int, default=30)
+    parser.add_argument("--camera-warmup-frames", type=int, default=5)
+    parser.add_argument("--camera-log-every", type=int, default=15)
     parser.add_argument("--yolo-frames", type=_positive_int, default=120)
     parser.add_argument("--yolo-warmup-frames", type=int, default=20)
     parser.add_argument("--full-pipeline-frames", type=_positive_int, default=120)

@@ -2,12 +2,18 @@ from __future__ import annotations
 
 import json
 import math
+from pathlib import Path
+
+import pytest
 
 from smartcampus.doorway_sim import (
     SimConfig,
+    SimCamera,
+    _project_point,
     default_scene,
     generate_paired_episodes,
     generate_samples,
+    load_scene,
     scene_from_dict,
     write_dataset,
 )
@@ -139,14 +145,25 @@ def test_generate_samples_is_deterministic_by_seed() -> None:
 
 
 def test_generator_includes_entry_and_hard_negatives() -> None:
-    entry_samples = generate_samples(default_scene(), SimConfig(count=16, seed=3, entry_fraction=1.0))
-    samples = generate_samples(default_scene(), SimConfig(count=24, seed=3, entry_fraction=0.0))
+    scene = load_scene(Path("configs/doorway_scene.json"))
+    entry_samples = generate_samples(
+        scene,
+        SimConfig(count=120, seed=3, entry_fraction=1.0, camera_roles=("hall_facing",)),
+    )
+    samples = generate_samples(
+        scene,
+        SimConfig(count=240, seed=3, entry_fraction=0.0, camera_roles=("hall_facing",)),
+    )
     all_samples = entry_samples + samples
     labels = {sample.label for sample in all_samples}
     negative_subtypes = {sample.negative_subtype for sample in samples if sample.negative_subtype}
 
     assert labels == {"entry", "not_entry"}
-    assert {"turn_away", "half_enter_back_out", "pause_near_threshold", "pass_beside", "edge_clip_no_cross"} <= negative_subtypes
+    assert {"turn_away", "half_enter_back_out", "pause_near_threshold", "pass_beside"} <= negative_subtypes
+    assert "track_loss_before_commit" in negative_subtypes
+    lost_tracks = [sample for sample in samples if sample.negative_subtype == "track_loss_before_commit"]
+    assert lost_tracks
+    assert {sample.params["motion_label"] for sample in lost_tracks} == {"outside_unknown"}
     assert any(any(frame.bbox_xyxy is not None for frame in sample.frames) for sample in all_samples)
     assert all(
         bool(sample.params.get("hall_camera_provisional"))
@@ -156,15 +173,50 @@ def test_generator_includes_entry_and_hard_negatives() -> None:
     )
 
 
+def test_generator_honors_exact_class_target_and_covers_queued_entry() -> None:
+    samples = generate_samples(
+        load_scene(Path("configs/doorway_scene.json")),
+        SimConfig(count=160, seed=271, entry_fraction=0.45, camera_roles=("inside_facing",)),
+    )
+
+    assert sum(sample.label == "entry" for sample in samples) == 72
+    assert sum(sample.label == "not_entry" for sample in samples) == 88
+    assert "queued_entry" in {sample.params["path_type"] for sample in samples}
+    retreat_types = {
+        "shallow_enter_back_out",
+        "half_enter_back_out",
+        "deep_enter_back_out",
+        "enter_pause_retreat",
+    }
+    observed_retreat_types = {
+        sample.negative_subtype for sample in samples if sample.negative_subtype in retreat_types
+    }
+    assert len(observed_retreat_types) >= 2
+    assert "inside_toward_door" in {sample.params["motion_label"] for sample in samples}
+
+
+def test_projection_uses_camera_horizontal_fov() -> None:
+    camera = SimCamera(position=(0.0, 0.0, 1.0), yaw_deg=0.0, pitch_deg=0.0, fov_deg=90.0, width=1920, height=1080)
+
+    projected = _project_point(camera, (1.0, 1.0, 1.0))
+
+    assert projected is not None
+    assert projected[0] == pytest.approx(1920.0)
+    assert projected[1] == pytest.approx(540.0)
+
+
 def test_generator_samples_real_camera_profiles_and_terminal_sides() -> None:
     samples = generate_samples(
         default_scene(),
         SimConfig(
             count=90,
             seed=31,
+            entry_fraction=0.0,
             camera_profiles=("arducam_b0497_1080p60", "elp_16mp_1080p30", "arducam_b0497_720p90"),
             camera_slots=("A", "B"),
             observation_fps=(),
+            forced_tail_dropout_rate=0.0,
+            reject_unobservable_entries=False,
         ),
     )
 
@@ -178,7 +230,7 @@ def test_generator_samples_real_camera_profiles_and_terminal_sides() -> None:
     assert slots == {"A", "B"}
     assert widths == {1280, 1920, 2320}
     assert {30.0, 60.0, 90.0} <= fps_values
-    assert {"pause_then_enter", "walk_past_near", "walk_past_far", "stand_then_leave"} <= path_types
+    assert {"walk_past_near", "walk_past_far", "stand_then_leave"} <= path_types
 
 
 def test_write_dataset_outputs_report_and_features(tmp_path) -> None:

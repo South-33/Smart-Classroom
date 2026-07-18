@@ -36,7 +36,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--count", type=int, default=10_000)
     parser.add_argument("--seed", type=int, default=12_701)
-    parser.add_argument("--candidate-threshold", type=float, default=0.25)
     parser.add_argument("--report", type=Path, default=PROJECT_ROOT / "output" / "entry_classifier" / "paired_episode_report.json")
     return parser.parse_args()
 
@@ -50,13 +49,17 @@ def main() -> None:
     rows = []
     for episode in episodes:
         outside = episode.outside_sample
-        outside_payload = _sample_payload(outside)
         inside_payload = _sample_payload(episode.inside_sample)
-        probability = predict_entry_probability(model, outside_payload)
         inside_probability = predict_entry_probability(model, inside_payload)
         inside_features = features_from_sample(inside_payload)
         inside_prediction = int(hybrid_policy_predictions(inside_features, [inside_probability], **policy)[0])
-        confirmation = evaluate_inside_entry_confirmation(inside_probability, inside_features)
+        confirmation = evaluate_inside_entry_confirmation(
+            inside_probability,
+            inside_features,
+            probability_threshold=policy["entry_threshold"],
+            min_visible_tail_ratio=policy["entry_min_visible_tail_ratio"],
+            min_peak_area_fraction=policy["entry_min_peak_area"],
+        )
         stable_inside_commit = confirmation.stable_geometry_commit
         model_with_persistent_presence = confirmation.model_with_persistent_presence
         inside_confirmation = confirmation.confirmed
@@ -72,9 +75,9 @@ def main() -> None:
                 track_id=last_outside.track_id,
                 timestamp_ms=last_outside.timestamp_ms,
                 frame_index=last_outside.frame_index,
-                confidence=max(0.45, probability),
+                confidence=0.45,
                 identity_key=None,
-                evidence=f"bbox candidate probability={probability:.5f}",
+                evidence="coherent outside doorway track",
             )
         )
         if inside_confirmation:
@@ -103,15 +106,15 @@ def main() -> None:
                 "episode_id": episode.episode_id,
                 "label": episode.label,
                 "path_type": episode.path_type,
-                "outside_probability": round(probability, 6),
                 "inside_probability": round(inside_probability, 6),
                 "inside_prediction": "entry" if inside_prediction == 1 else "not_entry" if inside_prediction == 0 else "unknown",
                 "model_with_persistent_presence": bool(model_with_persistent_presence),
                 "stable_inside_commit": bool(stable_inside_commit),
                 "floor_last_commit_margin": round(confirmation.floor_last_commit_margin, 6),
                 "visible_tail_ratio": round(confirmation.visible_tail_ratio, 6),
+                "peak_area": round(confirmation.peak_area, 6),
+                "size_committed": bool(confirmation.size_committed),
                 "inside_confirmation": bool(inside_confirmation),
-                "classifier_candidate": probability >= args.candidate_threshold,
                 "confirmed_entry": confirmed,
                 "final_status": None if event is None else event.status,
             }
@@ -129,13 +132,6 @@ def main() -> None:
         "false_entries": false_entries,
         "missed_entries": missed_entries,
         "confirmed_accuracy": round(1.0 - ((false_entries + missed_entries) / max(1, len(rows))), 6),
-        "classifier_candidate_threshold": args.candidate_threshold,
-        "classifier_entry_candidate_recall": round(
-            sum(row["classifier_candidate"] for row in entry_rows) / max(1, len(entry_rows)), 6
-        ),
-        "classifier_negative_candidate_rate": round(
-            sum(row["classifier_candidate"] for row in negative_rows) / max(1, len(negative_rows)), 6
-        ),
         "path_counts": dict(Counter(row["path_type"] for row in rows)),
         "status_counts": dict(Counter(str(row["final_status"]) for row in rows)),
         "production_ready_for_scoped_episode_contract": false_entries == 0 and missed_entries == 0,
@@ -145,8 +141,7 @@ def main() -> None:
     args.report.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(
         f"paired episodes={len(rows)} false_entries={false_entries} missed_entries={missed_entries} "
-        f"candidate_recall={report['classifier_entry_candidate_recall']} "
-        f"negative_candidate_rate={report['classifier_negative_candidate_rate']}"
+        f"confirmed_accuracy={report['confirmed_accuracy']}"
     )
 
 

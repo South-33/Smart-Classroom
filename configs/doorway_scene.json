@@ -1,137 +1,100 @@
 {
-  "schema_version": 1,
-  "source_scan": "Classroom + Doorway + Hall Lidar scan/24_6_2026.glb",
+  "schema_version": 2,
+  "scene_kind": "doorway_semantic_v2",
+  "source_mesh": "configs/doorway_scene_mesh.obj",
+  "source_manifest": "configs/doorway_scene_manifest.json",
   "units": "meters",
-  "up_axis": "Y",
-  "saved_at": "2026-06-24T11:31:37.907Z",
-  "reference": {
-    "visible": true,
-    "opacity": 0.35,
-    "x": 0,
-    "z": 0,
-    "yaw": 0,
-    "scale": 1
+  "up_axis": "Z",
+  "active_camera_id": "outside_camera",
+  "geometry": {
+    "doorway": {
+      "x_min": 1.63,
+      "x_max": 3.07,
+      "threshold_y": 0.0,
+      "height": 2.35,
+      "opening_anchor": "terminal_side",
+      "opening_fractions": [0.5, 1.0],
+      "opening_fraction_weights": [0.78, 0.22],
+      "sliding_panel_transparent": true,
+      "sliding_panel_navigation_collision": true,
+      "sliding_panel_visibility_occluder": false
+    },
+    "fixed_glass": {
+      "x_min": 3.07,
+      "x_max": 3.25,
+      "y_min": 0.125,
+      "y_max": 0.137,
+      "height": 2.35,
+      "transparent": true,
+      "collision": true,
+      "visibility_occluder": false
+    },
+    "zones": {
+      "hall": {
+        "x_min": -4.0,
+        "x_max": 6.0,
+        "y_min": -1.8,
+        "y_max": 0.0
+      },
+      "inside": {
+        "x_min": -4.0,
+        "x_max": 4.0,
+        "y_min": 0.0,
+        "y_max": 8.0
+      }
+    },
+    "evidence_zones": {
+      "outside_handoff": {
+        "y_min": -0.45,
+        "y_max": 0.05
+      },
+      "inside_handoff": {
+        "y_min": 0.2,
+        "y_max": 0.75
+      },
+      "inside_confirmation": {
+        "y_min": 0.75,
+        "y_max": 2.5
+      }
+    },
+    "solid_walls": [
+      {"id": "partition_left", "x_min": -4.0, "x_max": 1.63, "y_min": -0.125, "y_max": 0.125},
+      {"id": "partition_right", "x_min": 3.25, "x_max": 4.0, "y_min": -0.125, "y_max": 0.125},
+      {"id": "header", "x_min": 1.63, "x_max": 3.25, "z_min": 2.35, "z_max": 2.7}
+    ]
   },
-  "settings": {
-    "snap": 0.05,
-    "wallHeight": 2.6,
-    "wallThickness": 0.12
-  },
-  "activeCameraId": "camera_mqrzox8b_09gzf",
-  "objects": [
+  "cameras": [
     {
-      "id": "wall_mqrzmrde_uvnzj",
-      "type": "wall",
-      "name": "Wall",
-      "x1": -1.85,
-      "z1": -2.45,
-      "x2": 5.95,
-      "z2": -2.45,
-      "height": 2.6,
-      "thickness": 0.12
-    },
-    {
-      "id": "wall_mqrzn1bc_qnkwg",
-      "type": "wall",
-      "name": "Wall",
-      "x1": 6,
-      "z1": -2.35,
-      "x2": 5.9,
-      "z2": 4.5,
-      "height": 2.6,
-      "thickness": 0.12
-    },
-    {
-      "id": "wall_mqrzn824_6kf16",
-      "type": "wall",
-      "name": "Wall",
-      "x1": 5.75,
-      "z1": 4.55,
-      "x2": -1.9500000000000002,
-      "z2": 4.55,
-      "height": 2.6,
-      "thickness": 0.12
-    },
-    {
-      "id": "wall_mqrznek3_hijuz",
-      "type": "wall",
-      "name": "Wall",
-      "x1": -1.9000000000000001,
-      "z1": 4.45,
-      "x2": -1.9000000000000001,
-      "z2": -2.5,
-      "height": 2.6,
-      "thickness": 0.12
-    },
-    {
-      "id": "wall_mqrzo2uj_25p9y",
-      "type": "wall",
-      "name": "Wall",
-      "x1": -4.95,
-      "z1": -4.3,
-      "x2": 6.1000000000000005,
-      "z2": -4.3,
-      "height": 2.6,
-      "thickness": 0.12
-    },
-    {
-      "id": "door_mqrzolve_gidsx",
-      "type": "door",
-      "name": "Doorway",
-      "x1": -1.5,
-      "z1": -2.4000000000000004,
-      "x2": -0.05,
-      "z2": -2.4000000000000004,
-      "height": 2.2,
-      "thickness": 0.08
-    },
-    {
-      "id": "camera_mqrzow84_g4t0k",
-      "type": "camera",
-      "name": "Camera 1",
-      "x": -1.55,
-      "z": -2.35,
-      "height": 1.35,
-      "yaw": -140.71059313749964,
-      "pitch": -6,
-      "hfov": 88,
+      "id": "outside_camera",
+      "name": "Arducam B0497 hall-facing",
+      "role": "hall_facing",
+      "profile_id": "arducam_b0497_1080p60",
+      "x": 3.16,
+      "y": 0.138,
+      "height": 1.616,
+      "yaw_deg": 160.0,
+      "pitch_deg": -6.0,
+      "hfov_deg": 88.0,
+      "vfov_deg": 72.0,
       "width": 1920,
-      "heightPx": 1080,
-      "fps": 60
+      "height_px": 1080,
+      "fps": 60.0
     },
     {
-      "id": "camera_mqrzox8b_09gzf",
-      "type": "camera",
-      "name": "Camera 2",
-      "x": -1.4999999999999998,
-      "z": -2.3999999999999995,
-      "height": 1.35,
-      "yaw": -23.198590513648163,
-      "pitch": -6,
-      "hfov": 88,
-      "width": 1920,
-      "heightPx": 1080,
-      "fps": 60
-    },
-    {
-      "id": "zone_mqrzs6pt_fdoj7",
-      "type": "zone",
-      "name": "Hall",
-      "kind": "hall",
-      "x": 0.6499999999999999,
-      "z": -3.4000000000000004,
-      "width": 11.100000000000001,
-      "depth": 1.6
-    },
-    {
-      "id": "zone_mqrzsjvu_jt0fz",
-      "type": "zone",
-      "name": "Inside",
-      "kind": "inside",
-      "x": 2.0000000000000004,
-      "z": 1.075,
-      "width": 7.6000000000000005,
-      "depth": 6.75
+      "id": "inside_camera",
+      "name": "ELP 16MP inside-facing",
+      "role": "inside_facing",
+      "profile_id": "elp_16mp_1080p30",
+      "x": 3.16,
+      "y": 0.224,
+      "height": 1.681,
+      "yaw_deg": 20.0,
+      "pitch_deg": -6.0,
+      "hfov_deg": 80.0,
+      "vfov_deg": 64.5,
+      "width": 2320,
+      "height_px": 1744,
+      "fps": 30.0
     }
   ]
 }

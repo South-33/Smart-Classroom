@@ -314,7 +314,7 @@ For each AI frame:
    - per embedded candidate: embedding variance gate and enrollment-store match
 4. `render_frame_with_resolved_identities()` updates doorway state, builds snapshots, draws person/face overlays, and records `detect_ms`, `face_ms`, `render_ms`, plus face-gate counters.
    - Doorway passage uses `DoorPassageCounter`, which counts scale/path evidence from person tracks rather than feet or a fixed crossing line.
-   - Single-camera live runs force `doorway.passage_direction=entry`; two-camera live runs treat Camera A as entry and Camera B as exit.
+   - Single-camera live runs force `doorway.passage_direction=entry`. Paired runs resolve the semantic role from the matched physical camera profile: ELP is `inside_cam` and Arducam is `outside_cam`, regardless of whether either device is selected in desktop slot A or B.
    - The desktop feed overlays a compact `ENTERED --` / `ENTERED <label> x<count>` tag inside the bottom-right of the displayed video frame.
 
 Blocking boundaries:
@@ -331,55 +331,42 @@ Blocking boundaries:
 
 Use `tools/evaluate_passage_counter.py --suite --grid-search --no-video` before changing passage heuristics. The May 2026 local suite result was `28/28` correct with no false positives, misses, or wrong directions across the entry clip, no-entry clip, chair/no-entry clips, and mirror/reverse variants for all 27 searched configs.
 
-### Doorway entry classifier simulation
+### Paired doorway motion evidence
 
-`src/smartcampus/doorway_sim.py` and `src/smartcampus/entry_classifier.py` are the bbox-sequence classifier sandbox. The simulator assumes YOLO/ByteTrack already produced a coherent person track and can load the authored `doorway_scene_builder_v1` JSON directly. It converts the saved doorway, hall/inside zones, and both camera poses into doorway-local coordinates. The hall-facing pose uses the Arducam B0497 profile (`1920x1080`, 88 degree HFOV, native 60 FPS); the inside-facing pose uses the tuned 16MP ELP profile (`2320x1744`, 80 degree HFOV, native 30 FPS). Effective AI observation cadence is sampled mostly from 5-15 FPS, with lighter 20/25/30 FPS robustness coverage, while route duration remains physical elapsed time.
+The active doorway design is specified in `docs/doorway-entry-contract.md`. `src/smartcampus/doorway_sim.py` samples a physical trajectory first, projects that same person independently through the two authored cameras, and derives role-specific labels only from visible bbox motion. The source geometry is the labeled classroom OBJ referenced by `configs/doorway_scene.json`: a 1.44 m transparent sliding opening, the solid 18 cm terminal-side glass panel, and two back-to-back cameras on that panel. The Arducam B0497 is hall-facing at `1920x1080`, 88 x 72 degree FOV, native 60 FPS; the ELP is inside-facing at `2320x1744`, 80 x 64.5 degree FOV, native 30 FPS.
 
-The two camera roles intentionally have different evidence contracts. A hall-facing person can pass behind the terminal before any post-threshold bbox exists, so a world-valid entry from that view is provisional evidence, not deterministic confirmation. The inside-facing camera still requires observable arrival evidence. Half-entry/retreat, walk-by, and stand/leave tracks remain not-entry. Final correctness belongs to `DoorEntryReconciler`: the hall classifier should open a pending hypothesis, and a matching inside-camera doorway arrival confirms it while an outside return rejects it.
+The runtime uses two small classifiers from `src/smartcampus/doorway_motion.py`:
 
-Production-ready goalpost for this scoped classifier: on an independent realistic synthetic set, the hybrid decision policy should produce `0` false `entry` and `0` false `not_entry` decisions, decide at least `80%` of valid track spans, and keep classifier work below `1ms` per completed track on CPU-class hardware. Cases outside that band must return `unknown` and be reconciled with the inside camera or more evidence.
+- `outside_approach` may open one pending hypothesis. It cannot count an entry.
+- `inside_arrival_away` may consume and confirm one compatible pending hypothesis.
+- Walk-by, retreat, wait, already-inside motion, motion toward the door, and incomplete/fragmented observations remain non-entry or `unknown`.
+- Track disappearance has no positive transition. An unconfirmed pending hypothesis only expires.
+- Anonymous queues pair FIFO and one inside track can be consumed once. Two entries require two independently observed arrivals.
 
-Current best synthetic classifier artifact: `output/entry_classifier/entry_classifier_observable100ms_hgb_fast_60k_tuned.joblib`, trained on 60k corrected synthetic tracks with `hgb_fast`, calibrated on a separate 50k corrected set, and evaluated on another 50k corrected set. The tuned hybrid policy measured `0.9895` loose binary accuracy and `0` committed-policy errors at `0.8198` decided coverage (`1991` entry, `38999` not-entry, `9010` unknown). Latency in the calibration report was `0.29432ms` feature extraction, `0.754879ms` single-track predict+policy, and `0.008228ms` batched predict+policy per track. This meets the current synthetic production-ready goalpost for the scoped classifier; unknowns remain mandatory for inside-camera reconciliation.
+The generator covers half-opening traffic predominantly, rare full-opening/two-abreast traffic, queues, pauses, curved approaches, close/far walk-bys, partial entry and retreat, existing inside people, human/camera variation, independent camera dropout, and effective observation rates `5/7.5/10/12.5/15/20/25/30 FPS`. Upstream person detection and ID continuity remain outside this classifier's scope; the adversarial track-loss cases verify that an upstream loss cannot become entry evidence.
 
-July 2026 LiDAR-scene recheck supersedes that artifact as production evidence. The simulator found and removed an impossible `pass_beside` route that crossed the wall. The corrected HGB artifact `output/entry_classifier/entry_classifier_lidar_corrected_v2.joblib` measured `99.36%` loose binary accuracy on a separate corrected 15k set (`77` false entries and `19` misses), so it is not safe as a direct counter. The paired episode contract instead treats every coherent outside track as pending and confirms only from inside consensus: `(entry probability >= 0.5 and visible tail >= 0.2)` or a strict stable floor-commit tail. Two untouched 20k paired seeds produced `0` false entries and `0` misses. This clears the scoped synthetic goalpost, but not final production readiness: it still needs paired real-camera replay and runtime calibration of floor projection, inside tail timing, identity handoff, and provisional settlement. The classifier remains evidence, not counting authority.
+The July 2026 v1 run trained each role on 12,000 tracks, validated each on an independent 5,000, calibrated the pair on 8,000 physical episodes, and evaluated once on another 12,000 held-out episodes. The held-out set contained 5,400 physical entries and 6,600 negatives: `4,317` true confirmations, `0` false confirmations, and `1,083` unresolved physical entries. Of the 3,626 entries where both simulated cameras exposed the required motion, `3,546` confirmed (`97.79%` observable recall). Physical recall was `79.94%` because the model deliberately does not invent evidence for entries outside one camera's useful coverage. Route, FPS, and forced-track-loss breakdowns are stored in `output/doorway_motion_v1/paired_test_report.json`.
 
-### Doorway shadow pilot
+The deployed CPU ONNX artifacts are `data/models/doorway_motion_outside_v1.onnx` and `data/models/doorway_motion_inside_v1.onnx` (2,678,697 bytes combined). Export parity over 5,000 validation tracks per role had zero label and action-gate disagreements; maximum probability drift was `0.02395` outside and `0.000462` inside. A 2,000-window Windows CPU run measured outside/inside p95 latency of `0.610/0.584 ms` (`tools/benchmark_doorway_motion.py`); Jetson latency still needs to be recorded on the deployed artifacts. Motion evaluation runs every three processed observations, so this remains small beside YOLO and face ID.
 
-The local `config.json` enables shadow evaluation only. Dual-camera startup assigns slot A to `outside_cam` and slot B to `inside_cam`; raw paired-camera passage events do not change attendance. The outside stream opens pending episodes, the inside stream runs the same shared model/persistence/floor-consensus function as the synthetic benchmark every five processed track observations, and the shared reconciler records pending/provisional/confirmed/rejected state. Provisional events currently settle after 10 seconds. Live job payloads expose the latest details as `entry_shadow_confirmation` without making the classifier a counting authority.
+This is a strong synthetic evidence gate, not production-ready attendance authority. The pilot gate is zero false confirmations and zero missed *observable* entries across at least 500 synchronized, labeled real two-camera episodes spanning every contract behavior, followed by a 24-hour soak with no duplicate cardinality or health-induced entries. Unobservable physical crossings must remain unresolved; no classifier can honestly guarantee all physical entries from missing evidence.
 
-Pilot inference uses `data/models/entry_classifier_lidar_corrected_v2.onnx` with CPU ONNX Runtime. The ONNX export is about 201 KB and matched the sklearn HGB probabilities within `9.4e-8` across 5k samples with zero label disagreements. Local end-to-end feature extraction, ONNX inference, and confirmation policy measured about `0.49ms` per evaluation. At the five-observation interval and expected 5-15 processed FPS, this is negligible beside YOLO/SCRFD/AdaFace.
-
-Sync code, scene calibration, and the local model asset to Jetson with:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 plan -WithDataModels
-powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 sync -WithDataModels
-```
-
-For honest paired replay, start both recordings together, include one visible synchronization gesture, and keep each pair to one labeled doorway episode. Capture direct entry, left/right entry, pause then entry, walk-by near/far, approach then retreat, half-entry retreat, and stand then leave. Evaluate each synchronized pair on the laptop with:
+Train and export the deterministic artifacts with:
 
 ```powershell
-python tools/evaluate_paired_entry_videos.py `
-  --outside "path\outside.mp4" `
-  --inside "path\inside.mp4" `
-  --expected entry `
-  --scene configs\doorway_scene.json `
-  --model output\entry_classifier\entry_classifier_lidar_corrected_v2.joblib `
-  --output output\entry_classifier\paired_real_entry_001.json
+.venv\Scripts\python.exe tools\train_doorway_motion.py --output-dir output\doorway_motion_v1
+.venv\Scripts\python.exe tools\export_doorway_motion_onnx.py --model output\doorway_motion_v1\hall_facing\model.joblib --samples output\doorway_motion_v1\hall_facing\validation.jsonl --output data\models\doorway_motion_outside_v1.onnx --report output\doorway_motion_v1\hall_facing\onnx_report.json
+.venv\Scripts\python.exe tools\export_doorway_motion_onnx.py --model output\doorway_motion_v1\inside_facing\model.joblib --samples output\doorway_motion_v1\inside_facing\validation.jsonl --output data\models\doorway_motion_inside_v1.onnx --report output\doorway_motion_v1\inside_facing\onnx_report.json
 ```
 
-The pilot gate remains zero false confirmations and zero missed observable entries across at least 200-500 labeled paired episodes. Unknown/incomplete evidence must remain unresolved rather than being converted into attendance.
+Sync code, scene calibration, and both promoted model assets to Jetson with:
 
-Rerun the full sandbox benchmark with:
-
-```bash
-python tools/simulate_doorway_passage.py --count 60000 --seed 801 --output-dir output/entry_classifier_dataset_observable100ms_60k
-python tools/train_entry_classifier.py --samples output/entry_classifier_dataset_observable100ms_60k/samples.jsonl --model-family hgb_fast --fit-all-for-artifact --seed 821 --model-path output/entry_classifier/entry_classifier_observable100ms_hgb_fast_60k.joblib --report-path output/entry_classifier/report_observable100ms_hgb_fast_60k.json
-python tools/simulate_doorway_passage.py --count 50000 --seed 803 --output-dir output/entry_classifier_cal_observable100ms_50k
-python tools/simulate_doorway_passage.py --count 50000 --seed 807 --output-dir output/entry_classifier_eval_observable100ms_50k
-python tools/tune_entry_classifier_policy.py --model output/entry_classifier/entry_classifier_observable100ms_hgb_fast_60k.joblib --calibration-samples output/entry_classifier_cal_observable100ms_50k/samples.jsonl --eval-samples output/entry_classifier_eval_observable100ms_50k/samples.jsonl --report output/entry_classifier/policy_tune_observable100ms_hgb_fast_60k_cal50k_eval50k.json --updated-model output/entry_classifier/entry_classifier_observable100ms_hgb_fast_60k_tuned.joblib --holdout-fraction 1 --max-errors 0 --latency-samples 128 --entry-thresholds 0.975,0.978,0.98,0.982,0.985,0.988,0.99,0.992,0.995,0.997,0.998,0.999 --not-entry-thresholds 0.001,0.003,0.005,0.008,0.01,0.012,0.015,0.02,0.025,0.03,0.035,0.04,0.045,0.05 --min-visible-ratios 0.05,0.10,0.20 --entry-floor-margins -2.20,-2.00,-1.80,-1.60,-1.40,-1.20,-1.00,-0.80 --not-entry-visible-ratios 0.93,0.95,0.97 --not-entry-tail-areas 0.02,0.03,0.05 --not-entry-peak-retentions 0.70,0.75,0.85
-python tools/evaluate_entry_classifier.py --model output/entry_classifier/entry_classifier_observable100ms_hgb_fast_60k_tuned.joblib --samples output/entry_classifier_eval_observable100ms_50k/samples.jsonl --report output/entry_classifier/eval_observable100ms_hgb_fast_60k_tuned_on_50k.json
+```powershell
+.\dev.ps1 jetson plan
+.\dev.ps1 jetson sync
 ```
+
+Normal sync always carries these two promoted doorway artifacts while preserving the Jetson's other device-local `data/` contents. Use `-WithDataModels` only for an intentional full AdaFace/PAD model refresh.
 
 ### Dual live camera
 
@@ -452,7 +439,8 @@ src/smartcampus/
   camera_denoise.py      - profile-scoped detector-input denoise
   liveness.py            - PAD gate: AntiSpoofModel (ONNX) + EmbeddingVarianceGate
   passage_counter.py     - scale/path based doorway passage counter
-  entry_classifier.py    - bbox-sequence classifier and portable ONNX inference
+  entry_classifier.py    - shared bbox-sequence feature extraction and legacy binary policy
+  doorway_motion.py      - role-specific motion classifiers and paired calibration
   entry_reconciler.py    - paired-camera pending/provisional/confirmed policy
   guest_memory.py        - short-term pseudonymous identity memory
   identity.py            - enrollment store + cosine matching
@@ -474,11 +462,15 @@ src/smartcampus/
 data/models/
   adaface_ir101_ms1mv2.pt - AdaFace weights (auto-downloaded on first run)
   antispoof.onnx          - FaceNox anti-spoof float model (auto-downloaded)
-  entry_classifier_lidar_corrected_v2.onnx - portable doorway shadow classifier
+  doorway_motion_outside_v1.onnx - hall-facing provisional motion classifier
+  doorway_motion_inside_v1.onnx  - inside-facing arrival motion classifier
 
 tools/
   export_antispoof_mn3.py    - export kprokofi PyTorch weights -> ONNX
   export_antispoof_cvpr24.py - export official CVPR24 full_resnet50 -> ONNX
+  train_doorway_motion.py        - generate paired-role data, train, calibrate, and test
+  export_doorway_motion_onnx.py  - export and parity-check one role model
+  benchmark_doorway_motion.py    - measure production-style single-window ONNX latency
   evaluate_pad_models.py     - local manifest-driven PAD benchmark across FaceNox/MN3/CVPR24 runners
   benchmark_yolo_only.py     - raw Ultralytics predict/track isolation harness
   benchmark_full_pipeline.py - live-like whole-pipeline harness (benchmark with persist_video off first)
@@ -680,7 +672,7 @@ Recent harness work established a few durable rules:
   - Practical implication: batching is good when multiple candidates are ready together, but there is no reason to delay a single face just to manufacture a batch in the live path.
 - Cross-stream AdaFace batching is now used by the dual-camera live scheduler when both streams came from the same YOLO batch and have pending face-ID candidates.
   - Paired pipelines share one locked SCRFD detector session and one locked AdaFace IR101 embedding network. This avoids duplicate TensorRT/PyTorch GPU state while preserving same-batch cross-stream embeddings; face preparation is serialized because the shared ONNX Runtime session is not treated as thread-safe.
-  - A July 2026 Orin Nano Super production-path run fanning the attached 16MP ELP into both slots sustained `11.2-11.3 FPS` per stream at `2320x1744`, with about `3.77 GB` memory still available. The doorway ONNX classifier measured `0.0377 ms` median and `0.0405 ms` p95 on CPU, so it is not a meaningful pipeline cost. Physical dual-camera validation remains pending because only the ELP enumerated during that run; the Arducam was not connected.
+  - A July 2026 Orin Nano Super production-path run fanning the attached 16MP ELP into both slots sustained `11.2-11.3 FPS` per stream at `2320x1744`, with about `3.77 GB` memory still available. That run measured the retired single-view doorway classifier; the active paired motion models benchmark at under `0.61 ms` p95 per completed track on the Windows CPU, and still require a Jetson measurement with `tools/benchmark_doorway_motion.py`. Physical dual-camera validation remains pending because only the ELP enumerated during that run; the Arducam was not connected.
   - A July 17 physical 16MP ELP + Arducam run exposed duplicate per-pipeline SCRFD TensorRT sessions: the second context exhausted unified memory and triggered `NvMap`/CUDA OOM followed by a PyTorch allocator assertion. Both camera pipelines now share one locked SCRFD session as well as the AdaFace model. The actual paired path then held both streams running at about `9.0` and `9.4 FPS`, batch size `2`, with a `2.78 GB` minimum available-memory reserve and no provider fallback during the 15-second acceptance window.
   - `tools/benchmark_cross_stream_faceid.py --synthetic-faceid` simulates synchronized Camera A/B face-ID candidates from real aligned liveness crops.
   - Current split-stream face-ID calls versus one shared cross-stream call measured about `2.0x` faster for `1+1` candidates, `2.1x` for `2+2`, and `1.8x` for `4+4`.
@@ -693,7 +685,7 @@ Recent harness work established a few durable rules:
   - Keep that ordering in repo examples/docs unless a new `tools/camera_diagnostics.py` or desktop retest proves a better `MJPG @ 30 FPS` mode.
 - Arducam B0497 1080p60 should use the explicit DirectShow callback path for `YUY2`, not OpenCV's `VideoCapture.read()` DSHOW path.
   - `tools/camera_diagnostics.py --camera 1 --preview-frames 300 --warmup-frames 20 --log-every 0` measured the callback path at about `16.66 ms` average, `18.45 ms` p95, and `60.03 delivered FPS`; the OpenCV DSHOW path previously showed about `21.36 ms` average with `43.85 ms` p95 stalls.
-- Arducam B0497 low-light mode needs profile-scoped denoise for YOLO box stability.
+- Arducam B0497 retains a profile-scoped detector-only denoise experiment for YOLO box stability, but every live camera profile defaults it off.
   - Raw PNG sweeps from `Arducam Noise/` found the current ceiling at `detector_max_side=800`, temporal IIR `alpha=0.15`, and display-only `track_bbox_smoothing_beta=0.45`.
   - YOLO-only box jitter improved from raw `5/44` missed detections, `130.9 px` center acceleration, `283.2 px` width/height acceleration, and `25.4%` area step to `0/44`, `18.8 px`, `33.3 px`, and `3.6%`; denoise feeds only YOLO/ByteTrack, and the smoother is draw-only, so doorway, face crops, identity, PAD, snapshots, and rendering still use raw unsmeared frames.
   - The denoise trigger uses a cheap `160x90` dark-chroma probe plus `320x180` confirmation for borderline frames. It activated on both raw noisy captures and stayed off on `phone_indoor_fullbody_walk.MOV`, `phone_backlit_close_walk.MOV`, `arducam front.mkv`, and `2026-05-17 01-41-54.mkv`.

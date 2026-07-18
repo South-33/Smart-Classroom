@@ -45,6 +45,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--entry-thresholds", default="0.97,0.98,0.985,0.99,0.992,0.995,0.997,0.998,0.999")
     parser.add_argument("--not-entry-thresholds", default="0.001,0.003,0.005,0.01,0.02,0.03,0.05,0.07")
     parser.add_argument("--min-visible-ratios", default="0.10,0.20,0.30")
+    parser.add_argument("--entry-min-visible-tail-ratios", default="0.10,0.20,0.30")
+    parser.add_argument("--entry-min-peak-areas", default="0.05,0.08,0.10,0.12,0.15,0.20")
     parser.add_argument("--entry-floor-margins", default="-1.80,-1.50,-1.20,-1.00,-0.80,-0.60,-0.40")
     parser.add_argument("--not-entry-visible-ratios", default="0.90,0.95,0.98")
     parser.add_argument("--not-entry-tail-areas", default="0.03,0.05,0.08")
@@ -217,19 +219,23 @@ def _iter_policy_grid(args: argparse.Namespace) -> Iterable[dict[str, float]]:
             if not_entry_threshold >= entry_threshold:
                 continue
             for min_visible_ratio in _float_values(args.min_visible_ratios):
-                for entry_min_floor_commit_margin in _float_values(args.entry_floor_margins):
-                    for not_entry_visible_ratio in _float_values(args.not_entry_visible_ratios):
-                        for not_entry_tail_area in _float_values(args.not_entry_tail_areas):
-                            for not_entry_peak_retention in _float_values(args.not_entry_peak_retentions):
-                                yield {
-                                    "entry_threshold": entry_threshold,
-                                    "not_entry_threshold": not_entry_threshold,
-                                    "min_visible_ratio": min_visible_ratio,
-                                    "entry_min_floor_commit_margin": entry_min_floor_commit_margin,
-                                    "not_entry_visible_ratio": not_entry_visible_ratio,
-                                    "not_entry_tail_area": not_entry_tail_area,
-                                    "not_entry_peak_retention": not_entry_peak_retention,
-                                }
+                for entry_min_visible_tail_ratio in _float_values(args.entry_min_visible_tail_ratios):
+                    for entry_min_peak_area in _float_values(args.entry_min_peak_areas):
+                        for entry_min_floor_commit_margin in _float_values(args.entry_floor_margins):
+                            for not_entry_visible_ratio in _float_values(args.not_entry_visible_ratios):
+                                for not_entry_tail_area in _float_values(args.not_entry_tail_areas):
+                                    for not_entry_peak_retention in _float_values(args.not_entry_peak_retentions):
+                                        yield {
+                                            "entry_threshold": entry_threshold,
+                                            "not_entry_threshold": not_entry_threshold,
+                                            "min_visible_ratio": min_visible_ratio,
+                                            "entry_min_visible_tail_ratio": entry_min_visible_tail_ratio,
+                                            "entry_min_peak_area": entry_min_peak_area,
+                                            "entry_min_floor_commit_margin": entry_min_floor_commit_margin,
+                                            "not_entry_visible_ratio": not_entry_visible_ratio,
+                                            "not_entry_tail_area": not_entry_tail_area,
+                                            "not_entry_peak_retention": not_entry_peak_retention,
+                                        }
 
 
 def _search_policies(
@@ -268,6 +274,8 @@ def _feature_columns(features: np.ndarray) -> dict[str, np.ndarray]:
     indices = {name: index for index, name in enumerate(FEATURE_NAMES)}
     return {
         "visible_ratio": features[:, indices["visible_ratio"]],
+        "visible_tail_ratio": features[:, indices["visible_tail_ratio"]],
+        "max_area": features[:, indices["max_area"]],
         "floor_max_commit_margin": features[:, indices["floor_max_commit_margin"]],
         "floor_tail_commit_ratio": features[:, indices["floor_tail_commit_ratio"]],
         "floor_last_committed": features[:, indices["floor_last_committed"]],
@@ -283,8 +291,11 @@ def _policy_report_fast(
     policy: dict[str, float],
 ) -> dict[str, float | int]:
     enough_visible = cols["visible_ratio"] >= policy["min_visible_ratio"]
-    entry_mask = (probabilities >= policy["entry_threshold"]) & (
-        cols["floor_max_commit_margin"] > policy["entry_min_floor_commit_margin"]
+    entry_mask = (
+        (probabilities >= policy["entry_threshold"])
+        & (cols["visible_tail_ratio"] >= policy["entry_min_visible_tail_ratio"])
+        & (cols["max_area"] >= policy["entry_min_peak_area"])
+        & (cols["floor_max_commit_margin"] > policy["entry_min_floor_commit_margin"])
     )
     not_entry_domain_mask = (
         (cols["visible_ratio"] >= policy["not_entry_visible_ratio"])

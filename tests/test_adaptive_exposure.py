@@ -487,6 +487,27 @@ def test_fast_profile_corrects_scene_overexposure_in_one_command() -> None:
     assert writes == [(0, "exposure_time_absolute", 66)]
 
 
+def test_zero_based_gain_controller_can_recover_from_zero() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        scene_target_luma=110,
+        filter_speed=1.0,
+        max_step_ratio=2.0,
+    )
+    profile.uvc_controls = {"gain": 0}
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+
+    controller.observe(np.full((200, 300, 3), 20, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "gain", 2)]
+
+
 def test_fast_profile_uses_darkest_valid_subject() -> None:
     controller = AdaptiveExposureController(
         0,

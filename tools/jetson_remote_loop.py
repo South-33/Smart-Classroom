@@ -13,8 +13,8 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT_DIR = ROOT_DIR / "output" / "jetson_remote_loop"
 DEFAULT_REMOTE_CWD = "~/SmartCampus2"
 PRESETS = {
-    "bringup-fast": "python tools/jetson_bringup_check.py --camera 0 --camera 1 --skip-benchmarks --keep-going",
-    "bringup-full": "python tools/jetson_bringup_check.py --camera 0 --camera 1 --keep-going",
+    "bringup-fast": "python tools/jetson_bringup_check.py --skip-benchmarks --keep-going",
+    "bringup-full": "python tools/jetson_bringup_check.py --keep-going",
     "acceleration": "python tools/check_runtime_acceleration.py --json",
     "prepare-runtime": "python tools/jetson_prepare_yolo_engine.py --model yolo26s.pt --imgsz 800 --batch 2 --write-config --face-det-size 320",
     "yolo": "python tools/benchmark_yolo_only.py --max-frames 120",

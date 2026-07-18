@@ -3,12 +3,14 @@ from __future__ import annotations
 import joblib
 import json
 import numpy as np
+import pytest
 
 from smartcampus.doorway_sim import SimConfig, default_scene, generate_samples
 from smartcampus.entry_classifier import (
     FEATURE_NAMES,
     evaluate_inside_entry_confirmation,
     features_from_sample,
+    hybrid_policy_predictions,
     predict_entry_probability,
     predict_track_boxes,
     train_entry_classifier,
@@ -88,6 +90,7 @@ def test_inside_confirmation_requires_model_presence_consensus_or_stable_geometr
     features = np.zeros(len(FEATURE_NAMES), dtype=np.float32)
     index = {name: position for position, name in enumerate(FEATURE_NAMES)}
     features[index["visible_tail_ratio"]] = 0.0
+    features[index["max_area"]] = 0.12
 
     retreat = evaluate_inside_entry_confirmation(0.99, features)
 
@@ -107,3 +110,40 @@ def test_inside_confirmation_requires_model_presence_consensus_or_stable_geometr
 
     assert geometry.confirmed is True
     assert geometry.stable_geometry_commit is True
+
+
+def test_inside_confirmation_rejects_person_that_never_reaches_near_camera_size() -> None:
+    features = np.zeros(len(FEATURE_NAMES), dtype=np.float32)
+    index = {name: position for position, name in enumerate(FEATURE_NAMES)}
+    features[index["visible_tail_ratio"]] = 1.0
+    features[index["max_area"]] = 0.04
+    features[index["floor_last_committed"]] = 1.0
+    features[index["floor_tail_commit_ratio"]] = 1.0
+    features[index["floor_last_commit_margin"]] = 0.2
+
+    result = evaluate_inside_entry_confirmation(0.99, features, min_peak_area_fraction=0.08)
+
+    assert result.confirmed is False
+    assert result.size_committed is False
+    assert result.peak_area == pytest.approx(0.04)
+
+
+def test_hybrid_entry_policy_rejects_track_that_disappears_in_tail() -> None:
+    features = np.zeros(len(FEATURE_NAMES), dtype=np.float32)
+    index = {name: position for position, name in enumerate(FEATURE_NAMES)}
+    features[index["visible_ratio"]] = 0.88
+    features[index["visible_tail_ratio"]] = 0.098
+    features[index["max_area"]] = 0.87
+    features[index["floor_max_commit_margin"]] = 1.12
+
+    prediction = hybrid_policy_predictions(
+        features,
+        [0.85],
+        entry_threshold=0.5,
+        min_visible_ratio=0.1,
+        entry_min_visible_tail_ratio=0.2,
+        entry_min_peak_area=0.04,
+        entry_min_floor_commit_margin=-1.2,
+    )
+
+    assert prediction.tolist() == [-1]

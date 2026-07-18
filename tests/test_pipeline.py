@@ -616,6 +616,25 @@ def test_face_check_cadence_uses_processed_frames_when_source_frames_jump() -> N
     assert pipeline.identity_states[7].last_face_check_sequence_index == 3
 
 
+def test_ambiguous_lost_track_does_not_open_entry_hypothesis() -> None:
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = SimpleNamespace(doorway=DoorwayConfig())
+    decision = SimpleNamespace(
+        track_id=17,
+        frame_index=42,
+        timestamp_ms=1_400.0,
+        direction=None,
+        reason="no stable passage pattern",
+        confidence=0.1,
+        near_edge=True,
+        peak_area=0.12,
+        first_to_peak_ratio=0.4,
+        peak_to_last_ratio=0.9,
+    )
+
+    assert pipeline._entry_hypothesis_from_passage_decision(decision) is None
+
+
 def test_pipeline_can_skip_internal_tracker_for_external_track_callers(monkeypatch: pytest.MonkeyPatch) -> None:
     tracker_calls = 0
 
@@ -1985,6 +2004,60 @@ def test_active_outside_track_opens_one_pending_hypothesis_before_track_loss() -
     assert first.identity_key == "student:South"
     assert first.confidence == 0.45
     assert second is None
+
+
+def test_paired_motion_track_disappearance_expires_without_counting_entry() -> None:
+    from smartcampus.entry_reconciler import DoorEntryReconciler, EXPIRED, ReconcilerConfig
+
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.config = AppConfig(
+        model=ModelConfig(),
+        doorway=DoorwayConfig(),
+        face=FaceConfig(),
+        camera=CameraConfig(camera_role="outside_cam", room_id="room-a"),
+    )
+    pipeline.doorway = SimpleNamespace(decisions=[])
+    pipeline.entry_reconciler = DoorEntryReconciler(
+        ReconcilerConfig(confirmation_window_ms=1_000.0, motion_handoff_window_ms=1_000.0)
+    )
+    pipeline._motion_emitted_tracks = set()
+    prediction = SimpleNamespace(
+        label="outside_approach",
+        raw_label="outside_unknown",
+        confidence=0.02,
+        reason="outside_approach score 0.020 at threshold 0.010",
+    )
+    pipeline._motion_prediction_from_snapshot = lambda *_args, **_kwargs: prediction
+    snapshot = SimpleNamespace(
+        track_id=7,
+        frame_index=12,
+        timestamp_ms=10_000.0,
+        decision_status="unknown",
+        decision_label=None,
+        guest_memory_id=None,
+        label="Unknown-7",
+    )
+
+    opened = pipeline._reconcile_entry_evidence(
+        snapshots=[snapshot],
+        previous_decision_count=0,
+        timestamp_ms=10_000.0,
+        frame_width=1920,
+        frame_height=1080,
+    )
+    after_loss = pipeline._reconcile_entry_evidence(
+        snapshots=[],
+        previous_decision_count=0,
+        timestamp_ms=11_001.0,
+        frame_width=1920,
+        frame_height=1080,
+    )
+
+    assert len(opened) == 1
+    assert opened[0].source == "paired_motion"
+    assert after_loss == [opened[0]]
+    assert opened[0].status == EXPIRED
+    assert pipeline.entry_reconciler.confirmed_events() == []
 
 
 def test_outside_presence_only_rejects_after_inside_makes_event_provisional() -> None:

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
 import numpy as np
 
 from ..types import PersonTrack, SceneDetection
@@ -28,6 +31,36 @@ def detector_imgsz_for_shape(frame_shape: tuple[int, ...], max_side: int | None)
     return (resized_height, resized_width)
 
 
+def warmup_tensorrt_detector(
+    model: Any,
+    model_name: str,
+    detector_max_side: int | None,
+    *,
+    batch_size: int = 1,
+) -> None:
+    """Create an engine's execution context before other GPU models claim memory."""
+    if Path(str(model_name)).suffix.lower() != ".engine":
+        return
+
+    image_size = max(DETECTOR_STRIDE, int(detector_max_side or 640))
+    frame = np.zeros((image_size, image_size, 3), dtype=np.uint8)
+    source: np.ndarray | list[np.ndarray]
+    if batch_size <= 1:
+        source = frame
+    else:
+        source = [frame.copy() for _ in range(int(batch_size))]
+
+    try:
+        model.predict(source, imgsz=image_size, verbose=False)
+    except Exception as exc:
+        raise RuntimeError(
+            f"TensorRT detector failed to initialize from '{model_name}'. "
+            "Close other GPU workloads or rebuild the engine on this machine with "
+            "'python tools/jetson_prepare_yolo_engine.py --force --write-config'. "
+            f"Original error: {exc}"
+        ) from exc
+
+
 class UltralyticsTrackerBackend:
     def __init__(
         self,
@@ -46,6 +79,7 @@ class UltralyticsTrackerBackend:
             raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
 
         self.model = YOLO(model_name, task="detect")
+        warmup_tensorrt_detector(self.model, model_name, detector_max_side)
         self.tracker_name = tracker_name
         tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
         try:

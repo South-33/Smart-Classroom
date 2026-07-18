@@ -48,19 +48,19 @@ Relative model and tracker paths resolve from the selected config file, not the 
 Keep source edits on the laptop and treat the Jetson as a hardware runner:
 
 ```powershell
+.\dev.ps1 jetson deploy
+.\dev.ps1 jetson check
 .\dev.ps1 jetson doctor
-.\dev.ps1 jetson plan
-.\dev.ps1 jetson sync
-.\dev.ps1 jetson smoke
-.\dev.ps1 jetson shell
 .\dev.ps1 jetson vnc
 ```
+
+Use `deploy` for the normal edit-to-hardware loop. It checks the connection, syncs the safe default payload, then automatically discovers and verifies the Jetson cameras with the device-local runtime config. Use `check` when the code is already deployed. New contributors should start with these commands; `plan`, `sync`, `shell`, `exec`, and `script` are escape hatches for unusual work.
 
 The first setup step is copying `configs/jetson.env.example` to `.codex/jetson.env` and replacing its local values. Put the stable Tailscale address first in `JETSON_HOSTS`, followed by LAN and cable-only fallbacks. Every helper selects the first endpoint with a reachable SSH port, so moving between school, home, Ethernet, and USB does not require editing config or setting an environment variable. `SMARTCAMPUS_JETSON_HOST` remains available as a one-command override. Do not put passwords, private URLs, or tokens in tracked files.
 
 Install the optional Windows logon supervisor once with `dev.ps1 jetson vnc install`. It silently keeps the localhost SSH tunnel available and reconnects after Jetson reboots or route changes; it leaves no terminal open and does not open TigerVNC at every login. Use `dev.ps1 jetson vnc status` to inspect it and `dev.ps1 jetson vnc uninstall` to remove it.
 
-Use `plan` before any sync containing model or fixture switches. Normal sync preserves the Jetson's `.codex`, `.venv`, runtime state, output, generated TensorRT engines, root model artifacts, downloaded models, and Node dependencies without resending them. See [jetson.md](jetson.md) for installation, performance profiles, camera bring-up, and benchmark evidence.
+Use `plan` before any sync containing model or fixture switches. Normal `deploy`/`sync` preserves the Jetson's `.codex`, `.venv`, runtime state, output, generated TensorRT engines, root model artifacts, downloaded models, and Node dependencies without resending them. See [jetson.md](jetson.md) for installation, performance profiles, camera bring-up, and benchmark evidence.
 
 ### Working Without Wi-Fi
 
@@ -103,6 +103,7 @@ The USB-C connector is data-only on the Orin Nano developer kit, so keep the Jet
 
 - `README.md`: current pipeline, model decisions, benchmark ledger, and product quick start.
 - `camera.md`: physical camera selection, optics, control policy, and calibration.
+- `docs/doorway-entry-contract.md`: authoritative observable-motion labels, pairing rules, edge cases, and pilot gate.
 - `docs/jetson.md`: Jetson setup, remote operation, performance, and deployment validation.
 - `docs/guest-memory-and-template-quality.md`: guest-memory rationale and risk model.
 - `docs/guest-memory-mvp-plan.md`: guest-memory implementation and validation status.

@@ -56,6 +56,10 @@ $fileList = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus2-jetson-sy
 $syncId = [System.Guid]::NewGuid().ToString("N")
 $remoteArchive = "/tmp/smartcampus2-jetson-sync-$syncId.tar.gz"
 $remoteStage = "/tmp/smartcampus2-jetson-sync-$syncId-stage"
+$promotedDoorwayModels = @(
+    "data/models/doorway_motion_outside_v1.onnx",
+    "data/models/doorway_motion_inside_v1.onnx"
+)
 
 function Convert-ToSyncPath {
     param([string]$Path)
@@ -83,6 +87,10 @@ function Test-SyncExcluded {
     )
     $path = Convert-ToSyncPath $RelativePath
     $dirPath = if ($IsDirectory -and -not $path.EndsWith("/")) { "$path/" } else { $path }
+    $isPromotedDoorwayModel = $promotedDoorwayModels -contains $path
+    $isPromotedDoorwayParent = $IsDirectory -and @(
+        $promotedDoorwayModels | Where-Object { $_.StartsWith($dirPath) }
+    ).Count -gt 0
 
     if ($path -eq "" -or $path -eq ".") { return $false }
     if ($path -match '(^|/)(__pycache__|node_modules)(/|$)') { return $true }
@@ -138,7 +146,7 @@ function Test-SyncExcluded {
         if ($dirPath.StartsWith("data/student_enrollment_sessions/")) { return $true }
         if ($dirPath.StartsWith("data/trackers/")) { return $true }
     }
-    elseif ($dirPath.StartsWith("data/")) {
+    elseif ($dirPath.StartsWith("data/") -and -not $isPromotedDoorwayModel -and -not $isPromotedDoorwayParent) {
         return $true
     }
 
@@ -276,7 +284,12 @@ try {
     }
 
     $remoteRsyncExcludes = ($deleteProtect | ForEach-Object { "--exclude=" + (Quote-ForRemoteShell $_) }) -join " "
-    $remoteCommand = "set -e; rm -rf '$remoteStage'; mkdir -p '$remoteStage'; tar -xzf '$remoteArchive' -C '$remoteStage'; rsync -a --delete $remoteRsyncExcludes '$remoteStage'/ '$RemotePath'/; rm -rf '$remoteStage' '$remoteArchive'; find '$RemotePath' -maxdepth 1 -type f -name '*.ps1' -delete; echo synced '$RemotePath'"
+    $promoteCommands = @($promotedDoorwayModels | ForEach-Object {
+        $remoteModel = "$RemotePath/$_"
+        $stagedModel = "$remoteStage/$_"
+        "if [ -f '$stagedModel' ]; then mkdir -p '$(Split-Path -Parent $remoteModel)'; cp -f '$stagedModel' '$remoteModel'; fi"
+    }) -join "; "
+    $remoteCommand = "set -e; rm -rf '$remoteStage'; mkdir -p '$remoteStage'; tar -xzf '$remoteArchive' -C '$remoteStage'; rsync -a --delete $remoteRsyncExcludes '$remoteStage'/ '$RemotePath'/; $promoteCommands; rm -rf '$remoteStage' '$remoteArchive'; find '$RemotePath' -maxdepth 1 -type f -name '*.ps1' -delete; echo synced '$RemotePath'"
     Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", $remoteCommand) "Jetson sync apply failed"
 }
 finally {

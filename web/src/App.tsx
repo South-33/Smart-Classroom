@@ -177,14 +177,14 @@ function statusLabel(status: string): string {
 }
 
 function getStatusCopy(session: StudentEnrollmentSession): string {
-  if (session.status === "created") return "Session created. Waiting for phone frames.";
-  if (session.status === "uploading") return "Phone is uploading accepted camera frames.";
-  if (session.status === "uploaded") return `${session.frame_count || session.target_count} frames uploaded. Keep the desktop app open so it can process them.`;
-  if (session.status === "waiting_for_video") return "Phone connected. Waiting for accepted frames.";
-  if (session.status === "processing") return "Laptop is running face detection, PAD, pose checks, and AdaFace embedding.";
-  if (session.status === "completed") return `${session.saved_embedding_count} embeddings saved for this student.`;
+  if (session.status === "created") return "Starting session...";
+  if (session.status === "uploading") return "Uploading your photos...";
+  if (session.status === "uploaded") return "Photos uploaded! Processing...";
+  if (session.status === "waiting_for_video") return "Connecting to camera...";
+  if (session.status === "processing") return "Processing your enrollment...";
+  if (session.status === "completed") return "Enrollment completed successfully!";
   if (session.status === "failed") return session.error ?? session.latest_rejection_reason ?? "Enrollment failed.";
-  return session.source_name ?? "Session active.";
+  return session.source_name ?? "Enrollment active.";
 }
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 30000): Promise<Response> {
@@ -479,7 +479,7 @@ function ConvexStudentCapture({ onNavigate, ux = "standard" }: { onNavigate: (ro
     setSession: (session: StudentEnrollmentSession | null) => void,
     setUploadProgress: (progress: UploadProgress) => void,
   ) {
-    setUploadProgress({ phase: "creating", message: "Creating enrollment session", current: 0, total: frames.length });
+    setUploadProgress({ phase: "creating", message: "Connecting to system...", current: 0, total: frames.length });
     const sessionId = await promiseWithTimeout(
       createSession({
         studentId: label,
@@ -488,7 +488,7 @@ function ConvexStudentCapture({ onNavigate, ux = "standard" }: { onNavigate: (ro
         targetCount: TARGET_FRAME_COUNT,
       }),
       20000,
-      "Creating enrollment session"
+      "Connecting to system..."
     );
     const baseSession: StudentEnrollmentSession = {
       session_id: sessionId,
@@ -510,7 +510,7 @@ function ConvexStudentCapture({ onNavigate, ux = "standard" }: { onNavigate: (ro
       coverage: [],
     };
     setSession(baseSession);
-    setUploadProgress({ phase: "preparing", message: "Preparing secure upload links", current: 0, total: frames.length });
+    setUploadProgress({ phase: "preparing", message: "Preparing photos...", current: 0, total: frames.length });
     const uploadPlan = await promiseWithTimeout(
       createUploadUrls({
         sessionId: sessionId as Id<"enrollmentSessions">,
@@ -522,31 +522,31 @@ function ConvexStudentCapture({ onNavigate, ux = "standard" }: { onNavigate: (ro
         })),
       }),
       20000,
-      "Preparing secure upload links"
+      "Preparing photos..."
     );
     for (const [index, upload] of uploadPlan.uploads.entries()) {
       setUploadProgress({
         phase: "uploading",
-        message: `Uploading frame ${index + 1} of ${uploadPlan.uploads.length}`,
+        message: "Uploading photos...",
         current: index,
         total: uploadPlan.uploads.length,
-        detail: `${formatBucket(frames[index].step)} · ${formatBytes(frames[index].blob.size)}`,
+        detail: `${index + 1}/${uploadPlan.uploads.length}`,
       });
       const response = await fetchWithTimeout(upload.url, {
         method: "PUT",
         headers: { "Content-Type": upload.contentType },
         body: frames[index].blob,
       }, 30000);
-      if (!response.ok) throw new Error(`R2 upload failed for frame ${index + 1}: ${response.status}`);
+      if (!response.ok) throw new Error(`Upload failed for photo ${index + 1}`);
       setUploadProgress({
         phase: "uploading",
-        message: `Uploaded frame ${index + 1} of ${uploadPlan.uploads.length}`,
+        message: "Uploading photos...",
         current: index + 1,
         total: uploadPlan.uploads.length,
-        detail: `${formatBucket(frames[index].step)} · ${formatBytes(frames[index].blob.size)}`,
+        detail: `${index + 1}/${uploadPlan.uploads.length}`,
       });
     }
-    setUploadProgress({ phase: "marking", message: "Finalizing upload", current: frames.length, total: frames.length });
+    setUploadProgress({ phase: "marking", message: "Saving photos...", current: frames.length, total: frames.length });
     await promiseWithTimeout(
       markFramesUploaded({
         sessionId: sessionId as Id<"enrollmentSessions">,
@@ -556,7 +556,7 @@ function ConvexStudentCapture({ onNavigate, ux = "standard" }: { onNavigate: (ro
         })),
       }),
       20000,
-      "Finalizing upload"
+      "Saving photos..."
     );
     setSession({
       ...baseSession,
@@ -567,7 +567,7 @@ function ConvexStudentCapture({ onNavigate, ux = "standard" }: { onNavigate: (ro
     });
     setUploadProgress({
       phase: "uploaded",
-      message: "Upload complete. Keep the desktop app open so it can process the session.",
+      message: "Photos uploaded! Processing...",
       current: frames.length,
       total: frames.length,
     });
@@ -704,6 +704,8 @@ function StudentCapture({
   const sweepBestScoresRef = useRef<Record<string, number>>({});
   const sweepMetadataRef = useRef<Record<string, FaceGuidanceResult>>({});
   const sweepTimerRef = useRef<number | null>(null);
+  const onboardingVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [onboardingVideoEnded, setOnboardingVideoEnded] = useState(false);
   const [sweepCapturedBuckets, setSweepCapturedBuckets] = useState<string[]>([]);
   const [sweepOnboardingStarted, setSweepOnboardingStarted] = useState(false);
   const [sweepRetryPresents, setSweepRetryPresents] = useState(false);
@@ -711,6 +713,46 @@ function StudentCapture({
   const [studentId, setStudentId] = useState("");
   const [nameConfirmed, setNameConfirmed] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
+
+  function handleVideoEnded() {
+    setOnboardingVideoEnded(true);
+    window.setTimeout(() => {
+      setOnboardingVideoEnded(false);
+      if (onboardingVideoRef.current) {
+        onboardingVideoRef.current.currentTime = 0;
+        onboardingVideoRef.current.play().catch(() => {});
+      }
+    }, 1800);
+  }
+
+  function resetEnrollmentState() {
+    sweepCanvasesRef.current = {};
+    sweepBestScoresRef.current = {
+      frontal: -999999,
+      left_34: -999999,
+      left: -999999,
+      right_34: -999999,
+      right: -999999,
+      up: -999999,
+      down: -999999,
+    };
+    sweepMetadataRef.current = {};
+    setSweepCapturedBuckets([]);
+
+    setNameConfirmed(false);
+    setStudentId("");
+    setSession(null);
+    setSweepOnboardingStarted(false);
+    setError(null);
+    setAcceptedFrameCount(0);
+    setUploadProgress({
+      phase: "idle",
+      message: "Waiting to capture",
+      current: 0,
+      total: TARGET_FRAME_COUNT,
+    });
+    void startCamera();
+  }
   const [cameraMode, setCameraMode] = useState<string>("Camera starting");
   const [modelReady, setModelReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
@@ -733,8 +775,8 @@ function StudentCapture({
   if (ux === "sweep") {
     if (!capturing) {
       guidanceLabel = {
-        primary: modelReady ? "Sweep Tracker ready" : cameraReady ? "Loading tracker" : "Camera needed",
-        secondary: "Press Continue or check name to start sweep",
+        primary: modelReady ? "Ready to Start" : cameraReady ? "Loading tracker..." : "Camera needed",
+        secondary: "Tap 'I'm Ready' to begin",
       };
     } else if (!guidance) {
       guidanceLabel = { primary: "Loading face tracker", secondary: "" };
@@ -874,11 +916,6 @@ function StudentCapture({
       } else {
         setAcceptedFrameCount(sweepCapturedBuckets.length);
       }
-
-      if (sweepTimerRef.current) window.clearTimeout(sweepTimerRef.current);
-      sweepTimerRef.current = window.setTimeout(() => {
-        void finishSweep();
-      }, 10000);
     }
 
     rafRef.current = window.requestAnimationFrame(guidanceLoop);
@@ -1275,7 +1312,7 @@ function StudentCapture({
   async function uploadFrames(frames: CapturedFrame[]) {
     setUploading(true);
     setError(null);
-    setUploadProgress({ phase: "creating", message: "Creating enrollment session", current: 0, total: frames.length });
+    setUploadProgress({ phase: "creating", message: "Connecting to system...", current: 0, total: frames.length });
     const label = studentId.trim();
     if (!label) {
       setUploading(false);
@@ -1289,10 +1326,10 @@ function StudentCapture({
       sessionForm.append("device_label", navigator.userAgent.slice(0, 120));
       const createResponse = await fetch(`${API_BASE}/api/student-enrollment/sessions`, { method: "POST", body: sessionForm });
       const createPayload = await createResponse.json();
-      if (!createResponse.ok) throw new Error(createPayload.detail ?? "Could not create session");
+      if (!createResponse.ok) throw new Error("Could not prepare enrollment");
       const created = createPayload.session as StudentEnrollmentSession;
       setSession(created);
-      setUploadProgress({ phase: "uploading", message: "Uploading captured frames", current: 0, total: frames.length });
+      setUploadProgress({ phase: "uploading", message: "Uploading photos...", current: 0, total: frames.length });
 
       const frameForm = new FormData();
       frameForm.append("challenge_timeline_json", JSON.stringify(buildTimelineFromFrames(frames)));
@@ -1302,9 +1339,9 @@ function StudentCapture({
         body: frameForm
       });
       const uploadPayload = await uploadResponse.json();
-      if (!uploadResponse.ok) throw new Error(uploadPayload.detail ?? "Could not upload frames");
+      if (!uploadResponse.ok) throw new Error("Upload failed");
       setSession(uploadPayload.session as StudentEnrollmentSession);
-      setUploadProgress({ phase: "processing", message: "Frames uploaded. Processing on laptop.", current: frames.length, total: frames.length });
+      setUploadProgress({ phase: "processing", message: "Photos uploaded! Processing...", current: frames.length, total: frames.length });
       void pollSession(created.session_id);
     } catch (exc) {
       setUploadProgress({
@@ -1327,10 +1364,10 @@ function StudentCapture({
         const payload = await response.json() as { session: StudentEnrollmentSession };
         setSession(payload.session);
         if (payload.session.status === "processing") {
-          setUploadProgress({ phase: "processing", message: "Laptop is processing frames", current: payload.session.accepted_count, total: payload.session.target_count });
+          setUploadProgress({ phase: "processing", message: "Processing your enrollment...", current: payload.session.accepted_count, total: payload.session.target_count });
         }
         if (payload.session.status === "completed") {
-          setUploadProgress({ phase: "completed", message: "Enrollment complete", current: payload.session.saved_embedding_count, total: payload.session.target_count });
+          setUploadProgress({ phase: "completed", message: "Enrollment completed successfully!", current: payload.session.saved_embedding_count, total: payload.session.target_count });
         }
         if (payload.session.status === "failed") {
           setUploadProgress({ phase: "failed", message: "Processing failed", current: payload.session.accepted_count, total: payload.session.target_count, detail: payload.session.error ?? payload.session.latest_rejection_reason ?? undefined });
@@ -1398,32 +1435,32 @@ function StudentCapture({
 
         {nameConfirmed && !sweepOnboardingStarted && ux === "sweep" ? (
           <div className="sweep-onboarding">
-            <div className="sweep-onboarding-container">
+            <div className="sweep-video-wrapper">
               <video
+                ref={onboardingVideoRef}
                 className="sweep-video-preview"
                 src="/sweep-instructional.mp4"
                 autoPlay
-                loop
                 muted
                 playsInline
+                onEnded={handleVideoEnded}
               />
-              <div className="sweep-onboarding-card">
-                <h2>Dynamic Sweep Enrollment</h2>
-                <p>For best results, you will turn your head slowly to capture different angles:</p>
-                <ul>
-                  <li>Look straight forward at the camera.</li>
-                  <li>Turn slowly all the way left, then return to center.</li>
-                  <li>Turn slowly all the way right, then return to center.</li>
-                  <li>Tilt your chin up slowly, then return to center.</li>
-                </ul>
-                <button onClick={() => {
-                  setSweepOnboardingStarted(true);
-                  startCapture();
-                }}>
-                  Start Sweep
-                </button>
-              </div>
+              {onboardingVideoEnded && (
+                <div className="sweep-video-done-overlay">
+                  <div className="done-icon">✓</div>
+                  <span>Enrollment Done</span>
+                </div>
+              )}
             </div>
+            <button
+              className="sweep-ready-btn"
+              disabled={!cameraReady || !modelReady}
+              onClick={() => {
+                setSweepOnboardingStarted(true);
+              }}
+            >
+              {!cameraReady || !modelReady ? "Loading..." : "I'm Ready"}
+            </button>
           </div>
         ) : null}
 
@@ -1435,7 +1472,7 @@ function StudentCapture({
               <div className="sweep-missed-list">
                 {sweepMissingBuckets.map(b => (
                   <span key={b} className="sweep-missed-badge">
-                    {b === "up" ? "Chin Lift" : b === "left_34" ? "Partial Left" : b === "right_34" ? "Partial Right" : b === "left" ? "Full Left" : b === "right" ? "Full Right" : "Frontal"}
+                    {b === "up" ? "Chin Lift" : b === "down" ? "Chin Down" : b === "left_34" ? "Partial Left" : b === "right_34" ? "Partial Right" : b === "left" ? "Full Left" : b === "right" ? "Full Right" : "Frontal"}
                   </span>
                 ))}
               </div>
@@ -1456,38 +1493,43 @@ function StudentCapture({
             </div>
           </div>
         ) : null}
-      </section>
-      <section className="student-sheet">
-        <div className="student-status-copy">
-          <strong>{session?.status === "completed" ? "Done" : capturing ? (ux === "sweep" ? "Sweeping" : activeStep.title) : "Ready"}</strong>
-          <span>{capturing ? (ux === "sweep" ? "Slowly turn your head left, right, and tilt up." : activeStep.instruction) : session ? getStatusCopy(session) : "Enter your student ID. Capture starts automatically when the tracker is ready."}</span>
-          <em>{cameraMode}</em>
-        </div>
-        <UploadProgressPanel progress={uploadProgress} uploading={uploading} capturedCount={acceptedFrameCount} />
-        <div className="pose-row">
-          {CAPTURE_STEPS.map((step, index) => {
-            const bucketKey = step.uploadBucket === "vertical" ? "up" : step.uploadBucket;
-            const isDone = ux === "sweep"
-              ? sweepCapturedBuckets.includes(bucketKey)
-              : index < acceptedFrameCount;
-            const isActive = ux === "sweep"
-              ? capturing && !isDone
-              : capturing && activeStep.id === step.id;
-            return (
-              <em key={step.id} className={isActive ? "active" : isDone ? "done" : ""}>
-                {formatBucket(step.uploadBucket)}
-              </em>
-            );
-          })}
-        </div>
-        <div className="guidance-panel">
-          <Metric label="Frames" value={`${acceptedFrameCount}/${TARGET_FRAME_COUNT}`} />
-          <Metric label="Yaw" value={guidance ? String(Math.round(guidance.yaw)) : "--"} />
-          <Metric label="Pitch" value={guidance ? String(Math.round(guidance.pitch)) : "--"} />
-          <Metric label="Distance" value={guidance ? String(guidance.scale.toFixed(2)) : "--"} />
-        </div>
-        {error ? <div className="student-error">{error}</div> : null}
-        {session ? <SessionMini session={session} /> : null}
+
+        {/* Full screen upload progress */}
+        {(uploading || (session && ["created", "uploading"].includes(session.status))) && !error && (
+          <div className="sweep-upload-overlay">
+            <div className="upload-card">
+              <UploadProgressPanel progress={uploadProgress} uploading={uploading} capturedCount={acceptedFrameCount} />
+            </div>
+          </div>
+        )}
+
+        {/* Full screen error screen if something goes wrong */}
+        {error && (
+          <div className="sweep-error-overlay">
+            <div className="error-card">
+              <div className="error-icon">✕</div>
+              <h2>Enrollment Failed</h2>
+              <p>{error}</p>
+              <button onClick={resetEnrollmentState} className="error-btn">
+                Try Again
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Full screen success screen when enrollment succeeds (uploaded, processing, or completed) */}
+        {session && ["uploaded", "processing", "completed"].includes(session.status) && (
+          <div className="sweep-success-overlay">
+            <div className="success-card">
+              <div className="success-icon">✓</div>
+              <h2>Enrollment Complete</h2>
+              <p>You have successfully enrolled as <strong>{studentId}</strong>.</p>
+              <button onClick={resetEnrollmentState} className="success-btn">
+                Done
+              </button>
+            </div>
+          </div>
+        )}
       </section>
     </main>
   );
@@ -1659,15 +1701,25 @@ function UploadProgressPanel({
 }) {
   const total = progress.total || TARGET_FRAME_COUNT;
   const value = progress.phase === "idle" ? capturedCount : progress.current;
-  const pct = Math.max(0, Math.min(100, (value / total) * 100));
-  const label = uploading ? progress.message : progress.phase === "idle" ? "Ready" : progress.message;
+  const label = uploading ? progress.message : progress.phase === "idle" ? "Progress" : progress.message;
   return (
     <div className={`upload-progress ${progress.phase}`}>
-      <div>
+      <div className="progress-info">
         <strong>{label}</strong>
         <span>{progress.detail ?? `${value}/${total}`}</span>
       </div>
-      <b><i style={{ width: `${pct}%` }} /></b>
+      <div className="progress-steps">
+        {Array.from({ length: total }, (_, i) => {
+          const isFilled = i < value;
+          const isCurrent = i === value && progress.phase !== "completed" && progress.phase !== "failed";
+          return (
+            <div
+              key={i}
+              className={`progress-step-segment ${isFilled ? "filled" : ""} ${isCurrent ? "current" : ""}`}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

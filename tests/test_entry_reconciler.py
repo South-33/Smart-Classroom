@@ -284,6 +284,131 @@ def test_stale_pending_entry_expires_without_a_matching_inside_observation() -> 
     assert pending.evidence[-1]["kind"] == "expired"
 
 
+def test_motion_handoff_confirms_one_anonymous_approach() -> None:
+    reconciler = DoorEntryReconciler(ReconcilerConfig(motion_handoff_window_ms=8_000.0))
+    pending = reconciler.add_entry_hypothesis(
+        _hypothesis(identity_key=None, label="Unknown", timestamp_ms=10_000.0)
+    )
+
+    updated = reconciler.observe_doorway_arrival(
+        _observation(
+            identity_key=None,
+            label="Unknown",
+            timestamp_ms=14_000.0,
+            track_id=31,
+        )
+    )
+
+    assert pending is not None
+    assert updated == [pending]
+    assert pending.status == CONFIRMED
+    assert pending.confirmed_by_track_id == 31
+    assert pending.evidence[-1]["kind"] == "inside_motion_confirmation"
+
+
+def test_paired_motion_can_keep_weak_hall_evidence_without_weakening_legacy_gate() -> None:
+    reconciler = DoorEntryReconciler()
+
+    assert reconciler.add_entry_hypothesis(_hypothesis(confidence=0.02)) is None
+    pending = reconciler.add_entry_hypothesis(
+        _hypothesis(
+            confidence=0.02,
+            source="paired_motion",
+            identity_key=None,
+            label="Unknown",
+            timestamp_ms=10_000.0,
+        )
+    )
+    updated = reconciler.observe_doorway_arrival(
+        _observation(identity_key=None, label="Unknown", timestamp_ms=14_000.0, track_id=31)
+    )
+
+    assert pending is not None
+    assert pending.source == "paired_motion"
+    assert pending.evidence[0]["kind"] == "outside_motion_approach"
+    assert updated == [pending]
+    assert pending.status == CONFIRMED
+
+
+def test_track_loss_alone_never_confirms_motion_entry() -> None:
+    reconciler = DoorEntryReconciler(
+        ReconcilerConfig(confirmation_window_ms=8_000.0, motion_handoff_window_ms=8_000.0)
+    )
+    pending = reconciler.add_entry_hypothesis(
+        _hypothesis(identity_key=None, label="Unknown", timestamp_ms=10_000.0)
+    )
+
+    expired = reconciler.expire_stale(18_001.0)
+
+    assert pending is not None
+    assert expired == [pending]
+    assert pending.status == EXPIRED
+    assert reconciler.confirmed_events() == []
+
+
+def test_inside_arrival_without_pending_approach_never_counts() -> None:
+    reconciler = DoorEntryReconciler()
+
+    assert reconciler.observe_doorway_arrival(_observation(track_id=31)) == []
+    assert reconciler.confirmed_events() == []
+
+
+def test_one_inside_track_cannot_confirm_two_pending_approaches() -> None:
+    reconciler = DoorEntryReconciler()
+    first = reconciler.add_entry_hypothesis(
+        _hypothesis(track_id=11, identity_key=None, label="Unknown", timestamp_ms=10_000.0)
+    )
+    second = reconciler.add_entry_hypothesis(
+        _hypothesis(track_id=12, identity_key=None, label="Unknown", timestamp_ms=11_000.0)
+    )
+    arrival = _observation(
+        identity_key=None,
+        label="Unknown",
+        timestamp_ms=14_000.0,
+        track_id=31,
+    )
+
+    assert reconciler.observe_doorway_arrival(arrival) == [first]
+    assert reconciler.observe_doorway_arrival(arrival) == []
+    assert first is not None and first.status == CONFIRMED
+    assert second is not None and second.status == PENDING
+
+
+def test_queue_arrivals_consume_pending_approaches_fifo_once_each() -> None:
+    reconciler = DoorEntryReconciler()
+    first = reconciler.add_entry_hypothesis(
+        _hypothesis(track_id=11, identity_key=None, label="Unknown", timestamp_ms=10_000.0)
+    )
+    second = reconciler.add_entry_hypothesis(
+        _hypothesis(track_id=12, identity_key=None, label="Unknown", timestamp_ms=11_000.0)
+    )
+
+    first_update = reconciler.observe_doorway_arrival(
+        _observation(identity_key=None, label="Unknown", timestamp_ms=13_000.0, track_id=31)
+    )
+    second_update = reconciler.observe_doorway_arrival(
+        _observation(identity_key=None, label="Unknown", timestamp_ms=15_000.0, track_id=32)
+    )
+
+    assert first_update == [first]
+    assert second_update == [second]
+    assert len(reconciler.confirmed_events()) == 2
+
+
+def test_motion_handoff_rejects_conflicting_known_identity() -> None:
+    reconciler = DoorEntryReconciler()
+    pending = reconciler.add_entry_hypothesis(
+        _hypothesis(identity_key="student:south", timestamp_ms=10_000.0)
+    )
+
+    updated = reconciler.observe_doorway_arrival(
+        _observation(identity_key="student:north", timestamp_ms=14_000.0, track_id=31)
+    )
+
+    assert updated == []
+    assert pending is not None and pending.status == PENDING
+
+
 def test_low_confidence_hypothesis_is_dropped() -> None:
     reconciler = DoorEntryReconciler(ReconcilerConfig(min_pending_confidence=0.3))
 

@@ -167,7 +167,7 @@ def test_passage_counter_counts_reverse_pattern_as_exit() -> None:
     assert [event.direction for event in events] == ["exit"]
 
 
-def test_passage_counter_can_force_lane_direction() -> None:
+def test_passage_counter_rejects_shrink_away_for_forced_entry_lane() -> None:
     counter = DoorPassageCounter(
         PassageCounterConfig(
             min_track_frames=5,
@@ -199,4 +199,51 @@ def test_passage_counter_can_force_lane_direction() -> None:
         )
     events.extend(counter.flush())
 
-    assert [event.direction for event in events] == ["entry"]
+    assert events == []
+    assert counter.decisions[-1].direction is None
+    assert counter.decisions[-1].reason == "track shrank away from passage camera"
+
+
+def test_passage_counter_rejects_small_sideways_track_loss() -> None:
+    counter = DoorPassageCounter(
+        PassageCounterConfig(
+            min_track_frames=6,
+            lost_frames=2,
+            event_direction="entry",
+            min_progress_ratio=0.0,
+            min_secondary_progress_ratio=0.0,
+        )
+    )
+    boxes = [
+        (480, 330, 600, 650),
+        (570, 325, 695, 655),
+        (670, 320, 800, 660),
+        (780, 315, 915, 665),
+        (900, 310, 1040, 670),
+        (1030, 305, 1175, 675),
+    ]
+    events = []
+    for frame_index, bbox in enumerate(boxes):
+        events.extend(
+            counter.update(
+                tracks=[_track(7, bbox)],
+                frame_width=1280,
+                frame_height=944,
+                frame_index=frame_index,
+                timestamp_ms=frame_index * 33.3,
+            )
+        )
+    for frame_index in range(len(boxes), len(boxes) + 3):
+        events.extend(
+            counter.update(
+                tracks=[],
+                frame_width=1280,
+                frame_height=944,
+                frame_index=frame_index,
+                timestamp_ms=frame_index * 33.3,
+            )
+        )
+
+    assert events == []
+    assert counter.decisions[-1].direction is None
+    assert counter.decisions[-1].peak_area < counter.config.min_final_area_fraction

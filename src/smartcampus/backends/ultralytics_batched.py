@@ -5,7 +5,7 @@ from typing import Any
 
 import numpy as np
 
-from .ultralytics_tracker import PERSON_CLASS_NAME, detector_imgsz_for_shape
+from .ultralytics_tracker import PERSON_CLASS_NAME, detector_imgsz_for_shape, warmup_tensorrt_detector
 from ..types import PersonTrack, SceneDetection
 
 
@@ -38,28 +38,49 @@ class UltralyticsBatchedByteTracker:
             raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
 
         self.model = YOLO(model_name, task="detect")
+        warmup_tensorrt_detector(
+            self.model,
+            model_name,
+            detector_max_side,
+            batch_size=max(1, int(stream_count)),
+        )
         tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
-        tracker_count = max(1, int(stream_count))
-        if frame_rates is None:
-            resolved_frame_rates = [int(frame_rate)] * tracker_count
-        else:
-            resolved_frame_rates = [
-                int(round(float(rate))) if rate is not None and float(rate) > 0.0 else int(frame_rate)
-                for rate in frame_rates
-            ]
-            if len(resolved_frame_rates) < tracker_count:
-                resolved_frame_rates.extend([int(frame_rate)] * (tracker_count - len(resolved_frame_rates)))
-            resolved_frame_rates = resolved_frame_rates[:tracker_count]
+        self._byte_tracker_type = BYTETracker
+        self._tracker_cfg = tracker_cfg
+        self._tracker_count = max(1, int(stream_count))
+        self._default_frame_rate = max(1, int(frame_rate))
         self.trackers = []
-        for rate in resolved_frame_rates:
-            try:
-                tracker = BYTETracker(args=tracker_cfg)
-            except TypeError:
-                tracker = BYTETracker(args=tracker_cfg, frame_rate=max(1, rate))
-            self.trackers.append(tracker)
+        self.frame_rates: tuple[int, ...] = ()
+        self.set_frame_rates(frame_rates)
         self.confidence = confidence
         self.detector_max_side = detector_max_side
         self.detector_iou = detector_iou
+
+    def set_frame_rates(
+        self,
+        frame_rates: list[float | int | None] | tuple[float | int | None, ...] | None,
+    ) -> None:
+        if frame_rates is None:
+            resolved_frame_rates = [self._default_frame_rate] * self._tracker_count
+        else:
+            resolved_frame_rates = [
+                int(round(float(rate)))
+                if rate is not None and float(rate) > 0.0
+                else self._default_frame_rate
+                for rate in frame_rates
+            ]
+            if len(resolved_frame_rates) < self._tracker_count:
+                resolved_frame_rates.extend(
+                    [self._default_frame_rate] * (self._tracker_count - len(resolved_frame_rates))
+                )
+            resolved_frame_rates = resolved_frame_rates[: self._tracker_count]
+        self.trackers = []
+        for rate in resolved_frame_rates:
+            try:
+                tracker = self._byte_tracker_type(args=self._tracker_cfg)
+            except TypeError:
+                tracker = self._byte_tracker_type(args=self._tracker_cfg, frame_rate=max(1, rate))
+            self.trackers.append(tracker)
         self.frame_rates = tuple(max(1, rate) for rate in resolved_frame_rates)
 
     def track_frames(

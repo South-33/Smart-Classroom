@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 sync -WithLivenessTest
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("exec", "script", "run", "shell", "sync", "plan", "smoke", "doctor", "desktop", "vnc", "help")]
+    [ValidateSet("deploy", "check", "doctor", "desktop", "vnc", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -52,21 +52,22 @@ function Invoke-HelperDirect {
 function Show-Help {
     Write-Host "SmartCampus Jetson helper"
     Write-Host ""
-    Write-Host "Common commands:"
-    Write-Host "  tools\jetson.ps1 doctor"
-    Write-Host "  tools\jetson.ps1 smoke"
-    Write-Host "  tools\jetson.ps1 exec `"python tools/check_runtime_acceleration.py`""
-    Write-Host "  tools\jetson.ps1 script .\tmp\probe_jetson.sh"
-    Write-Host "  tools\jetson.ps1 plan"
-    Write-Host "  tools\jetson.ps1 sync -WithLivenessTest"
-    Write-Host "  tools\jetson.ps1 shell"
-    Write-Host "  tools\jetson.ps1 desktop"
-    Write-Host "  tools\jetson.ps1 vnc [open|install|status|uninstall]"
+    Write-Host "Everyday commands:"
+    Write-Host "  .\dev.ps1 jetson deploy       Sync code, then verify the Jetson and attached cameras"
+    Write-Host "  .\dev.ps1 jetson check        Verify the current remote code and hardware"
+    Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and checkout setup"
+    Write-Host "  .\dev.ps1 jetson desktop      Launch the Jetson desktop app"
+    Write-Host "  .\dev.ps1 jetson vnc          Open the mirrored Jetson desktop"
     Write-Host ""
-    Write-Host "Notes:"
-    Write-Host "  exec/script automatically cd to the Jetson repo and activate .venv."
-    Write-Host "  plan is sync dry-run; use it before large model or fixture syncs."
+    Write-Host "Advanced commands: plan, sync, shell, exec, script, smoke, and vnc install|status|uninstall"
+    Write-Host "Run plan before intentionally syncing models or private fixtures."
     Write-Host "  connection settings live in ignored .codex\jetson.env; see configs\jetson.env.example."
+}
+
+function Invoke-Check {
+    Invoke-HelperDirect "jetson_exec.ps1" @{
+        Command = "python tools/jetson_bringup_check.py --skip-benchmarks"
+    }
 }
 
 function Invoke-Doctor {
@@ -112,6 +113,18 @@ cd '$($JetsonDefaults.RemotePath)'
 }
 
 switch ($Action) {
+    "deploy" {
+        Write-Host "[1/3] Checking the Jetson connection"
+        Invoke-Doctor
+        Write-Host "[2/3] Syncing the safe default code payload"
+        Invoke-Helper "jetson_sync.ps1" $Args
+        Write-Host "[3/3] Verifying acceleration and attached cameras"
+        Invoke-Check
+        Write-Host "Jetson deploy passed."
+    }
+    "check" {
+        Invoke-Check
+    }
     "exec" {
         if (-not $Args -or -not ($Args -join " ").Trim()) {
             throw "Usage: tools\jetson.ps1 exec `"bash command`""

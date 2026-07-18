@@ -49,7 +49,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--model",
         type=Path,
-        default=PROJECT_ROOT / "output" / "entry_classifier" / "entry_classifier_observable100ms_hgb_fast_60k_tuned.joblib",
+        default=PROJECT_ROOT / "output" / "entry_classifier" / "entry_classifier_lidar_inside_v3_60k_tuned.joblib",
     )
     parser.add_argument("--suite-item", action="append", type=parse_suite_item)
     parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "output" / "entry_classifier" / "real_video_report.json")
