@@ -157,10 +157,21 @@ def bench_camera(index: int, label: str, n_frames: int = 60):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--frames", type=int, default=60, help="frames to sample per camera")
+    parser.add_argument(
+        "--camera", choices=["arducam", "elp", "both"], default="both",
+        help="which camera to bench (default: both)"
+    )
     args = parser.parse_args()
 
-    print(f"Capturing {args.frames} frames per camera — make sure a person is visible on each camera.")
-    print("(Uses Haar cascade face detection, no extra model files needed.)")
-    bench_camera(0, "Arducam B0497 (video0)", n_frames=args.frames)
-    bench_camera(2, "ELP 16MP (video2)", n_frames=args.frames)
+    cameras = {
+        "arducam": [(0, "Arducam B0497 (video0)")],
+        "elp":     [(2, "ELP 16MP (video2)")],
+        "both":    [(0, "Arducam B0497 (video0)"), (2, "ELP 16MP (video2)")],
+    }[args.camera]
+
+    print(f"Capturing {args.frames} frames — stand in front of the camera when prompted.")
+    print("(Uses Haar cascade face detection, no extra model files needed.)\n")
+    for index, label in cameras:
+        input(f"Press Enter when you're in front of {label} ...")
+        bench_camera(index, label, n_frames=args.frames)
     print("\nDone.")
