@@ -3761,8 +3761,20 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if frame is None:
             return
         target_label = self.stage_labels.get(slot_id)
-        if target_label is not None and not hasattr(target_label, "setFrameImage"):
-            frame = fit_frame_to_size(frame, target_label.width(), target_label.height())
+        if target_label is not None:
+            image_height, image_width = frame.shape[:2]
+            w, h = target_label.width(), target_label.height()
+            if w > 0 and h > 0 and image_width > 0 and image_height > 0:
+                scaling_mode = getattr(target_label, "_scaling_mode", "fit")
+                if scaling_mode == "cover":
+                    scale = max(float(w) / float(image_width), float(h) / float(image_height))
+                else:
+                    scale = min(float(w) / float(image_width), float(h) / float(image_height))
+                if scale < 1.0:
+                    resized_width = max(1, int(round(float(image_width) * scale)))
+                    resized_height = max(1, int(round(float(image_height) * scale)))
+                    frame = cv2.resize(frame, (resized_width, resized_height), interpolation=cv2.INTER_AREA)
+
         frame = np.ascontiguousarray(frame)
         height, width = frame.shape[:2]
         bytes_per_line = int(frame.strides[0])

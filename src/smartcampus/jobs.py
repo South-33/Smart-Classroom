@@ -790,9 +790,9 @@ class JobManager:
                     continue
 
                 frame_started = time.perf_counter()
-                frame = np.asarray(frame_state.frame).copy()
+                frame = np.asarray(frame_state.frame)
                 detector_frame = (
-                    np.asarray(frame_state.detector_frame).copy()
+                    np.asarray(frame_state.detector_frame)
                     if frame_state.detector_frame is not None
                     else frame
                 )
@@ -1334,13 +1334,13 @@ class JobManager:
                     for slot_id in ready_slots
                 }
                 frames = {
-                    slot_id: np.asarray(state_snapshot[slot_id].frame).copy()
+                    slot_id: np.asarray(state_snapshot[slot_id].frame)
                     for slot_id in ready_slots
                     if state_snapshot[slot_id].frame is not None
                 }
                 detector_frames = {
                     slot_id: (
-                        np.asarray(state_snapshot[slot_id].detector_frame).copy()
+                        np.asarray(state_snapshot[slot_id].detector_frame)
                         if state_snapshot[slot_id].detector_frame is not None
                         else frames[slot_id]
                     )
