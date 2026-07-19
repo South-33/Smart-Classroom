@@ -52,7 +52,13 @@ class ConvexHttpClient:
                 f"Convex {function_type} {path} failed: {exc}"
             ) from exc
         if payload.get("status") != "success":
-            raise RuntimeError(str(payload.get("errorMessage") or f"Convex {function_type} {path} failed"))
+            # ConvexError (user-facing) propagates in errorData; generic server errors use errorMessage.
+            error_msg = (
+                payload.get("errorData")
+                or payload.get("errorMessage")
+                or f"Convex {function_type} {path} failed"
+            )
+            raise RuntimeError(str(error_msg))
         return payload.get("value")
 
 

@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 
 const MAX_EMBEDDINGS_PER_IDENTITY = 64;
@@ -7,10 +7,10 @@ const MAX_EMBEDDING_DIMENSION = 2048;
 function requireWorkerToken(token: string | undefined) {
   const expectedToken = process.env.MODEL_WORKER_TOKEN;
   if (!expectedToken) {
-    throw new Error("MODEL_WORKER_TOKEN is not configured for identity sync");
+    throw new ConvexError("MODEL_WORKER_TOKEN is not configured for identity sync");
   }
   if (token !== expectedToken) {
-    throw new Error("Invalid worker token");
+    throw new ConvexError("Invalid worker token");
   }
 }
 
@@ -29,17 +29,17 @@ function validateIdentity(
   embeddings: number[][],
   embeddingKeys: string[],
 ) {
-  if (!embeddingBackend.trim() || !label.trim()) throw new Error("Backend and label are required");
+  if (!embeddingBackend.trim() || !label.trim()) throw new ConvexError("Backend and label are required");
   if (embeddings.length < 1 || embeddings.length > MAX_EMBEDDINGS_PER_IDENTITY) {
-    throw new Error(`Identity must contain 1-${MAX_EMBEDDINGS_PER_IDENTITY} embeddings`);
+    throw new ConvexError(`Identity must contain 1-${MAX_EMBEDDINGS_PER_IDENTITY} embeddings`);
   }
   if (embeddingKeys.length !== embeddings.length || new Set(embeddingKeys).size !== embeddingKeys.length) {
-    throw new Error("Embedding keys must be unique and aligned with embeddings");
+    throw new ConvexError("Embedding keys must be unique and aligned with embeddings");
   }
   const dimension = embeddings[0]?.length ?? 0;
-  if (dimension < 1 || dimension > MAX_EMBEDDING_DIMENSION) throw new Error("Invalid embedding dimension");
+  if (dimension < 1 || dimension > MAX_EMBEDDING_DIMENSION) throw new ConvexError("Invalid embedding dimension");
   if (embeddings.some((embedding) => embedding.length !== dimension || embedding.some((value) => !Number.isFinite(value)))) {
-    throw new Error("Embeddings must be finite and have one consistent dimension");
+    throw new ConvexError("Embeddings must be finite and have one consistent dimension");
   }
 }
 
@@ -180,12 +180,12 @@ export const renameForWorker = mutation({
       .query("enrollmentIdentities")
       .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", oldLabel))
       .unique();
-    if (!existing) throw new Error(`Identity '${oldLabel}' was not found`);
+    if (!existing) throw new ConvexError(`Identity '${oldLabel}' was not found`);
     const collision = await ctx.db
       .query("enrollmentIdentities")
       .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", newLabel))
       .unique();
-    if (collision) throw new Error(`Identity '${newLabel}' already exists`);
+    if (collision) throw new ConvexError(`Identity '${newLabel}' already exists`);
 
     const oldDeletion = await ctx.db
       .query("enrollmentIdentityDeletions")

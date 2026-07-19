@@ -1424,7 +1424,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
         if self.camera_controls_status is not None:
             self.camera_controls_status.setText(
-                f"{payload['camera_name']} | profile {payload['profile_id']} | live + saved"
+                self._build_camera_status_text(payload, camera_index)
             )
         self._loading_camera_controls = True
         try:
@@ -1535,6 +1535,25 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
         threading.Thread(target=poll, daemon=True).start()
 
+    def _build_camera_status_text(self, payload: dict, camera_index: int) -> str:
+        text = f"{payload['camera_name']} | profile {payload['profile_id']} | live + saved"
+        slot_id = None
+        for s_id, cam_idx in self.preview_camera_index_by_slot.items():
+            if cam_idx is not None and int(cam_idx) == int(camera_index):
+                slot_id = s_id
+                break
+        if slot_id:
+            metrics = self.preview_metrics_by_slot.get(slot_id) or {}
+            display_fps = metrics.get("source_fps")
+            delivered_fps = metrics.get("current_unique_fps") or metrics.get("unique_fps")
+            driver_fps = metrics.get("reported_source_fps")
+            if delivered_fps is not None:
+                display_str = "?" if display_fps is None else f"{display_fps:.1f}"
+                delivered_str = f"{delivered_fps:.1f}"
+                driver_str = "?" if driver_fps is None else f"{driver_fps:.1f}"
+                text += f" | display {display_str} FPS | fresh {delivered_str} | driver {driver_str} FPS"
+        return text
+
     def _apply_polled_camera_control_values(self, payload: dict) -> None:
         self._camera_controls_poll_active = False
         if self.camera_control_combo is None:
@@ -1549,7 +1568,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
         if self.camera_controls_status is not None:
             self.camera_controls_status.setText(
-                f"{payload['camera_name']} | profile {payload['profile_id']} | live + saved"
+                self._build_camera_status_text(payload, selected_camera_index)
             )
 
         for control in payload.get("controls") or []:
@@ -1974,7 +1993,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         }
         default_by_slot = {
             "A": None if not cameras else int(cameras[0]["index"]),
-            "B": None,
+            "B": None if len(cameras) < 2 else int(cameras[1]["index"]),
         }
         for slot_id, combo in self.camera_slot_combos.items():
             combo.blockSignals(True)
@@ -3953,7 +3972,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         try:
             if identity["kind"] == "guest":
                 self.runtime.rename_guest_profile(identity["id"], new_label)
-            elif self.hosted_enrollment_puller is not None and self.hosted_enrollment_puller.worker_token:
+            elif self.hosted_enrollment_puller is not None:
+                if not self.hosted_enrollment_puller.worker_token:
+                    self._show_error(
+                        "Rename requires MODEL_WORKER_TOKEN in .env.local — "
+                        "without it the rename would only apply locally and never sync to other devices."
+                    )
+                    return
                 self.hosted_enrollment_puller.rename_identity(backend_id, identity["label"], new_label)
             else:
                 self.runtime.rename_active_enrollment(identity["label"], new_label, backend_id)
@@ -3974,7 +3999,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         try:
             if identity["kind"] == "guest":
                 self.runtime.delete_guest_profile(identity["id"])
-            elif self.hosted_enrollment_puller is not None and self.hosted_enrollment_puller.worker_token:
+            elif self.hosted_enrollment_puller is not None:
+                if not self.hosted_enrollment_puller.worker_token:
+                    self._show_error(
+                        "Delete requires MODEL_WORKER_TOKEN in .env.local — "
+                        "without it the delete would only apply locally and never sync to other devices."
+                    )
+                    return
                 self.hosted_enrollment_puller.delete_identity(backend_id, identity["label"])
             else:
                 self.runtime.delete_active_enrollment(identity["label"], backend_id)
