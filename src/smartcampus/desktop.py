@@ -247,11 +247,17 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
     overlay_clicked = Signal()
     double_clicked = Signal()
 
-    def __init__(self, text: str = "") -> None:
+    def __init__(self, text: str = "", scaling_mode: str = "fit") -> None:
         super().__init__(text)
         self._frame_image: QImage | None = None
         self._overlay_lines: list[str] = []
         self._overlay_rect = QRect()
+        self._scaling_mode = scaling_mode
+
+    def setScalingMode(self, mode: str) -> None:  # noqa: N802 - Qt API
+        if mode in {"fit", "cover"}:
+            self._scaling_mode = mode
+            self.update()
 
     def setText(self, text: str) -> None:  # noqa: N802 - Qt API
         self._frame_image = None
@@ -309,11 +315,14 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
         image_height = self._frame_image.height()
         if image_width <= 0 or image_height <= 0:
             return
-        scale = min(float(self.width()) / float(image_width), float(self.height()) / float(image_height))
+        if self._scaling_mode == "cover":
+            scale = max(float(self.width()) / float(image_width), float(self.height()) / float(image_height))
+        else:
+            scale = min(float(self.width()) / float(image_width), float(self.height()) / float(image_height))
         target_width = max(1, int(round(float(image_width) * scale)))
         target_height = max(1, int(round(float(image_height) * scale)))
-        x = max(0, (self.width() - target_width) // 2)
-        y = max(0, (self.height() - target_height) // 2)
+        x = (self.width() - target_width) // 2
+        y = (self.height() - target_height) // 2
         target = QRect(x, y, target_width, target_height)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
@@ -336,10 +345,11 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
         gap = 4
         text_width = max(metrics.horizontalAdvance(line) for line in visible_lines)
         line_height = metrics.height()
-        box_width = min(target.width() - 16, text_width + (pad_x * 2))
+        visible_rect = target.intersected(self.rect())
+        box_width = min(visible_rect.width() - 16, text_width + (pad_x * 2))
         box_height = (line_height * len(visible_lines)) + (gap * (len(visible_lines) - 1)) + (pad_y * 2)
-        box_x = target.right() - box_width - 14
-        box_y = target.bottom() - box_height - 14
+        box_x = visible_rect.right() - box_width - 14
+        box_y = visible_rect.bottom() - box_height - 14
         box = QRect(box_x, box_y, box_width, box_height)
         self._overlay_rect = box
         painter.fillRect(box, QColor(3, 10, 8, 210))
@@ -350,6 +360,31 @@ class _VideoStageLabel(QLabel):  # pragma: no cover - exercised in manual deskto
         for line in visible_lines:
             painter.drawText(box_x + pad_x, y, line)
             y += line_height + gap
+
+
+class _FullscreenToolbar(QWidget):  # pragma: no cover - manual desktop surface
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setObjectName("fullscreenToolbar")
+        self.setMouseTracking(True)
+        self._buttons: list[QWidget] = []
+        self.setStyleSheet("background: transparent; border: none;")
+
+    def add_button(self, button: QWidget) -> None:
+        self._buttons.append(button)
+        button.setVisible(False)
+
+    def enterEvent(self, event) -> None:
+        self.setStyleSheet("background: rgba(6, 10, 13, 220); border-bottom: 1px solid #1a2830;")
+        for btn in self._buttons:
+            btn.setVisible(True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self.setStyleSheet("background: transparent; border: none;")
+        for btn in self._buttons:
+            btn.setVisible(False)
+        super().leaveEvent(event)
 
 
 class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop surface
@@ -367,8 +402,7 @@ class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop 
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
 
-        self.toolbar = QWidget()
-        self.toolbar.setObjectName("fullscreenToolbar")
+        self.toolbar = _FullscreenToolbar(container)
         toolbar_layout = QHBoxLayout(self.toolbar)
         toolbar_layout.setContentsMargins(10, 6, 8, 6)
         toolbar_layout.setSpacing(6)
@@ -376,30 +410,32 @@ class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop 
         self.mode_group = QButtonGroup(self)
         self.mode_group.setExclusive(True)
         self.mode_buttons: dict[str, QPushButton] = {}
-        for mode, label, tooltip in (
-            ("auto", "AUTO", "Choose layout from the display shape"),
-            ("horizontal", "SIDE", "Show feeds side by side"),
-            ("vertical", "STACK", "Stack feeds vertically"),
-        ):
-            button = QPushButton(label)
-            button.setCheckable(True)
-            button.setChecked(mode == self.layout_mode)
-            button.setToolTip(tooltip)
-            button.setFixedHeight(30)
-            button.clicked.connect(
-                lambda checked=False, selected_mode=mode: checked and self.setLayoutMode(selected_mode)
-            )
-            self.mode_group.addButton(button)
-            self.mode_buttons[mode] = button
-            toolbar_layout.addWidget(button)
+        if len(self.slot_ids) > 1:
+            for mode, label, tooltip in (
+                ("auto", "AUTO", "Choose layout from the display shape"),
+                ("horizontal", "SIDE", "Show feeds side by side"),
+                ("vertical", "STACK", "Stack feeds vertically"),
+            ):
+                button = QPushButton(label)
+                button.setCheckable(True)
+                button.setChecked(mode == self.layout_mode)
+                button.setToolTip(tooltip)
+                button.setFixedHeight(30)
+                button.clicked.connect(
+                    lambda checked=False, selected_mode=mode: checked and self.setLayoutMode(selected_mode)
+                )
+                self.mode_group.addButton(button)
+                self.mode_buttons[mode] = button
+                toolbar_layout.addWidget(button)
+                self.toolbar.add_button(button)
         close_button = QPushButton()
         close_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarNormalButton))
         close_button.setToolTip("Exit fullscreen")
         close_button.setFixedSize(34, 30)
         close_button.clicked.connect(self.close)
         toolbar_layout.addWidget(close_button)
-        self.toolbar.setVisible(len(self.slot_ids) > 1)
-        root_layout.addWidget(self.toolbar)
+        self.toolbar.add_button(close_button)
+        self.toolbar.setVisible(True)
 
         self.stage_host = QWidget()
         self.stage_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight, self.stage_host)
@@ -407,7 +443,7 @@ class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop 
         self.stage_layout.setSpacing(2)
         self.labels: dict[str, _VideoStageLabel] = {}
         for slot_id in slot_ids:
-            label = _VideoStageLabel(f"CAMERA {slot_id}")
+            label = _VideoStageLabel(f"CAMERA {slot_id}", scaling_mode="cover")
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             label.setMinimumSize(0, 0)
             label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -418,7 +454,6 @@ class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop 
         root_layout.addWidget(self.stage_host, 1)
         self.setCentralWidget(container)
         self.setStyleSheet(
-            "#fullscreenToolbar { background: #060a0d; border-bottom: 1px solid #1a2830; }"
             "#fullscreenToolbar QPushButton { min-width: 58px; padding: 3px 10px; color: #94a6ae; "
             "background: #0c1317; border: 1px solid #263238; }"
             "#fullscreenToolbar QPushButton:checked { color: #dff7ea; background: #123127; "
@@ -431,7 +466,8 @@ class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop 
         if normalized == self.layout_mode:
             return
         self.layout_mode = normalized
-        self.mode_buttons[normalized].setChecked(True)
+        if normalized in self.mode_buttons:
+            self.mode_buttons[normalized].setChecked(True)
         self._apply_layout_direction()
         self.layout_mode_changed.emit(normalized)
 
@@ -452,6 +488,8 @@ class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop 
 
     def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API
         super().resizeEvent(event)
+        self.toolbar.setGeometry(0, 0, self.width(), 45)
+        self.toolbar.raise_()
         if self.layout_mode == "auto":
             self._apply_layout_direction()
 
