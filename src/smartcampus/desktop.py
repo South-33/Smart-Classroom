@@ -443,7 +443,7 @@ class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop 
         self.stage_layout.setSpacing(2)
         self.labels: dict[str, _VideoStageLabel] = {}
         for slot_id in slot_ids:
-            label = _VideoStageLabel(f"CAMERA {slot_id}", scaling_mode="cover")
+            label = _VideoStageLabel(f"CAMERA {slot_id}", scaling_mode="fit")
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             label.setMinimumSize(0, 0)
             label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
