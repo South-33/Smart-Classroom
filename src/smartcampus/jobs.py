@@ -4,6 +4,7 @@ from collections import deque
 from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 import queue
 from statistics import median
 import shutil
@@ -1262,7 +1263,7 @@ class JobManager:
             last_processed_indices = {slot_id: -1 for slot_id in ordered_slots}
             slot_busy = {slot_id: False for slot_id in ordered_slots}
             downstream_errors: dict[str, str] = {}
-            downstream_workers: list[threading.Thread] = []
+            executor = ThreadPoolExecutor(max_workers=len(ordered_slots))
             stream_indices_by_slot = {slot_id: index for index, slot_id in enumerate(ordered_slots)}
 
             def _ready_slots_locked() -> list[str]:
@@ -1279,7 +1280,6 @@ class JobManager:
             while True:
                 if any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots):
                     break
-                downstream_workers = [worker for worker in downstream_workers if worker.is_alive()]
 
                 with read_condition:
                     read_condition.wait_for(
@@ -1563,30 +1563,21 @@ class JobManager:
                             slot_busy[slot_id] = False
                             read_condition.notify_all()
 
-                workers = []
                 for result_index, slot_id in enumerate(ready_slots):
-                    workers.append(
-                        threading.Thread(
-                            target=_worker,
-                            args=(
-                                slot_id,
-                                pipelines[slot_id],
-                                frames[slot_id],
-                                state_snapshot[slot_id],
-                                batch_results[result_index],
-                                shared_detect_ms,
-                                dict(freshness_payloads[slot_id]),
-                                records[slot_id],
-                                frame_writers[slot_id],
-                                shared_faceid_context,
-                                frame_started_by_slot[slot_id],
-                            ),
-                            daemon=False,
-                        )
+                    executor.submit(
+                        _worker,
+                        slot_id,
+                        pipelines[slot_id],
+                        frames[slot_id],
+                        state_snapshot[slot_id],
+                        batch_results[result_index],
+                        shared_detect_ms,
+                        dict(freshness_payloads[slot_id]),
+                        records[slot_id],
+                        frame_writers[slot_id],
+                        shared_faceid_context,
+                        frame_started_by_slot[slot_id],
                     )
-                downstream_workers.extend(workers)
-                for worker in workers:
-                    worker.start()
 
             with self._lock:
                 for slot_id, record in records.items():
@@ -1609,8 +1600,8 @@ class JobManager:
             if "read_condition" in locals():
                 with read_condition:
                     read_condition.notify_all()
-            for worker in locals().get("downstream_workers", []):
-                worker.join(timeout=1.0)
+            if "executor" in locals():
+                executor.shutdown(wait=True)
             for reader in locals().get("reader_threads", []):
                 reader.join(timeout=1.0)
             reader_threads = locals().get("reader_threads", [])
