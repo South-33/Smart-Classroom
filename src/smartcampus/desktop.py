@@ -1531,7 +1531,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 payload = self.runtime.camera_controls(int(camera_index))
             except Exception as exc:  # pragma: no cover - hardware/runtime surface
                 payload = {"camera_index": int(camera_index), "error": str(exc)}
-            self.camera_controls_notifier.values_ready.emit(payload)
+            try:
+                self.camera_controls_notifier.values_ready.emit(payload)
+            except RuntimeError:
+                pass
 
         threading.Thread(target=poll, daemon=True).start()
 
@@ -2690,7 +2693,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                         "_preview_sequence": sequence,
                     }
                     self.preview_errors_by_slot[target_slot_id] = None
-            self.preview_notifier.frame_ready.emit()
+            try:
+                self.preview_notifier.frame_ready.emit()
+            except RuntimeError:
+                pass
             if bool(owner_freshness.get("is_repeated")):
                 reported_fps = payload.get("fps")
                 if reported_fps is not None:
@@ -3474,6 +3480,14 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.status_message.setText(self.hosted_enrollment_puller.status_text())
 
     def closeEvent(self, event) -> None:  # pragma: no cover - UI surface
+        if hasattr(self, "camera_controls_timer") and self.camera_controls_timer.isActive():
+            self.camera_controls_timer.stop()
+        if hasattr(self, "refresh_timer") and self.refresh_timer.isActive():
+            self.refresh_timer.stop()
+        if hasattr(self, "ui_timer") and self.ui_timer.isActive():
+            self.ui_timer.stop()
+        if hasattr(self, "stage_timer") and self.stage_timer.isActive():
+            self.stage_timer.stop()
         if self._fullscreen_stage_window is not None:
             self._fullscreen_stage_window.close()
         self._stop_camera_preview()

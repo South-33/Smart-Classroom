@@ -215,6 +215,16 @@ def _enrollment_sample_from_session_sample(sample: EnrollmentAcceptedSample, *, 
     )
 
 
+# Maximum face-hit observations recorded per track per job.  Each dict is
+# ~500 bytes; capping at 200 keeps a single long-loitering track under 100 KB
+# and prevents unbounded growth during 24/7 operation.
+_MAX_TRACK_OBSERVATIONS_PER_TRACK = 200
+
+# How many completed / failed / stopped jobs to keep in memory after they
+# finish.  Older jobs are evicted; their metadata is already on disk.
+_MAX_COMPLETED_JOBS_RETAINED = 10
+
+
 @dataclass(slots=True)
 class JobRecord:
     job_id: str
@@ -601,10 +611,14 @@ class JobManager:
                 record.analysis = self._build_analysis_locked(record)
                 record.status = "stopped" if record.stop_event.is_set() else "completed"
                 record.output_video_name = output_video_path.name if output_video_path.exists() else None
+                self._release_job_memory_locked(record)
+                self._prune_completed_jobs_locked()
         except Exception as exc:  # pragma: no cover - runtime surface
             with self._lock:
                 record.status = "failed"
                 record.error = str(exc)
+                self._release_job_memory_locked(record)
+                self._prune_completed_jobs_locked()
 
     def _run_camera_job(
         self,
@@ -835,10 +849,14 @@ class JobManager:
                 record.analysis = self._build_analysis_locked(record)
                 record.status = "stopped" if record.stop_event.is_set() else "completed"
                 record.output_video_name = None
+                self._release_job_memory_locked(record)
+                self._prune_completed_jobs_locked()
         except Exception as exc:  # pragma: no cover - runtime surface
             with self._lock:
                 record.status = "failed"
                 record.error = str(exc)
+                self._release_job_memory_locked(record)
+                self._prune_completed_jobs_locked()
         finally:
             stop_reader.set()
             with read_condition:
@@ -943,10 +961,14 @@ class JobManager:
                 record.analysis = self._build_analysis_locked(record)
                 record.status = "stopped" if record.stop_event.is_set() else "completed"
                 record.output_video_name = None
+                self._release_job_memory_locked(record)
+                self._prune_completed_jobs_locked()
         except Exception as exc:  # pragma: no cover - runtime surface
             with self._lock:
                 record.status = "failed"
                 record.error = str(exc)
+                self._release_job_memory_locked(record)
+                self._prune_completed_jobs_locked()
 
     def _run_camera_job_pair(
         self,
@@ -1571,12 +1593,16 @@ class JobManager:
                     record.analysis = self._build_analysis_locked(record)
                     record.status = "stopped" if record.stop_event.is_set() else "completed"
                     record.output_video_name = None
+                    self._release_job_memory_locked(record)
+                self._prune_completed_jobs_locked()
         except Exception as exc:  # pragma: no cover - runtime surface
             with self._lock:
                 for record in records.values():
                     if record.status not in {"completed", "stopped"}:
                         record.status = "failed"
                         record.error = str(exc)
+                        self._release_job_memory_locked(record)
+                self._prune_completed_jobs_locked()
         finally:
             if "stop_readers" in locals():
                 stop_readers.set()
@@ -2381,6 +2407,7 @@ class JobManager:
 
             record.last_observed_face_hits[track.track_id] = current_hits
             observations = record.track_observations.setdefault(track.track_id, [])
+
             observations.append(
                 {
                     "frame_index": track.frame_index,
@@ -2412,6 +2439,47 @@ class JobManager:
                     "is_known": track.is_known
                 }
             )
+            # Cap per-track observation list so a loitering person can't grow
+            # RAM without bound during 24/7 operation.
+            if len(observations) > _MAX_TRACK_OBSERVATIONS_PER_TRACK:
+                del observations[: len(observations) - _MAX_TRACK_OBSERVATIONS_PER_TRACK]
+
+    def _release_job_memory_locked(self, record: JobRecord) -> None:
+        """Drop heavy per-frame fields from a completed job.
+
+        Called immediately after analysis is built.  The analysis dict already
+        contains the distilled per-track summary so the raw observation lists
+        are no longer needed in RAM (they were already written to the events
+        file on disk if applicable).
+        """
+        record.latest_stage_frame = None
+        record.latest_frame_bytes = None
+        record.track_observations.clear()
+        record.last_observed_face_hits.clear()
+        record.timing_samples.clear()
+        record.latest_tracks = []
+
+    def _prune_completed_jobs_locked(self) -> None:
+        """Evict old completed / failed / stopped jobs from _jobs.
+
+        Keeps at most _MAX_COMPLETED_JOBS_RETAINED finished jobs so the dict
+        doesn't accumulate indefinitely across overnight pipeline restarts.
+        Active (queued / running / stopping) jobs are never evicted.
+        """
+        terminal_statuses = {"completed", "stopped", "failed"}
+        finished = [
+            (job_id, record)
+            for job_id, record in self._jobs.items()
+            if record.status in terminal_statuses
+        ]
+        if len(finished) <= _MAX_COMPLETED_JOBS_RETAINED:
+            return
+        # Sort by job_id (UUIDs are time-ordered in our codebase); drop oldest.
+        finished.sort(key=lambda item: item[0])
+        to_remove = finished[: len(finished) - _MAX_COMPLETED_JOBS_RETAINED]
+        for job_id, _ in to_remove:
+            self._jobs.pop(job_id, None)
+
 
     def _build_analysis_locked(self, record: JobRecord) -> dict:
         threshold = None

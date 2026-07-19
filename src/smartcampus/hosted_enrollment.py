@@ -338,7 +338,13 @@ def update_processing_status(
     client.mutation("enrollment:updateProcessingStatus", payload)
 
 
-def process_uploaded_session(client: ConvexHttpClient, runtime: SmartCampusRuntime, session_id: str, token: str | None) -> dict[str, Any]:
+def process_uploaded_session(
+    client: ConvexHttpClient,
+    runtime: SmartCampusRuntime,
+    session_id: str,
+    token: str | None,
+    shared_embedder=None,
+) -> dict[str, Any]:
     session = client.query(
         "enrollment:getSessionForWorker",
         {"sessionId": session_id, **worker_args(token)},
@@ -348,6 +354,11 @@ def process_uploaded_session(client: ConvexHttpClient, runtime: SmartCampusRunti
     frames = [frame for frame in session.get("frames", []) if frame.get("uploaded")]
     if not frames:
         raise RuntimeError("Uploaded session has no uploaded frame records")
+
+    # Claim the session immediately so no other worker (e.g. laptop fallback)
+    # can race to process the same session.  Transport failures during download
+    # will cause us to mark it `failed` below; the operator can retry manually.
+    update_processing_status(client, session_id=session_id, token=token, status="processing")
 
     downloads = client.action(
         "r2:createFrameDownloadUrls",
@@ -366,11 +377,6 @@ def process_uploaded_session(client: ConvexHttpClient, runtime: SmartCampusRunti
             download_frame(download["url"], frame_path)
             frame_paths.append(frame_path)
 
-        # Keep the session retryable as `uploaded` until all remote reads have
-        # succeeded. From here onward failures are deterministic processing
-        # failures and may be surfaced as `failed`.
-        update_processing_status(client, session_id=session_id, token=token, status="processing")
-
         config = default_enrollment_config(runtime)
         store = runtime.store_for_config(config)
         result = enroll_from_frame_files(
@@ -380,6 +386,7 @@ def process_uploaded_session(client: ConvexHttpClient, runtime: SmartCampusRunti
             store=store,
             challenge_timeline=timeline_from_frames(frames),
             trust_challenge_pose=True,
+            shared_embedder=shared_embedder,
         )
         if result.status == "completed":
             if token:
@@ -416,34 +423,49 @@ def poll_uploaded_sessions(client: ConvexHttpClient, runtime: SmartCampusRuntime
         {"limit": limit, **worker_args(token)},
     )
     processed = 0
-    for session in sessions:
-        session_id = session["_id"]
+    # Build the face embedder once for the whole batch to avoid reloading
+    # SCRFD + AdaFace from disk/VRAM on every session (Jetson OOM risk).
+    shared_embedder = None
+    if sessions:
         try:
-            payload = process_uploaded_session(client, runtime, session_id, token)
-            print(
-                f"[convex-enrollment] {session_id} {payload['status']} "
-                f"label={payload['registered_label']} accepted={payload['accepted_count']}/{payload['target_count']} "
-                f"saved={payload['saved_embedding_count']}"
-                + (
-                    f" reason={payload['latest_rejection_reason']}"
-                    if payload.get("latest_rejection_reason")
-                    else ""
-                )
-            )
-            processed += 1
-        except HostedEnrollmentTransportError as exc:
-            print(f"[convex-enrollment] {session_id} deferred: {exc}")
+            from .backends.factory import create_face_embedder
+            config = default_enrollment_config(runtime)
+            shared_embedder = create_face_embedder(config)
         except Exception as exc:
-            update_processing_status(
-                client,
-                session_id=session_id,
-                token=token,
-                status="failed",
-                latest_rejection_reason=str(exc),
-                error=str(exc),
-            )
-            print(f"[convex-enrollment] {session_id} failed: {exc}")
-            processed += 1
+            print(f"[convex-enrollment] could not pre-build embedder, falling back to per-session: {exc}")
+    try:
+        for session in sessions:
+            session_id = session["_id"]
+            try:
+                payload = process_uploaded_session(client, runtime, session_id, token, shared_embedder=shared_embedder)
+                print(
+                    f"[convex-enrollment] {session_id} {payload['status']} "
+                    f"label={payload['registered_label']} accepted={payload['accepted_count']}/{payload['target_count']} "
+                    f"saved={payload['saved_embedding_count']}"
+                    + (
+                        f" reason={payload['latest_rejection_reason']}"
+                        if payload.get("latest_rejection_reason")
+                        else ""
+                    )
+                )
+                processed += 1
+            except HostedEnrollmentTransportError as exc:
+                print(f"[convex-enrollment] {session_id} deferred: {exc}")
+            except Exception as exc:
+                update_processing_status(
+                    client,
+                    session_id=session_id,
+                    token=token,
+                    status="failed",
+                    latest_rejection_reason=str(exc),
+                    error=str(exc),
+                )
+                print(f"[convex-enrollment] {session_id} failed: {exc}")
+                processed += 1
+    finally:
+        # Release GPU memory held by the shared embedder as soon as the batch
+        # is done so it doesn't compete with the pipeline on the next start.
+        del shared_embedder
     return processed
 
 

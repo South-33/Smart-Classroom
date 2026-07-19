@@ -170,6 +170,7 @@ def enroll_from_frame_files(
     store: EnrollmentStore,
     challenge_timeline: list[dict[str, Any]] | None = None,
     trust_challenge_pose: bool = False,
+    shared_embedder=None,
 ) -> VideoEnrollmentResult:
     label = label.strip()
     if not label:
@@ -177,7 +178,7 @@ def enroll_from_frame_files(
     if not frame_paths:
         raise ValueError("No enrollment frames were uploaded")
 
-    embedder = create_face_embedder(config)
+    embedder = shared_embedder if shared_embedder is not None else create_face_embedder(config)
     liveness_gate = LivenessGate(config.liveness) if config.liveness.enabled else None
     duration_seconds = max(1.0, len(frame_paths) * MIN_SAMPLE_GAP_SECONDS)
     timeline = _normalized_timeline(challenge_timeline, duration_seconds, trust_pose_metadata=trust_challenge_pose)
