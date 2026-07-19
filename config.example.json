@@ -173,7 +173,8 @@
           "auto_exposure": 1,
           "exposure_time_absolute": 100,
           "gain": 100,
-          "backlight_compensation": 0
+          "backlight_compensation": 0,
+          "power_line_frequency": 1
         },
         "adaptive_exposure": {
           "available": true,
@@ -182,6 +183,8 @@
           "initial_exposure": 100,
           "min_exposure": 100,
           "max_exposure": 16000,
+          "exposure_min": 5,
+          "exposure_max": 100,
           "face_target_luma": 115.0,
           "person_target_luma": 105.0,
           "scene_target_luma": 110.0,
@@ -217,7 +220,8 @@
         "uvc_controls": {
           "saturation": 128,
           "gain": 100,
-          "backlight_compensation": 1
+          "backlight_compensation": 1,
+          "power_line_frequency": 1
         },
         "adaptive_exposure": {
           "available": true,
@@ -226,6 +230,8 @@
           "initial_exposure": 100,
           "min_exposure": 0,
           "max_exposure": 100,
+          "exposure_min": 50,
+          "exposure_max": 157,
           "face_target_luma": 115.0,
           "person_target_luma": 105.0,
           "scene_target_luma": 110.0,
