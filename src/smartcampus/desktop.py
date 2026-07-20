@@ -3384,13 +3384,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         if capture_unique_value is not None and ai_unique_value is not None and capture_unique_value > 0:
             input_ratio = max(0.0, min(999.0, (ai_unique_value / capture_unique_value) * 100.0))
             drop_ratio = max(0.0, 100.0 - input_ratio)
-            intake_parts.extend((f"input {input_ratio:.0f}%", f"skip {drop_ratio:.0f}%"))
-        scheduler_parts = [
-            f"b{int(dual_batch_size)}" if dual_batch_size is not None else "b--",
-            f"cap {float(dual_batch_wait_ms):.0f}ms" if dual_batch_wait_ms is not None else "cap --",
-            f"aw {float(dual_adaptive_batch_wait_ms):.0f}ms" if dual_adaptive_batch_wait_ms is not None else "aw --",
-            f"xid {cross_stream_faceid_candidates}" if cross_stream_faceid_batch else "xid 0",
-        ]
+            intake_parts.extend((f"intake {input_ratio:.0f}%", f"skip {drop_ratio:.0f}%"))
+        intake_summary = " | ".join(intake_parts + frame_health_parts) if (intake_parts or frame_health_parts) else "intake 100%"
+
         total_ai_input_fps = None
         if metrics.get("diagnostic_scope") == "all" and ai_unique_value is not None:
             total_ai_input_fps = ai_unique_value
@@ -3401,13 +3397,29 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         ]
         if capture_unique_value is not None:
             throughput_parts.append(f"cam {capture_unique_value:.1f}")
-        line_parts = [
-            intake_parts + frame_health_parts,
-            scheduler_parts,
-            throughput_parts,
+
+        # Explicit YOLO detector frame batching label
+        if dual_batch_size is not None:
+            batch_num = int(dual_batch_size)
+            yolo_label = f"YOLO Batch: {batch_num}x ({'paired' if batch_num >= 2 else 'single'})"
+            cap_str = f"cap {float(dual_batch_wait_ms):.0f}ms" if dual_batch_wait_ms is not None else "cap --"
+            wait_str = f"wait {float(dual_adaptive_batch_wait_ms):.0f}ms" if dual_adaptive_batch_wait_ms is not None else "wait --"
+            yolo_summary = f"{yolo_label} | {cap_str} | {wait_str}"
+        else:
+            yolo_summary = "YOLO Batch: 1x (single) | cap -- | wait --"
+            
+        # Explicit Face ID embedding batching label
+        if cross_stream_faceid_batch:
+            faceid_summary = f"Face ID Batch: Active ({cross_stream_faceid_candidates} candidate{'s' if cross_stream_faceid_candidates != 1 else ''})"
+        else:
+            faceid_summary = "Face ID Batch: 1x (single)"
+            
+        pacing_lines = [
+            intake_summary,
+            yolo_summary,
+            faceid_summary + " | " + " | ".join(throughput_parts),
         ]
-        pacing_lines = [" | ".join(parts) for parts in line_parts if parts]
-        self.metric_pacing.setText("\n".join(pacing_lines) if pacing_lines else "--")
+        self.metric_pacing.setText("\n".join(pacing_lines))
         face_detect_runs = int(metrics.get("face_detect_runs") or 0)
         quality_runs = int(metrics.get("quality_runs") or 0)
         quality_skips = int(metrics.get("quality_skips") or 0)
@@ -3420,18 +3432,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         face_detect_region_runs = int(metrics.get("face_detect_region_runs") or 0)
         skip_count = skipped_tracks + cadence_skips + max_check_skips
         gate_lines = [
-            " | ".join((
-                f"det {face_detect_runs}",
-                f"qual {quality_runs}",
-                f"pad {antispoof_runs}",
-                f"scrfd {face_detect_region_runs}",
-            )),
-            " | ".join((
-                f"emb {embed_runs}",
-                f"match {match_runs}",
-                f"qskip {quality_skips}",
-                f"skip {skip_count}",
-            )),
+            f"Detect {face_detect_runs} | Quality {quality_runs} | PAD {antispoof_runs} | SCRFD {face_detect_region_runs}",
+            f"Embed {embed_runs} | Match {match_runs} | Quality Skip {quality_skips} | Total Skip {skip_count}",
         ]
         self.metric_face_gate.setText("\n".join(gate_lines))
         if metrics.get("diagnostic_scope") == "all":

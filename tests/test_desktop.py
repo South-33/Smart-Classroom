@@ -9,12 +9,14 @@ import numpy as np
 
 from smartcampus.desktop import (
     _FullscreenStageWindow,
+    _default_camera_indices,
     _fullscreen_layout_direction,
     _PreviewFreshnessMonitor,
     fit_frame_to_size,
     format_enrollment_session_summary,
     format_metric_value,
     format_work_split_parts,
+    parse_args,
     resolve_desktop_config_path,
 )
 import smartcampus.desktop as desktop_module
@@ -88,6 +90,14 @@ class _FakeDesktopRuntime:
                     },
                 }
             ]
+        }
+
+    def system_resources(self):
+        return {
+            "memory_total_bytes": 8 * 1024**3,
+            "memory_available_bytes": 4 * 1024**3,
+            "process_rss_bytes": 512 * 1024**2,
+            "memory_pressure": "normal",
         }
 
     def list_stress_presets(self):
@@ -259,6 +269,13 @@ def test_resolve_desktop_config_path_prefers_explicit_config(tmp_path: Path) -> 
     assert resolve_desktop_config_path(explicit) == explicit
 
 
+def test_desktop_terminal_flag_is_consumed_before_qt_arguments() -> None:
+    args, qt_args = parse_args(["--terminal", "--platform", "offscreen"])
+
+    assert args.terminal is True
+    assert qt_args == ["--platform", "offscreen"]
+
+
 def test_resolve_desktop_config_path_uses_env_override(monkeypatch, tmp_path: Path) -> None:
     env_config = tmp_path / "env.json"
     monkeypatch.setenv(desktop_module.SMARTCAMPUS_CONFIG_ENV, str(env_config))
@@ -346,9 +363,9 @@ def test_desktop_camera_slots_default_to_first_two_devices() -> None:
     )
 
     assert window.camera_slot_combos["A"].currentData() == 0
-    assert window.camera_slot_combos["B"].currentData() is None
+    assert window.camera_slot_combos["B"].currentData() == 1
     assert window.stage_cards["A"].isHidden() is False
-    assert window.stage_cards["B"].isHidden() is True
+    assert window.stage_cards["B"].isHidden() is False
 
     window.close()
 
@@ -376,7 +393,7 @@ def test_desktop_refresh_starts_preview_for_default_camera() -> None:
     window.close()
 
 
-def test_desktop_auto_display_interval_renders_each_fresh_preview_frame() -> None:
+def test_desktop_auto_display_interval_caps_total_render_work() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())
     window._populate_camera_list(
@@ -386,22 +403,33 @@ def test_desktop_auto_display_interval_renders_each_fresh_preview_frame() -> Non
         ]
     )
 
-    assert window._display_interval_seconds(stream_count=1) == 0.0
-    assert window._display_interval_seconds(stream_count=2) == 0.0
-    assert window.preview_timer.interval() < int(round(1000.0 / 60.0))
+    assert window._display_interval_seconds(stream_count=1) == 1.0 / 30.0
+    assert window._display_interval_seconds(stream_count=2) == 1.0 / 15.0
+    assert window.preview_timer.interval() == 16
 
     window.close()
 
 
-def test_preview_single_stream_auto_renders_each_fresh_frame() -> None:
+def test_preview_single_stream_auto_enforces_render_cap() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())
     last_render = time.perf_counter()
     render_times = {"A": last_render}
 
-    assert window._should_render_slot("A", render_times, stream_count=1, now=last_render + 0.001) is True
+    assert window._should_render_slot("A", render_times, stream_count=1, now=last_render + 0.001) is False
+    assert window._should_render_slot("A", render_times, stream_count=1, now=last_render + 0.034) is True
 
     window.close()
+
+
+def test_default_camera_indices_prioritize_doorway_roles_over_virtual_devices() -> None:
+    cameras = [
+        {"index": 0, "name": "NVIDIA Broadcast Virtual Camera", "profile_id": "default"},
+        {"index": 3, "name": "16MP USB Camera", "profile_id": "elp", "doorway_role": "inside_cam"},
+        {"index": 5, "name": "Arducam B0497", "profile_id": "arducam", "doorway_role": "outside_cam"},
+    ]
+
+    assert _default_camera_indices(cameras) == {"A": 5, "B": 3}
 
 
 def test_preview_duplicate_camera_selection_uses_one_worker() -> None:
@@ -560,7 +588,7 @@ def test_desktop_metrics_show_face_gate_counters() -> None:
         }
     )
 
-    assert window.metric_face_gate.text() == "det 2 | qual 2 | pad 2 | scrfd 3\nemb 0 | match 0 | qskip 0 | skip 1"
+    assert window.metric_face_gate.text() == "Detect 2 | Quality 2 | PAD 2 | SCRFD 3\nEmbed 0 | Match 0 | Quality Skip 0 | Total Skip 1"
 
     window.close()
 
@@ -571,7 +599,7 @@ def test_desktop_metrics_keep_face_gate_visible_when_counters_are_zero() -> None
 
     window._update_metrics({})
 
-    assert window.metric_face_gate.text() == "det 0 | qual 0 | pad 0 | scrfd 0\nemb 0 | match 0 | qskip 0 | skip 0"
+    assert window.metric_face_gate.text() == "Detect 0 | Quality 0 | PAD 0 | SCRFD 0\nEmbed 0 | Match 0 | Quality Skip 0 | Total Skip 0"
     assert window.metric_face_gate.wordWrap() is True
     assert window.metric_face_gate.minimumHeight() >= 42
 
@@ -612,7 +640,7 @@ def test_desktop_metrics_show_dual_batch_adaptive_wait_and_cross_stream_faceid()
         }
     )
 
-    assert window.metric_pacing.text() == "input 50% | skip 50% | dup 0.0%\nb2 | cap 25ms | aw 8ms | xid 4\nai 29.8 | cam 29.8"
+    assert window.metric_pacing.text() == "intake 50% | skip 50% | dup 0.0%\nYOLO Batch: 2x (paired) | cap 25ms | wait 8ms\nFace ID Batch: Active (4 candidates) | ai 29.8 | cam 29.8"
 
     window.close()
 
@@ -667,7 +695,7 @@ def test_desktop_all_stream_metrics_sum_camera_and_ai_input() -> None:
     assert window.metric_unique_fps_current.text() == "74.50"
     assert window.metric_reported_fps_current.text() == "120.00"
     assert window.metric_track_count.text() == "1 face / 2 tracks"
-    assert "input 62%" in window.metric_pacing.text()
+    assert "intake 62%" in window.metric_pacing.text()
     assert "ai 74.5" in window.metric_pacing.text()
     assert "cam 120.0" in window.metric_pacing.text()
     assert "All streams" in window.camera_hint.text()
@@ -719,7 +747,7 @@ def test_desktop_metrics_keep_dual_batch_fields_visible_when_missing() -> None:
 
     window._update_metrics({})
 
-    assert window.metric_pacing.text() == "b-- | cap -- | aw -- | xid 0\nai --"
+    assert window.metric_pacing.text() == "intake 100%\nYOLO Batch: 1x (single) | cap -- | wait --\nFace ID Batch: 1x (single) | ai --"
 
     window.close()
 
