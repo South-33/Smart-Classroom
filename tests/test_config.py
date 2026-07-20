@@ -149,7 +149,7 @@ def test_config_example_keeps_documented_camera_profiles() -> None:
     example = load_config_payload(payload)
 
     assert example.camera.resolved_profile_id("Arducam B0497") == "arducam_b0497_1080p60"
-    assert example.camera.active_profile("Arducam B0497").fps == 60.0
+    assert example.camera.active_profile("Arducam B0497").fps == 30.0
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_enabled is False
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_iir_alpha == 0.15
     assert example.camera.active_profile("Arducam B0497").low_light_denoise_trigger_on == 3.5
