@@ -339,15 +339,16 @@ class AdaptiveExposureController:
     ) -> tuple[tuple[tuple[str, int], ...], int]:
         overexposed = measured_luma > (target_luma + self.config.deadband_luma)
         underexposed = measured_luma < (target_luma - self.config.deadband_luma)
+        dual_control = self._shutter_control_name is not None and self.config.control_name != self._shutter_control_name
         shutter_needs_scale_down = (
-            self._exposure <= self._min_exposure
+            dual_control
+            and self._exposure <= self._min_exposure
             and self._shutter_exposure > self._min_shutter_exposure
             and overexposed
         )
-        shutter_needs_scale_up = (
-            self._exposure >= self._max_exposure
-            and self._shutter_exposure < self._max_shutter_exposure
-            and underexposed
+        shutter_needs_scale_up = dual_control and underexposed and (
+            self._shutter_exposure < self._target_shutter_exposure
+            or (self._exposure >= self._max_exposure and self._shutter_exposure < self._max_shutter_exposure)
         )
 
         if shutter_needs_scale_down or shutter_needs_scale_up:
@@ -455,9 +456,15 @@ class AdaptiveExposureController:
         response_power = max(0.25, min(4.0, self.config.exposure_response_power))
         ratio = (target / max(8.0, measured)) ** response_power
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
+        if source in {"face", "person"}:
+            if clipped_fraction >= 0.15:
+                ratio = min(ratio, self.config.clipped_step_ratio)
+            elif clipped_fraction >= 0.08 and error > 0:
+                ratio = min(1.0, ratio)
+
         if source in {"face", "person"} and error > 0:
-            hard_limit = self.config.subject_scene_clip_hard_limit
-            soft_limit = self.config.subject_scene_clip_soft_limit
+            hard_limit = 0.85 if source == "face" else self.config.subject_scene_clip_hard_limit
+            soft_limit = 0.60 if source == "face" else self.config.subject_scene_clip_soft_limit
             if scene_clipped_fraction >= hard_limit:
                 logger.info(
                     "Adaptive brightness: clipping brake HALTED increase for %s (luma: %.1f, target: %.1f). "
