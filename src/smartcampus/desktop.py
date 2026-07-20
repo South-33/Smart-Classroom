@@ -1539,17 +1539,18 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     @staticmethod
     def _sync_checkbox_label_and_style(editor: QCheckBox, is_checked: bool) -> None:
         if is_checked:
-            editor.setText("✓ Enabled")
+            editor.setText("Enabled")
             editor.setStyleSheet(
-                "QCheckBox { color: #50e098; font-weight: bold; font-family: 'Consolas', monospace; font-size: 13px; } "
-                "QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #28a068; background: #0d3020; border-radius: 2px; } "
-                "QCheckBox::indicator:checked { background: #1a6040; border-color: #50e098; }"
+                "QCheckBox { color: #50e098; font-weight: bold; font-family: 'Consolas', monospace; font-size: 13px; spacing: 8px; } "
+                "QCheckBox::indicator { width: 16px; height: 16px; border: 1.5px solid #38d888; background: #0d3824; border-radius: 3px; } "
+                "QCheckBox::indicator:checked { image: url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'><path fill='none' stroke='%2348f0a0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.5L6.5 11.5L12.5 4.5'/></svg>\"); }"
             )
         else:
             editor.setText("Disabled")
             editor.setStyleSheet(
-                "QCheckBox { color: #6a8090; font-weight: normal; font-family: 'Consolas', monospace; font-size: 13px; } "
-                "QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #2a3848; background: #10141a; border-radius: 2px; }"
+                "QCheckBox { color: #6a8090; font-weight: normal; font-family: 'Consolas', monospace; font-size: 13px; spacing: 8px; } "
+                "QCheckBox::indicator { width: 16px; height: 16px; border: 1.5px solid #2a3848; background: #10141a; border-radius: 3px; } "
+                "QCheckBox::indicator:unchecked { image: none; }"
             )
 
     def _add_camera_control_row(self, camera_index: int, control: dict) -> None:
