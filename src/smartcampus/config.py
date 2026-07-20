@@ -183,7 +183,7 @@ class AdaptiveExposureConfig:
     firmware_low_light_entry_hold_seconds: float = 0.75
     exposure_response_power: float = 1.0
     post_write_settle_seconds: float = 0.35
-    face_meter_inset_ratio: float = 0.15
+    face_meter_inset_ratio: float = 0.20
     head_width_ratio: float = 0.62
     head_height_ratio: float = 0.38
 

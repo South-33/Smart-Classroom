@@ -186,7 +186,13 @@ class AdaptiveExposureController:
             "scene": self.config.scene_meter_percentile,
         }[source]
         samples = [
-            _region_sample(frame, region, meter_percentile, gaussian_weighted=(source == "face"))
+            _region_sample(
+                frame,
+                region,
+                meter_percentile,
+                gaussian_weighted=(source in {"face", "person"}),
+                gaussian_sigma=0.45,
+            )
             for region in regions
         ]
         samples = [sample for sample in samples if sample is not None]
@@ -641,7 +647,7 @@ def _region_sample(
     percentile: float,
     *,
     gaussian_weighted: bool = False,
-    gaussian_sigma: float = 0.6,
+    gaussian_sigma: float = 0.45,
 ) -> tuple[float, float, float] | None:
     """Sample luma from a bounding-box region.
 
