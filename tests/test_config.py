@@ -170,6 +170,7 @@ def test_config_example_keeps_documented_camera_profiles() -> None:
     assert example.camera.active_profile("16MP USB Camera").uvc_controls == {
         "auto_exposure": 1,
         "exposure_time_absolute": 150,
+        "exposure_dynamic_framerate": 0,
         "saturation": 128,
         "gain": 100,
         "backlight_compensation": 2,
