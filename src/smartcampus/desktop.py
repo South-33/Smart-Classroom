@@ -1234,16 +1234,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         metrics_layout.addWidget(worksplit_widget, 9, 1)
         metrics_layout.addWidget(worksplit_avg_widget, 9, 2)
 
-        # resolution row
-        res_lbl = QLabel("Source")
-        res_lbl.setObjectName("muted")
-        metrics_layout.addWidget(res_lbl, 10, 0)
-        metrics_layout.addWidget(self.metric_resolution, 10, 1, 1, 2)
-
         memory_label = QLabel("Memory")
         memory_label.setObjectName("muted")
-        metrics_layout.addWidget(memory_label, 11, 0)
-        metrics_layout.addWidget(self.metric_memory, 11, 1, 1, 2)
+        metrics_layout.addWidget(memory_label, 10, 0)
+        metrics_layout.addWidget(self.metric_memory, 10, 1, 1, 2)
 
         metrics_layout.setColumnMinimumWidth(0, 120)
         metrics_layout.setColumnMinimumWidth(1, 170)
@@ -1286,107 +1280,38 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_pacing.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         trend_lbl = QLabel(f"Trend {DIAGNOSTIC_HISTORY_SECONDS:g}s")
         trend_lbl.setObjectName("muted")
-        metrics_layout.addWidget(trend_lbl, 12, 0)
-        metrics_layout.addWidget(self.metric_trend, 12, 1, 1, 2)
+        metrics_layout.addWidget(trend_lbl, 11, 0)
+        metrics_layout.addWidget(self.metric_trend, 11, 1, 1, 2)
         metrics_group_layout.addWidget(metrics_grid)
         layout.addWidget(metrics_group)
 
-        # ── Track Table ──────────────────────────────────────
-        tracks_group = QGroupBox("TRACKS")
-        tracks_layout = QVBoxLayout(tracks_group)
-        tracks_layout.setContentsMargins(6, 12, 6, 6)
+        # Headless widget initializations to maintain property compatibility
         self.track_table = QTableWidget(0, 6)
         self.track_table.setHorizontalHeaderLabels(["#", "Label", "Decision", "Score", "Face", "Reason"])
-        self.track_table.verticalHeader().setVisible(False)
-        self.track_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.track_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.track_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.track_table.setMinimumHeight(110)
-        self.track_table.setMaximumHeight(180)
-        for i in range(5):
-            self.track_table.horizontalHeader().setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
-        self.track_table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
         self.track_table.itemSelectionChanged.connect(self._sync_selected_track)
-        tracks_layout.addWidget(self.track_table)
-        layout.addWidget(tracks_group)
-
-        # ── Guided Enrollment ────────────────────────────────
-        enrollment_group = QGroupBox("ENROLLMENT")
-        eg = QVBoxLayout(enrollment_group)
-        eg.setSpacing(6)
-
-        trk_lbl = QLabel("TRACK")
-        trk_lbl.setObjectName("muted")
         self.enrollment_track = QComboBox()
         self.enrollment_track.currentIndexChanged.connect(self._sync_selected_enrollment_track)
-        eg.addWidget(trk_lbl)
-        eg.addWidget(self.enrollment_track)
-
-        enr_lbl = QLabel("LABEL")
-        enr_lbl.setObjectName("muted")
         self.enrollment_label = QLineEdit()
-        eg.addWidget(enr_lbl)
-        eg.addWidget(self.enrollment_label)
-
-        enrollment_buttons = QHBoxLayout()
-        enrollment_buttons.setSpacing(6)
         self.enrollment_start = QPushButton("Start")
         self.enrollment_start.clicked.connect(self._start_guided_enrollment)
         self.enrollment_cancel = QPushButton("Cancel")
         self.enrollment_cancel.clicked.connect(self._cancel_guided_enrollment)
         self.enrollment_commit = QPushButton("Commit")
         self.enrollment_commit.clicked.connect(self._commit_guided_enrollment)
-        enrollment_buttons.addWidget(self.enrollment_start)
-        enrollment_buttons.addWidget(self.enrollment_cancel)
-        enrollment_buttons.addWidget(self.enrollment_commit)
-        eg.addLayout(enrollment_buttons)
-
         self.session_summary = QLabel("No active enrollment session")
-        self.session_summary.setWordWrap(True)
-        self.session_summary.setObjectName("muted")
-        eg.addWidget(self.session_summary)
-        layout.addWidget(enrollment_group)
-
-        # ── Events ───────────────────────────────────────────
-        event_group = QGroupBox("EVENTS")
-        event_layout = QVBoxLayout(event_group)
-        event_layout.setContentsMargins(6, 12, 6, 6)
         self.event_list = QListWidget()
-        self.event_list.setMinimumHeight(70)
-        self.event_list.setMaximumHeight(130)
-        event_layout.addWidget(self.event_list)
-        layout.addWidget(event_group)
-
-        # ── Model Presets (collapsible) ──────────────────────
-        preset_group, preset_layout = self._build_collapsible_group("MODEL PRESETS", expanded=False)
         self.preset_list = QListWidget()
-        self.preset_list.setMinimumHeight(120)
-        self.preset_list.setMaximumHeight(200)
-        self.preset_list.setWordWrap(True)
         self.preset_list.currentRowChanged.connect(self._on_preset_selected)
         self.preset_description = QLabel("")
-        self.preset_description.setWordWrap(True)
-        self.preset_description.setObjectName("muted")
-        preset_layout.addWidget(self.preset_list)
-        preset_layout.addWidget(self.preset_description)
-        layout.addWidget(preset_group)
-
-        # ── Run Config (collapsible) ─────────────────────────
-        tune_group, tune_layout = self._build_collapsible_group("RUN CONFIG", expanded=False)
         defaults = default_app_config()
         self.person_confidence = _FloatSlider("Person confidence", minimum=0.1, maximum=0.9, step=0.01, initial=defaults.model.person_confidence)
         self.hold_threshold = _FloatSlider("Face hold threshold", minimum=0.2, maximum=0.8, step=0.01, initial=defaults.face.hold_threshold)
         self.match_threshold = _FloatSlider("Face match threshold", minimum=0.2, maximum=0.9, step=0.01, initial=defaults.face.match_threshold)
-        self.match_margin = _FloatSlider("Face match margin", minimum=0.0, maximum=0.2, step=0.01, initial=defaults.face.match_margin)
+        self.match_margin = _FloatSlider("Face match margin", minimum=0.0, maximum=0.2, step=0.01, initial=defaults.face.match_margin if hasattr(defaults.face, 'match_margin') else 0.08)
         self.min_face_size = _IntSlider("Min face size", minimum=32, maximum=160, step=2, initial=defaults.face.min_face_size)
         self.face_check_interval = _IntSlider("Face check interval", minimum=1, maximum=6, step=1, initial=defaults.face.face_check_interval)
         self.use_enrollment_memory = QCheckBox("Use enrolled identities")
         self.use_enrollment_memory.setChecked(defaults.face.use_enrollment_memory)
-        for slider in (self.person_confidence, self.hold_threshold, self.match_threshold,
-                       self.match_margin, self.min_face_size, self.face_check_interval):
-            tune_layout.addWidget(slider)
-        tune_layout.addWidget(self.use_enrollment_memory)
-        layout.addWidget(tune_group)
         layout.addStretch(1)
         return tab
 
