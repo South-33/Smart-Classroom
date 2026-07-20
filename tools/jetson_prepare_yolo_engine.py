@@ -25,7 +25,7 @@ JETSON_CAMERA_PROFILES = {
         "fps": 30,
         "forced_fps": None,
         "exposure": None,
-        "backlight_compensation": 1,
+        "backlight_compensation": 0,
         "uvc_controls": {
             "auto_exposure": 1,
             "exposure_dynamic_framerate": 0,
@@ -42,7 +42,7 @@ JETSON_CAMERA_PROFILES = {
             "gain": 100,
             "power_line_frequency": 1,
             "sharpness": 3,
-            "backlight_compensation": 1,
+            "backlight_compensation": 0,
             "zoom_absolute": 0,
             "pan_absolute": 0,
             "tilt_absolute": 0,

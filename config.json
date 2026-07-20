@@ -341,7 +341,7 @@
           "exposure_dynamic_framerate": 0,
           "saturation": 128,
           "gain": 100,
-          "backlight_compensation": 2
+          "backlight_compensation": 0
         },
         "adaptive_exposure": {
           "available": true,

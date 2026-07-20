@@ -173,7 +173,7 @@ def test_config_example_keeps_documented_camera_profiles() -> None:
         "exposure_dynamic_framerate": 0,
         "saturation": 128,
         "gain": 100,
-        "backlight_compensation": 2,
+        "backlight_compensation": 0,
         "power_line_frequency": 1,
     }
     assert example.camera.active_profile("16MP USB Camera").adaptive_exposure.control_name == "gain"
