@@ -543,7 +543,10 @@ class SmartCampusRuntime:
             enrollment_store = self.enrollment_registry.get_store(embedding_backend)
             enrollment_records = list(enrollment_store.records)
         with self.guest_memory_lock:
-            guest_profiles = [profile for profile in self.guest_memory_store.profiles if not profile.is_resolved]
+            if self.guest_memory_store.config.enabled:
+                guest_profiles = [profile for profile in self.guest_memory_store.profiles if not profile.is_resolved]
+            else:
+                guest_profiles = []
             guest_config = self.guest_memory_store.config
 
         guest_comparisons = (

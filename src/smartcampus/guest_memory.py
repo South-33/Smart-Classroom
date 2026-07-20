@@ -198,6 +198,8 @@ class GuestMemoryStore:
 
     def match(self, embedding: np.ndarray, embedding_backend: str) -> MatchResult:
         with self._lock:
+            if not self.config.enabled:
+                return _empty_match("disabled")
             if not self.ensure_backend(embedding_backend):
                 return _empty_match("incompatible_backend")
             if not self.profiles:
@@ -240,6 +242,8 @@ class GuestMemoryStore:
         matched_guest_id: str | None = None,
     ) -> GuestMemoryDecision:
         with self._lock:
+            if not self.config.enabled:
+                return GuestMemoryDecision(None, None, None, "disabled", "Guest memory disabled")
             if not self.ensure_backend(embedding_backend):
                 return GuestMemoryDecision(None, None, None, "rejected", "Guest memory backend mismatch")
             self.prune_expired(sample.timestamp_ms)
