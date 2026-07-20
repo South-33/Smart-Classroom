@@ -247,7 +247,11 @@ def write_windows_camera_control(camera_index: int, name: str, value: int | floa
             raise WindowsCameraControlError(f"Camera {camera_index} does not expose '{name}'")
         state = _property_state(interface, spec)
         if normalized_name in _AUTO_PROPERTY_BY_NAME:
-            flags = _FLAGS_AUTO if bool(int(value)) else _FLAGS_MANUAL
+            if normalized_name == "auto_exposure":
+                is_auto = (int(value) in {0, 3})
+            else:
+                is_auto = bool(int(value))
+            flags = _FLAGS_AUTO if is_auto else _FLAGS_MANUAL
             next_value = state["value"]
         else:
             flags = _FLAGS_MANUAL if state["caps"] & _FLAGS_MANUAL else state["flags"]

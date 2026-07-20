@@ -102,6 +102,23 @@ def parse_v4l2_controls(output: str) -> list[dict[str, Any]]:
     return controls
 
 
+def resolve_v4l2_device_node(camera_index: int) -> str:
+    if not sys.platform.startswith("linux"):
+        return f"/dev/video{int(camera_index)}"
+    sysfs_root = Path("/sys/class/video4linux")
+    primary_nodes: list[str] = []
+    for path in sorted(sysfs_root.glob("video*"), key=lambda p: int(p.name.replace("video", "") or 0)):
+        index_file = path / "index"
+        try:
+            if index_file.exists() and int(index_file.read_text(encoding="utf-8").strip()) == 0:
+                primary_nodes.append(f"/dev/{path.name}")
+        except (OSError, ValueError):
+            continue
+    if 0 <= camera_index < len(primary_nodes):
+        return primary_nodes[camera_index]
+    return f"/dev/video{int(camera_index)}"
+
+
 def list_camera_controls(camera_index: int) -> list[dict[str, Any]]:
     if sys.platform == "win32":
         from .windows_camera_controls import list_windows_camera_controls
@@ -112,8 +129,9 @@ def list_camera_controls(camera_index: int) -> list[dict[str, Any]]:
     executable = shutil.which("v4l2-ctl")
     if executable is None:
         raise CameraControlError("v4l2-ctl is not installed")
+    device_path = resolve_v4l2_device_node(camera_index)
     result = subprocess.run(
-        [executable, "-d", f"/dev/video{int(camera_index)}", "--list-ctrls-menus"],
+        [executable, "-d", device_path, "--list-ctrls-menus"],
         check=False,
         capture_output=True,
         text=True,
@@ -133,8 +151,9 @@ def read_camera_control(camera_index: int, name: str) -> int | float:
     executable = shutil.which("v4l2-ctl")
     if executable is None:
         raise CameraControlError("v4l2-ctl is not installed")
+    device_path = resolve_v4l2_device_node(camera_index)
     result = subprocess.run(
-        [executable, "-d", f"/dev/video{int(camera_index)}", "--get-ctrl", str(name)],
+        [executable, "-d", device_path, "--get-ctrl", str(name)],
         check=False,
         capture_output=True,
         text=True,
@@ -185,8 +204,14 @@ def write_camera_control(camera_index: int, name: str, value: int | float | bool
     executable = shutil.which("v4l2-ctl")
     if executable is None:
         raise CameraControlError("v4l2-ctl is not installed")
+    device_path = resolve_v4l2_device_node(camera_index)
+    ctrl_args = (
+        f"auto_exposure=1,exposure_time_absolute={value}"
+        if name == "exposure_time_absolute"
+        else f"{name}={value}"
+    )
     result = subprocess.run(
-        [executable, "-d", f"/dev/video{int(camera_index)}", "--set-ctrl", f"{name}={value}"],
+        [executable, "-d", device_path, "--set-ctrl", ctrl_args],
         check=False,
         capture_output=True,
         text=True,

@@ -168,9 +168,11 @@ def test_config_example_keeps_documented_camera_profiles() -> None:
     assert example.camera.active_profile("16MP USB Camera").prefer_mjpeg is True
     assert example.camera.active_profile("16MP USB Camera").exposure == -6.0
     assert example.camera.active_profile("16MP USB Camera").uvc_controls == {
+        "auto_exposure": 1,
+        "exposure_time_absolute": 150,
         "saturation": 128,
         "gain": 100,
-        "backlight_compensation": 1,
+        "backlight_compensation": 2,
         "power_line_frequency": 1,
     }
     assert example.camera.active_profile("16MP USB Camera").adaptive_exposure.control_name == "gain"

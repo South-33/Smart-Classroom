@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from functools import wraps
 import hashlib
 import json
 from pathlib import Path
@@ -28,6 +29,8 @@ from .profile_quality import (
     rate_guest_profile,
 )
 from .utils import cosine_similarity, l2_normalize
+from .system_resources import system_memory_snapshot
+from .logging_config import preload_onnxruntime
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -38,6 +41,16 @@ LEGACY_ACTIVE_ENROLLMENT_PATH = RUNTIME_DIR / "active_enrollment.json"
 ENROLLMENT_REGISTRY_PATH = RUNTIME_DIR / "enrollment_registry.json"
 GUEST_MEMORY_PATH = RUNTIME_DIR / "guest_memory.json"
 PROFILE_QUALITY_CACHE_VERSION = 1
+
+
+def _serialize_gpu_admission(method):
+    """Prevent a new live GPU job from racing hosted enrollment setup/work."""
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self.inference_admission_lock:
+            return method(self, *args, **kwargs)
+
+    return wrapped
 
 
 def _enrollment_rating_fingerprint(embedding_backend: str, record, records, config) -> str:
@@ -162,9 +175,11 @@ class SmartCampusRuntime:
         self.profile_quality_cache_path = self.runtime_dir / "profile_quality_cache.json"
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
         self.enrollment_lock = threading.RLock()
+        self.inference_admission_lock = threading.Lock()
         self.guest_memory_lock = threading.RLock()
         self.preview_lock = threading.RLock()
         self.profile_quality_cache_lock = threading.RLock()
+        self._windows_camera_names: list[str] | None = None
         self.preview_sessions: dict[int, dict] = {}
         self.enrollment_registry = EnrollmentRegistry.load(
             self.enrollment_registry_path,
@@ -240,13 +255,16 @@ class SmartCampusRuntime:
     def _windows_camera_name_hints(self) -> list[str]:
         if sys.platform != "win32":
             return []
+        if self._windows_camera_names is not None:
+            return list(self._windows_camera_names)
         try:
             from pygrabber.dshow_graph import FilterGraph
 
             graph = FilterGraph()
             names = [str(item).strip() for item in graph.get_input_devices() if str(item).strip()]
             if names:
-                return names
+                self._windows_camera_names = names
+                return list(names)
         except Exception:
             pass
 
@@ -285,7 +303,17 @@ class SmartCampusRuntime:
                 continue
             filtered.append(cleaned)
             seen.add(cleaned)
-        return filtered
+        self._windows_camera_names = filtered
+        return list(filtered)
+
+    def refresh_camera_devices(self) -> None:
+        """Invalidate cached Windows enumeration before an explicit refresh.
+
+        DirectShow enumeration can initialize verbose third-party virtual-camera
+        drivers. Cache the result during normal preview/control operations and
+        only repeat it when the operator asks for a device refresh.
+        """
+        self._windows_camera_names = None
 
     def _linux_camera_name_hint_for_index(self, camera_index: int) -> str | None:
         if sys.platform == "win32":
@@ -603,6 +631,7 @@ class SmartCampusRuntime:
     def get_model_presets(self) -> dict:
         return {"presets": list_model_presets()}
 
+    @_serialize_gpu_admission
     def create_video_job(
         self,
         video_path: str | Path,
@@ -623,6 +652,7 @@ class SmartCampusRuntime:
         )
         return {"job_id": record.job_id, "status": record.status}
 
+    @_serialize_gpu_admission
     def create_camera_job(
         self,
         camera_index: int,
@@ -662,6 +692,7 @@ class SmartCampusRuntime:
         )
         return {"job_id": record.job_id, "status": record.status}
 
+    @_serialize_gpu_admission
     def create_camera_job_pair(
         self,
         camera_indices: dict[str, int],
@@ -724,6 +755,7 @@ class SmartCampusRuntime:
             }
         }
 
+    @_serialize_gpu_admission
     def create_preview_stream_job(
         self,
         config_payload: dict,
@@ -957,13 +989,16 @@ class SmartCampusRuntime:
         except Exception as exc:  # pragma: no cover - runtime only
             info["torch_error"] = str(exc)
         try:
-            import onnxruntime as ort
+            ort = preload_onnxruntime()
 
             info["onnxruntime_version"] = ort.__version__
             info["onnxruntime_providers"] = ort.get_available_providers()
         except Exception as exc:  # pragma: no cover - runtime only
             info["onnxruntime_error"] = str(exc)
         return info
+
+    def system_resources(self) -> dict:
+        return system_memory_snapshot()
 
     def runtime_cameras(self, max_index: int = 4) -> dict:
         from .camera_controls import linux_camera_usb_speed_mbps
@@ -972,8 +1007,10 @@ class SmartCampusRuntime:
         name_hints = self._windows_camera_name_hints()
         if name_hints:
             camera_cfg = self._load_probe_camera_config()
-            cameras = [
-                {
+            cameras = []
+            for index, name in enumerate(name_hints[:limit]):
+                resolved = camera_cfg.resolved_for_device(name)
+                cameras.append({
                     "index": index,
                     "name": name,
                     "system_name_hint": name,
@@ -987,13 +1024,13 @@ class SmartCampusRuntime:
                     "requested_fps": None,
                     "requested_backend": None,
                     "requested_fourcc": None,
-                    "profile_id": camera_cfg.resolved_profile_id(name),
-                }
-                for index, name in enumerate(name_hints[:limit])
-            ]
+                    "profile_id": resolved.profile_id,
+                    "doorway_role": resolved.camera_role or resolved.active_profile().doorway_role,
+                })
             return {"cameras": cameras}
 
         cameras: list[dict] = []
+        camera_cfg = self._load_probe_camera_config()
         for index in range(limit):
             if not self._linux_video_node_is_primary_capture(index):
                 continue
@@ -1009,6 +1046,7 @@ class SmartCampusRuntime:
 
             system_name_hint = self._camera_name_hint_for_index(index)
             name = system_name_hint or f"Camera {index}"
+            resolved_camera = camera_cfg.resolved_for_device(system_name_hint)
             width = int(frame.shape[1])
             height = int(frame.shape[0])
             fps = None if capture_report is None else capture_report.get("fps")
@@ -1028,6 +1066,7 @@ class SmartCampusRuntime:
                     "requested_backend": None if capture_report is None else capture_report.get("requested_backend"),
                     "requested_fourcc": None if capture_report is None else capture_report.get("requested_fourcc"),
                     "profile_id": None if capture_report is None else capture_report.get("profile_id"),
+                    "doorway_role": resolved_camera.camera_role or resolved_camera.active_profile().doorway_role,
                     "usb_speed_mbps": linux_camera_usb_speed_mbps(index),
                 }
             )
@@ -1041,6 +1080,13 @@ class SmartCampusRuntime:
         denoise_enabled = self.job_manager.camera_denoiser_enabled(camera_index, camera_cfg)
         controls = list_camera_controls(camera_index)
         active_profile = camera_cfg.active_profile()
+        # A reset means the matched deployment profile, not the driver's
+        # factory value and not a fuzzy match against config.example.json.
+        for ctrl in controls:
+            ctrl_name = ctrl.get("name")
+            if ctrl_name in active_profile.uvc_controls:
+                ctrl["default"] = active_profile.uvc_controls[ctrl_name]
+
         controls.extend(
             [
                 {
@@ -1063,7 +1109,7 @@ class SmartCampusRuntime:
                     "label": "Flip Vertical",
                     "type": "bool",
                     "value": int(flip_vertical),
-                    "default": int(camera_cfg.active_profile().flip_vertical),
+                    "default": int(active_profile.flip_vertical),
                     "minimum": 0,
                     "maximum": 1,
                     "step": 1,
@@ -1078,7 +1124,7 @@ class SmartCampusRuntime:
                     "label": "Flip Horizontal",
                     "type": "bool",
                     "value": int(flip_horizontal),
-                    "default": int(camera_cfg.active_profile().flip_horizontal),
+                    "default": int(active_profile.flip_horizontal),
                     "minimum": 0,
                     "maximum": 1,
                     "step": 1,
@@ -1091,18 +1137,19 @@ class SmartCampusRuntime:
             ]
         )
         if active_profile.adaptive_exposure.available:
-            label = (
-                "Face-Priority Auto Gain"
-                if active_profile.adaptive_exposure.control_name == "gain"
-                else "Face-Priority Auto Exposure"
-            )
+            auto_exp_ctrl = next((c for c in controls if c.get("name") == "auto_exposure"), None)
+            auto_exp_val = auto_exp_ctrl.get("value") if auto_exp_ctrl else active_profile.uvc_controls.get("auto_exposure", 1)
+            adaptive_enabled = bool(active_profile.adaptive_exposure.enabled)
+            if auto_exp_val is not None and int(auto_exp_val) != 1:
+                adaptive_enabled = False
+            label = "Face-Priority Auto Brightness"
             controls.insert(
                 0,
                 {
                     "name": "adaptive_exposure_enabled",
                     "label": label,
                     "type": "bool",
-                    "value": int(active_profile.adaptive_exposure.enabled),
+                    "value": int(adaptive_enabled),
                     "default": int(active_profile.adaptive_exposure.enabled),
                     "minimum": 0,
                     "maximum": 1,
@@ -1126,7 +1173,26 @@ class SmartCampusRuntime:
 
         normalized_name = str(name).strip()
         if normalized_name == "adaptive_exposure_enabled":
-            self.job_manager.set_camera_adaptive_exposure(camera_index, bool(value))
+            enabled = bool(value)
+            self.job_manager.set_camera_adaptive_exposure(camera_index, enabled)
+            if enabled:
+                # Face-Priority requires manual shutter speed mode (auto_exposure=1) and default shutter
+                try:
+                    camera_cfg = self._resolved_camera_config_for_index(camera_index)
+                    active_profile = camera_cfg.active_profile()
+                    target_shutter = (
+                        active_profile.adaptive_exposure.target_shutter_exposure
+                        or active_profile.adaptive_exposure.max_shutter_exposure
+                        or (30 if "arducam" in active_profile.doorway_role else 150)
+                    )
+                    set_camera_control(camera_index, "auto_exposure", 1)
+                    set_camera_control(camera_index, "exposure_time_absolute", target_shutter)
+                    self.job_manager.set_camera_control_state(camera_index, "auto_exposure", 1)
+                    self.job_manager.set_camera_control_state(camera_index, "exposure_time_absolute", target_shutter)
+                    self._persist_camera_control(camera_index, "auto_exposure", 1)
+                    self._persist_camera_control(camera_index, "exposure_time_absolute", target_shutter)
+                except Exception:
+                    pass
         elif normalized_name == "low_light_denoise_enabled":
             self.job_manager.set_camera_denoiser_enabled(camera_index, bool(value))
         elif normalized_name in {"flip_vertical", "flip_horizontal"}:
@@ -1144,6 +1210,10 @@ class SmartCampusRuntime:
         else:
             set_camera_control(camera_index, normalized_name, value)
             self.job_manager.set_camera_control_state(camera_index, normalized_name, value)
+            if normalized_name == "auto_exposure" and int(value) != 1:
+                # Turning on hardware Auto Exposure disables software Face-Priority
+                self.job_manager.set_camera_adaptive_exposure(camera_index, False)
+                self._persist_camera_control(camera_index, "adaptive_exposure_enabled", False)
         self._persist_camera_control(camera_index, normalized_name, value)
         return self.camera_controls(camera_index)
 
@@ -1171,6 +1241,7 @@ class SmartCampusRuntime:
         temporary = self.config_path.with_suffix(self.config_path.suffix + ".tmp")
         temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         temporary.replace(self.config_path)
+        self.config = load_config(self.config_path)
 
     def preview_camera(self, camera_index: int) -> dict:
         from .adaptive_exposure import create_adaptive_exposure_controller

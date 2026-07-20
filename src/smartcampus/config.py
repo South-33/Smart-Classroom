@@ -145,6 +145,10 @@ class AdaptiveExposureConfig:
     initial_exposure: int = 150
     min_exposure: int = 20
     max_exposure: int = 400
+    shutter_control_name: str | None = "exposure_time_absolute"
+    min_shutter_exposure: int | None = None
+    target_shutter_exposure: int | None = None
+    max_shutter_exposure: int | None = None
     face_target_luma: float = 125.0
     person_target_luma: float = 115.0
     scene_target_luma: float = 105.0
@@ -178,7 +182,7 @@ class AdaptiveExposureConfig:
     firmware_low_light_min_dwell_seconds: float = 2.0
     firmware_low_light_entry_hold_seconds: float = 0.75
     exposure_response_power: float = 1.0
-    post_write_settle_seconds: float = 0.0
+    post_write_settle_seconds: float = 0.35
     face_meter_inset_ratio: float = 0.15
     head_width_ratio: float = 0.62
     head_height_ratio: float = 0.38
@@ -491,6 +495,10 @@ def _parse_adaptive_exposure(
         initial_exposure=int(value.get("initial_exposure", default.initial_exposure)),
         min_exposure=int(value.get("min_exposure", default.min_exposure)),
         max_exposure=int(value.get("max_exposure", default.max_exposure)),
+        shutter_control_name=str(value.get("shutter_control_name", default.shutter_control_name)),
+        min_shutter_exposure=None if value.get("min_shutter_exposure") is None else int(value["min_shutter_exposure"]),
+        target_shutter_exposure=None if value.get("target_shutter_exposure") is None else int(value["target_shutter_exposure"]),
+        max_shutter_exposure=None if value.get("max_shutter_exposure") is None else int(value["max_shutter_exposure"]),
         face_target_luma=float(value.get("face_target_luma", default.face_target_luma)),
         person_target_luma=float(value.get("person_target_luma", default.person_target_luma)),
         scene_target_luma=float(value.get("scene_target_luma", default.scene_target_luma)),

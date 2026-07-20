@@ -242,7 +242,7 @@ def test_firmware_low_light_waits_for_manual_exposure_ceiling() -> None:
 
     controller.observe(dark, [], now=1.0)
     _wait_for_write(writes)
-    controller.observe(dark, [], now=1.1)
+    controller.observe(dark, [], now=1.5)
     _wait_for_write(writes, 3)
     controller.close()
 
@@ -349,7 +349,7 @@ def test_dark_scene_enters_low_light_only_at_driver_ceiling() -> None:
 
     controller.observe(frame, [], now=1.0)
     _wait_for_write(writes)
-    controller.observe(frame, [], now=1.1)
+    controller.observe(frame, [], now=1.5)
     _wait_for_write(writes, 3)
     controller.close()
 

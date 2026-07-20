@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import platform
 import sys
@@ -18,8 +19,12 @@ from .backends import backend_id_for_name
 from .config import default_app_config, default_config_payload
 from .hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env
 from .jetson_performance import JetsonPerformanceLease
+from .logging_config import configure_application_logging, preload_onnxruntime
 from .jobs import CURRENT_METRIC_WINDOW_SECONDS, ROLLING_METRIC_WINDOW_SECONDS
 from .runtime import SmartCampusRuntime
+
+
+logger = logging.getLogger(__name__)
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
     from PySide6.QtCore import QObject, QRect, Qt, QTimer, Signal
@@ -81,6 +86,7 @@ def _index_to_bool(index: int) -> bool | None:
 
 PREVIEW_FRESHNESS_WINDOW_MS = 10_000.0
 PREVIEW_CURRENT_WINDOW_MS = 2_000.0
+AUTO_DISPLAY_TOTAL_FPS = 30.0
 TERMINAL_JOB_STATUSES = {"completed", "failed", "stopped"}
 DIAGNOSTIC_HISTORY_SECONDS = 30.0
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -114,6 +120,45 @@ def _fps_from_timestamp_window(timestamps_ms: deque[float], current_timestamp_ms
     if elapsed_ms <= 0.0:
         return None
     return (len(values) - 1) * 1000.0 / elapsed_ms
+
+
+def _default_camera_indices(cameras: list[dict]) -> dict[str, int | None]:
+    """Choose configured physical doorway cameras before virtual devices."""
+    if not cameras:
+        return {"A": None, "B": None}
+
+    def is_virtual(camera: dict) -> bool:
+        name = str(camera.get("name") or "").casefold()
+        return any(marker in name for marker in ("virtual", "obs camera", "manycam", "ndi video"))
+
+    def first_matching(predicate, *, exclude: set[int] | None = None) -> int | None:
+        excluded = exclude or set()
+        for camera in cameras:
+            index = int(camera["index"])
+            if index not in excluded and predicate(camera):
+                return index
+        return None
+
+    primary = first_matching(lambda item: item.get("doorway_role") == "outside_cam")
+    if primary is None:
+        primary = first_matching(
+            lambda item: item.get("profile_id") not in {None, "", "default"} and not is_virtual(item)
+        )
+    if primary is None:
+        primary = first_matching(lambda item: not is_virtual(item))
+    if primary is None:
+        primary = int(cameras[0]["index"])
+
+    excluded = {primary}
+    secondary = first_matching(lambda item: item.get("doorway_role") == "inside_cam", exclude=excluded)
+    if secondary is None:
+        secondary = first_matching(
+            lambda item: item.get("profile_id") not in {None, "", "default"} and not is_virtual(item),
+            exclude=excluded,
+        )
+    if secondary is None:
+        secondary = first_matching(lambda item: not is_virtual(item), exclude=excluded)
+    return {"A": primary, "B": secondary}
 
 
 class _PreviewFreshnessMonitor:
@@ -366,25 +411,14 @@ class _FullscreenToolbar(QWidget):  # pragma: no cover - manual desktop surface
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.setObjectName("fullscreenToolbar")
-        self.setMouseTracking(True)
-        self._buttons: list[QWidget] = []
-        self.setStyleSheet("background: transparent; border: none;")
+        # The deployment display is touch-first. Hover-only controls require a
+        # confusing wake-up tap, so keep this small overlay directly usable.
+        self.setStyleSheet(
+            "background: rgba(6, 10, 13, 185); border-bottom: 1px solid #1a2830;"
+        )
 
     def add_button(self, button: QWidget) -> None:
-        self._buttons.append(button)
-        button.setVisible(False)
-
-    def enterEvent(self, event) -> None:
-        self.setStyleSheet("background: rgba(6, 10, 13, 220); border-bottom: 1px solid #1a2830;")
-        for btn in self._buttons:
-            btn.setVisible(True)
-        super().enterEvent(event)
-
-    def leaveEvent(self, event) -> None:
-        self.setStyleSheet("background: transparent; border: none;")
-        for btn in self._buttons:
-            btn.setVisible(False)
-        super().leaveEvent(event)
+        button.setVisible(True)
 
 
 class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop surface
@@ -503,10 +537,6 @@ class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
         self.closed.emit()
         super().closeEvent(event)
-
-
-class _PreviewNotifier(QObject):  # pragma: no cover - exercised in manual desktop runs
-    frame_ready = Signal()
 
 
 class _CameraControlsNotifier(QObject):  # pragma: no cover - exercised in manual desktop runs
@@ -665,10 +695,17 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     CAMERA_SLOT_IDS = ("A", "B")
     ALL_STREAMS_FOCUS = "ALL"
 
-    def __init__(self, runtime: SmartCampusRuntime, *, hosted_enrollment_puller: HostedEnrollmentPuller | None = None) -> None:
+    def __init__(
+        self,
+        runtime: SmartCampusRuntime,
+        *,
+        hosted_enrollment_puller: HostedEnrollmentPuller | None = None,
+        terminal_mode: bool = False,
+    ) -> None:
         super().__init__()
         self.runtime = runtime
         self.hosted_enrollment_puller = hosted_enrollment_puller
+        self.terminal_mode = bool(terminal_mode)
         self.presets: list[dict] = []
         self.events: list[dict] = []
         self.suites: list[dict] = []
@@ -725,8 +762,6 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             slot_id: None for slot_id in self.CAMERA_SLOT_IDS
         }
         self.preview_state_lock = threading.RLock()
-        self.preview_notifier = _PreviewNotifier()
-        self.preview_notifier.frame_ready.connect(self._tick_camera_preview)
         self.camera_slot_combos: dict[str, QComboBox] = {}
         self.camera_slot_hints: dict[str, QLabel] = {}
         self.camera_control_combo: QComboBox | None = None
@@ -774,6 +809,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.camera_controls_timer.timeout.connect(self._poll_camera_control_values)
         self.camera_controls_timer.start()
 
+        self.system_resources_timer = QTimer(self)
+        self.system_resources_timer.setInterval(2000)
+        self.system_resources_timer.timeout.connect(self._refresh_system_resources)
+        self.system_resources_timer.start()
+
         self.preview_timer = QTimer(self)
         self.preview_timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.preview_timer.setInterval(16)
@@ -789,6 +829,25 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._refresh_runtime_state()
         self._refresh_benchmarks()
         self._sync_camera_ui_state()
+        if self.terminal_mode:
+            QTimer.singleShot(0, self._start_terminal_mode)
+
+    def _start_terminal_mode(self) -> None:
+        """Start the selected physical cameras and enter the touch display view."""
+        if not self.current_camera_devices:
+            self.status_message.setText("Terminal mode is waiting for camera devices")
+            QTimer.singleShot(5000, self._retry_terminal_mode)
+            return
+        if not self.active_camera_job_ids and self.current_job_id is None:
+            self._start_run()
+        if self.active_camera_job_ids:
+            self._show_visible_feeds_fullscreen()
+
+    def _retry_terminal_mode(self) -> None:
+        if not self.terminal_mode or self.active_camera_job_ids or self.current_job_id is not None:
+            return
+        self._refresh_cameras()
+        self._start_terminal_mode()
 
     def _build_ui(self) -> None:
         root = QWidget()
@@ -1101,6 +1160,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             "Other": _make_worksplit_value_label(),
         }
         self.metric_resolution = QLabel("--")
+        self.metric_memory = QLabel("--")
         self.metric_source_fps_title = QLabel("Delivered FPS")
         self.metric_source_fps_title.setObjectName("muted")
         self.metric_unique_fps_title = QLabel("Fresh FPS")
@@ -1180,6 +1240,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         metrics_layout.addWidget(res_lbl, 10, 0)
         metrics_layout.addWidget(self.metric_resolution, 10, 1, 1, 2)
 
+        memory_label = QLabel("Memory")
+        memory_label.setObjectName("muted")
+        metrics_layout.addWidget(memory_label, 11, 0)
+        metrics_layout.addWidget(self.metric_memory, 11, 1, 1, 2)
+
         metrics_layout.setColumnMinimumWidth(0, 120)
         metrics_layout.setColumnMinimumWidth(1, 170)
         metrics_layout.setColumnMinimumWidth(2, 170)
@@ -1221,8 +1286,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_pacing.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         trend_lbl = QLabel(f"Trend {DIAGNOSTIC_HISTORY_SECONDS:g}s")
         trend_lbl.setObjectName("muted")
-        metrics_layout.addWidget(trend_lbl, 11, 0)
-        metrics_layout.addWidget(self.metric_trend, 11, 1, 1, 2)
+        metrics_layout.addWidget(trend_lbl, 12, 0)
+        metrics_layout.addWidget(self.metric_trend, 12, 1, 1, 2)
         metrics_group_layout.addWidget(metrics_grid)
         layout.addWidget(metrics_group)
 
@@ -1492,7 +1557,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             editor.setCurrentIndex(max(0, selected))
             editor.currentIndexChanged.connect(
                 lambda _index, widget=editor, name=control_name: self._apply_camera_control(
-                    camera_index, name, widget.currentData()
+                    camera_index, name, widget.currentData(), refresh_ui=(name == "auto_exposure")
                 )
             )
         elif control.get("type") == "bool":
@@ -1501,7 +1566,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             editor.setChecked(bool(current_value))
             editor.stateChanged.connect(
                 lambda _state, widget=editor, name=control_name: self._apply_camera_control(
-                    camera_index, name, widget.isChecked()
+                    camera_index, name, widget.isChecked(), refresh_ui=(name == "adaptive_exposure_enabled")
                 )
             )
         else:
@@ -1514,9 +1579,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             )
             editor.setSingleStep(max(1, int(control.get("step") or 1)))
             editor.setValue(int(current_value or 0))
-            editor.editingFinished.connect(
-                lambda widget=editor, name=control_name: self._apply_camera_control(
-                    camera_index, name, widget.value()
+            editor.valueChanged.connect(
+                lambda val, name=control_name: self._apply_camera_control(
+                    camera_index, name, val, refresh_ui=False
                 )
             )
         editor.setEnabled(not disabled)
@@ -1536,7 +1601,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         row_layout.addWidget(reset_button)
         self.camera_controls_layout.addWidget(row)
 
-    def _apply_camera_control(self, camera_index: int, name: str, value: Any) -> None:
+    def _apply_camera_control(
+        self, camera_index: int, name: str, value: Any, *, refresh_ui: bool = True
+    ) -> None:
         if self._loading_camera_controls or value is None:
             return
         try:
@@ -1546,7 +1613,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self._refresh_camera_controls()
             return
         self._show_info(f"Camera {camera_index}: {name} = {value}")
-        self._refresh_camera_controls()
+        if refresh_ui:
+            self._refresh_camera_controls()
 
     def _camera_controls_tab_is_active(self) -> bool:
         return self.tabs.tabText(self.tabs.currentIndex()) == "CAMERA"
@@ -1985,6 +2053,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _show_error(self, message: str) -> None:
         self.status_message.setText(message)
+        if self.terminal_mode:
+            logger.error("%s", message)
+            return
         QMessageBox.critical(self, "SmartCampus", message)
 
     def _show_info(self, message: str) -> None:
@@ -2032,10 +2103,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             slot_id: None if self._selected_camera(slot_id) is None else int(self._selected_camera(slot_id)["index"])
             for slot_id in self.CAMERA_SLOT_IDS
         }
-        default_by_slot = {
-            "A": None if not cameras else int(cameras[0]["index"]),
-            "B": None if len(cameras) < 2 else int(cameras[1]["index"]),
-        }
+        default_by_slot = _default_camera_indices(cameras)
         for slot_id, combo in self.camera_slot_combos.items():
             combo.blockSignals(True)
             combo.clear()
@@ -2069,6 +2137,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _refresh_cameras(self) -> None:
         self._stop_camera_preview()
+        if hasattr(self.runtime, "refresh_camera_devices"):
+            self.runtime.refresh_camera_devices()
         cameras = self.runtime.runtime_cameras()["cameras"]
         self._populate_camera_list(cameras)
         if cameras:
@@ -2272,7 +2342,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _apply_display_timer_policy(self) -> None:
         if self.display_fps_cap is None or self.display_fps_cap <= 0:
-            interval_ms = 8
+            interval_ms = 16
         else:
             interval_ms = max(1, int(round(1000.0 / float(self.display_fps_cap))))
         self.preview_timer.setInterval(interval_ms)
@@ -2290,7 +2360,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _display_interval_seconds(self, *, stream_count: int) -> float:
         if self.display_fps_cap is not None and self.display_fps_cap > 0:
             return 1.0 / float(self.display_fps_cap)
-        return 0.0
+        per_stream_fps = AUTO_DISPLAY_TOTAL_FPS / max(1, int(stream_count))
+        return 1.0 / per_stream_fps
 
     def _should_render_slot(
         self,
@@ -2731,10 +2802,6 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                         "_preview_sequence": sequence,
                     }
                     self.preview_errors_by_slot[target_slot_id] = None
-            try:
-                self.preview_notifier.frame_ready.emit()
-            except RuntimeError:
-                pass
             if bool(owner_freshness.get("is_repeated")):
                 reported_fps = payload.get("fps")
                 if reported_fps is not None:
@@ -3116,6 +3183,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         running_payloads: dict[str, dict] = {}
         finished_running: list[tuple[str, dict]] = []
         finished_stopping: list[tuple[str, dict]] = []
+        terminal_mode_retry = False
 
         for slot_id, job_id in list(self.active_camera_job_ids.items()):
             try:
@@ -3219,6 +3287,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.live_last_render_time_by_slot[slot_id] = None
             terminal_status = payload.get("status") or "completed"
             if terminal_status == "failed":
+                terminal_mode_retry = terminal_mode_retry or self.terminal_mode
                 self._show_error(f"Camera {slot_id} failed: {payload.get('error') or 'Run failed'}")
             else:
                 self._show_info(f"Camera {slot_id} job {payload.get('job_id')} {terminal_status}")
@@ -3236,6 +3305,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self._set_metric_mode("idle")
             self._set_run_button_idle()
             self._preview_selected_camera("A")
+            if terminal_mode_retry:
+                QTimer.singleShot(5000, self._retry_terminal_mode)
         self._sync_camera_ui_state()
 
     def _finalize_active_job(self, payload: dict) -> None:
@@ -3517,9 +3588,27 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             return
         self.status_message.setText(self.hosted_enrollment_puller.status_text())
 
+    def _refresh_system_resources(self) -> None:
+        resources = self.runtime.system_resources()
+        available = resources.get("memory_available_bytes")
+        total = resources.get("memory_total_bytes")
+        rss = resources.get("process_rss_bytes")
+        pressure = str(resources.get("memory_pressure") or "unknown")
+        if not isinstance(available, int) or not isinstance(total, int) or total <= 0:
+            self.metric_memory.setText("unavailable")
+            return
+        parts = [f"{available / (1024 ** 3):.1f}/{total / (1024 ** 3):.1f} GiB free"]
+        if isinstance(rss, int):
+            parts.append(f"app {rss / (1024 ** 3):.1f} GiB")
+        if pressure != "normal":
+            parts.append(pressure.upper())
+        self.metric_memory.setText(" | ".join(parts))
+
     def closeEvent(self, event) -> None:  # pragma: no cover - UI surface
         if hasattr(self, "camera_controls_timer") and self.camera_controls_timer.isActive():
             self.camera_controls_timer.stop()
+        if hasattr(self, "system_resources_timer") and self.system_resources_timer.isActive():
+            self.system_resources_timer.stop()
         if hasattr(self, "refresh_timer") and self.refresh_timer.isActive():
             self.refresh_timer.stop()
         if hasattr(self, "ui_timer") and self.ui_timer.isActive():
@@ -3763,17 +3852,24 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         target_label = self.stage_labels.get(slot_id)
         if target_label is not None:
             image_height, image_width = frame.shape[:2]
-            w, h = target_label.width(), target_label.height()
-            if w > 0 and h > 0 and image_width > 0 and image_height > 0:
-                scaling_mode = getattr(target_label, "_scaling_mode", "fit")
-                if scaling_mode == "cover":
-                    scale = max(float(w) / float(image_width), float(h) / float(image_height))
+            render_targets = [target_label]
+            fullscreen = self._fullscreen_stage_window
+            if fullscreen is not None and slot_id in fullscreen.labels:
+                render_targets.append(fullscreen.labels[slot_id])
+            scales: list[float] = []
+            for render_target in render_targets:
+                w, h = render_target.width(), render_target.height()
+                if w <= 0 or h <= 0 or image_width <= 0 or image_height <= 0:
+                    continue
+                if getattr(render_target, "_scaling_mode", "fit") == "cover":
+                    scales.append(max(float(w) / float(image_width), float(h) / float(image_height)))
                 else:
-                    scale = min(float(w) / float(image_width), float(h) / float(image_height))
-                if scale < 1.0:
-                    resized_width = max(1, int(round(float(image_width) * scale)))
-                    resized_height = max(1, int(round(float(image_height) * scale)))
-                    frame = cv2.resize(frame, (resized_width, resized_height), interpolation=cv2.INTER_AREA)
+                    scales.append(min(float(w) / float(image_width), float(h) / float(image_height)))
+            scale = min(1.0, max(scales, default=1.0))
+            if scale < 1.0:
+                resized_width = max(1, int(round(float(image_width) * scale)))
+                resized_height = max(1, int(round(float(image_height) * scale)))
+                frame = cv2.resize(frame, (resized_width, resized_height), interpolation=cv2.INTER_AREA)
 
         frame = np.ascontiguousarray(frame)
         height, width = frame.shape[:2]
@@ -3828,7 +3924,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             source = self.stage_labels[slot_id]
             target = window.labels[slot_id]
             if hasattr(source, "frameImage") and source.frameImage() is not None:
-                target.setFrameImage(source.frameImage().copy())
+                target.setFrameImage(source.frameImage())
             elif source.pixmap() is not None and not source.pixmap().isNull():
                 target.setFrameImage(source.pixmap().toImage())
             else:
@@ -3851,7 +3947,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         window = self._fullscreen_stage_window
         if window is None or slot_id not in window.labels:
             return
-        window.labels[slot_id].setFrameImage(image.copy())
+        window.labels[slot_id].setFrameImage(image)
 
     def _select_frame_index(self, index: int) -> None:
         if self.current_job_id is None or not self.frame_history:
@@ -4212,6 +4308,11 @@ def parse_args(argv: list[str] | None = None) -> tuple[argparse.Namespace, list[
             "Jetson runtime config on Jetson, otherwise config.json."
         ),
     )
+    parser.add_argument(
+        "--terminal",
+        action="store_true",
+        help="Auto-start the default physical cameras and open the touch fullscreen view.",
+    )
     return parser.parse_known_args(argv)
 
 
@@ -4240,6 +4341,9 @@ def main() -> None:  # pragma: no cover - exercised manually when desktop deps a
     if QApplication is None:
         raise RuntimeError("PySide6 is not installed. Run: pip install -e .[desktop]")
     args, qt_args = parse_args(sys.argv[1:])
+    configure_application_logging()
+    if _looks_like_jetson():
+        preload_onnxruntime()
     performance_lease = JetsonPerformanceLease()
     performance_lease.acquire()
     try:
@@ -4247,11 +4351,22 @@ def main() -> None:  # pragma: no cover - exercised manually when desktop deps a
         app.setApplicationName("SmartCampus Desktop")
         app.aboutToQuit.connect(performance_lease.release)
         runtime = SmartCampusRuntime(config_path=resolve_desktop_config_path(args.config))
-        hosted_enrollment_puller = hosted_enrollment_puller_from_env(runtime)
-        if hosted_enrollment_puller is not None:
+        hosted_enrollment_puller = hosted_enrollment_puller_from_env(
+            runtime,
+            limit=1 if args.terminal else 3,
+        )
+        if hosted_enrollment_puller is not None and not args.terminal:
             hosted_enrollment_puller.start()
-        window = DesktopWindow(runtime, hosted_enrollment_puller=hosted_enrollment_puller)
+        window = DesktopWindow(
+            runtime,
+            hosted_enrollment_puller=hosted_enrollment_puller,
+            terminal_mode=args.terminal,
+        )
         window.show()
+        if hosted_enrollment_puller is not None and args.terminal:
+            # The window's queued terminal startup runs first and registers the
+            # live jobs; hosted GPU admission then sees them and yields.
+            QTimer.singleShot(0, hosted_enrollment_puller.start)
         exit_code = app.exec()
     finally:
         performance_lease.release()

@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import asdict, dataclass, field
 import json
+import logging
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import queue
@@ -24,6 +25,8 @@ from .pipeline import DoorwayPipeline
 from .types import TrackSnapshot
 from .utils import cosine_similarity, l2_normalize
 
+
+logger = logging.getLogger(__name__)
 
 ENROLLMENT_CAPTURE_PLAN = (
     ("frontal", 1, "Look forward and hold steady"),
@@ -48,6 +51,28 @@ DUAL_CAMERA_BATCH_WAIT_FRACTION = 0.75
 DUAL_CAMERA_BATCH_WAIT_SLACK_FRACTION = 0.15
 DUAL_CAMERA_BATCH_WAIT_MIN_SLACK_SECONDS = 0.001
 DUAL_CAMERA_BATCH_WAIT_MAX_SLACK_SECONDS = 0.006
+CAMERA_READ_FAILURES_BEFORE_RECONNECT = 3
+CAMERA_RECONNECT_INITIAL_DELAY_SECONDS = 0.25
+CAMERA_RECONNECT_MAX_DELAY_SECONDS = 5.0
+
+
+def _wait_until_camera_retry(
+    delay_seconds: float,
+    *stop_events: threading.Event,
+) -> bool:
+    """Wait for a camera retry while remaining responsive to every stop event."""
+    deadline = time.monotonic() + max(0.0, delay_seconds)
+    while True:
+        if any(event.is_set() for event in stop_events):
+            return False
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.0:
+            return True
+        stop_events[0].wait(min(0.1, remaining))
+
+
+def _camera_retry_is_logworthy(attempt: int) -> bool:
+    return attempt <= 3 or attempt & (attempt - 1) == 0 or attempt % 12 == 0
 
 
 def dual_camera_batch_wait_seconds(fps_values: list[float | None] | tuple[float | None, ...]) -> float:
@@ -222,7 +247,7 @@ def _enrollment_sample_from_session_sample(sample: EnrollmentAcceptedSample, *, 
 _MAX_TRACK_OBSERVATIONS_PER_TRACK = 200
 
 # How many completed / failed / stopped jobs to keep in memory after they
-# finish.  Older jobs are evicted; their metadata is already on disk.
+# finish. Older jobs are evicted; their metadata is already on disk.
 _MAX_COMPLETED_JOBS_RETAINED = 10
 
 
@@ -660,15 +685,73 @@ class JobManager:
             event_file = events_path.open("w", encoding="utf-8")
             frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
             frame_writer = self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline)
-            capture, capture_negotiation = open_video_capture(camera_index, config.camera)
-            if not capture.isOpened():
-                raise RuntimeError(f"Unable to open source: {camera_index}")
-            ok, probe = capture.read()
-            if not ok or probe is None or probe.size == 0:
-                raise RuntimeError(f"Unable to read frames from source: {camera_index}")
-            probe = self.normalize_camera_frame(camera_index, probe, config.camera)
-            if not _frame_has_signal(probe):
-                raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
+            capture_negotiation = None
+            probe = None
+            startup_attempts = 0
+            startup_delay_seconds = CAMERA_RECONNECT_INITIAL_DELAY_SECONDS
+            while not record.stop_event.is_set():
+                candidate = None
+                try:
+                    candidate, candidate_negotiation = open_video_capture(camera_index, config.camera)
+                    ok, candidate_probe = candidate.read() if candidate.isOpened() else (False, None)
+                    if ok and candidate_probe is not None and candidate_probe.size > 0:
+                        candidate_probe = self.normalize_camera_frame(
+                            camera_index,
+                            candidate_probe,
+                            config.camera,
+                        )
+                        if _frame_has_signal(candidate_probe):
+                            capture = candidate
+                            capture_negotiation = candidate_negotiation
+                            probe = candidate_probe
+                            if startup_attempts:
+                                with self._lock:
+                                    record.metrics["camera_reconnects"] = int(
+                                        record.metrics.get("camera_reconnects", 0)
+                                    ) + 1
+                                    record.metrics["camera_connection_state"] = "connected"
+                                    record.metrics["camera_last_error"] = None
+                                logger.info(
+                                    "Camera %s connected after %s startup attempt(s)",
+                                    camera_index,
+                                    startup_attempts,
+                                )
+                            break
+                except Exception as exc:
+                    startup_error = f"{type(exc).__name__}: {exc}"
+                else:
+                    startup_error = f"Camera {camera_index} is not delivering a valid signal"
+                if candidate is not None:
+                    try:
+                        candidate.release()
+                    except Exception:
+                        pass
+                startup_attempts += 1
+                if _camera_retry_is_logworthy(startup_attempts):
+                    logger.warning(
+                        "Camera %s is unavailable at startup (attempt %s): %s",
+                        camera_index,
+                        startup_attempts,
+                        startup_error,
+                    )
+                with self._lock:
+                    record.metrics["camera_connection_state"] = "connecting"
+                    record.metrics["camera_reconnect_attempts"] = startup_attempts
+                    record.metrics["camera_last_error"] = startup_error
+                if not _wait_until_camera_retry(
+                    startup_delay_seconds,
+                    record.stop_event,
+                ):
+                    break
+                startup_delay_seconds = min(
+                    CAMERA_RECONNECT_MAX_DELAY_SECONDS,
+                    startup_delay_seconds * 2.0,
+                )
+            if capture is None or probe is None:
+                with self._lock:
+                    record.status = "stopped"
+                    record.error = None
+                return
             denoise_enabled = self.camera_denoiser_enabled(camera_index, config.camera)
             camera_denoiser = (
                 create_camera_denoiser(config.camera, enabled=True)
@@ -698,6 +781,16 @@ class JobManager:
                 capture_negotiation.delivered_height = height
                 capture_info = asdict(capture_negotiation)
             self._record_source_info(record, float(fps), width, height, capture_info)
+            logger.info(
+                "Camera %s started profile=%s source=%sx%s@%s detector=%s face=%s",
+                camera_index,
+                config.camera.profile_id,
+                width,
+                height,
+                fps,
+                config.model.yolo_model,
+                config.model.face_backend,
+            )
 
             pipeline_wall_start = time.monotonic()
             capture_freshness_monitor = _FrameFreshnessMonitor()
@@ -713,18 +806,95 @@ class JobManager:
             )
 
             def _reader() -> None:
-                nonlocal read_state
+                nonlocal capture, read_state
                 next_frame_index = 1
                 previous_timestamp_ms: float | None = None
                 observed_period_seconds = read_state.period_seconds
+                consecutive_read_failures = 0
+                reconnect_attempts = int(record.metrics.get("camera_reconnect_attempts", 0))
+
+                def _set_connection_metrics(state: str, *, error: str | None = None) -> None:
+                    with self._lock:
+                        record.metrics["camera_connection_state"] = state
+                        record.metrics["camera_reconnect_attempts"] = reconnect_attempts
+                        record.metrics["camera_last_error"] = error
+
+                def _reconnect() -> np.ndarray | None:
+                    nonlocal capture, reconnect_attempts
+                    try:
+                        capture.release()
+                    except Exception:
+                        pass
+                    delay_seconds = CAMERA_RECONNECT_INITIAL_DELAY_SECONDS
+                    while not stop_reader.is_set() and not record.stop_event.is_set():
+                        reconnect_attempts += 1
+                        message = f"Camera {camera_index} read failed; reconnect attempt {reconnect_attempts}"
+                        if _camera_retry_is_logworthy(reconnect_attempts):
+                            logger.warning("%s", message)
+                        _set_connection_metrics("reconnecting", error=message)
+                        if not _wait_until_camera_retry(delay_seconds, stop_reader, record.stop_event):
+                            return None
+                        candidate = None
+                        try:
+                            candidate, _negotiation = open_video_capture(camera_index, config.camera)
+                            ok, recovered_frame = candidate.read() if candidate.isOpened() else (False, None)
+                            if (
+                                ok
+                                and recovered_frame is not None
+                                and recovered_frame.size > 0
+                            ):
+                                normalized_recovered_frame = self.normalize_camera_frame(
+                                    camera_index,
+                                    recovered_frame,
+                                    config.camera,
+                                )
+                                if _frame_has_signal(normalized_recovered_frame):
+                                    capture = candidate
+                                    with self._lock:
+                                        record.metrics["camera_reconnects"] = int(
+                                            record.metrics.get("camera_reconnects", 0)
+                                        ) + 1
+                                    _set_connection_metrics("connected")
+                                    logger.info(
+                                        "Camera %s recovered after %s reconnect attempt(s)",
+                                        camera_index,
+                                        reconnect_attempts,
+                                    )
+                                    return recovered_frame
+                        except Exception as exc:
+                            message = f"{type(exc).__name__}: {exc}"
+                            _set_connection_metrics("reconnecting", error=message)
+                        if candidate is not None:
+                            try:
+                                candidate.release()
+                            except Exception:
+                                pass
+                        delay_seconds = min(
+                            CAMERA_RECONNECT_MAX_DELAY_SECONDS,
+                            delay_seconds * 2.0,
+                        )
+                    return None
+
+                _set_connection_metrics("connected")
                 try:
                     while not stop_reader.is_set() and not record.stop_event.is_set():
-                        ok, frame = capture.read()
+                        try:
+                            ok, frame = capture.read()
+                        except Exception:
+                            ok, frame = False, None
                         if not ok or frame is None or frame.size == 0:
-                            with read_condition:
-                                read_state.ended = True
-                                read_condition.notify_all()
-                            return
+                            consecutive_read_failures += 1
+                            if consecutive_read_failures < CAMERA_READ_FAILURES_BEFORE_RECONNECT:
+                                if not _wait_until_camera_retry(0.05, stop_reader, record.stop_event):
+                                    break
+                                continue
+                            frame = _reconnect()
+                            if frame is None:
+                                break
+                            consecutive_read_failures = 0
+                            previous_timestamp_ms = None
+                        else:
+                            consecutive_read_failures = 0
                         frame = self.normalize_camera_frame(camera_index, frame, config.camera)
                         if exposure_controller is not None:
                             exposure_controller.observe(frame, ())
@@ -758,6 +928,7 @@ class JobManager:
                 with read_condition:
                     read_state.ended = True
                     read_condition.notify_all()
+                _set_connection_metrics("stopped" if record.stop_event.is_set() else "ended")
 
             reader_thread = threading.Thread(target=_reader, daemon=True)
             reader_thread.start()
@@ -1100,17 +1271,83 @@ class JobManager:
                     )
                     continue
 
-                capture, capture_negotiation = open_video_capture(camera_index, config.camera)
-                if not capture.isOpened():
-                    raise RuntimeError(f"Unable to open source: {camera_index}")
-                ok, probe = capture.read()
-                if not ok or probe is None or probe.size == 0:
-                    capture.release()
-                    raise RuntimeError(f"Unable to read frames from source: {camera_index}")
-                probe = self.normalize_camera_frame(camera_index, probe, config.camera)
-                if not _frame_has_signal(probe):
-                    capture.release()
-                    raise RuntimeError(f"Camera opened without a valid signal: {camera_index}")
+                capture = None
+                capture_negotiation = None
+                probe = None
+                startup_attempts = 0
+                startup_delay_seconds = CAMERA_RECONNECT_INITIAL_DELAY_SECONDS
+                slot_stop_events = tuple(
+                    records[source_slot_id].stop_event
+                    for source_slot_id in source_slots[camera_index]
+                )
+                while not any(event.is_set() for event in slot_stop_events):
+                    candidate = None
+                    try:
+                        candidate, candidate_negotiation = open_video_capture(camera_index, config.camera)
+                        ok, candidate_probe = candidate.read() if candidate.isOpened() else (False, None)
+                        if ok and candidate_probe is not None and candidate_probe.size > 0:
+                            candidate_probe = self.normalize_camera_frame(
+                                camera_index,
+                                candidate_probe,
+                                config.camera,
+                            )
+                            if _frame_has_signal(candidate_probe):
+                                capture = candidate
+                                capture_negotiation = candidate_negotiation
+                                probe = candidate_probe
+                                if startup_attempts:
+                                    with self._lock:
+                                        for source_slot_id in source_slots[camera_index]:
+                                            source_record = records[source_slot_id]
+                                            source_record.metrics["camera_reconnects"] = int(
+                                                source_record.metrics.get("camera_reconnects", 0)
+                                            ) + 1
+                                            source_record.metrics["camera_connection_state"] = "connected"
+                                            source_record.metrics["camera_last_error"] = None
+                                    logger.info(
+                                        "Camera %s connected after %s startup attempt(s)",
+                                        camera_index,
+                                        startup_attempts,
+                                    )
+                                break
+                    except Exception as exc:
+                        startup_error = f"{type(exc).__name__}: {exc}"
+                    else:
+                        startup_error = f"Camera {camera_index} is not delivering a valid signal"
+                    if candidate is not None:
+                        try:
+                            candidate.release()
+                        except Exception:
+                            pass
+                    startup_attempts += 1
+                    if _camera_retry_is_logworthy(startup_attempts):
+                        logger.warning(
+                            "Camera %s is unavailable at startup (attempt %s): %s",
+                            camera_index,
+                            startup_attempts,
+                            startup_error,
+                        )
+                    with self._lock:
+                        for source_slot_id in source_slots[camera_index]:
+                            source_record = records[source_slot_id]
+                            source_record.metrics["camera_connection_state"] = "connecting"
+                            source_record.metrics["camera_reconnect_attempts"] = startup_attempts
+                            source_record.metrics["camera_last_error"] = startup_error
+                    if not _wait_until_camera_retry(
+                        startup_delay_seconds,
+                        *slot_stop_events,
+                    ):
+                        break
+                    startup_delay_seconds = min(
+                        CAMERA_RECONNECT_MAX_DELAY_SECONDS,
+                        startup_delay_seconds * 2.0,
+                    )
+                if capture is None or probe is None:
+                    with self._lock:
+                        for source_record in records.values():
+                            source_record.status = "stopped"
+                            source_record.error = None
+                    return
                 denoiser = (
                     create_camera_denoiser(config.camera, enabled=True)
                     if self.camera_denoiser_enabled(camera_index, config.camera)
@@ -1168,6 +1405,13 @@ class JobManager:
             ]
             if hasattr(detector, "set_frame_rates"):
                 detector.set_frame_rates(tracker_frame_rates)
+            logger.info(
+                "Dual-camera pipeline started cameras=%s detector=%s face=%s rates=%s",
+                [camera_indices[slot_id] for slot_id in ordered_slots],
+                first_config.model.yolo_model,
+                first_config.model.face_backend,
+                tracker_frame_rates,
+            )
 
             batch_wait_seconds = dual_camera_batch_wait_seconds(tuple(source_reported_fps.values()))
             with self._lock:
@@ -1197,24 +1441,120 @@ class JobManager:
             def _reader(camera_index: int, slots: list[str]) -> None:
                 capture = source_captures[camera_index]
                 config = source_configs[camera_index]
-                denoiser = source_denoisers.get(camera_index)
                 next_frame_index = 1
                 previous_timestamp_ms: float | None = None
+                consecutive_read_failures = 0
+                reconnect_attempts = max(
+                    int(records[slot_id].metrics.get("camera_reconnect_attempts", 0))
+                    for slot_id in slots
+                )
                 observed_period_seconds = (
                     1.0 / source_reported_fps[camera_index]
                     if source_reported_fps.get(camera_index) is not None and float(source_reported_fps[camera_index] or 0.0) > 0.0
                     else None
                 )
+
+                def _stopping() -> bool:
+                    return stop_readers.is_set() or any(
+                        records[slot_id].stop_event.is_set()
+                        for slot_id in slots
+                    )
+
+                def _set_connection_metrics(state: str, *, error: str | None = None) -> None:
+                    with self._lock:
+                        for slot_id in slots:
+                            records[slot_id].metrics["camera_connection_state"] = state
+                            records[slot_id].metrics["camera_reconnect_attempts"] = reconnect_attempts
+                            records[slot_id].metrics["camera_last_error"] = error
+
+                def _reconnect() -> np.ndarray | None:
+                    nonlocal capture, reconnect_attempts
+                    try:
+                        capture.release()
+                    except Exception:
+                        pass
+                    delay_seconds = CAMERA_RECONNECT_INITIAL_DELAY_SECONDS
+                    slot_stop_events = tuple(records[slot_id].stop_event for slot_id in slots)
+                    while not _stopping():
+                        reconnect_attempts += 1
+                        message = f"Camera {camera_index} read failed; reconnect attempt {reconnect_attempts}"
+                        if _camera_retry_is_logworthy(reconnect_attempts):
+                            logger.warning("%s", message)
+                        _set_connection_metrics("reconnecting", error=message)
+                        if not _wait_until_camera_retry(
+                            delay_seconds,
+                            stop_readers,
+                            *slot_stop_events,
+                        ):
+                            return None
+                        candidate = None
+                        try:
+                            candidate, _negotiation = open_video_capture(camera_index, config.camera)
+                            ok, recovered_frame = candidate.read() if candidate.isOpened() else (False, None)
+                            if (
+                                ok
+                                and recovered_frame is not None
+                                and recovered_frame.size > 0
+                            ):
+                                normalized_recovered_frame = self.normalize_camera_frame(
+                                    camera_index,
+                                    recovered_frame,
+                                    config.camera,
+                                )
+                                if _frame_has_signal(normalized_recovered_frame):
+                                    capture = candidate
+                                    source_captures[camera_index] = candidate
+                                    with self._lock:
+                                        for slot_id in slots:
+                                            record = records[slot_id]
+                                            record.metrics["camera_reconnects"] = int(
+                                                record.metrics.get("camera_reconnects", 0)
+                                            ) + 1
+                                    _set_connection_metrics("connected")
+                                    logger.info(
+                                        "Camera %s recovered after %s reconnect attempt(s)",
+                                        camera_index,
+                                        reconnect_attempts,
+                                    )
+                                    return recovered_frame
+                        except Exception as exc:
+                            message = f"{type(exc).__name__}: {exc}"
+                            _set_connection_metrics("reconnecting", error=message)
+                        if candidate is not None:
+                            try:
+                                candidate.release()
+                            except Exception:
+                                pass
+                        delay_seconds = min(
+                            CAMERA_RECONNECT_MAX_DELAY_SECONDS,
+                            delay_seconds * 2.0,
+                        )
+                    return None
+
+                _set_connection_metrics("connected")
                 try:
-                    while not stop_readers.is_set() and not any(records[slot_id].stop_event.is_set() for slot_id in slots):
-                        ok, frame = capture.read()
+                    while not _stopping():
+                        try:
+                            ok, frame = capture.read()
+                        except Exception:
+                            ok, frame = False, None
                         if not ok or frame is None or frame.size == 0:
-                            with read_condition:
-                                for slot_id in slots:
-                                    read_states[slot_id].error = f"Unable to read frames from source: {camera_index}"
-                                    read_states[slot_id].ended = True
-                                read_condition.notify_all()
-                            return
+                            consecutive_read_failures += 1
+                            if consecutive_read_failures < CAMERA_READ_FAILURES_BEFORE_RECONNECT:
+                                if not _wait_until_camera_retry(
+                                    0.05,
+                                    stop_readers,
+                                    *(records[slot_id].stop_event for slot_id in slots),
+                                ):
+                                    break
+                                continue
+                            frame = _reconnect()
+                            if frame is None:
+                                break
+                            consecutive_read_failures = 0
+                            previous_timestamp_ms = None
+                        else:
+                            consecutive_read_failures = 0
                         frame = self.normalize_camera_frame(camera_index, frame, config.camera)
                         exposure_controller = source_exposure_controllers.get(camera_index)
                         if exposure_controller is not None:
@@ -1254,6 +1594,7 @@ class JobManager:
                     for slot_id in slots:
                         read_states[slot_id].ended = True
                     read_condition.notify_all()
+                _set_connection_metrics("stopped" if _stopping() else "ended")
 
             for camera_index, slots in source_slots.items():
                 reader = threading.Thread(target=_reader, args=(camera_index, list(slots)), daemon=True)
@@ -1579,6 +1920,8 @@ class JobManager:
                         frame_started_by_slot[slot_id],
                     )
 
+            executor.shutdown(wait=True)
+            executor = None
             with self._lock:
                 for slot_id, record in records.items():
                     record.analysis = self._build_analysis_locked(record)
@@ -1587,6 +1930,9 @@ class JobManager:
                     self._release_job_memory_locked(record)
                 self._prune_completed_jobs_locked()
         except Exception as exc:  # pragma: no cover - runtime surface
+            if "executor" in locals() and executor is not None:
+                executor.shutdown(wait=True)
+                executor = None
             with self._lock:
                 for record in records.values():
                     if record.status not in {"completed", "stopped"}:
@@ -1600,7 +1946,7 @@ class JobManager:
             if "read_condition" in locals():
                 with read_condition:
                     read_condition.notify_all()
-            if "executor" in locals():
+            if "executor" in locals() and executor is not None:
                 executor.shutdown(wait=True)
             for reader in locals().get("reader_threads", []):
                 reader.join(timeout=1.0)
@@ -1891,7 +2237,10 @@ class JobManager:
                 return None
             return {
                 "frame_index": int(record.latest_stage_frame_index),
-                "frame": np.array(record.latest_stage_frame, copy=True),
+                # Published render frames are immutable and replaced atomically;
+                # retaining this reference is safe and avoids a full-frame copy
+                # on every UI poll.
+                "frame": record.latest_stage_frame,
             }
 
     def _track_snapshot_payload(self, track: TrackSnapshot, *, include_session: bool = False, record: JobRecord | None = None) -> dict:
@@ -2336,7 +2685,8 @@ class JobManager:
                     for event in (getattr(pipeline, "last_reconciled_entry_events", []) if pipeline is not None else [])
                 ]
 
-            latest_stage_frame = np.array(rendered_frame, copy=True)
+            latest_stage_frame = np.asarray(rendered_frame)
+            latest_stage_frame.setflags(write=False)
             with self._lock:
                 record.latest_tracks = snapshots
                 record.latest_reconciled_entry_events = reconciled_entry_events
@@ -2374,7 +2724,9 @@ class JobManager:
                 return
 
             with self._lock:
-                record.latest_stage_frame = np.array(frame, copy=True)
+                latest_stage_frame = np.asarray(frame)
+                latest_stage_frame.setflags(write=False)
+                record.latest_stage_frame = latest_stage_frame
                 record.latest_stage_frame_index = int(frame_index)
                 record.latest_frame_bytes_dirty = True
 
@@ -2465,8 +2817,8 @@ class JobManager:
         ]
         if len(finished) <= _MAX_COMPLETED_JOBS_RETAINED:
             return
-        # Sort by job_id (UUIDs are time-ordered in our codebase); drop oldest.
-        finished.sort(key=lambda item: item[0])
+        # Dictionaries preserve job creation order; UUID4 values do not encode
+        # time and must never be used as a chronology surrogate.
         to_remove = finished[: len(finished) - _MAX_COMPLETED_JOBS_RETAINED]
         for job_id, _ in to_remove:
             self._jobs.pop(job_id, None)
