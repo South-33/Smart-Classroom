@@ -41,6 +41,13 @@ Do not use the laptop install command on Jetson. JetPack requires NVIDIA-compati
 - `.codex/jetson.env`: ignored laptop-to-Jetson connection settings.
 - `configs/jetson.env.example`: safe template for that connection file.
 
+> [!NOTE]
+> **Why are `config.json` and `.codex/jetson_runtime_config.json` separate?**
+> They contain platform-specific differences that would crash if shared:
+> * **Camera Drivers**: Laptop config uses Windows `DirectShow/MSMF`, while Jetson uses Linux `V4L2`.
+> * **Models**: Laptop uses generic CPU PyTorch models (like `.pt` files), while Jetson uses hardware-accelerated TensorRT engines (like `.engine` files) with absolute `/home/jetsonnum` Linux paths.
+> * **Syncs**: Keeping `.codex/` git-ignored ensures that laptop development syncs never overwrite your Jetson's local hardware calibrations and doorway coordinates.
+
 Relative model and tracker paths resolve from the selected config file, not the terminal's current directory.
 
 ## Jetson Workflow
@@ -52,9 +59,12 @@ Keep source edits on the laptop and treat the Jetson as a hardware runner:
 .\dev.ps1 jetson check
 .\dev.ps1 jetson doctor
 .\dev.ps1 jetson vnc
+.\dev.ps1 jetson desktop status
 ```
 
 Use `deploy` for the normal edit-to-hardware loop. It checks the connection, syncs the safe default payload, then automatically discovers and verifies the Jetson cameras with the device-local runtime config. Use `check` when the code is already deployed. New contributors should start with these commands; `plan`, `sync`, `shell`, `exec`, and `script` are escape hatches for unusual work.
+
+The 24/7 terminal process is managed with `dev.ps1 jetson desktop install|status|restart|logs|uninstall`; see [jetson.md](jetson.md) for the recovery contract.
 
 The first setup step is copying `configs/jetson.env.example` to `.codex/jetson.env` and replacing its local values. Put the stable Tailscale address first in `JETSON_HOSTS`, followed by LAN and cable-only fallbacks. Every helper selects the first endpoint with a reachable SSH port, so moving between school, home, Ethernet, and USB does not require editing config or setting an environment variable. `SMARTCAMPUS_JETSON_HOST` remains available as a one-command override. Do not put passwords, private URLs, or tokens in tracked files.
 

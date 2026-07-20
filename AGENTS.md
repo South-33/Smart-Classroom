@@ -1,7 +1,7 @@
 This is the project's AGENTS.md
 
 # Notes
-- `src/smartcampus/config.py` is the portable config/schema source of truth; keep `default_app_config()`, `default_config_payload()`, and non-hardware sections of `config.example.json` aligned, while `config.json` and ignored `.codex/jetson_runtime_config.json` remain deployment-specific.
+- `src/smartcampus/config.py` is the config/schema truth. Keep `config.json` (laptop/git defaults) and ignored `.codex/jetson_runtime_config.json` (Jetson-specific calibrations, V4L2 drivers, and TensorRT engines) separate to prevent overwriting edge-specific paths or drivers during laptop syncs.
 - Use `dev.ps1` for normal laptop work and `dev.ps1 jetson ...` / `tools/jetson.ps1` for remote work; machine-specific SSH facts belong only in ignored `.codex/jetson.env`, templated by `configs/jetson.env.example`.
 - Use `dev.ps1 jetson deploy` for the normal edit-to-Jetson loop and `dev.ps1 jetson check` to rerun hardware verification; lower-level Jetson helpers are escape hatches, not the default workflow.
 - Offline Jetson links use direct Ethernet `192.168.77.1 -> 192.168.77.2` (preferred) or NVIDIA USB-C/RNDIS `192.168.55.100 -> 192.168.55.1`; configure the Windows side with `dev.ps1 link ...` and keep gateways off these point-to-point profiles.
