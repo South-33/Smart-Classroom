@@ -1536,6 +1536,22 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         finally:
             self._loading_camera_controls = False
 
+    @staticmethod
+    def _sync_checkbox_label_and_style(editor: QCheckBox, is_checked: bool) -> None:
+        if is_checked:
+            editor.setText("✓ Enabled")
+            editor.setStyleSheet(
+                "QCheckBox { color: #50e098; font-weight: bold; font-family: 'Consolas', monospace; font-size: 13px; } "
+                "QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #28a068; background: #0d3020; border-radius: 2px; } "
+                "QCheckBox::indicator:checked { background: #1a6040; border-color: #50e098; }"
+            )
+        else:
+            editor.setText("Disabled")
+            editor.setStyleSheet(
+                "QCheckBox { color: #6a8090; font-weight: normal; font-family: 'Consolas', monospace; font-size: 13px; } "
+                "QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #2a3848; background: #10141a; border-radius: 2px; }"
+            )
+
     def _add_camera_control_row(self, camera_index: int, control: dict) -> None:
         if self.camera_controls_layout is None:
             return
@@ -1561,12 +1577,17 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 )
             )
         elif control.get("type") == "bool":
-            editor = QCheckBox("Enabled")
+            is_checked = bool(current_value)
+            editor = QCheckBox()
+            self._sync_checkbox_label_and_style(editor, is_checked)
             editor.setAccessibleName(str(control.get("label") or control_name))
-            editor.setChecked(bool(current_value))
+            editor.setChecked(is_checked)
             editor.stateChanged.connect(
-                lambda _state, widget=editor, name=control_name: self._apply_camera_control(
-                    camera_index, name, widget.isChecked(), refresh_ui=(name == "adaptive_exposure_enabled")
+                lambda state, widget=editor, name=control_name: (
+                    self._sync_checkbox_label_and_style(widget, bool(state)),
+                    self._apply_camera_control(
+                        camera_index, name, widget.isChecked(), refresh_ui=(name == "adaptive_exposure_enabled")
+                    )
                 )
             )
         else:
@@ -1701,8 +1722,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     editor.setCurrentIndex(selected)
                     editor.blockSignals(False)
             elif isinstance(editor, QCheckBox):
+                is_checked = bool(value)
                 editor.blockSignals(True)
-                editor.setChecked(bool(value))
+                editor.setChecked(is_checked)
+                self._sync_checkbox_label_and_style(editor, is_checked)
                 editor.blockSignals(False)
 
     def _build_benchmark_tab(self) -> QWidget:
