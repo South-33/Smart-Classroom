@@ -227,12 +227,14 @@ class AdaptiveExposureController:
             scene_luma = measured_luma if scene_sample is None else scene_sample[0]
             scene_clipped_fraction = 0.0 if scene_sample is None else scene_sample[2]
 
+        subject_transition = source in {"face", "person"} and self._last_source in {"scene", "idle", "subject_hold"}
         requested = self._exposure if self._firmware_low_light_active else self._next_exposure(
             measured_luma,
             target_luma,
             clipped_fraction,
             scene_clipped_fraction,
             source,
+            subject_transition=subject_transition,
         )
         commands, requested = self._control_commands(
             requested,
@@ -455,6 +457,8 @@ class AdaptiveExposureController:
         clipped_fraction: float,
         scene_clipped_fraction: float,
         source: str,
+        *,
+        subject_transition: bool = False,
     ) -> int:
         error = target - measured
         if abs(error) <= self.config.deadband_luma:
@@ -496,7 +500,11 @@ class AdaptiveExposureController:
         # Gain ranges commonly include zero. Use a one-unit multiplicative
         # seed so a dark frame can recover after the controller reaches zero.
         raw_target = max(1.0, float(self._exposure)) * ratio
-        filtered = self._exposure + self.config.filter_speed * (raw_target - self._exposure)
+        # On the first face/person observation after a scene/idle period, skip
+        # the EMA filter and jump straight to the computed target so the face
+        # brightens instantly rather than ramping over several seconds.
+        effective_filter_speed = 1.0 if subject_transition else self.config.filter_speed
+        filtered = self._exposure + effective_filter_speed * (raw_target - self._exposure)
         requested = _clamp_int(round(filtered), self._min_exposure, self._max_exposure)
         minimum_change = max(1, round(self._exposure * self.config.min_change_ratio))
         if abs(requested - self._exposure) < minimum_change:
