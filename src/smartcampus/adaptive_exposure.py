@@ -107,6 +107,8 @@ class AdaptiveExposureController:
         self._last_firmware_low_light_transition_at = float("-inf")
         self._firmware_low_light_candidate_since: float | None = None
         self._last_manual_exposure_write_at = float("-inf")
+        self._prev_measured_luma: float | None = None
+        self._prev_luma_source: str = "idle"
         self._telemetry = ExposureTelemetry(
             enabled=self._enabled,
             exposure=self._exposure,
@@ -194,6 +196,13 @@ class AdaptiveExposureController:
         lumas = [sample[0] for sample in samples]
         weights = [sample[1] for sample in samples]
         measured_luma = _weighted_quantile(lumas, weights, self.config.multi_subject_quantile)
+        # EMA smoothing across consecutive observations of the same source type.
+        # Reset when the source type changes (e.g. face -> scene) to avoid stale
+        # readings from a different region biasing the next estimate.
+        if self._prev_luma_source == source and self._prev_measured_luma is not None:
+            measured_luma = 0.65 * measured_luma + 0.35 * self._prev_measured_luma
+        self._prev_measured_luma = measured_luma
+        self._prev_luma_source = source
         clipped_fraction = sum(sample[2] * sample[1] for sample in samples) / max(1.0, sum(weights))
         target_luma = {
             "face": self.config.face_target_luma,
@@ -447,9 +456,8 @@ class AdaptiveExposureController:
         ratio = (target / max(8.0, measured)) ** response_power
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
         if source in {"face", "person"} and error > 0:
-            hard_limit = 0.85 if source == "face" else 0.75
-            soft_limit = 0.60 if source == "face" else 0.45
-            
+            hard_limit = self.config.subject_scene_clip_hard_limit
+            soft_limit = self.config.subject_scene_clip_soft_limit
             if scene_clipped_fraction >= hard_limit:
                 logger.info(
                     "Adaptive brightness: clipping brake HALTED increase for %s (luma: %.1f, target: %.1f). "

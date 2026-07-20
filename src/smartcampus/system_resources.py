@@ -1,0 +1,113 @@
+from __future__ import annotations
+
+import ctypes
+from pathlib import Path
+
+
+MIB = 1024 * 1024
+
+
+def _pressure_level(total_bytes: int, available_bytes: int) -> str:
+    if total_bytes <= 0:
+        return "unknown"
+    available_ratio = available_bytes / total_bytes
+    if available_bytes < 512 * MIB or available_ratio < 0.08:
+        return "critical"
+    if available_bytes < 1024 * MIB or available_ratio < 0.15:
+        return "warning"
+    return "normal"
+
+
+def _linux_memory_snapshot(
+    meminfo_path: Path = Path("/proc/meminfo"),
+    status_path: Path = Path("/proc/self/status"),
+) -> dict[str, int | float | str | None]:
+    values: dict[str, int] = {}
+    for line in meminfo_path.read_text(encoding="utf-8").splitlines():
+        name, _separator, raw_value = line.partition(":")
+        fields = raw_value.strip().split()
+        if fields:
+            values[name] = int(fields[0]) * 1024
+
+    process_rss_bytes = None
+    if status_path.exists():
+        for line in status_path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("VmRSS:"):
+                process_rss_bytes = int(line.split()[1]) * 1024
+                break
+
+    total_bytes = values.get("MemTotal", 0)
+    available_bytes = values.get("MemAvailable", values.get("MemFree", 0))
+    swap_total_bytes = values.get("SwapTotal", 0)
+    swap_free_bytes = values.get("SwapFree", 0)
+    return _memory_payload(
+        total_bytes,
+        available_bytes,
+        swap_total_bytes,
+        swap_free_bytes,
+        process_rss_bytes,
+    )
+
+
+def _windows_memory_snapshot() -> dict[str, int | float | str | None]:
+    class MemoryStatus(ctypes.Structure):
+        _fields_ = [
+            ("length", ctypes.c_ulong),
+            ("memory_load", ctypes.c_ulong),
+            ("total_physical", ctypes.c_ulonglong),
+            ("available_physical", ctypes.c_ulonglong),
+            ("total_page_file", ctypes.c_ulonglong),
+            ("available_page_file", ctypes.c_ulonglong),
+            ("total_virtual", ctypes.c_ulonglong),
+            ("available_virtual", ctypes.c_ulonglong),
+            ("available_extended_virtual", ctypes.c_ulonglong),
+        ]
+
+    status = MemoryStatus()
+    status.length = ctypes.sizeof(status)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        raise OSError("GlobalMemoryStatusEx failed")
+    return _memory_payload(
+        int(status.total_physical),
+        int(status.available_physical),
+        int(status.total_page_file),
+        int(status.available_page_file),
+        None,
+    )
+
+
+def _memory_payload(
+    total_bytes: int,
+    available_bytes: int,
+    swap_total_bytes: int,
+    swap_free_bytes: int,
+    process_rss_bytes: int | None,
+) -> dict[str, int | float | str | None]:
+    used_bytes = max(0, total_bytes - available_bytes)
+    swap_used_bytes = max(0, swap_total_bytes - swap_free_bytes)
+    return {
+        "memory_total_bytes": total_bytes,
+        "memory_available_bytes": available_bytes,
+        "memory_used_bytes": used_bytes,
+        "memory_available_ratio": (
+            round(available_bytes / total_bytes, 4)
+            if total_bytes > 0
+            else None
+        ),
+        "swap_total_bytes": swap_total_bytes,
+        "swap_used_bytes": swap_used_bytes,
+        "process_rss_bytes": process_rss_bytes,
+        "memory_pressure": _pressure_level(total_bytes, available_bytes),
+    }
+
+
+def system_memory_snapshot() -> dict[str, int | float | str | None]:
+    try:
+        if Path("/proc/meminfo").exists():
+            return _linux_memory_snapshot()
+        return _windows_memory_snapshot()
+    except Exception as exc:
+        return {
+            "memory_pressure": "unknown",
+            "memory_error": f"{type(exc).__name__}: {exc}",
+        }

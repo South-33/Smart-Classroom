@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+from contextlib import contextmanager
+import ctypes
+import importlib
+import logging
+import os
+import sys
+import tempfile
+from typing import Iterator
+
+
+_ORT_DRM_WARNING_MARKERS = (
+    "device_discovery.cc",
+    "/sys/class/drm/card",
+    "/device/vendor",
+)
+
+
+def configure_application_logging() -> None:
+    """Install one concise, operator-oriented logging format for desktop runs."""
+    level_name = os.environ.get("SMARTCAMPUS_LOG_LEVEL", "INFO").strip().upper()
+    level = getattr(logging, level_name, logging.INFO)
+    logging.basicConfig(
+        level=level,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+
+
+def _flush_native_stderr() -> None:
+    try:
+        ctypes.CDLL(None).fflush(None)
+    except Exception:
+        pass
+    try:
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
+@contextmanager
+def _capture_native_stderr() -> Iterator[object | None]:
+    """Temporarily capture fd 2 so native-library startup diagnostics can be classified."""
+    if os.name != "posix":
+        yield None
+        return
+    saved_fd = os.dup(2)
+    with tempfile.TemporaryFile(mode="w+b") as captured:
+        try:
+            _flush_native_stderr()
+            os.dup2(captured.fileno(), 2)
+            yield captured
+        finally:
+            _flush_native_stderr()
+            os.dup2(saved_fd, 2)
+            os.close(saved_fd)
+
+
+def preload_onnxruntime() -> object:
+    """Import ORT once and demote its known harmless Jetson DRM probe warning.
+
+    Some Jetson images expose a DRM card without the PCI-style ``vendor`` file
+    ONNX Runtime probes. GPU providers remain usable, but ORT writes a warning
+    directly to native stderr before Python logging exists. Unknown diagnostics
+    are replayed unchanged.
+    """
+    output = ""
+    with _capture_native_stderr() as captured:
+        module = importlib.import_module("onnxruntime")
+        if captured is not None:
+            _flush_native_stderr()
+            captured.seek(0)
+            output = captured.read().decode("utf-8", errors="replace")
+    for line in output.splitlines():
+        if all(marker in line for marker in _ORT_DRM_WARNING_MARKERS):
+            logging.getLogger(__name__).debug(
+                "ONNX Runtime ignored a non-PCI DRM node during GPU discovery"
+            )
+        else:
+            print(line, file=sys.stderr)
+    return module
