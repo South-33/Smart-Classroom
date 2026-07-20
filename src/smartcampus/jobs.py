@@ -1561,9 +1561,9 @@ class JobManager:
                             exposure_controller.observe(frame, ())
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
                         with read_condition:
-                            for slot_id in slots:
-                                slot_frame = np.asarray(frame).copy()
-                                slot_detector_frame = np.asarray(frame).copy()
+                            for idx, slot_id in enumerate(slots):
+                                slot_frame = frame if idx == 0 else np.asarray(frame).copy()
+                                slot_detector_frame = slot_frame
                                 capture_freshness = capture_freshness_monitors[slot_id].update(frame, timestamp_ms)
                                 self._record_capture_freshness_metrics(records[slot_id], capture_freshness)
                                 if previous_timestamp_ms is not None:
