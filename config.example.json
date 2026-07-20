@@ -212,7 +212,7 @@
       "webcam_2k_4_3": {
         "doorway_role": "inside_cam",
         "preferred_backend_order": ["DSHOW", "MSMF", "DEFAULT"],
-        "preferred_resolutions": [[2320, 1744], [2048, 1536], [1600, 1200], [1280, 960], [1920, 1080], [1280, 720]],
+        "preferred_resolutions": [[1920, 1080], [1280, 720], [2320, 1744]],
         "preferred_fps": [30, 25, 20, 15],
         "prefer_mjpeg": true,
         "fps": 30,
