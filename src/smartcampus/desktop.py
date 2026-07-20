@@ -2628,7 +2628,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                             break
                 self._set_metric_mode("preview")
                 self._update_metrics(self.preview_metrics_by_slot.get(self.focused_stream_slot) or {})
-                self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+                if self.focused_stream_slot in self.stage_meta_labels:
+                    self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
+                else:
+                    self.frame_summary.setText("All preview streams")
                 self._set_focus_hint()
         self._sync_camera_ui_state()
 
