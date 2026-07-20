@@ -1495,6 +1495,8 @@ class DoorwayPipeline:
     ) -> GuestMemoryDecision | None:
         store = self.guest_memory_store
         if store is None or not self.config.guest_memory.enabled:
+            state.guest_memory_label = None
+            state.guest_memory_id = None
             state.guest_memory_status = "disabled"
             state.guest_memory_reason = "Guest memory disabled"
             state.guest_memory_needs = []
