@@ -324,6 +324,7 @@ The Orin Nano Super pilot is ready for a real decision only after:
 - `tools/check_runtime_acceleration.py` sees expected GPU acceleration, or missing acceleration is explicitly accepted.
 - Both cameras pass `tools/camera_diagnostics.py` independently.
 - A representative slow-walking doorway capture compares ELP `313/350/400` using brightness, face-crop sharpness, and identity stability before replacing the provisional fixed `313` shutter.
+- The guided `.\dev.ps1 jetson calibrate --with-pad` gain sweep is repeated at real inside/outside approach positions in materially different lighting; review its local contact sheets before changing a face-luma target. See `camera.md` for the operator protocol and interpretation limits.
 - Single-camera full-pipeline benchmark is measured with `persist_video` off.
 - Two-camera benchmark is measured with the intended camera pair.
 - `tegrastats` shows acceptable thermals and no obvious memory pressure during the run.

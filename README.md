@@ -482,6 +482,7 @@ tools/
   jetson_bringup_check.py - one-command Jetson smoke/camera/benchmark report runner
   jetson_smoke_test.py      - Jetson/ARM64 environment readiness report before heavy benchmarks
   calibrate_face_quality_gate.py - export quality-gate crop metrics/reason folders for threshold tuning
+  calibrate_live_face_exposure.py - guided per-camera gain sweep scored by YOLO/SCRFD/quality/AdaFace and optional advisory PAD
   test_antispoof.py          - debug harness: run exact crop/preprocess/infer on a saved frame
 
 web/         - hosted phone enrollment and Convex/R2 backend; its old debug console is secondary

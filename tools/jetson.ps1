@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File tools\jetson.ps1 sync -WithLivenessTest
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "check", "doctor", "desktop", "vnc", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
+    [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -57,6 +57,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson check        Verify the current remote code and hardware"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and checkout setup"
     Write-Host "  .\dev.ps1 jetson desktop      Launch the Jetson desktop app"
+    Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
     Write-Host "  .\dev.ps1 jetson vnc          Open the mirrored Jetson desktop"
     Write-Host ""
     Write-Host "Advanced commands: plan, sync, shell, exec, script, smoke, and vnc install|status|uninstall"
@@ -176,6 +177,24 @@ switch ($Action) {
     }
     "desktop" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ NoCd = $true; NoVenv = $true; Command = "bash -lc 'smartcampus-desktop'" }
+    }
+    "calibrate" {
+        . $PSScriptRoot\jetson_env.ps1
+        Assert-JetsonClientTools
+        function Quote-BashArgument([string]$Value) {
+            return "'" + $Value.Replace("'", "'\''") + "'"
+        }
+        $remoteArgs = @($Args | ForEach-Object { Quote-BashArgument $_ }) -join " "
+        $remotePath = Quote-BashArgument $JetsonDefaults.RemotePath
+        $command = "cd $remotePath && . .venv/bin/activate && python tools/calibrate_live_face_exposure.py"
+        if ($remoteArgs) { $command += " $remoteArgs" }
+        Invoke-JetsonNative "ssh" @(
+            "-t", "-i", $JetsonDefaults.KeyPath,
+            "-o", "ConnectTimeout=7",
+            "-o", "StrictHostKeyChecking=accept-new",
+            "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)",
+            $command
+        ) "Jetson face-lighting calibration failed"
     }
     "vnc" {
         Invoke-Helper "jetson_vnc.ps1" $Args

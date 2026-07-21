@@ -107,6 +107,27 @@ The earlier exposure sweep remains useful evidence for why exposure is not the p
 
 The controller is ordinary gain control, not HDR. Gain can recover a dark subject but cannot restore clipped highlights or detail the sensor never captured.
 
+### Guided Physical Face-Lighting Calibration
+
+Run the guided sweep from Windows while one enrolled person can stand at the real doorway positions:
+
+```powershell
+.\dev.ps1 jetson calibrate --with-pad
+```
+
+The command discovers the primary ELP and B0497 nodes, resolves their name-matched profiles, stops the desktop service, warms production YOLO before SCRFD/AdaFace, and prompts before each camera. Select the expected enrolled label when prompted. For each camera:
+
+1. Stand at the normal approach/recognition distance, not close to the lens solely to make detection easy. Keep other people out of both views so the largest YOLO person is unambiguous.
+2. Face forward, then slowly turn about 20 degrees left and right while moving slightly. Do not hold a perfectly static pose; motion sharpness is part of the decision.
+3. Remain in that camera's view until every gain step completes, then move to the next camera when prompted.
+4. Repeat the run in materially different daytime/nighttime conditions before changing a permanent target.
+
+The harness holds shutter at the cadence-safe profile value (`100` B0497, `313` ELP), sweeps only driver-reported gain, and runs the production YOLO -> SCRFD -> face-quality -> AdaFace path. `--with-pad` also records live PAD scores, but PAD is deliberately excluded from gain selection because one live subject cannot calibrate spoof security. Camera controls are restored on interruption or failure, heavy models are released before the desktop restarts, full frames are never saved, and local face crops/contact sheets remain under ignored `output/face_exposure_calibration/`.
+
+Each camera receives `results.json`, `report.md`, and `contact_sheet.jpg`. The recommendation is a reference gain for the lighting that was tested plus a candidate face-target luma. It does not rewrite `.codex/jetson_runtime_config.json`; inspect the contact sheet and require repeated-session evidence before applying a change. Use `--camera 2` or `--camera 0` to repeat only one camera, `--label NAME` to avoid the identity prompt, and `--list-cameras` for a read-only profile/control check.
+
+This gain sweep does not replace the separate ELP `313/350/400` walking shutter A/B. Raising the shutter ceiling changes motion blur and fresh-frame cadence and therefore needs its own physical comparison.
+
 ## Low-Light Denoise
 
 The B0497 low-light ISP output can contain moving chroma/luma speckle that destabilizes YOLO boxes.
