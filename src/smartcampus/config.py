@@ -149,6 +149,7 @@ class AdaptiveExposureConfig:
     min_shutter_exposure: int | None = None
     target_shutter_exposure: int | None = None
     max_shutter_exposure: int | None = None
+    immediate_subject_shutter_restore: bool = True
     face_target_luma: float = 115.0
     person_target_luma: float = 110.0
     scene_target_luma: float = 105.0
@@ -512,6 +513,12 @@ def _parse_adaptive_exposure(
         min_shutter_exposure=None if value.get("min_shutter_exposure") is None else int(value["min_shutter_exposure"]),
         target_shutter_exposure=None if value.get("target_shutter_exposure") is None else int(value["target_shutter_exposure"]),
         max_shutter_exposure=None if value.get("max_shutter_exposure") is None else int(value["max_shutter_exposure"]),
+        immediate_subject_shutter_restore=bool(
+            value.get(
+                "immediate_subject_shutter_restore",
+                default.immediate_subject_shutter_restore,
+            )
+        ),
         face_target_luma=float(value.get("face_target_luma", default.face_target_luma)),
         person_target_luma=float(value.get("person_target_luma", default.person_target_luma)),
         scene_target_luma=float(value.get("scene_target_luma", default.scene_target_luma)),

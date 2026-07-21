@@ -272,6 +272,9 @@ def test_camera_profile_can_override_capture_preferences() -> None:
                             "gain": 100,
                             "ignored": None,
                         },
+                        "adaptive_exposure": {
+                            "immediate_subject_shutter_restore": False,
+                        },
                         "flip_vertical": True,
                         "flip_horizontal": True,
                         "low_light_denoise_enabled": True,
@@ -299,6 +302,7 @@ def test_camera_profile_can_override_capture_preferences() -> None:
         "saturation": 128,
         "gain": 100,
     }
+    assert active_profile.adaptive_exposure.immediate_subject_shutter_restore is False
     assert active_profile.flip_vertical is True
     assert active_profile.flip_horizontal is True
     assert active_profile.low_light_denoise_enabled is True

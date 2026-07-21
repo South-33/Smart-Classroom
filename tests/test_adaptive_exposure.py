@@ -801,6 +801,38 @@ def test_dark_face_restores_cadence_safe_shutter_in_one_write() -> None:
     assert writes == [(0, "exposure_time_absolute", 150)]
 
 
+def test_dark_face_can_restore_shutter_gradually_without_brightness_flash() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=100,
+        min_exposure=100,
+        max_exposure=16000,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=5,
+        target_shutter_exposure=35,
+        max_shutter_exposure=35,
+        immediate_subject_shutter_restore=False,
+        face_target_luma=100,
+        filter_speed=1.0,
+        min_step_ratio=0.75,
+        max_step_ratio=1.25,
+    )
+    profile.uvc_controls = {"gain": 100, "exposure_time_absolute": 5}
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+    snapshot = SimpleNamespace(
+        bbox=(30, 10, 130, 115),
+        face_bbox=(50, 20, 110, 80),
+        sample_age_frames=0,
+    )
+
+    controller.observe(np.full((120, 160, 3), 25, dtype=np.uint8), [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 6)]
+
+
 def test_clipped_face_shortens_shutter_at_minimum_gain() -> None:
     writes: list[tuple[int, str, int]] = []
     profile = _profile(

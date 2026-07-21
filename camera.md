@@ -32,13 +32,13 @@ Official hardware facts:
 SmartCampus profile:
 
 - Windows: `arducam_b0497_1080p60`, DirectShow callback capture, `1920 x 1080 @ 60 FPS`, YUY2.
-- Jetson: `jetson_arducam_b0497_1080p60_yuyv`, V4L2, `1920 x 1080 @ 60 FPS`, YUYV.
+- Jetson: `jetson_arducam_b0497_1080p60_yuyv`, V4L2, `1920 x 1080 @ 30 FPS`, YUYV.
 - Fallback order: 1080p60 first, 720p90 second, 4K15 last. 4K is not useful for this real-time pilot.
 - Arducam defines Backlight Compensation `0` as normal sensitivity and `1` as the ultra-low-light control. Physical B0497 testing on the Jetson showed that changing this control in manual exposure mode does not visibly change the image; `Auto Mode (0)` plus Backlight Compensation `1` produces the brighter, noisy ultra-low-light image.
-- Normal startup is `Manual Mode (1)`, `Exposure Time Absolute=100`, Backlight Compensation `0`, and 50 Hz anti-flicker. Exposure stays fixed so the camera does not trade away motion detail or delivered cadence. The face-priority controller adjusts UVC `Gain` instead. Automatic firmware low-light switching is disabled for the pilot; the controller never hands exposure back to `Auto Mode`.
+- Normal startup is `Manual Mode (1)`, `Exposure Time Absolute=35`, driver-minimum Gain `100`, Backlight Compensation `0`, and 50 Hz anti-flicker. The controller meters shutter gradually within `5..35`; at these `0.5..3.5 ms` integrations, normal walking blur is negligible. Gain stays at minimum until shutter `35` is still genuinely too dark. A newly detected face never jumps directly from a short bright-scene shutter to `35`, preventing the visible exposure flash. Firmware low-light switching remains disabled.
 - The product and datasheet describe STARVIS 2/HDR capability, but the documented standard UVC control list does not expose a separate HDR switch. Do not claim that SmartCampus enables sensor HDR unless a B0497-specific extension control is discovered and verified on the device.
 
-Daylight exposure sweep evidence: at 1080p60 YUYV, p25 luma rose from `26` at exposure `5` to `101` at `20`, `139` at `30`, `180` at `45`, `214` at `65`, and `239` at `90`; the scene clipped at and above `125`. The fitted response was `1.1888` with `R^2=0.9846`. This confirms that the fixed `100` setting is already near the bright-scene ceiling; it does not authorize dynamic shutter control. Walking quality still needs to be judged from moving face crops, not luma alone.
+Daylight exposure sweep evidence: at 1080p60 YUYV, p25 luma rose from `26` at exposure `5` to `101` at `20`, `139` at `30`, `180` at `45`, `214` at `65`, and `239` at `90`; the scene clipped at and above `125`. Direct installed-scene testing then established `35` as the useful daylight maximum. Keep gain at its driver minimum through this shutter range; extra gain adds noise and consumes highlight headroom without collecting more light.
 
 Authoritative references:
 
@@ -58,7 +58,7 @@ Operational facts we rely on:
 - Fallbacks: `2048 x 1536`, `1600 x 1200`, `1280 x 960`, `1920 x 1080`, then `1280 x 720`.
 - Current orientation is vertical flip on, horizontal flip off.
 - Laptop/DirectShow uses manual exposure `-6` (about 15.6 ms), starts gain at `100`, keeps saturation at `128`, and uses backlight compensation `1`; its ELP-specific controller may use the full reported gain range `0-100`.
-- Jetson/V4L2 uses `exposure_time_absolute=250`, starts gain at `25`, keeps saturation at the physically selected `64`, uses backlight compensation `0`, and selects 50 Hz anti-flicker. A decode-free native MJPEG packet sweep at 2320x1744 requested 30 FPS measured `29.958` fresh non-identical packets/s at `250`, `29.959` at `313`, `29.876` at `333`, `28.428` at `350`, `24.898` at `400`, `19.931` at `500`, and `9.984` at `1000`, with zero adjacent identical packet hashes. The July 21 moving-face run selected `250/25`: `100%` face/usable/AdaFace acceptance, luma `129.9`, blur p25 `143.6`, quality `0.985`, identity-score p10 `0.740`, and white-clip p90 `0.6%`. It outperformed `313` without the identity drop seen at the more aggressive `160/50` candidate.
+- Jetson/V4L2 normally uses `exposure_time_absolute=250`, starts gain at `12`, keeps saturation at `64`, uses backlight compensation `0`, and selects 50 Hz anti-flicker. If gain reaches `100` and the subject remains dark, shutter may extend to the emergency `313` ceiling. A decode-free native MJPEG packet sweep measured `29.958` fresh packets/s at `250` and `29.959` at `313`. The moving-face run measured `250/12` at `100%` face/usable/AdaFace acceptance, luma `106.0`, blur p25 `118.1`, quality `0.971`, and white-clip p90 `0.1%`; this lower-brightness candidate was selected after direct live viewing showed `250/25` was unnecessarily bright.
 - A wider classroom sweep confirmed the trend: luma rose from `7` at exposure `1` to `69` at `320`, `113` at `550`, `156` at `800`, and `182` at `1000`, while delivered cadence fell to roughly `18`, `15`, and `10` FPS at `550`, `800`, and `1000`. The fitted response (`1.3304`, `R^2=0.9917`) is calibration evidence, not permission to exceed the cadence contract.
 - The Jetson ELP has its own gain controller using the verified live driver bounds `0-100`. It may reduce gain to zero when clipping demands it, but it never shares state or limits with the Arducam controller.
 - It is a confirmation view, not a clone of the Arducam view. Its 4:3 framing, lower native FPS, compressed transport, and indoor position stay represented independently in simulation and runtime configuration.
@@ -68,8 +68,8 @@ Operational facts we rely on:
 
 - Keep Manual Mode `1`, dynamic framerate off, saturation `64`, backlight compensation `0`, denoise off, and the same classroom lighting for every pass. Use fixed gain for each comparison rather than the live controller.
 - The July 21 run compared brightness-matched shutter/gain candidates at `313`, `250`, `200`, and `160` while the subject turned and moved at normal face distance.
-- `250/25` preserved the strongest identity-score floor and near-zero clipping while improving the lower-quartile sharpness from `50.9` at `313/12` to `143.6`; `160/50` reached `177.3` but its identity-score p10 fell from `0.740` to `0.619`.
-- Repeat under materially different indoor lighting before changing face-luma or gain policy; the selected `250` ceiling is conservative and remains within the full-fresh-cadence region.
+- `250/12` kept `100%` acceptance and `0.1%` white clipping while improving blur p25 from `50.9` at `313/12` to `118.1`; direct live viewing rejected the brighter `250/25` operating point.
+- Normal luma targets are `105` face, `100` person, and `100` scene. Repeat under materially different indoor lighting before changing them; `313` is low-light headroom, not the normal motion target.
 
 ## V4L2 Control Reference
 
@@ -91,7 +91,7 @@ Priority is:
 
 Operating behavior:
 
-- Gain is the primary control. Each camera's Jetson shutter may shorten at minimum gain to rescue severe clipping, then recover only as far as its production target (`100` B0497, `250` ELP). It never expands beyond that target.
+- B0497 uses shutter first within `5..35` at minimum gain and increases shutter gradually while re-metering; only a face still dark at `35` may raise gain. ELP uses gain first at normal shutter `250`, shortens shutter for clipping at minimum gain, and may lengthen toward `313` only after gain reaches `100` in sustained low light.
 - Meter Gaussian-weighted face midtones, p90 highlights, and clipping so central forehead/cheek clipping cannot be hidden by hair or crop edges. A newly visible dark face jumps to the calculated correction; highlight clipping darkens immediately.
 - Identity acceptance must not end face-priority exposure. The controller reuses the detected face's position and scale relative to the current person box, avoiding further SCRFD/AdaFace work while the same YOLO track remains visible.
 - With multiple subjects, use the configured weighted lower quantile. Current face regions keep full weight; person-head fallbacks remain represented at reduced weight. Exposure is global and never alternates between people.
@@ -103,9 +103,9 @@ Operating behavior:
 - Limit metering and asynchronous UVC writes to `10 Hz`; inference and the UI never block on a camera-control write.
 - While the Camera tab is open, its controls poll hardware values at `2 Hz`; controller-driven brightness changes appear live without rebuilding the panel or interrupting an active edit.
 
-The earlier exposure sweep remains useful evidence for why exposure is not the primary brightness control: the B0497 accepted `5-10000`, but p25 luma plateaued near exposure `175`, and high integration risks motion/cadence. Gain remains primary; shortening exposure is only the minimum-gain clipping escape hatch. Rerun `tools/calibrate_camera_gain.py` after camera, firmware, or lighting changes before treating the one-step response as calibrated.
+The B0497's short `5..35` shutter range is deliberate: it preserves walking detail while using real collected light before adding gain. The ELP reverses that priority around its motion-tested `250` shutter because longer integration visibly smears moving faces. Rerun the guided physical calibration after camera, firmware, mounting, or lighting changes.
 
-The controller is ordinary gain control, not HDR. Gain can recover a dark subject but cannot restore clipped highlights or detail the sensor never captured.
+The controller is ordinary exposure/gain control, not HDR. Gain can recover a dark subject but cannot restore clipped highlights or detail the sensor never captured.
 
 ### Guided Physical Face-Lighting Calibration
 

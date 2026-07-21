@@ -503,7 +503,11 @@ class AdaptiveExposureController:
                     target_luma / max(8.0, measured_luma)
                 ) ** self.config.exposure_response_power
             target_ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, target_ratio))
-            if shutter_needs_scale_up and source in {"face", "person"}:
+            if (
+                shutter_needs_scale_up
+                and source in {"face", "person"}
+                and self.config.immediate_subject_shutter_restore
+            ):
                 # Restore the cadence-safe subject shutter immediately after
                 # an empty bright scene shortened it; do not make a new face
                 # wait through many multiplicative steps.

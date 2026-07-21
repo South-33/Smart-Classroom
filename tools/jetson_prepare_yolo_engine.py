@@ -44,9 +44,8 @@ JETSON_CAMERA_PROFILES = {
         "uvc_controls": {
             "auto_exposure": 1,
             "exposure_dynamic_framerate": 0,
-            # The July 21 moving-face sweep selected 250/25 over 313: it kept
-            # 100% usable/accepted faces, improved lower-quartile sharpness,
-            # and reduced clipping without raising the startup gain.
+            # The July 21 moving-face sweep kept 250/12 at 100% acceptance
+            # with better sharpness than 313 and effectively no clipping.
             "exposure_time_absolute": 250,
             "brightness": 0,
             "contrast": 32,
@@ -54,9 +53,10 @@ JETSON_CAMERA_PROFILES = {
             "hue": 0,
             "gamma": 100,
             "white_balance_automatic": 1,
-            # Start below the clipping-prone ceiling. The controller can
-            # brighten within one processed observation when the room is dark.
-            "gain": 25,
+            # The moving-face sweep found 250/12 bright enough with 100%
+            # acceptance and effectively no clipping. Start there and let the
+            # controller add gain only when the metered face needs it.
+            "gain": 12,
             "power_line_frequency": 1,
             "sharpness": 3,
             "backlight_compensation": 0,
@@ -68,16 +68,18 @@ JETSON_CAMERA_PROFILES = {
             "available": True,
             "enabled": True,
             "control_name": "gain",
-            "initial_exposure": 25,
+            "initial_exposure": 12,
             "min_exposure": 0,
             "max_exposure": 100,
             "shutter_control_name": "exposure_time_absolute",
             "min_shutter_exposure": 20,
             "target_shutter_exposure": 250,
-            "max_shutter_exposure": 250,
-            "face_target_luma": 115,
-            "person_target_luma": 105,
-            "scene_target_luma": 110,
+            # 250 is the normal motion-safe shutter. Only after gain reaches
+            # its ceiling may sustained low light extend shutter to 313.
+            "max_shutter_exposure": 313,
+            "face_target_luma": 105,
+            "person_target_luma": 100,
+            "scene_target_luma": 100,
             "deadband_luma": 8,
             "update_interval_seconds": 0.1,
             "subject_hold_seconds": 1.25,
@@ -124,7 +126,7 @@ JETSON_CAMERA_PROFILES = {
         "backlight_compensation": 0,
         "uvc_controls": {
             "auto_exposure": 1,
-            "exposure_time_absolute": 100,
+            "exposure_time_absolute": 35,
             "brightness": 0,
             "contrast": 10,
             "saturation": 10,
@@ -142,8 +144,12 @@ JETSON_CAMERA_PROFILES = {
             "max_exposure": 16000,
             "shutter_control_name": "exposure_time_absolute",
             "min_shutter_exposure": 5,
-            "target_shutter_exposure": 100,
-            "max_shutter_exposure": 100,
+            "target_shutter_exposure": 35,
+            "max_shutter_exposure": 35,
+            # A newly detected dark face must not jump directly from a short
+            # daylight shutter to 35 and visibly flash overexposed. Walk the
+            # shutter upward while re-metering; gain follows only at 35.
+            "immediate_subject_shutter_restore": False,
             "face_target_luma": 130,
             "person_target_luma": 110,
             "scene_target_luma": 110,
@@ -201,8 +207,10 @@ JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS = (
     "min_shutter_exposure",
     "target_shutter_exposure",
     "max_shutter_exposure",
+    "immediate_subject_shutter_restore",
     "face_target_luma",
     "person_target_luma",
+    "scene_target_luma",
     "filter_speed",
     "min_step_ratio",
     "max_step_ratio",
@@ -356,16 +364,33 @@ def write_runtime_config(
                 for key in JETSON_ADAPTIVE_EXPOSURE_CALIBRATION_KEYS:
                     if key in generated_adaptive:
                         adaptive[key] = generated_adaptive[key]
-            legacy_elp_startup = (
+            existing_controls = dict(existing_profile.get("uvc_controls") or {})
+            stale_elp_startup = (
                 profile_id == "jetson_16mp_usb_720p25_mjpg"
-                and existing_adaptive.get("initial_exposure") == 100
-                and dict(existing_profile.get("uvc_controls") or {}).get("gain") == 100
+                and (
+                    existing_adaptive.get("initial_exposure") in {25, 100}
+                    or existing_adaptive.get("scene_target_luma") != 100
+                )
             )
-            if legacy_elp_startup:
+            if stale_elp_startup:
                 adaptive["initial_exposure"] = generated_adaptive["initial_exposure"]
                 generated_profile["uvc_controls"]["gain"] = JETSON_CAMERA_PROFILES[
                     profile_id
                 ]["uvc_controls"]["gain"]
+            manual_test_shutter = existing_controls.get("exposure_time_absolute")
+            stale_arducam_manual_test = (
+                profile_id == "jetson_arducam_b0497_1080p60_yuyv"
+                and existing_adaptive.get("enabled") is False
+                and "immediate_subject_shutter_restore" not in existing_adaptive
+                and existing_controls.get("gain") == 100
+                and isinstance(manual_test_shutter, (int, float))
+                and 5 <= int(manual_test_shutter) <= 35
+            )
+            if stale_arducam_manual_test:
+                # The first 5..35 physical experiment explicitly disabled the
+                # old controller. Promote the newly requested gradual policy
+                # once; subsequent user toggles retain the new policy marker.
+                adaptive["enabled"] = True
             for key in JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS:
                 if key in generated_adaptive:
                     adaptive[key] = generated_adaptive[key]

@@ -29,10 +29,10 @@ The final deployment gate remains a representative multi-hour on-site soak with 
 
 ## July 21 Acceptance Evidence
 
-- Local pinned environment: `432` tests passed; the hosted web production build passed.
+- Local pinned environment: `433` tests passed; the hosted web production build passed.
 - Jetson smoke and acceleration checks passed with TensorRT, CUDA, and CPU fallback providers present; the harmless DRM discovery warning no longer appears in standalone tools.
 - Hardware diagnostics found both named cameras and read changing native frames at `2320x1744` MJPG and `1920x1080` YUYV. The harness now fails on zero cameras and temporarily releases an active desktop service before probing.
-- The production service returned to `active/running` after the check. Guest memory remained disabled, the ELP generated startup gain is `25`, and shutter ceilings are `250` ELP / `100` B0497 after the July 21 moving-face calibration.
+- The production service returned to `active/running` after the check. Guest memory remained disabled. ELP normally uses shutter `250`, startup gain `12`, and emergency ceiling `313`; B0497 meters shutter `5..35` at minimum gain and avoids immediate full-range subject jumps.
 - The pre-optimization mixed-camera baseline sustained only `4.9-5.5 FPS` per stream. Isolated capture measured ELP direct OpenCV decode at `19.43 FPS` and bounded GStreamer software decode at `30.14 FPS`; `nvjpegdec` could not negotiate this camera's MJPEG stream.
 - The production candidate sustained roughly `8.0-10.0 FPS` per stream (mostly `8.5-9.5`) for ten minutes with paired batches, stable `3.93 GiB` main-process RSS, about `1.94 GiB` available RAM, no restart/OOM/provider fallback/repeated Convex error, `~9.43 W` average input, and `~63 C`. OC3 stayed at `2` and the cgroup remained below its `6G` high watermark.
 - Pinning GPU+EMC at the 25W-mode GPU ceiling reached `~10.5-10.8 FPS` but incremented OC3 and was rejected. MAXN Super plus the balanced lease did not increment OC3 in a short test but offered too little representative benefit to justify an experimental continuous mode; production was restored to NVIDIA `25W` mode.
