@@ -82,6 +82,7 @@ class IdentityState:
     last_face_embedding_norm: float | None = None
     last_face_pose: FacePose | None = None
     last_face_bbox: tuple[int, int, int, int] | None = None
+    last_face_track_bbox: tuple[int, int, int, int] | None = None
     last_face_confidence: float = 0.0
     last_face_blur_score: float = 0.0
     last_face_brightness_score: float = 0.0
@@ -160,6 +161,7 @@ class TrackSnapshot:
     sample_state: str
     sample_age_frames: int | None = None
     face_bbox: tuple[int, int, int, int] | None = None
+    metering_face_bbox: tuple[int, int, int, int] | None = None
     embedding_backend: str | None = None
     embedding: np.ndarray | None = None
     embedding_norm: float | None = None

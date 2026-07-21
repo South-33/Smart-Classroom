@@ -85,14 +85,15 @@ SmartCampus uses one deterministic subject-priority controller per physical came
 
 Priority is:
 
-1. Fresh SCRFD face boxes.
-2. YOLO person head regions for people without a current face box, at reduced weight.
+1. Fresh SCRFD face boxes, then the last detected face geometry projected through its live YOLO track after identity work stops.
+2. YOLO person head regions for people that have not produced a usable face box, at reduced weight.
 3. A central scene region when no subject is visible.
 
 Operating behavior:
 
 - Gain is the primary control. Each camera's Jetson shutter may shorten at minimum gain to rescue severe clipping, then recover only as far as its cadence-safe target (`100` B0497, `313` ELP). It never expands beyond that target.
 - Meter Gaussian-weighted face midtones, p90 highlights, and clipping so central forehead/cheek clipping cannot be hidden by hair or crop edges. A newly visible dark face jumps to the calculated correction; highlight clipping darkens immediately.
+- Identity acceptance must not end face-priority exposure. The controller reuses the detected face's position and scale relative to the current person box, avoiding further SCRFD/AdaFace work while the same YOLO track remains visible.
 - With multiple subjects, use the configured weighted lower quantile. Current face regions keep full weight; person-head fallbacks remain represented at reduced weight. Exposure is global and never alternates between people.
 - Subject metering may tolerate a clipped background outdoors, but weighted clipping or high p90 inside any meaningful face prevents further brightening and can override the midtone target.
 - Smooth ordinary brightening, darken faster, hold inside the deadband, suppress changes smaller than the meaningful hardware step, and briefly reject non-severe direction reversals.

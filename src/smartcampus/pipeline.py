@@ -1198,6 +1198,47 @@ class DoorwayPipeline:
             return "recent", sample_age_frames
         return "stale", sample_age_frames
 
+    @staticmethod
+    def _project_face_bbox(
+        face_bbox: tuple[int, int, int, int] | None,
+        source_track_bbox: tuple[int, int, int, int] | None,
+        current_track_bbox: tuple[int, int, int, int],
+    ) -> tuple[int, int, int, int] | None:
+        """Carry a detected face region with its live person track.
+
+        Identity work deliberately stops after a track is accepted. Keeping
+        the face rectangle in absolute frame coordinates would therefore
+        become stale as the person moves. Projecting its position and size
+        relative to the current YOLO track preserves the useful metering prior
+        without scheduling more SCRFD/AdaFace work.
+        """
+        if face_bbox is None or source_track_bbox is None:
+            return None
+        sx1, sy1, sx2, sy2 = source_track_bbox
+        cx1, cy1, cx2, cy2 = current_track_bbox
+        source_width = sx2 - sx1
+        source_height = sy2 - sy1
+        current_width = cx2 - cx1
+        current_height = cy2 - cy1
+        if min(source_width, source_height, current_width, current_height) <= 0:
+            return None
+
+        fx1, fy1, fx2, fy2 = face_bbox
+        projected = (
+            round(cx1 + ((fx1 - sx1) / source_width) * current_width),
+            round(cy1 + ((fy1 - sy1) / source_height) * current_height),
+            round(cx1 + ((fx2 - sx1) / source_width) * current_width),
+            round(cy1 + ((fy2 - sy1) / source_height) * current_height),
+        )
+        px1, py1, px2, py2 = projected
+        px1 = max(cx1, min(cx2, px1))
+        px2 = max(cx1, min(cx2, px2))
+        py1 = max(cy1, min(cy2, py1))
+        py2 = max(cy1, min(cy2, py2))
+        if px2 <= px1 or py2 <= py1:
+            return None
+        return px1, py1, px2, py2
+
     def _face_search_regions(
         self,
         bbox: tuple[int, int, int, int],
@@ -1688,6 +1729,7 @@ class DoorwayPipeline:
             state.last_face_blur_score = pre.blur_score
             state.last_face_brightness_score = pre.brightness_score
             state.last_face_bbox = pre.full_frame_bbox
+            state.last_face_track_bbox = track.bbox
             state.last_face_frame_index = frame_index
 
             quality = self._evaluate_face_quality(
@@ -1782,6 +1824,7 @@ class DoorwayPipeline:
             state.last_face_brightness_score = observation.brightness_score
             state.last_face_frame_index = frame_index
             state.last_face_bbox = (face_x1, face_y1, face_x2, face_y2)
+            state.last_face_track_bbox = track.bbox
 
             quality = self._evaluate_face_quality(
                 frame,
@@ -1961,6 +2004,7 @@ class DoorwayPipeline:
             state.last_face_blur_score = pre.blur_score
             state.last_face_brightness_score = pre.brightness_score
             state.last_face_bbox = pre.full_frame_bbox
+            state.last_face_track_bbox = track.bbox
             state.last_face_frame_index = frame_index
 
             quality = self._evaluate_face_quality(
@@ -2291,6 +2335,15 @@ class DoorwayPipeline:
                     sample_state=sample_state,
                     sample_age_frames=sample_age_frames,
                     face_bbox=state.last_face_bbox,
+                    metering_face_bbox=(
+                        state.last_face_bbox
+                        if sample_age_frames == 0
+                        else self._project_face_bbox(
+                            state.last_face_bbox,
+                            state.last_face_track_bbox,
+                            track.bbox,
+                        )
+                    ),
                     embedding_backend=None if state.last_face_embedding is None else self.face_embedder.backend_id,
                     embedding=None if state.last_face_embedding is None else np.array(state.last_face_embedding, copy=True),
                     embedding_norm=state.last_face_embedding_norm,

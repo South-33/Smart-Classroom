@@ -456,6 +456,17 @@ def test_identity_search_prefers_head_focused_crop_for_face_detection() -> None:
     assert state.face_hits == 1
     assert pipeline.face_embedder.calls == [(144, 160)]
     assert state.last_face_bbox == (20, 30, 100, 120)
+    assert state.last_face_track_bbox == track.bbox
+
+
+def test_face_metering_bbox_follows_person_track_without_another_face_check() -> None:
+    projected = DoorwayPipeline._project_face_bbox(
+        (30, 20, 70, 60),
+        (10, 10, 110, 210),
+        (210, 30, 410, 430),
+    )
+
+    assert projected == (250, 50, 330, 130)
 
 
 def test_locked_track_skips_face_pipeline_after_acceptance() -> None:

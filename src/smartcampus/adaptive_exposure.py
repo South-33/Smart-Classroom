@@ -841,8 +841,11 @@ def _metering_regions(
         if person is None:
             continue
         face_is_current = getattr(snapshot, "sample_age_frames", None) in {None, 0}
-        if snapshot.face_bbox is not None and face_is_current:
-            face = _clip_bbox(snapshot.face_bbox, width, height)
+        face_bbox = getattr(snapshot, "metering_face_bbox", None)
+        if face_bbox is None and face_is_current:
+            face_bbox = snapshot.face_bbox
+        if face_bbox is not None:
+            face = _clip_bbox(face_bbox, width, height)
             if face is not None and _intersection_ratio(face, person) >= 0.65:
                 faces.append(_MeteringRegion(_inset_bbox(face, config.face_meter_inset_ratio)))
                 continue

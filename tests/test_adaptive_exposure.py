@@ -698,6 +698,23 @@ def test_mixed_people_keep_head_fallback_when_another_face_is_current() -> None:
     assert telemetry["adaptive_exposure_roi_count"] == 2
 
 
+def test_projected_face_prior_remains_face_priority_after_identity_sample_stales() -> None:
+    controller = AdaptiveExposureController(0, _profile(), setter=lambda *_args: None)
+    frame = np.full((220, 340, 3), 80, dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        bbox=(150, 20, 310, 210),
+        face_bbox=(45, 35, 105, 100),
+        metering_face_bbox=(180, 35, 260, 105),
+        sample_age_frames=20,
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "face"
+    assert telemetry["adaptive_exposure_roi_count"] == 1
+
+
 def test_write_completion_rejects_prewrite_capture_timestamp() -> None:
     clock = [1.0]
     writes: list[tuple[int, str, int]] = []
