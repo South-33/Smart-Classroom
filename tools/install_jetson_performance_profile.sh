@@ -21,6 +21,8 @@ source_helper="${repo_root}/tools/jetson_performance_profile.py"
 target_helper="/usr/local/sbin/smartcampus-jetson-performance"
 sudoers_target="/etc/sudoers.d/smartcampus-performance"
 sudoers_temp="$(mktemp)"
+fan_config="/etc/nvfancontrol.conf"
+fan_config_backup="/etc/nvfancontrol.conf.smartcampus-original"
 trap 'rm -f "${sudoers_temp}"' EXIT
 
 install -o root -g root -m 0755 "${source_helper}" "${target_helper}"
@@ -29,5 +31,18 @@ chmod 0440 "${sudoers_temp}"
 visudo -cf "${sudoers_temp}"
 install -o root -g root -m 0440 "${sudoers_temp}" "${sudoers_target}"
 
+if [[ -f "${fan_config}" ]] && grep -q 'FAN_DEFAULT_PROFILE quiet' "${fan_config}"; then
+  if [[ ! -e "${fan_config_backup}" ]]; then
+    cp "${fan_config}" "${fan_config_backup}"
+  fi
+  sed -i 's/FAN_DEFAULT_PROFILE quiet/FAN_DEFAULT_PROFILE cool/' "${fan_config}"
+  if systemctl list-unit-files nvfancontrol.service --no-legend >/dev/null 2>&1; then
+    systemctl stop nvfancontrol.service
+    rm -f /var/lib/nvfancontrol/status
+    systemctl start nvfancontrol.service
+  fi
+fi
+
 echo "Installed ${target_helper} for ${target_user}."
 echo "SmartCampus Desktop can now activate the balanced GPU+EMC lease on launch and restore it on exit."
+echo "Jetson fan profile: cool (original config preserved at ${fan_config_backup} when changed)."
