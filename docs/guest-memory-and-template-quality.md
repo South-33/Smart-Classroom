@@ -2,11 +2,11 @@
 
 **Status (July 2026): design record; baseline implemented, field validation incomplete.**
 
-This document preserves the product rationale, research patterns, and risk model behind short-term guest memory. The baseline is now implemented in `src/smartcampus/guest_memory.py`, integrated after student matching, persisted by the shared runtime, and exposed in the desktop identity-profile surface. For implementation status and the remaining validation backlog, see `guest-memory-mvp-plan.md`.
+This document owns the product rationale, current implementation shape, risk model, and remaining validation backlog for short-term guest memory. The baseline is implemented in `src/smartcampus/guest_memory.py`, integrated after student matching, persisted by the shared runtime, and exposed in the desktop identity-profile surface. It remains disabled by default for the pilot.
 
 ## Product Idea
 
-SmartCampus can already label unknown people during a tracker lifetime. Those tracker-local labels should be treated as temporary, for example `Unknown-1`, `Unknown-2`, and so on. If an unknown person leaves and comes back later, the proposed guest-memory layer should assign a durable pseudonymous label instead of another temporary unknown label.
+SmartCampus can label unknown people during a tracker lifetime. Those tracker-local labels are temporary, for example `Unknown-1`, `Unknown-2`, and so on. When explicitly enabled, the guest-memory layer can assign a durable pseudonymous label if an unknown person leaves and later returns.
 
 The implemented feature is **short-term guest memory**:
 
@@ -180,29 +180,18 @@ Safer defaults:
 
 The safer product shape is bounded short-term continuity, not indefinite silent storage of everyone who passes the camera.
 
-## Future Implementation Direction
+## Current Implementation and Validation Backlog
 
-When implementation starts, the likely path is:
+The store, usefulness/profile-strength scoring, retention cleanup, shared-observation pipeline integration, runtime persistence, identity-profile UI, and deterministic tests are implemented. Guest matching runs only after student matching fails or holds and consumes the existing quality/PAD/AdaFace observation; it never launches a second face pipeline and never stores raw crops by default. `tools/rate_identity_profiles.py` provides offline profile inspection.
 
-1. Add a separate guest-memory store beside the existing enrollment store.
-2. Keep student matching unchanged.
-3. Add guest matching after student matching fails or holds.
-4. Add profile-strength calculation for guest templates.
-5. Add candidate sample collection for unknown tracks.
-6. Promote guests only after repeated clean evidence.
-7. Add retention cleanup.
-8. Add UI language for temporary, returning, weak, and stable guests.
-9. Validate thresholds using local camera footage, not paper numbers.
+Before enabling the feature, add a repeated-visitor replay harness using local camera clips and report false merges, missed returns, duplicate inflation, student-conflict rejections, retention behavior, and threshold sweeps. Any optional debug crops must remain explicit and local-only under ignored output. Privacy review and a clear operator delete/clear flow are also required.
 
-Important implementation principle: reuse the existing AdaFace/PAD/enrollment quality machinery rather than inventing a second recognition pipeline.
+## Open Validation Decisions
 
-## Open Design Decisions
-
-These should be decided closer to implementation:
+Resolve these from field evidence before enabling guest memory:
 
 - default retention period: same-day, 24 hours, 7 days, or deployment-specific
-- whether guest memory is enabled by default
-- whether guests should persist across app restarts
+- whether retention should persist across app restarts in the deployment privacy model
 - whether guest labels should be global or room/camera scoped
 - how much operator control is needed for delete, block, merge, or rename
 - whether to add a model-native quality estimator such as MagFace, SER-FIQ, OFIQ, or FaceQnet later

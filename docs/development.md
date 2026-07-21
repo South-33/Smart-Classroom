@@ -115,8 +115,7 @@ The USB-C connector is data-only on the Orin Nano developer kit, so keep the Jet
 - `camera.md`: physical camera selection, optics, control policy, and calibration.
 - `docs/doorway-entry-contract.md`: authoritative observable-motion labels, pairing rules, edge cases, and pilot gate.
 - `docs/jetson.md`: Jetson setup, remote operation, performance, and deployment validation.
-- `docs/guest-memory-and-template-quality.md`: guest-memory rationale and risk model.
-- `docs/guest-memory-mvp-plan.md`: guest-memory implementation and validation status.
+- `docs/guest-memory-and-template-quality.md`: guest-memory rationale, implementation status, risk model, and validation backlog.
 - `AGENTS.md`: only non-obvious, costly-to-rediscover engineering constraints.
 
 When a measurement changes a decision, update the owning document instead of repeating the result in several files.
