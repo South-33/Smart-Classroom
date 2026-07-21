@@ -255,7 +255,7 @@ Lowering SCRFD `face.min_det_score` from `0.30` to `0.10` on the May 17 approach
 
 | Tracker | Notes | Docs |
 |---|---|---|
-| **ByteTrack** | Strong modern MOT baseline; ships with Ultralytics | [Paper](https://www.ecva.net/papers/eccv_2022/papers_ECCV/html/315_ECCV_2022_paper.php) |
+| **ByteTrack** | Active tracker; accepts detector candidates down to `0.10`, retains lost state for 60 processed observations, and uses `0.90` association tolerance for the low-FPS dual-camera path | [Paper](https://www.ecva.net/papers/eccv_2022/papers_ECCV/html/315_ECCV_2022_paper.php) |
 
 ### Worth testing in multi-person clips
 
@@ -613,7 +613,7 @@ To disable liveness checking entirely:
 
 Camera orientation is configured per named camera profile. `flip_vertical` handles upside-down mounted modules, and `flip_horizontal` mirrors operator-facing cameras. The local `config.json` maps only `Integrated Camera` to `integrated_camera_mirrored`; USB camera profiles keep `flip_horizontal: false`.
 
-The desktop `CAMERA` tab discovers controls exposed by Linux V4L2 devices and Windows DirectShow cameras, applies changes live when the driver permits it, and saves values into the selected camera's matched profile. Virtual cameras may expose only SmartCampus software controls. Jetson cameras run in manual mode with independent face-priority brightness controllers. B0497 meters shutter gradually within `5..35` at minimum gain, adding gain only if `35` remains dark. ELP normally holds shutter `250` and controls gain, extending shutter to the emergency `313` ceiling only at maximum gain. One post-inference observation per processed frame meters weighted face midtones, highlights, and clipping; current face regions outrank reduced-weight person-head fallbacks. Writes are asynchronous at up to 10 Hz. The controller blocks feedback while a write is pending, timestamps actual completion, and rejects AI-delayed frames captured before that write. Firmware auto/ultra-low-light switching remains disabled.
+The desktop `CAMERA` tab discovers controls exposed by Linux V4L2 devices and Windows DirectShow cameras, applies changes live when the driver permits it, and saves values into the selected camera's matched profile. Virtual cameras may expose only SmartCampus software controls. Jetson cameras run in manual mode with independent face-priority brightness controllers. One post-inference observation per processed frame meters weighted face midtones, highlights, and clipping; current face regions outrank reduced-weight person-head fallbacks. Writes are asynchronous at up to 10 Hz. The controller blocks feedback while a write is pending, timestamps actual completion, and rejects AI-delayed frames captured before that write. Firmware auto/ultra-low-light switching remains disabled. Current per-camera control values and calibration evidence belong in `camera.md`.
 
 Desktop preset selection must preserve deployment-specific `model.yolo_model` and `model.face_det_size` from the runtime config. On Jetson, allowing the generic preset to replace `yolo26s.engine`/`320x320` with `yolo26s.pt`/`640x640` regressed empty-scene live detection from about `42-49ms` to `111-123ms` and made face-bearing runs collapse further. Presets still select the model family and policy; the runtime config owns the optimized artifact and calibrated input size.
 

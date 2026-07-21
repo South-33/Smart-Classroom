@@ -92,6 +92,51 @@ def test_person_head_region_is_used_before_face_detection() -> None:
     assert writes[0][2] > 150
 
 
+def test_empty_scene_gain_is_capped_but_person_metering_can_exceed_cap() -> None:
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=5,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=20,
+        target_shutter_exposure=250,
+        max_shutter_exposure=313,
+        face_target_luma=100,
+        person_target_luma=95,
+        scene_target_luma=95,
+        scene_max_exposure=12,
+        filter_speed=1.0,
+        min_step_ratio=0.5,
+        max_step_ratio=2.0,
+    )
+    profile.uvc_controls = {"gain": 98, "exposure_time_absolute": 250}
+    scene_writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: scene_writes.append(args))
+
+    controller.observe(np.full((120, 160, 3), 25, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(scene_writes)
+    controller.close()
+
+    assert scene_writes == [(0, "gain", 12)]
+
+    profile.uvc_controls["gain"] = 12
+    person_writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: person_writes.append(args))
+    snapshot = SimpleNamespace(bbox=(20, 10, 140, 118), face_bbox=None, sample_age_frames=0)
+
+    controller.observe(
+        np.full((120, 160, 3), 25, dtype=np.uint8),
+        [snapshot],
+        now=2.0,
+    )
+    _wait_for_write(person_writes)
+    controller.close()
+
+    assert person_writes[0][1] == "gain"
+    assert person_writes[0][2] > 12
+
+
 def test_stale_face_box_falls_back_to_current_person_head() -> None:
     frame = np.full((200, 300, 3), 220, dtype=np.uint8)
     frame[20:90, 110:190] = 55

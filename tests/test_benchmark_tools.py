@@ -868,37 +868,39 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["fps"] == 15
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["forced_fps"] == 15
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["gstreamer_mjpeg_decode"] is True
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["saturation"] == 64
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["saturation"] == 100
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["exposure_time_absolute"] == 250
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["power_line_frequency"] == 1
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 12
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 5
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["backlight_compensation"] == 0
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["control_name"] == "gain"
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["initial_exposure"] == 12
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["initial_exposure"] == 5
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["min_exposure"] == 0
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["max_exposure"] == 100
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["target_shutter_exposure"] == 250
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["max_shutter_exposure"] == 313
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["face_target_luma"] == 105
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["person_target_luma"] == 100
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["scene_target_luma"] == 100
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["face_target_luma"] == 100
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["person_target_luma"] == 95
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["scene_target_luma"] == 95
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["scene_max_exposure"] == 12
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["low_light_denoise_enabled"] is False
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_fps"] == [30, 60, 90, 15]
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["fps"] == 30
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["forced_fps"] == 30
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_resolutions"][0] == [1920, 1080]
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["auto_exposure"] == 1
-    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["exposure_time_absolute"] == 35
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["exposure_time_absolute"] == 15
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["backlight_compensation"] == 0
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["power_line_frequency"] == 1
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["enabled"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["available"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["initial_exposure"] == 100
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_exposure"] == 16000
-    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["target_shutter_exposure"] == 35
-    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_shutter_exposure"] == 35
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["target_shutter_exposure"] == 15
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_shutter_exposure"] == 30
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["immediate_subject_shutter_restore"] is False
-    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["face_target_luma"] == 130
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["face_target_luma"] == 105
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["scene_max_exposure"] == 100
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["face_meter_percentile"] == 38.0
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_step_ratio"] == 1.25
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["firmware_low_light_available"] is False
@@ -953,7 +955,7 @@ def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_pat
     assert profile["flip_vertical"] is True
     assert profile["adaptive_exposure"]["enabled"] is False
     assert profile["adaptive_exposure"]["exposure_response_power"] == 0.98
-    assert profile["adaptive_exposure"]["face_target_luma"] == 130
+    assert profile["adaptive_exposure"]["face_target_luma"] == 105
     assert profile["adaptive_exposure"]["face_meter_percentile"] == 38.0
     assert profile["adaptive_exposure"]["max_step_ratio"] == 1.25
 
@@ -992,10 +994,10 @@ def test_jetson_runtime_config_migrates_elp_saturation_to_physical_baseline(tmp_
     profile = json.loads(output_config.read_text(encoding="utf-8"))["camera"]["profiles"][
         "jetson_16mp_usb_720p25_mjpg"
     ]
-    assert profile["uvc_controls"]["saturation"] == 64
-    assert profile["uvc_controls"]["gain"] == 12
-    assert profile["adaptive_exposure"]["initial_exposure"] == 12
-    assert profile["adaptive_exposure"]["scene_target_luma"] == 100
+    assert profile["uvc_controls"]["saturation"] == 100
+    assert profile["uvc_controls"]["gain"] == 5
+    assert profile["adaptive_exposure"]["initial_exposure"] == 5
+    assert profile["adaptive_exposure"]["scene_target_luma"] == 95
 
 
 def test_jetson_runtime_config_promotes_completed_arducam_manual_test(tmp_path: Path) -> None:
@@ -1034,7 +1036,7 @@ def test_jetson_runtime_config_promotes_completed_arducam_manual_test(tmp_path: 
     ]
     assert profile["adaptive_exposure"]["enabled"] is True
     assert profile["adaptive_exposure"]["immediate_subject_shutter_restore"] is False
-    assert profile["uvc_controls"]["exposure_time_absolute"] == 35
+    assert profile["uvc_controls"]["exposure_time_absolute"] == 15
     assert profile["uvc_controls"]["gain"] == 100
 
 
@@ -1074,7 +1076,7 @@ def test_jetson_runtime_config_resets_gain_outside_controller_bounds(tmp_path: P
         "jetson_arducam_b0497_1080p60_yuyv"
     ]
     assert profile["uvc_controls"]["auto_exposure"] == 1
-    assert profile["uvc_controls"]["exposure_time_absolute"] == 35
+    assert profile["uvc_controls"]["exposure_time_absolute"] == 15
     assert profile["uvc_controls"]["gain"] == 100
     assert profile["uvc_controls"]["backlight_compensation"] == 0
 
@@ -1116,7 +1118,7 @@ def test_jetson_runtime_config_migrates_stale_exposure_calibration_to_gain(tmp_p
     profile = json.loads(output_config.read_text(encoding="utf-8"))["camera"]["profiles"][
         "jetson_arducam_b0497_1080p60_yuyv"
     ]
-    assert profile["uvc_controls"]["exposure_time_absolute"] == 35
+    assert profile["uvc_controls"]["exposure_time_absolute"] == 15
     assert profile["uvc_controls"]["gain"] == 777
     assert profile["adaptive_exposure"]["control_name"] == "gain"
     assert profile["adaptive_exposure"]["initial_exposure"] == 100

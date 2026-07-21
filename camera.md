@@ -11,7 +11,7 @@ This file is the camera ledger for the SmartCampus doorway pilot. It records the
 - The hall-facing camera produces provisional passage evidence. The inside-facing camera confirms arrival when both cameras are installed.
 - Camera frames are captured at their negotiated requested rates. The Jetson processes the newest available frame at roughly `5-15 FPS`; stale captured frames are discarded rather than queued.
 - The two cameras are intentionally distinct. Do not force them to share resolution, aspect ratio, FOV, transport, or native FPS.
-- `Camera A` and `Camera B` are desktop selection slots, not doorway semantics. Runtime roles follow the matched camera profile: Arducam is `outside_cam` and ELP is `inside_cam` even when the user swaps their slot order.
+- The desktop automatically places a discovered Arducam B0497 in `Camera A` and the ELP in `Camera B`, including after Linux device indexes change. Runtime roles still follow the matched camera profile rather than the UI slot, so doorway semantics remain correct if an operator deliberately changes a selection.
 
 ## Outside Camera: Arducam B0497 / IMX678
 
@@ -35,7 +35,7 @@ SmartCampus profile:
 - Jetson: `jetson_arducam_b0497_1080p60_yuyv`, V4L2, `1920 x 1080 @ 30 FPS`, YUYV.
 - Fallback order: 1080p60 first, 720p90 second, 4K15 last. 4K is not useful for this real-time pilot.
 - Arducam defines Backlight Compensation `0` as normal sensitivity and `1` as the ultra-low-light control. Physical B0497 testing on the Jetson showed that changing this control in manual exposure mode does not visibly change the image; `Auto Mode (0)` plus Backlight Compensation `1` produces the brighter, noisy ultra-low-light image.
-- Normal startup is `Manual Mode (1)`, `Exposure Time Absolute=35`, driver-minimum Gain `100`, Backlight Compensation `0`, and 50 Hz anti-flicker. The controller meters shutter gradually within `5..35`; at these `0.5..3.5 ms` integrations, normal walking blur is negligible. Gain stays at minimum until shutter `35` is still genuinely too dark. A newly detected face never jumps directly from a short bright-scene shutter to `35`, preventing the visible exposure flash. Firmware low-light switching remains disabled.
+- Normal startup is `Manual Mode (1)`, `Exposure Time Absolute=15`, driver-minimum Gain `100`, Backlight Compensation `0`, and 50 Hz anti-flicker. The controller treats `10..15` as the normal useful region and meters gradually within `5..15`; it adds gain only when `15` remains dark. Shutter can extend as far as the emergency ceiling `30` only after gain is exhausted. A newly detected face never jumps directly from a short bright-scene shutter to the ceiling, preventing the visible exposure flash. Firmware low-light switching remains disabled.
 - The product and datasheet describe STARVIS 2/HDR capability, but the documented standard UVC control list does not expose a separate HDR switch. Do not claim that SmartCampus enables sensor HDR unless a B0497-specific extension control is discovered and verified on the device.
 
 Daylight exposure sweep evidence: at 1080p60 YUYV, p25 luma rose from `26` at exposure `5` to `101` at `20`, `139` at `30`, `180` at `45`, `214` at `65`, and `239` at `90`; the scene clipped at and above `125`. Direct installed-scene testing then established `35` as the useful daylight maximum. Keep gain at its driver minimum through this shutter range; extra gain adds noise and consumes highlight headroom without collecting more light.
@@ -57,8 +57,8 @@ Operational facts we rely on:
 - Sensor/cable mode: `2320 x 1744 @ 30 FPS` MJPEG, about `80 deg` horizontal FOV. The Jetson production profile requests `15 FPS` at the same resolution to avoid software-decoding frames the AI cannot consume.
 - Fallbacks: `2048 x 1536`, `1600 x 1200`, `1280 x 960`, `1920 x 1080`, then `1280 x 720`.
 - Current orientation is vertical flip on, horizontal flip off.
-- Laptop/DirectShow uses manual exposure `-6` (about 15.6 ms), starts gain at `100`, keeps saturation at `128`, and uses backlight compensation `1`; its ELP-specific controller may use the full reported gain range `0-100`.
-- Jetson/V4L2 normally uses `exposure_time_absolute=250`, starts gain at `12`, keeps saturation at `64`, uses backlight compensation `0`, and selects 50 Hz anti-flicker. If gain reaches `100` and the subject remains dark, shutter may extend to the emergency `313` ceiling. A decode-free native MJPEG packet sweep measured `29.958` fresh packets/s at `250` and `29.959` at `313`. The moving-face run measured `250/12` at `100%` face/usable/AdaFace acceptance, luma `106.0`, blur p25 `118.1`, quality `0.971`, and white-clip p90 `0.1%`; this lower-brightness candidate was selected after direct live viewing showed `250/25` was unnecessarily bright.
+- Laptop/DirectShow uses manual exposure `-6` (about 15.6 ms), starts gain at `100`, keeps saturation at `100`, and uses backlight compensation `0`; its ELP-specific controller may use the full reported gain range `0-100`.
+- Jetson/V4L2 normally uses `exposure_time_absolute=250`, starts gain at `5`, keeps saturation at `100`, uses backlight compensation `0`, and selects 50 Hz anti-flicker. Its conservative luma targets are face/person/scene `100/95/95`; empty-scene gain is capped at `12`, while person and face metering can use the full range. Weighted highlight clipping can darken immediately. If gain reaches `100` and the subject remains dark, shutter may extend to the emergency `313` ceiling. A decode-free native MJPEG packet sweep measured `29.958` fresh packets/s at `250` and `29.959` at `313`. The earlier moving-face run measured `250/12` at `100%` face/usable/AdaFace acceptance, luma `106.0`, blur p25 `118.1`, quality `0.971`, and white-clip p90 `0.1%`; installed-display review then selected the darker `250/5` startup and lower targets.
 - A wider classroom sweep confirmed the trend: luma rose from `7` at exposure `1` to `69` at `320`, `113` at `550`, `156` at `800`, and `182` at `1000`, while delivered cadence fell to roughly `18`, `15`, and `10` FPS at `550`, `800`, and `1000`. The fitted response (`1.3304`, `R^2=0.9917`) is calibration evidence, not permission to exceed the cadence contract.
 - The Jetson ELP has its own gain controller using the verified live driver bounds `0-100`. It may reduce gain to zero when clipping demands it, but it never shares state or limits with the Arducam controller.
 - It is a confirmation view, not a clone of the Arducam view. Its 4:3 framing, lower native FPS, compressed transport, and indoor position stay represented independently in simulation and runtime configuration.
@@ -66,10 +66,10 @@ Operational facts we rely on:
 
 ### ELP motion validation evidence
 
-- Keep Manual Mode `1`, dynamic framerate off, saturation `64`, backlight compensation `0`, denoise off, and the same classroom lighting for every pass. Use fixed gain for each comparison rather than the live controller.
+- Keep Manual Mode `1`, dynamic framerate off, saturation `100`, backlight compensation `0`, denoise off, and the same classroom lighting for every pass. Use fixed gain for each comparison rather than the live controller.
 - The July 21 run compared brightness-matched shutter/gain candidates at `313`, `250`, `200`, and `160` while the subject turned and moved at normal face distance.
 - `250/12` kept `100%` acceptance and `0.1%` white clipping while improving blur p25 from `50.9` at `313/12` to `118.1`; direct live viewing rejected the brighter `250/25` operating point.
-- Normal luma targets are `105` face, `100` person, and `100` scene. Repeat under materially different indoor lighting before changing them; `313` is low-light headroom, not the normal motion target.
+- Normal luma targets are `100` face, `95` person, and `95` scene. Repeat under materially different indoor lighting before changing them; `313` is low-light headroom, not the normal motion target.
 
 ## V4L2 Control Reference
 
@@ -89,9 +89,11 @@ Priority is:
 2. YOLO person head regions for people that have not produced a usable face box, at reduced weight.
 3. A central scene region when no subject is visible.
 
+Scene metering is detection-only: each Jetson profile caps its primary control while no person exists (ELP gain `12`, B0497 driver-minimum gain `100`). The cap disappears as soon as YOLO provides a person head or SCRFD provides a face, preventing a dark wall from pre-brightening the first arriving subject.
+
 Operating behavior:
 
-- B0497 uses shutter first within `5..35` at minimum gain and increases shutter gradually while re-metering; only a face still dark at `35` may raise gain. ELP uses gain first at normal shutter `250`, shortens shutter for clipping at minimum gain, and may lengthen toward `313` only after gain reaches `100` in sustained low light.
+- B0497 uses shutter first within `5..15` at minimum gain and increases shutter gradually while re-metering; a face still dark at `15` may raise gain, and only maximum gain unlocks shutter up to `30`. ELP uses gain first at normal shutter `250`, shortens shutter for clipping at minimum gain, and may lengthen toward `313` only after gain reaches `100` in sustained low light.
 - Meter Gaussian-weighted face midtones, p90 highlights, and clipping so central forehead/cheek clipping cannot be hidden by hair or crop edges. A newly visible dark face jumps to the calculated correction; highlight clipping darkens immediately.
 - Identity acceptance must not end face-priority exposure. The controller reuses the detected face's position and scale relative to the current person box, avoiding further SCRFD/AdaFace work while the same YOLO track remains visible.
 - With multiple subjects, use the configured weighted lower quantile. Current face regions keep full weight; person-head fallbacks remain represented at reduced weight. Exposure is global and never alternates between people.
@@ -103,7 +105,7 @@ Operating behavior:
 - Limit metering and asynchronous UVC writes to `10 Hz`; inference and the UI never block on a camera-control write.
 - While the Camera tab is open, its controls poll hardware values at `2 Hz`; controller-driven brightness changes appear live without rebuilding the panel or interrupting an active edit.
 
-The B0497's short `5..35` shutter range is deliberate: it preserves walking detail while using real collected light before adding gain. The ELP reverses that priority around its motion-tested `250` shutter because longer integration visibly smears moving faces. Rerun the guided physical calibration after camera, firmware, mounting, or lighting changes.
+The B0497's preferred `5..15` shutter range and emergency `30` ceiling preserve walking detail while using real collected light before adding gain. The ELP reverses that priority around its motion-tested `250` shutter because longer integration visibly smears moving faces. Rerun the guided physical calibration after camera, firmware, mounting, or lighting changes.
 
 The controller is ordinary exposure/gain control, not HDR. Gain can recover a dark subject but cannot restore clipped highlights or detail the sensor never captured.
 
@@ -159,7 +161,7 @@ Do not optimize by blindly skipping additional AI observations. Improve detector
 ## Installation Checklist
 
 1. Confirm the B0497 enumerates as USB 3 / SuperSpeed, not USB 2. Arducam documents that USB 2 limits it to `1280 x 720 @ 10 FPS`.
-2. Confirm negotiated format, resolution, and driver FPS in the desktop diagnostics. The outside Arducam must show 1080p/YUYV/60; the inside ELP must show its selected 4:3 MJPEG mode, regardless of desktop slot order.
+2. Confirm negotiated format, resolution, and driver FPS in the desktop diagnostics. Production requests the outside Arducam at 1080p/YUYV/30 and the inside ELP at full-resolution 4:3 MJPEG/15; the native 60/30 modes remain useful for isolated capture checks.
 3. Confirm startup and sustained operation report `Manual Mode (1)`, `Exposure Time Absolute=100`, and Backlight Compensation `0`. Neither a dark subject nor a dark scene may automatically switch the camera to firmware auto/low-light.
 4. Focus the B0497 manually using real faces at the nearest crossing point, the natural terminal glance point, and the farthest useful approach. The factory `3 m-infinity` focus is not sufficient evidence.
 5. Set orientation and camera controls in the desktop `CAMERA` tab; saved profile values must survive restart.

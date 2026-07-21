@@ -153,6 +153,7 @@ class AdaptiveExposureConfig:
     face_target_luma: float = 115.0
     person_target_luma: float = 110.0
     scene_target_luma: float = 105.0
+    scene_max_exposure: int | None = None
     deadband_luma: float = 10.0
     update_interval_seconds: float = 0.5
     subject_hold_seconds: float = 1.25
@@ -522,6 +523,11 @@ def _parse_adaptive_exposure(
         face_target_luma=float(value.get("face_target_luma", default.face_target_luma)),
         person_target_luma=float(value.get("person_target_luma", default.person_target_luma)),
         scene_target_luma=float(value.get("scene_target_luma", default.scene_target_luma)),
+        scene_max_exposure=(
+            default.scene_max_exposure
+            if value.get("scene_max_exposure") is None
+            else int(value["scene_max_exposure"])
+        ),
         deadband_luma=float(value.get("deadband_luma", default.deadband_luma)),
         update_interval_seconds=float(
             value.get("update_interval_seconds", default.update_interval_seconds)
@@ -992,6 +998,8 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("camera adaptive exposure bounds must satisfy 0 <= min_exposure <= max_exposure and max_exposure >= 1")
     if not ae.min_exposure <= ae.initial_exposure <= ae.max_exposure:
         raise ValueError("camera adaptive initial_exposure must be within its exposure bounds")
+    if ae.scene_max_exposure is not None and not ae.min_exposure <= ae.scene_max_exposure <= ae.max_exposure:
+        raise ValueError("camera adaptive scene_max_exposure must be within its exposure bounds")
     if not 0.0 < ae.filter_speed <= 1.0:
         raise ValueError("camera adaptive filter_speed must be in (0, 1]")
     if not ae.filter_speed <= ae.darken_filter_speed <= 1.0:

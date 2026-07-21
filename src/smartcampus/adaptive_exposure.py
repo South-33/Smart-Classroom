@@ -616,6 +616,12 @@ class AdaptiveExposureController:
         highlight_luma: float | None = None,
         now: float | None = None,
     ) -> int:
+        scene_ceiling = self.config.scene_max_exposure if source == "scene" else None
+        if scene_ceiling is not None and self._exposure > scene_ceiling:
+            # Empty backgrounds need only enough light for person detection.
+            # Restore that bounded baseline promptly so the first arriving
+            # face is not captured at a gain chosen for a dark wall/doorway.
+            return int(scene_ceiling)
         error = target - measured
         response_power = max(0.25, min(4.0, self.config.exposure_response_power))
         ratio = (target / max(8.0, measured)) ** response_power
@@ -686,6 +692,8 @@ class AdaptiveExposureController:
             effective_filter_speed = self.config.filter_speed
         filtered = self._exposure + effective_filter_speed * (raw_target - self._exposure)
         requested = _clamp_int(round(filtered), self._min_exposure, self._max_exposure)
+        if scene_ceiling is not None:
+            requested = min(requested, int(scene_ceiling))
         minimum_change = max(
             1,
             round(max(1, self._exposure) * self.config.min_change_ratio),

@@ -44,19 +44,19 @@ JETSON_CAMERA_PROFILES = {
         "uvc_controls": {
             "auto_exposure": 1,
             "exposure_dynamic_framerate": 0,
-            # The July 21 moving-face sweep kept 250/12 at 100% acceptance
-            # with better sharpness than 313 and effectively no clipping.
+            # Keep the indoor shutter motion-safe and recover the remaining
+            # brightness with a small amount of gain.
             "exposure_time_absolute": 250,
             "brightness": 0,
             "contrast": 32,
-            "saturation": 64,
+            "saturation": 100,
             "hue": 0,
             "gamma": 100,
             "white_balance_automatic": 1,
-            # The moving-face sweep found 250/12 bright enough with 100%
-            # acceptance and effectively no clipping. Start there and let the
-            # controller add gain only when the metered face needs it.
-            "gain": 12,
+            # 250/12 passed the sweep but looked slightly blown out on the
+            # installed display. Start lower and let face metering add only
+            # the gain the current subject needs.
+            "gain": 5,
             "power_line_frequency": 1,
             "sharpness": 3,
             "backlight_compensation": 0,
@@ -68,7 +68,7 @@ JETSON_CAMERA_PROFILES = {
             "available": True,
             "enabled": True,
             "control_name": "gain",
-            "initial_exposure": 12,
+            "initial_exposure": 5,
             "min_exposure": 0,
             "max_exposure": 100,
             "shutter_control_name": "exposure_time_absolute",
@@ -77,9 +77,12 @@ JETSON_CAMERA_PROFILES = {
             # 250 is the normal motion-safe shutter. Only after gain reaches
             # its ceiling may sustained low light extend shutter to 313.
             "max_shutter_exposure": 313,
-            "face_target_luma": 105,
-            "person_target_luma": 100,
-            "scene_target_luma": 100,
+            "face_target_luma": 100,
+            "person_target_luma": 95,
+            "scene_target_luma": 95,
+            # A dark empty classroom must not pre-charge gain and blow out the
+            # first arriving face. Person/face metering is not subject to this.
+            "scene_max_exposure": 12,
             "deadband_luma": 8,
             "update_interval_seconds": 0.1,
             "subject_hold_seconds": 1.25,
@@ -126,7 +129,7 @@ JETSON_CAMERA_PROFILES = {
         "backlight_compensation": 0,
         "uvc_controls": {
             "auto_exposure": 1,
-            "exposure_time_absolute": 35,
+            "exposure_time_absolute": 15,
             "brightness": 0,
             "contrast": 10,
             "saturation": 10,
@@ -144,15 +147,17 @@ JETSON_CAMERA_PROFILES = {
             "max_exposure": 16000,
             "shutter_control_name": "exposure_time_absolute",
             "min_shutter_exposure": 5,
-            "target_shutter_exposure": 35,
-            "max_shutter_exposure": 35,
+            "target_shutter_exposure": 15,
+            "max_shutter_exposure": 30,
             # A newly detected dark face must not jump directly from a short
-            # daylight shutter to 35 and visibly flash overexposed. Walk the
-            # shutter upward while re-metering; gain follows only at 35.
+            # daylight shutter to the ceiling and visibly flash overexposed.
+            # Walk toward the comfortable 10..15 range while re-metering;
+            # 30 remains an emergency ceiling for genuinely dark scenes.
             "immediate_subject_shutter_restore": False,
-            "face_target_luma": 130,
-            "person_target_luma": 110,
-            "scene_target_luma": 110,
+            "face_target_luma": 105,
+            "person_target_luma": 100,
+            "scene_target_luma": 95,
+            "scene_max_exposure": 100,
             "deadband_luma": 8,
             "update_interval_seconds": 0.1,
             "subject_hold_seconds": 1.25,
@@ -211,6 +216,7 @@ JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS = (
     "face_target_luma",
     "person_target_luma",
     "scene_target_luma",
+    "scene_max_exposure",
     "filter_speed",
     "min_step_ratio",
     "max_step_ratio",
@@ -368,8 +374,8 @@ def write_runtime_config(
             stale_elp_startup = (
                 profile_id == "jetson_16mp_usb_720p25_mjpg"
                 and (
-                    existing_adaptive.get("initial_exposure") in {25, 100}
-                    or existing_adaptive.get("scene_target_luma") != 100
+                    existing_adaptive.get("initial_exposure") in {12, 25, 100}
+                    or existing_adaptive.get("scene_target_luma") != 95
                 )
             )
             if stale_elp_startup:
@@ -412,8 +418,8 @@ def write_runtime_config(
                 )
                 if profile_id == "jetson_16mp_usb_720p25_mjpg":
                     # Saturation is a physical-camera baseline, not a learned
-                    # exposure calibration. Do not retain the legacy 128 value
-                    # when regenerating an existing Jetson runtime config.
+                    # exposure calibration. Apply it deterministically when
+                    # regenerating an existing Jetson runtime config.
                     controls["saturation"] = int(generated_controls["saturation"])
                 if control_name != "exposure_time_absolute":
                     controls["exposure_time_absolute"] = int(

@@ -3,5 +3,8 @@ track_high_thresh: 0.35
 track_low_thresh: 0.1
 new_track_thresh: 0.5
 track_buffer: 60
-match_thresh: 0.8
+# The live AI cadence is much lower than either camera's wire rate. A slightly
+# looser spatial association preserves an existing ID across one weak/missed
+# observation without inventing boxes on frames where YOLO saw no person.
+match_thresh: 0.9
 fuse_score: true

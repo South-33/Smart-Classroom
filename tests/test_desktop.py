@@ -432,6 +432,50 @@ def test_default_camera_indices_prioritize_doorway_roles_over_virtual_devices() 
     assert _default_camera_indices(cameras) == {"A": 5, "B": 3}
 
 
+def test_default_camera_indices_prioritize_named_arducam_for_slot_a() -> None:
+    cameras = [
+        {"index": 0, "name": "Other Outside Camera", "profile_id": "outside", "doorway_role": "outside_cam"},
+        {"index": 2, "name": "Arducam B0497", "profile_id": "arducam", "doorway_role": "outside_cam"},
+        {"index": 4, "name": "16MP USB Camera", "profile_id": "elp", "doorway_role": "inside_cam"},
+    ]
+
+    assert _default_camera_indices(cameras) == {"A": 2, "B": 4}
+
+
+def test_camera_refresh_reasserts_arducam_as_slot_a_after_remembered_swap() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+    cameras = [
+        {"index": 0, "name": "16MP USB Camera", "profile_id": "elp", "doorway_role": "inside_cam"},
+        {"index": 2, "name": "Arducam B0497", "profile_id": "arducam", "doorway_role": "outside_cam"},
+    ]
+    window._populate_camera_list(cameras)
+    window.camera_slot_combos["A"].setCurrentIndex(window.camera_slot_combos["A"].findData(0))
+    window.camera_slot_combos["B"].setCurrentIndex(window.camera_slot_combos["B"].findData(2))
+
+    window._populate_camera_list(cameras)
+
+    assert window.camera_slot_combos["A"].currentData() == 2
+    assert window.camera_slot_combos["B"].currentData() == 0
+    window.close()
+
+
+def test_rotate_button_rotates_both_display_feeds_without_changing_source_frames() -> None:
+    _app()
+    window = DesktopWindow(_FakeDesktopRuntime())
+    source = np.zeros((2, 3, 3), dtype=np.uint8)
+    source[0, 0] = (1, 2, 3)
+    original = source.copy()
+
+    window._rotate_all_feeds_clockwise()
+    rotated = window._rotate_frame_for_display(source)
+
+    assert rotated.shape == (3, 2, 3)
+    assert tuple(rotated[0, 1]) == (1, 2, 3)
+    assert np.array_equal(source, original)
+    window.close()
+
+
 def test_preview_duplicate_camera_selection_uses_one_worker() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())

@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 try:  # pragma: no cover - exercised manually when PySide6 is installed
     from PySide6.QtCore import QObject, QRect, Qt, QTimer, Signal
-    from PySide6.QtGui import QAction, QColor, QImage, QPainter, QPixmap
+    from PySide6.QtGui import QAction, QColor, QImage, QPainter, QPixmap, QTransform
     from PySide6.QtWidgets import (
         QApplication,
         QBoxLayout,
@@ -123,8 +123,18 @@ def _fps_from_timestamp_window(timestamps_ms: deque[float], current_timestamp_ms
     return (len(values) - 1) * 1000.0 / elapsed_ms
 
 
+def _is_arducam_camera(camera: dict) -> bool:
+    identifiers = (
+        camera.get("profile_id"),
+        camera.get("name"),
+        camera.get("system_name_hint"),
+    )
+    normalized = " ".join(str(value or "").casefold() for value in identifiers)
+    return "arducam" in normalized or "b0497" in normalized
+
+
 def _default_camera_indices(cameras: list[dict]) -> dict[str, int | None]:
-    """Choose configured physical doorway cameras before virtual devices."""
+    """Choose the outside Arducam as A, then the inside physical camera as B."""
     if not cameras:
         return {"A": None, "B": None}
 
@@ -140,7 +150,9 @@ def _default_camera_indices(cameras: list[dict]) -> dict[str, int | None]:
                 return index
         return None
 
-    primary = first_matching(lambda item: item.get("doorway_role") == "outside_cam")
+    primary = first_matching(_is_arducam_camera)
+    if primary is None:
+        primary = first_matching(lambda item: item.get("doorway_role") == "outside_cam")
     if primary is None:
         primary = first_matching(
             lambda item: item.get("profile_id") not in {None, "", "default"} and not is_virtual(item)
@@ -425,6 +437,7 @@ class _FullscreenToolbar(QWidget):  # pragma: no cover - manual desktop surface
 class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop surface
     closed = Signal()
     layout_mode_changed = Signal(str)
+    rotate_requested = Signal()
 
     def __init__(self, slot_ids: list[str], *, layout_mode: str = "auto") -> None:
         super().__init__()
@@ -463,6 +476,12 @@ class _FullscreenStageWindow(QMainWindow):  # pragma: no cover - manual desktop 
                 self.mode_buttons[mode] = button
                 toolbar_layout.addWidget(button)
                 self.toolbar.add_button(button)
+        rotate_button = QPushButton("ROTATE")
+        rotate_button.setToolTip("Rotate every camera feed 90 degrees clockwise")
+        rotate_button.setFixedHeight(30)
+        rotate_button.clicked.connect(self.rotate_requested.emit)
+        toolbar_layout.addWidget(rotate_button)
+        self.toolbar.add_button(rotate_button)
         close_button = QPushButton()
         close_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_TitleBarNormalButton))
         close_button.setToolTip("Exit fullscreen")
@@ -722,6 +741,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.focused_stream_slot = self.ALL_STREAMS_FOCUS
         self._fullscreen_stage_window: _FullscreenStageWindow | None = None
         self._fullscreen_layout_mode = "auto"
+        self._display_rotation_quadrants = 0
         self._last_focusable_stream_count = 0
         self.current_frame_index = 0
         self.current_video_path: str | None = None
@@ -878,6 +898,11 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.fullscreen_stage_button.setToolTip("Fullscreen visible camera feeds")
         self.fullscreen_stage_button.setFixedSize(30, 28)
         self.fullscreen_stage_button.clicked.connect(self._show_visible_feeds_fullscreen)
+        self.rotate_stage_button = QPushButton("ROTATE")
+        self.rotate_stage_button.setToolTip("Rotate both camera feeds 90 degrees clockwise")
+        self.rotate_stage_button.setFixedHeight(28)
+        self.rotate_stage_button.clicked.connect(self._rotate_all_feeds_clockwise)
+        stage_head.addWidget(self.rotate_stage_button)
         stage_head.addWidget(self.fullscreen_stage_button)
         stage_head.addWidget(self.status_chip)
         stage_layout.addLayout(stage_head)
@@ -2054,6 +2079,19 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             for slot_id in self.CAMERA_SLOT_IDS
         }
         default_by_slot = _default_camera_indices(cameras)
+        # Camera A is operationally the outside view. Reassert the named
+        # Arducam after device re-enumeration instead of allowing a stale combo
+        # selection from the previous index order to silently swap the feeds.
+        preferred_primary = default_by_slot.get("A")
+        if preferred_primary is not None:
+            preferred_camera = next(
+                (camera for camera in cameras if int(camera["index"]) == preferred_primary),
+                None,
+            )
+            if _is_arducam_camera(preferred_camera or {}):
+                previous_selection["A"] = preferred_primary
+                if previous_selection.get("B") == preferred_primary:
+                    previous_selection["B"] = default_by_slot.get("B")
         for slot_id, combo in self.camera_slot_combos.items():
             combo.blockSignals(True)
             combo.clear()
@@ -3813,6 +3851,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _set_stage_from_frame(self, frame, *, slot_id: str = "A") -> None:
         if frame is None:
             return
+        frame = self._rotate_frame_for_display(frame)
         target_label = self.stage_labels.get(slot_id)
         if target_label is not None:
             image_height, image_width = frame.shape[:2]
@@ -3849,6 +3888,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.ui_refresh_frames += 1
 
     def _set_stage_from_pixmap(self, pixmap: QPixmap, *, slot_id: str = "A") -> None:
+        turns = self._display_rotation_quadrants % 4
+        if turns:
+            image = pixmap.toImage().transformed(
+                QTransform().rotate(90 * turns)
+            )
+            pixmap = QPixmap.fromImage(image)
         transform_mode = Qt.TransformationMode.SmoothTransformation
         if self.preview_active:
             transform_mode = Qt.TransformationMode.FastTransformation
@@ -3883,6 +3928,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         window = _FullscreenStageWindow(slots, layout_mode=self._fullscreen_layout_mode)
         window.closed.connect(self._clear_fullscreen_stage_window)
         window.layout_mode_changed.connect(self._remember_fullscreen_layout_mode)
+        window.rotate_requested.connect(self._rotate_all_feeds_clockwise)
         self._fullscreen_stage_window = window
         for slot_id in slots:
             source = self.stage_labels[slot_id]
@@ -3906,6 +3952,28 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _clear_fullscreen_stage_window(self) -> None:
         self._fullscreen_stage_window = None
+
+    def _rotate_frame_for_display(self, frame: np.ndarray) -> np.ndarray:
+        turns = self._display_rotation_quadrants % 4
+        if turns == 0:
+            return frame
+        return np.ascontiguousarray(np.rot90(frame, k=-turns))
+
+    def _rotate_all_feeds_clockwise(self) -> None:
+        self._display_rotation_quadrants = (self._display_rotation_quadrants + 1) % 4
+        # New frames arrive continuously during a live run. Repaint cached
+        # images immediately as well so the button gives instant feedback when
+        # a camera is idle or between frames.
+        for label in self.stage_labels.values():
+            image = label.frameImage() if hasattr(label, "frameImage") else None
+            if image is not None and not image.isNull():
+                label.setFrameImage(image.transformed(QTransform().rotate(90)))
+        window = self._fullscreen_stage_window
+        if window is not None:
+            for label in window.labels.values():
+                image = label.frameImage()
+                if image is not None and not image.isNull():
+                    label.setFrameImage(image.transformed(QTransform().rotate(90)))
 
     def _update_fullscreen_stage(self, slot_id: str, image: QImage) -> None:
         window = self._fullscreen_stage_window
