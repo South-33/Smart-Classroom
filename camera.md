@@ -58,18 +58,18 @@ Operational facts we rely on:
 - Fallbacks: `2048 x 1536`, `1600 x 1200`, `1280 x 960`, `1920 x 1080`, then `1280 x 720`.
 - Current orientation is vertical flip on, horizontal flip off.
 - Laptop/DirectShow uses manual exposure `-6` (about 15.6 ms), starts gain at `100`, keeps saturation at `128`, and uses backlight compensation `1`; its ELP-specific controller may use the full reported gain range `0-100`.
-- Jetson/V4L2 uses a provisional ELP ceiling of `exposure_time_absolute=313`, starts gain at `25`, keeps saturation at the physically selected `64`, uses backlight compensation `0`, and selects 50 Hz anti-flicker. A decode-free native MJPEG packet sweep at 2320x1744 requested 30 FPS measured `29.958` fresh non-identical packets/s at `250`, `29.959` at `313`, `29.876` at `333`, `28.428` at `350`, `24.898` at `400`, `19.931` at `500`, and `9.984` at `1000`, with zero adjacent identical packet hashes. Packet cadence establishes `333` as the full-30-fresh-FPS ceiling, not as a moving-face sharpness guarantee. The guided calibration now compares brightness-matched `313/250/200/160` shutter/gain pairs because the first `313` contact sheet showed motion smear; do not change the production shutter until that on-site result preserves face luma, recognition, and noise.
+- Jetson/V4L2 uses `exposure_time_absolute=250`, starts gain at `25`, keeps saturation at the physically selected `64`, uses backlight compensation `0`, and selects 50 Hz anti-flicker. A decode-free native MJPEG packet sweep at 2320x1744 requested 30 FPS measured `29.958` fresh non-identical packets/s at `250`, `29.959` at `313`, `29.876` at `333`, `28.428` at `350`, `24.898` at `400`, `19.931` at `500`, and `9.984` at `1000`, with zero adjacent identical packet hashes. The July 21 moving-face run selected `250/25`: `100%` face/usable/AdaFace acceptance, luma `129.9`, blur p25 `143.6`, quality `0.985`, identity-score p10 `0.740`, and white-clip p90 `0.6%`. It outperformed `313` without the identity drop seen at the more aggressive `160/50` candidate.
 - A wider classroom sweep confirmed the trend: luma rose from `7` at exposure `1` to `69` at `320`, `113` at `550`, `156` at `800`, and `182` at `1000`, while delivered cadence fell to roughly `18`, `15`, and `10` FPS at `550`, `800`, and `1000`. The fitted response (`1.3304`, `R^2=0.9917`) is calibration evidence, not permission to exceed the cadence contract.
 - The Jetson ELP has its own gain controller using the verified live driver bounds `0-100`. It may reduce gain to zero when clipping demands it, but it never shares state or limits with the Arducam controller.
 - It is a confirmation view, not a clone of the Arducam view. Its 4:3 framing, lower native FPS, compressed transport, and indoor position stay represented independently in simulation and runtime configuration.
 - Listing-derived IMX298/lens details are less trustworthy than the negotiated modes measured by `tools/camera_diagnostics.py`; prefer measured behavior when they disagree.
 
-### Pending ELP motion validation
+### ELP motion validation evidence
 
 - Keep Manual Mode `1`, dynamic framerate off, saturation `64`, backlight compensation `0`, denoise off, and the same classroom lighting for every pass. Use fixed gain for each comparison rather than the live controller.
-- Use the guided harness to compare its brightness-matched shutter/gain candidates at `313`, `250`, `200`, and `160`; include approach, sideways motion, and the normal face-to-camera distance.
-- Compare original face crops, lower-quartile blur scores, visible eye/nose edge smear, AdaFace similarity stability, face luma, clipping, and usable/accepted rates. Packet FPS and non-identical hashes prove freshness but are not blur scores.
-- Select the shortest shutter that preserves brightness, identity stability, and acceptable gain noise versus `313`, then update the Jetson runtime generator, this ledger, and the deployment-specific runtime config together.
+- The July 21 run compared brightness-matched shutter/gain candidates at `313`, `250`, `200`, and `160` while the subject turned and moved at normal face distance.
+- `250/25` preserved the strongest identity-score floor and near-zero clipping while improving the lower-quartile sharpness from `50.9` at `313/12` to `143.6`; `160/50` reached `177.3` but its identity-score p10 fell from `0.740` to `0.619`.
+- Repeat under materially different indoor lighting before changing face-luma or gain policy; the selected `250` ceiling is conservative and remains within the full-fresh-cadence region.
 
 ## V4L2 Control Reference
 
@@ -91,7 +91,7 @@ Priority is:
 
 Operating behavior:
 
-- Gain is the primary control. Each camera's Jetson shutter may shorten at minimum gain to rescue severe clipping, then recover only as far as its cadence-safe target (`100` B0497, `313` ELP). It never expands beyond that target.
+- Gain is the primary control. Each camera's Jetson shutter may shorten at minimum gain to rescue severe clipping, then recover only as far as its production target (`100` B0497, `250` ELP). It never expands beyond that target.
 - Meter Gaussian-weighted face midtones, p90 highlights, and clipping so central forehead/cheek clipping cannot be hidden by hair or crop edges. A newly visible dark face jumps to the calculated correction; highlight clipping darkens immediately.
 - Identity acceptance must not end face-priority exposure. The controller reuses the detected face's position and scale relative to the current person box, avoiding further SCRFD/AdaFace work while the same YOLO track remains visible.
 - With multiple subjects, use the configured weighted lower quantile. Current face regions keep full weight; person-head fallbacks remain represented at reduced weight. Exposure is global and never alternates between people.
@@ -132,7 +132,7 @@ The harness runs the production YOLO -> SCRFD -> face-quality -> AdaFace path. I
 
 Each camera receives `results.json`, `report.md`, and `contact_sheet.jpg`. The recommendation is a reference shutter/gain pair for the tested lighting plus a candidate face-target luma. It does not rewrite `.codex/jetson_runtime_config.json`; inspect the contact sheet and require repeated-session evidence before applying a change. Use `--camera 2` or `--camera 0` to repeat only one camera, `--label NAME` to avoid the identity prompt, and `--list-cameras` for a read-only profile/control check.
 
-This gain sweep does not replace the separate ELP `313/350/400` walking shutter A/B. Raising the shutter ceiling changes motion blur and fresh-frame cadence and therefore needs its own physical comparison.
+The shutter/gain sweep is lighting-specific. Repeat it after material camera, mounting, or indoor-lighting changes before changing the production ceiling or face-luma target again.
 
 ## Low-Light Denoise
 

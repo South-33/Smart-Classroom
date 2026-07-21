@@ -44,10 +44,10 @@ JETSON_CAMERA_PROFILES = {
         "uvc_controls": {
             "auto_exposure": 1,
             "exposure_dynamic_framerate": 0,
-            # Provisional real-scene setting. Native packet timing proves up
-            # to 333 yields 30 fresh FPS, but cadence alone cannot prove moving
-            # face sharpness; 250 was rejected as visibly too dark.
-            "exposure_time_absolute": 313,
+            # The July 21 moving-face sweep selected 250/25 over 313: it kept
+            # 100% usable/accepted faces, improved lower-quartile sharpness,
+            # and reduced clipping without raising the startup gain.
+            "exposure_time_absolute": 250,
             "brightness": 0,
             "contrast": 32,
             "saturation": 64,
@@ -73,8 +73,8 @@ JETSON_CAMERA_PROFILES = {
             "max_exposure": 100,
             "shutter_control_name": "exposure_time_absolute",
             "min_shutter_exposure": 20,
-            "target_shutter_exposure": 313,
-            "max_shutter_exposure": 313,
+            "target_shutter_exposure": 250,
+            "max_shutter_exposure": 250,
             "face_target_luma": 115,
             "person_target_luma": 105,
             "scene_target_luma": 110,
