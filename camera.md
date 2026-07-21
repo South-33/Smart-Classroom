@@ -109,7 +109,13 @@ The controller is ordinary gain control, not HDR. Gain can recover a dark subjec
 
 ### Guided Physical Face-Lighting Calibration
 
-Run the guided sweep from Windows while one enrolled person can stand at the real doorway positions:
+On the Jetson itself, double-click **SmartCampus Face Calibration** on the desktop. It opens an interactive terminal, runs both cameras with PAD diagnostics and a ten-second positioning countdown, and remains open at the end so the report paths are readable. The launcher is installed with:
+
+```bash
+bash tools/install_jetson_calibration_launcher.sh
+```
+
+The equivalent Windows command is:
 
 ```powershell
 .\dev.ps1 jetson calibrate --with-pad
