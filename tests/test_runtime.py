@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -9,17 +11,31 @@ import pytest
 
 from smartcampus.desktop import build_run_config_from_preset
 from smartcampus.desktop import main as desktop_main
+from smartcampus.config import GuestMemoryConfig
 from smartcampus.hosted_enrollment import (
     HostedEnrollmentPuller,
+    HostedEnrollmentTransportError,
     _embedding_key,
     hosted_enrollment_puller_from_env,
+    poll_uploaded_sessions,
     sync_enrollment_identities,
     timeline_from_frames,
 )
 from smartcampus.guest_memory import GuestMemoryStore, GuestSample
 from smartcampus.identity import EnrollmentSample, EnrollmentStore
+from smartcampus.logging_config import concise_insightface_startup
 import smartcampus.runtime as runtime_module
 from smartcampus.runtime import SmartCampusRuntime
+
+
+def test_insightface_startup_filter_preserves_unknown_output(capsys) -> None:
+    with concise_insightface_startup():
+        print("Applied providers: huge internal option dump")
+        print("useful unexpected message")
+
+    captured = capsys.readouterr()
+    assert "Applied providers" not in captured.out
+    assert captured.out.strip() == "useful unexpected message"
 
 
 def test_runtime_camera_control_persists_to_matched_device_profile(tmp_path, monkeypatch) -> None:
@@ -248,7 +264,7 @@ def test_runtime_identity_profiles_include_enrollment_and_guests(tmp_path) -> No
         ],
         "adaface-scrfd-ir101-ms1mv2",
     )
-    runtime.guest_memory_store = GuestMemoryStore(config=runtime.guest_memory_store.config)
+    runtime.guest_memory_store = GuestMemoryStore(config=GuestMemoryConfig(enabled=True))
     runtime.guest_memory_store.remember(
         GuestSample(
             embedding=np.array([0.0, 1.0], dtype=np.float32),
@@ -391,7 +407,7 @@ def test_runtime_guest_profile_reports_possible_enrollment_match(tmp_path) -> No
         [np.array([1.0, 0.0], dtype=np.float32), np.array([0.99, 0.08], dtype=np.float32)],
         backend,
     )
-    runtime.guest_memory_store = GuestMemoryStore(config=runtime.guest_memory_store.config)
+    runtime.guest_memory_store = GuestMemoryStore(config=GuestMemoryConfig(enabled=True))
     for index, embedding in enumerate((np.array([0.92, 0.38], dtype=np.float32), np.array([0.94, 0.34], dtype=np.float32))):
         runtime.guest_memory_store.remember(
             GuestSample(
@@ -574,6 +590,7 @@ def test_hosted_enrollment_puller_background_loop_processes_sessions(tmp_path, m
 
     monkeypatch.setattr("smartcampus.hosted_enrollment.poll_uploaded_sessions", fake_poll)
     monkeypatch.setattr("smartcampus.hosted_enrollment.sync_enrollment_identities", lambda *_args: 0)
+    monkeypatch.setattr(runtime, "system_resources", lambda: {"memory_pressure": "normal"})
 
     puller.start()
     deadline = time.time() + 2.0
@@ -602,7 +619,12 @@ def test_hosted_enrollment_defers_gpu_work_during_live_inference(
         worker_token="secret-token",
     )
     monkeypatch.setattr(runtime, "has_active_inference_jobs", lambda: True)
-    monkeypatch.setattr("smartcampus.hosted_enrollment.sync_enrollment_identities", lambda *_args: 1)
+    monkeypatch.setattr(
+        "smartcampus.hosted_enrollment.sync_enrollment_identities",
+        lambda *_args: (_ for _ in ()).throw(
+            AssertionError("identity sync must not mutate the registry during a live run")
+        ),
+    )
 
     def fail_if_polled(*_args):
         raise AssertionError("hosted face processing must not compete with a live run")
@@ -611,7 +633,119 @@ def test_hosted_enrollment_defers_gpu_work_during_live_inference(
 
     assert puller.poll_once() == 0
     assert puller.snapshot()["last_result"] == "waiting_for_live_run"
+    assert puller.snapshot()["last_synced_identity_count"] == 0
+
+
+def test_hosted_enrollment_defers_when_system_memory_is_low(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    puller = HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="secret-token",
+    )
+    monkeypatch.setattr(runtime, "has_active_inference_jobs", lambda: False)
+    monkeypatch.setattr(runtime, "system_resources", lambda: {"memory_pressure": "warning"})
+    monkeypatch.setattr("smartcampus.hosted_enrollment.sync_enrollment_identities", lambda *_args: 1)
+    monkeypatch.setattr(
+        "smartcampus.hosted_enrollment.poll_uploaded_sessions",
+        lambda *_args: (_ for _ in ()).throw(AssertionError("GPU work must wait for memory")),
+    )
+
+    assert puller.poll_once() == 0
+    assert puller.snapshot()["last_result"] == "waiting_for_memory"
     assert puller.snapshot()["last_synced_identity_count"] == 1
+
+
+def test_hosted_enrollment_transport_failure_is_requeued_and_propagated(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    class Client:
+        def __init__(self) -> None:
+            self.mutations = []
+
+        def query(self, path, _args):
+            assert path == "enrollment:listUploadedSessionsForWorker"
+            return [{"_id": "session-1"}]
+
+        def mutation(self, path, args):
+            self.mutations.append((path, args))
+
+    client = Client()
+    monkeypatch.setattr("smartcampus.backends.factory.create_face_embedder", lambda _config: object())
+    monkeypatch.setattr(
+        "smartcampus.hosted_enrollment.process_uploaded_session",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            HostedEnrollmentTransportError("temporary R2 outage")
+        ),
+    )
+
+    with pytest.raises(HostedEnrollmentTransportError, match="temporary R2 outage"):
+        poll_uploaded_sessions(client, runtime, "secret-token", 3)
+
+    assert client.mutations == [
+        (
+            "enrollment:retrySessionForWorker",
+            {"sessionId": "session-1", "workerToken": "secret-token"},
+        )
+    ]
+
+
+def test_hosted_enrollment_poll_loop_backs_off_and_reports_recovery(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    messages = []
+    puller = HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="secret-token",
+        poll_seconds=0.5,
+        max_backoff_seconds=4.0,
+        logger=messages.append,
+    )
+    attempts = 0
+    waits = []
+
+    def fake_poll_once():
+        nonlocal attempts
+        attempts += 1
+        if attempts <= 2:
+            raise HostedEnrollmentTransportError("network offline")
+        puller._stop_event.set()
+        return 0
+
+    monkeypatch.setattr(puller, "poll_once", fake_poll_once)
+    monkeypatch.setattr(puller._stop_event, "wait", lambda seconds: waits.append(seconds) or False)
+
+    puller._run()
+
+    assert waits[:2] == [0.5, 1.0]
+    assert any("failure 1" in message and "0.5s" in message for message in messages)
+    assert any("failure 2" in message and "1s" in message for message in messages)
+    assert any("recovered after 2 failed poll(s)" in message for message in messages)
+    assert puller.snapshot()["consecutive_failures"] == 0
 
 
 class _IdentitySyncClient:
@@ -1141,8 +1275,9 @@ def test_runtime_cameras_uses_windows_name_enumeration_without_probings(tmp_path
             "requested_height": None,
             "requested_fps": None,
             "requested_backend": None,
-            "requested_fourcc": None,
-            "profile_id": "default",
+                "requested_fourcc": None,
+                "profile_id": "default",
+                "doorway_role": "standalone",
         },
         {
             "index": 1,
@@ -1157,10 +1292,41 @@ def test_runtime_cameras_uses_windows_name_enumeration_without_probings(tmp_path
             "requested_height": None,
             "requested_fps": None,
             "requested_backend": None,
-            "requested_fourcc": None,
-            "profile_id": "default",
+                "requested_fourcc": None,
+                "profile_id": "default",
+                "doorway_role": "standalone",
         },
     ]
+
+
+def test_windows_camera_names_are_enumerated_in_captured_subprocess(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    calls = []
+
+    def fake_run(command, **kwargs):
+        calls.append((command, kwargs))
+        return SimpleNamespace(
+            returncode=0,
+            stdout='noisy driver output\nSMARTCAMPUS_CAMERA_NAMES=["USB Cam", "OBS Virtual Camera"]\n',
+            stderr="native driver noise",
+        )
+
+    monkeypatch.setattr("smartcampus.runtime.sys.platform", "win32")
+    monkeypatch.setattr("smartcampus.runtime.subprocess.run", fake_run)
+
+    assert runtime._windows_camera_name_hints() == ["USB Cam", "OBS Virtual Camera"]
+    assert runtime._windows_camera_name_hints() == ["USB Cam", "OBS Virtual Camera"]
+    assert len(calls) == 1
+    assert calls[0][0][:2] == [sys.executable, "-c"]
+    assert calls[0][1]["capture_output"] is True
 
 
 def test_runtime_cameras_resolve_device_specific_profile_ids(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:

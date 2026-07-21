@@ -12,7 +12,7 @@ def test_non_jetson_does_not_invoke_helper(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(jetson_performance, "is_jetson", lambda: False)
     monkeypatch.setattr(jetson_performance.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError()))
 
-    lease = jetson_performance.JetsonPerformanceLease(helper=helper)
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper, enabled=True)
 
     assert lease.acquire() is False
     assert lease.acquired is False
@@ -29,7 +29,7 @@ def test_jetson_lease_uses_noninteractive_sudo_and_releases(monkeypatch, tmp_pat
         return SimpleNamespace(returncode=0, stdout="", stderr="")
 
     monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
-    lease = jetson_performance.JetsonPerformanceLease(helper=helper)
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper, enabled=True)
 
     assert lease.acquire() is True
     assert lease.acquire() is True
@@ -51,7 +51,40 @@ def test_failed_activation_is_nonfatal(monkeypatch, tmp_path: Path) -> None:
         lambda *args, **kwargs: SimpleNamespace(returncode=1, stdout="", stderr="permission denied"),
     )
 
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper, enabled=True)
+
+    assert lease.acquire() is False
+    assert lease.acquired is False
+
+
+def test_jetson_clock_lease_is_opt_in(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.delenv(jetson_performance.ENABLE_ENV, raising=False)
+    monkeypatch.setattr(
+        jetson_performance.subprocess,
+        "run",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("helper must stay idle")),
+    )
+
     lease = jetson_performance.JetsonPerformanceLease(helper=helper)
 
     assert lease.acquire() is False
     assert lease.acquired is False
+
+
+def test_jetson_clock_lease_accepts_environment_opt_in(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setenv(jetson_performance.ENABLE_ENV, "yes")
+    monkeypatch.setattr(
+        jetson_performance.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=0, stdout="", stderr=""),
+    )
+
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper)
+
+    assert lease.acquire() is True

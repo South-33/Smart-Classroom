@@ -22,6 +22,7 @@ from .entry_reconciler import DoorEntryReconciler, ReconcilerConfig
 from .guest_memory import GuestMemoryStore
 from .identity import EnrollmentSample, EnrollmentStore
 from .pipeline import DoorwayPipeline
+from .system_resources import system_memory_snapshot
 from .types import TrackSnapshot
 from .utils import cosine_similarity, l2_normalize
 
@@ -249,6 +250,7 @@ _MAX_TRACK_OBSERVATIONS_PER_TRACK = 200
 # How many completed / failed / stopped jobs to keep in memory after they
 # finish. Older jobs are evicted; their metadata is already on disk.
 _MAX_COMPLETED_JOBS_RETAINED = 10
+_HEALTH_LOG_INTERVAL_SECONDS = 60.0
 
 
 @dataclass(slots=True)
@@ -280,6 +282,7 @@ class JobRecord:
     preview_frame_queue: queue.Queue[tuple[np.ndarray, float] | None] | None = None
     worker_thread: threading.Thread | None = None
     timing_samples: deque[dict[str, float | None]] = field(default_factory=deque)
+    last_health_log_monotonic: float = field(default_factory=time.monotonic)
     metrics: dict = field(default_factory=lambda: {
         "source_fps": None,
         "current_source_fps": None,
@@ -361,6 +364,7 @@ class JobRecord:
 class _CameraReadState:
     frame: np.ndarray | None = None
     detector_frame: np.ndarray | None = None
+    captured_at_monotonic: float = 0.0
     timestamp_ms: float = 0.0
     frame_index: int = -1
     period_seconds: float | None = None
@@ -687,6 +691,7 @@ class JobManager:
             frame_writer = self._make_frame_bundle_writer(record, event_file, frame_log_file, pipeline)
             capture_negotiation = None
             probe = None
+            probe_captured_at = 0.0
             startup_attempts = 0
             startup_delay_seconds = CAMERA_RECONNECT_INITIAL_DELAY_SECONDS
             while not record.stop_event.is_set():
@@ -695,6 +700,7 @@ class JobManager:
                     candidate, candidate_negotiation = open_video_capture(camera_index, config.camera)
                     ok, candidate_probe = candidate.read() if candidate.isOpened() else (False, None)
                     if ok and candidate_probe is not None and candidate_probe.size > 0:
+                        candidate_captured_at = time.monotonic()
                         candidate_probe = self.normalize_camera_frame(
                             camera_index,
                             candidate_probe,
@@ -704,6 +710,7 @@ class JobManager:
                             capture = candidate
                             capture_negotiation = candidate_negotiation
                             probe = candidate_probe
+                            probe_captured_at = candidate_captured_at
                             if startup_attempts:
                                 with self._lock:
                                     record.metrics["camera_reconnects"] = int(
@@ -763,8 +770,6 @@ class JobManager:
             active_camera_profile = config.camera.active_profile()
             exposure_controller = create_adaptive_exposure_controller(camera_index, active_camera_profile)
             self._register_adaptive_exposure_controller(camera_index, exposure_controller)
-            if exposure_controller is not None:
-                exposure_controller.observe(probe, ())
             if active_camera_profile.forced_fps is not None:
                 fps = active_camera_profile.forced_fps
             elif capture_negotiation is not None and capture_negotiation.delivered_fps is not None:
@@ -800,6 +805,7 @@ class JobManager:
             read_state = _CameraReadState(
                 frame=probe,
                 detector_frame=probe,
+                captured_at_monotonic=probe_captured_at,
                 timestamp_ms=0.0,
                 frame_index=0,
                 period_seconds=(1.0 / float(fps)) if fps is not None and float(fps) > 0.0 else None,
@@ -895,9 +901,8 @@ class JobManager:
                             previous_timestamp_ms = None
                         else:
                             consecutive_read_failures = 0
+                        captured_at_monotonic = time.monotonic()
                         frame = self.normalize_camera_frame(camera_index, frame, config.camera)
-                        if exposure_controller is not None:
-                            exposure_controller.observe(frame, ())
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
                         if previous_timestamp_ms is not None:
                             interval_seconds = max(0.001, (timestamp_ms - previous_timestamp_ms) / 1000.0)
@@ -912,6 +917,7 @@ class JobManager:
                             read_state = _CameraReadState(
                                 frame=frame,
                                 detector_frame=frame,
+                                captured_at_monotonic=captured_at_monotonic,
                                 timestamp_ms=timestamp_ms,
                                 frame_index=next_frame_index,
                                 period_seconds=observed_period_seconds,
@@ -994,7 +1000,12 @@ class JobManager:
                     detector_frame=detector_frame,
                 )
                 exposure_metrics = (
-                    exposure_controller.observe(frame, snapshots)
+                    exposure_controller.observe(
+                        frame,
+                        snapshots,
+                        captured_at=frame_state.captured_at_monotonic,
+                        frame_id=frame_state.frame_index,
+                    )
                     if exposure_controller is not None
                     else None
                 )
@@ -1176,6 +1187,7 @@ class JobManager:
         source_capture_infos: dict[int, dict | None] = {}
         source_reported_fps: dict[int, float | None] = {}
         source_dimensions: dict[int, tuple[int, int]] = {}
+        source_first_captured_at: dict[int, float] = {}
         settlement_ms = min(
             float(configs[slot_id].doorway.entry_provisional_settlement_ms)
             for slot_id in ordered_slots
@@ -1274,6 +1286,7 @@ class JobManager:
                 capture = None
                 capture_negotiation = None
                 probe = None
+                probe_captured_at = 0.0
                 startup_attempts = 0
                 startup_delay_seconds = CAMERA_RECONNECT_INITIAL_DELAY_SECONDS
                 slot_stop_events = tuple(
@@ -1286,6 +1299,7 @@ class JobManager:
                         candidate, candidate_negotiation = open_video_capture(camera_index, config.camera)
                         ok, candidate_probe = candidate.read() if candidate.isOpened() else (False, None)
                         if ok and candidate_probe is not None and candidate_probe.size > 0:
+                            candidate_captured_at = time.monotonic()
                             candidate_probe = self.normalize_camera_frame(
                                 camera_index,
                                 candidate_probe,
@@ -1295,6 +1309,7 @@ class JobManager:
                                 capture = candidate
                                 capture_negotiation = candidate_negotiation
                                 probe = candidate_probe
+                                probe_captured_at = candidate_captured_at
                                 if startup_attempts:
                                     with self._lock:
                                         for source_slot_id in source_slots[camera_index]:
@@ -1359,6 +1374,7 @@ class JobManager:
                 captures[slot_id] = capture
                 source_captures[camera_index] = capture
                 source_configs[camera_index] = config
+                source_first_captured_at[camera_index] = probe_captured_at
                 self._record_capture_freshness_metrics(
                     record,
                     capture_freshness_monitors[slot_id].update(probe, 0.0),
@@ -1376,8 +1392,6 @@ class JobManager:
                     camera_index,
                     source_exposure_controllers[camera_index],
                 )
-                if source_exposure_controllers[camera_index] is not None:
-                    source_exposure_controllers[camera_index].observe(probe, ())
                 if active_camera_profile.forced_fps is not None:
                     fps = active_camera_profile.forced_fps
                 elif capture_negotiation is not None and capture_negotiation.delivered_fps is not None:
@@ -1425,6 +1439,9 @@ class JobManager:
                 slot_id: _CameraReadState(
                     frame=first_frames[slot_id],
                     detector_frame=first_detector_frames[slot_id],
+                    captured_at_monotonic=source_first_captured_at[
+                        camera_indices[slot_id]
+                    ],
                     timestamp_ms=0.0,
                     frame_index=0,
                     period_seconds=(
@@ -1555,10 +1572,8 @@ class JobManager:
                             previous_timestamp_ms = None
                         else:
                             consecutive_read_failures = 0
+                        captured_at_monotonic = time.monotonic()
                         frame = self.normalize_camera_frame(camera_index, frame, config.camera)
-                        exposure_controller = source_exposure_controllers.get(camera_index)
-                        if exposure_controller is not None:
-                            exposure_controller.observe(frame, ())
                         timestamp_ms = (time.monotonic() - pipeline_wall_start) * 1000.0
                         with read_condition:
                             for idx, slot_id in enumerate(slots):
@@ -1576,6 +1591,7 @@ class JobManager:
                                 read_states[slot_id] = _CameraReadState(
                                     frame=slot_frame,
                                     detector_frame=slot_detector_frame,
+                                    captured_at_monotonic=captured_at_monotonic,
                                     timestamp_ms=timestamp_ms,
                                     frame_index=next_frame_index,
                                     period_seconds=observed_period_seconds,
@@ -1880,7 +1896,12 @@ class JobManager:
                             exposure_controller is not None
                             and source_slots[camera_indices[slot_id]][0] == slot_id
                         ):
-                            exposure_metrics = exposure_controller.observe(frame, snapshots)
+                            exposure_metrics = exposure_controller.observe(
+                                frame,
+                                snapshots,
+                                captured_at=frame_state.captured_at_monotonic,
+                                frame_id=frame_state.frame_index,
+                            )
                         processing_ms = (time.perf_counter() - frame_started) * 1000.0
                         timing_payload = dict(freshness_payload)
                         if pipeline.last_frame_breakdown:
@@ -2069,6 +2090,7 @@ class JobManager:
         processing_ms: float,
         freshness_metrics: dict | None = None,
     ) -> None:
+        health_payload: dict[str, Any] | None = None
         with self._lock:
             processed_frames = int(record.metrics.get("processed_frames", 0)) + 1
             record.metrics["processed_frames"] = processed_frames
@@ -2195,6 +2217,46 @@ class JobManager:
                 for key, value in freshness_metrics.items():
                     if str(key).startswith("adaptive_exposure_"):
                         record.metrics[str(key)] = value
+            if now - record.last_health_log_monotonic >= _HEALTH_LOG_INTERVAL_SECONDS:
+                record.last_health_log_monotonic = now
+                health_payload = {
+                    "processed_frames": processed_frames,
+                    "processed_fps": record.metrics.get("current_processed_fps"),
+                    "capture_fps": record.metrics.get("current_capture_unique_fps"),
+                    "ai_fps": record.metrics.get("current_ai_input_unique_fps"),
+                    "processing_ms": record.metrics.get("current_processing_ms"),
+                    "detect_ms": record.metrics.get("detect_ms"),
+                    "face_ms": record.metrics.get("face_ms"),
+                    "render_ms": record.metrics.get("render_ms"),
+                    "denoise_ms": record.metrics.get("camera_denoise_ms"),
+                    "batch_size": record.metrics.get("dual_batch_size"),
+                    "connection": record.metrics.get("camera_connection_state"),
+                }
+
+        if health_payload is not None:
+            memory = system_memory_snapshot()
+            available_bytes = memory.get("memory_available_bytes")
+            rss_bytes = memory.get("process_rss_bytes")
+            logger.info(
+                "Pipeline health source=%s frames=%s process_fps=%s capture_fps=%s ai_fps=%s "
+                "latency_ms=%s detect_ms=%s face_ms=%s render_ms=%s denoise_ms=%s "
+                "batch=%s camera=%s memory=%s available_mb=%s rss_mb=%s",
+                record.input_source_name,
+                health_payload["processed_frames"],
+                health_payload["processed_fps"],
+                health_payload["capture_fps"],
+                health_payload["ai_fps"],
+                health_payload["processing_ms"],
+                health_payload["detect_ms"],
+                health_payload["face_ms"],
+                health_payload["render_ms"],
+                health_payload["denoise_ms"],
+                health_payload["batch_size"],
+                health_payload["connection"],
+                memory.get("memory_pressure"),
+                None if available_bytes is None else round(int(available_bytes) / (1024 * 1024)),
+                None if rss_bytes is None else round(int(rss_bytes) / (1024 * 1024)),
+            )
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
         if first_timestamp_ms is None or frame_count <= 1:

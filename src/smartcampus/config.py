@@ -105,7 +105,7 @@ class FaceQualityConfig:
 
 @dataclass(slots=True)
 class GuestMemoryConfig:
-    enabled: bool = True
+    enabled: bool = False
     retention_minutes: float = 60.0
     min_sample_usefulness: float = 0.65
     stable_sample_usefulness: float = 0.72
@@ -161,6 +161,13 @@ class AdaptiveExposureConfig:
     min_change_ratio: float = 0.04
     clipped_fraction_limit: float = 0.12
     clipped_step_ratio: float = 0.82
+    subject_clip_soft_fraction: float = 0.015
+    subject_clip_hard_fraction: float = 0.06
+    subject_highlight_luma_limit: float = 244.0
+    subject_highlight_target_luma: float = 232.0
+    darken_filter_speed: float = 0.80
+    direction_hold_seconds: float = 0.45
+    head_fallback_weight: float = 0.45
     subject_scene_clip_soft_limit: float = 0.12
     subject_scene_clip_hard_limit: float = 0.28
     subject_scene_clip_step_ratio: float = 1.05
@@ -515,6 +522,27 @@ def _parse_adaptive_exposure(
             value.get("clipped_fraction_limit", default.clipped_fraction_limit)
         ),
         clipped_step_ratio=float(value.get("clipped_step_ratio", default.clipped_step_ratio)),
+        subject_clip_soft_fraction=float(
+            value.get("subject_clip_soft_fraction", default.subject_clip_soft_fraction)
+        ),
+        subject_clip_hard_fraction=float(
+            value.get("subject_clip_hard_fraction", default.subject_clip_hard_fraction)
+        ),
+        subject_highlight_luma_limit=float(
+            value.get("subject_highlight_luma_limit", default.subject_highlight_luma_limit)
+        ),
+        subject_highlight_target_luma=float(
+            value.get("subject_highlight_target_luma", default.subject_highlight_target_luma)
+        ),
+        darken_filter_speed=float(
+            value.get("darken_filter_speed", default.darken_filter_speed)
+        ),
+        direction_hold_seconds=float(
+            value.get("direction_hold_seconds", default.direction_hold_seconds)
+        ),
+        head_fallback_weight=float(
+            value.get("head_fallback_weight", default.head_fallback_weight)
+        ),
         subject_scene_clip_soft_limit=float(
             value.get("subject_scene_clip_soft_limit", default.subject_scene_clip_soft_limit)
         ),
@@ -946,10 +974,20 @@ def _validate_config(config: AppConfig) -> AppConfig:
         raise ValueError("camera adaptive initial_exposure must be within its exposure bounds")
     if not 0.0 < ae.filter_speed <= 1.0:
         raise ValueError("camera adaptive filter_speed must be in (0, 1]")
+    if not ae.filter_speed <= ae.darken_filter_speed <= 1.0:
+        raise ValueError("camera adaptive darken_filter_speed must be within [filter_speed, 1]")
     if not 0.0 < ae.min_step_ratio <= 1.0 <= ae.max_step_ratio:
         raise ValueError("camera adaptive step ratios must straddle 1.0")
     if not 0.0 <= ae.subject_scene_clip_soft_limit < ae.subject_scene_clip_hard_limit <= 1.0:
         raise ValueError("camera adaptive subject scene clip limits must satisfy 0 <= soft < hard <= 1")
+    if not 0.0 <= ae.subject_clip_soft_fraction < ae.subject_clip_hard_fraction <= 1.0:
+        raise ValueError("camera adaptive subject clip limits must satisfy 0 <= soft < hard <= 1")
+    if not 0.0 <= ae.subject_highlight_target_luma < ae.subject_highlight_luma_limit <= 255.0:
+        raise ValueError("camera adaptive subject highlight values must satisfy 0 <= target < limit <= 255")
+    if ae.direction_hold_seconds < 0.0:
+        raise ValueError("camera adaptive direction_hold_seconds must be >= 0")
+    if not 0.0 <= ae.head_fallback_weight <= 1.0:
+        raise ValueError("camera adaptive head_fallback_weight must be between 0 and 1")
     if not 1.0 <= ae.subject_scene_clip_step_ratio <= ae.max_step_ratio:
         raise ValueError("camera adaptive subject scene clip step ratio must be within [1, max_step_ratio]")
     if not 0.0 <= ae.face_meter_inset_ratio <= 0.35:

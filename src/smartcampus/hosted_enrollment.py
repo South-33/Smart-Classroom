@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
 import os
@@ -75,6 +76,8 @@ def worker_args(token: str | None) -> dict[str, str]:
 
 
 _MAX_SYNC_EMBEDDINGS = 64
+_MAX_ENROLLMENT_FRAME_BYTES = 16 * 1024 * 1024
+_MAX_POLL_BACKOFF_SECONDS = 60.0
 
 
 class HostedEnrollmentTransportError(RuntimeError):
@@ -228,7 +231,16 @@ def _hosted_enrollment_env(env_paths: list[Path] | None = None) -> dict[str, str
 def download_frame(url: str, target: Path) -> None:
     try:
         with urlopen(url, timeout=30) as response:
-            target.write_bytes(response.read())
+            content_length = response.headers.get("Content-Length")
+            if content_length is not None and int(content_length) > _MAX_ENROLLMENT_FRAME_BYTES:
+                raise ValueError("Enrollment frame exceeds the 16 MiB download limit")
+            written = 0
+            with target.open("wb") as output:
+                while chunk := response.read(256 * 1024):
+                    written += len(chunk)
+                    if written > _MAX_ENROLLMENT_FRAME_BYTES:
+                        raise ValueError("Enrollment frame exceeds the 16 MiB download limit")
+                    output.write(chunk)
     except (HTTPError, URLError, TimeoutError) as exc:
         raise HostedEnrollmentTransportError(f"Unable to download enrollment frame: {exc}") from exc
 
@@ -450,7 +462,18 @@ def poll_uploaded_sessions(client: ConvexHttpClient, runtime: SmartCampusRuntime
                 )
                 processed += 1
             except HostedEnrollmentTransportError as exc:
+                try:
+                    client.mutation(
+                        "enrollment:retrySessionForWorker",
+                        {"sessionId": session_id, **worker_args(token)},
+                    )
+                except Exception as defer_exc:
+                    # If the initial session query failed, it never left the
+                    # uploaded state and retrySessionForWorker rejects it. It is
+                    # already eligible for the next poll in that case.
+                    print(f"[convex-enrollment] {session_id} deferral check: {defer_exc}")
                 print(f"[convex-enrollment] {session_id} deferred: {exc}")
+                raise
             except Exception as exc:
                 update_processing_status(
                     client,
@@ -466,6 +489,14 @@ def poll_uploaded_sessions(client: ConvexHttpClient, runtime: SmartCampusRuntime
         # Release GPU memory held by the shared embedder as soon as the batch
         # is done so it doesn't compete with the pipeline on the next start.
         del shared_embedder
+        gc.collect()
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except (ImportError, RuntimeError):
+            pass
     return processed
 
 
@@ -479,6 +510,7 @@ class HostedEnrollmentPuller:
         poll_seconds: float = 2.0,
         limit: int = 3,
         logger: Callable[[str], None] | None = None,
+        max_backoff_seconds: float = _MAX_POLL_BACKOFF_SECONDS,
     ) -> None:
         self.runtime = runtime
         self.convex_url = convex_url.rstrip("/")
@@ -486,6 +518,7 @@ class HostedEnrollmentPuller:
         self.poll_seconds = max(0.5, float(poll_seconds))
         self.limit = max(1, int(limit))
         self.logger = logger or print
+        self.max_backoff_seconds = max(self.poll_seconds, float(max_backoff_seconds))
         self.client = ConvexHttpClient(self.convex_url)
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
@@ -495,6 +528,8 @@ class HostedEnrollmentPuller:
         self._last_result: str = "idle"
         self._last_processed_count = 0
         self._last_synced_identity_count = 0
+        self._consecutive_failures = 0
+        self._retry_seconds = self.poll_seconds
 
     @property
     def enabled(self) -> bool:
@@ -508,6 +543,8 @@ class HostedEnrollmentPuller:
                 "last_result": self._last_result,
                 "last_processed_count": self._last_processed_count,
                 "last_synced_identity_count": self._last_synced_identity_count,
+                "consecutive_failures": self._consecutive_failures,
+                "retry_seconds": self._retry_seconds,
                 "convex_url": self.convex_url,
             }
 
@@ -519,6 +556,8 @@ class HostedEnrollmentPuller:
             return f"Hosted enrollment sync error: {state['last_error']}"
         if state["last_result"] == "waiting_for_live_run":
             return "Enrollment uploaded; waiting for the live run to stop"
+        if state["last_result"] == "waiting_for_memory":
+            return "Enrollment uploaded; waiting for Jetson memory pressure to clear"
         if state["last_result"] == "processed":
             count = int(state["last_processed_count"])
             suffix = "" if count == 1 else "s"
@@ -539,6 +578,8 @@ class HostedEnrollmentPuller:
             self._last_result = "starting"
             self._last_processed_count = 0
             self._last_synced_identity_count = 0
+            self._consecutive_failures = 0
+            self._retry_seconds = self.poll_seconds
         self._thread = threading.Thread(target=self._run, name="HostedEnrollmentPuller", daemon=True)
         self._thread.start()
 
@@ -552,15 +593,26 @@ class HostedEnrollmentPuller:
             self._running = False
 
     def poll_once(self) -> int:
-        synced = sync_enrollment_identities(self.client, self.runtime, self.worker_token)
         if self.runtime.has_active_inference_jobs():
             with self._state_lock:
                 self._last_result = "waiting_for_live_run"
-                self._last_synced_identity_count = synced
             return 0
-        processed = poll_uploaded_sessions(self.client, self.runtime, self.worker_token, self.limit)
-        if processed:
-            synced += sync_enrollment_identities(self.client, self.runtime, self.worker_token)
+        synced = sync_enrollment_identities(self.client, self.runtime, self.worker_token)
+        with self.runtime.inference_admission_lock:
+            resources = self.runtime.system_resources()
+            memory_pressure = resources.get("memory_pressure")
+            if self.runtime.has_active_inference_jobs() or memory_pressure in {"warning", "critical"}:
+                with self._state_lock:
+                    self._last_result = (
+                        "waiting_for_memory"
+                        if memory_pressure in {"warning", "critical"}
+                        else "waiting_for_live_run"
+                    )
+                    self._last_synced_identity_count = synced
+                return 0
+            processed = poll_uploaded_sessions(self.client, self.runtime, self.worker_token, self.limit)
+            if processed:
+                synced += sync_enrollment_identities(self.client, self.runtime, self.worker_token)
         with self._state_lock:
             self._last_synced_identity_count = synced
         return processed
@@ -620,25 +672,45 @@ class HostedEnrollmentPuller:
         )
 
     def _run(self) -> None:
-        self.logger(f"[convex-enrollment] connected to {self.convex_url}")
+        self.logger("[convex-enrollment] sync worker started")
         try:
             while not self._stop_event.is_set():
                 try:
                     processed = self.poll_once()
                 except Exception as exc:
+                    error = f"{type(exc).__name__}: {exc}"
                     with self._state_lock:
-                        self._last_error = str(exc)
+                        previous_error = self._last_error
+                        self._consecutive_failures += 1
+                        failures = self._consecutive_failures
+                        retry_seconds = min(
+                            self.max_backoff_seconds,
+                            self.poll_seconds * (2 ** min(failures - 1, 10)),
+                        )
+                        self._last_error = error
                         self._last_result = "error"
                         self._last_processed_count = 0
-                    self.logger(f"[convex-enrollment] poll failed: {exc}")
-                    self._stop_event.wait(self.poll_seconds)
+                        self._retry_seconds = retry_seconds
+                    if previous_error != error or failures == 1 or failures & (failures - 1) == 0:
+                        self.logger(
+                            f"[convex-enrollment] poll failed ({error}); retrying in "
+                            f"{retry_seconds:g}s (failure {failures})"
+                        )
+                    self._stop_event.wait(retry_seconds)
                     continue
 
                 with self._state_lock:
+                    recovered_failures = self._consecutive_failures
                     self._last_error = None
-                    if self._last_result != "waiting_for_live_run":
+                    self._consecutive_failures = 0
+                    self._retry_seconds = self.poll_seconds
+                    if self._last_result not in {"waiting_for_live_run", "waiting_for_memory"}:
                         self._last_result = "processed" if processed > 0 else "idle"
                     self._last_processed_count = processed
+                if recovered_failures:
+                    self.logger(
+                        f"[convex-enrollment] sync recovered after {recovered_failures} failed poll(s)"
+                    )
                 if processed == 0:
                     self._stop_event.wait(self.poll_seconds)
         finally:

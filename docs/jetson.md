@@ -37,7 +37,7 @@ Use the Jetson GUI only when testing the actual desktop operator experience. For
 
 ## Current Orin Nano Super Pilot
 
-Last operational update: July 17, 2026. The desktop runtime, TensorRT detector config, camera controls, cloud enrollment sync, doorway shadow path, and face-priority gain controller are deployed. A physical two-camera startup/throughput acceptance run now passes after sharing SCRFD state; longer behavioral and soak validation remain open.
+Last operational update: July 21, 2026. The desktop runtime, TensorRT detector config, camera controls, cloud enrollment sync, doorway shadow path, and timestamped face-priority gain controller are deployed. A physical two-camera startup/throughput acceptance run passes with shared SCRFD state, stable memory, no observed throttling, and no recurring cloud-poll errors; a representative multi-hour enclosure/display soak remains open.
 
 The pilot repo lives at `~/SmartCampus2`. Local credentials, host aliases, addresses, ports, and private connection details belong only in ignored `.codex/` files, especially `.codex/jetson.env`; do not add them to this runbook.
 
@@ -202,13 +202,21 @@ On the configured pilot Jetson, `~/.local/bin/smartcampus-desktop` wraps the ven
 smartcampus-desktop
 ```
 
+Install or refresh the crash-restarting physical-display service with:
+
+```bash
+bash tools/install_jetson_desktop_service.sh
+```
+
+The service runs terminal mode on display `:0`, restarts after crashes or an OOM kill, and leaves a clean operator log in the user journal. A normal window close is treated as an intentional stop. Inspect it with `systemctl --user status smartcampus-desktop.service` and `journalctl --user -u smartcampus-desktop.service -f`.
+
 Install the measured runtime performance profile once on the Jetson:
 
 ```bash
 sudo bash tools/install_jetson_performance_profile.sh
 ```
 
-The desktop then acquires a root-owned GPU+EMC clock lease on launch and restores the exact previous values on normal exit. CPU frequency scaling, CPU idle states, the NVIDIA `25W` power envelope, and `nvfancontrol` remain active. The hook is fail-open: a missing helper or denied noninteractive `sudo` logs a warning but never prevents SmartCampus from launching. Inspect or recover the profile with:
+Installation makes the measured root-owned GPU+EMC clock lease available, but normal desktop launches do not acquire it. The continuous default is the configured NVIDIA power mode with DVFS, CPU idle, and `nvfancontrol` active. Use `SMARTCAMPUS_JETSON_PERFORMANCE=1 smartcampus-desktop` only for a deliberate benchmark or after the production power path passes a representative soak. The hook is fail-open and the service performs a stale-owner cleanup after exit. Inspect or recover the profile with:
 
 ```bash
 sudo /usr/local/sbin/smartcampus-jetson-performance status
@@ -236,7 +244,9 @@ The subsequent same-board `yolo26n.engine` comparison promoted `n` for the const
 
 Use the LAN SSH alias from `.codex/jetson.env` when available; it avoids overlay-network SSH prompts and is faster for repeated benchmark loops. Keep the overlay-network alias as the remote fallback.
 
-The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The ELP profile uses `2320x1744` MJPG at requested `30 FPS`, Manual Mode `1`, provisional fixed Exposure Time Absolute `313` (`250` was too dark), Gain `0..100` starting at `100`, Saturation `128`, 50 Hz anti-flicker, Backlight Compensation `1`, and dynamic framerate off. The B0497 prefers `1920x1080` YUYV at `60 FPS`, Manual Mode `1`, fixed Exposure Time Absolute `100`, its separately calibrated gain range, 60 Hz anti-flicker, and Backlight Compensation `0`. Each physical camera owns an independent face-priority gain controller; exposure remains fixed to protect walking detail. Face boxes and YOLO head regions preempt empty-scene metering; UVC writes remain bounded and asynchronous at up to 10 Hz. Firmware auto/ultra-low-light switching is disabled. The desktop Camera tab toggles and persists each controller.
+`dev.ps1 jetson deploy` regenerates the ignored runtime config after syncing. Its hardware check briefly stops an active `smartcampus-desktop.service` so camera diagnostics can own the devices, then restarts the service even when a check fails. A zero-camera result is a failure, not a pass.
+
+The generated runtime config also applies Jetson V4L2 capture profiles for the current USB cameras. Device indexes can change by port/reboot, so use camera-name profile matching instead of hardcoding `/dev/video0`. The ELP profile uses `2320x1744` MJPG at requested `30 FPS`, Manual Mode `1`, a cadence-safe Exposure Time Absolute ceiling of `313` (`250` was too dark), Gain `0..100` starting at `25`, Saturation `128`, 50 Hz anti-flicker, Backlight Compensation `0`, and dynamic framerate off. The B0497 prefers `1920x1080` YUYV at `60 FPS`, Manual Mode `1`, Exposure Time Absolute ceiling `100`, its separately calibrated gain range, 50 Hz anti-flicker, and Backlight Compensation `0`. Each controller adjusts gain first and may only shorten shutter after minimum gain if clipping persists; it cannot lengthen shutter past the cadence-safe ceiling. One post-inference observation uses Gaussian-weighted face highlights/clipping and the reader's monotonic capture timestamp; queued writes, settle frames, and frames captured before a completed write are not remetered. Firmware auto/ultra-low-light switching is disabled. The desktop Camera tab toggles and persists each controller.
 
 The gain controller is not HDR and does not add a model pass. `tools/benchmark_adaptive_exposure.py` measured about `1.02 ms` per 1080p two-face metering update, or roughly `1.02%` of one CPU core at 10 Hz, on the pilot Orin.
 
@@ -261,7 +271,7 @@ OpenCV is deliberately told to use the V4L2 backend on Jetson. V4L2 is the Linux
 
 The `25W` power mode is a performance envelope, not a command to draw 25 watts continuously. During the July desktop run, the board reported about `9.3W` input power and roughly `54-56C` CPU/GPU/SoC temperatures while the app was active. A July 15 offline full-pipeline cap sweep with the camera unplugged reported about `6.5-6.7W`, roughly `53C`, zero swap, and short `99%` GPU bursts. A later locked-clock fixture run peaked near `10.1W` and `56.8C`, with no thermal pressure. Those values leave substantial thermal margin; the physical two-camera soak remains the deployment evidence that matters.
 
-For a 24/7 pilot, keep the supported 25W mode only with adequate active cooling and validate a multi-hour soak with `tegrastats`. The measured SmartCampus profile pins GPU and EMC only while the desktop holds a lease; it deliberately leaves CPU DVFS/idle and NVIDIA fan control alone. Do not replace it with a permanent blanket `jetson_clocks` boot tweak. The acceptance signal is no thermal throttling, stable FPS/latency, no camera resets, and temperatures comfortably below the module's throttle point; the selected power-mode label alone does not establish safety. If the enclosure or ambient conditions raise sustained temperatures materially, reduce the power mode or improve cooling before deployment.
+For a 24/7 pilot, keep the supported 25W mode only with adequate active cooling and validate a multi-hour soak with `tegrastats`. A later physical run reported an over-current throttle warning even though earlier short locked-clock runs looked thermally safe, so the GPU+EMC lease is no longer automatic. Over-current and thermal limits are different: inspect the power supply/cable and the live power warning before blaming temperature. Do not replace DVFS with a permanent blanket `jetson_clocks` boot tweak. Acceptance means no over-current/undervoltage or thermal throttle warning, stable FPS/latency, no camera resets, and comfortable temperature and memory reserve.
 
 July 15 four-clip full-pipeline A/B at 180 frames per clip:
 
@@ -285,7 +295,7 @@ July 15 real B0497 live-camera A/B used the effective Jetson config, `1920x1080`
 | 25W + GPU/EMC lease | 30.05 | 31.40 | 18.38ms | 10.37ms | 9.76W | 52.7C |
 | MAXN Super + GPU/EMC lease | 35.70 | 37.55 | 15.52ms | 8.12ms | 10.58W | 55.2C |
 
-Use the supported `25W` mode plus the reversible GPU/EMC lease for the 24/7 pilot. It improved observed live throughput by about `37%` without changing detector size, confidence, tracking, face cadence, or denoise. MAXN Super added another `18.8%` in this short run, but NVIDIA documents MAXN as an uncapped/experimental mode and does not recommend prolonged heavy use without the appropriate MAXN flash configuration. Treat it as a soak-test candidate, not the deployment default. The dark empty scene had no face work, so repeat with representative people and both physical cameras before final acceptance.
+The reversible GPU/EMC lease improved this short B0497 run by about `37%`, but the later over-current observation means it is benchmark evidence rather than the 24/7 default. MAXN Super added another `18.8%` in the short run and remains unsuitable as the continuous deployment default. Repeat power validation with representative people, both physical cameras, the final display, and the production supply before opting into locked clocks.
 
 ## Optimization Boundaries
 

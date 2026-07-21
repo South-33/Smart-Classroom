@@ -14,6 +14,8 @@ SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from smartcampus.logging_config import preload_onnxruntime  # noqa: E402
+
 
 def _read_text(path: Path) -> str | None:
     try:
@@ -51,13 +53,15 @@ def _torch_info() -> dict[str, Any]:
 
 
 def _onnxruntime_info() -> dict[str, Any]:
-    status = _module_status("onnxruntime")
-    if not status["ok"]:
-        return status
-    import onnxruntime as ort
+    try:
+        ort = preload_onnxruntime()
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
     return {
-        **status,
+        "ok": True,
+        "version": getattr(ort, "__version__", None),
+        "file": getattr(ort, "__file__", None),
         "providers": ort.get_available_providers(),
     }
 

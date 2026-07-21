@@ -13,6 +13,8 @@ SRC_DIR = ROOT_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from smartcampus.logging_config import preload_onnxruntime  # noqa: E402
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(
@@ -33,7 +35,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        import onnxruntime as ort
+        ort = preload_onnxruntime()
     except Exception as exc:
         _emit_failure("ONNX Runtime import failed", str(exc), args.json, args.json_output)
         return 2

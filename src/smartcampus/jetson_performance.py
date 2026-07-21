@@ -11,6 +11,8 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_HELPER = Path("/usr/local/sbin/smartcampus-jetson-performance")
 HELPER_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE_HELPER"
+ENABLE_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE"
+_TRUE_VALUES = {"1", "true", "yes", "on"}
 
 
 def is_jetson() -> bool:
@@ -21,18 +23,35 @@ def is_jetson() -> bool:
 
 
 class JetsonPerformanceLease:
-    """Acquire the reversible Jetson inference clock profile for this process."""
+    """Optionally acquire the reversible Jetson inference clock profile."""
 
-    def __init__(self, helper: Path | None = None, *, timeout_seconds: float = 4.0) -> None:
+    def __init__(
+        self,
+        helper: Path | None = None,
+        *,
+        timeout_seconds: float = 4.0,
+        enabled: bool | None = None,
+    ) -> None:
         configured = os.environ.get(HELPER_ENV, "").strip()
         self.helper = helper or (Path(configured) if configured else DEFAULT_HELPER)
         self.timeout_seconds = max(0.5, float(timeout_seconds))
+        self.enabled = (
+            os.environ.get(ENABLE_ENV, "").strip().casefold() in _TRUE_VALUES
+            if enabled is None
+            else bool(enabled)
+        )
         self.owner_pid = os.getpid()
         self.acquired = False
 
     def acquire(self) -> bool:
         if self.acquired:
             return True
+        if not self.enabled:
+            if is_jetson():
+                logger.info(
+                    "Jetson clock lease disabled; using the configured nvpmodel, DVFS, and nvfancontrol"
+                )
+            return False
         if not is_jetson() or not self.helper.is_file():
             return False
         completed = self._run("activate")

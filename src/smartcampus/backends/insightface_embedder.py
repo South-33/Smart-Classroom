@@ -8,6 +8,7 @@ import numpy as np
 
 from . import INSIGHTFACE_BACKEND_ID
 from ..config import FaceConfig
+from ..logging_config import concise_insightface_startup
 from ..types import FaceObservation, FaceSearchResult
 from ..pose import estimate_face_pose
 from ..utils import blur_score, brightness_score, pad_bbox_from_landmarks
@@ -72,8 +73,9 @@ class InsightFaceEmbedder:
 
         self.face_config = face_config
         resolved_providers = resolve_face_providers(providers)
-        self.app = FaceAnalysis(name="buffalo_l", providers=resolved_providers)
-        self.app.prepare(ctx_id=0, det_size=det_size)
+        with concise_insightface_startup():
+            self.app = FaceAnalysis(name="buffalo_l", providers=resolved_providers)
+            self.app.prepare(ctx_id=0, det_size=det_size)
         try:
             active_providers = self.app.models["detection"].session.get_providers()
             if "TensorrtExecutionProvider" in providers and "TensorrtExecutionProvider" not in active_providers:

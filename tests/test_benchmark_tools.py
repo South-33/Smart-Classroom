@@ -587,6 +587,23 @@ def test_camera_diagnostics_fail_on_error_returns_nonzero(monkeypatch: pytest.Mo
     assert camera_diagnostics.main() == 1
 
 
+def test_camera_diagnostics_fail_on_error_rejects_empty_enumeration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeRuntime:
+        def runtime_cameras(self, max_index: int = 4):
+            return {"cameras": []}
+
+    monkeypatch.setattr(camera_diagnostics, "SmartCampusRuntime", FakeRuntime)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["camera_diagnostics.py", "--fail-on-error"],
+    )
+
+    assert camera_diagnostics.main() == 1
+
+
 def test_camera_diagnostics_errors_remain_nonfatal_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     class FakeRuntime:
         def runtime_cameras(self, max_index: int = 4):
@@ -802,6 +819,9 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
                     "entry_shadow_enabled": True,
                     "entry_classifier_model_path": "data/models/entry_classifier_lidar_inside_v3.onnx",
                     "entry_scene_path": "configs/doorway_scene.json",
+                    "outside_motion_model_path": "data/models/doorway_motion_outside_v1.onnx",
+                    "inside_motion_model_path": "data/models/doorway_motion_inside_v1.onnx",
+                    "motion_scene_path": "configs/doorway_scene.json",
                 },
             }
         ),
@@ -831,6 +851,15 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["doorway"]["entry_scene_path"] == str(
         (tmp_path / "configs/doorway_scene.json").resolve()
     )
+    assert payload["doorway"]["outside_motion_model_path"] == str(
+        (tmp_path / "data/models/doorway_motion_outside_v1.onnx").resolve()
+    )
+    assert payload["doorway"]["inside_motion_model_path"] == str(
+        (tmp_path / "data/models/doorway_motion_inside_v1.onnx").resolve()
+    )
+    assert payload["doorway"]["motion_scene_path"] == str(
+        (tmp_path / "configs/doorway_scene.json").resolve()
+    )
     assert payload["camera"]["preferred_backend_order"] == ["V4L2", "DEFAULT"]
     assert payload["camera"]["device_profiles"]["16MP USB Camera"] == "jetson_16mp_usb_720p25_mjpg"
     assert payload["camera"]["device_profiles"]["Arducam B0497"] == "jetson_arducam_b0497_1080p60_yuyv"
@@ -840,22 +869,27 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["saturation"] == 128
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["exposure_time_absolute"] == 313
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["power_line_frequency"] == 1
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 100
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 25
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["backlight_compensation"] == 0
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["control_name"] == "gain"
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["initial_exposure"] == 100
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["initial_exposure"] == 25
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["min_exposure"] == 0
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["max_exposure"] == 100
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["target_shutter_exposure"] == 313
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]["max_shutter_exposure"] == 313
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["low_light_denoise_enabled"] is False
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_fps"] == [60, 90, 30, 15]
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["preferred_resolutions"][0] == [1920, 1080]
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["auto_exposure"] == 1
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["exposure_time_absolute"] == 100
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["backlight_compensation"] == 0
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["uvc_controls"]["power_line_frequency"] == 1
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["enabled"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["available"] is True
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["initial_exposure"] == 100
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_exposure"] == 16000
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["target_shutter_exposure"] == 100
+    assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_shutter_exposure"] == 100
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["face_target_luma"] == 130
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["face_meter_percentile"] == 38.0
     assert payload["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]["max_step_ratio"] == 1.25

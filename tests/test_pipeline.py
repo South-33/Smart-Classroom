@@ -1274,6 +1274,7 @@ def test_guest_memory_recovers_label_for_returning_unknown_track() -> None:
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
         camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=True),
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
@@ -1310,7 +1311,7 @@ def test_guest_memory_label_slows_future_face_checks() -> None:
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None),
         camera=CameraConfig(),
-        guest_memory=GuestMemoryConfig(recheck_interval_frames=5),
+        guest_memory=GuestMemoryConfig(enabled=True, recheck_interval_frames=5),
     )
     pipeline.enrollment_store = FakeEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
@@ -1353,7 +1354,7 @@ def test_guest_profile_resolves_when_track_later_locks_to_student() -> None:
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
         camera=CameraConfig(),
-        guest_memory=GuestMemoryConfig(student_guard_margin=0.0, recheck_interval_frames=1),
+        guest_memory=GuestMemoryConfig(enabled=True, student_guard_margin=0.0, recheck_interval_frames=1),
     )
     pipeline.enrollment_store = TwoHitEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
@@ -1391,7 +1392,7 @@ def test_resolving_guest_to_student_cleans_up_same_person_fragments() -> None:
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
         camera=CameraConfig(),
-        guest_memory=GuestMemoryConfig(student_guard_margin=0.0, recheck_interval_frames=1),
+        guest_memory=GuestMemoryConfig(enabled=True, student_guard_margin=0.0, recheck_interval_frames=1),
     )
     pipeline.enrollment_store = TwoHitEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
@@ -1448,7 +1449,7 @@ def test_matching_guest_profile_resolves_when_new_track_locks_to_student() -> No
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_track_face_hits=1),
         camera=CameraConfig(),
-        guest_memory=GuestMemoryConfig(),
+        guest_memory=GuestMemoryConfig(enabled=True),
     )
     pipeline.enrollment_store = AcceptingEnrollmentStore()
     pipeline.face_embedder = FakeFaceEmbedder()
@@ -1496,6 +1497,7 @@ def test_enrollment_memory_can_be_disabled_without_clearing_store() -> None:
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, use_enrollment_memory=False),
         camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=True),
     )
     store = AcceptingEnrollmentStore()
     pipeline.enrollment_store = store
@@ -1623,6 +1625,7 @@ def test_batched_identity_quality_skip_does_not_block_future_face_checks() -> No
         doorway=DoorwayConfig(),
         face=FaceConfig(face_check_interval=1, max_face_checks_per_track=None, min_face_size=40),
         camera=CameraConfig(),
+        guest_memory=GuestMemoryConfig(enabled=True),
         liveness=LivenessConfig(antispoof_enabled=True),
     )
     pipeline.enrollment_store = FakeEnrollmentStore()

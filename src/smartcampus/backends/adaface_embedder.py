@@ -14,6 +14,7 @@ from . import ADAFACE_BACKEND_ID
 from .adaface_net import build_model
 from .insightface_embedder import resolve_face_providers
 from ..config import FaceConfig
+from ..logging_config import concise_insightface_startup
 from ..pose import estimate_face_pose
 from ..types import FaceObservation, FaceSearchResult
 from ..utils import blur_score, brightness_score, clamp_box, pad_bbox_from_landmarks
@@ -83,8 +84,13 @@ class AdaFaceEmbedder:
                 raise RuntimeError("InsightFace is required for SCRFD detection. Run: pip install -e .[prototype]") from exc
 
             resolved_providers = resolve_face_providers(providers)
-            self.detector = FaceAnalysis(name="buffalo_l", providers=resolved_providers, allowed_modules=["detection"])
-            self.detector.prepare(ctx_id=0, det_size=det_size)
+            with concise_insightface_startup():
+                self.detector = FaceAnalysis(
+                    name="buffalo_l",
+                    providers=resolved_providers,
+                    allowed_modules=["detection"],
+                )
+                self.detector.prepare(ctx_id=0, det_size=det_size)
             self._detector_lock = threading.RLock()
             try:
                 active_providers = self.detector.models["detection"].session.get_providers()

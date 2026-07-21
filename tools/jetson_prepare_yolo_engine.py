@@ -39,7 +39,9 @@ JETSON_CAMERA_PROFILES = {
             "hue": 0,
             "gamma": 100,
             "white_balance_automatic": 1,
-            "gain": 100,
+            # Start below the clipping-prone ceiling. The controller can
+            # brighten within one processed observation when the room is dark.
+            "gain": 25,
             "power_line_frequency": 1,
             "sharpness": 3,
             "backlight_compensation": 0,
@@ -51,9 +53,13 @@ JETSON_CAMERA_PROFILES = {
             "available": True,
             "enabled": True,
             "control_name": "gain",
-            "initial_exposure": 100,
+            "initial_exposure": 25,
             "min_exposure": 0,
             "max_exposure": 100,
+            "shutter_control_name": "exposure_time_absolute",
+            "min_shutter_exposure": 20,
+            "target_shutter_exposure": 313,
+            "max_shutter_exposure": 313,
             "face_target_luma": 115,
             "person_target_luma": 105,
             "scene_target_luma": 110,
@@ -109,7 +115,7 @@ JETSON_CAMERA_PROFILES = {
             "saturation": 10,
             "white_balance_automatic": 1,
             "gain": 100,
-            "power_line_frequency": 2,
+            "power_line_frequency": 1,
             "backlight_compensation": 0,
         },
         "adaptive_exposure": {
@@ -119,6 +125,10 @@ JETSON_CAMERA_PROFILES = {
             "initial_exposure": 100,
             "min_exposure": 100,
             "max_exposure": 16000,
+            "shutter_control_name": "exposure_time_absolute",
+            "min_shutter_exposure": 5,
+            "target_shutter_exposure": 100,
+            "max_shutter_exposure": 100,
             "face_target_luma": 130,
             "person_target_luma": 110,
             "scene_target_luma": 110,
@@ -172,6 +182,10 @@ JETSON_CAMERA_PROFILES = {
 
 JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS = (
     "control_name",
+    "shutter_control_name",
+    "min_shutter_exposure",
+    "target_shutter_exposure",
+    "max_shutter_exposure",
     "face_target_luma",
     "person_target_luma",
     "filter_speed",
@@ -267,7 +281,13 @@ def write_runtime_config(
     # instead of accidentally resolving them below .codex/ at runtime.
     for section_name, keys in {
         "model": ("adaface_model_path", "opencv_face_detector", "opencv_face_recognizer"),
-        "doorway": ("entry_classifier_model_path", "entry_scene_path"),
+        "doorway": (
+            "entry_classifier_model_path",
+            "entry_scene_path",
+            "outside_motion_model_path",
+            "inside_motion_model_path",
+            "motion_scene_path",
+        ),
         "liveness": ("antispoof_model_path",),
     }.items():
         section = payload.get(section_name)
@@ -321,6 +341,16 @@ def write_runtime_config(
                 for key in JETSON_ADAPTIVE_EXPOSURE_CALIBRATION_KEYS:
                     if key in generated_adaptive:
                         adaptive[key] = generated_adaptive[key]
+            legacy_elp_startup = (
+                profile_id == "jetson_16mp_usb_720p25_mjpg"
+                and existing_adaptive.get("initial_exposure") == 100
+                and dict(existing_profile.get("uvc_controls") or {}).get("gain") == 100
+            )
+            if legacy_elp_startup:
+                adaptive["initial_exposure"] = generated_adaptive["initial_exposure"]
+                generated_profile["uvc_controls"]["gain"] = JETSON_CAMERA_PROFILES[
+                    profile_id
+                ]["uvc_controls"]["gain"]
             for key in JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS:
                 if key in generated_adaptive:
                     adaptive[key] = generated_adaptive[key]
@@ -337,6 +367,9 @@ def write_runtime_config(
                 )
                 control_name = str(adaptive["control_name"])
                 generated_controls = JETSON_CAMERA_PROFILES[profile_id]["uvc_controls"]
+                controls["power_line_frequency"] = int(
+                    generated_controls["power_line_frequency"]
+                )
                 if control_name != "exposure_time_absolute":
                     controls["exposure_time_absolute"] = int(
                         generated_controls["exposure_time_absolute"]

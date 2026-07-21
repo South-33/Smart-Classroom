@@ -58,7 +58,7 @@ Operational facts we rely on:
 - Fallbacks: `2048 x 1536`, `1600 x 1200`, `1280 x 960`, `1920 x 1080`, then `1280 x 720`.
 - Current orientation is vertical flip on, horizontal flip off.
 - Laptop/DirectShow uses manual exposure `-6` (about 15.6 ms), starts gain at `100`, keeps saturation at `128`, and uses backlight compensation `1`; its ELP-specific controller may use the full reported gain range `0-100`.
-- Jetson/V4L2 currently fixes the ELP provisionally at `exposure_time_absolute=313`, starts gain at `100`, keeps saturation at `128`, uses backlight compensation `1`, and selects 50 Hz anti-flicker; `250` was rejected as visibly too dark. A decode-free native MJPEG packet sweep at 2320x1744 requested 30 FPS measured `29.958` fresh non-identical packets/s at `250`, `29.959` at `313`, `29.876` at `333`, `28.428` at `350`, `24.898` at `400`, `19.931` at `500`, and `9.984` at `1000`, with zero adjacent identical packet hashes. Above the one-frame boundary, median packet intervals tracked the control directly (`35.178`, `40.160`, `50.173`, and `100.156` ms respectively), proving this camera lowers fresh-frame cadence instead of duplicating frames. Packet cadence establishes `333` as the full-30-fresh-FPS ceiling, not as a walking-sharpness or Windows-appearance guarantee. Keep `313` until an on-site `313/350/400` slow-walking face-crop A/B selects the brightness/blur tradeoff; its independent controller adjusts only gain over `0..100`.
+- Jetson/V4L2 uses a cadence-safe ELP ceiling of `exposure_time_absolute=313`, starts gain at `25` instead of the clipping-prone maximum, keeps saturation at `128`, uses backlight compensation `0`, and selects 50 Hz anti-flicker; `250` was rejected as visibly too dark. A decode-free native MJPEG packet sweep at 2320x1744 requested 30 FPS measured `29.958` fresh non-identical packets/s at `250`, `29.959` at `313`, `29.876` at `333`, `28.428` at `350`, `24.898` at `400`, `19.931` at `500`, and `9.984` at `1000`, with zero adjacent identical packet hashes. Above the one-frame boundary, median packet intervals tracked the control directly (`35.178`, `40.160`, `50.173`, and `100.156` ms respectively), proving this camera lowers fresh-frame cadence instead of duplicating frames. Packet cadence establishes `333` as the full-30-fresh-FPS ceiling, not as a walking-sharpness or Windows-appearance guarantee. The controller may shorten shutter only after gain reaches zero and clipping persists, but never lengthens it beyond `313`; an on-site `313/350/400` slow-walking face-crop A/B is still required before raising that ceiling.
 - A wider classroom sweep confirmed the trend: luma rose from `7` at exposure `1` to `69` at `320`, `113` at `550`, `156` at `800`, and `182` at `1000`, while delivered cadence fell to roughly `18`, `15`, and `10` FPS at `550`, `800`, and `1000`. The fitted response (`1.3304`, `R^2=0.9917`) is calibration evidence, not permission to exceed the cadence contract.
 - The Jetson ELP has its own gain controller using the verified live driver bounds `0-100`. It may reduce gain to zero when clipping demands it, but it never shares state or limits with the Arducam controller.
 - It is a confirmation view, not a clone of the Arducam view. Its 4:3 framing, lower native FPS, compressed transport, and indoor position stay represented independently in simulation and runtime configuration.
@@ -66,7 +66,7 @@ Operational facts we rely on:
 
 ### Pending ELP walking validation
 
-- Keep Manual Mode `1`, dynamic framerate off, gain `100`, saturation `128`, backlight compensation `1`, denoise off, and the same classroom lighting for every pass.
+- Keep Manual Mode `1`, dynamic framerate off, saturation `128`, backlight compensation `0`, denoise off, and the same classroom lighting for every pass. Use fixed gain for each comparison rather than the live controller.
 - Capture at least three comparable slow doorway walks at each fixed exposure `313`, `350`, and `400`; include approach, sideways motion, and the normal face-to-camera distance.
 - Compare original face crops, visible eye/nose edge smear, AdaFace similarity stability, and accept/hold/unknown outcomes. Packet FPS and non-identical hashes prove freshness but are not blur scores.
 - Select the highest exposure that does not materially worsen moving face detail or identity stability versus `313`, then update the Jetson runtime generator, this ledger, and the deployment-specific runtime config together.
@@ -81,32 +81,28 @@ Operational facts we rely on:
 
 ## Face-Priority Auto Brightness Policy
 
-SmartCampus uses a 4-zone cascading **Goldilocks Joint Co-Optimization** controller per physical camera. Paired ELP and Arducam runs own separate controller instances, bounds, current gain/shutter, metering history, and asynchronous writers.
+SmartCampus uses one deterministic subject-priority controller per physical camera. Paired ELP and Arducam runs own separate bounds, applied/requested control state, metering history, and asynchronous writers.
 
 Priority is:
 
 1. Fresh SCRFD face boxes.
-2. YOLO person head regions when no face is available.
+2. YOLO person head regions for people without a current face box, at reduced weight.
 3. A central scene region when no subject is visible.
 
-4-Zone Operating Behavior:
+Operating behavior:
 
-- **Zone 1: Direct Sunlight Anti-Clipping**: When Gain reaches minimum (`100` for Arducam, `0` for 16MP) and the scene is STILL over-exposed (`measured_luma > target_luma + deadband`), Gain remains at minimum while `exposure_time_absolute` dynamically scales **downward** (down to `5` for Arducam ~0.5ms; `20` for 16MP ~2.0ms) to pull blown-out highlights back into readable range.
-- **Zone 2: Goldilocks Motion Priority Zone (Default)**: Shutter exposure is kept fixed at its calibrated motion-free Goldilocks target (`30` for Arducam B0497 ~3.0ms / 1/333s; `150` for 16MP ELP ~15.0ms / 1/67s) to eliminate motion blur on walking faces. Gain is metered dynamically between minimum and 60% of max exposure.
-- **Zone 3: Low-Light Tandem Ramping**: When Gain passes 60% in low light, Gain and Shutter ramp up together in tandem to share the low-light burden without spiking image noise.
-- **Zone 4: Pitch-Dark Standing Expansion**: When Gain reaches 100% (Max) and the scene remains dark, Shutter dynamically expands up to `667` (~66.7ms / 1/15s) for non-firmware low-light cameras, giving stationary standing subjects 4x photon capture to unlock doors in pitch darkness.
-- **Arducam Firmware Low-Light Auto Transition (Dark Scenes)**: When Arducam Gain hits `16000` AND Shutter hits `100`, and `scene_luma <= 45`, the controller transitions to Arducam Firmware Low-Light Mode (`Auto Mode 0` + `Backlight 1`). When light recovers (`scene_luma >= 170`), it exits back to manual gain/shutter control.
-- Meter the inset center of a fresh face box so hair, clothing, and bbox background do not own exposure. Use p45 for faces and p50 for person-head fallback rather than targeting the darkest pixels.
-- With multiple subjects, use the weighted median. One shadowed outlier cannot force every other subject and the room to white.
-- Protect detection with whole-scene clipping brakes. Subject metering may tolerate a clipped background to recover a face, but it must stop increasing before the subject itself is destroyed; empty-scene metering remains stricter.
-- Apply the proportional correction promptly but cap one increase at 2x.
+- Gain is the primary control. Each camera's Jetson shutter may shorten at minimum gain to rescue severe clipping, then recover only as far as its cadence-safe target (`100` B0497, `313` ELP). It never expands beyond that target.
+- Meter Gaussian-weighted face midtones, p90 highlights, and clipping so central forehead/cheek clipping cannot be hidden by hair or crop edges. A newly visible dark face jumps to the calculated correction; highlight clipping darkens immediately.
+- With multiple subjects, use the configured weighted lower quantile. Current face regions keep full weight; person-head fallbacks remain represented at reduced weight. Exposure is global and never alternates between people.
+- Subject metering may tolerate a clipped background outdoors, but weighted clipping or high p90 inside any meaningful face prevents further brightening and can override the midtone target.
+- Smooth ordinary brightening, darken faster, hold inside the deadband, suppress changes smaller than the meaningful hardware step, and briefly reject non-severe direction reversals.
 - The one-step law is `next = current * (target_luma / measured_luma) ^ exposure_response_power`.
-- Ignore metering for `350 ms` post-write settle window after a control write to allow V4L2 camera ISP hardware to settle into its new state.
-- Observe raw capture frames continuously and accept fresh AI regions when available. The controller does not wait for every camera frame to pass through YOLO.
-- Limit metering and asynchronous UVC writes to `10 Hz`; inference is never blocked on a camera-control write.
+- Record capture time immediately after each read. While a UVC write is queued/running, do not meter; after completion, reject AI-delayed frames captured before the write and honor the profile settle window.
+- Meter exactly once per processed frame after face/person results are available. Capture remains independent and latest-frame only, so exposure work never throttles the camera reader.
+- Limit metering and asynchronous UVC writes to `10 Hz`; inference and the UI never block on a camera-control write.
 - While the Camera tab is open, its controls poll hardware values at `2 Hz`; controller-driven brightness changes appear live without rebuilding the panel or interrupting an active edit.
 
-The earlier exposure sweep remains useful evidence for why exposure is no longer the active brightness control: the B0497 accepted `5-10000`, but p25 luma plateaued near exposure `175`, and high integration risks motion/cadence. Gain is now the controlled variable. Keep exposure `100` fixed and rerun `tools/calibrate_camera_gain.py` after camera, firmware, or lighting changes before treating the one-step response as calibrated.
+The earlier exposure sweep remains useful evidence for why exposure is not the primary brightness control: the B0497 accepted `5-10000`, but p25 luma plateaued near exposure `175`, and high integration risks motion/cadence. Gain remains primary; shortening exposure is only the minimum-gain clipping escape hatch. Rerun `tools/calibrate_camera_gain.py` after camera, firmware, or lighting changes before treating the one-step response as calibrated.
 
 The controller is ordinary gain control, not HDR. Gain can recover a dark subject but cannot restore clipped highlights or detail the sensor never captured.
 
@@ -160,6 +156,6 @@ Do not optimize by blindly skipping additional AI observations. Improve detector
 - Cached FP32 TensorRT SCRFD raised those same GPU+EMC clips again to `25.87/20.21/41.11/35.52 FPS` with identical tracks, events, quality outcomes, embeddings, and matches versus CUDA SCRFD.
 - The real 1080p60 B0497 path measured `21.95 FPS` in 25W dynamic mode and `30.05 FPS` with the reversible 25W GPU+EMC lease; the leased run peaked at `9.76W` and `52.7C`. MAXN Super reached `35.70 FPS` in a short test but remains a soak-test candidate, not the 24/7 default.
 - `Process Cap FPS` includes detector-input copies, low-light denoise, inference, identity/render work, exposure observation, and stage-frame publication. Compare it with observed FPS from `tools/benchmark_live_camera.py`; a large gap indicates scheduler/capture overhead rather than missing stage timing.
-- A single physical camera and synthetic dual-stream tests have validated the scheduler architecture. A final two-physical-camera Jetson run is still required.
+- A July 21 physical dual-camera terminal run held paired YOLO batches with both feeds changing and the service stable. The full 2320x1744 ELP + 1080p Arducam pipeline sustained about `5.5 FPS` per stream at roughly `181 ms` processing latency; capture remained independent at about `16 FPS` ELP and `46 FPS` Arducam. This is the current full-stack baseline, not the earlier YOLO-only `30 FPS` figure.
 - Physical Jetson testing confirmed Backlight Compensation `1` brightens the dark image in `Auto Mode (0)` but has no visible effect in `Manual Mode (1)`. Firmware low-light is therefore a separate future policy, not another gain step, and remains disabled.
-- Automatic firmware low-light is disabled after a live max-exposure test flashed bright and then darkened when firmware auto took ownership. Manual Camera-tab controls remain available for experiments, but the production controller owns only `Gain` and leaves exposure fixed at `100`.
+- Automatic firmware low-light is disabled after a live max-exposure test flashed bright and then darkened when firmware auto took ownership. Manual Camera-tab controls remain available for experiments; production is gain-first and may shorten shutter only at minimum gain to rescue clipping.

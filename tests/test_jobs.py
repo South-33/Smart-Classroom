@@ -985,6 +985,7 @@ def test_single_camera_job_uses_latest_frame_reader(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import smartcampus.camera_denoise as camera_denoise_module
+    import smartcampus.adaptive_exposure as adaptive_exposure_module
     import smartcampus.jobs as jobs_module
     import smartcampus.pipeline as pipeline_module
 
@@ -1018,6 +1019,10 @@ def test_single_camera_job_uses_latest_frame_reader(
 
         def read(self) -> tuple[bool, np.ndarray | None]:
             if not self.frames:
+                # A real live camera is retried after EOF. Stop this finite
+                # fixture explicitly so the test exercises latest-frame
+                # handoff without entering the production reconnect loop.
+                record.stop_event.set()
                 return False, None
             time.sleep(0.001)
             return True, self.frames.pop(0).copy()
@@ -1052,20 +1057,40 @@ def test_single_camera_job_uses_latest_frame_reader(
                 {"frame": frame, "active": True, "metric": 3.0, "processing_ms": 10.0},
             )()
 
+    class FakeExposureController:
+        calls: list[dict[str, object]] = []
+
+        def observe(self, _frame, _snapshots, **kwargs):
+            assert kwargs.get("captured_at", 0.0) > 0.0
+            assert kwargs.get("frame_id") is not None
+            self.calls.append(dict(kwargs))
+            return {}
+
+        def close(self) -> None:
+            pass
+
     monkeypatch.setattr(pipeline_module, "open_video_capture", fake_open_video_capture)
     monkeypatch.setattr(pipeline_module, "normalize_camera_frame", lambda frame, _cfg: frame)
     monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
     monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
     monkeypatch.setattr(camera_denoise_module, "create_camera_denoiser", lambda _cfg, **_kwargs: SlowDenoiser())
+    exposure_controller = FakeExposureController()
+    monkeypatch.setattr(
+        adaptive_exposure_module,
+        "create_adaptive_exposure_controller",
+        lambda *_args, **_kwargs: exposure_controller,
+    )
 
     manager._run_camera_job(record, 0, config, EnrollmentStore([]))
 
     metrics = manager.get_metrics(record)
-    assert record.status == "completed"
+    assert record.status == "stopped"
     assert metrics["capture_total_frames"] > metrics["processed_frames"]
     assert metrics["capture_unique_frames"] > metrics["unique_frames"]
     assert metrics["camera_denoise_ms"] == 10.0
     assert metrics["last_processing_ms"] >= 15.0
+    assert exposure_controller.calls
+    assert len(exposure_controller.calls) == metrics["processed_frames"]
 
 
 def test_stop_marks_running_job_as_stopping(tmp_path) -> None:

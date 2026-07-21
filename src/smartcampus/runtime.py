@@ -41,6 +41,7 @@ LEGACY_ACTIVE_ENROLLMENT_PATH = RUNTIME_DIR / "active_enrollment.json"
 ENROLLMENT_REGISTRY_PATH = RUNTIME_DIR / "enrollment_registry.json"
 GUEST_MEMORY_PATH = RUNTIME_DIR / "guest_memory.json"
 PROFILE_QUALITY_CACHE_VERSION = 1
+_WINDOWS_CAMERA_ENUM_SENTINEL = "SMARTCAMPUS_CAMERA_NAMES="
 
 
 def _serialize_gpu_admission(method):
@@ -257,15 +258,40 @@ class SmartCampusRuntime:
             return []
         if self._windows_camera_names is not None:
             return list(self._windows_camera_names)
+        # Some virtual-camera DirectShow filters write hundreds of native log
+        # lines while devices are enumerated. Run enumeration in a short-lived
+        # child so those driver messages are captured and their COM state cannot
+        # pollute the long-running desktop process. The returned order remains
+        # DirectShow's order, which is also the order used to open named cameras.
+        enumerate_script = (
+            "import json\n"
+            "from pygrabber.dshow_graph import FilterGraph\n"
+            "names = [str(item).strip() for item in FilterGraph().get_input_devices() if str(item).strip()]\n"
+            f"print({_WINDOWS_CAMERA_ENUM_SENTINEL!r} + json.dumps(names))\n"
+        )
         try:
-            from pygrabber.dshow_graph import FilterGraph
-
-            graph = FilterGraph()
-            names = [str(item).strip() for item in graph.get_input_devices() if str(item).strip()]
-            if names:
-                self._windows_camera_names = names
-                return list(names)
-        except Exception:
+            result = subprocess.run(
+                [sys.executable, "-c", enumerate_script],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=8,
+            )
+            directshow_payload = next(
+                (
+                    line[len(_WINDOWS_CAMERA_ENUM_SENTINEL):]
+                    for line in reversed(result.stdout.splitlines())
+                    if line.startswith(_WINDOWS_CAMERA_ENUM_SENTINEL)
+                ),
+                None,
+            )
+            if result.returncode == 0 and directshow_payload is not None:
+                parsed = json.loads(directshow_payload)
+                names = [str(item).strip() for item in parsed if str(item).strip()]
+                if names:
+                    self._windows_camera_names = names
+                    return list(names)
+        except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, TypeError):
             pass
 
         command = (

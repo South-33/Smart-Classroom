@@ -79,7 +79,7 @@
     "allow_liveness_when_face_id_borderline": false
   },
   "guest_memory": {
-    "enabled": true,
+    "enabled": false,
     "retention_minutes": 60,
     "min_sample_usefulness": 0.65,
     "stable_sample_usefulness": 0.72,

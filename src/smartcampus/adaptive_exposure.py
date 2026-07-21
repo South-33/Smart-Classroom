@@ -25,6 +25,11 @@ class ExposureTelemetry:
     target_luma: float | None = None
     exposure: int | None = None
     requested_exposure: int | None = None
+    shutter_exposure: int | None = None
+    highlight_luma: float | None = None
+    write_in_flight: bool = False
+    stale_frames: int = 0
+    control_direction: str = "hold"
     min_exposure: int | None = None
     max_exposure: int | None = None
     roi_count: int = 0
@@ -40,6 +45,20 @@ class ExposureTelemetry:
 
     def payload(self) -> dict[str, bool | float | int | str | None]:
         return {f"adaptive_exposure_{key}": value for key, value in asdict(self).items()}
+
+
+@dataclass(frozen=True, slots=True)
+class _MeteringRegion:
+    bbox: tuple[int, int, int, int]
+    weight_scale: float = 1.0
+
+
+@dataclass(frozen=True, slots=True)
+class _RegionSample:
+    measured_luma: float
+    area_weight: float
+    clipped_fraction: float
+    highlight_luma: float
 
 
 class AdaptiveExposureController:
@@ -107,11 +126,18 @@ class AdaptiveExposureController:
         self._last_firmware_low_light_transition_at = float("-inf")
         self._firmware_low_light_candidate_since: float | None = None
         self._last_manual_exposure_write_at = float("-inf")
+        self._last_write_completed_at = float("-inf")
+        self._write_in_flight = False
+        self._stale_frames = 0
+        self._last_control_direction = 0
+        self._last_direction_change_at = float("-inf")
         self._prev_measured_luma: float | None = None
         self._prev_luma_source: str = "idle"
         self._telemetry = ExposureTelemetry(
             enabled=self._enabled,
             exposure=self._exposure,
+            requested_exposure=self._exposure,
+            shutter_exposure=self._shutter_exposure,
             min_exposure=self._min_exposure,
             max_exposure=self._max_exposure,
             firmware_low_light_active=self._firmware_low_light_active,
@@ -135,9 +161,23 @@ class AdaptiveExposureController:
         snapshots: Sequence[TrackSnapshot],
         *,
         now: float | None = None,
+        captured_at: float | None = None,
+        frame_id: int | None = None,
     ) -> dict[str, bool | float | int | str | None]:
+        """Meter a frame captured on the controller's monotonic clock.
+
+        Capture timestamps let the controller reject AI-delayed frames that
+        predate the most recently completed UVC write. ``frame_id`` is kept as
+        optional call-site context; timestamp ordering is authoritative.
+        """
+        del frame_id
         with self._meter_lock:
-            return self._observe_locked(frame, snapshots, now=now)
+            return self._observe_locked(
+                frame,
+                snapshots,
+                now=now,
+                captured_at=captured_at,
+            )
 
     def _observe_locked(
         self,
@@ -145,11 +185,30 @@ class AdaptiveExposureController:
         snapshots: Sequence[TrackSnapshot],
         *,
         now: float | None = None,
+        captured_at: float | None = None,
     ) -> dict[str, bool | float | int | str | None]:
         if not self._enabled:
             return self.telemetry()
         current_time = self._clock() if now is None else float(now)
-        self._last_observation_time = current_time
+        capture_time = current_time if captured_at is None else float(captured_at)
+        with self._lock:
+            write_in_flight = self._write_in_flight
+            last_write_completed_at = self._last_write_completed_at
+
+        if write_in_flight:
+            with self._lock:
+                self._telemetry.source = "write_pending"
+                self._telemetry.write_in_flight = True
+            return self.telemetry()
+
+        if captured_at is not None and capture_time <= last_write_completed_at:
+            self._stale_frames += 1
+            with self._lock:
+                self._telemetry.source = "stale_frame"
+                self._telemetry.stale_frames = self._stale_frames
+            return self.telemetry()
+
+        previous_source = self._last_source
         source, regions = _metering_regions(frame.shape, snapshots, self.config)
         if regions:
             # Refresh subject presence on every AI observation even when the
@@ -157,13 +216,17 @@ class AdaptiveExposureController:
             self._last_subject_at = current_time
         if (
             self.config.post_write_settle_seconds > 0.0
-            and current_time - self._last_manual_exposure_write_at
+            and current_time - last_write_completed_at
             < self.config.post_write_settle_seconds
         ):
             with self._lock:
                 self._telemetry.source = "settling"
             return self.telemetry()
-        subject_priority = bool(regions) and self._last_source in {"idle", "scene"}
+        subject_priority = bool(regions) and previous_source in {
+            "idle",
+            "scene",
+            "subject_hold",
+        }
         if (
             not subject_priority
             and current_time - self._last_metered_at < self.config.update_interval_seconds
@@ -173,11 +236,18 @@ class AdaptiveExposureController:
 
         if not regions:
             if current_time - self._last_subject_at < self.config.subject_hold_seconds:
+                self._last_source = "subject_hold"
+                self._prev_luma_source = "subject_hold"
                 with self._lock:
                     self._telemetry.source = "subject_hold"
                 return self.telemetry()
             source = "scene"
-            regions = [_scene_region(frame.shape)]
+            regions = [_MeteringRegion(_scene_region(frame.shape))]
+
+        subject_transition = (
+            source in {"face", "person"}
+            and previous_source in {"scene", "idle", "subject_hold"}
+        )
         self._last_source = source
 
         meter_percentile = {
@@ -186,12 +256,13 @@ class AdaptiveExposureController:
             "scene": self.config.scene_meter_percentile,
         }[source]
         samples = [
-            _region_sample(
+            _region_sample_stats(
                 frame,
-                region,
+                region.bbox,
                 meter_percentile,
                 gaussian_weighted=(source in {"face", "person"}),
                 gaussian_sigma=0.45,
+                weight_scale=region.weight_scale,
             )
             for region in regions
         ]
@@ -199,35 +270,66 @@ class AdaptiveExposureController:
         if not samples:
             return self.telemetry()
 
-        lumas = [sample[0] for sample in samples]
-        weights = [sample[1] for sample in samples]
-        measured_luma = _weighted_quantile(lumas, weights, self.config.multi_subject_quantile)
-        # EMA smoothing across consecutive observations of the same source type.
-        # Reset when the source type changes (e.g. face -> scene) to avoid stale
-        # readings from a different region biasing the next estimate.
-        if self._prev_luma_source == source and self._prev_measured_luma is not None:
-            measured_luma = 0.65 * measured_luma + 0.35 * self._prev_measured_luma
-        self._prev_measured_luma = measured_luma
-        self._prev_luma_source = source
-        clipped_fraction = sum(sample[2] * sample[1] for sample in samples) / max(1.0, sum(weights))
+        lumas = [sample.measured_luma for sample in samples]
+        weights = [sample.area_weight for sample in samples]
+        raw_measured_luma = _weighted_quantile(
+            lumas,
+            weights,
+            self.config.multi_subject_quantile,
+        )
+        clipped_fraction = sum(
+            sample.clipped_fraction * sample.area_weight for sample in samples
+        ) / max(1.0, sum(weights))
+        highlight_luma = _weighted_quantile(
+            [sample.highlight_luma for sample in samples],
+            weights,
+            0.75,
+        )
         target_luma = {
             "face": self.config.face_target_luma,
             "person": self.config.person_target_luma,
             "scene": self.config.scene_target_luma,
         }[source]
+
+        urgent_darken = (
+            source in {"face", "person"}
+            and (
+                clipped_fraction >= self.config.subject_clip_soft_fraction
+                or highlight_luma >= self.config.subject_highlight_luma_limit
+                or raw_measured_luma > target_luma + self.config.deadband_luma
+            )
+        )
+        measured_luma = raw_measured_luma
+        # EMA smoothing across consecutive observations of the same source type.
+        # Reset when the source type changes (e.g. face -> scene) to avoid stale
+        # readings from a different region biasing the next estimate.
+        if (
+            not subject_transition
+            and not urgent_darken
+            and self._prev_luma_source == source
+            and self._prev_measured_luma is not None
+        ):
+            current_weight = 0.82 if source in {"face", "person"} else 0.65
+            measured_luma = (
+                current_weight * raw_measured_luma
+                + (1.0 - current_weight) * self._prev_measured_luma
+            )
+        self._prev_measured_luma = raw_measured_luma
+        self._prev_luma_source = source
         if source == "scene":
-            scene_luma = measured_luma
+            # Firmware low-light thresholds use the current ambient frame;
+            # smoothing remains limited to ordinary gain correction.
+            scene_luma = raw_measured_luma
             scene_clipped_fraction = clipped_fraction
         else:
-            scene_sample = _region_sample(
+            scene_sample = _region_sample_stats(
                 frame,
                 _scene_region(frame.shape),
                 self.config.scene_meter_percentile,
             )
-            scene_luma = measured_luma if scene_sample is None else scene_sample[0]
-            scene_clipped_fraction = 0.0 if scene_sample is None else scene_sample[2]
+            scene_luma = measured_luma if scene_sample is None else scene_sample.measured_luma
+            scene_clipped_fraction = 0.0 if scene_sample is None else scene_sample.clipped_fraction
 
-        subject_transition = source in {"face", "person"} and self._last_source in {"scene", "idle", "subject_hold"}
         requested = self._exposure if self._firmware_low_light_active else self._next_exposure(
             measured_luma,
             target_luma,
@@ -235,6 +337,8 @@ class AdaptiveExposureController:
             scene_clipped_fraction,
             source,
             subject_transition=subject_transition,
+            highlight_luma=highlight_luma,
+            now=current_time,
         )
         commands, requested = self._control_commands(
             requested,
@@ -242,6 +346,14 @@ class AdaptiveExposureController:
             measured_luma=measured_luma,
             target_luma=target_luma,
             scene_luma=scene_luma,
+            subject_clipped=(
+                source in {"face", "person"}
+                and (
+                    clipped_fraction >= self.config.subject_clip_hard_fraction
+                    or highlight_luma >= self.config.subject_highlight_luma_limit
+                )
+            ),
+            highlight_luma=highlight_luma,
             now=current_time,
         )
 
@@ -251,9 +363,19 @@ class AdaptiveExposureController:
             self._telemetry.target_luma = target_luma
             self._telemetry.roi_count = len(samples)
             self._telemetry.clipped_fraction = round(clipped_fraction, 4)
+            self._telemetry.highlight_luma = round(highlight_luma, 2)
             self._telemetry.scene_luma = round(scene_luma, 2)
             self._telemetry.scene_clipped_fraction = round(scene_clipped_fraction, 4)
             self._telemetry.requested_exposure = requested
+            self._telemetry.shutter_exposure = self._shutter_exposure
+            self._telemetry.control_direction = (
+                "brighter"
+                if requested > self._exposure
+                else "darker"
+                if requested < self._exposure
+                else "hold"
+            )
+            self._telemetry.stale_frames = self._stale_frames
         if commands:
             self._queue_latest(commands)
         return self.telemetry()
@@ -343,10 +465,18 @@ class AdaptiveExposureController:
         measured_luma: float,
         target_luma: float,
         scene_luma: float,
+        subject_clipped: bool = False,
+        highlight_luma: float | None = None,
         now: float,
     ) -> tuple[tuple[tuple[str, int], ...], int]:
-        overexposed = measured_luma > (target_luma + self.config.deadband_luma)
-        underexposed = measured_luma < (target_luma - self.config.deadband_luma)
+        overexposed = (
+            subject_clipped
+            or measured_luma > (target_luma + self.config.deadband_luma)
+        )
+        underexposed = (
+            not subject_clipped
+            and measured_luma < (target_luma - self.config.deadband_luma)
+        )
         dual_control = self._shutter_control_name is not None and self.config.control_name != self._shutter_control_name
         shutter_needs_scale_down = (
             dual_control
@@ -360,19 +490,39 @@ class AdaptiveExposureController:
         )
 
         if shutter_needs_scale_down or shutter_needs_scale_up:
-            target_ratio = (target_luma / max(8.0, measured_luma)) ** self.config.exposure_response_power
+            if subject_clipped:
+                highlight_ratio = (
+                    1.0
+                    if highlight_luma is None
+                    else self.config.subject_highlight_target_luma
+                    / max(1.0, highlight_luma)
+                )
+                target_ratio = min(self.config.clipped_step_ratio, highlight_ratio)
+            else:
+                target_ratio = (
+                    target_luma / max(8.0, measured_luma)
+                ) ** self.config.exposure_response_power
             target_ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, target_ratio))
+            if shutter_needs_scale_up and source in {"face", "person"}:
+                # Restore the cadence-safe subject shutter immediately after
+                # an empty bright scene shortened it; do not make a new face
+                # wait through many multiplicative steps.
+                target_ratio = max(
+                    target_ratio,
+                    self._target_shutter_exposure / max(1, self._shutter_exposure),
+                )
             target_shutter = _clamp_int(
                 round(self._shutter_exposure * target_ratio),
                 self._min_shutter_exposure,
                 self._max_shutter_exposure,
             )
             if target_shutter != self._shutter_exposure:
-                self._shutter_exposure = target_shutter
-                return (
-                    (self._shutter_control_name, target_shutter),
-                    (self.config.control_name, self._min_exposure),
-                ), self._min_exposure
+                if shutter_needs_scale_down:
+                    return ((self._shutter_control_name, target_shutter),), self._exposure
+                # Increasing shutter while also resetting gain to minimum
+                # creates a severe dark/bright limit cycle. Keep the applied
+                # gain and let the writer confirm only the shutter change.
+                return ((self._shutter_control_name, target_shutter),), self._exposure
 
         if not self.config.firmware_low_light_available:
             commands = () if requested_exposure == self._exposure else (
@@ -459,18 +609,36 @@ class AdaptiveExposureController:
         source: str,
         *,
         subject_transition: bool = False,
+        highlight_luma: float | None = None,
+        now: float | None = None,
     ) -> int:
         error = target - measured
-        if abs(error) <= self.config.deadband_luma:
-            return self._exposure
         response_power = max(0.25, min(4.0, self.config.exposure_response_power))
         ratio = (target / max(8.0, measured)) ** response_power
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
+        hard_subject_clip = False
         if source in {"face", "person"}:
-            if clipped_fraction >= 0.15:
-                ratio = min(ratio, self.config.clipped_step_ratio)
-            elif clipped_fraction >= 0.08 and error > 0:
+            hard_subject_clip = (
+                clipped_fraction >= self.config.subject_clip_hard_fraction
+                or (
+                    highlight_luma is not None
+                    and highlight_luma >= self.config.subject_highlight_luma_limit
+                )
+            )
+            if hard_subject_clip:
+                highlight_ratio = (
+                    1.0
+                    if highlight_luma is None
+                    else self.config.subject_highlight_target_luma
+                    / max(1.0, highlight_luma)
+                )
+                ratio = min(ratio, self.config.clipped_step_ratio, highlight_ratio)
+                error = min(error, -self.config.deadband_luma)
+            elif clipped_fraction >= self.config.subject_clip_soft_fraction:
                 ratio = min(1.0, ratio)
+
+        if abs(error) <= self.config.deadband_luma and not hard_subject_clip:
+            return self._exposure
 
         if source in {"face", "person"} and error > 0:
             hard_limit = 0.85 if source == "face" else self.config.subject_scene_clip_hard_limit
@@ -503,16 +671,45 @@ class AdaptiveExposureController:
         # On the first face/person observation after a scene/idle period, skip
         # the EMA filter and jump straight to the computed target so the face
         # brightens instantly rather than ramping over several seconds.
-        effective_filter_speed = 1.0 if subject_transition else self.config.filter_speed
+        if hard_subject_clip or subject_transition:
+            effective_filter_speed = 1.0
+        elif error < 0:
+            effective_filter_speed = max(
+                self.config.filter_speed,
+                self.config.darken_filter_speed,
+            )
+        else:
+            effective_filter_speed = self.config.filter_speed
         filtered = self._exposure + effective_filter_speed * (raw_target - self._exposure)
         requested = _clamp_int(round(filtered), self._min_exposure, self._max_exposure)
-        minimum_change = max(1, round(self._exposure * self.config.min_change_ratio))
+        minimum_change = max(
+            1,
+            round(max(1, self._exposure) * self.config.min_change_ratio),
+        )
         if abs(requested - self._exposure) < minimum_change:
-            requested = self._exposure + (minimum_change if error > 0 else -minimum_change)
-            requested = _clamp_int(requested, self._min_exposure, self._max_exposure)
+            return self._exposure
+
+        direction = 1 if requested > self._exposure else -1
+        current_time = self._clock() if now is None else float(now)
+        strong_error = abs(error) >= max(2.0 * self.config.deadband_luma, 18.0)
+        if (
+            self._last_control_direction not in {0, direction}
+            and current_time - self._last_direction_change_at
+            < self.config.direction_hold_seconds
+            and not hard_subject_clip
+            and not strong_error
+        ):
+            return self._exposure
+        if direction != self._last_control_direction:
+            self._last_control_direction = direction
+            self._last_direction_change_at = current_time
         return requested
 
     def _queue_latest(self, value: tuple[tuple[str, int], ...] | None) -> None:
+        if value is not None:
+            with self._lock:
+                self._write_in_flight = True
+                self._telemetry.write_in_flight = True
         while True:
             try:
                 self._commands.put_nowait(value)
@@ -532,20 +729,30 @@ class AdaptiveExposureController:
                 continue
             if commands is None:
                 return
-            for name, value in commands:
-                try:
-                    self._setter(self.camera_index, name, value)
-                    self._record_successful_control(name, value)
-                except Exception as exc:  # pragma: no cover - hardware error surface
-                    with self._lock:
-                        self._telemetry.error = f"{type(exc).__name__}: {exc}"
-                    break
+            wrote_control = False
+            try:
+                for name, value in commands:
+                    try:
+                        self._setter(self.camera_index, name, value)
+                        self._record_successful_control(name, value)
+                        wrote_control = True
+                    except Exception as exc:  # pragma: no cover - hardware error surface
+                        with self._lock:
+                            self._telemetry.error = f"{type(exc).__name__}: {exc}"
+                        break
+            finally:
+                if wrote_control:
+                    completed_at = self._clock()
+                    self._last_write_completed_at = completed_at
+                    self._last_manual_exposure_write_at = completed_at
+                with self._lock:
+                    pending = not self._commands.empty()
+                    self._write_in_flight = pending
+                    self._telemetry.write_in_flight = pending
             self._maybe_probe_firmware_exposure()
 
     def _record_successful_control(self, name: str, value: int) -> None:
-        write_time = getattr(self, "_last_observation_time", None)
-        if write_time is None:
-            write_time = self._clock()
+        write_time = self._clock()
         if name in {self.config.control_name, self._shutter_control_name}:
             if name == self.config.control_name:
                 self._exposure = value
@@ -572,6 +779,8 @@ class AdaptiveExposureController:
         with self._lock:
             if name == self.config.control_name:
                 self._telemetry.exposure = value
+            elif name == self._shutter_control_name:
+                self._telemetry.shutter_exposure = value
             self._telemetry.firmware_low_light_active = self._firmware_low_light_active
             self._telemetry.firmware_exposure = self._firmware_exposure
             if transitioned:
@@ -623,10 +832,10 @@ def _metering_regions(
     frame_shape: tuple[int, ...],
     snapshots: Sequence[TrackSnapshot],
     config: AdaptiveExposureConfig,
-) -> tuple[str, list[tuple[int, int, int, int]]]:
+) -> tuple[str, list[_MeteringRegion]]:
     height, width = frame_shape[:2]
-    faces: list[tuple[int, int, int, int]] = []
-    people: list[tuple[int, int, int, int]] = []
+    faces: list[_MeteringRegion] = []
+    people: list[_MeteringRegion] = []
     for snapshot in snapshots:
         person = _clip_bbox(snapshot.bbox, width, height)
         if person is None:
@@ -635,29 +844,40 @@ def _metering_regions(
         if snapshot.face_bbox is not None and face_is_current:
             face = _clip_bbox(snapshot.face_bbox, width, height)
             if face is not None and _intersection_ratio(face, person) >= 0.65:
-                faces.append(_inset_bbox(face, config.face_meter_inset_ratio))
+                faces.append(_MeteringRegion(_inset_bbox(face, config.face_meter_inset_ratio)))
                 continue
         x1, y1, x2, y2 = person
         person_width = x2 - x1
         head_x_margin = round(person_width * (1.0 - config.head_width_ratio) / 2.0)
         head_y2 = y1 + max(1, round((y2 - y1) * config.head_height_ratio))
-        people.append((x1 + head_x_margin, y1, x2 - head_x_margin, head_y2))
+        people.append(
+            _MeteringRegion(
+                (x1 + head_x_margin, y1, x2 - head_x_margin, head_y2),
+                config.head_fallback_weight if faces else 1.0,
+            )
+        )
     if faces:
-        return "face", faces
+        # Exposure is global: include head fallbacks for people whose face was
+        # missed this frame, but give current face detections priority.
+        return "face", [*faces, *[
+            _MeteringRegion(region.bbox, config.head_fallback_weight)
+            for region in people
+        ]]
     if people:
         return "person", people
     return "scene", []
 
 
-def _region_sample(
+def _region_sample_stats(
     frame: np.ndarray,
     bbox: tuple[int, int, int, int],
     percentile: float,
     *,
     gaussian_weighted: bool = False,
     gaussian_sigma: float = 0.45,
-) -> tuple[float, float, float] | None:
-    """Sample luma from a bounding-box region.
+    weight_scale: float = 1.0,
+) -> _RegionSample | None:
+    """Sample robust midtone, highlight, and clipping luma from one ROI.
 
     When *gaussian_weighted* is True (used for face ROIs) a 2-D Gaussian
     weight mask centred on the crop is applied before the weighted percentile
@@ -683,21 +903,55 @@ def _region_sample(
         weights = _gaussian_sample_weights(luma.shape[0], luma.shape[1], gaussian_sigma)
         luma_flat = luma.ravel()
         q = max(0.0, min(1.0, percentile / 100.0))
-        # Weighted quantile via sorted cumulative weights
-        order = np.argsort(luma_flat)
-        luma_s = luma_flat[order]
-        w_s = weights[order]
-        cum = np.cumsum(w_s)
-        threshold = q * cum[-1]
-        idx = int(np.searchsorted(cum, threshold))
-        idx = min(idx, len(luma_s) - 1)
-        measured = float(luma_s[idx])
+        measured = _weighted_array_quantile(luma_flat, weights, q)
+        highlight = _weighted_array_quantile(luma_flat, weights, 0.90)
+        clipped = float(
+            np.sum(weights[luma_flat >= 250.0]) / max(1e-6, np.sum(weights))
+        )
     else:
-        measured = float(np.percentile(luma, max(0.0, min(100.0, percentile))))
+        luma_flat = luma.ravel()
+        measured = float(np.percentile(luma_flat, max(0.0, min(100.0, percentile))))
+        highlight = float(np.percentile(luma_flat, 90.0))
+        clipped = float(np.mean(luma_flat >= 250.0))
 
-    clipped = float(np.mean(luma >= 250.0))
     area_weight = max(1.0, float(np.sqrt((x2 - x1) * (y2 - y1))))
-    return measured, area_weight, clipped
+    area_weight *= max(0.0, float(weight_scale))
+    return _RegionSample(measured, area_weight, clipped, highlight)
+
+
+def _region_sample(
+    frame: np.ndarray,
+    bbox: tuple[int, int, int, int],
+    percentile: float,
+    *,
+    gaussian_weighted: bool = False,
+    gaussian_sigma: float = 0.45,
+) -> tuple[float, float, float] | None:
+    """Backward-compatible three-value sampler for tests and tools."""
+    sample = _region_sample_stats(
+        frame,
+        bbox,
+        percentile,
+        gaussian_weighted=gaussian_weighted,
+        gaussian_sigma=gaussian_sigma,
+    )
+    if sample is None:
+        return None
+    return sample.measured_luma, sample.area_weight, sample.clipped_fraction
+
+
+def _weighted_array_quantile(
+    values: np.ndarray,
+    weights: np.ndarray,
+    quantile: float,
+) -> float:
+    order = np.argsort(values)
+    sorted_values = values[order]
+    sorted_weights = weights[order]
+    cumulative = np.cumsum(sorted_weights)
+    threshold = max(0.0, min(1.0, float(quantile))) * cumulative[-1]
+    index = int(np.searchsorted(cumulative, threshold, side="left"))
+    return float(sorted_values[min(index, len(sorted_values) - 1)])
 
 
 @lru_cache(maxsize=32)

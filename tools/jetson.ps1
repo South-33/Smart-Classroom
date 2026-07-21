@@ -65,8 +65,26 @@ function Show-Help {
 }
 
 function Invoke-Check {
+    $remote = @'
+set -eu
+service=smartcampus-desktop.service
+was_active=0
+if systemctl --user is-active --quiet "$service" 2>/dev/null; then
+  was_active=1
+  echo "Temporarily stopping $service so camera diagnostics can own the devices"
+  systemctl --user stop "$service"
+fi
+restore_service() {
+  if [ "$was_active" = 1 ]; then
+    echo "Restarting $service"
+    systemctl --user start "$service"
+  fi
+}
+trap restore_service EXIT
+python tools/jetson_bringup_check.py --skip-benchmarks
+'@
     Invoke-HelperDirect "jetson_exec.ps1" @{
-        Command = "python tools/jetson_bringup_check.py --skip-benchmarks"
+        Command = $remote
     }
 }
 
@@ -97,15 +115,9 @@ printf 'Remote venv : OK - '
 cd '$($JetsonDefaults.RemotePath)'
 .venv/bin/python -c "import smartcampus; print('Package     : OK - ' + smartcampus.__file__)"
 "@
-    $options = @(
-        "-i", $JetsonDefaults.KeyPath,
-        "-o", "BatchMode=yes",
-        "-o", "ConnectTimeout=7",
-        "-o", "StrictHostKeyChecking=accept-new",
-        "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)",
-        "bash -s"
-    )
-    $remote | & ssh @options
+    # Reuse the script transport so Windows CRLF and PowerShell's native-pipe
+    # encoding never leak into the Bash input stream.
+    & (Join-Path $PSScriptRoot "jetson_exec.ps1") -Command $remote -NoCd -NoVenv
     if ($LASTEXITCODE -ne 0) {
         throw "Jetson doctor failed. Check .codex\jetson.env, network reachability, SSH authorization, and the remote checkout."
     }
@@ -114,11 +126,15 @@ cd '$($JetsonDefaults.RemotePath)'
 
 switch ($Action) {
     "deploy" {
-        Write-Host "[1/3] Checking the Jetson connection"
+        Write-Host "[1/4] Checking the Jetson connection"
         Invoke-Doctor
-        Write-Host "[2/3] Syncing the safe default code payload"
+        Write-Host "[2/4] Syncing the safe default code payload"
         Invoke-Helper "jetson_sync.ps1" $Args
-        Write-Host "[3/3] Verifying acceleration and attached cameras"
+        Write-Host "[3/4] Refreshing the ignored Jetson runtime config"
+        Invoke-HelperDirect "jetson_exec.ps1" @{
+            Command = "python tools/jetson_prepare_yolo_engine.py --output yolo26n.engine --write-config"
+        }
+        Write-Host "[4/4] Verifying acceleration and attached cameras"
         Invoke-Check
         Write-Host "Jetson deploy passed."
     }

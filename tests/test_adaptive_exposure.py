@@ -125,8 +125,14 @@ def test_bright_empty_scene_reduces_exposure() -> None:
 
 
 def test_subject_evidence_preempts_recent_scene_metering() -> None:
+    clock = [1.0]
     writes: list[tuple[int, str, int]] = []
-    controller = AdaptiveExposureController(0, _profile(update_interval_seconds=0.5), setter=lambda *args: writes.append(args))
+    controller = AdaptiveExposureController(
+        0,
+        _profile(update_interval_seconds=0.5, post_write_settle_seconds=0.0),
+        setter=lambda *args: writes.append(args),
+        clock=lambda: clock[0],
+    )
     bright_scene = np.full((240, 320, 3), 240, dtype=np.uint8)
     dark_subject = np.full((240, 320, 3), 35, dtype=np.uint8)
     snapshot = SimpleNamespace(
@@ -136,7 +142,9 @@ def test_subject_evidence_preempts_recent_scene_metering() -> None:
     )
 
     controller.observe(bright_scene, [], now=1.0)
+    _wait_for_write(writes)
     scene_telemetry = controller.telemetry()
+    clock[0] = 1.05
     subject_telemetry = controller.observe(dark_subject, [snapshot], now=1.05)
     controller.close()
 
@@ -231,17 +239,20 @@ def test_post_write_settle_window_ignores_stale_frame() -> None:
 
 
 def test_firmware_low_light_waits_for_manual_exposure_ceiling() -> None:
+    clock = [1.0]
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
         0,
         _firmware_low_light_profile(150),
         setter=lambda *args: writes.append(args),
         getter=lambda *_args: 1000,
+        clock=lambda: clock[0],
     )
     dark = np.full((180, 320, 3), 10, dtype=np.uint8)
 
     controller.observe(dark, [], now=1.0)
     _wait_for_write(writes)
+    clock[0] = 1.5
     controller.observe(dark, [], now=1.5)
     _wait_for_write(writes, 3)
     controller.close()
@@ -337,6 +348,7 @@ def test_driver_exposure_bounds_override_profile_fallback() -> None:
 
 
 def test_dark_scene_enters_low_light_only_at_driver_ceiling() -> None:
+    clock = [1.0]
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
         0,
@@ -344,11 +356,13 @@ def test_dark_scene_enters_low_light_only_at_driver_ceiling() -> None:
         setter=lambda *args: writes.append(args),
         getter=lambda *_args: 1000,
         exposure_bounds=(1, 1000),
+        clock=lambda: clock[0],
     )
     frame = np.full((200, 300, 3), 25, dtype=np.uint8)
 
     controller.observe(frame, [], now=1.0)
     _wait_for_write(writes)
+    clock[0] = 1.5
     controller.observe(frame, [], now=1.5)
     _wait_for_write(writes, 3)
     controller.close()
@@ -361,20 +375,26 @@ def test_dark_scene_enters_low_light_only_at_driver_ceiling() -> None:
 
 
 def test_firmware_low_light_requires_sustained_dark_scene_at_ceiling() -> None:
+    clock = [1.0]
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
         0,
         _firmware_low_light_profile(400, entry_hold_seconds=0.75),
         setter=lambda *args: writes.append(args),
         getter=lambda *_args: 1000,
+        clock=lambda: clock[0],
     )
     dark = np.full((180, 320, 3), 20, dtype=np.uint8)
 
     controller.observe(dark, [], now=1.0)
+    clock[0] = 1.7
     controller.observe(dark, [], now=1.7)
     assert writes == []
+    clock[0] = 1.71
     controller.observe(np.full_like(dark, 110), [], now=1.71)
+    clock[0] = 2.0
     controller.observe(dark, [], now=2.0)
+    clock[0] = 2.76
     controller.observe(dark, [], now=2.76)
     _wait_for_write(writes, 2)
     controller.close()
@@ -572,3 +592,226 @@ def test_profile_availability_controls_runtime_controller_creation(monkeypatch) 
     controller.set_enabled(True)
     assert controller.telemetry()["adaptive_exposure_enabled"] is True
     controller.close()
+
+
+def test_new_dark_face_bypasses_brighten_smoothing() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            face_target_luma=100,
+            scene_target_luma=100,
+            filter_speed=0.1,
+            min_step_ratio=0.05,
+            max_step_ratio=20.0,
+            post_write_settle_seconds=0.0,
+        ),
+        setter=lambda *args: writes.append(args),
+    )
+    neutral = np.full((180, 320, 3), 100, dtype=np.uint8)
+    dark = np.full_like(neutral, 50)
+    snapshot = SimpleNamespace(
+        bbox=(80, 20, 220, 175),
+        face_bbox=(110, 35, 190, 115),
+        sample_age_frames=0,
+    )
+
+    controller.observe(neutral, [], now=1.0)
+    controller.observe(dark, [snapshot], now=1.1)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 300)]
+
+
+def test_sub_hardware_step_correction_holds_instead_of_pumping() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        scene_target_luma=100,
+        deadband_luma=0,
+        filter_speed=0.5,
+        min_change_ratio=0.04,
+    )
+    profile.uvc_controls["exposure_time_absolute"] = 100
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+
+    telemetry = controller.observe(np.full((120, 160, 3), 96, dtype=np.uint8), [], now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_requested_exposure"] == 100
+    assert writes == []
+
+
+def test_face_highlight_clipping_overrides_dark_midtone() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            face_target_luma=115,
+            filter_speed=1.0,
+            min_step_ratio=0.05,
+            max_step_ratio=20.0,
+        ),
+        setter=lambda *args: writes.append(args),
+    )
+    frame = np.full((200, 300, 3), 45, dtype=np.uint8)
+    frame[60:100, 130:170] = 255
+    snapshot = SimpleNamespace(
+        bbox=(80, 20, 220, 195),
+        face_bbox=(100, 40, 200, 120),
+        sample_age_frames=0,
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_highlight_luma"] == 255.0
+    assert telemetry["adaptive_exposure_clipped_fraction"] >= 0.06
+    assert writes[0][2] < 150
+
+
+def test_mixed_people_keep_head_fallback_when_another_face_is_current() -> None:
+    controller = AdaptiveExposureController(0, _profile(), setter=lambda *_args: None)
+    frame = np.full((200, 320, 3), 100, dtype=np.uint8)
+    snapshots = [
+        SimpleNamespace(
+            bbox=(20, 20, 130, 195),
+            face_bbox=(45, 35, 105, 100),
+            sample_age_frames=0,
+        ),
+        SimpleNamespace(
+            bbox=(180, 20, 300, 195),
+            face_bbox=None,
+            sample_age_frames=0,
+        ),
+    ]
+
+    telemetry = controller.observe(frame, snapshots, now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "face"
+    assert telemetry["adaptive_exposure_roi_count"] == 2
+
+
+def test_write_completion_rejects_prewrite_capture_timestamp() -> None:
+    clock = [1.0]
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            scene_target_luma=100,
+            filter_speed=1.0,
+            min_step_ratio=0.05,
+            max_step_ratio=20.0,
+            post_write_settle_seconds=0.0,
+        ),
+        setter=lambda *args: writes.append(args),
+        clock=lambda: clock[0],
+    )
+    dark = np.full((120, 160, 3), 50, dtype=np.uint8)
+
+    controller.observe(dark, [], captured_at=0.9)
+    _wait_for_write(writes)
+    clock[0] = 2.0
+    stale = controller.observe(dark, [], captured_at=0.95)
+    fresh = controller.observe(dark, [], captured_at=2.1)
+    controller.close()
+
+    assert stale["adaptive_exposure_source"] == "stale_frame"
+    assert stale["adaptive_exposure_stale_frames"] == 1
+    assert fresh["adaptive_exposure_source"] == "scene"
+
+
+def test_shutter_increase_keeps_applied_gain() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=100,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=20,
+        target_shutter_exposure=150,
+        max_shutter_exposure=300,
+        scene_target_luma=100,
+        filter_speed=1.0,
+        min_step_ratio=0.5,
+        max_step_ratio=2.0,
+    )
+    profile.uvc_controls = {"gain": 100, "exposure_time_absolute": 50}
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+
+    controller.observe(np.full((120, 160, 3), 25, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 100)]
+
+
+def test_dark_face_restores_cadence_safe_shutter_in_one_write() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=100,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=20,
+        target_shutter_exposure=150,
+        max_shutter_exposure=150,
+        face_target_luma=100,
+        filter_speed=1.0,
+        min_step_ratio=0.75,
+        max_step_ratio=1.22,
+    )
+    profile.uvc_controls = {"gain": 100, "exposure_time_absolute": 50}
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+    snapshot = SimpleNamespace(
+        bbox=(30, 10, 130, 115),
+        face_bbox=(50, 20, 110, 80),
+        sample_age_frames=0,
+    )
+
+    controller.observe(np.full((120, 160, 3), 25, dtype=np.uint8), [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 150)]
+
+
+def test_clipped_face_shortens_shutter_at_minimum_gain() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=20,
+        target_shutter_exposure=150,
+        max_shutter_exposure=150,
+        face_target_luma=115,
+        filter_speed=1.0,
+        min_step_ratio=0.5,
+        max_step_ratio=2.0,
+    )
+    profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 150}
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+    frame = np.full((120, 160, 3), 45, dtype=np.uint8)
+    frame[35:65, 70:100] = 255
+    snapshot = SimpleNamespace(
+        bbox=(30, 10, 130, 115),
+        face_bbox=(50, 20, 110, 80),
+        sample_age_frames=0,
+    )
+
+    controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 123)]

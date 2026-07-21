@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 import ctypes
 import importlib
+import io
 import logging
 import os
 import sys
@@ -14,6 +15,12 @@ _ORT_DRM_WARNING_MARKERS = (
     "device_discovery.cc",
     "/sys/class/drm/card",
     "/device/vendor",
+)
+_INSIGHTFACE_STARTUP_PREFIXES = (
+    "Applied providers:",
+    "find model:",
+    "model ignore:",
+    "set det-size:",
 )
 
 
@@ -80,3 +87,16 @@ def preload_onnxruntime() -> object:
         else:
             print(line, file=sys.stderr)
     return module
+
+
+@contextmanager
+def concise_insightface_startup() -> Iterator[None]:
+    """Hide InsightFace's provider-option dump while preserving unknown output."""
+    captured = io.StringIO()
+    with redirect_stdout(captured):
+        yield
+    for line in captured.getvalue().splitlines():
+        if line.startswith(_INSIGHTFACE_STARTUP_PREFIXES):
+            logging.getLogger(__name__).debug("InsightFace startup: %s", line)
+        else:
+            print(line)

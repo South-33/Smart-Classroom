@@ -32,6 +32,7 @@ data/models/*
 !data/models/doorway_motion_outside_v1.onnx
 !data/models/doorway_motion_inside_v1.onnx
 tmp/
+scratch/
 Liveness test/
 Classroom + Doorway + Hall Lidar scan/
 Arducam Noise/

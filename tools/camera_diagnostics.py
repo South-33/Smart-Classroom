@@ -278,6 +278,9 @@ def main() -> int:
         )
         _log(f"Saved JSON diagnostics to {args.json_output}")
 
+    if args.fail_on_error and not selected_indices:
+        _log("No camera candidates were available to probe")
+        return 1
     if failed_indices and args.fail_on_error:
         _log(f"Preview probe failed for camera indices: {failed_indices}")
         return 1
