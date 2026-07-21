@@ -77,6 +77,26 @@ def test_job_manager_applies_live_camera_orientation_override(tmp_path) -> None:
     assert np.array_equal(manager.normalize_camera_frame(0, frame, config), np.flipud(frame))
 
 
+def test_job_manager_performance_activity_callback_is_fail_open(tmp_path) -> None:
+    activity: list[bool] = []
+    manager = JobManager(
+        tmp_path / "jobs",
+        performance_activity_callback=activity.append,
+    )
+
+    manager._notify_person_activity(True)
+    manager._notify_person_activity(False)
+
+    assert activity == [True, False]
+
+    def broken_callback(_active: bool) -> None:
+        raise RuntimeError("optional tuning failed")
+
+    manager._performance_activity_callback = broken_callback
+    manager._notify_person_activity(True)
+    assert manager._performance_activity_callback is None
+
+
 def test_job_manager_applies_live_camera_denoise_override(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     config = CameraConfig(low_light_denoise_enabled=True)
@@ -1165,6 +1185,20 @@ def test_stop_marks_running_job_as_stopping(tmp_path) -> None:
     assert stopped is record
     assert record.stop_event.is_set() is True
     assert record.status == "stopping"
+
+
+def test_shutdown_stops_all_live_jobs(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    records = [make_record(tmp_path), make_record(tmp_path)]
+    records[1].job_id = "job-second"
+    for record in records:
+        record.status = "running"
+        manager._jobs[record.job_id] = record
+
+    manager.shutdown()
+
+    assert all(record.stop_event.is_set() for record in records)
+    assert all(record.status == "stopping" for record in records)
 
 
 def test_get_latest_frame_encodes_from_latest_stage_frame_on_demand(tmp_path) -> None:

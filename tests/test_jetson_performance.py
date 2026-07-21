@@ -89,6 +89,40 @@ def test_jetson_clock_lease_accepts_environment_opt_in(monkeypatch, tmp_path: Pa
     lease = jetson_performance.JetsonPerformanceLease(helper=helper)
 
     assert lease.acquire() is True
+    assert lease.release() is True
+
+
+def test_person_activity_boosts_then_returns_to_balanced_profile(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(
+        helper=helper,
+        enabled=True,
+        activity_poll_seconds=0.01,
+        activity_hold_seconds=0.05,
+    )
+
+    assert lease.acquire() is True
+    lease.notify_person_activity(True)
+    boost_deadline = time.monotonic() + 1.0
+    while not lease.boosted and time.monotonic() < boost_deadline:
+        time.sleep(0.01)
+    assert lease.boosted is True
+
+    balance_deadline = time.monotonic() + 1.0
+    while lease.boosted and time.monotonic() < balance_deadline:
+        time.sleep(0.01)
+    assert lease.boosted is False
+    assert lease.release() is True
+    assert [call[3] for call in calls] == ["activate", "boost", "balance", "restore"]
 
 
 def test_jetson_lease_releases_itself_after_new_overcurrent_event(monkeypatch, tmp_path: Path) -> None:

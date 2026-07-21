@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import platform
+import signal
 import sys
 import threading
 import time
@@ -3580,6 +3581,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._stop_camera_preview()
         if self.hosted_enrollment_puller is not None:
             self.hosted_enrollment_puller.stop()
+        shutdown = getattr(self.runtime, "shutdown", None)
+        if callable(shutdown):
+            shutdown()
         return super().closeEvent(event)
 
     def _update_tracks(self, tracks: list[dict]) -> None:
@@ -4310,7 +4314,10 @@ def main() -> None:  # pragma: no cover - exercised manually when desktop deps a
         app = QApplication([sys.argv[0], *qt_args])
         app.setApplicationName("SmartCampus Desktop")
         app.aboutToQuit.connect(performance_lease.release)
-        runtime = SmartCampusRuntime(config_path=resolve_desktop_config_path(args.config))
+        runtime = SmartCampusRuntime(
+            config_path=resolve_desktop_config_path(args.config),
+            performance_activity_callback=performance_lease.notify_person_activity,
+        )
         hosted_enrollment_puller = hosted_enrollment_puller_from_env(
             runtime,
             limit=1 if args.terminal else 3,
@@ -4323,6 +4330,13 @@ def main() -> None:  # pragma: no cover - exercised manually when desktop deps a
             terminal_mode=args.terminal,
         )
         window.show()
+
+        def _request_graceful_shutdown(signum, _frame) -> None:
+            logger.info("Received signal %s; closing the desktop cleanly", signum)
+            QTimer.singleShot(0, window.close)
+
+        signal.signal(signal.SIGTERM, _request_graceful_shutdown)
+        signal.signal(signal.SIGINT, _request_graceful_shutdown)
         if hosted_enrollment_puller is not None and args.terminal:
             # The window's queued terminal startup runs first and registers the
             # live jobs; hosted GPU admission then sees them and yields.

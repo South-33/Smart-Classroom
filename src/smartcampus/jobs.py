@@ -389,7 +389,12 @@ class _CameraReadState:
 
 
 class JobManager:
-    def __init__(self, root_dir: Path) -> None:
+    def __init__(
+        self,
+        root_dir: Path,
+        *,
+        performance_activity_callback: Callable[[bool], None] | None = None,
+    ) -> None:
         self.root_dir = root_dir
         self.root_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
@@ -397,6 +402,18 @@ class JobManager:
         self._camera_orientation_overrides: dict[int, tuple[bool, bool]] = {}
         self._camera_denoiser_enabled_overrides: dict[int, bool] = {}
         self._adaptive_exposure_controllers: dict[int, Any] = {}
+        self._performance_activity_callback = performance_activity_callback
+
+    def _notify_person_activity(self, active: bool) -> None:
+        callback = self._performance_activity_callback
+        if callback is None:
+            return
+        try:
+            callback(bool(active))
+        except Exception:
+            # Performance tuning is optional and must never take down inference.
+            logger.exception("Disabling failed performance activity callback")
+            self._performance_activity_callback = None
 
     def set_camera_orientation(self, camera_index: int, *, flip_vertical: bool, flip_horizontal: bool) -> None:
         with self._lock:
@@ -1019,6 +1036,7 @@ class JobManager:
                     frame_state.timestamp_ms,
                     detector_frame=detector_frame,
                 )
+                self._notify_person_activity(bool(snapshots))
                 exposure_metrics = (
                     exposure_controller.observe(
                         frame,
@@ -1145,6 +1163,7 @@ class JobManager:
 
                         frame_started_monotonic = time.monotonic()
                         rendered, snapshots, events = pipeline.process_frame(frame, frame_index, normalized_timestamp_ms)
+                        self._notify_person_activity(bool(snapshots))
                         on_frame_processed(rendered, snapshots, events, frame_index, normalized_timestamp_ms)
                         if first_processed_monotonic is None:
                             first_processed_monotonic = frame_started_monotonic
@@ -1688,6 +1707,9 @@ class JobManager:
                     [detector_frames[slot_id] for slot_id in ready_slots],
                     stream_indices=[stream_indices_by_slot[slot_id] for slot_id in ready_slots],
                 )
+                self._notify_person_activity(
+                    any(batch_result.person_tracks for batch_result in batch_results)
+                )
                 detect_batch_ms = (time.perf_counter() - detect_started) * 1000.0
                 shared_detect_ms = detect_batch_ms
                 use_shared_faceid = (
@@ -1955,6 +1977,17 @@ class JobManager:
         if worker_thread is not None and worker_thread is not threading.current_thread():
             worker_thread.join(timeout=5.0)
         return record
+
+    def shutdown(self) -> None:
+        """Stop every live job and give native readers a bounded cleanup window."""
+        with self._lock:
+            job_ids = [
+                record.job_id
+                for record in self._jobs.values()
+                if record.status in {"queued", "running", "stopping"}
+            ]
+        for job_id in job_ids:
+            self.stop(job_id)
 
     def push_preview_frame(self, record: JobRecord, frame: np.ndarray, timestamp_ms: float) -> None:
         preview_queue = record.preview_frame_queue

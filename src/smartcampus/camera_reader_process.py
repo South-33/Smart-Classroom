@@ -528,6 +528,12 @@ class CameraReaderProcess:
                         pass
             self._region = None
             self._slots = None
+            for channel in (self._ready_queue, self._error_queue, self._metrics_queue):
+                try:
+                    channel.close()
+                    channel.join_thread()
+                except (OSError, ValueError):
+                    pass
 
     def __enter__(self) -> "CameraReaderProcess":
         self.start()

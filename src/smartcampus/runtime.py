@@ -11,6 +11,7 @@ import sys
 import threading
 import tempfile
 import time
+from typing import Callable
 
 import cv2
 import numpy as np
@@ -165,6 +166,7 @@ class SmartCampusRuntime:
         enrollment_registry_path: Path = ENROLLMENT_REGISTRY_PATH,
         legacy_active_enrollment_path: Path = LEGACY_ACTIVE_ENROLLMENT_PATH,
         guest_memory_path: Path = GUEST_MEMORY_PATH,
+        performance_activity_callback: Callable[[bool], None] | None = None,
     ) -> None:
         self.jobs_dir = jobs_dir
         self.benchmarks_dir = benchmarks_dir
@@ -192,7 +194,10 @@ class SmartCampusRuntime:
             config=default_app_config().guest_memory,
         )
         self._profile_quality_cache = self._load_profile_quality_cache()
-        self.job_manager = JobManager(self.jobs_dir)
+        self.job_manager = JobManager(
+            self.jobs_dir,
+            performance_activity_callback=performance_activity_callback,
+        )
         self.benchmark_manager = BenchmarkManager(self.benchmarks_dir, self.job_manager)
 
     def _load_profile_quality_cache(self) -> dict[str, dict]:
@@ -234,6 +239,12 @@ class SmartCampusRuntime:
         if len(self.preview_sessions) != 1:
             return None
         return next(iter(self.preview_sessions.values())).get("capture")
+
+    def shutdown(self) -> None:
+        """Release previews and live jobs before the desktop process exits."""
+        with self.preview_lock:
+            self._release_preview_capture_locked()
+        self.job_manager.shutdown()
 
     @property
     def preview_camera_index(self) -> int | None:

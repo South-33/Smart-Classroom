@@ -6,6 +6,7 @@ from pathlib import Path
 import platform
 import subprocess
 import threading
+import time
 
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,8 @@ class JetsonPerformanceLease:
         timeout_seconds: float = 4.0,
         enabled: bool | None = None,
         monitor_interval_seconds: float = 2.0,
+        activity_poll_seconds: float = 0.25,
+        activity_hold_seconds: float = 5.0,
         overcurrent_paths: tuple[Path, ...] | None = None,
     ) -> None:
         configured = os.environ.get(HELPER_ENV, "").strip()
@@ -47,10 +50,17 @@ class JetsonPerformanceLease:
         self.owner_pid = os.getpid()
         self.acquired = False
         self.monitor_interval_seconds = max(0.1, float(monitor_interval_seconds))
+        self.activity_poll_seconds = max(0.05, float(activity_poll_seconds))
+        self.activity_hold_seconds = max(0.5, float(activity_hold_seconds))
         self._overcurrent_paths = overcurrent_paths
         self._overcurrent_baseline: int | None = None
         self._monitor_stop = threading.Event()
         self._monitor_thread: threading.Thread | None = None
+        self._activity_event = threading.Event()
+        self._activity_thread: threading.Thread | None = None
+        self._last_person_activity: float | None = None
+        self._boosted = False
+        self._boost_failed = False
         self._lock = threading.RLock()
 
     def acquire(self) -> bool:
@@ -76,12 +86,15 @@ class JetsonPerformanceLease:
                 logger.warning("Jetson performance profile was not activated: %s", detail)
                 return False
             self.acquired = True
+            self._monitor_stop.clear()
             self._start_monitor()
+            self._start_activity_controller()
         logger.info("Jetson balanced GPU+EMC inference profile active for pid %s", self.owner_pid)
         return True
 
     def release(self) -> bool:
         self._monitor_stop.set()
+        self._activity_event.set()
         with self._lock:
             if not self.acquired:
                 return False
@@ -95,13 +108,75 @@ class JetsonPerformanceLease:
                 logger.warning("Jetson performance profile was not restored: %s", detail)
                 return False
             self.acquired = False
+            self._boosted = False
         logger.info("Jetson GPU+EMC inference profile released for pid %s", self.owner_pid)
         return True
+
+    @property
+    def boosted(self) -> bool:
+        with self._lock:
+            return self._boosted
+
+    def notify_person_activity(self, active: bool) -> None:
+        """Request a short asynchronous clock boost after a person is detected."""
+        if not active:
+            return
+        with self._lock:
+            if not self.acquired or self._boost_failed:
+                return
+            self._last_person_activity = time.monotonic()
+        self._activity_event.set()
+
+    def _start_activity_controller(self) -> None:
+        self._last_person_activity = None
+        self._boosted = False
+        self._boost_failed = False
+        self._activity_event.clear()
+        self._activity_thread = threading.Thread(
+            target=self._control_activity_boost,
+            daemon=True,
+            name="JetsonActivityBoost",
+        )
+        self._activity_thread.start()
+
+    def _control_activity_boost(self) -> None:
+        while not self._monitor_stop.is_set():
+            self._activity_event.wait(self.activity_poll_seconds)
+            self._activity_event.clear()
+            now = time.monotonic()
+            with self._lock:
+                if not self.acquired or self._boost_failed:
+                    return
+                should_boost = (
+                    self._last_person_activity is not None
+                    and now - self._last_person_activity <= self.activity_hold_seconds
+                )
+                if should_boost == self._boosted:
+                    continue
+                action = "boost" if should_boost else "balance"
+                completed = self._run(action)
+                if completed is None or completed.returncode != 0:
+                    detail = (
+                        "helper unavailable"
+                        if completed is None
+                        else (completed.stderr.strip() or completed.stdout.strip())
+                    )
+                    self._boost_failed = True
+                    logger.warning(
+                        "Jetson activity %s failed; keeping the last safe clock state: %s",
+                        action,
+                        detail,
+                    )
+                    return
+                self._boosted = should_boost
+                logger.info(
+                    "Jetson person-activity GPU profile %s",
+                    "boosted" if should_boost else "balanced",
+                )
 
     def _start_monitor(self) -> None:
         if self._overcurrent_baseline is None:
             return
-        self._monitor_stop.clear()
         self._monitor_thread = threading.Thread(
             target=self._monitor_overcurrent,
             daemon=True,
@@ -126,6 +201,8 @@ class JetsonPerformanceLease:
                 completed = self._run("restore")
                 if completed is not None and completed.returncode == 0:
                     self.acquired = False
+                    self._boosted = False
+                    self._activity_event.set()
                     logger.warning(
                         "Jetson clock lease downgraded to normal 25W DVFS after over-current"
                     )
