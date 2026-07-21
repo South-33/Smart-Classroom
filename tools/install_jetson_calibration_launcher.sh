@@ -19,13 +19,15 @@ mkdir -p "${desktop_dir}"
 chmod +x "${runner}"
 
 escaped_runner="${runner//%/%%}"
+# Invoke through Bash because archives created on Windows do not reliably
+# preserve the runner's executable bit on the Jetson.
 cat >"${launcher}" <<EOF
 [Desktop Entry]
 Type=Application
 Version=1.0
 Name=SmartCampus Face Calibration
 Comment=Guided face-lighting sweep for both doorway cameras
-Exec=${escaped_runner}
+Exec=/usr/bin/bash ${escaped_runner}
 Path=${repo_root}
 Icon=camera-photo
 Terminal=true
