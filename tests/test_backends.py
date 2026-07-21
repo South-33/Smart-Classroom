@@ -9,6 +9,7 @@ from smartcampus.backends.adaface_embedder import _ALIGNMENT_OUTPUT_CENTER, _ARC
 from smartcampus.backends import factory
 from smartcampus.backends import insightface_embedder
 from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape, warmup_tensorrt_detector
+from smartcampus.backends.ultralytics_batched import common_detector_imgsz
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
 from smartcampus.utils import motion_anisotropy_score
 from tools.export_antispoof_mn3 import _auto_detect_kprokofi_config
@@ -135,6 +136,12 @@ def test_detector_imgsz_for_shape_caps_longest_side_preserving_aspect_ratio() ->
 
 def test_detector_imgsz_for_shape_does_not_upscale_small_frames() -> None:
     assert detector_imgsz_for_shape((480, 640, 3), 960) == (480, 640)
+
+
+def test_common_detector_imgsz_uses_smallest_mixed_aspect_canvas() -> None:
+    assert common_detector_imgsz([(608, 800), (448, 800)]) == (608, 800)
+    assert common_detector_imgsz([(448, 800), (448, 800)]) == (448, 800)
+    assert common_detector_imgsz([(608, 800), None]) is None
 
 
 def test_tensorrt_detector_warmup_reserves_requested_batch_and_shape() -> None:

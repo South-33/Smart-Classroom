@@ -19,6 +19,52 @@ from smartcampus.jobs import (
 from smartcampus.types import PersonTrack, TrackSnapshot
 
 
+def _make_fake_camera_reader_process_class(captures: dict[int, object]):
+    """Build a hermetic stand-in for the spawned live-camera reader."""
+
+    class FakeCameraReaderProcess:
+        def __init__(self, camera_index: int, _config_payload: dict, **_kwargs) -> None:
+            self.camera_index = camera_index
+            self.capture = captures[camera_index]
+            self.sequence = 0
+            self.stopped = False
+
+        def start(self) -> dict:
+            return {
+                "shm_name": "fake",
+                "frame_shape": [24, 32, 3],
+                "frame_dtype": "uint8",
+                "fps": float(self.capture.get(0) or 30.0),
+                "width": 32,
+                "height": 24,
+                "capture_info": None,
+            }
+
+        def wait_frame(self, last_seq: int, *, timeout: float = 0.1):
+            if self.stopped:
+                return None, last_seq, 0.0
+            ok, frame = self.capture.read()
+            if not ok or frame is None:
+                time.sleep(min(timeout, 0.001))
+                return None, last_seq, 0.0
+            self.sequence += 1
+            return frame, self.sequence, time.monotonic()
+
+        def check_error(self):
+            return None
+
+        def drain_metrics(self) -> list:
+            return []
+
+        def is_alive(self) -> bool:
+            return not self.stopped
+
+        def stop(self) -> None:
+            self.stopped = True
+
+    return FakeCameraReaderProcess
+
+
 def test_job_manager_applies_live_camera_orientation_override(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     config = CameraConfig(flip_vertical=False, flip_horizontal=False)
@@ -617,6 +663,11 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
     monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
     monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
     monkeypatch.setattr(batched_backend, "UltralyticsBatchedByteTracker", FakeBatchedDetector)
+    monkeypatch.setattr(
+        jobs_module,
+        "CameraReaderProcess",
+        _make_fake_camera_reader_process_class(captures),
+    )
     monkeypatch.setattr(jobs_module, "DUAL_CAMERA_BATCH_WAIT_MIN_SECONDS", 0.001)
     monkeypatch.setattr(jobs_module, "DUAL_CAMERA_BATCH_WAIT_MAX_SECONDS", 0.005)
 
@@ -746,6 +797,11 @@ def test_dual_camera_metrics_use_full_shared_batch_latency(
     monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
     monkeypatch.setattr(batched_backend, "UltralyticsBatchedByteTracker", FakeBatchedDetector)
     monkeypatch.setattr(camera_denoise_module, "create_camera_denoiser", lambda _cfg, **_kwargs: SlowDenoiser())
+    monkeypatch.setattr(
+        jobs_module,
+        "CameraReaderProcess",
+        _make_fake_camera_reader_process_class(captures),
+    )
 
     manager._run_camera_job_pair(
         records,
@@ -922,6 +978,11 @@ def test_dual_camera_pair_scheduler_batches_face_id_across_ready_streams(
     monkeypatch.setattr(pipeline_module, "_frame_has_signal", lambda _frame: True)
     monkeypatch.setattr(jobs_module, "DoorwayPipeline", FakePipeline)
     monkeypatch.setattr(batched_backend, "UltralyticsBatchedByteTracker", FakeBatchedDetector)
+    monkeypatch.setattr(
+        jobs_module,
+        "CameraReaderProcess",
+        _make_fake_camera_reader_process_class(captures),
+    )
 
     manager._run_camera_job_pair(
         records,

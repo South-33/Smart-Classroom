@@ -30,4 +30,4 @@ visudo -cf "${sudoers_temp}"
 install -o root -g root -m 0440 "${sudoers_temp}" "${sudoers_target}"
 
 echo "Installed ${target_helper} for ${target_user}."
-echo "SmartCampus Desktop will now activate GPU+EMC clocks on launch and restore them on exit."
+echo "SmartCampus Desktop can now activate the balanced GPU+EMC lease on launch and restore it on exit."

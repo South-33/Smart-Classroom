@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+import threading
 
 
 logger = logging.getLogger(__name__)
@@ -13,6 +14,7 @@ DEFAULT_HELPER = Path("/usr/local/sbin/smartcampus-jetson-performance")
 HELPER_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE_HELPER"
 ENABLE_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE"
 _TRUE_VALUES = {"1", "true", "yes", "on"}
+DEFAULT_OC_COUNTER_ROOT = Path("/sys/class/hwmon")
 
 
 def is_jetson() -> bool:
@@ -31,6 +33,8 @@ class JetsonPerformanceLease:
         *,
         timeout_seconds: float = 4.0,
         enabled: bool | None = None,
+        monitor_interval_seconds: float = 2.0,
+        overcurrent_paths: tuple[Path, ...] | None = None,
     ) -> None:
         configured = os.environ.get(HELPER_ENV, "").strip()
         self.helper = helper or (Path(configured) if configured else DEFAULT_HELPER)
@@ -42,38 +46,109 @@ class JetsonPerformanceLease:
         )
         self.owner_pid = os.getpid()
         self.acquired = False
+        self.monitor_interval_seconds = max(0.1, float(monitor_interval_seconds))
+        self._overcurrent_paths = overcurrent_paths
+        self._overcurrent_baseline: int | None = None
+        self._monitor_stop = threading.Event()
+        self._monitor_thread: threading.Thread | None = None
+        self._lock = threading.RLock()
 
     def acquire(self) -> bool:
-        if self.acquired:
-            return True
-        if not self.enabled:
-            if is_jetson():
-                logger.info(
-                    "Jetson clock lease disabled; using the configured nvpmodel, DVFS, and nvfancontrol"
+        with self._lock:
+            if self.acquired:
+                return True
+            if not self.enabled:
+                if is_jetson():
+                    logger.info(
+                        "Jetson clock lease disabled; using the configured nvpmodel, DVFS, and nvfancontrol"
+                    )
+                return False
+            if not is_jetson() or not self.helper.is_file():
+                return False
+            self._overcurrent_baseline = self._read_overcurrent_count()
+            completed = self._run("activate")
+            if completed is None or completed.returncode != 0:
+                detail = (
+                    "helper unavailable"
+                    if completed is None
+                    else (completed.stderr.strip() or completed.stdout.strip())
                 )
-            return False
-        if not is_jetson() or not self.helper.is_file():
-            return False
-        completed = self._run("activate")
-        if completed is None or completed.returncode != 0:
-            detail = "helper unavailable" if completed is None else (completed.stderr.strip() or completed.stdout.strip())
-            logger.warning("Jetson performance profile was not activated: %s", detail)
-            return False
-        self.acquired = True
-        logger.info("Jetson GPU+EMC inference profile active for pid %s", self.owner_pid)
+                logger.warning("Jetson performance profile was not activated: %s", detail)
+                return False
+            self.acquired = True
+            self._start_monitor()
+        logger.info("Jetson balanced GPU+EMC inference profile active for pid %s", self.owner_pid)
         return True
 
     def release(self) -> bool:
-        if not self.acquired:
-            return False
-        completed = self._run("restore")
-        if completed is None or completed.returncode != 0:
-            detail = "helper unavailable" if completed is None else (completed.stderr.strip() or completed.stdout.strip())
-            logger.warning("Jetson performance profile was not restored: %s", detail)
-            return False
-        self.acquired = False
+        self._monitor_stop.set()
+        with self._lock:
+            if not self.acquired:
+                return False
+            completed = self._run("restore")
+            if completed is None or completed.returncode != 0:
+                detail = (
+                    "helper unavailable"
+                    if completed is None
+                    else (completed.stderr.strip() or completed.stdout.strip())
+                )
+                logger.warning("Jetson performance profile was not restored: %s", detail)
+                return False
+            self.acquired = False
         logger.info("Jetson GPU+EMC inference profile released for pid %s", self.owner_pid)
         return True
+
+    def _start_monitor(self) -> None:
+        if self._overcurrent_baseline is None:
+            return
+        self._monitor_stop.clear()
+        self._monitor_thread = threading.Thread(
+            target=self._monitor_overcurrent,
+            daemon=True,
+            name="JetsonOvercurrentMonitor",
+        )
+        self._monitor_thread.start()
+
+    def _monitor_overcurrent(self) -> None:
+        while not self._monitor_stop.wait(self.monitor_interval_seconds):
+            current = self._read_overcurrent_count()
+            baseline = self._overcurrent_baseline
+            if current is None or baseline is None or current <= baseline:
+                continue
+            logger.error(
+                "Jetson OC3 event count increased from %s to %s; releasing the balanced clock lease",
+                baseline,
+                current,
+            )
+            with self._lock:
+                if not self.acquired:
+                    return
+                completed = self._run("restore")
+                if completed is not None and completed.returncode == 0:
+                    self.acquired = False
+                    logger.warning(
+                        "Jetson clock lease downgraded to normal 25W DVFS after over-current"
+                    )
+                else:
+                    detail = (
+                        "helper unavailable"
+                        if completed is None
+                        else (completed.stderr.strip() or completed.stdout.strip())
+                    )
+                    logger.error("Jetson over-current clock restore failed: %s", detail)
+            return
+
+    def _read_overcurrent_count(self) -> int | None:
+        paths = self._overcurrent_paths
+        if paths is None:
+            paths = tuple(DEFAULT_OC_COUNTER_ROOT.glob("hwmon*/oc3_event_cnt"))
+        values: list[int] = []
+        for path in paths:
+            try:
+                values.append(int(path.read_text(encoding="utf-8").strip()))
+            except (OSError, ValueError):
+                continue
+        return sum(values) if values else None
 
     def _run(self, action: str) -> subprocess.CompletedProcess[str] | None:
         try:

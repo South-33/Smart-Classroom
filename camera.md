@@ -9,7 +9,7 @@ This file is the camera ledger for the SmartCampus doorway pilot. It records the
 - The sliding pane is transparent and is not a visibility occluder; the fixed panel and current opening remain navigation collisions.
 - People may approach from the left, right, or front; walk past; pause; partially enter and retreat; or queue. The half-open 0.72 m lane is normally one-person traffic; full-opening/two-abreast traffic is a rarer robustness case.
 - The hall-facing camera produces provisional passage evidence. The inside-facing camera confirms arrival when both cameras are installed.
-- Camera frames are captured at their negotiated native rates. The Jetson processes the newest available frame at roughly `5-15 FPS`; stale captured frames are discarded rather than queued.
+- Camera frames are captured at their negotiated requested rates. The Jetson processes the newest available frame at roughly `5-15 FPS`; stale captured frames are discarded rather than queued.
 - The two cameras are intentionally distinct. Do not force them to share resolution, aspect ratio, FOV, transport, or native FPS.
 - `Camera A` and `Camera B` are desktop selection slots, not doorway semantics. Runtime roles follow the matched camera profile: Arducam is `outside_cam` and ELP is `inside_cam` even when the user swaps their slot order.
 
@@ -54,7 +54,7 @@ Role: inside-facing confirmation camera and current second-camera hardware.
 Operational facts we rely on:
 
 - Device name: `16MP USB Camera`; profile: `webcam_2k_4_3`.
-- Current preferred mode: `2320 x 1744 @ 30 FPS`, MJPEG, about `80 deg` horizontal FOV.
+- Sensor/cable mode: `2320 x 1744 @ 30 FPS` MJPEG, about `80 deg` horizontal FOV. The Jetson production profile requests `15 FPS` at the same resolution to avoid software-decoding frames the AI cannot consume.
 - Fallbacks: `2048 x 1536`, `1600 x 1200`, `1280 x 960`, `1920 x 1080`, then `1280 x 720`.
 - Current orientation is vertical flip on, horizontal flip off.
 - Laptop/DirectShow uses manual exposure `-6` (about 15.6 ms), starts gain at `100`, keeps saturation at `128`, and uses backlight compensation `1`; its ELP-specific controller may use the full reported gain range `0-100`.
@@ -122,7 +122,7 @@ The B0497 low-light ISP output can contain moving chroma/luma speckle that desta
 - Jetson detector artifact: target-built `yolo26n.engine`; general laptop default remains YOLO26s.
 - Jetson SCRFD input: `320 x 320`, cached FP32 ONNX Runtime TensorRT with CUDA/CPU fallback.
 - Detector cap: `detector_max_side=800` until a real-clip sweep proves a smaller cap preserves all required people/face opportunities.
-- Capture readers run independently and retain only the latest frame. AI cadence may be `5-15 FPS` even while the Arducam delivers 60 FPS and the ELP delivers 30 FPS.
+- Jetson capture processes run independently and retain only the latest complete frame in reader-pinned three-slot shared memory. Production requests Arducam 30 FPS and ELP 15 FPS; the AI process keeps only one pending copy per stream.
 - Exactly two live cameras share opportunistic YOLO batching and same-batch AdaFace embedding, then keep identity and doorway state separate per stream.
 - The paired doorway classifiers are CPU-only and small (2.68 MB combined). Their measured Windows p95 is below 0.7 ms per completed track window; record the Jetson result with `tools/benchmark_doorway_motion.py` before treating that number as cross-platform evidence. Detector and face-ID work should still dominate.
 
@@ -154,8 +154,8 @@ Do not optimize by blindly skipping additional AI observations. Improve detector
 - A July 15 Jetson full-pipeline cap sweep found `640` only about 5-6% faster than `800` on `arducam front.mkv` and `ardu cam low light.mkv`. All caps kept one person track, but the harness produced no usable face samples, so it did not prove face opportunity or bbox stability. Keep `800` because the earlier raw-noise jitter sweep favored it.
 - A July 15 Jetson clock A/B found GPU+EMC with CPU dynamic matched full `jetson_clocks` within noise and raised four full-pipeline clips from `18.83/12.17/27.48/22.68 FPS` to `24.44/18.57/39.88/34.01 FPS`; the full-clock load peaked near `10.1W` and `56.8C`.
 - Cached FP32 TensorRT SCRFD raised those same GPU+EMC clips again to `25.87/20.21/41.11/35.52 FPS` with identical tracks, events, quality outcomes, embeddings, and matches versus CUDA SCRFD.
-- The real 1080p60 B0497 path measured `21.95 FPS` in 25W dynamic mode and `30.05 FPS` with the reversible 25W GPU+EMC lease; the leased run peaked at `9.76W` and `52.7C`. MAXN Super reached `35.70 FPS` in a short test but remains a soak-test candidate, not the 24/7 default.
+- The real 1080p60 B0497 path measured `21.95 FPS` in 25W dynamic mode and `30.05 FPS` with the historical max-GPU lease; that lease later incremented OC3 under the mixed-camera workload and is rejected. The production balanced lease holds GPU at 612 MHz plus max EMC and restores normal DVFS automatically after a new OC3 event. MAXN Super is not a 24/7 mode.
 - `Process Cap FPS` includes detector-input copies, low-light denoise, inference, identity/render work, exposure observation, and stage-frame publication. Compare it with observed FPS from `tools/benchmark_live_camera.py`; a large gap indicates scheduler/capture overhead rather than missing stage timing.
-- A July 21 physical dual-camera terminal run held paired YOLO batches with both feeds changing and the service stable. The full 2320x1744 ELP + 1080p Arducam pipeline sustained about `5.5 FPS` per stream at roughly `181 ms` processing latency; capture remained independent at about `16 FPS` ELP and `46 FPS` Arducam. This is the current full-stack baseline, not the earlier YOLO-only `30 FPS` figure.
+- The July 21 pre-optimization physical baseline was `4.9-5.5 FPS` per stream. After isolated capture, GStreamer ELP decode, demand-driven copies, common rectangular batching, and the balanced 25W lease, the ten-minute production run sustained `8.0-10.0 FPS` per stream (mostly `8.5-9.5`) with no ELP freeze, restart, OOM, or OC3 increment. This remains the full-stack rate; YOLO-only and synthetic rates are not operator throughput.
 - Physical Jetson testing confirmed Backlight Compensation `1` brightens the dark image in `Auto Mode (0)` but has no visible effect in `Manual Mode (1)`. Firmware low-light is therefore a separate future policy, not another gain step, and remains disabled.
 - Automatic firmware low-light is disabled after a live max-exposure test flashed bright and then darkened when firmware auto took ownership. Manual Camera-tab controls remain available for experiments; production is gain-first and may shorten shutter only at minimum gain to rescue clipping.

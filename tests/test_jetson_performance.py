@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+import time
 
 from smartcampus import jetson_performance
 
@@ -88,3 +89,33 @@ def test_jetson_clock_lease_accepts_environment_opt_in(monkeypatch, tmp_path: Pa
     lease = jetson_performance.JetsonPerformanceLease(helper=helper)
 
     assert lease.acquire() is True
+
+
+def test_jetson_lease_releases_itself_after_new_overcurrent_event(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    counter = tmp_path / "oc3_event_cnt"
+    counter.write_text("4\n", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(
+        helper=helper,
+        enabled=True,
+        monitor_interval_seconds=0.01,
+        overcurrent_paths=(counter,),
+    )
+
+    assert lease.acquire() is True
+    counter.write_text("5\n", encoding="utf-8")
+    deadline = time.monotonic() + 1.0
+    while lease.acquired and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    assert lease.acquired is False
+    assert [call[3] for call in calls] == ["activate", "restore"]

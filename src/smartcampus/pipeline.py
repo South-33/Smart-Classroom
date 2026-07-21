@@ -697,6 +697,21 @@ def open_video_capture(
 
     require_arducam_superspeed(source)
     profile = cfg.active_profile()
+    if sys.platform.startswith("linux") and profile.prefer_mjpeg and profile.gstreamer_mjpeg_decode:
+        from .linux_camera_capture import open_linux_camera
+
+        opened = open_linux_camera(source, cfg)
+        if opened is not None:
+            capture, _probe, capture_info = opened
+            logger.info(
+                "Camera %s using %s capture at %sx%s@%s",
+                source,
+                capture_info["delivered_backend"],
+                capture_info["delivered_width"],
+                capture_info["delivered_height"],
+                capture_info["delivered_fps"],
+            )
+            return capture, CaptureNegotiation(**capture_info)
     dshow_native_only = sys.platform == "win32" and profile.prefer_mjpeg and "DSHOW" in profile.preferred_backend_order
 
     backend_map = {

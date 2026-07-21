@@ -202,6 +202,7 @@ class CameraProfile:
     preferred_resolutions: tuple[tuple[int, int], ...] = DEFAULT_CAMERA_PREFERRED_RESOLUTIONS
     preferred_fps: tuple[float, ...] = DEFAULT_CAMERA_PREFERRED_FPS
     prefer_mjpeg: bool = False
+    gstreamer_mjpeg_decode: bool = False
     fps: float | None = 30.0
     forced_fps: float | None = None
     exposure: float | None = None
@@ -246,6 +247,10 @@ class CameraConfig:
     # devices (for example the tuned 16MP USB profile) that need MJPG to reach
     # their intended mode.
     prefer_mjpeg: bool = False
+    # On Linux, route MJPEG capture through a bounded GStreamer appsink. This
+    # pipelines USB intake and JPEG decode instead of blocking OpenCV's V4L2
+    # read path. Enable only on a measured device profile.
+    gstreamer_mjpeg_decode: bool = False
     # Optional UVC controls reapplied whenever OpenCV or DirectShow opens a
     # native camera. Cheap UVC cameras often reset these between applications.
     fps: float | None = 30.0
@@ -310,6 +315,7 @@ class CameraConfig:
                 preferred_resolutions=self.preferred_resolutions,
                 preferred_fps=self.preferred_fps,
                 prefer_mjpeg=self.prefer_mjpeg,
+                gstreamer_mjpeg_decode=self.gstreamer_mjpeg_decode,
                 fps=self.fps,
                 forced_fps=self.forced_fps,
                 exposure=self.exposure,
@@ -671,6 +677,9 @@ def _parse_camera_profile(
             default.preferred_fps,
         ),
         prefer_mjpeg=bool(value.get("prefer_mjpeg", default.prefer_mjpeg)),
+        gstreamer_mjpeg_decode=bool(
+            value.get("gstreamer_mjpeg_decode", default.gstreamer_mjpeg_decode)
+        ),
         fps=default.fps if "fps" not in value else (float(value["fps"]) if value["fps"] is not None else None),
         forced_fps=default.forced_fps if "forced_fps" not in value else (
             float(value["forced_fps"]) if value["forced_fps"] is not None else None
@@ -968,8 +977,12 @@ def _validate_config(config: AppConfig) -> AppConfig:
     if active_camera_profile.low_light_denoise_metric_interval < 1:
         raise ValueError("camera low_light_denoise_metric_interval must be >= 1")
     ae = active_camera_profile.adaptive_exposure
-    if ae.min_exposure < 1 or ae.max_exposure < ae.min_exposure:
-        raise ValueError("camera adaptive exposure bounds must satisfy 1 <= min_exposure <= max_exposure")
+    # UVC gain controls commonly expose zero as their real hardware minimum.
+    # The controller deliberately uses a one-unit seed for multiplicative
+    # corrections at zero, so rejecting that valid bound only makes resolved
+    # camera profiles impossible to serialize and reconstruct in workers.
+    if ae.min_exposure < 0 or ae.max_exposure < max(1, ae.min_exposure):
+        raise ValueError("camera adaptive exposure bounds must satisfy 0 <= min_exposure <= max_exposure and max_exposure >= 1")
     if not ae.min_exposure <= ae.initial_exposure <= ae.max_exposure:
         raise ValueError("camera adaptive initial_exposure must be within its exposure bounds")
     if not 0.0 < ae.filter_speed <= 1.0:
@@ -1127,6 +1140,9 @@ def load_config_payload(payload: dict | None, *, base_dir: str | Path | None = N
         defaults.camera.preferred_fps,
     )
     camera_prefer_mjpeg = bool(camera.get("prefer_mjpeg", defaults.camera.prefer_mjpeg))
+    camera_gstreamer_mjpeg_decode = bool(
+        camera.get("gstreamer_mjpeg_decode", defaults.camera.gstreamer_mjpeg_decode)
+    )
     camera_fps = float(camera["fps"]) if camera.get("fps") is not None else defaults.camera.fps
     camera_forced_fps = float(camera["forced_fps"]) if camera.get("forced_fps") is not None else None
     camera_exposure = float(camera["exposure"]) if camera.get("exposure") is not None else defaults.camera.exposure
@@ -1151,6 +1167,7 @@ def load_config_payload(payload: dict | None, *, base_dir: str | Path | None = N
         preferred_resolutions=camera_preferred_resolutions,
         preferred_fps=camera_preferred_fps,
         prefer_mjpeg=camera_prefer_mjpeg,
+        gstreamer_mjpeg_decode=camera_gstreamer_mjpeg_decode,
         fps=camera_fps,
         forced_fps=camera_forced_fps,
         exposure=camera_exposure,
@@ -1381,6 +1398,7 @@ def load_config_payload(payload: dict | None, *, base_dir: str | Path | None = N
             preferred_resolutions=camera_preferred_resolutions,
             preferred_fps=camera_preferred_fps,
             prefer_mjpeg=camera_prefer_mjpeg,
+            gstreamer_mjpeg_decode=camera_gstreamer_mjpeg_decode,
             fps=camera_fps,
             forced_fps=camera_forced_fps,
             exposure=camera_exposure,

@@ -13,6 +13,7 @@ from typing import Iterator
 
 GPU_MIN = Path("/sys/devices/platform/17000000.gpu/devfreq_dev/min_freq")
 GPU_MAX = Path("/sys/devices/platform/17000000.gpu/devfreq_dev/max_freq")
+GPU_AVAILABLE = Path("/sys/devices/platform/17000000.gpu/devfreq_dev/available_frequencies")
 EMC_CAP = Path("/sys/kernel/nvpmodel_clk_cap/emc")
 EMC_RATE = Path("/sys/kernel/debug/bpmp/debug/clk/emc/rate")
 EMC_LOCK = Path("/sys/kernel/debug/bpmp/debug/clk/emc/mrq_rate_locked")
@@ -96,13 +97,34 @@ class JetsonPerformanceProfile:
         return snapshot
 
     def _apply_profile(self) -> None:
-        gpu_max = self._read(GPU_MAX)
+        gpu_max = int(self._read(GPU_MAX))
         emc_cap = self._read(EMC_CAP)
-        self._write(GPU_MIN, gpu_max)
+        # Pinning the GPU at the 25 W mode's 918 MHz ceiling produced an OC3
+        # instantaneous-overcurrent event on the pilot during the real dual-
+        # camera workload. Use the highest advertised step no greater than
+        # two-thirds of the configured maximum (612 MHz on Orin Nano Super).
+        # TensorRT avoids its slowest DVFS ramp while transient current remains
+        # below the module's unmodified hardware safety limit.
+        self._write(GPU_MIN, str(self._balanced_gpu_floor(gpu_max)))
         self._write(EMC_LOCK, "1")
         if BWMGR_HALT.exists():
             self._write(BWMGR_HALT, "1")
         self._write(EMC_RATE, emc_cap)
+
+    @staticmethod
+    def _balanced_gpu_floor(gpu_max: int) -> int:
+        if not GPU_AVAILABLE.exists():
+            return max(1, gpu_max // 2)
+        frequencies = sorted(
+            int(value)
+            for value in GPU_AVAILABLE.read_text(encoding="utf-8").split()
+            if value.isdigit() and 0 < int(value) <= gpu_max
+        )
+        if not frequencies:
+            return max(1, gpu_max // 2)
+        target = (gpu_max * 2) // 3
+        candidates = [frequency for frequency in frequencies if frequency <= target]
+        return candidates[-1] if candidates else frequencies[0]
 
     def _restore_snapshot(self, snapshot: object) -> None:
         if not isinstance(snapshot, dict):

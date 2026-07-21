@@ -37,9 +37,16 @@ Restart=on-failure
 RestartSec=5
 TimeoutStopSec=20
 OOMPolicy=stop
+# Keep enough RAM for GNOME, camera drivers, SSH recovery, and systemd. The
+# application normally stays below the high watermark; a native allocator
+# regression is contained to this restartable service instead of invoking the
+# machine-wide OOM killer.
+MemoryHigh=6G
+MemoryMax=6656M
 Environment=DISPLAY=:0
 Environment=QT_QPA_PLATFORM=xcb
 Environment=PYTHONUNBUFFERED=1
+Environment=SMARTCAMPUS_JETSON_PERFORMANCE=1
 
 [Install]
 WantedBy=graphical-session.target

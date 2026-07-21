@@ -6,7 +6,15 @@ import json
 from pathlib import Path
 import shutil
 import sys
+import warnings
 from typing import Any
+
+
+warnings.filterwarnings(
+    "ignore",
+    message="Unable to import Axes3D.*",
+    category=UserWarning,
+)
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -20,10 +28,17 @@ JETSON_CAMERA_PROFILES = {
         "doorway_role": "inside_cam",
         "preferred_backend_order": ["V4L2", "DEFAULT"],
         "preferred_resolutions": [[2320, 1744], [2048, 1536], [1920, 1080], [1280, 720], [640, 480]],
-        "preferred_fps": [30, 25, 20, 15, 10],
+        # The full dual pipeline tops out below the camera's 30 FPS wire rate.
+        # Requesting 15 FPS prevents software MJPEG decode of frames the AI can
+        # never consume, leaving CPU headroom for YOLO letterboxing/tracking.
+        "preferred_fps": [15, 20, 25, 30, 10],
         "prefer_mjpeg": True,
-        "fps": 30,
-        "forced_fps": None,
+        # The ELP's 2320x1744 JPEG stream reaches its full 30 FPS through a
+        # bounded GStreamer decode pipeline; direct OpenCV V4L2 decode measured
+        # only ~19 FPS on the same device.
+        "gstreamer_mjpeg_decode": True,
+        "fps": 15,
+        "forced_fps": 15,
         "exposure": None,
         "backlight_compensation": 0,
         "uvc_controls": {
@@ -101,10 +116,10 @@ JETSON_CAMERA_PROFILES = {
         "doorway_role": "outside_cam",
         "preferred_backend_order": ["V4L2", "DEFAULT"],
         "preferred_resolutions": [[1920, 1080], [1280, 720], [3840, 2160]],
-        "preferred_fps": [60, 90, 30, 15],
+        "preferred_fps": [30, 60, 90, 15],
         "prefer_mjpeg": False,
-        "fps": 60,
-        "forced_fps": None,
+        "fps": 30,
+        "forced_fps": 30,
         "exposure": None,
         "backlight_compensation": 0,
         "uvc_controls": {

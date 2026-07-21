@@ -16,6 +16,19 @@ class BatchedTrackResult:
     detector_imgsz: tuple[int, int] | None
 
 
+def common_detector_imgsz(
+    detector_imgszs: list[tuple[int, int] | None],
+) -> tuple[int, int] | None:
+    """Return the smallest rectangular canvas that fits every stream target."""
+    resolved = [size for size in detector_imgszs if size is not None]
+    if not resolved or len(resolved) != len(detector_imgszs):
+        return None
+    return (
+        max(size[0] for size in resolved),
+        max(size[1] for size in resolved),
+    )
+
+
 class UltralyticsBatchedByteTracker:
     def __init__(
         self,
@@ -101,11 +114,12 @@ class UltralyticsBatchedByteTracker:
         }
         if self.detector_iou is not None:
             predict_kwargs["iou"] = float(self.detector_iou)
-        if detector_imgszs and all(size == detector_imgszs[0] for size in detector_imgszs):
-            if detector_imgszs[0] is not None:
-                predict_kwargs["imgsz"] = detector_imgszs[0]
-        elif self.detector_max_side is not None:
-            predict_kwargs["imgsz"] = int(self.detector_max_side)
+        batch_imgsz = common_detector_imgsz(detector_imgszs)
+        if batch_imgsz is not None:
+            # Ultralytics owns both letterboxing and coordinate restoration.
+            # A mixed 4:3 + 16:9 pair at max_side=800 needs only 608x800,
+            # rather than falling back to an unnecessarily square 800x800.
+            predict_kwargs["imgsz"] = batch_imgsz
         results = self.model.predict(frames, **predict_kwargs)
         output: list[BatchedTrackResult] = []
         for stream_index, frame, result, detector_imgsz in zip(stream_indices, frames, results, detector_imgszs, strict=True):

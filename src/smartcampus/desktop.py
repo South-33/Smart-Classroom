@@ -2100,7 +2100,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 )
         else:
             self.status_message.setText("No native camera inputs found.")
-        if cameras:
+        if cameras and not self.terminal_mode:
             self._preview_selected_camera("A")
 
     def _refresh_active_enrollment(self) -> None:
@@ -3256,9 +3256,15 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.status_chip.setText("IDLE")
             self._set_metric_mode("idle")
             self._set_run_button_idle()
-            self._preview_selected_camera("A")
             if terminal_mode_retry:
-                QTimer.singleShot(5000, self._retry_terminal_mode)
+                # GPU/TensorRT allocation failures can leave native allocators
+                # fragmented even after Python objects are released. A clean
+                # process restart is the only trustworthy recovery boundary on
+                # the Jetson; systemd restarts terminal mode with fresh memory.
+                logger.error("Terminal pipeline failed; exiting for a clean service restart")
+                QTimer.singleShot(0, lambda: QApplication.exit(1))
+            else:
+                self._preview_selected_camera("A")
         self._sync_camera_ui_state()
 
     def _finalize_active_job(self, payload: dict) -> None:

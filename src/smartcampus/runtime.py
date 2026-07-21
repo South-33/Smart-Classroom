@@ -1344,9 +1344,16 @@ class SmartCampusRuntime:
         width = int(frame.shape[1])
         height = int(frame.shape[0])
         fps = float(capture.get(5) or 0.0)
-        exposure = float(capture.get(cv2.CAP_PROP_EXPOSURE) or 0.0)
-        auto_exposure = float(capture.get(cv2.CAP_PROP_AUTO_EXPOSURE) or 0.0)
         capture_report = session.get("report")
+        if capture_report is not None and capture_report.get("backend") == "GSTREAMER":
+            # OpenCV's GStreamer backend does not implement these properties;
+            # querying them emits a warning on every preview frame. The native
+            # exposure controller remains authoritative for the actual values.
+            exposure = None
+            auto_exposure = None
+        else:
+            exposure = float(capture.get(cv2.CAP_PROP_EXPOSURE) or 0.0)
+            auto_exposure = float(capture.get(cv2.CAP_PROP_AUTO_EXPOSURE) or 0.0)
         frame_sequence = getattr(capture, "last_delivered_frame_counter", None)
         frame_timestamp_ms = getattr(capture, "last_delivered_frame_timestamp_ms", None)
         return {

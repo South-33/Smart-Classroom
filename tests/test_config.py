@@ -196,6 +196,23 @@ def test_liveness_defer_config_round_trips() -> None:
     assert config.liveness.antispoof_defer_threshold == 0.22
 
 
+def test_adaptive_exposure_accepts_zero_gain_minimum() -> None:
+    config = load_config_payload(
+        {
+            "camera": {
+                "adaptive_exposure": {
+                    "min_exposure": 0,
+                    "max_exposure": 100,
+                    "initial_exposure": 0,
+                }
+            }
+        }
+    )
+
+    assert config.camera.adaptive_exposure.min_exposure == 0
+    assert config.camera.adaptive_exposure.initial_exposure == 0
+
+
 def test_liveness_antispoof_blocking_config_round_trips() -> None:
     config = load_config_payload({"liveness": {"antispoof_blocks_identity": True}})
 
