@@ -868,7 +868,7 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["fps"] == 15
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["forced_fps"] == 15
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["gstreamer_mjpeg_decode"] is True
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["saturation"] == 128
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["saturation"] == 64
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["exposure_time_absolute"] == 313
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["power_line_frequency"] == 1
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 25
@@ -952,6 +952,39 @@ def test_jetson_runtime_config_regeneration_preserves_live_camera_tuning(tmp_pat
     assert profile["adaptive_exposure"]["face_target_luma"] == 130
     assert profile["adaptive_exposure"]["face_meter_percentile"] == 38.0
     assert profile["adaptive_exposure"]["max_step_ratio"] == 1.25
+
+
+def test_jetson_runtime_config_migrates_elp_saturation_to_physical_baseline(tmp_path: Path) -> None:
+    base_config = tmp_path / "config.json"
+    base_config.write_text(json.dumps({"model": {}}), encoding="utf-8")
+    output_config = tmp_path / ".codex" / "jetson_runtime_config.json"
+    output_config.parent.mkdir(parents=True)
+    output_config.write_text(
+        json.dumps(
+            {
+                "camera": {
+                    "profiles": {
+                        "jetson_16mp_usb_720p25_mjpg": {
+                            "uvc_controls": {"saturation": 128, "gain": 25}
+                        }
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    jetson_prepare_yolo_engine.write_runtime_config(
+        base_config_path=base_config,
+        output_config_path=output_config,
+        engine_path=Path("yolo26n.engine"),
+        face_det_size=320,
+    )
+
+    profile = json.loads(output_config.read_text(encoding="utf-8"))["camera"]["profiles"][
+        "jetson_16mp_usb_720p25_mjpg"
+    ]
+    assert profile["uvc_controls"]["saturation"] == 64
 
 
 def test_jetson_runtime_config_resets_gain_outside_controller_bounds(tmp_path: Path) -> None:

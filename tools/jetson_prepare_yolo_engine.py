@@ -50,7 +50,7 @@ JETSON_CAMERA_PROFILES = {
             "exposure_time_absolute": 313,
             "brightness": 0,
             "contrast": 32,
-            "saturation": 128,
+            "saturation": 64,
             "hue": 0,
             "gamma": 100,
             "white_balance_automatic": 1,
@@ -385,6 +385,11 @@ def write_runtime_config(
                 controls["power_line_frequency"] = int(
                     generated_controls["power_line_frequency"]
                 )
+                if profile_id == "jetson_16mp_usb_720p25_mjpg":
+                    # Saturation is a physical-camera baseline, not a learned
+                    # exposure calibration. Do not retain the legacy 128 value
+                    # when regenerating an existing Jetson runtime config.
+                    controls["saturation"] = int(generated_controls["saturation"])
                 if control_name != "exposure_time_absolute":
                     controls["exposure_time_absolute"] = int(
                         generated_controls["exposure_time_absolute"]

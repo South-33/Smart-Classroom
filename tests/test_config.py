@@ -171,7 +171,7 @@ def test_config_example_keeps_documented_camera_profiles() -> None:
         "auto_exposure": 1,
         "exposure_time_absolute": 150,
         "exposure_dynamic_framerate": 0,
-        "saturation": 128,
+        "saturation": 64,
         "gain": 100,
         "backlight_compensation": 0,
         "power_line_frequency": 1,

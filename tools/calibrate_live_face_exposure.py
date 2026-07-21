@@ -1,9 +1,10 @@
-"""Guided physical-camera gain sweep for face-crop lighting quality.
+"""Guided physical-camera exposure sweep for face-crop lighting quality.
 
 This utility is intentionally operator-driven. It evaluates the production
 YOLO -> SCRFD -> quality -> AdaFace path at each camera's native capture
-profile while holding shutter at the profile's cadence-safe ceiling. Optional
-PAD scores are diagnostic only and never influence the recommendation.
+profile. Jetson defaults test brightness-matched shutter/gain pairs so motion
+sharpness is measured instead of assuming the longest cadence-safe shutter is
+best. Optional PAD scores are diagnostic only and never influence selection.
 """
 from __future__ import annotations
 
@@ -64,6 +65,12 @@ class CameraTarget:
     profile: CameraProfile
     gain_bounds: tuple[int, int]
     shutter_value: int
+
+
+@dataclass(frozen=True, slots=True)
+class ExposureCandidate:
+    shutter: int
+    gain: int
 
 
 @dataclass(slots=True)
@@ -234,12 +241,70 @@ def _restore_controls(camera_index: int, controls: dict[str, int]) -> None:
             print(f"WARNING: failed to restore auto_exposure: {exc}", file=sys.stderr)
 
 
-def _apply_calibration_controls(target: CameraTarget, gain: int) -> int:
+def _apply_calibration_controls(
+    target: CameraTarget,
+    candidate: ExposureCandidate,
+) -> ExposureCandidate:
     write_camera_control(target.index, "auto_exposure", 1)
     write_camera_control(target.index, "backlight_compensation", 0)
-    write_camera_control(target.index, "exposure_time_absolute", target.shutter_value)
-    write_camera_control(target.index, "gain", int(gain))
-    return int(round(float(read_camera_control(target.index, "gain"))))
+    write_camera_control(target.index, "exposure_time_absolute", int(candidate.shutter))
+    write_camera_control(target.index, "gain", int(candidate.gain))
+    return ExposureCandidate(
+        shutter=int(round(float(read_camera_control(target.index, "exposure_time_absolute")))),
+        gain=int(round(float(read_camera_control(target.index, "gain")))),
+    )
+
+
+def generate_exposure_candidates(
+    target: CameraTarget,
+    *,
+    gain_count: int = 9,
+) -> list[ExposureCandidate]:
+    """Return a compact real-scene sweep suited to each known Jetson camera."""
+    minimum_gain, maximum_gain = target.gain_bounds
+
+    def bounded(pairs: Sequence[tuple[int, int]]) -> list[ExposureCandidate]:
+        seen: set[tuple[int, int]] = set()
+        candidates: list[ExposureCandidate] = []
+        for shutter, gain in pairs:
+            key = (max(1, int(shutter)), max(minimum_gain, min(maximum_gain, int(gain))))
+            if key not in seen:
+                seen.add(key)
+                candidates.append(ExposureCandidate(*key))
+        return candidates
+
+    if target.profile_id == "jetson_16mp_usb_720p25_mjpg" or "16MP" in target.name:
+        # Interleaving the shutter groups reduces the chance that one period of
+        # operator motion makes a whole shutter setting look artificially bad.
+        return bounded(
+            [
+                (313, 12),
+                (250, 25),
+                (200, 38),
+                (160, 50),
+                (313, 25),
+                (250, 12),
+                (250, 38),
+                (200, 25),
+                (200, 50),
+                (160, 38),
+                (160, 62),
+            ]
+        )
+    if target.profile_id == "jetson_arducam_b0497_1080p60_yuyv" or "Arducam" in target.name:
+        # The first daylight run clipped at minimum gain, so shutter—not more
+        # gain—is the useful dimension for this camera in the current scene.
+        return bounded(
+            [(shutter, minimum_gain) for shutter in (5, 10, 18, 25, 40, 60, 80, 100)]
+        )
+    return [
+        ExposureCandidate(target.shutter_value, gain)
+        for gain in generate_gain_sweep(
+            target.gain_bounds,
+            target.profile.adaptive_exposure.initial_exposure,
+            count=gain_count,
+        )
+    ]
 
 
 def _read_frame(capture: cv2.VideoCapture, camera_config: CameraConfig) -> np.ndarray | None:
@@ -342,11 +407,13 @@ def _rate(rows: Sequence[dict[str, Any]], predicate) -> float:
     return 0.0 if not rows else sum(1 for row in rows if predicate(row)) / len(rows)
 
 
-def summarize_gain_rows(
+def summarize_exposure_rows(
     requested_gain: int,
     readback_gain: int,
     rows: Sequence[dict[str, Any]],
     *,
+    requested_shutter: int | None = None,
+    readback_shutter: int | None = None,
     target_label: str | None,
     pad_threshold: float | None,
 ) -> dict[str, Any]:
@@ -356,6 +423,8 @@ def summarize_gain_rows(
     summary: dict[str, Any] = {
         "requested_gain": int(requested_gain),
         "readback_gain": int(readback_gain),
+        "requested_shutter": None if requested_shutter is None else int(requested_shutter),
+        "readback_shutter": None if readback_shutter is None else int(readback_shutter),
         "samples": len(rows),
         "person_rate": round(_rate(rows, lambda row: bool(row.get("person_detected"))), 4),
         "face_rate": round(_rate(rows, lambda row: bool(row.get("face_detected"))), 4),
@@ -366,6 +435,7 @@ def summarize_gain_rows(
         "white_clip_ratio_p90": _percentile([row.get("white_clip_ratio") for row in quality_rows], 90.0),
         "black_clip_ratio_p90": _percentile([row.get("black_clip_ratio") for row in quality_rows], 90.0),
         "blur_median": _safe_median([row.get("laplacian_var") for row in quality_rows]),
+        "blur_p25": _percentile([row.get("laplacian_var") for row in quality_rows], 25.0),
         "target_label": target_label,
         "target_accept_rate": None,
         "target_score_median": _safe_median([row.get("target_score") for row in target_rows]),
@@ -392,16 +462,18 @@ def summarize_gain_rows(
         else float(summary["usable_face_id_rate"])
     )
     quality_component = float(summary["quality_score_median"] or 0.0)
+    sharpness_component = min(1.0, float(summary["blur_p25"] or 0.0) / 100.0)
     clip_penalty = min(0.20, float(summary["white_clip_ratio_p90"] or 0.0) * 0.8)
     highlight = float(summary["highlight_luma_p90"] or 0.0)
     if highlight >= 250.0:
         clip_penalty += 0.05
     summary["objective_score"] = round(
-        (0.15 * float(summary["person_rate"]))
-        + (0.25 * float(summary["face_rate"]))
+        (0.10 * float(summary["person_rate"]))
+        + (0.20 * float(summary["face_rate"]))
         + (0.25 * float(summary["usable_face_id_rate"]))
         + (0.20 * quality_component)
         + (0.15 * identity_component)
+        + (0.10 * sharpness_component)
         - clip_penalty,
         4,
     )
@@ -413,14 +485,21 @@ def choose_recommended_summary(summaries: Sequence[dict[str, Any]]) -> dict[str,
     if not usable:
         return None
     best_score = max(float(summary.get("objective_score") or 0.0) for summary in usable)
-    # Within measurement noise, prefer lower gain to reduce sensor noise and
-    # preserve controller headroom.
+    # Sharpness already contributes to the objective. Within measurement
+    # noise, prefer lower gain to avoid paying for a shorter shutter with
+    # needless sensor noise; use shutter only as the final tie-breaker.
     near_best = [
         summary
         for summary in usable
         if float(summary.get("objective_score") or 0.0) >= best_score - 0.015
     ]
-    return min(near_best, key=lambda summary: int(summary["readback_gain"]))
+    return min(
+        near_best,
+        key=lambda summary: (
+            int(summary["readback_gain"]),
+            int(summary.get("readback_shutter") or 2**31),
+        ),
+    )
 
 
 def _recommendation_confidence(summary: dict[str, Any] | None, target_label: str | None) -> str:
@@ -470,6 +549,7 @@ def _save_crop(path: Path, crop: np.ndarray) -> str | None:
 def _measure_sample(
     *,
     frame: np.ndarray,
+    shutter: int,
     gain: int,
     sample_index: int,
     detector: UltralyticsBatchedByteTracker,
@@ -482,6 +562,7 @@ def _measure_sample(
     crop_dir: Path,
 ) -> dict[str, Any]:
     row: dict[str, Any] = {
+        "shutter": int(shutter),
         "gain": int(gain),
         "sample_index": int(sample_index),
         "person_detected": False,
@@ -537,7 +618,11 @@ def _measure_sample(
         row["highlight_luma"] = round(float(meter.highlight_luma), 4)
         row["meter_clipped_fraction"] = round(float(meter.clipped_fraction), 6)
 
-    crop_path = crop_dir / f"gain_{gain:05d}" / f"sample_{sample_index:02d}.jpg"
+    crop_path = (
+        crop_dir
+        / f"shutter_{shutter:04d}_gain_{gain:05d}"
+        / f"sample_{sample_index:02d}.jpg"
+    )
     row["crop_path"] = _save_crop(crop_path, found.detection.crop)
 
     if pad_model is not None and quality.usable_for_liveness:
@@ -588,9 +673,11 @@ def _contact_sheet(target: CameraTarget, summaries: Sequence[dict[str, Any]], ou
             x = (tile_width - resized.shape[1]) // 2
             tile[y : y + resized.shape[0], x : x + resized.shape[1]] = resized
         lines = [
-            f"gain {summary['readback_gain']} score {summary['objective_score']:.3f}",
+            f"S {summary.get('readback_shutter')} G {summary['readback_gain']} "
+            f"score {summary['objective_score']:.3f}",
             f"face {summary['face_rate']:.0%} usable {summary['usable_face_id_rate']:.0%}",
-            f"luma {float(summary.get('metered_luma_median') or 0):.0f} q {float(summary.get('quality_score_median') or 0):.2f}",
+            f"luma {float(summary.get('metered_luma_median') or 0):.0f} "
+            f"blur25 {float(summary.get('blur_p25') or 0):.0f}",
         ]
         if summary.get("target_accept_rate") is not None:
             lines.append(f"ID {float(summary['target_accept_rate']):.0%}")
@@ -634,7 +721,7 @@ def _contact_sheet(target: CameraTarget, summaries: Sequence[dict[str, Any]], ou
 def _write_camera_report(
     *,
     target: CameraTarget,
-    gains: Sequence[int],
+    candidates: Sequence[ExposureCandidate],
     rows: Sequence[dict[str, Any]],
     summaries: Sequence[dict[str, Any]],
     recommended: dict[str, Any] | None,
@@ -647,6 +734,7 @@ def _write_camera_report(
         row
         for row in rows
         if int(row.get("gain", -1)) == int(recommended["readback_gain"])
+        and int(row.get("shutter", -1)) == int(recommended["readback_shutter"])
         and bool(row.get("usable_for_face_id"))
         and (not target_label or bool(row.get("target_accepted")))
     ]
@@ -664,12 +752,15 @@ def _write_camera_report(
             "capture": None if negotiation is None else asdict(negotiation),
         },
         "target_label": target_label,
-        "gains": list(gains),
+        "exposure_candidates": [asdict(candidate) for candidate in candidates],
         "samples": list(rows),
-        "gain_summaries": list(summaries),
+        "exposure_summaries": list(summaries),
         "recommendation": {
             "confidence": _recommendation_confidence(recommended, target_label),
             "reference_gain_for_current_lighting": None if recommended is None else recommended["readback_gain"],
+            "reference_shutter_for_current_lighting": (
+                None if recommended is None else recommended["readback_shutter"]
+            ),
             "suggested_face_target_luma": suggested_target,
             "current_face_target_luma": target.profile.adaptive_exposure.face_target_luma,
             "basis": "face/quality/AdaFace; PAD is diagnostic only",
@@ -683,12 +774,12 @@ def _write_camera_report(
         "",
         f"- Camera: `/dev/video{target.index}`",
         f"- Profile: `{target.profile_id}`",
-        f"- Fixed shutter: `{target.shutter_value}`",
+        f"- Profile shutter ceiling: `{target.shutter_value}`",
         f"- Identity target: `{target_label or 'quality-only'}`",
         "- PAD: diagnostic only; never included in selection",
         "",
-        "| Gain | Score | Person | Face | Usable | ID target | Luma | Highlight | White clip | Quality | PAD live |",
-        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| Shutter | Gain | Score | Person | Face | Usable | ID target | Luma | Blur p25 | Highlight | White clip | Quality | PAD live |",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for summary in summaries:
         def percent(value: Any) -> str:
@@ -698,10 +789,12 @@ def _write_camera_report(
             return "--" if value is None else f"{float(value):.{digits}f}"
 
         lines.append(
-            f"| {summary['readback_gain']} | {summary['objective_score']:.3f} | "
+            f"| {summary['readback_shutter']} | {summary['readback_gain']} | "
+            f"{summary['objective_score']:.3f} | "
             f"{percent(summary['person_rate'])} | {percent(summary['face_rate'])} | "
             f"{percent(summary['usable_face_id_rate'])} | {percent(summary['target_accept_rate'])} | "
-            f"{number(summary['metered_luma_median'])} | {number(summary['highlight_luma_p90'])} | "
+            f"{number(summary['metered_luma_median'])} | {number(summary['blur_p25'])} | "
+            f"{number(summary['highlight_luma_p90'])} | "
             f"{percent(summary['white_clip_ratio_p90'])} | "
             f"{number(summary['quality_score_median'], 2)} | {percent(summary['pad_live_rate'])} |"
         )
@@ -712,6 +805,8 @@ def _write_camera_report(
             "## Recommendation",
             "",
             f"- Confidence: **{recommendation['confidence']}**",
+            "- Reference shutter in this lighting: "
+            f"`{recommendation['reference_shutter_for_current_lighting']}`",
             f"- Reference gain in this lighting: `{recommendation['reference_gain_for_current_lighting']}`",
             f"- Suggested face target luma: `{recommendation['suggested_face_target_luma']}` "
             f"(current `{recommendation['current_face_target_luma']}`)",
@@ -733,8 +828,8 @@ def _run_camera_sweep(
     store: EnrollmentStore,
     target_label: str | None,
     pad_model: AntiSpoofModel | None,
-    gains: Sequence[int],
-    samples_per_gain: int,
+    candidates: Sequence[ExposureCandidate],
+    samples_per_candidate: int,
     settle_frames: int,
     settle_seconds: float,
     countdown_seconds: int,
@@ -744,7 +839,10 @@ def _run_camera_sweep(
     print("\n" + "=" * 72)
     print(f"Camera /dev/video{target.index}: {target.name}")
     print(f"Profile: {target.profile_id}")
-    print(f"Fixed shutter: {target.shutter_value}; gain sweep: {', '.join(map(str, gains))}")
+    print(
+        "Exposure sweep (shutter/gain): "
+        + ", ".join(f"{candidate.shutter}/{candidate.gain}" for candidate in candidates)
+    )
     print("Stand at the real approach/recognition distance. Look forward, then")
     print("slowly turn about 20 degrees left/right and move slightly during the sweep.")
     if interactive:
@@ -774,9 +872,9 @@ def _run_camera_sweep(
             minimum_seconds=0.75,
             timeout_seconds=5.0,
         )
-        for gain_index, requested_gain in enumerate(gains, start=1):
+        for candidate_index, requested in enumerate(candidates, start=1):
             performance_lease.notify_person_activity(True)
-            readback_gain = _apply_calibration_controls(target, int(requested_gain))
+            readback = _apply_calibration_controls(target, requested)
             _settle_capture(
                 capture,
                 target.camera_config,
@@ -785,18 +883,21 @@ def _run_camera_sweep(
                 timeout_seconds=max(3.0, float(settle_seconds) + 2.0),
             )
             print(
-                f"[{gain_index}/{len(gains)}] gain {requested_gain} "
-                f"(readback {readback_gain}) — keep looking/turning naturally",
+                f"[{candidate_index}/{len(candidates)}] shutter/gain "
+                f"{requested.shutter}/{requested.gain} "
+                f"(readback {readback.shutter}/{readback.gain}) - "
+                "keep looking/turning naturally",
                 flush=True,
             )
-            gain_rows: list[dict[str, Any]] = []
-            for sample_index in range(max(1, int(samples_per_gain))):
+            candidate_rows: list[dict[str, Any]] = []
+            for sample_index in range(max(1, int(samples_per_candidate))):
                 performance_lease.notify_person_activity(True)
                 frame = _read_frame(capture, target.camera_config)
                 if frame is None:
-                    gain_rows.append(
+                    candidate_rows.append(
                         {
-                            "gain": readback_gain,
+                            "shutter": readback.shutter,
+                            "gain": readback.gain,
                             "sample_index": sample_index,
                             "person_detected": False,
                             "face_detected": False,
@@ -808,7 +909,8 @@ def _run_camera_sweep(
                     continue
                 row = _measure_sample(
                     frame=frame,
-                    gain=readback_gain,
+                    shutter=readback.shutter,
+                    gain=readback.gain,
                     sample_index=sample_index,
                     detector=detector,
                     embedder=embedder,
@@ -819,18 +921,20 @@ def _run_camera_sweep(
                     pad_model=pad_model,
                     crop_dir=output_dir / "crops",
                 )
-                gain_rows.append(row)
-            summary = summarize_gain_rows(
-                int(requested_gain),
-                readback_gain,
-                gain_rows,
+                candidate_rows.append(row)
+            summary = summarize_exposure_rows(
+                requested.gain,
+                readback.gain,
+                candidate_rows,
+                requested_shutter=requested.shutter,
+                readback_shutter=readback.shutter,
                 target_label=target_label,
                 pad_threshold=None if pad_model is None else resolved_config.liveness.antispoof_threshold,
             )
-            best_row = _best_crop_row(gain_rows, target_label)
+            best_row = _best_crop_row(candidate_rows, target_label)
             summary["best_crop_path"] = None if best_row is None else best_row.get("crop_path")
             summaries.append(summary)
-            all_rows.extend(gain_rows)
+            all_rows.extend(candidate_rows)
             id_text = (
                 ""
                 if summary["target_accept_rate"] is None
@@ -855,7 +959,7 @@ def _run_camera_sweep(
     recommended = choose_recommended_summary(summaries)
     report = _write_camera_report(
         target=target,
-        gains=gains,
+        candidates=candidates,
         rows=all_rows,
         summaries=summaries,
         recommended=recommended,
@@ -868,6 +972,10 @@ def _run_camera_sweep(
     recommendation = report["recommendation"]
     print("\nRecommendation for this lighting:")
     print(f"  confidence: {recommendation['confidence']}")
+    print(
+        "  reference shutter: "
+        f"{recommendation['reference_shutter_for_current_lighting']}"
+    )
     print(f"  reference gain: {recommendation['reference_gain_for_current_lighting']}")
     print(
         f"  suggested face target luma: {recommendation['suggested_face_target_luma']} "
@@ -923,8 +1031,8 @@ def _release_accelerator_cache() -> None:
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Guided Jetson face-lighting sweep. Auto-discovers primary cameras, holds "
-            "cadence-safe shutter, sweeps gain, and scores production face crops."
+            "Guided Jetson face-lighting sweep. Auto-discovers primary cameras, tests "
+            "camera-specific shutter/gain pairs, and scores production face crops."
         )
     )
     parser.add_argument("--config", type=Path, default=None)
@@ -943,7 +1051,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         nargs="+",
         help="Explicit gains; only valid with exactly one --camera.",
     )
-    parser.add_argument("--samples-per-gain", type=int, default=8)
+    parser.add_argument(
+        "--samples-per-candidate",
+        "--samples-per-gain",
+        dest="samples_per_candidate",
+        type=int,
+        default=8,
+        help="Frames scored for each shutter/gain pair (legacy alias: --samples-per-gain).",
+    )
     parser.add_argument("--settle-frames", type=int, default=7)
     parser.add_argument("--settle-seconds", type=float, default=0.45)
     parser.add_argument("--countdown-seconds", type=int, default=3)
@@ -1028,11 +1143,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
                     if not gains:
                         raise RuntimeError("No explicit --gains fall inside the camera's driver bounds")
+                    candidates = [ExposureCandidate(target.shutter_value, gain) for gain in gains]
                 else:
-                    gains = generate_gain_sweep(
-                        target.gain_bounds,
-                        target.profile.adaptive_exposure.initial_exposure,
-                        count=int(args.gain_count),
+                    candidates = generate_exposure_candidates(
+                        target,
+                        gain_count=int(args.gain_count),
                     )
                 report = _run_camera_sweep(
                     target=target,
@@ -1044,8 +1159,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     store=store,
                     target_label=target_label,
                     pad_model=pad_model,
-                    gains=gains,
-                    samples_per_gain=max(1, int(args.samples_per_gain)),
+                    candidates=candidates,
+                    samples_per_candidate=max(1, int(args.samples_per_candidate)),
                     settle_frames=max(1, int(args.settle_frames)),
                     settle_seconds=max(0.0, float(args.settle_seconds)),
                     countdown_seconds=max(0, int(args.countdown_seconds)),
