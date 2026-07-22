@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import asdict, dataclass
 from functools import lru_cache
 import queue
@@ -131,6 +132,8 @@ class AdaptiveExposureController:
         self._stale_frames = 0
         self._last_control_direction = 0
         self._last_direction_change_at = float("-inf")
+        self._last_shutter_direction = 0
+        self._last_shutter_direction_change_at = float("-inf")
         self._prev_measured_luma: float | None = None
         self._prev_luma_source: str = "idle"
         self._telemetry = ExposureTelemetry(
@@ -346,6 +349,7 @@ class AdaptiveExposureController:
             measured_luma=measured_luma,
             target_luma=target_luma,
             scene_luma=scene_luma,
+            scene_clipped_fraction=scene_clipped_fraction,
             subject_clipped=(
                 source in {"face", "person"}
                 and (
@@ -465,16 +469,24 @@ class AdaptiveExposureController:
         measured_luma: float,
         target_luma: float,
         scene_luma: float,
+        scene_clipped_fraction: float,
         subject_clipped: bool = False,
         highlight_luma: float | None = None,
         now: float,
     ) -> tuple[tuple[tuple[str, int], ...], int]:
+        scene_clip_requires_darken = (
+            source in {"face", "person"}
+            and self.config.subject_scene_clip_step_ratio < 1.0
+            and scene_clipped_fraction >= self.config.subject_scene_clip_soft_limit
+        )
         overexposed = (
             subject_clipped
+            or scene_clip_requires_darken
             or measured_luma > (target_luma + self.config.deadband_luma)
         )
         underexposed = (
             not subject_clipped
+            and not scene_clip_requires_darken
             and measured_luma < (target_luma - self.config.deadband_luma)
         )
         dual_control = self._shutter_control_name is not None and self.config.control_name != self._shutter_control_name
@@ -498,6 +510,8 @@ class AdaptiveExposureController:
                     / max(1.0, highlight_luma)
                 )
                 target_ratio = min(self.config.clipped_step_ratio, highlight_ratio)
+            elif scene_clip_requires_darken:
+                target_ratio = self.config.subject_scene_clip_step_ratio
             else:
                 target_ratio = (
                     target_luma / max(8.0, measured_luma)
@@ -515,12 +529,39 @@ class AdaptiveExposureController:
                     target_ratio,
                     self._target_shutter_exposure / max(1, self._shutter_exposure),
                 )
+            scaled_shutter = self._shutter_exposure * target_ratio
+            # Shutter is also an integer UVC control. Preserve the requested
+            # direction at the last few steps (2 * 0.75 must become 1, not
+            # round back to 2) for the same reason as gain quantization.
+            quantized_shutter = (
+                math.floor(scaled_shutter)
+                if shutter_needs_scale_down
+                else math.ceil(scaled_shutter)
+            )
             target_shutter = _clamp_int(
-                round(self._shutter_exposure * target_ratio),
+                quantized_shutter,
                 self._min_shutter_exposure,
                 self._max_shutter_exposure,
             )
             if target_shutter != self._shutter_exposure:
+                shutter_direction = 1 if target_shutter > self._shutter_exposure else -1
+                reversing_too_soon = (
+                    self._last_shutter_direction not in {0, shutter_direction}
+                    and now - self._last_shutter_direction_change_at
+                    < self.config.direction_hold_seconds
+                )
+                # A clipped face may always force an immediate darkening
+                # correction. In the opposite direction, wait for more than
+                # one delayed ELP observation before brightening again; a
+                # single stale/misaligned face ROI must not create a visible
+                # shutter limit cycle.
+                if reversing_too_soon and not (
+                    shutter_direction < 0 and subject_clipped
+                ):
+                    return (), self._exposure
+                if shutter_direction != self._last_shutter_direction:
+                    self._last_shutter_direction = shutter_direction
+                    self._last_shutter_direction_change_at = now
                 if shutter_needs_scale_down:
                     return ((self._shutter_control_name, target_shutter),), self._exposure
                 # Increasing shutter while also resetting gain to minimum
@@ -616,12 +657,6 @@ class AdaptiveExposureController:
         highlight_luma: float | None = None,
         now: float | None = None,
     ) -> int:
-        scene_ceiling = self.config.scene_max_exposure if source == "scene" else None
-        if scene_ceiling is not None and self._exposure > scene_ceiling:
-            # Empty backgrounds need only enough light for person detection.
-            # Restore that bounded baseline promptly so the first arriving
-            # face is not captured at a gain chosen for a dark wall/doorway.
-            return int(scene_ceiling)
         error = target - measured
         response_power = max(0.25, min(4.0, self.config.exposure_response_power))
         ratio = (target / max(8.0, measured)) ** response_power
@@ -651,20 +686,33 @@ class AdaptiveExposureController:
             return self._exposure
 
         if source in {"face", "person"} and error > 0:
-            hard_limit = 0.85 if source == "face" else self.config.subject_scene_clip_hard_limit
-            soft_limit = 0.60 if source == "face" else self.config.subject_scene_clip_soft_limit
+            hard_limit = self.config.subject_scene_clip_hard_limit
+            soft_limit = self.config.subject_scene_clip_soft_limit
             if scene_clipped_fraction >= hard_limit:
-                logger.info(
-                    "Adaptive brightness: clipping brake HALTED increase for %s (luma: %.1f, target: %.1f). "
-                    "Scene is %.1f%% clipped >= hard limit (%.1f%%).",
-                    source, measured, target,
-                    scene_clipped_fraction * 100.0,
-                    hard_limit * 100.0
-                )
-                return self._exposure
+                if self.config.subject_scene_clip_step_ratio < 1.0:
+                    ratio = min(ratio, self.config.subject_scene_clip_step_ratio)
+                    error = min(error, -self.config.deadband_luma)
+                    logger.info(
+                        "Adaptive brightness: clipping brake DARKENED %s despite low ROI luma. "
+                        "Scene is %.1f%% clipped >= hard limit (%.1f%%).",
+                        source,
+                        scene_clipped_fraction * 100.0,
+                        hard_limit * 100.0,
+                    )
+                else:
+                    logger.info(
+                        "Adaptive brightness: clipping brake HALTED increase for %s (luma: %.1f, target: %.1f). "
+                        "Scene is %.1f%% clipped >= hard limit (%.1f%%).",
+                        source, measured, target,
+                        scene_clipped_fraction * 100.0,
+                        hard_limit * 100.0,
+                    )
+                    return self._exposure
             elif scene_clipped_fraction >= soft_limit:
                 old_ratio = ratio
                 ratio = min(ratio, self.config.subject_scene_clip_step_ratio)
+                if self.config.subject_scene_clip_step_ratio < 1.0:
+                    error = min(error, -self.config.deadband_luma)
                 logger.info(
                     "Adaptive brightness: clipping brake limited increase ratio to %.2f (was %.2f) for %s. "
                     "Scene is %.1f%% clipped >= soft limit (%.1f%%).",
@@ -691,9 +739,16 @@ class AdaptiveExposureController:
         else:
             effective_filter_speed = self.config.filter_speed
         filtered = self._exposure + effective_filter_speed * (raw_target - self._exposure)
-        requested = _clamp_int(round(filtered), self._min_exposure, self._max_exposure)
-        if scene_ceiling is not None:
-            requested = min(requested, int(scene_ceiling))
+        # Integer UVC controls need directional rounding. Python's round(1.6)
+        # leaves a gain of 2 unchanged, which can trap an overexposed camera
+        # above its true minimum forever. Floor darkening requests and ceil
+        # brightening requests so every correction that survives the deadband
+        # can make one hardware step, including 2 -> 1 -> 0.
+        if error < 0:
+            quantized = math.floor(filtered)
+        else:
+            quantized = math.ceil(filtered)
+        requested = _clamp_int(quantized, self._min_exposure, self._max_exposure)
         minimum_change = max(
             1,
             round(max(1, self._exposure) * self.config.min_change_ratio),

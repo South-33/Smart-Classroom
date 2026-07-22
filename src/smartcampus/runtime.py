@@ -838,6 +838,7 @@ class SmartCampusRuntime:
             "reconciled_entry_events": list(record.latest_reconciled_entry_events),
             "entry_shadow_confirmation": record.latest_entry_shadow_confirmation,
             "passage_decision": record.latest_passage_decision,
+            "confirmed_inside_labels": list(record.confirmed_inside_labels),
             "analysis": self.job_manager.get_analysis(record),
             "output_video_url": f"/api/jobs/{job_id}/video" if record.output_video_name else None,
             "frame_url": f"/api/jobs/{job_id}/frame" if self.job_manager.has_latest_frame(record) else None,
@@ -1321,6 +1322,7 @@ class SmartCampusRuntime:
 
         read_started = time.perf_counter()
         ok, frame = capture.read()
+        captured_at_monotonic = time.monotonic()
         read_ms = (time.perf_counter() - read_started) * 1000.0
         if not ok or frame is None or frame.size == 0:
             with self.preview_lock:
@@ -1330,8 +1332,14 @@ class SmartCampusRuntime:
         normalize_started = time.perf_counter()
         frame = np.ascontiguousarray(self.job_manager.normalize_camera_frame(camera_index, frame, camera_cfg))
         exposure_controller = session.get("exposure_controller")
+        frame_sequence = getattr(capture, "last_delivered_frame_counter", None)
         exposure_metrics = (
-            exposure_controller.observe(frame, ())
+            exposure_controller.observe(
+                frame,
+                (),
+                captured_at=captured_at_monotonic,
+                frame_id=None if frame_sequence is None else int(frame_sequence),
+            )
             if exposure_controller is not None
             else {}
         )
@@ -1365,7 +1373,6 @@ class SmartCampusRuntime:
         else:
             exposure = float(capture.get(cv2.CAP_PROP_EXPOSURE) or 0.0)
             auto_exposure = float(capture.get(cv2.CAP_PROP_AUTO_EXPOSURE) or 0.0)
-        frame_sequence = getattr(capture, "last_delivered_frame_counter", None)
         frame_timestamp_ms = getattr(capture, "last_delivered_frame_timestamp_ms", None)
         return {
             "frame": frame,

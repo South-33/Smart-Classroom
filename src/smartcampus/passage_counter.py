@@ -7,6 +7,11 @@ from typing import Iterable
 from .types import DoorEvent, PersonTrack
 
 
+# A decision needs a recent approach trajectory, not an unlimited record of a
+# stationary person. At 5-15 AI FPS this retains 16-48 seconds of evidence.
+MAX_PASSAGE_HISTORY_SAMPLES = 240
+
+
 @dataclass(slots=True)
 class PassageCounterConfig:
     min_track_frames: int = 8
@@ -38,6 +43,7 @@ class PassageSample:
 @dataclass(slots=True)
 class PassageTrackState:
     samples: list[PassageSample] = field(default_factory=list)
+    sample_count_total: int = 0
     last_seen_frame: int = -1
     counted: bool = False
     label: str = "Guest"
@@ -105,6 +111,10 @@ class DoorPassageCounter:
                     timestamp_ms=timestamp_ms,
                 )
             )
+            state.sample_count_total += 1
+            overflow = len(state.samples) - MAX_PASSAGE_HISTORY_SAMPLES
+            if overflow > 0:
+                del state.samples[:overflow]
 
         events: list[DoorEvent] = []
         for track_id, state in list(self.states.items()):
@@ -115,6 +125,7 @@ class DoorPassageCounter:
             event = self._finalize_track(track_id, state)
             if event is not None:
                 events.append(event)
+            self.states.pop(track_id, None)
         return events
 
     def flush(self) -> list[DoorEvent]:
@@ -125,6 +136,7 @@ class DoorPassageCounter:
             event = self._finalize_track(track_id, state)
             if event is not None:
                 events.append(event)
+            self.states.pop(track_id, None)
         return events
 
     def _sample_from_track(

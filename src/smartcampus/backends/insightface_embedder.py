@@ -8,13 +8,14 @@ import numpy as np
 
 from . import INSIGHTFACE_BACKEND_ID
 from ..config import FaceConfig
-from ..logging_config import concise_insightface_startup
+from ..logging_config import concise_insightface_startup, preload_onnxruntime
 from ..types import FaceObservation, FaceSearchResult
 from ..pose import estimate_face_pose
 from ..utils import blur_score, brightness_score, pad_bbox_from_landmarks
 
 
 TRT_CACHE_ENV = "SMARTCAMPUS_TRT_CACHE_DIR"
+JETSON_TRT_WORKSPACE_BYTES = 256 * 1024 * 1024
 
 
 def resolve_face_providers(providers: tuple[str, ...]) -> list[Any]:
@@ -25,7 +26,7 @@ def resolve_face_providers(providers: tuple[str, ...]) -> list[Any]:
 
     try:
         import torch  # noqa: F401
-        import onnxruntime as ort
+        ort = preload_onnxruntime()
 
         ort.preload_dlls()
     except Exception:
@@ -44,9 +45,17 @@ def resolve_face_providers(providers: tuple[str, ...]) -> list[Any]:
         trt_options = {
             "trt_engine_cache_enable": True,
             "trt_engine_cache_path": str(cache_dir),
-            "trt_engine_cache_prefix": "smartcampus_scrfd_fp32",
+            "trt_engine_cache_prefix": "smartcampus_scrfd_fp32_mem256_v2",
             "trt_timing_cache_enable": True,
             "trt_timing_cache_path": str(cache_dir),
+            # ORT's default is a 1 GiB TensorRT workspace. That transient
+            # NvMap allocation can exhaust an 8 GiB Jetson once YOLO, AdaFace,
+            # two camera buffers, and Qt are resident even though steady-state
+            # inference fits comfortably. SCRFD-10G at 320x320 does not need a
+            # workspace that large.
+            "trt_max_workspace_size": JETSON_TRT_WORKSPACE_BYTES,
+            "trt_auxiliary_streams": 0,
+            "trt_context_memory_sharing_enable": True,
         }
         resolved = [
             (provider, trt_options) if provider == "TensorrtExecutionProvider" else provider

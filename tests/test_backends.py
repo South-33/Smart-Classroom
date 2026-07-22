@@ -103,6 +103,9 @@ def test_tensor_rt_face_provider_uses_fp32_engine_cache(monkeypatch, tmp_path) -
     assert options["trt_engine_cache_enable"] is True
     assert options["trt_engine_cache_path"] == str(tmp_path)
     assert options["trt_timing_cache_enable"] is True
+    assert options["trt_max_workspace_size"] == 256 * 1024 * 1024
+    assert options["trt_auxiliary_streams"] == 0
+    assert options["trt_context_memory_sharing_enable"] is True
     assert "trt_fp16_enable" not in options
 
 

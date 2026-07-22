@@ -92,49 +92,67 @@ def test_person_head_region_is_used_before_face_detection() -> None:
     assert writes[0][2] > 150
 
 
-def test_empty_scene_gain_is_capped_but_person_metering_can_exceed_cap() -> None:
+def test_overexposed_zero_based_gain_reaches_zero_then_shortens_shutter() -> None:
     profile = _profile(
         control_name="gain",
-        initial_exposure=5,
+        initial_exposure=2,
         min_exposure=0,
         max_exposure=100,
         shutter_control_name="exposure_time_absolute",
         min_shutter_exposure=20,
         target_shutter_exposure=250,
         max_shutter_exposure=313,
-        face_target_luma=100,
+        face_target_luma=105,
         person_target_luma=95,
         scene_target_luma=95,
-        scene_max_exposure=12,
         filter_speed=1.0,
         min_step_ratio=0.5,
         max_step_ratio=2.0,
+        post_write_settle_seconds=0.0,
     )
-    profile.uvc_controls = {"gain": 98, "exposure_time_absolute": 250}
-    scene_writes: list[tuple[int, str, int]] = []
-    controller = AdaptiveExposureController(0, profile, setter=lambda *args: scene_writes.append(args))
+    profile.uvc_controls = {"gain": 2, "exposure_time_absolute": 250}
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+    bright = np.full((120, 160, 3), 255, dtype=np.uint8)
 
-    controller.observe(np.full((120, 160, 3), 25, dtype=np.uint8), [], now=1.0)
-    _wait_for_write(scene_writes)
+    controller.observe(bright, [], now=1.0)
+    _wait_for_write(writes, count=1)
+    controller.observe(bright, [], now=2.0)
+    _wait_for_write(writes, count=2)
+    controller.observe(bright, [], now=3.0)
+    _wait_for_write(writes, count=3)
     controller.close()
 
-    assert scene_writes == [(0, "gain", 12)]
+    assert writes[:2] == [(0, "gain", 1), (0, "gain", 0)]
+    assert writes[2][1] == "exposure_time_absolute"
+    assert writes[2][2] < 250
 
-    profile.uvc_controls["gain"] = 12
-    person_writes: list[tuple[int, str, int]] = []
-    controller = AdaptiveExposureController(0, profile, setter=lambda *args: person_writes.append(args))
-    snapshot = SimpleNamespace(bbox=(20, 10, 140, 118), face_bbox=None, sample_age_frames=0)
 
-    controller.observe(
-        np.full((120, 160, 3), 25, dtype=np.uint8),
-        [snapshot],
-        now=2.0,
+def test_overexposed_integer_shutter_reaches_physical_minimum() -> None:
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=1,
+        target_shutter_exposure=250,
+        max_shutter_exposure=313,
+        scene_target_luma=95,
+        filter_speed=1.0,
+        min_step_ratio=0.75,
+        max_step_ratio=1.22,
+        post_write_settle_seconds=0.0,
     )
-    _wait_for_write(person_writes)
+    profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 2}
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+
+    controller.observe(np.full((120, 160, 3), 255, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes)
     controller.close()
 
-    assert person_writes[0][1] == "gain"
-    assert person_writes[0][2] > 12
+    assert writes == [(0, "exposure_time_absolute", 1)]
 
 
 def test_stale_face_box_falls_back_to_current_person_head() -> None:
@@ -483,6 +501,43 @@ def test_backlit_face_cannot_white_out_already_clipped_scene() -> None:
     assert writes == []
 
 
+def test_indoor_clip_policy_shortens_shutter_even_when_face_roi_is_dark() -> None:
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=1,
+        target_shutter_exposure=150,
+        max_shutter_exposure=313,
+        face_target_luma=140,
+        filter_speed=1.0,
+        min_step_ratio=0.05,
+        max_step_ratio=20.0,
+        subject_scene_clip_soft_limit=0.12,
+        subject_scene_clip_hard_limit=0.28,
+        subject_scene_clip_step_ratio=0.82,
+    )
+    profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 150}
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+    frame = np.full((200, 300, 3), 255, dtype=np.uint8)
+    frame[40:100, 110:170] = 45
+    snapshot = SimpleNamespace(
+        bbox=(80, 25, 200, 195),
+        face_bbox=(110, 40, 170, 100),
+        sample_age_frames=0,
+    )
+
+    controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes[0][1] == "exposure_time_absolute"
+    assert writes[0][2] < 150
+
+
 def test_face_meter_ignores_dark_hair_band() -> None:
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
@@ -815,6 +870,53 @@ def test_shutter_increase_keeps_applied_gain() -> None:
     assert writes == [(0, "exposure_time_absolute", 100)]
 
 
+def test_shutter_reversal_waits_for_sustained_evidence_after_clip_darken() -> None:
+    clock = [1.0]
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=1,
+        target_shutter_exposure=250,
+        max_shutter_exposure=313,
+        immediate_subject_shutter_restore=False,
+        face_target_luma=105,
+        min_step_ratio=0.75,
+        max_step_ratio=1.22,
+        post_write_settle_seconds=0.0,
+        direction_hold_seconds=2.5,
+    )
+    profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 20}
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+        clock=lambda: clock[0],
+    )
+    snapshot = SimpleNamespace(
+        bbox=(20, 10, 140, 115),
+        face_bbox=(50, 20, 110, 80),
+        sample_age_frames=0,
+    )
+
+    controller.observe(np.full((120, 160, 3), 40, dtype=np.uint8), [snapshot], now=1.0)
+    _wait_for_write(writes)
+    clock[0] = 2.0
+    controller.observe(np.full((120, 160, 3), 255, dtype=np.uint8), [snapshot], now=2.0)
+    _wait_for_write(writes, count=2)
+    clock[0] = 3.0
+    controller.observe(np.full((120, 160, 3), 40, dtype=np.uint8), [snapshot], now=3.0)
+    controller.close()
+
+    assert writes == [
+        (0, "exposure_time_absolute", 25),
+        (0, "exposure_time_absolute", 20),
+    ]
+
+
 def test_dark_face_restores_cadence_safe_shutter_in_one_write() -> None:
     writes: list[tuple[int, str, int]] = []
     profile = _profile(
@@ -875,7 +977,7 @@ def test_dark_face_can_restore_shutter_gradually_without_brightness_flash() -> N
     _wait_for_write(writes)
     controller.close()
 
-    assert writes == [(0, "exposure_time_absolute", 6)]
+    assert writes == [(0, "exposure_time_absolute", 7)]
 
 
 def test_clipped_face_shortens_shutter_at_minimum_gain() -> None:
@@ -908,4 +1010,4 @@ def test_clipped_face_shortens_shutter_at_minimum_gain() -> None:
     _wait_for_write(writes)
     controller.close()
 
-    assert writes == [(0, "exposure_time_absolute", 123)]
+    assert writes == [(0, "exposure_time_absolute", 122)]

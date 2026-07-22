@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import time
+from dataclasses import dataclass
+from io import StringIO
 
 import numpy as np
 import pytest
@@ -1213,3 +1215,86 @@ def test_get_latest_frame_encodes_from_latest_stage_frame_on_demand(tmp_path) ->
     assert payload is not None
     assert record.latest_frame_bytes == payload
     assert record.latest_frame_bytes_dirty is False
+
+
+def test_frame_bundle_payload_includes_passage_decision_and_shadow_confirmation(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    passage_decision = {"track_id": 1, "reason": "test passage"}
+    shadow_confirmation = {"track_id": 1, "confirmed": False, "reason": "test shadow"}
+
+    payload = manager._frame_bundle_payload(
+        frame_index=5,
+        timestamp_ms=166.7,
+        tracks=[],
+        events=[],
+        reconciled_entry_events=[],
+        passage_decision=passage_decision,
+        entry_shadow_confirmation=shadow_confirmation,
+        confirmed_inside_labels=["Alice"],
+    )
+
+    assert payload["frame_index"] == 5
+    assert payload["passage_decision"] == passage_decision
+    assert payload["entry_shadow_confirmation"] == shadow_confirmation
+    assert payload["confirmed_inside_labels"] == ["Alice"]
+
+
+def test_frame_bundle_writer_persists_occupancy_without_repeating_old_evidence(tmp_path) -> None:
+    @dataclass
+    class Decision:
+        track_id: int
+        frame_index: int
+        reason: str = "test passage"
+
+    class ReconciledEvent:
+        def to_dict(self) -> dict:
+            return {
+                "status": "confirmed",
+                "direction": "entry",
+                "label": "Alice",
+                "identity_key": "student:alice",
+                "last_update_frame_index": 5,
+            }
+
+    class Doorway:
+        decisions = [Decision(track_id=1, frame_index=5)]
+
+    class Pipeline:
+        doorway = Doorway()
+        last_reconciled_entry_events = [ReconciledEvent()]
+        last_entry_shadow_confirmation = {
+            "track_id": 1,
+            "frame_index": 5,
+            "confirmed": False,
+            "reason": "ambiguous",
+        }
+        active_enrollment_track_ids: set[int] = set()
+
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    related_record = make_record(tmp_path)
+    related_record.job_id = "job-related"
+    event_file = StringIO()
+    frame_log_file = StringIO()
+    pipeline = Pipeline()
+    writer = manager._make_frame_bundle_writer(
+        record,
+        event_file,
+        frame_log_file,
+        pipeline,
+        occupancy_records=[record, related_record],
+    )
+
+    writer(np.zeros((4, 4, 3), dtype=np.uint8), [], [], 5, 166.7)
+    pipeline.last_reconciled_entry_events = []
+    writer(np.zeros((4, 4, 3), dtype=np.uint8), [], [], 6, 200.0)
+
+    frames = [json.loads(line) for line in frame_log_file.getvalue().splitlines()]
+    assert frames[0]["confirmed_inside_labels"] == ["Alice"]
+    assert frames[0]["passage_decision"]["frame_index"] == 5
+    assert frames[0]["entry_shadow_confirmation"]["frame_index"] == 5
+    assert frames[1]["confirmed_inside_labels"] == ["Alice"]
+    assert "passage_decision" not in frames[1]
+    assert "entry_shadow_confirmation" not in frames[1]
+    assert record.confirmed_inside_labels == ["Alice"]
+    assert related_record.confirmed_inside_labels == ["Alice"]

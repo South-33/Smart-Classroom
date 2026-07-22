@@ -684,7 +684,7 @@ def format_work_split_parts(detect_ms: Any, face_ms: Any, render_ms: Any, other_
     return (
         _part("det", detect_ms),
         _part("face", face_ms),
-        _part("draw", render_ms),
+        _part("post", render_ms),
         _part("other", other_ms),
     )
 
@@ -806,6 +806,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._current_doorway_events: list[dict] = []
         self._current_reconciled_entry_events: list[dict] = []
         self._current_passage_decision: dict | None = None
+        self._current_entry_shadow_confirmation: dict | None = None
+        self._current_confirmed_inside_labels: list[str] = []
         self._dismissed_doorway_event_keys: set[tuple[object, ...]] = set()
         self._dismissed_passage_decision_keys: set[tuple[int, int]] = set()
 
@@ -945,6 +947,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.frame_summary = QLabel("No frame selected")
         self.frame_summary.setObjectName("muted")
         stage_layout.addWidget(self.frame_summary)
+
+        self.inside_occupancy_summary = QLabel("Confirmed inside: None")
+        self.inside_occupancy_summary.setStyleSheet("font-weight: bold; font-size: 13px; color: #38bdf8;")
+        stage_layout.addWidget(self.inside_occupancy_summary)
 
         splitter.addWidget(stage_panel)
 
@@ -1175,14 +1181,14 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             "Detect": _make_worksplit_value_label(),
             "Denoise": _make_worksplit_value_label(),
             "Face": _make_worksplit_value_label(),
-            "Draw": _make_worksplit_value_label(),
+            "Post": _make_worksplit_value_label(),
             "Other": _make_worksplit_value_label(),
         }
         self.metric_worksplit_average_labels = {
             "Detect": _make_worksplit_value_label(),
             "Denoise": _make_worksplit_value_label(),
             "Face": _make_worksplit_value_label(),
-            "Draw": _make_worksplit_value_label(),
+            "Post": _make_worksplit_value_label(),
             "Other": _make_worksplit_value_label(),
         }
         self.metric_resolution = QLabel("--")
@@ -2556,6 +2562,18 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         )
         return aggregate
 
+    def _aggregate_confirmed_inside_labels(self) -> list[str]:
+        labels: list[str] = []
+        seen: set[str] = set()
+        for slot_id in self.CAMERA_SLOT_IDS:
+            payload = self.camera_job_payloads.get(slot_id) or {}
+            for value in payload.get("confirmed_inside_labels") or []:
+                label = str(value or "").strip()
+                if label and label not in seen:
+                    seen.add(label)
+                    labels.append(label)
+        return labels
+
     def _set_metric_mode(self, mode: str) -> None:
         if mode == "preview":
             self.metric_source_fps_title.setText("Display FPS")
@@ -2600,7 +2618,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self.current_job_payload = None
                 self._set_metric_mode("run")
                 self._update_tracks([])
-                self._update_events([])
+                self._update_events([], confirmed_inside_labels=self._aggregate_confirmed_inside_labels())
                 self._update_metrics(aggregate_metrics)
                 self.frame_summary.setText("All streams")
                 self._set_focus_hint()
@@ -2621,6 +2639,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                         focused_payload.get("events") or [],
                         focused_payload.get("reconciled_entry_events") or [],
                         focused_payload.get("passage_decision"),
+                        focused_payload.get("entry_shadow_confirmation"),
+                        focused_payload.get("confirmed_inside_labels"),
                     )
                     self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
                     self._set_focus_hint()
@@ -3240,7 +3260,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     self._set_run_button_running()
                 self._set_metric_mode("run")
                 self._update_tracks([])
-                self._update_events([])
+                self._update_events([], confirmed_inside_labels=self._aggregate_confirmed_inside_labels())
                 self._update_metrics(self._aggregate_camera_payloads())
                 self.frame_summary.setText("All streams")
             elif focused_payload is not None:
@@ -3261,6 +3281,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     focused_payload.get("events") or [],
                     focused_payload.get("reconciled_entry_events") or [],
                     focused_payload.get("passage_decision"),
+                    focused_payload.get("entry_shadow_confirmation"),
+                    focused_payload.get("confirmed_inside_labels"),
                 )
                 self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
         elif self.stopping_camera_job_ids:
@@ -3376,6 +3398,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             payload["events"],
             payload.get("reconciled_entry_events") or [],
             payload.get("passage_decision"),
+            payload.get("entry_shadow_confirmation"),
+            payload.get("confirmed_inside_labels"),
         )
         self._update_stage(payload)
         if payload["status"] == "completed" and payload["source_kind"] == "video" and not self.frame_history:
@@ -3503,12 +3527,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.metric_worksplit_current_labels["Detect"].setText(format_metric_value(detect_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_current_labels["Denoise"].setText(format_metric_value(denoise_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_current_labels["Face"].setText(format_metric_value(face_ms, decimals=1, suffix=" ms"))
-        self.metric_worksplit_current_labels["Draw"].setText(format_metric_value(render_ms, decimals=1, suffix=" ms"))
+        self.metric_worksplit_current_labels["Post"].setText(format_metric_value(render_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_current_labels["Other"].setText(format_metric_value(other_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_average_labels["Detect"].setText(format_metric_value(average_detect_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_average_labels["Denoise"].setText(format_metric_value(average_denoise_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_average_labels["Face"].setText(format_metric_value(average_face_ms, decimals=1, suffix=" ms"))
-        self.metric_worksplit_average_labels["Draw"].setText(format_metric_value(average_render_ms, decimals=1, suffix=" ms"))
+        self.metric_worksplit_average_labels["Post"].setText(format_metric_value(average_render_ms, decimals=1, suffix=" ms"))
         self.metric_worksplit_average_labels["Other"].setText(format_metric_value(average_other_ms, decimals=1, suffix=" ms"))
         width = metrics.get("source_width")
         height = metrics.get("source_height")
@@ -3713,11 +3737,24 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     int(self._current_passage_decision.get("frame_index") or -1),
                 )
             )
+        if self._current_entry_shadow_confirmation is not None:
+            self._dismissed_passage_decision_keys.add(
+                (
+                    int(self._current_entry_shadow_confirmation.get("track_id") or -1),
+                    int(self._current_entry_shadow_confirmation.get("frame_index") or -1),
+                )
+            )
         self._dismissed_doorway_event_keys.update(
             self._doorway_event_key(event, reconciled=True)
             for event in self._current_reconciled_entry_events
         )
-        self._update_events(self._current_doorway_events, self._current_reconciled_entry_events)
+        self._update_events(
+            self._current_doorway_events,
+            self._current_reconciled_entry_events,
+            self._current_passage_decision,
+            self._current_entry_shadow_confirmation,
+            self._current_confirmed_inside_labels,
+        )
         self.status_message.setText("Doorway event display cleared")
 
     def _update_events(
@@ -3725,10 +3762,17 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         events: list[dict],
         reconciled_entry_events: list[dict] | None = None,
         passage_decision: dict | None = None,
+        entry_shadow_confirmation: dict | None = None,
+        confirmed_inside_labels: list[str] | None = None,
     ) -> None:
         self._current_doorway_events = list(events)
         self._current_reconciled_entry_events = list(reconciled_entry_events or [])
         self._current_passage_decision = None if passage_decision is None else dict(passage_decision)
+        self._current_entry_shadow_confirmation = (
+            None if entry_shadow_confirmation is None else dict(entry_shadow_confirmation)
+        )
+        if confirmed_inside_labels is not None:
+            self._current_confirmed_inside_labels = list(confirmed_inside_labels)
         visible_events = [
             event
             for event in self._current_doorway_events
@@ -3782,6 +3826,59 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     f"confidence {float(decision.get('confidence') or 0.0):.0%} | "
                     f"frame {int(decision.get('frame_index') or -1)}"
                 )
+
+        shadow_key = None if self._current_entry_shadow_confirmation is None else (
+            int(self._current_entry_shadow_confirmation.get("track_id") or -1),
+            int(self._current_entry_shadow_confirmation.get("frame_index") or -1),
+        )
+        if (
+            not visible_events
+            and not visible_reconciled
+            and not self._current_passage_decision
+            and self._current_entry_shadow_confirmation
+            and shadow_key not in self._dismissed_passage_decision_keys
+        ):
+            shadow = self._current_entry_shadow_confirmation
+            if not shadow.get("confirmed"):
+                prob = float(shadow.get("probability") or 0.0)
+                reason = str(shadow.get("reason") or "unconfirmed inside evidence")
+                frame_idx = int(shadow.get("frame_index") or -1)
+                self.event_list.addItem(
+                    f"inside confirmation inconclusive | {reason} | probability {prob:.0%} | frame {frame_idx}"
+                )
+
+        inside_names: list[str] = []
+        seen_names: set[str] = set()
+        if confirmed_inside_labels is not None:
+            for value in self._current_confirmed_inside_labels:
+                label = str(value or "").strip()
+                normalized_label = label.lower()
+                if label and not normalized_label.startswith(("unknown", "guest")) and label not in seen_names:
+                    seen_names.add(label)
+                    inside_names.append(label)
+        elif visible_reconciled:
+            for event in visible_reconciled:
+                status = str(event.get("status") or "pending").lower()
+                label = str(event.get("label") or "").strip()
+                identity_key = str(event.get("identity_key") or "").strip()
+                if status == "confirmed" and label and label.lower() != "unknown" and not label.lower().startswith("guest") and not identity_key.startswith("guest:"):
+                    if label not in seen_names:
+                        seen_names.add(label)
+                        inside_names.append(label)
+        elif visible_events:
+            for event in visible_events:
+                direction = str(event.get("direction") or "")
+                label = str(event.get("label") or "").strip()
+                if direction == "entry" and label and label.lower() != "unknown" and not label.lower().startswith("guest"):
+                    if label not in seen_names:
+                        seen_names.add(label)
+                        inside_names.append(label)
+
+        if hasattr(self, "inside_occupancy_summary"):
+            if inside_names:
+                self.inside_occupancy_summary.setText(f"Confirmed inside: {', '.join(inside_names)}")
+            else:
+                self.inside_occupancy_summary.setText("Confirmed inside: None")
 
         overlay_groups: dict[tuple[str, str], dict[str, float | int | None]] = {}
         for event in visible_reconciled:
@@ -3915,6 +4012,12 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._update_fullscreen_stage(slot_id, pixmap.toImage())
         self.ui_refresh_frames += 1
 
+    def _update_fullscreen_stage(self, slot_id: str, image: QImage) -> None:
+        window = self._fullscreen_stage_window
+        if window is None or slot_id not in window.labels:
+            return
+        window.labels[slot_id].setFrameImage(image)
+
     def _show_visible_feeds_fullscreen(self) -> None:
         slots = [slot_id for slot_id, card in self.stage_cards.items() if card.isVisible()]
         self._show_stage_fullscreen(slots or ["A"])
@@ -3975,12 +4078,6 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 if image is not None and not image.isNull():
                     label.setFrameImage(image.transformed(QTransform().rotate(90)))
 
-    def _update_fullscreen_stage(self, slot_id: str, image: QImage) -> None:
-        window = self._fullscreen_stage_window
-        if window is None or slot_id not in window.labels:
-            return
-        window.labels[slot_id].setFrameImage(image)
-
     def _select_frame_index(self, index: int) -> None:
         if self.current_job_id is None or not self.frame_history:
             return
@@ -3988,6 +4085,14 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         frame = self.frame_history[index]
         self.frame_summary.setText(
             f"Frame {frame['frame_index']} | {frame['timestamp_ms']:.1f} ms | {frame['track_count']} tracks"
+        )
+        self._update_tracks(frame.get("tracks") or [])
+        self._update_events(
+            frame.get("events") or [],
+            frame.get("reconciled_entry_events") or [],
+            frame.get("passage_decision"),
+            frame.get("entry_shadow_confirmation"),
+            frame.get("confirmed_inside_labels"),
         )
         if frame["frame_index"] not in self.frame_cache:
             try:

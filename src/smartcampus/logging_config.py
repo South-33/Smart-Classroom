@@ -75,6 +75,13 @@ def preload_onnxruntime() -> object:
     output = ""
     with _capture_native_stderr() as captured:
         module = importlib.import_module("onnxruntime")
+        # The import-time DRM probe is captured above. Keep later provider
+        # discovery from printing the same known Jetson warning again while
+        # preserving errors; provider fallback is checked explicitly where
+        # the SCRFD session is created.
+        set_severity = getattr(module, "set_default_logger_severity", None)
+        if callable(set_severity):
+            set_severity(3)
         if captured is not None:
             _flush_native_stderr()
             captured.seek(0)

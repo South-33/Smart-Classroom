@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from smartcampus.passage_counter import DoorPassageCounter, PassageCounterConfig
+from smartcampus.passage_counter import (
+    MAX_PASSAGE_HISTORY_SAMPLES,
+    DoorPassageCounter,
+    PassageCounterConfig,
+)
 from smartcampus.types import PersonTrack
 
 
@@ -247,3 +251,32 @@ def test_passage_counter_rejects_small_sideways_track_loss() -> None:
     assert events == []
     assert counter.decisions[-1].direction is None
     assert counter.decisions[-1].peak_area < counter.config.min_final_area_fraction
+
+
+def test_passage_counter_bounds_active_history_and_retires_lost_state() -> None:
+    counter = DoorPassageCounter(PassageCounterConfig(min_track_frames=5, lost_frames=2))
+    total = MAX_PASSAGE_HISTORY_SAMPLES + 37
+    for frame_index in range(total):
+        counter.update(
+            tracks=[_track(9, (500, 320, 620, 560))],
+            frame_width=1280,
+            frame_height=944,
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.3,
+        )
+
+    state = counter.states[9]
+    assert len(state.samples) == MAX_PASSAGE_HISTORY_SAMPLES
+    assert state.sample_count_total == total
+    assert state.samples[0].frame_index == total - MAX_PASSAGE_HISTORY_SAMPLES
+
+    for frame_index in range(total, total + 3):
+        counter.update(
+            tracks=[],
+            frame_width=1280,
+            frame_height=944,
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.3,
+        )
+
+    assert 9 not in counter.states

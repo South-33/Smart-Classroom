@@ -210,7 +210,7 @@ def test_format_metric_value_formats_numbers_and_missing_values() -> None:
 
 
 def test_format_work_split_parts_use_fixed_short_segments() -> None:
-    assert format_work_split_parts(33.8, None, 2.6, 1.2) == ("det 33.8", "face --", "draw 2.6", "other 1.2")
+    assert format_work_split_parts(33.8, None, 2.6, 1.2) == ("det 33.8", "face --", "post 2.6", "other 1.2")
 
 
 def test_camera_controls_auto_select_the_only_camera() -> None:

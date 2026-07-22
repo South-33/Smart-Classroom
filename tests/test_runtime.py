@@ -981,11 +981,11 @@ def test_preview_camera_runs_and_closes_scene_exposure_controller(tmp_path, monk
 
     class FakeController:
         def __init__(self) -> None:
-            self.observations: list[tuple[tuple[int, ...], tuple]] = []
+            self.observations: list[tuple[tuple[int, ...], tuple, float, int | None]] = []
             self.closed = False
 
-        def observe(self, frame, snapshots):
-            self.observations.append((frame.shape, tuple(snapshots)))
+        def observe(self, frame, snapshots, *, captured_at, frame_id):
+            self.observations.append((frame.shape, tuple(snapshots), captured_at, frame_id))
             return {"adaptive_exposure_source": "scene", "adaptive_exposure_exposure": 120}
 
         def close(self) -> None:
@@ -1001,7 +1001,12 @@ def test_preview_camera_runs_and_closes_scene_exposure_controller(tmp_path, monk
 
     payload = runtime.preview_camera(0)
 
-    assert controller.observations == [((12, 16, 3), ())]
+    assert len(controller.observations) == 1
+    shape, snapshots, captured_at, frame_id = controller.observations[0]
+    assert shape == (12, 16, 3)
+    assert snapshots == ()
+    assert captured_at > 0.0
+    assert frame_id is None
     assert payload["adaptive_exposure_source"] == "scene"
     assert runtime.job_manager._adaptive_exposure_controllers[0] is controller
 

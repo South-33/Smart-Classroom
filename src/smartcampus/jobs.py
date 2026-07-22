@@ -289,6 +289,7 @@ class JobRecord:
     latest_reconciled_entry_events: list[dict] = field(default_factory=list)
     latest_entry_shadow_confirmation: dict[str, object] | None = None
     latest_passage_decision: dict[str, object] | None = None
+    confirmed_inside_labels: list[str] = field(default_factory=list)
     track_observations: dict[int, list[dict]] = field(default_factory=dict)
     last_observed_face_hits: dict[int, int] = field(default_factory=dict)
     frame_count: int = 0
@@ -1300,7 +1301,13 @@ class JobManager:
                     and hasattr(pipeline.face_embedder, "model")
                 ):
                     shared_face_embedding_source = pipeline.face_embedder
-                frame_writers[slot_id] = self._make_frame_bundle_writer(record, events_file, frame_log_file, pipeline)
+                frame_writers[slot_id] = self._make_frame_bundle_writer(
+                    record,
+                    events_file,
+                    frame_log_file,
+                    pipeline,
+                    occupancy_records=list(records.values()),
+                )
                 freshness_monitors[slot_id] = _FrameFreshnessMonitor()
                 capture_freshness_monitors[slot_id] = _FrameFreshnessMonitor()
                 camera_index = camera_indices[slot_id]
@@ -2332,8 +2339,11 @@ class JobManager:
         tracks: list[TrackSnapshot],
         events: list[dict],
         reconciled_entry_events: list[dict] | None = None,
+        passage_decision: dict | None = None,
+        entry_shadow_confirmation: dict | None = None,
+        confirmed_inside_labels: list[str] | None = None,
     ) -> dict:
-        return {
+        payload = {
             "frame_index": frame_index,
             "timestamp_ms": round(timestamp_ms, 1),
             "track_count": len(tracks),
@@ -2341,7 +2351,13 @@ class JobManager:
             "tracks": [self._track_snapshot_payload(track) for track in tracks],
             "events": events,
             "reconciled_entry_events": reconciled_entry_events or [],
+            "confirmed_inside_labels": list(confirmed_inside_labels or []),
         }
+        if passage_decision is not None:
+            payload["passage_decision"] = passage_decision
+        if entry_shadow_confirmation is not None:
+            payload["entry_shadow_confirmation"] = entry_shadow_confirmation
+        return payload
 
     def get_frame_history(self, record: JobRecord, start: int = 0, limit: int = 1000) -> list[dict]:
         if limit <= 0:
@@ -2686,18 +2702,81 @@ class JobManager:
             template_count = 1
         return curated_samples, template_count
 
-    def _make_frame_bundle_writer(self, record: JobRecord, event_file, frame_log_file, pipeline: DoorwayPipeline | None = None):
+    def _make_frame_bundle_writer(
+        self,
+        record: JobRecord,
+        event_file,
+        frame_log_file,
+        pipeline: DoorwayPipeline | None = None,
+        *,
+        occupancy_records: list[JobRecord] | None = None,
+    ):
         def writer(rendered_frame: np.ndarray, snapshots: list[TrackSnapshot], events: list[DoorEvent], frame_index: int, timestamp_ms: float) -> None:
             if events:
                 for event in events:
                     event_file.write(json.dumps(asdict(event)) + "\n")
                 event_file.flush()
 
+            reconciled_entry_events = [
+                event.to_dict()
+                for event in (getattr(pipeline, "last_reconciled_entry_events", []) if pipeline is not None else [])
+            ]
+            shadow_confirmation = None if pipeline is None else getattr(
+                pipeline, "last_entry_shadow_confirmation", None
+            )
+            entry_shadow_confirmation = None if shadow_confirmation is None else dict(shadow_confirmation)
+            doorway = None if pipeline is None else getattr(pipeline, "doorway", None)
+            passage_decisions = [] if doorway is None else getattr(doorway, "decisions", [])
+            latest_passage_decision = asdict(passage_decisions[-1]) if passage_decisions else None
+            passage_decision = (
+                latest_passage_decision
+                if latest_passage_decision is not None
+                and int(latest_passage_decision.get("frame_index", -1)) == int(frame_index)
+                else None
+            )
+            frame_shadow_confirmation = (
+                entry_shadow_confirmation
+                if entry_shadow_confirmation is not None
+                and int(entry_shadow_confirmation.get("frame_index", -1)) == int(frame_index)
+                else None
+            )
+
+            with self._lock:
+                related_records = occupancy_records or [record]
+                confirmed_labels: list[str] = []
+                known_labels: set[str] = set()
+                for related_record in related_records:
+                    for label in related_record.confirmed_inside_labels:
+                        if label not in known_labels:
+                            known_labels.add(label)
+                            confirmed_labels.append(label)
+                for reconciled_event in reconciled_entry_events:
+                    if str(reconciled_event.get("status") or "").lower() != "confirmed":
+                        continue
+                    if str(reconciled_event.get("direction") or "entry").lower() != "entry":
+                        continue
+                    label = str(reconciled_event.get("label") or "").strip()
+                    identity_key = str(reconciled_event.get("identity_key") or "").strip().lower()
+                    normalized_label = label.lower()
+                    if (
+                        not label
+                        or normalized_label.startswith("unknown")
+                        or normalized_label.startswith("guest")
+                        or identity_key.startswith("guest:")
+                        or identity_key.startswith("unknown")
+                    ):
+                        continue
+                    if label not in known_labels:
+                        known_labels.add(label)
+                        confirmed_labels.append(label)
+                for related_record in related_records:
+                    related_known_labels = set(related_record.confirmed_inside_labels)
+                    related_record.confirmed_inside_labels.extend(
+                        label for label in confirmed_labels if label not in related_known_labels
+                    )
+                confirmed_inside_labels = list(record.confirmed_inside_labels)
+
             if frame_log_file is not None:
-                reconciled_entry_events = [
-                    event.to_dict()
-                    for event in (getattr(pipeline, "last_reconciled_entry_events", []) if pipeline is not None else [])
-                ]
                 frame_log_file.write(
                     json.dumps(
                         self._frame_bundle_payload(
@@ -2706,15 +2785,13 @@ class JobManager:
                             snapshots,
                             [asdict(event) for event in events],
                             reconciled_entry_events,
+                            passage_decision=passage_decision,
+                            entry_shadow_confirmation=frame_shadow_confirmation,
+                            confirmed_inside_labels=confirmed_inside_labels,
                         )
                     )
                     + "\n"
                 )
-            else:
-                reconciled_entry_events = [
-                    event.to_dict()
-                    for event in (getattr(pipeline, "last_reconciled_entry_events", []) if pipeline is not None else [])
-                ]
 
             latest_stage_frame = np.asarray(rendered_frame)
             latest_stage_frame.setflags(write=False)

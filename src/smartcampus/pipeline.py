@@ -1062,6 +1062,8 @@ class DoorwayPipeline:
         ]
         for track_id in stale_track_ids:
             self.recent_guest_tracks.pop(track_id, None)
+            if track_id not in self.active_enrollment_track_ids:
+                self.identity_states.pop(track_id, None)
             if self.liveness_gate is not None:
                 self.liveness_gate.evict(track_id)
 
@@ -2239,6 +2241,13 @@ class DoorwayPipeline:
         current_track_ids = {track.track_id for track in tracks}
         disappeared_track_ids = self.last_active_track_ids - current_track_ids
         self._remember_recent_guest_tracks(disappeared_track_ids, frame_index)
+        for track_id in disappeared_track_ids:
+            self.motion_last_evaluated_samples.pop(track_id, None)
+            self.entry_shadow_last_evaluated_samples.pop(track_id, None)
+        if disappeared_track_ids:
+            self._motion_emitted_tracks = {
+                key for key in self._motion_emitted_tracks if key[1] not in disappeared_track_ids
+            }
         self._prune_recent_guest_tracks(frame_index)
 
         for track in tracks:
@@ -2777,7 +2786,7 @@ class DoorwayPipeline:
         minimum = max(4, self.config.doorway.passage_min_track_frames)
         if state is None or len(state.samples) < minimum:
             return None
-        sample_count = len(state.samples)
+        sample_count = int(getattr(state, "sample_count_total", len(state.samples)))
         previous_count = self.motion_last_evaluated_samples.get(snapshot.track_id, 0)
         if (
             previous_count
@@ -2897,7 +2906,7 @@ class DoorwayPipeline:
         state = self.doorway.states.get(snapshot.track_id)
         if state is None or len(state.samples) < doorway.passage_min_track_frames:
             return False
-        sample_count = len(state.samples)
+        sample_count = int(getattr(state, "sample_count_total", len(state.samples)))
         previous_count = self.entry_shadow_last_evaluated_samples.get(snapshot.track_id, 0)
         if previous_count and sample_count - previous_count < doorway.entry_classifier_interval_frames:
             return False

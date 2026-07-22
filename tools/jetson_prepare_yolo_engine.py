@@ -46,7 +46,9 @@ JETSON_CAMERA_PROFILES = {
             "exposure_dynamic_framerate": 0,
             # Keep the indoor shutter motion-safe and recover the remaining
             # brightness with a small amount of gain.
-            "exposure_time_absolute": 250,
+            # Start dark-biased. Clipped frames lose face detail; a dark frame
+            # is recoverable and the luma controller can raise shutter/gain.
+            "exposure_time_absolute": 20,
             "brightness": 0,
             "contrast": 32,
             "saturation": 100,
@@ -56,7 +58,7 @@ JETSON_CAMERA_PROFILES = {
             # 250/12 passed the sweep but looked slightly blown out on the
             # installed display. Start lower and let face metering add only
             # the gain the current subject needs.
-            "gain": 5,
+            "gain": 0,
             "power_line_frequency": 1,
             "sharpness": 3,
             "backlight_compensation": 0,
@@ -68,30 +70,40 @@ JETSON_CAMERA_PROFILES = {
             "available": True,
             "enabled": True,
             "control_name": "gain",
-            "initial_exposure": 5,
+            "initial_exposure": 0,
             "min_exposure": 0,
             "max_exposure": 100,
             "shutter_control_name": "exposure_time_absolute",
-            "min_shutter_exposure": 20,
+            # This is the driver's physical minimum, not a preferred value.
+            "min_shutter_exposure": 1,
             "target_shutter_exposure": 250,
             # 250 is the normal motion-safe shutter. Only after gain reaches
             # its ceiling may sustained low light extend shutter to 313.
             "max_shutter_exposure": 313,
-            "face_target_luma": 100,
+            # The ELP applies shutter changes several frames late. Jumping a
+            # newly seen person directly from a short empty-scene shutter to
+            # 250 caused the observed dark/white pumping cycle.
+            "immediate_subject_shutter_restore": False,
+            # The reviewed physical sweep selected 105 as the best face
+            # midtone for this sensor. Shutter/gain remain actuators, not the
+            # learned objective.
+            "face_target_luma": 105,
             "person_target_luma": 95,
             "scene_target_luma": 95,
-            # A dark empty classroom must not pre-charge gain and blow out the
-            # first arriving face. Person/face metering is not subject to this.
-            "scene_max_exposure": 12,
             "deadband_luma": 8,
-            "update_interval_seconds": 0.1,
+            "update_interval_seconds": 0.2,
             "subject_hold_seconds": 1.25,
             "filter_speed": 0.40,
             "min_step_ratio": 0.75,
             "max_step_ratio": 1.22,
-            "subject_scene_clip_soft_limit": 0.12,
-            "subject_scene_clip_hard_limit": 0.28,
-            "subject_scene_clip_step_ratio": 1.05,
+            # White walls naturally occupy about 10-15% of the frame. Do not
+            # reverse a needed face correction for that background; reserve
+            # the scene brake for the genuinely washed-out 35%+ condition.
+            "subject_scene_clip_soft_limit": 0.35,
+            "subject_scene_clip_hard_limit": 0.55,
+            # Facial highlight/clipping guards remain much stricter. This
+            # scene-wide brake handles only severe whole-room overexposure.
+            "subject_scene_clip_step_ratio": 0.82,
             "multi_subject_quantile": 0.5,
             "face_meter_percentile": 45.0,
             "person_meter_percentile": 50.0,
@@ -110,7 +122,13 @@ JETSON_CAMERA_PROFILES = {
             "firmware_low_light_min_dwell_seconds": 2.0,
             "firmware_low_light_entry_hold_seconds": 0.75,
             "exposure_response_power": 1.0,
-            "post_write_settle_seconds": 0.06,
+            # Physical traces show the ELP response arriving roughly 0.6-0.8s
+            # after a UVC shutter write. Wait through that delayed feedback.
+            "post_write_settle_seconds": 0.80,
+            # A face ROI can move abruptly as SCRFD hands off to the projected
+            # ByteTrack prior. Require sustained evidence before reversing an
+            # ELP shutter correction; facial clipping may still darken at once.
+            "direction_hold_seconds": 2.50,
             "face_meter_inset_ratio": 0.15,
         },
         "low_light_denoise_enabled": False,
@@ -154,18 +172,23 @@ JETSON_CAMERA_PROFILES = {
             # Walk toward the comfortable 10..15 range while re-metering;
             # 30 remains an emergency ceiling for genuinely dark scenes.
             "immediate_subject_shutter_restore": False,
-            "face_target_luma": 105,
-            "person_target_luma": 100,
-            "scene_target_luma": 95,
-            "scene_max_exposure": 100,
+            # The reviewed physical sweep strongly preferred a face midtone
+            # near 70; higher shutter samples clipped highlights and reduced
+            # identity quality. Use the same target for the pre-face fallback
+            # so a newly detected face is not already overexposed.
+            "face_target_luma": 70,
+            "person_target_luma": 70,
+            "scene_target_luma": 70,
             "deadband_luma": 8,
-            "update_interval_seconds": 0.1,
+            "update_interval_seconds": 0.2,
             "subject_hold_seconds": 1.25,
             "filter_speed": 0.40,
             "min_step_ratio": 0.75,
             "max_step_ratio": 1.25,
-            "subject_scene_clip_soft_limit": 0.12,
-            "subject_scene_clip_hard_limit": 0.28,
+            # Outdoor identity wins over a clipped sky/window. Only extreme
+            # whole-frame clipping brakes a genuinely dark face correction.
+            "subject_scene_clip_soft_limit": 0.60,
+            "subject_scene_clip_hard_limit": 0.85,
             "subject_scene_clip_step_ratio": 1.05,
             "multi_subject_quantile": 0.5,
             "face_meter_percentile": 38.0,
@@ -185,7 +208,7 @@ JETSON_CAMERA_PROFILES = {
             "firmware_low_light_min_dwell_seconds": 2.0,
             "firmware_low_light_entry_hold_seconds": 0.75,
             "exposure_response_power": 1.0,
-            "post_write_settle_seconds": 0.06,
+            "post_write_settle_seconds": 0.20,
             "face_meter_inset_ratio": 0.15,
         },
         "flip_vertical": False,
@@ -216,7 +239,8 @@ JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS = (
     "face_target_luma",
     "person_target_luma",
     "scene_target_luma",
-    "scene_max_exposure",
+    "deadband_luma",
+    "update_interval_seconds",
     "filter_speed",
     "min_step_ratio",
     "max_step_ratio",
@@ -227,6 +251,7 @@ JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS = (
     "face_meter_percentile",
     "person_meter_percentile",
     "scene_meter_percentile",
+    "post_write_settle_seconds",
     "face_meter_inset_ratio",
 )
 
@@ -236,6 +261,10 @@ JETSON_ADAPTIVE_EXPOSURE_CALIBRATION_KEYS = (
     "max_exposure",
     "exposure_response_power",
 )
+
+# Deploy also removes retired policy fields from the ignored runtime config.
+# Unknown JSON keys are harmless to the parser but misleading to operators.
+JETSON_ADAPTIVE_EXPOSURE_REMOVED_KEYS = ("scene_max_exposure",)
 
 
 def _positive_int(value: str) -> int:
@@ -374,15 +403,18 @@ def write_runtime_config(
             stale_elp_startup = (
                 profile_id == "jetson_16mp_usb_720p25_mjpg"
                 and (
-                    existing_adaptive.get("initial_exposure") in {12, 25, 100}
+                    existing_adaptive.get("initial_exposure") in {5, 12, 25, 100}
+                    or existing_controls.get("exposure_time_absolute") == 250
                     or existing_adaptive.get("scene_target_luma") != 95
+                    or existing_adaptive.get("face_target_luma") != 105
                 )
             )
             if stale_elp_startup:
                 adaptive["initial_exposure"] = generated_adaptive["initial_exposure"]
-                generated_profile["uvc_controls"]["gain"] = JETSON_CAMERA_PROFILES[
-                    profile_id
-                ]["uvc_controls"]["gain"]
+                for control_name in ("gain", "exposure_time_absolute"):
+                    generated_profile["uvc_controls"][control_name] = JETSON_CAMERA_PROFILES[
+                        profile_id
+                    ]["uvc_controls"][control_name]
             manual_test_shutter = existing_controls.get("exposure_time_absolute")
             stale_arducam_manual_test = (
                 profile_id == "jetson_arducam_b0497_1080p60_yuyv"
@@ -400,6 +432,8 @@ def write_runtime_config(
             for key in JETSON_ADAPTIVE_EXPOSURE_POLICY_KEYS:
                 if key in generated_adaptive:
                     adaptive[key] = generated_adaptive[key]
+            for key in JETSON_ADAPTIVE_EXPOSURE_REMOVED_KEYS:
+                adaptive.pop(key, None)
             adaptive["firmware_low_light_available"] = bool(
                 generated_adaptive["firmware_low_light_available"]
             )

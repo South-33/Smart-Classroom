@@ -545,6 +545,22 @@ def test_config_rejects_invalid_track_bbox_smoothing_beta() -> None:
         load_config_payload({"model": {"track_bbox_smoothing_beta": 0.0}})
 
 
+def test_config_accepts_scene_clip_darken_ratio() -> None:
+    config = load_config_payload(
+        {
+            "camera": {
+                "adaptive_exposure": {
+                    "min_step_ratio": 0.75,
+                    "max_step_ratio": 1.22,
+                    "subject_scene_clip_step_ratio": 0.82,
+                }
+            }
+        }
+    )
+
+    assert config.camera.adaptive_exposure.subject_scene_clip_step_ratio == 0.82
+
+
 def test_config_rejects_invalid_liveness_defer_threshold() -> None:
     with pytest.raises(ValueError):
         load_config_payload(
