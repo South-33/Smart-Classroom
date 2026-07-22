@@ -82,7 +82,7 @@ class SimConfig:
     max_body_height: float = 1.95
     min_body_width: float = 0.36
     max_body_width: float = 0.70
-    max_approach_angle_deg: float = 26.0
+    max_approach_angle_deg: float = 65.0
     entry_pause_fraction: float = 0.28
     min_linger_fraction: float = 0.10
     max_linger_fraction: float = 0.45
@@ -95,10 +95,10 @@ class SimConfig:
     )
     camera_slots: tuple[str, ...] = ("A", "B")
     camera_roles: tuple[str, ...] = ("hall_facing", "inside_facing")
-    observation_fps: tuple[float, ...] = (5.0, 7.5, 10.0, 12.5, 15.0, 20.0, 25.0, 30.0)
-    observation_fps_weights: tuple[float, ...] = (0.15, 0.18, 0.24, 0.18, 0.15, 0.04, 0.03, 0.03)
-    min_route_seconds: float = 1.2
-    max_route_seconds: float = 6.0
+    observation_fps: tuple[float, ...] = (5.0, 7.5, 10.0, 15.0, 20.0, 30.0, 45.0, 60.0, 90.0)
+    observation_fps_weights: tuple[float, ...] = (0.10, 0.12, 0.18, 0.15, 0.15, 0.12, 0.08, 0.06, 0.04)
+    min_route_seconds: float = 0.6
+    max_route_seconds: float = 8.5
     camera_yaw_jitter_deg: float = 5.0
     camera_pitch_jitter_deg: float = 3.0
     camera_height_jitter_m: float = 0.08
@@ -1429,6 +1429,19 @@ def _path_position(
         else:
             hall_y = scene.hall_far_y - abs(math.sin(x_start)) * 0.65
         return _lerp(hall_start_x, hall_end_x, progress), hall_y + math.sin(progress * math.pi) * 0.08
+    if negative_subtype in {"zigzag_entry", "zigzag_walk_past"}:
+        base_x = _lerp(x_start, x_end, progress)
+        zigzag_x = base_x + (math.sin(progress * math.pi * 3.0) * 0.35)
+        base_y = _lerp(y_start, y_end, progress)
+        return zigzag_x, base_y
+    if negative_subtype == "abrupt_90deg_pivot":
+        turn_p = 0.50
+        threshold = scene.door.threshold_y
+        if progress < turn_p:
+            p = progress / turn_p
+            return _lerp(x_start, x_end, p), _lerp(y_start, threshold - 0.15, p)
+        p = (progress - turn_p) / (1.0 - turn_p)
+        return _lerp(x_end, x_end + 1.8, p), threshold - 0.15
     if negative_subtype in {"approach_then_side_left", "approach_then_side_right"}:
         turn_at = 0.58
         near_y = threshold - 0.12
