@@ -429,20 +429,20 @@ def test_default_camera_indices_prioritize_doorway_roles_over_virtual_devices() 
         {"index": 5, "name": "Arducam B0497", "profile_id": "arducam", "doorway_role": "outside_cam"},
     ]
 
-    assert _default_camera_indices(cameras) == {"A": 5, "B": 3}
+    assert _default_camera_indices(cameras) == {"A": 3, "B": 5}
 
 
-def test_default_camera_indices_prioritize_named_arducam_for_slot_a() -> None:
+def test_default_camera_indices_prioritize_named_arducam_for_slot_b() -> None:
     cameras = [
         {"index": 0, "name": "Other Outside Camera", "profile_id": "outside", "doorway_role": "outside_cam"},
         {"index": 2, "name": "Arducam B0497", "profile_id": "arducam", "doorway_role": "outside_cam"},
         {"index": 4, "name": "16MP USB Camera", "profile_id": "elp", "doorway_role": "inside_cam"},
     ]
 
-    assert _default_camera_indices(cameras) == {"A": 2, "B": 4}
+    assert _default_camera_indices(cameras) == {"A": 4, "B": 2}
 
 
-def test_camera_refresh_reasserts_arducam_as_slot_a_after_remembered_swap() -> None:
+def test_camera_refresh_reasserts_arducam_as_slot_b_after_remembered_swap() -> None:
     _app()
     window = DesktopWindow(_FakeDesktopRuntime())
     cameras = [
@@ -455,8 +455,8 @@ def test_camera_refresh_reasserts_arducam_as_slot_a_after_remembered_swap() -> N
 
     window._populate_camera_list(cameras)
 
-    assert window.camera_slot_combos["A"].currentData() == 2
-    assert window.camera_slot_combos["B"].currentData() == 0
+    assert window.camera_slot_combos["A"].currentData() == 0
+    assert window.camera_slot_combos["B"].currentData() == 2
     window.close()
 
 

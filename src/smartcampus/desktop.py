@@ -134,7 +134,7 @@ def _is_arducam_camera(camera: dict) -> bool:
 
 
 def _default_camera_indices(cameras: list[dict]) -> dict[str, int | None]:
-    """Choose the outside Arducam as A, then the inside physical camera as B."""
+    """Choose the inside physical camera as A and the Arducam as B."""
     if not cameras:
         return {"A": None, "B": None}
 
@@ -150,20 +150,27 @@ def _default_camera_indices(cameras: list[dict]) -> dict[str, int | None]:
                 return index
         return None
 
-    primary = first_matching(_is_arducam_camera)
-    if primary is None:
-        primary = first_matching(lambda item: item.get("doorway_role") == "outside_cam")
+    secondary = first_matching(_is_arducam_camera)
+    if secondary is None:
+        secondary = first_matching(lambda item: item.get("doorway_role") == "outside_cam")
+
+    excluded = set() if secondary is None else {secondary}
+    primary = first_matching(lambda item: item.get("doorway_role") == "inside_cam", exclude=excluded)
     if primary is None:
         primary = first_matching(
-            lambda item: item.get("profile_id") not in {None, "", "default"} and not is_virtual(item)
+            lambda item: item.get("profile_id") not in {None, "", "default"} and not is_virtual(item),
+            exclude=excluded,
         )
     if primary is None:
-        primary = first_matching(lambda item: not is_virtual(item))
+        primary = first_matching(lambda item: not is_virtual(item), exclude=excluded)
     if primary is None:
-        primary = int(cameras[0]["index"])
+        primary = secondary if secondary is not None else int(cameras[0]["index"])
 
+    if secondary == primary:
+        secondary = None
     excluded = {primary}
-    secondary = first_matching(lambda item: item.get("doorway_role") == "inside_cam", exclude=excluded)
+    if secondary is None:
+        secondary = first_matching(lambda item: item.get("doorway_role") == "outside_cam", exclude=excluded)
     if secondary is None:
         secondary = first_matching(
             lambda item: item.get("profile_id") not in {None, "", "default"} and not is_virtual(item),
@@ -2085,19 +2092,19 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             for slot_id in self.CAMERA_SLOT_IDS
         }
         default_by_slot = _default_camera_indices(cameras)
-        # Camera A is operationally the outside view. Reassert the named
-        # Arducam after device re-enumeration instead of allowing a stale combo
+        # Reassert the named Arducam as Camera B after device re-enumeration
+        # instead of allowing a stale combo
         # selection from the previous index order to silently swap the feeds.
-        preferred_primary = default_by_slot.get("A")
-        if preferred_primary is not None:
+        preferred_secondary = default_by_slot.get("B")
+        if preferred_secondary is not None:
             preferred_camera = next(
-                (camera for camera in cameras if int(camera["index"]) == preferred_primary),
+                (camera for camera in cameras if int(camera["index"]) == preferred_secondary),
                 None,
             )
             if _is_arducam_camera(preferred_camera or {}):
-                previous_selection["A"] = preferred_primary
-                if previous_selection.get("B") == preferred_primary:
-                    previous_selection["B"] = default_by_slot.get("B")
+                previous_selection["B"] = preferred_secondary
+                if previous_selection.get("A") == preferred_secondary:
+                    previous_selection["A"] = default_by_slot.get("A")
         for slot_id, combo in self.camera_slot_combos.items():
             combo.blockSignals(True)
             combo.clear()

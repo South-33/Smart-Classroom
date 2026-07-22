@@ -11,7 +11,7 @@ This file is the camera ledger for the SmartCampus doorway pilot. It records the
 - The hall-facing camera produces provisional passage evidence. The inside-facing camera confirms arrival when both cameras are installed.
 - Camera frames are captured at their negotiated requested rates. The Jetson processes the newest available frame at roughly `5-15 FPS`; stale captured frames are discarded rather than queued.
 - The two cameras are intentionally distinct. Do not force them to share resolution, aspect ratio, FOV, transport, or native FPS.
-- The desktop automatically places a discovered Arducam B0497 in `Camera A` and the ELP in `Camera B`, including after Linux device indexes change. Runtime roles still follow the matched camera profile rather than the UI slot, so doorway semantics remain correct if an operator deliberately changes a selection.
+- The desktop automatically places the ELP in `Camera A` and a discovered Arducam B0497 in `Camera B`, including after Linux device indexes change. Runtime roles still follow the matched camera profile rather than the UI slot, so doorway semantics remain correct if an operator deliberately changes a selection.
 
 ## Outside Camera: Arducam B0497 / IMX678
 
