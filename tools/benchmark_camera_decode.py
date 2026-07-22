@@ -22,11 +22,11 @@ def gstreamer_pipeline(
 ) -> str:
     if not hardware:
         return gstreamer_mjpeg_pipeline(camera_index, width, height, fps)
-    decoder = "nvjpegdec ! nvvidconv ! video/x-raw,format=I420" if hardware else "jpegdec"
     return (
         f"v4l2src device=/dev/video{camera_index} io-mode=2 ! "
         f"image/jpeg,width={width},height={height},framerate={fps}/1 ! "
-        f"{decoder} ! videoconvert ! video/x-raw,format=BGR ! "
+        "nvv4l2decoder mjpeg=1 ! nvvidconv ! video/x-raw,format=BGRx ! "
+        "videoconvert ! video/x-raw,format=BGR ! "
         "appsink drop=true max-buffers=1 sync=false"
     )
 
