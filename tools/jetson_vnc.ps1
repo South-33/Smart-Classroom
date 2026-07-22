@@ -1,15 +1,15 @@
 <#
 .SYNOPSIS
-Open the Jetson's physical GNOME desktop through a secure SSH tunnel.
+Open the independent SmartCampus operator desktop through a secure SSH tunnel.
 
 .DESCRIPTION
-Selects the first reachable configured Jetson route, reuses an existing local
-port 5902 tunnel when present, or starts a hidden SSH tunnel from local 5902 to
-the Jetson-local x11vnc listener on port 5900. TigerVNC is launched when found.
+The default operator session is a stable 1920x1080 virtual desktop on Jetson
+port 5901 and local port 5904. `screen` opens the physical display mirror on
+Jetson port 5900 through the legacy local port 5902.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("open", "install", "uninstall", "status")]
+    [ValidateSet("open", "screen", "install", "uninstall", "status")]
     [string]$Mode = "open"
 )
 
@@ -21,9 +21,10 @@ $taskName = "SmartCampus Jetson VNC Tunnel"
 $tunnelLauncher = Join-Path $PSScriptRoot "jetson_vnc_tunnel.vbs"
 
 function Test-LocalVncPort {
+    param([int]$Port)
     $client = [Net.Sockets.TcpClient]::new()
     try {
-        $pending = $client.BeginConnect("127.0.0.1", 5902, $null, $null)
+        $pending = $client.BeginConnect("127.0.0.1", $Port, $null, $null)
         if (-not $pending.AsyncWaitHandle.WaitOne(400, $false)) { return $false }
         $client.EndConnect($pending)
         return $true
@@ -86,14 +87,19 @@ if ($Mode -eq "status") {
             Write-Host ("VNC autostart: {0}; last exit code {1}" -f $task.State, $info.LastTaskResult)
         }
     }
-    Write-Host ("Local tunnel : {0}" -f $(if (Test-LocalVncPort) { "ready" } else { "not ready" }))
+    Write-Host ("Operator tunnel : {0}" -f $(if (Test-LocalVncPort -Port 5904) { "ready" } else { "not ready" }))
+    Write-Host ("Physical tunnel : {0}" -f $(if (Test-LocalVncPort -Port 5902) { "ready" } else { "not ready" }))
     exit 0
 }
 
-if (-not (Test-LocalVncPort)) {
+$localPort = if ($Mode -eq "screen") { 5902 } else { 5904 }
+$remotePort = if ($Mode -eq "screen") { 5900 } else { 5901 }
+$sessionLabel = if ($Mode -eq "screen") { "physical screen" } else { "operator desktop" }
+
+if (-not (Test-LocalVncPort -Port $localPort)) {
     $sshArgs = @(
         "-N", "-T",
-        "-L", "127.0.0.1:5902:127.0.0.1:5900",
+        "-L", "127.0.0.1:${localPort}:127.0.0.1:${remotePort}",
         "-o", "ExitOnForwardFailure=yes",
         "-o", "ServerAliveInterval=30",
         "-o", "ServerAliveCountMax=3",
@@ -106,16 +112,16 @@ if (-not (Test-LocalVncPort)) {
     foreach ($attempt in 1..20) {
         Start-Sleep -Milliseconds 250
         if ($process.HasExited) { break }
-        if (Test-LocalVncPort) { $ready = $true; break }
+        if (Test-LocalVncPort -Port $localPort) { $ready = $true; break }
     }
     if (-not $ready) {
         if (-not $process.HasExited) { Stop-Process -Id $process.Id }
         throw "Could not create the VNC tunnel through $($JetsonDefaults.HostName). Run '.\dev.ps1 jetson doctor' to check SSH authorization."
     }
-    Write-Host ("VNC tunnel ready: localhost:5902 -> {0}:localhost:5900 (PID {1})" -f $JetsonDefaults.HostName, $process.Id)
+    Write-Host ("VNC tunnel ready: localhost:{0} -> {1}:localhost:{2} (PID {3})" -f $localPort, $JetsonDefaults.HostName, $remotePort, $process.Id)
 }
 else {
-    Write-Host "Reusing the VNC tunnel already listening on localhost:5902."
+    Write-Host "Reusing the VNC tunnel already listening on localhost:$localPort."
 }
 
 $viewerCandidates = @(@(
@@ -125,9 +131,9 @@ $viewerCandidates = @(@(
 ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -Unique)
 
 if ($viewerCandidates.Count) {
-    Start-Process -FilePath $viewerCandidates[0] -ArgumentList "127.0.0.1:5902"
-    Write-Host "TigerVNC opened."
+    Start-Process -FilePath $viewerCandidates[0] -ArgumentList "-Scale=AutoFit", "127.0.0.1:$localPort"
+    Write-Host "TigerVNC opened the $sessionLabel."
 }
 else {
-    Write-Host "TigerVNC was not found; connect any VNC viewer to 127.0.0.1:5902."
+    Write-Host "TigerVNC was not found; connect any VNC viewer to 127.0.0.1:$localPort."
 }

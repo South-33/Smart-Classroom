@@ -17,10 +17,13 @@ import numpy as np
 import cv2
 
 from .backends import backend_id_for_name
+from .camera_selection import default_camera_indices as _default_camera_indices
+from .camera_selection import is_arducam_camera as _is_arducam_camera
 from .config import default_app_config, default_config_payload
 from .hosted_enrollment import HostedEnrollmentPuller, hosted_enrollment_puller_from_env
 from .jetson_performance import JetsonPerformanceLease
 from .logging_config import configure_application_logging, preload_onnxruntime
+from .preview_ipc import PreviewStreamReader, default_ipc_dir, read_status
 from .jobs import CURRENT_METRIC_WINDOW_SECONDS, ROLLING_METRIC_WINDOW_SECONDS
 from .runtime import SmartCampusRuntime
 
@@ -93,6 +96,7 @@ DIAGNOSTIC_HISTORY_SECONDS = 30.0
 ROOT_DIR = Path(__file__).resolve().parents[2]
 JETSON_RUNTIME_CONFIG = ROOT_DIR / ".codex" / "jetson_runtime_config.json"
 SMARTCAMPUS_CONFIG_ENV = "SMARTCAMPUS_CONFIG"
+EXTERNAL_ENGINE_STALE_SECONDS = 2.0
 
 
 def _fullscreen_layout_direction(
@@ -121,64 +125,6 @@ def _fps_from_timestamp_window(timestamps_ms: deque[float], current_timestamp_ms
     if elapsed_ms <= 0.0:
         return None
     return (len(values) - 1) * 1000.0 / elapsed_ms
-
-
-def _is_arducam_camera(camera: dict) -> bool:
-    identifiers = (
-        camera.get("profile_id"),
-        camera.get("name"),
-        camera.get("system_name_hint"),
-    )
-    normalized = " ".join(str(value or "").casefold() for value in identifiers)
-    return "arducam" in normalized or "b0497" in normalized
-
-
-def _default_camera_indices(cameras: list[dict]) -> dict[str, int | None]:
-    """Choose the inside physical camera as A and the Arducam as B."""
-    if not cameras:
-        return {"A": None, "B": None}
-
-    def is_virtual(camera: dict) -> bool:
-        name = str(camera.get("name") or "").casefold()
-        return any(marker in name for marker in ("virtual", "obs camera", "manycam", "ndi video"))
-
-    def first_matching(predicate, *, exclude: set[int] | None = None) -> int | None:
-        excluded = exclude or set()
-        for camera in cameras:
-            index = int(camera["index"])
-            if index not in excluded and predicate(camera):
-                return index
-        return None
-
-    secondary = first_matching(_is_arducam_camera)
-    if secondary is None:
-        secondary = first_matching(lambda item: item.get("doorway_role") == "outside_cam")
-
-    excluded = set() if secondary is None else {secondary}
-    primary = first_matching(lambda item: item.get("doorway_role") == "inside_cam", exclude=excluded)
-    if primary is None:
-        primary = first_matching(
-            lambda item: item.get("profile_id") not in {None, "", "default"} and not is_virtual(item),
-            exclude=excluded,
-        )
-    if primary is None:
-        primary = first_matching(lambda item: not is_virtual(item), exclude=excluded)
-    if primary is None:
-        primary = secondary if secondary is not None else int(cameras[0]["index"])
-
-    if secondary == primary:
-        secondary = None
-    excluded = {primary}
-    if secondary is None:
-        secondary = first_matching(lambda item: item.get("doorway_role") == "outside_cam", exclude=excluded)
-    if secondary is None:
-        secondary = first_matching(
-            lambda item: item.get("profile_id") not in {None, "", "default"} and not is_virtual(item),
-            exclude=excluded,
-        )
-    if secondary is None:
-        secondary = first_matching(lambda item: not is_virtual(item), exclude=excluded)
-    return {"A": primary, "B": secondary}
 
 
 class _PreviewFreshnessMonitor:
@@ -728,11 +674,23 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         *,
         hosted_enrollment_puller: HostedEnrollmentPuller | None = None,
         terminal_mode: bool = False,
+        external_engine_mode: bool = False,
+        ipc_dir: Path | None = None,
     ) -> None:
         super().__init__()
         self.runtime = runtime
         self.hosted_enrollment_puller = hosted_enrollment_puller
         self.terminal_mode = bool(terminal_mode)
+        self.external_engine_mode = bool(external_engine_mode)
+        self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
+        self.external_preview_readers = {
+            slot_id: PreviewStreamReader(slot_id, ipc_dir=self.ipc_dir)
+            for slot_id in self.CAMERA_SLOT_IDS
+        }
+        self.external_preview_sequences = {slot_id: -1 for slot_id in self.CAMERA_SLOT_IDS}
+        self.external_engine_status: dict[str, Any] | None = None
+        self._last_external_status_read = 0.0
+        self._external_status_read_interval = 0.25
         self.presets: list[dict] = []
         self.events: list[dict] = []
         self.suites: list[dict] = []
@@ -810,6 +768,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.diagnostic_history_key: str | None = None
         self._last_identity_profile_refresh = 0.0
         self._identity_profile_refresh_interval = 2.0
+        self._last_benchmark_refresh = 0.0
+        self._benchmark_refresh_interval = 2.0
         self._current_doorway_events: list[dict] = []
         self._current_reconciled_entry_events: list[dict] = []
         self._current_passage_decision: dict | None = None
@@ -838,6 +798,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.camera_controls_timer.setInterval(500)
         self.camera_controls_timer.timeout.connect(self._poll_camera_control_values)
         self.camera_controls_timer.start()
+        if self.external_engine_mode:
+            self.camera_controls_timer.stop()
 
         self.system_resources_timer = QTimer(self)
         self.system_resources_timer.setInterval(2000)
@@ -858,9 +820,16 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._refresh_presets()
         self._refresh_runtime_state()
         self._refresh_benchmarks()
+        self._last_benchmark_refresh = time.monotonic()
         self._sync_camera_ui_state()
         if self.terminal_mode:
             QTimer.singleShot(0, self._start_terminal_mode)
+        if self.external_engine_mode:
+            self.run_toggle_button.setText("RESTART ENGINE")
+            self.run_toggle_button.setEnabled(True)
+            self.run_toggle_button.setToolTip("Click to restart or stop the background 24/7 AI engine service")
+            if self.external_engine_status is None:
+                self.status_chip.setText("CONNECTING")
 
     def _start_terminal_mode(self) -> None:
         """Start the selected physical cameras and enter the touch display view."""
@@ -2079,6 +2048,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _refresh_runtime_state(self) -> None:
         self._stop_camera_preview()
+        if self.external_engine_mode:
+            self._tick_external_engine()
+            self._refresh_active_enrollment()
+            return
         self._refresh_cameras()
         if not self.current_camera_devices:
             self.status_message.setText("Ready. No native camera inputs found.")
@@ -2137,6 +2110,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._sync_camera_ui_state()
 
     def _refresh_cameras(self) -> None:
+        if self.external_engine_mode:
+            self._tick_external_engine()
+            return
         self._stop_camera_preview()
         if hasattr(self.runtime, "refresh_camera_devices"):
             self.runtime.refresh_camera_devices()
@@ -2250,6 +2226,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 selected_suite_row = row
         if selected_suite_row >= 0:
             self.suite_list.setCurrentRow(selected_suite_row)
+        self._last_benchmark_refresh = time.monotonic()
+
+    def _refresh_benchmarks_if_due(self) -> None:
+        now = time.monotonic()
+        if now - self._last_benchmark_refresh < self._benchmark_refresh_interval:
+            return
+        self._refresh_benchmarks()
 
     def _selected_preset(self) -> dict | None:
         current = self.preset_list.currentItem()
@@ -2494,7 +2477,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         payloads = {
             slot_id: payload
             for slot_id, payload in self.camera_job_payloads.items()
-            if slot_id in self.active_camera_job_ids and payload is not None
+            if (self.external_engine_mode or slot_id in self.active_camera_job_ids) and payload is not None
         }
         if not payloads:
             return {}
@@ -2702,6 +2685,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self._sync_camera_ui_state()
 
     def _preview_selected_camera(self, _slot_id: str) -> None:
+        if self.external_engine_mode:
+            self._tick_external_engine()
+            return
         if (
             self.source_mode.currentText() != "Camera"
             or self.current_job_id is not None
@@ -2979,7 +2965,135 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 self.frame_summary.setText(self.stage_meta_labels[self.focused_stream_slot].text())
             self._sync_camera_ui_state()
 
+    @staticmethod
+    def _external_track_payload(track: dict[str, Any]) -> dict[str, Any]:
+        """Fill optional live-track fields expected by the desktop tables."""
+        return {
+            "track_id": track.get("track_id", -1),
+            "bbox": track.get("bbox"),
+            "label": track.get("label") or "Unknown",
+            "is_known": bool(track.get("is_known")),
+            "candidate_score": track.get("candidate_score"),
+            "decision_status": track.get("decision_status") or "unknown",
+            "decision_label": track.get("decision_label"),
+            "decision_score": track.get("decision_score"),
+            "decision_reason": track.get("decision_reason") or "",
+            "face_match_status": track.get("face_match_status") or "unknown",
+            "face_bbox": track.get("face_bbox"),
+            "face_rejection_reason": track.get("face_rejection_reason") or "",
+            "sample_state": track.get("sample_state") or "idle",
+            "face_hits": int(track.get("face_hits") or 0),
+            "face_checks": int(track.get("face_checks") or 0),
+            "enrollment_session": track.get("enrollment_session"),
+        }
+
+    def _tick_external_engine(self) -> None:
+        now = time.monotonic()
+        status_refreshed = False
+        if now - self._last_external_status_read >= self._external_status_read_interval:
+            self.external_engine_status = read_status(
+                ipc_dir=self.ipc_dir,
+                max_age_seconds=EXTERNAL_ENGINE_STALE_SECONDS,
+            )
+            self._last_external_status_read = now
+            status_refreshed = True
+        status = self.external_engine_status
+        if status is None or status.get("state") not in {"starting", "running"}:
+            if status_refreshed:
+                state = "OFFLINE" if status is None else str(status.get("state") or "offline").upper()
+                self.status_chip.setText(state)
+                self.status_message.setText("Detached pipeline is offline; the operator UI will reconnect automatically")
+                self.run_toggle_button.setText("▶  START ENGINE")
+                self.run_toggle_button.setObjectName("primaryBtn")
+                self.run_toggle_button.setStyleSheet("")
+                for slot_id in self.CAMERA_SLOT_IDS:
+                    self.stage_meta_labels[slot_id].setText(f"Camera {slot_id}: engine offline")
+                    self.stage_labels[slot_id].setText("PIPELINE OFFLINE")
+            return
+
+        self.run_toggle_button.setText("■  TERMINATE ENGINE")
+        self.run_toggle_button.setObjectName("dangerBtn")
+        self.run_toggle_button.setStyleSheet("")
+
+        jobs = status.get("jobs") or {}
+        if status_refreshed:
+            cameras = [
+                payload.get("camera")
+                for slot_id in self.CAMERA_SLOT_IDS
+                for payload in [jobs.get(slot_id) or {}]
+                if isinstance(payload.get("camera"), dict)
+            ]
+            discovered_indices = {int(camera["index"]) for camera in cameras if camera.get("index") is not None}
+            current_indices = {int(camera["index"]) for camera in self.current_camera_devices}
+            if discovered_indices and discovered_indices != current_indices:
+                self._populate_camera_list(cameras)
+            engine_ready = status.get("state") == "running"
+            running_count = sum(1 for payload in jobs.values() if payload.get("status") == "running")
+            self.status_chip.setText(
+                f"RUNNING x{running_count}" if engine_ready else "STARTING"
+            )
+            self.status_message.setText("Attached to the standalone Jetson pipeline")
+        combined_inside: list[str] = []
+        for slot_id in self.CAMERA_SLOT_IDS:
+            payload = jobs.get(slot_id) or {}
+            metrics = payload.get("metrics") or {}
+            tracks = [self._external_track_payload(track) for track in payload.get("tracks") or []]
+            for label in payload.get("confirmed_inside_labels") or []:
+                if label not in combined_inside:
+                    combined_inside.append(label)
+            frame = self.external_preview_readers[slot_id].read(
+                after_sequence=self.external_preview_sequences[slot_id]
+            )
+            if frame is not None and frame.age_seconds <= EXTERNAL_ENGINE_STALE_SECONDS:
+                self.external_preview_sequences[slot_id] = frame.sequence
+                if self._should_render_slot(
+                    slot_id,
+                    self.live_last_render_time_by_slot,
+                    stream_count=max(1, len(jobs)),
+                    now=now,
+                ):
+                    self._set_stage_from_frame(frame.frame, slot_id=slot_id)
+            if status_refreshed:
+                camera = payload.get("camera") or {}
+                camera_name = camera.get("name") or f"Camera {slot_id}"
+                processed_fps = metrics.get("current_processed_fps", metrics.get("processed_fps"))
+                width = metrics.get("source_width")
+                height = metrics.get("source_height")
+                parts = [str(payload.get("status") or "starting").upper()]
+                if width and height:
+                    parts.append(f"{width}x{height}")
+                if processed_fps is not None:
+                    parts.append(f"AI {float(processed_fps):.1f} FPS")
+                self.stage_meta_labels[slot_id].setText(f"{camera_name} | " + " | ".join(parts))
+                self.camera_job_payloads[slot_id] = {
+                    **payload,
+                    "metrics": metrics,
+                    "tracks": tracks,
+                }
+
+        if not status_refreshed:
+            return
+        if self.focused_stream_slot in self.CAMERA_SLOT_IDS:
+            focused = self.camera_job_payloads.get(self.focused_stream_slot) or {}
+            self._update_metrics(focused.get("metrics") or {})
+            self._update_tracks(focused.get("tracks") or [])
+            self._update_events(
+                focused.get("events") or [],
+                focused.get("reconciled_entry_events") or [],
+                focused.get("passage_decision"),
+                focused.get("entry_shadow_confirmation"),
+                combined_inside,
+            )
+        else:
+            self._update_tracks([])
+            self._update_events([], confirmed_inside_labels=combined_inside)
+            self._update_metrics(self._aggregate_camera_payloads())
+        self._set_metric_mode("run")
+
     def _tick_live_stage(self) -> None:
+        if self.external_engine_mode:
+            self._tick_external_engine()
+            return
         if not self.active_camera_job_ids:
             return
         stream_count = max(1, len(self.active_camera_job_ids))
@@ -3049,12 +3163,33 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         )
 
     def _toggle_run(self) -> None:
+        if self.external_engine_mode:
+            self._handle_external_engine_control()
+            return
         if self.stopping_camera_job_ids or self.stopping_job_id is not None:
             return
         if self.active_camera_job_ids or self.current_job_id is not None:
             self._stop_run()
         else:
             self._start_run()
+
+    def _handle_external_engine_control(self) -> None:
+        status = self.external_engine_status
+        is_running = status is not None and status.get("state") in {"starting", "running"}
+        if is_running:
+            self.status_chip.setText("STOPPING")
+            self.status_message.setText("Stopping smartcampus-engine.service...")
+            subprocess.Popen(["systemctl", "--user", "stop", "smartcampus-engine.service"])
+            self.run_toggle_button.setText("▶  START ENGINE")
+            self.run_toggle_button.setObjectName("primaryBtn")
+            self.run_toggle_button.setStyleSheet("")
+        else:
+            self.status_chip.setText("STARTING")
+            self.status_message.setText("Starting smartcampus-engine.service...")
+            subprocess.Popen(["systemctl", "--user", "start", "smartcampus-engine.service"])
+            self.run_toggle_button.setText("■  TERMINATE ENGINE")
+            self.run_toggle_button.setObjectName("dangerBtn")
+            self.run_toggle_button.setStyleSheet("")
 
     def _set_run_button_running(self) -> None:
         self.run_toggle_button.setText("■  TERMINATE")
@@ -3377,7 +3512,9 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
     def _refresh_loop(self) -> None:
         self._refresh_hosted_enrollment_status()
         self._refresh_active_enrollment_if_due()
-        self._refresh_benchmarks()
+        self._refresh_benchmarks_if_due()
+        if self.external_engine_mode:
+            return
         if self.active_camera_job_ids or self.stopping_camera_job_ids:
             self._refresh_camera_job_group()
             return
@@ -3614,7 +3751,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _refresh_hosted_enrollment_status(self) -> None:
         if self.hosted_enrollment_puller is None:
-            self.status_message.setText("READY")
+            if not self.external_engine_mode:
+                self.status_message.setText("READY")
+            return
+        if self.external_engine_mode:
             return
         self.status_message.setText(self.hosted_enrollment_puller.status_text())
 
@@ -3979,6 +4119,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         frame = np.ascontiguousarray(frame)
         height, width = frame.shape[:2]
         bytes_per_line = int(frame.strides[0])
+        # Detach once from NumPy-owned memory. Both labels can then share Qt's
+        # implicitly shared image storage safely after this method returns.
         image = QImage(frame.data, width, height, bytes_per_line, QImage.Format.Format_BGR888).copy()
         if target_label is None:
             return
@@ -4024,8 +4166,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         window.labels[slot_id].setFrameImage(image)
 
     def _show_visible_feeds_fullscreen(self) -> None:
-        slots = [slot_id for slot_id, card in self.stage_cards.items() if card.isVisible()]
-        self._show_stage_fullscreen(slots or ["A"])
+        slots = [slot_id for slot_id in ("A", "B") if slot_id in self.stage_labels]
+        self._show_stage_fullscreen(slots if len(slots) == 2 else ["A", "B"])
 
     def _show_stage_fullscreen(self, slot_ids: list[str]) -> None:
         slots = [slot_id for slot_id in slot_ids if slot_id in self.stage_labels]
@@ -4455,6 +4597,17 @@ def parse_args(argv: list[str] | None = None) -> tuple[argparse.Namespace, list[
         action="store_true",
         help="Auto-start the default physical cameras and open the touch fullscreen view.",
     )
+    parser.add_argument(
+        "--external-engine",
+        action="store_true",
+        help="Attach to the standalone engine IPC without opening cameras or loading GPU providers.",
+    )
+    parser.add_argument(
+        "--ipc-dir",
+        type=Path,
+        default=default_ipc_dir(),
+        help="Shared preview/status directory used by the standalone engine.",
+    )
     return parser.parse_known_args(argv)
 
 
@@ -4483,29 +4636,39 @@ def main() -> None:  # pragma: no cover - exercised manually when desktop deps a
     if QApplication is None:
         raise RuntimeError("PySide6 is not installed. Run: pip install -e .[desktop]")
     args, qt_args = parse_args(sys.argv[1:])
+    if args.terminal and args.external_engine:
+        raise SystemExit("--terminal and --external-engine are mutually exclusive")
     configure_application_logging()
     if _looks_like_jetson():
+        # This also captures ONNX Runtime's harmless missing-DRM-vendor probe
+        # warning before any optional desktop path imports ORT indirectly.
         preload_onnxruntime()
-    performance_lease = JetsonPerformanceLease()
-    performance_lease.acquire()
+    performance_lease = None if args.external_engine else JetsonPerformanceLease()
+    if performance_lease is not None:
+        performance_lease.acquire()
     try:
         app = QApplication([sys.argv[0], *qt_args])
         app.setApplicationName("SmartCampus Desktop")
-        app.aboutToQuit.connect(performance_lease.release)
+        if performance_lease is not None:
+            app.aboutToQuit.connect(performance_lease.release)
         runtime = SmartCampusRuntime(
             config_path=resolve_desktop_config_path(args.config),
-            performance_activity_callback=performance_lease.notify_person_activity,
+            performance_activity_callback=(
+                None if performance_lease is None else performance_lease.notify_person_activity
+            ),
         )
         hosted_enrollment_puller = hosted_enrollment_puller_from_env(
             runtime,
             limit=1 if args.terminal else 3,
         )
-        if hosted_enrollment_puller is not None and not args.terminal:
+        if hosted_enrollment_puller is not None and not args.terminal and not args.external_engine:
             hosted_enrollment_puller.start()
         window = DesktopWindow(
             runtime,
             hosted_enrollment_puller=hosted_enrollment_puller,
             terminal_mode=args.terminal,
+            external_engine_mode=args.external_engine,
+            ipc_dir=args.ipc_dir,
         )
         window.show()
 
@@ -4521,7 +4684,8 @@ def main() -> None:  # pragma: no cover - exercised manually when desktop deps a
             QTimer.singleShot(0, hosted_enrollment_puller.start)
         exit_code = app.exec()
     finally:
-        performance_lease.release()
+        if performance_lease is not None:
+            performance_lease.release()
     raise SystemExit(exit_code)
 
 

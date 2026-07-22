@@ -72,6 +72,22 @@ def _build_face_config(
     face_check_interval: int
 ) -> dict:
     return {
+        "face_det_size": [640, 640],
+        "face_providers": list(DEFAULT_FACE_PROVIDERS),
+        "adaface_model_path": adaface_model_path,
+        "opencv_face_detector": opencv_face_detector,
+        "opencv_face_recognizer": opencv_face_recognizer
+    }
+
+
+def _build_face_config(
+    *,
+    min_face_size: int,
+    min_det_score: float,
+    min_blur_score: float,
+    face_check_interval: int
+) -> dict:
+    return {
         "min_face_size": min_face_size,
         "min_det_score": min_det_score,
         "min_blur_score": min_blur_score,
@@ -79,7 +95,7 @@ def _build_face_config(
         "match_threshold": 0.62,
         "match_margin": 0.08,
         "min_track_face_hits": 3,
-        "max_face_checks_per_track": None,
+        "max_face_checks_per_track": 5,
         "face_check_interval": face_check_interval,
         "enrollment_pose": dict(DEFAULT_ENROLLMENT_POSE)
     }

@@ -7,6 +7,8 @@ from pathlib import Path
 from PySide6.QtWidgets import QApplication, QBoxLayout
 import numpy as np
 
+from smartcampus.preview_ipc import PreviewStreamWriter, write_status
+
 from smartcampus.desktop import (
     _FullscreenStageWindow,
     _default_camera_indices,
@@ -51,6 +53,62 @@ def test_fullscreen_window_switches_between_side_and_stack() -> None:
     assert window.mode_buttons["vertical"].isChecked()
 
     window.close()
+
+
+def test_external_engine_mode_reads_ipc_without_enumerating_cameras(tmp_path) -> None:
+    _app()
+    runtime = _FakeDesktopRuntime()
+    runtime.runtime_cameras = lambda: (_ for _ in ()).throw(AssertionError("must not enumerate cameras"))
+    camera_a = {
+        "index": 2,
+        "name": "16MP USB Camera",
+        "profile_id": "jetson_16mp_usb",
+        "doorway_role": "inside_cam",
+    }
+    camera_b = {
+        "index": 0,
+        "name": "Arducam B0497",
+        "profile_id": "jetson_arducam_b0497",
+        "doorway_role": "outside_cam",
+    }
+    with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=32, max_height=24) as writer:
+        writer.publish(np.full((24, 32, 3), 80, dtype=np.uint8), frame_index=7)
+        write_status(
+            {
+                "state": "running",
+                "pid": 99,
+                "jobs": {
+                    "A": {
+                        "job_id": "external-a",
+                        "camera": camera_a,
+                        "status": "running",
+                        "error": None,
+                        "metrics": {"current_processed_fps": 12.5, "source_width": 2320, "source_height": 1744},
+                        "tracks": [],
+                        "confirmed_inside_labels": ["Student One"],
+                    },
+                    "B": {
+                        "job_id": "external-b",
+                        "camera": camera_b,
+                        "status": "running",
+                        "error": None,
+                        "metrics": {"current_processed_fps": 20.0, "source_width": 1920, "source_height": 1080},
+                        "tracks": [],
+                        "confirmed_inside_labels": [],
+                    },
+                },
+            },
+            ipc_dir=tmp_path,
+        )
+        window = DesktopWindow(runtime, external_engine_mode=True, ipc_dir=tmp_path)
+        window._tick_external_engine()
+
+        assert window.status_chip.text() == "RUNNING x2"
+        assert window.run_toggle_button.isEnabled() is True
+        assert window.external_preview_sequences["A"] > 0
+        assert {camera["index"] for camera in window.current_camera_devices} == {0, 2}
+        assert "Student One" in window.inside_occupancy_summary.text()
+        window.close()
 
 
 class _FakeDesktopRuntime:
