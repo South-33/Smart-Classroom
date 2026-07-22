@@ -118,6 +118,7 @@ class SimFrame:
     track_id: int
     bbox_xyxy: tuple[int, int, int, int] | None
     visible_fraction: float
+    keypoints: np.ndarray | None = None
 
 
 @dataclass(slots=True)
@@ -850,6 +851,7 @@ def _generate_sample(
         centers_y.append(y)
         x += math.sin((t * math.tau * sway_frequency) + sway_phase) * sway_amplitude
         bbox = _project_body_bbox(scene, x, y, body_width, body_height)
+        keypts = _project_body_pose_keypoints(scene, x, y, body_height, torso_yaw_deg=0.0, gait_phase=t * math.tau * 2.0) if bbox is not None else None
         visible = 0.0
         if bbox is not None:
             bbox, visible = _clip_bbox(bbox, scene.camera.width, scene.camera.height)
@@ -857,17 +859,21 @@ def _generate_sample(
                 bbox = _jitter_bbox(observation_rng, bbox, jitter_px, scene.camera.width, scene.camera.height)
         if observation_rng.random() < missing_frame_rate:
             bbox = None
+            keypts = None
             visible = 0.0
         if negative_subtype in {"track_loss_before_commit", "inside_track_loss"} and t >= 0.72:
             bbox = None
+            keypts = None
             visible = 0.0
         if dropout_start_fraction is not None and t >= dropout_start_fraction:
             bbox = None
+            keypts = None
             visible = 0.0
         if negative_subtype == "queue_follower" and progress < 0.52:
             # The leader owns the same line of sight. The follower becomes a
             # fresh observable track only after the leader clears the terminal.
             bbox = None
+            keypts = None
             visible = 0.0
         if bbox is not None and observation_rng.random() < fragmentation_rate:
             current_track_id += 1
@@ -881,6 +887,7 @@ def _generate_sample(
                 track_id=current_track_id,
                 bbox_xyxy=bbox,
                 visible_fraction=round(visible, 4),
+                keypoints=keypts,
             )
         )
     max_center_y = max(centers_y) if centers_y else y_start
@@ -1508,6 +1515,62 @@ def _project_body_bbox(scene: SimScene, x: float, y: float, body_width: float, b
     return min(xs), min(ys), max(xs), max(ys)
 
 
+def _project_body_pose_keypoints(
+    scene: SimScene,
+    x: float,
+    y: float,
+    body_height: float,
+    torso_yaw_deg: float = 0.0,
+    gait_phase: float = 0.0,
+) -> np.ndarray:
+    """Project 17 3D COCO body keypoints using the scene's exact camera calibration."""
+    import numpy as np
+
+    arm_offset = math.sin(gait_phase) * 0.25
+    leg_offset = math.sin(gait_phase) * 0.30
+
+    joints_local = [
+        (0.0, 0.0, body_height * 0.92),            # 0: Nose
+        (-0.06, -0.02, body_height * 0.94),        # 1: L_Eye
+        (0.06, -0.02, body_height * 0.94),         # 2: R_Eye
+        (-0.12, -0.08, body_height * 0.93),        # 3: L_Ear
+        (0.12, -0.08, body_height * 0.93),         # 4: R_Ear
+        (-0.20, 0.0, body_height * 0.78),          # 5: L_Shoulder
+        (0.20, 0.0, body_height * 0.78),           # 6: R_Shoulder
+        (-0.24, -arm_offset, body_height * 0.58),  # 7: L_Elbow
+        (0.24, arm_offset, body_height * 0.58),   # 8: R_Elbow
+        (-0.28, -arm_offset * 1.2, body_height * 0.38), # 9: L_Wrist
+        (0.28, arm_offset * 1.2, body_height * 0.38),  # 10: R_Wrist
+        (-0.12, 0.0, body_height * 0.50),          # 11: L_Hip
+        (0.12, 0.0, body_height * 0.50),           # 12: R_Hip
+        (-0.14, leg_offset, body_height * 0.28),   # 13: L_Knee
+        (0.14, -leg_offset, body_height * 0.28),  # 14: R_Knee
+        (-0.15, leg_offset * 1.1, 0.05),          # 15: L_Ankle
+        (0.15, -leg_offset * 1.1, 0.05),         # 16: R_Ankle
+    ]
+
+    yaw_rad = math.radians(torso_yaw_deg)
+    cos_y, sin_y = math.cos(yaw_rad), math.sin(yaw_rad)
+
+    keypoints_2d = np.zeros((17, 3), dtype=np.float32)
+
+    for i, (lx, ly, lz) in enumerate(joints_local):
+        rx = (lx * cos_y) - (ly * sin_y)
+        ry = (lx * sin_y) + (ly * cos_y)
+        point_3d = (x + rx, y + ry, lz)
+        proj = _project_point(scene.camera, point_3d)
+
+        if proj is not None:
+            px, py = proj
+            in_frame = (0 <= px < scene.camera.width) and (0 <= py < scene.camera.height)
+            conf = 0.90 if in_frame else 0.0
+            keypoints_2d[i] = [px, py, conf]
+        else:
+            keypoints_2d[i] = [-999.0, -999.0, 0.0]
+
+    return keypoints_2d
+
+
 def _project_point(camera: SimCamera, point: tuple[float, float, float]) -> tuple[float, float] | None:
     px, py, pz = point
     cx, cy, cz = camera.position
@@ -1605,12 +1668,18 @@ def _visible_frame_count(frames: Iterable[SimFrame]) -> int:
 
 
 def _sample_to_dict(sample: SimSample) -> dict:
+    frames_json = []
+    for frame in sample.frames:
+        fdict = asdict(frame)
+        if fdict.get("keypoints") is not None:
+            fdict["keypoints"] = fdict["keypoints"].tolist() if hasattr(fdict["keypoints"], "tolist") else list(fdict["keypoints"])
+        frames_json.append(fdict)
     return {
         "sample_id": sample.sample_id,
         "label": sample.label,
         "negative_subtype": sample.negative_subtype,
         "params": sample.params,
-        "frames": [asdict(frame) for frame in sample.frames],
+        "frames": frames_json,
     }
 
 
