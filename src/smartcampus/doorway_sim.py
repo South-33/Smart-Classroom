@@ -78,6 +78,8 @@ class SimConfig:
     forced_tail_dropout_rate: float = 0.20
     forced_tail_dropout_min_fraction: float = 0.35
     forced_tail_dropout_max_fraction: float = 0.92
+    late_reacquisition_rate: float = 0.25
+    late_reacquisition_max_start_fraction: float = 0.65
     min_body_height: float = 1.45
     max_body_height: float = 1.95
     min_body_width: float = 0.36
@@ -831,6 +833,9 @@ def _generate_sample(
             )
         )
         dropout_start_fraction = observation_rng.uniform(dropout_min, dropout_max)
+    late_spawn_fraction = None
+    if observation_rng.random() < 0.25:
+        late_spawn_fraction = observation_rng.uniform(0.30, 0.65)
     for frame_index in range(frame_count):
         t = frame_index / max(1, frame_count - 1)
         progress = _ease_in_out(t)
@@ -866,6 +871,10 @@ def _generate_sample(
             keypts = None
             visible = 0.0
         if dropout_start_fraction is not None and t >= dropout_start_fraction:
+            bbox = None
+            keypts = None
+            visible = 0.0
+        if late_spawn_fraction is not None and t < late_spawn_fraction:
             bbox = None
             keypts = None
             visible = 0.0
