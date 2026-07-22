@@ -496,9 +496,12 @@ def _geometry_values(frame_series: list[dict[str, float | bool]], params: dict, 
     tail_points = tail_points or [valid_points[-1]]
     head_points = head_points or [valid_points[0]]
 
-    door_center_x = float(params.get("door_center_x") or 0.0)
-    door_half_width = float(params.get("door_width") or 1.05) * 0.5
-    entry_commit_y = float(params.get("entry_commit_y") or -0.18)
+    door_center_val = params.get("door_center_x")
+    door_width_val = params.get("door_width")
+    commit_y_val = params.get("entry_commit_y")
+    door_center_x = float(door_center_val if door_center_val is not None else 0.0)
+    door_half_width = float(door_width_val if door_width_val is not None else 1.05) * 0.5
+    entry_commit_y = float(commit_y_val if commit_y_val is not None else -0.18)
     peak_y_index = max(range(len(floor_points)), key=lambda index: floor_points[index][1] if floor_points[index] is not None else -1e9)
     last_x, last_y = valid_points[-1]
     max_y = max(ys)
@@ -544,12 +547,19 @@ def _floor_point_from_bbox_row(
 
     sx = float(row.get("cx", 0.0)) * frame_width
     sy = float(row.get("y2", 0.0)) * frame_height
-    camera_height = float(params.get("camera_height") or 1.35)
-    camera_x = float(params.get("camera_x") or 0.72)
-    camera_y = float(params.get("camera_y") or -0.05)
-    yaw = math.radians(float(params.get("camera_yaw_deg") or 180.0))
-    pitch = math.radians(float(params.get("camera_pitch_deg") or -5.0))
-    fov = float(params.get("fov_deg") or 80.0)
+    camera_height_val = params.get("camera_height")
+    camera_x_val = params.get("camera_x")
+    camera_y_val = params.get("camera_y")
+    yaw_val = params.get("camera_yaw_deg")
+    pitch_val = params.get("camera_pitch_deg")
+    fov_val = params.get("fov_deg")
+
+    camera_height = float(camera_height_val if camera_height_val is not None else 1.35)
+    camera_x = float(camera_x_val if camera_x_val is not None else 0.72)
+    camera_y = float(camera_y_val if camera_y_val is not None else -0.05)
+    yaw = math.radians(float(yaw_val if yaw_val is not None else 180.0))
+    pitch = math.radians(float(pitch_val if pitch_val is not None else -5.0))
+    fov = float(fov_val if fov_val is not None else 80.0)
     focal = (frame_width / 2.0) / math.tan(math.radians(fov) / 2.0)
     if focal <= 0:
         return None

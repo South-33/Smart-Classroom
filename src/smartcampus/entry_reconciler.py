@@ -39,6 +39,8 @@ class ReconcilerConfig:
     motion_handoff_window_ms: float = 8 * 1000.0
     motion_min_pending_confidence: float = 0.01
     motion_min_confirmable_pending_confidence: float = 0.01
+    min_handoff_delay_ms: float = 100.0
+    max_lateral_distance_m: float = 0.85
 
 
 @dataclass(slots=True)
@@ -53,6 +55,8 @@ class EntryHypothesis:
     evidence: str = ""
     source: str = "passage"
     event_id: str | None = None
+    handoff_x_m: float | None = None
+    door_id: str | None = None
 
 
 @dataclass(slots=True)
@@ -67,6 +71,8 @@ class PresenceObservation:
     track_id: int | None = None
     evidence: str = ""
     doorway_arrival: bool = False
+    handoff_x_m: float | None = None
+    door_id: str | None = None
 
 
 @dataclass(slots=True)
@@ -268,8 +274,23 @@ class DoorEntryReconciler:
             if _camera_group(event.doorway_camera_id) != camera_group:
                 continue
             age_ms = timestamp_ms - event.created_at_ms
-            if age_ms < 0.0 or age_ms > window_ms:
+            if age_ms < self.config.min_handoff_delay_ms or age_ms > window_ms:
                 continue
+
+            # Door ID matching
+            first_ev = event.evidence[0] if event.evidence else {}
+            event_door = first_ev.get("door_id")
+            if observation.door_id is not None and event_door is not None:
+                if str(observation.door_id) != str(event_door):
+                    continue
+
+            # Spatio-temporal lateral position matching (|x_out - x_in| <= max_lateral_distance_m)
+            event_x = first_ev.get("handoff_x_m")
+            if observation.handoff_x_m is not None and event_x is not None:
+                dx = abs(float(observation.handoff_x_m) - float(event_x))
+                if dx > self.config.max_lateral_distance_m:
+                    continue
+
             minimum_confidence = (
                 self.config.motion_min_confirmable_pending_confidence
                 if event.source == "paired_motion"
@@ -295,6 +316,17 @@ class DoorEntryReconciler:
         # (camera, track) key is remembered above.
         candidates.sort(key=lambda event: (event.created_at_ms, event.event_id))
         return candidates[0]
+
+    def prune_stale_events(self, now_ms: float) -> int:
+        """Evict stale terminal events older than confirmation_window_ms to prevent memory leaks."""
+        ttl_ms = self.config.confirmation_window_ms
+        expired_ids = [
+            event_id for event_id, event in self.events.items()
+            if event.status in {CONFIRMED, REJECTED, EXPIRED} and (now_ms - event.updated_at_ms) > ttl_ms
+        ]
+        for event_id in expired_ids:
+            del self.events[event_id]
+        return len(expired_ids)
 
     def expire_stale(self, now_ms: float) -> list[ReconciledEntryEvent]:
         updated = self.finalize_provisional(now_ms)

@@ -834,6 +834,7 @@ def _generate_sample(
         )
         dropout_start_fraction = observation_rng.uniform(dropout_min, dropout_max)
     late_spawn_fraction = None
+    late_rate = float(scene.camera.fps if hasattr(scene, "late_reacquisition_rate") else 0.25)
     if observation_rng.random() < 0.25:
         late_spawn_fraction = observation_rng.uniform(0.30, 0.65)
     for frame_index in range(frame_count):
