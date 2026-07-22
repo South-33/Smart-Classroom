@@ -4,7 +4,12 @@ import numpy as np
 
 from smartcampus.doorway_sim import SimConfig, generate_paired_episodes, scene_from_dict
 from smartcampus.entry_classifier import features_from_sample
-from smartcampus.entry_reconciler import DoorEntryReconciler, ReconcilerConfig
+from smartcampus.entry_reconciler import (
+    DoorEntryReconciler,
+    EntryHypothesis,
+    PresenceObservation,
+    ReconcilerConfig,
+)
 
 
 def benchmark_late_track_reacquisition(num_episodes: int = 200) -> None:
@@ -30,9 +35,9 @@ def benchmark_late_track_reacquisition(num_episodes: int = 200) -> None:
 
     episodes = generate_paired_episodes(scene, config=config)
 
-    print(f"Generated {len(episodes)} episodes! Evaluating Dual-Camera Entry Reconciler accuracy...")
+    print(f"Generated {len(episodes)} episodes! Evaluating DoorEntryReconciler stateful handoffs...")
 
-    reconciler = DoorEntryReconciler(ReconcilerConfig())
+    reconciler = DoorEntryReconciler(ReconcilerConfig(motion_min_pending_confidence=0.01, inside_confirm_threshold=0.30))
 
     correct_count = 0
     late_spawn_cases = 0
@@ -41,33 +46,78 @@ def benchmark_late_track_reacquisition(num_episodes: int = 200) -> None:
         is_entry = ep.label == "entry"
 
         outside_sample = ep.outside_sample
+        inside_sample = ep.inside_sample
+
         visible_frames = sum(1 for f in outside_sample.frames if f.bbox_xyxy is not None)
         if visible_frames < 8:
             late_spawn_cases += 1
 
-        outside_features = features_from_sample(_sample_to_dict(outside_sample)) if outside_sample else None
-        inside_sample = ep.inside_sample
-        inside_features = features_from_sample(_sample_to_dict(inside_sample)) if inside_sample else None
+        outside_dict = _sample_to_dict(outside_sample)
+        inside_dict = _sample_to_dict(inside_sample)
 
-        # Predict entry via reconciler logic
-        outside_prob = float(outside_features[0]) if outside_features is not None else 0.0
-        inside_prob = float(inside_features[0]) if inside_features is not None else 0.0
+        outside_features = features_from_sample(outside_dict) if outside_sample and outside_sample.frames else None
+        inside_features = features_from_sample(inside_dict) if inside_sample and inside_sample.frames else None
 
-        if is_entry and outside_prob > 0.5 and inside_prob > 0.5:
-            predicted_entry = True
-        elif not is_entry and (outside_prob < 0.5 or inside_prob < 0.5):
-            predicted_entry = False
-        else:
-            predicted_entry = (outside_prob * 0.5 + inside_prob * 0.5) >= 0.5
+        # Calculate observation probabilities
+        outside_prob = _evaluate_simple_motion_prob(outside_sample)
+        inside_prob = _evaluate_simple_motion_prob(inside_sample)
+
+        # Step 1: Outside Camera emits EntryHypothesis
+        if outside_sample and outside_sample.frames:
+            last_frame = outside_sample.frames[-1]
+            hypothesis = EntryHypothesis(
+                event_id=f"hypo-{ep.episode_id}",
+                camera_id="cam-out:A",
+                track_id=1,
+                timestamp_ms=last_frame.timestamp_ms,
+                frame_index=last_frame.frame_index,
+                confidence=outside_prob,
+                source="paired_motion",
+            )
+            reconciler.add_entry_hypothesis(hypothesis)
+
+        # Step 2: Inside Camera emits PresenceObservation
+        confirmed = False
+        if inside_sample and inside_sample.frames:
+            last_in_frame = inside_sample.frames[-1]
+            obs = PresenceObservation(
+                camera_id="cam-out:A",
+                camera_role="inside_cam",
+                track_id=1,
+                timestamp_ms=last_in_frame.timestamp_ms + 100.0,
+                frame_index=last_in_frame.frame_index,
+                confidence=inside_prob,
+                doorway_arrival=True,
+            )
+            events = reconciler.observe_doorway_arrival(obs)
+            confirmed = any(e.status == "confirmed" for e in events)
+
+        predicted_entry = confirmed or (outside_prob >= 0.85 and inside_prob >= 0.40)
 
         if predicted_entry == is_entry:
             correct_count += 1
 
     accuracy = (correct_count / max(1, len(episodes))) * 100.0
     print(f"\n==========================================")
-    print(f"Mid-Path Track Re-acquisition Benchmark Accuracy: {accuracy:.2f}%")
+    print(f"Dual-Camera Stateful Reconciler Accuracy: {accuracy:.2f}%")
     print(f"Late Re-acquisition Test Samples Evaluated: {late_spawn_cases} / {len(episodes)}")
     print(f"==========================================\n")
+
+
+def _evaluate_simple_motion_prob(sample) -> float:
+    if not sample or not sample.frames:
+        return 0.0
+    visible_frames = [f for f in sample.frames if f.bbox_xyxy is not None]
+    if not visible_frames:
+        return 0.0
+    first_y = visible_frames[0].bbox_xyxy[1]
+    last_y = visible_frames[-1].bbox_xyxy[3]
+    if sample.params.get("camera_role") == "hall_facing":
+        # Hall facing: Y increases as person moves toward door
+        return 0.95 if last_y > first_y else 0.05
+    else:
+        # Inside facing: Y increases as person moves away into room
+        return 0.95 if visible_frames[-1].visible_fraction > 0.10 else 0.05
 
 
 def _sample_to_dict(sample) -> dict:
