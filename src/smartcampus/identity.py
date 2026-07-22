@@ -45,6 +45,16 @@ class EnrollmentStore:
         self.records = records or []
         self.embedding_backend = embedding_backend
         self._lock = threading.RLock()
+        self._revision = 0
+
+    @property
+    def revision(self) -> int:
+        """Monotonic in-process generation used to invalidate live match evidence."""
+        with self._lock:
+            return self._revision
+
+    def _mark_changed_locked(self) -> None:
+        self._revision += 1
 
     @classmethod
     def load(cls, path: str | Path | None) -> "EnrollmentStore":
@@ -109,6 +119,7 @@ class EnrollmentStore:
         with self._lock:
             self._ensure_backend_locked(embedding_backend)
             self.records.append(EnrollmentRecord(label=label, embeddings=embeddings))
+            self._mark_changed_locked()
 
     def upsert_embedding(self, label: str, embedding: np.ndarray, embedding_backend: str) -> EnrollmentRecord:
         with self._lock:
@@ -120,6 +131,7 @@ class EnrollmentStore:
             record.embeddings.append(np.asarray(embedding, dtype=np.float32))
             if record.samples is not None:
                 record.samples.append(EnrollmentSample(embedding=np.asarray(embedding, dtype=np.float32)))
+            self._mark_changed_locked()
             return record
 
     def upsert_embeddings(
@@ -138,6 +150,7 @@ class EnrollmentStore:
             record.embeddings.extend(copied_embeddings)
             if record.samples is not None:
                 record.samples.extend(EnrollmentSample(embedding=embedding) for embedding in copied_embeddings)
+            self._mark_changed_locked()
             return record
 
     def upsert_samples(
@@ -156,6 +169,7 @@ class EnrollmentStore:
             if record.samples is None:
                 record.samples = []
             record.samples.extend(_copy_sample(sample) for sample in samples)
+            self._mark_changed_locked()
             return record
 
     def rename(self, old_label: str, new_label: str) -> bool:
@@ -170,7 +184,10 @@ class EnrollmentStore:
             existing = self._find_record(new_label)
             if existing is not None and existing is not record:
                 raise ValueError(f"Identity '{new_label}' already exists")
+            if record.label == new_label:
+                return True
             record.label = new_label
+            self._mark_changed_locked()
             return True
 
     def delete(self, label: str) -> bool:
@@ -179,12 +196,16 @@ class EnrollmentStore:
             if index is None:
                 return False
             del self.records[index]
+            self._mark_changed_locked()
             return True
 
     def clear(self) -> None:
         with self._lock:
+            changed = bool(self.records) or self.embedding_backend is not None
             self.records.clear()
             self.embedding_backend = None
+            if changed:
+                self._mark_changed_locked()
 
     def replace_from(self, source: "EnrollmentStore") -> None:
         """Replace contents without invalidating references held by live pipelines."""
@@ -196,6 +217,7 @@ class EnrollmentStore:
         with self._lock:
             self.embedding_backend = embedding_backend
             self.records = records
+            self._mark_changed_locked()
 
     def summaries(self) -> list[dict]:
         with self._lock:
@@ -206,6 +228,10 @@ class EnrollmentStore:
                 }
                 for record in self.records
             ]
+
+    def labels(self) -> list[str]:
+        with self._lock:
+            return [record.label for record in self.records]
 
     def has_label(self, label: str) -> bool:
         with self._lock:

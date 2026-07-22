@@ -125,6 +125,23 @@ def test_adaface_forward_uses_one_persistent_model_thread() -> None:
     assert model_threads.isdisjoint(caller_threads)
 
 
+def test_standalone_adaface_close_shuts_down_its_executor() -> None:
+    calls = []
+
+    class FakeExecutor:
+        def shutdown(self, **kwargs):
+            calls.append(kwargs)
+
+    embedder = object.__new__(AdaFaceEmbedder)
+    embedder._owns_model = True
+    embedder._model_executor = FakeExecutor()
+
+    embedder.close()
+
+    assert embedder._model_executor is None
+    assert calls == [{"wait": True, "cancel_futures": True}]
+
+
 def test_adaface_embedding_batch_limit_preserves_order(monkeypatch) -> None:
     embedder = object.__new__(AdaFaceEmbedder)
     embedder.max_embedding_batch_size = 2

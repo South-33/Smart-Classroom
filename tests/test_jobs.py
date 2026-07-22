@@ -1380,6 +1380,38 @@ def test_inside_accepted_identity_populates_and_persists_session_occupancy(tmp_p
     assert related_record.confirmed_inside_labels == ["Phanith"]
 
 
+def test_frame_writer_removes_deleted_identity_from_persisted_occupancy(tmp_path) -> None:
+    backend = "adaface-test"
+    store = EnrollmentStore([], embedding_backend=backend)
+    store.add("Alice", [np.array([1.0], dtype=np.float32)], backend)
+
+    class Pipeline:
+        config = SimpleNamespace(camera=SimpleNamespace(camera_role="inside_cam"))
+        doorway = SimpleNamespace(decisions=[])
+        last_reconciled_entry_events: list = []
+        last_entry_shadow_confirmation = None
+        active_enrollment_track_ids: set[int] = set()
+        enrollment_store = store
+
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    record.confirmed_inside_labels = ["Alice"]
+    frame_log_file = StringIO()
+    writer = manager._make_frame_bundle_writer(
+        record,
+        StringIO(),
+        frame_log_file,
+        Pipeline(),
+        occupancy_records=[record],
+    )
+
+    store.delete("Alice")
+    writer(np.zeros((4, 4, 3), dtype=np.uint8), [], [], 6, 200.0)
+
+    assert record.confirmed_inside_labels == []
+    assert json.loads(frame_log_file.getvalue())["confirmed_inside_labels"] == []
+
+
 def test_outside_identity_does_not_populate_inside_occupancy() -> None:
     pipeline = SimpleNamespace(
         config=SimpleNamespace(camera=SimpleNamespace(camera_role="outside_cam")),

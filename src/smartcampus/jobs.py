@@ -2789,6 +2789,15 @@ class JobManager:
 
             with self._lock:
                 related_records = occupancy_records or [record]
+                enrollment_store = None if pipeline is None else getattr(pipeline, "enrollment_store", None)
+                if enrollment_store is not None and hasattr(enrollment_store, "labels"):
+                    valid_identity_labels = set(enrollment_store.labels())
+                    for related_record in related_records:
+                        related_record.confirmed_inside_labels[:] = [
+                            label
+                            for label in related_record.confirmed_inside_labels
+                            if label in valid_identity_labels
+                        ]
                 confirmed_labels: list[str] = []
                 known_labels: set[str] = set()
                 for related_record in related_records:

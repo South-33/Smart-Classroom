@@ -95,6 +95,7 @@ class AdaFaceEmbedder:
         self.face_config = face_config
         self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
         self.max_embedding_batch_size = _embedding_batch_limit(self.device)
+        self._owns_model = shared_embedding_source is None
         if shared_embedding_source is None:
             try:
                 from insightface.app import FaceAnalysis
@@ -136,6 +137,14 @@ class AdaFaceEmbedder:
             self.model = shared_embedding_source.model
             self._model_lock = shared_embedding_source._model_lock
             self._model_executor = shared_embedding_source._model_executor
+
+    def close(self) -> None:
+        """Release the host worker owned by a standalone embedder."""
+        executor = self._model_executor
+        if not self._owns_model or executor is None:
+            return
+        self._model_executor = None
+        executor.shutdown(wait=True, cancel_futures=True)
 
 
     def detect_best(

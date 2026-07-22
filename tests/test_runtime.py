@@ -666,6 +666,34 @@ def test_hosted_enrollment_waits_until_live_face_embedder_is_registered(
     assert puller.snapshot()["last_synced_identity_count"] == 0
 
 
+def test_jetson_hosted_enrollment_never_builds_a_startup_face_stack(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    puller = HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="secret-token",
+    )
+    monkeypatch.setattr(runtime, "has_active_inference_jobs", lambda: False)
+    monkeypatch.setattr(runtime, "active_face_embedder", lambda: None)
+    monkeypatch.setattr(runtime, "system_resources", lambda: {"memory_pressure": "normal"})
+    monkeypatch.setattr("smartcampus.hosted_enrollment.is_jetson", lambda: True)
+    monkeypatch.setattr(
+        "smartcampus.hosted_enrollment.sync_enrollment_identities",
+        lambda *_args: (_ for _ in ()).throw(AssertionError("must wait for the live Jetson stack")),
+    )
+
+    assert puller.poll_once() == 0
+    assert puller.snapshot()["last_result"] == "waiting_for_live_run"
+
+
 def test_hosted_enrollment_borrows_live_face_embedder_one_session_at_a_time(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -747,6 +775,38 @@ def test_hosted_enrollment_defers_when_system_memory_is_low(
     assert puller.poll_once() == 0
     assert puller.snapshot()["last_result"] == "waiting_for_memory"
     assert puller.snapshot()["last_synced_identity_count"] == 0
+
+
+def test_hosted_enrollment_uses_live_embedder_during_memory_warning(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    puller = HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="secret-token",
+    )
+    live_embedder = object()
+    calls = []
+    monkeypatch.setattr(runtime, "has_active_inference_jobs", lambda: True)
+    monkeypatch.setattr(runtime, "active_face_embedder", lambda: live_embedder)
+    monkeypatch.setattr(runtime, "system_resources", lambda: {"memory_pressure": "warning"})
+    monkeypatch.setattr("smartcampus.hosted_enrollment.sync_enrollment_identities", lambda *_args: 0)
+
+    def fake_poll(*_args, **kwargs):
+        calls.append(kwargs)
+        return 1
+
+    monkeypatch.setattr("smartcampus.hosted_enrollment.poll_uploaded_sessions", fake_poll)
+
+    assert puller.poll_once() == 1
+    assert calls == [{"shared_embedder": live_embedder, "allow_embedder_creation": False}]
 
 
 def test_hosted_enrollment_transport_failure_is_requeued_and_propagated(

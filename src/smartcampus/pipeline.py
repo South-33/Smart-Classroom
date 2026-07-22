@@ -835,6 +835,7 @@ class DoorwayPipeline:
         )
         self.face_quality_gate = FaceQualityGate(config.face_quality)
         self.identity_states: dict[int, IdentityState] = {}
+        self._enrollment_store_revision = getattr(enrollment_store, "revision", 0)
         self.next_guest_number = 1
         self.passage_counts: dict[tuple[str, str], int] = {}
         self.total_passage_count = 0
@@ -876,6 +877,8 @@ class DoorwayPipeline:
     def _ensure_runtime_state(self) -> None:
         if not hasattr(self, "active_enrollment_track_ids"):
             self.active_enrollment_track_ids = set()
+        if not hasattr(self, "_enrollment_store_revision"):
+            self._enrollment_store_revision = getattr(self.enrollment_store, "revision", 0)
         if not hasattr(self, "last_active_track_ids"):
             self.last_active_track_ids = set()
         if not hasattr(self, "last_track_boxes"):
@@ -1168,6 +1171,24 @@ class DoorwayPipeline:
             self.next_guest_number += 1
             self.identity_states[track_id] = IdentityState(guest_label=guest_label)
         return self.identity_states[track_id]
+
+    def _sync_enrollment_store_revision(self) -> None:
+        """Discard locked labels/evidence whenever enrollment memory changes."""
+        revision = getattr(self.enrollment_store, "revision", 0)
+        if revision == self._enrollment_store_revision:
+            return
+        reset_count = len(self.identity_states)
+        self.identity_states = {
+            track_id: IdentityState(guest_label=state.guest_label)
+            for track_id, state in self.identity_states.items()
+        }
+        self.recent_guest_tracks.clear()
+        self._enrollment_store_revision = revision
+        if reset_count:
+            logger.info(
+                "Enrollment memory changed; reset cached identity evidence for %d live track(s)",
+                reset_count,
+            )
 
     def _identity_display_label(self, state: IdentityState) -> str:
         return state.locked_label or state.guest_memory_label or state.guest_label
@@ -2234,6 +2255,7 @@ class DoorwayPipeline:
         non_person_detections: list[SceneDetection] | None = None,
     ) -> set[int]:
         self._ensure_runtime_state()
+        self._sync_enrollment_store_revision()
         self._identity_sequence_index += 1
         self._identity_sequence_source_frame_index = frame_index
         if self.tracker is not None and hasattr(self.tracker, "last_non_person_detections"):

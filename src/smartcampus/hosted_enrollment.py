@@ -16,6 +16,7 @@ import numpy as np
 
 from .config import default_config_payload, load_config
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
+from .jetson_performance import is_jetson
 from .runtime import ROOT_DIR, SmartCampusRuntime
 
 
@@ -500,6 +501,9 @@ def poll_uploaded_sessions(
         # borrowed live embedder remains resident and must not have its CUDA
         # allocator emptied underneath the active pipeline.
         if owns_embedder:
+            close_embedder = getattr(shared_embedder, "close", None)
+            if callable(close_embedder):
+                close_embedder()
             del shared_embedder
             gc.collect()
             try:
@@ -608,14 +612,24 @@ class HostedEnrollmentPuller:
         with self.runtime.inference_admission_lock:
             resources = self.runtime.system_resources()
             memory_pressure = resources.get("memory_pressure")
-            if memory_pressure in {"warning", "critical"}:
+            live_run = self.runtime.has_active_inference_jobs()
+            live_embedder = self.runtime.active_face_embedder()
+            # A warning blocks creation of another GPU stack, but a live run
+            # lends this worker its already-resident, lock-protected embedder.
+            # That path decodes one frame at a time and adds no model/context,
+            # so only genuinely critical pressure should defer it.
+            if memory_pressure == "critical" or (
+                memory_pressure == "warning" and live_embedder is None
+            ):
                 with self._state_lock:
                     self._last_result = "waiting_for_memory"
                 return 0
 
-            live_run = self.runtime.has_active_inference_jobs()
-            live_embedder = self.runtime.active_face_embedder() if live_run else None
-            if live_run and live_embedder is None:
+            # The Jetson desktop starts its sync worker before its automatic
+            # live pipeline finishes loading. Creating a temporary face stack
+            # in that window leaves too little unified memory for the live
+            # stack, even if the temporary Python object is later collected.
+            if live_embedder is None and (live_run or is_jetson()):
                 with self._state_lock:
                     self._last_result = "waiting_for_live_run"
                 return 0

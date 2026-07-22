@@ -8,10 +8,11 @@ from types import SimpleNamespace
 
 from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, GuestMemoryConfig, LivenessConfig, ModelConfig
 from smartcampus.guest_memory import GuestMemoryStore, GuestProfile, GuestSample
+from smartcampus.identity import EnrollmentStore
 from smartcampus.passage_counter import DoorPassageCounter, PassageSample
 import smartcampus.pipeline as pipeline_module
 from smartcampus.pipeline import CaptureNegotiation, DoorwayPipeline, _FrameFreshnessMonitor, normalize_camera_frame
-from smartcampus.types import FaceObservation, FacePose, FaceSearchResult, MatchResult, PersonTrack
+from smartcampus.types import FaceObservation, FacePose, FaceSearchResult, IdentityState, MatchResult, PersonTrack
 
 
 def _quality_crop(size: int = 96) -> np.ndarray:
@@ -1531,6 +1532,35 @@ def test_enrollment_memory_can_be_disabled_without_clearing_store() -> None:
     assert snapshots[0].label == "Guest-0001"
     assert snapshots[0].decision_reason.startswith("Guest memory updated")
     assert "better_frontal" in snapshots[0].guest_memory_needs
+
+
+def test_enrollment_change_resets_locked_live_identity_evidence() -> None:
+    backend = "adaface-test"
+    store = EnrollmentStore([], embedding_backend=backend)
+    store.add("Alice", [np.array([1.0, 0.0], dtype=np.float32)], backend)
+    pipeline = DoorwayPipeline.__new__(DoorwayPipeline)
+    pipeline.enrollment_store = store
+    pipeline._enrollment_store_revision = store.revision
+    pipeline.identity_states = {
+        7: IdentityState(
+            guest_label="Unknown-1",
+            locked_label="Alice",
+            locked_score=0.9,
+            decision_status="accepted",
+            decision_label="Alice",
+            face_checks=9,
+        )
+    }
+    pipeline.recent_guest_tracks = {}
+
+    store.delete("Alice")
+    pipeline._sync_enrollment_store_revision()
+
+    state = pipeline.identity_states[7]
+    assert state.guest_label == "Unknown-1"
+    assert state.locked_label is None
+    assert state.decision_status == "unknown"
+    assert state.face_checks == 0
 
 
 def test_single_step_liveness_prefers_pad_bbox_when_available() -> None:

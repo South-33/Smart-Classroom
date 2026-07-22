@@ -97,6 +97,19 @@ def test_rename_rejects_an_existing_identity_label() -> None:
     assert [summary["label"] for summary in store.summaries()] == ["alice", "bob"]
 
 
+def test_store_revision_tracks_identity_mutations() -> None:
+    store = EnrollmentStore([], embedding_backend="adaface-test")
+    assert store.revision == 0
+
+    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], "adaface-test")
+    assert store.revision == 1
+    store.rename("alice", "alicia")
+    assert store.revision == 2
+    store.delete("alicia")
+    assert store.revision == 3
+    assert store.labels() == []
+
+
 def test_registry_loads_legacy_store_and_persists_multiple_backends(tmp_path) -> None:
     legacy_path = tmp_path / "active_enrollment.json"
     registry_path = tmp_path / "enrollment_registry.json"
