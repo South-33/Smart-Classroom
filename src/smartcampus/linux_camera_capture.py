@@ -115,16 +115,7 @@ def gstreamer_mjpeg_pipeline(
     width: int,
     height: int,
     fps: int,
-    hardware: bool = False,
 ) -> str:
-    if hardware:
-        return (
-            f"v4l2src device=/dev/video{camera_index} io-mode=2 ! "
-            f"image/jpeg,width={int(width)},height={int(height)},framerate={int(fps)}/1 ! "
-            "nvv4l2decoder mjpeg=1 ! nvvidconv ! video/x-raw,format=BGRx ! "
-            "videoconvert ! video/x-raw,format=BGR ! "
-            "appsink drop=true max-buffers=1 sync=false"
-        )
     return (
         f"v4l2src device=/dev/video{camera_index} io-mode=2 ! "
         f"image/jpeg,width={int(width)},height={int(height)},framerate={int(fps)}/1 ! "
@@ -139,37 +130,36 @@ def _open_gstreamer(camera_index: int, camera_cfg: Any) -> tuple[cv2.VideoCaptur
         fps_values = (profile.forced_fps,) if profile.forced_fps is not None else profile.preferred_fps
         for fps_value in fps_values:
             fps = max(1, int(round(float(fps_value))))
-            for hw_mode in (True, False):
-                pipeline = gstreamer_mjpeg_pipeline(camera_index, width, height, fps, hardware=hw_mode)
-                previous_log_level = cv2.getLogLevel() if hasattr(cv2, "getLogLevel") else None
-                try:
-                    # OpenCV emits a native warning because live appsinks are not
-                    # seekable. Position is irrelevant for camera capture, and all
-                    # actionable open/probe failures are handled below.
-                    if hasattr(cv2, "setLogLevel"):
-                        cv2.setLogLevel(getattr(cv2, "LOG_LEVEL_ERROR", 2))
-                    capture = cv2.VideoCapture(pipeline, cv2.CAP_GSTREAMER)
-                finally:
-                    if previous_log_level is not None:
-                        cv2.setLogLevel(previous_log_level)
-                if not capture.isOpened():
-                    capture.release()
-                    continue
-                frame = _probe(capture, attempts=4)
-                if frame is None:
-                    capture.release()
-                    continue
-                apply_v4l2_controls(camera_index, camera_cfg)
-                return capture, frame, _capture_info(
-                    backend="GSTREAMER_HW" if hw_mode else "GSTREAMER",
-                    profile_id=camera_cfg.profile_id,
-                    capture=capture,
-                    frame=frame,
-                    requested_fourcc="MJPG",
-                    requested_width=int(width),
-                    requested_height=int(height),
-                    requested_fps=float(fps),
-                )
+            pipeline = gstreamer_mjpeg_pipeline(camera_index, width, height, fps)
+            previous_log_level = cv2.getLogLevel() if hasattr(cv2, "getLogLevel") else None
+            try:
+                # OpenCV emits a native warning because live appsinks are not
+                # seekable. Position is irrelevant for camera capture, and all
+                # actionable open/probe failures are handled below.
+                if hasattr(cv2, "setLogLevel"):
+                    cv2.setLogLevel(getattr(cv2, "LOG_LEVEL_ERROR", 2))
+                capture = cv2.VideoCapture(pipeline, cv2.CAP_GSTREAMER)
+            finally:
+                if previous_log_level is not None:
+                    cv2.setLogLevel(previous_log_level)
+            if not capture.isOpened():
+                capture.release()
+                continue
+            frame = _probe(capture, attempts=4)
+            if frame is None:
+                capture.release()
+                continue
+            apply_v4l2_controls(camera_index, camera_cfg)
+            return capture, frame, _capture_info(
+                backend="GSTREAMER",
+                profile_id=camera_cfg.profile_id,
+                capture=capture,
+                frame=frame,
+                requested_fourcc="MJPG",
+                requested_width=int(width),
+                requested_height=int(height),
+                requested_fps=float(fps),
+            )
     return None
 
 
