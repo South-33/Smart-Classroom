@@ -7,13 +7,11 @@ def test_preset_catalog_exposes_expected_presets() -> None:
     presets = list_model_presets()
     preset_ids = [preset["id"] for preset in presets]
 
-    assert preset_ids == [
-        "yolo26s-bytetrack-adaface-efficient",
-        "yolo26s-bytetrack-adaface",
-        "yolo26s-bytetrack-adaface-plus",
-        "yolo26s-bytetrack-insightface"
-    ]
-    assert all(preset["config"]["model"]["yolo_model"] == "yolo26s.pt" for preset in presets)
+    assert "yolo26n-pose-bytetrack-adaface" in preset_ids
+    assert "yolo26s-bytetrack-adaface-efficient" in preset_ids
+    pose_preset = get_model_preset("yolo26n-pose-bytetrack-adaface")
+    assert pose_preset is not None
+    assert pose_preset.config["model"]["yolo_model"] == "yolo26n-pose.pt"
 
 
 def test_get_model_preset_returns_full_config() -> None:

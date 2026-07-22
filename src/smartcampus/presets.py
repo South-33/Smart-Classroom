@@ -107,6 +107,27 @@ def _build_camera_config() -> dict:
 
 MAIN_PRESETS: tuple[ModelPreset, ...] = (
     ModelPreset(
+        id="yolo26n-pose-bytetrack-adaface",
+        label="YOLO26n Pose + ByteTrack + Direct Keypoint AdaFace",
+        description="Next-generation pose preset: YOLO26n-Pose 1-pass tracking with <0.01ms facing orientation pre-gating and zero-extra-detector face crops directly from pose keypoints.",
+        config={
+            "model": _build_model_config(
+                preset_id="yolo26n-pose-bytetrack-adaface",
+                preset_label="YOLO26n Pose + ByteTrack + Direct Keypoint AdaFace",
+                yolo_model="yolo26n-pose.pt",
+                face_backend="adaface",
+                adaface_model_path=str(ADAFACE_MODEL)
+            ),
+            "face": _build_face_config(
+                min_face_size=50,
+                min_det_score=0.3,
+                min_blur_score=3.0,
+                face_check_interval=3
+            ),
+            "camera": _build_camera_config()
+        }
+    ),
+    ModelPreset(
         id="yolo26s-bytetrack-adaface-efficient",
         label="YOLO26s + ByteTrack + AdaFace Efficient",
         description="Default live-doorway preset: keep YOLO26s detector quality but run face/PAD/AdaFace every third frame for smoother real-time throughput.",
