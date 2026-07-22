@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SmartCampus Logs
+Comment=Follow the SmartCampus desktop service logs
+Exec=bash /home/jetsonnum/SmartCampus2/tools/follow_jetson_logs.sh
+Terminal=true
+Icon=utilities-terminal
+Categories=Development;

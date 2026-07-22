@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+import threading
 from types import SimpleNamespace
 
 import numpy as np
+import torch
 
 from smartcampus.backends import ADAFACE_BACKEND_ID, INSIGHTFACE_BACKEND_ID, OPENCV_SFACE_BACKEND_ID, backend_id_for_name
 from smartcampus.backends.adaface_embedder import AdaFaceEmbedder, _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
@@ -61,18 +64,18 @@ def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypat
 
 
 def test_shared_adaface_source_reuses_detector_and_model() -> None:
-    import threading
-
     detector = object()
     model = object()
     detector_lock = threading.RLock()
     model_lock = threading.RLock()
+    model_executor = object()
     source = SimpleNamespace(
         detector=detector,
         _detector_lock=detector_lock,
         model_path="shared.pt",
         model=model,
         _model_lock=model_lock,
+        _model_executor=model_executor,
     )
 
     shared = AdaFaceEmbedder(
@@ -87,6 +90,39 @@ def test_shared_adaface_source_reuses_detector_and_model() -> None:
     assert shared._detector_lock is detector_lock
     assert shared.model is model
     assert shared._model_lock is model_lock
+    assert shared._model_executor is model_executor
+
+
+def test_adaface_forward_uses_one_persistent_model_thread() -> None:
+    model_threads: set[int] = set()
+    caller_threads: set[int] = set()
+
+    class FakeModel:
+        def __call__(self, batch):
+            model_threads.add(threading.get_ident())
+            count = batch.shape[0]
+            return torch.ones((count, 2)), torch.ones((count, 1))
+
+    embedder = object.__new__(AdaFaceEmbedder)
+    embedder.device = torch.device("cpu")
+    embedder.model = FakeModel()
+    embedder._model_lock = threading.RLock()
+    embedder._model_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="AdaFaceTest")
+
+    def invoke():
+        caller_threads.add(threading.get_ident())
+        return embedder._forward_model(torch.zeros((1, 3, 112, 112), dtype=torch.uint8))
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as callers:
+            futures = [callers.submit(invoke), callers.submit(invoke)]
+            results = [future.result() for future in futures]
+    finally:
+        embedder._model_executor.shutdown(wait=True)
+
+    assert len(results) == 2
+    assert len(model_threads) == 1
+    assert model_threads.isdisjoint(caller_threads)
 
 
 def test_adaface_embedding_batch_limit_preserves_order(monkeypatch) -> None:

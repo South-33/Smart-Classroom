@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import logging
 import os
@@ -119,12 +120,22 @@ class AdaFaceEmbedder:
             self.model_path = self._ensure_model_file(model_path)
             self.model = self._load_model(self.model_path)
             self._model_lock = threading.RLock()
+            # CUDA libraries keep handles/workspaces per host thread. Running
+            # one shared model from either downstream camera worker can create
+            # a second late cuBLAS workspace after Jetson memory is already
+            # full. Keep every AdaFace forward on one persistent host thread.
+            self._model_executor = (
+                ThreadPoolExecutor(max_workers=1, thread_name_prefix="AdaFaceCuda")
+                if self.device.type == "cuda"
+                else None
+            )
         else:
             self.detector = shared_embedding_source.detector
             self._detector_lock = shared_embedding_source._detector_lock
             self.model_path = shared_embedding_source.model_path
             self.model = shared_embedding_source.model
             self._model_lock = shared_embedding_source._model_lock
+            self._model_executor = shared_embedding_source._model_executor
 
 
     def detect_best(
@@ -320,27 +331,35 @@ class AdaFaceEmbedder:
             bottom_pad_ratio=PAD_LANDMARK_BOTTOM_PAD_RATIO,
         )
 
+    def _forward_model(self, cpu_batch: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Run a model forward on the embedder's single persistent CUDA thread."""
+        def _run() -> tuple[torch.Tensor, torch.Tensor]:
+            batch = cpu_batch.to(device=self.device, dtype=torch.float32)
+            batch = (batch / 255.0 - 0.5) / 0.5
+            with self._model_lock:
+                with torch.inference_mode():
+                    with torch.autocast("cuda", enabled=self.device.type == "cuda"):
+                        embeddings, norms = self.model(batch)
+            # Complete the device-to-host transfer on the same CUDA owner
+            # thread before returning to either camera worker.
+            return embeddings.detach().cpu().float(), norms.detach().cpu().float()
+
+        if self._model_executor is None:
+            return _run()
+        return self._model_executor.submit(_run).result()
+
     def _encode(self, aligned_bgr: np.ndarray) -> tuple[np.ndarray, float]:
-        tensor = torch.from_numpy(aligned_bgr.transpose(2, 0, 1)).unsqueeze(0).to(device=self.device, dtype=torch.float32)
-        tensor = (tensor / 255.0 - 0.5) / 0.5
-        with self._model_lock:
-            with torch.inference_mode():
-                with torch.autocast("cuda", enabled=self.device.type == "cuda"):
-                    embedding, norm = self.model(tensor)
-        return embedding.squeeze(0).detach().cpu().float().numpy(), float(norm.squeeze().detach().cpu().float().item())
+        tensor = torch.from_numpy(aligned_bgr.transpose(2, 0, 1)).unsqueeze(0)
+        embedding, norm = self._forward_model(tensor)
+        return embedding.squeeze(0).numpy(), float(norm.squeeze().item())
 
     def _encode_batch_once(self, aligned_bgrs: list[np.ndarray]) -> tuple[list[np.ndarray], list[float]]:
         batch = torch.stack([
-            torch.from_numpy(bgr.transpose(2, 0, 1)).float()
+            torch.from_numpy(bgr.transpose(2, 0, 1))
             for bgr in aligned_bgrs
-        ]).to(self.device)                              # (N, 3, 112, 112)
-        batch = (batch / 255.0 - 0.5) / 0.5
-        with self._model_lock:
-            with torch.inference_mode():
-                with torch.autocast("cuda", enabled=self.device.type == "cuda"):
-                    embeddings, norms = self.model(batch)  # (N, 512), (N, 1)
-        result = embeddings.detach().cpu().float()      # always float32 after autocast
-        norm_result = norms.detach().cpu().float().reshape(-1)
+        ])
+        result, norms = self._forward_model(batch)
+        norm_result = norms.reshape(-1)
         return [result[i].numpy() for i in range(result.shape[0])], [float(norm_result[i].item()) for i in range(norm_result.shape[0])]
 
     def _encode_batch(self, aligned_bgrs: list[np.ndarray]) -> tuple[list[np.ndarray], list[float]]:
