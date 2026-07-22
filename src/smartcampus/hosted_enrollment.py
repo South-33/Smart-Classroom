@@ -198,8 +198,7 @@ def sync_enrollment_identities(
 
     if registry_changed:
         with runtime.enrollment_lock:
-            runtime.enrollment_registry.save(runtime.enrollment_registry_path)
-            runtime._enrollment_registry_mtime = runtime._registry_mtime()
+            runtime._save_enrollment_registry_locked()
     return changed_identities
 
 
@@ -411,7 +410,7 @@ def process_uploaded_session(
                     },
                 )
             with runtime.enrollment_lock:
-                runtime.enrollment_registry.save(runtime.enrollment_registry_path)
+                runtime._save_enrollment_registry_locked()
         payload = video_enrollment_result_payload(result, store)
 
     update_processing_status(

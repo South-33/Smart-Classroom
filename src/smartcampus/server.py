@@ -40,7 +40,7 @@ student_enrollment_manager = StudentEnrollmentManager(
     root_dir=ROOT_DIR / "data" / "student_enrollment_sessions",
     config_factory=default_student_enrollment_config,
     store_factory=lambda config: runtime.store_for_config(config),
-    save_registry=lambda: runtime.enrollment_registry.save(runtime.enrollment_registry_path),
+    save_registry=runtime.save_enrollment_registry,
     retain_raw_video=False,
 )
 
@@ -155,8 +155,7 @@ async def enroll_student_from_video(
             challenge_timeline=challenge_timeline,
         )
         if result.status == "completed":
-            with runtime.enrollment_lock:
-                runtime.enrollment_registry.save(runtime.enrollment_registry_path)
+            runtime.save_enrollment_registry()
         return video_enrollment_result_payload(result, store)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

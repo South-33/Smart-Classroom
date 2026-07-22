@@ -186,6 +186,17 @@ class EnrollmentStore:
             self.records.clear()
             self.embedding_backend = None
 
+    def replace_from(self, source: "EnrollmentStore") -> None:
+        """Replace contents without invalidating references held by live pipelines."""
+        if source is self:
+            return
+        with source._lock:
+            embedding_backend = source.embedding_backend
+            records = [_copy_record(record) for record in source.records]
+        with self._lock:
+            self.embedding_backend = embedding_backend
+            self.records = records
+
     def summaries(self) -> list[dict]:
         with self._lock:
             return [
@@ -353,8 +364,25 @@ class EnrollmentRegistry:
         if backend is None:
             raise ValueError("Enrollment store must declare an embedding backend")
         store.ensure_backend(backend)
-        self.stores[backend] = store
-        return store
+        current = self.stores.get(backend)
+        if current is None:
+            self.stores[backend] = store
+            return store
+        current.replace_from(store)
+        return current
+
+    def reconcile_from(self, source: "EnrollmentRegistry") -> None:
+        """Apply a disk reload while keeping active store references valid."""
+        for backend in set(self.stores) | set(source.stores):
+            incoming = source.stores.get(backend)
+            current = self.stores.get(backend)
+            if current is None:
+                assert incoming is not None
+                self.stores[backend] = incoming
+            elif incoming is None:
+                current.replace_from(EnrollmentStore([], embedding_backend=backend))
+            else:
+                current.replace_from(incoming)
 
     def clear_store(self, embedding_backend: str) -> EnrollmentStore:
         store = self.get_store(embedding_backend)
@@ -417,7 +445,7 @@ def _sample_to_payload(sample: EnrollmentSample) -> dict:
 
 def _copy_sample(sample: EnrollmentSample) -> EnrollmentSample:
     return EnrollmentSample(
-        embedding=np.asarray(sample.embedding, dtype=np.float32),
+        embedding=np.array(sample.embedding, dtype=np.float32, copy=True),
         quality_score=sample.quality_score,
         usefulness=sample.usefulness,
         liveness_status=sample.liveness_status,
@@ -434,6 +462,14 @@ def _copy_sample(sample: EnrollmentSample) -> EnrollmentSample:
         brightness_score=sample.brightness_score,
         diversity_score=sample.diversity_score,
         is_template=sample.is_template,
+    )
+
+
+def _copy_record(record: EnrollmentRecord) -> EnrollmentRecord:
+    return EnrollmentRecord(
+        label=record.label,
+        embeddings=[np.array(embedding, dtype=np.float32, copy=True) for embedding in record.embeddings],
+        samples=None if record.samples is None else [_copy_sample(sample) for sample in record.samples],
     )
 
 

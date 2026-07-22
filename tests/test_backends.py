@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from smartcampus.backends import ADAFACE_BACKEND_ID, INSIGHTFACE_BACKEND_ID, OPENCV_SFACE_BACKEND_ID, backend_id_for_name
-from smartcampus.backends.adaface_embedder import _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
+from smartcampus.backends.adaface_embedder import AdaFaceEmbedder, _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
 from smartcampus.backends import factory
 from smartcampus.backends import insightface_embedder
 from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape, warmup_tensorrt_detector
@@ -61,7 +61,6 @@ def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypat
 
 
 def test_shared_adaface_source_reuses_detector_and_model() -> None:
-    from smartcampus.backends.adaface_embedder import AdaFaceEmbedder
     import threading
 
     detector = object()
@@ -88,6 +87,26 @@ def test_shared_adaface_source_reuses_detector_and_model() -> None:
     assert shared._detector_lock is detector_lock
     assert shared.model is model
     assert shared._model_lock is model_lock
+
+
+def test_adaface_embedding_batch_limit_preserves_order(monkeypatch) -> None:
+    embedder = object.__new__(AdaFaceEmbedder)
+    embedder.max_embedding_batch_size = 2
+    calls: list[list[int]] = []
+
+    def encode_once(crops):
+        values = [int(crop[0, 0, 0]) for crop in crops]
+        calls.append(values)
+        return [np.asarray([value], dtype=np.float32) for value in values], [float(value) for value in values]
+
+    monkeypatch.setattr(embedder, "_encode_batch_once", encode_once)
+    crops = [np.full((1, 1, 1), value, dtype=np.uint8) for value in range(5)]
+
+    embeddings, norms = embedder._encode_batch(crops)
+
+    assert calls == [[0, 1], [2, 3], [4]]
+    assert [int(embedding[0]) for embedding in embeddings] == [0, 1, 2, 3, 4]
+    assert norms == [0.0, 1.0, 2.0, 3.0, 4.0]
 
 
 def test_tensor_rt_face_provider_uses_fp32_engine_cache(monkeypatch, tmp_path) -> None:

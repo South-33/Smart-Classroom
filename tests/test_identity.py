@@ -120,6 +120,21 @@ def test_registry_loads_legacy_store_and_persists_multiple_backends(tmp_path) ->
     assert reloaded.get_store("opencv-yunet-sface").summaries() == [{"label": "bob", "embedding_count": 1}]
 
 
+def test_registry_replace_store_preserves_live_reference() -> None:
+    backend = "adaface-test"
+    live_store = EnrollmentStore([], embedding_backend=backend)
+    live_store.add("old", [np.array([1.0, 0.0], dtype=np.float32)], backend)
+    registry = EnrollmentRegistry({backend: live_store})
+    imported_store = EnrollmentStore([], embedding_backend=backend)
+    imported_store.add("new", [np.array([0.0, 1.0], dtype=np.float32)], backend)
+
+    resolved = registry.replace_store(imported_store)
+
+    assert resolved is live_store
+    assert registry.get_store(backend) is live_store
+    assert live_store.summaries() == [{"label": "new", "embedding_count": 1}]
+
+
 def test_enrollment_store_persists_optional_sample_metadata(tmp_path) -> None:
     path = tmp_path / "enrollment.json"
     store = EnrollmentStore([], embedding_backend="adaface-test")

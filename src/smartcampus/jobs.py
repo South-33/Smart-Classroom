@@ -3048,9 +3048,9 @@ class JobManager:
                 if score is not None and (best_observation is None or score > best_observation["candidate_score"]):
                     best_observation = observation
                 if observation.get("face_match_status") == "accepted":
+                    accepted_score = None if accepted_observation is None else accepted_observation.get("candidate_score")
                     if accepted_observation is None or (
-                        observation.get("candidate_score") is not None
-                        and observation["candidate_score"] > accepted_observation["candidate_score"]
+                        score is not None and (accepted_score is None or score > accepted_score)
                     ):
                         accepted_observation = observation
                 if (

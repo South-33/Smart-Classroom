@@ -207,6 +207,29 @@ def test_record_frame_metrics_uses_recent_window_for_current_values(tmp_path) ->
     assert record.metrics["current_detect_ms"] > 20.0
 
 
+def test_analysis_tolerates_an_accepted_observation_without_a_candidate_score(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    record.config = {"face": {"match_threshold": 0.5}}
+    base = {
+        "candidate_label": "Smey",
+        "second_candidate_label": None,
+        "second_candidate_score": None,
+        "candidate_margin": None,
+        "face_match_status": "accepted",
+        "frame_index": 1,
+        "timestamp_ms": 10.0,
+    }
+    record.track_observations[1] = [
+        {**base, "candidate_score": None},
+        {**base, "candidate_score": 0.72, "frame_index": 2, "timestamp_ms": 20.0},
+    ]
+
+    analysis = manager.get_analysis(record)
+
+    assert analysis["tracks"][0]["accepted_candidate_score"] == pytest.approx(0.72)
+
+
 def test_start_enrollment_session_creates_collecting_state(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     record = make_record(tmp_path)

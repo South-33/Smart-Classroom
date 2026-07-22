@@ -479,9 +479,9 @@ class SmartCampusRuntime:
             self._reload_enrollment_registry_if_changed_locked()
             return self.enrollment_registry.get_store(embedding_backend)
 
-    def _registry_mtime(self) -> float | None:
+    def _registry_mtime(self) -> int | None:
         try:
-            return self.enrollment_registry_path.stat().st_mtime
+            return self.enrollment_registry_path.stat().st_mtime_ns
         except OSError:
             return None
 
@@ -489,11 +489,20 @@ class SmartCampusRuntime:
         current_mtime = self._registry_mtime()
         if current_mtime == self._enrollment_registry_mtime:
             return
-        self.enrollment_registry = EnrollmentRegistry.load(
+        loaded_registry = EnrollmentRegistry.load(
             self.enrollment_registry_path,
             legacy_path=self.legacy_active_enrollment_path,
         )
+        self.enrollment_registry.reconcile_from(loaded_registry)
         self._enrollment_registry_mtime = current_mtime
+
+    def _save_enrollment_registry_locked(self) -> None:
+        self.enrollment_registry.save(self.enrollment_registry_path)
+        self._enrollment_registry_mtime = self._registry_mtime()
+
+    def save_enrollment_registry(self) -> None:
+        with self.enrollment_lock:
+            self._save_enrollment_registry_locked()
 
     def store_for_config(self, config: AppConfig) -> EnrollmentStore:
         return self.backend_store_for_id(backend_id_for_name(config.model.face_backend))
@@ -562,7 +571,7 @@ class SmartCampusRuntime:
             raise ValueError("Enrollment file is missing embedding backend metadata")
         with self.enrollment_lock:
             resolved_store = self.enrollment_registry.replace_store(store, fallback_backend=resolved_backend)
-            self.enrollment_registry.save(self.enrollment_registry_path)
+            self._save_enrollment_registry_locked()
         return self.enrollment_response(resolved_store)
 
     def export_enrollment_store(self, embedding_backend: str, path: str | Path) -> Path:
@@ -635,7 +644,7 @@ class SmartCampusRuntime:
     def clear_active_enrollment(self, embedding_backend: str) -> dict:
         with self.enrollment_lock:
             store = self.enrollment_registry.clear_store(embedding_backend)
-            self.enrollment_registry.save(self.enrollment_registry_path)
+            self._save_enrollment_registry_locked()
         return self.enrollment_response(store)
 
     def rename_active_enrollment(self, old_label: str, new_label: str, embedding_backend: str) -> dict:
@@ -643,7 +652,7 @@ class SmartCampusRuntime:
             store = self.enrollment_registry.get_store(embedding_backend)
             if not store.rename(old_label, new_label):
                 raise KeyError("Identity not found")
-            self.enrollment_registry.save(self.enrollment_registry_path)
+            self._save_enrollment_registry_locked()
         return self.enrollment_response(store)
 
     def delete_active_enrollment(self, label: str, embedding_backend: str) -> dict:
@@ -651,7 +660,7 @@ class SmartCampusRuntime:
             store = self.enrollment_registry.get_store(embedding_backend)
             if not store.delete(label):
                 raise KeyError("Identity not found")
-            self.enrollment_registry.save(self.enrollment_registry_path)
+            self._save_enrollment_registry_locked()
         return self.enrollment_response(store)
 
     def rename_guest_profile(self, guest_id: str, display_name: str) -> dict:
@@ -956,7 +965,7 @@ class SmartCampusRuntime:
         store = self.backend_store_for_id(session["embedding_backend"])
         with self.enrollment_lock:
             committed_session = self.job_manager.commit_enrollment_session(record, track_id, store)
-            self.enrollment_registry.save(self.enrollment_registry_path)
+            self._save_enrollment_registry_locked()
             summaries = store.summaries()
         return {
             "ok": True,
@@ -1003,7 +1012,7 @@ class SmartCampusRuntime:
                 ],
                 snapshot.embedding_backend,
             )
-            self.enrollment_registry.save(self.enrollment_registry_path)
+            self._save_enrollment_registry_locked()
             summaries = store.summaries()
             embedding_backend = store.embedding_backend
         return {

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
+import os
 from pathlib import Path
 import threading
 import tempfile
@@ -14,6 +16,7 @@ from . import ADAFACE_BACKEND_ID
 from .adaface_net import build_model
 from .insightface_embedder import resolve_face_providers
 from ..config import FaceConfig
+from ..jetson_performance import is_jetson
 from ..logging_config import concise_insightface_startup
 from ..pose import estimate_face_pose
 from ..types import FaceObservation, FaceSearchResult
@@ -61,6 +64,19 @@ _ARCFACE_REFERENCE_POINTS = np.asarray(
     dtype=np.float32
 )
 _ALIGNMENT_OUTPUT_CENTER = np.asarray([56.0, 56.0], dtype=np.float32)
+JETSON_ADAFACE_MAX_BATCH_SIZE = 2
+ADAFACE_MAX_BATCH_ENV = "SMARTCAMPUS_ADAFACE_MAX_BATCH_SIZE"
+logger = logging.getLogger(__name__)
+
+
+def _embedding_batch_limit(device: torch.device) -> int | None:
+    configured = os.environ.get(ADAFACE_MAX_BATCH_ENV)
+    if configured is not None:
+        value = int(configured)
+        return None if value <= 0 else value
+    if device.type == "cuda" and is_jetson():
+        return JETSON_ADAFACE_MAX_BATCH_SIZE
+    return None
 
 
 class AdaFaceEmbedder:
@@ -77,6 +93,7 @@ class AdaFaceEmbedder:
     ) -> None:
         self.face_config = face_config
         self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+        self.max_embedding_batch_size = _embedding_batch_limit(self.device)
         if shared_embedding_source is None:
             try:
                 from insightface.app import FaceAnalysis
@@ -312,8 +329,7 @@ class AdaFaceEmbedder:
                     embedding, norm = self.model(tensor)
         return embedding.squeeze(0).detach().cpu().float().numpy(), float(norm.squeeze().detach().cpu().float().item())
 
-    def _encode_batch(self, aligned_bgrs: list[np.ndarray]) -> tuple[list[np.ndarray], list[float]]:
-        """Batch-encode multiple 112x112 BGR crops in a single GPU forward pass."""
+    def _encode_batch_once(self, aligned_bgrs: list[np.ndarray]) -> tuple[list[np.ndarray], list[float]]:
         batch = torch.stack([
             torch.from_numpy(bgr.transpose(2, 0, 1)).float()
             for bgr in aligned_bgrs
@@ -326,6 +342,21 @@ class AdaFaceEmbedder:
         result = embeddings.detach().cpu().float()      # always float32 after autocast
         norm_result = norms.detach().cpu().float().reshape(-1)
         return [result[i].numpy() for i in range(result.shape[0])], [float(norm_result[i].item()) for i in range(norm_result.shape[0])]
+
+    def _encode_batch(self, aligned_bgrs: list[np.ndarray]) -> tuple[list[np.ndarray], list[float]]:
+        """Batch-encode crops, chunking large Jetson batches to bound unified-memory peaks."""
+        limit = self.max_embedding_batch_size
+        if limit is None or len(aligned_bgrs) <= limit:
+            return self._encode_batch_once(aligned_bgrs)
+
+        logger.info("Chunking AdaFace batch of %d faces at %d per call", len(aligned_bgrs), limit)
+        embeddings: list[np.ndarray] = []
+        norms: list[float] = []
+        for start in range(0, len(aligned_bgrs), limit):
+            chunk_embeddings, chunk_norms = self._encode_batch_once(aligned_bgrs[start:start + limit])
+            embeddings.extend(chunk_embeddings)
+            norms.extend(chunk_norms)
+        return embeddings, norms
 
     def embed_detections_batch(self, dets: list[_FaceDetection]) -> list[FaceObservation]:
         """Embed a list of pre-detected faces in a single GPU call.

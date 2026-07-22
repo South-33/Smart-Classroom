@@ -251,6 +251,8 @@ The generated runtime config also applies Jetson capture profiles for the curren
 
 The gain controller is not HDR and does not add a model pass. `tools/benchmark_adaptive_exposure.py` measured about `1.02 ms` per 1080p two-face metering update, or roughly `1.02%` of one CPU core at 10 Hz, on the pilot Orin.
 
+The production process limits each AdaFace forward pass to two faces and preserves candidate order across chunks. This keeps the normal batch-2 throughput benefit while bounding activation allocations during multi-person bursts after Qt, both camera rings, YOLO, and SCRFD are resident. Use `SMARTCAMPUS_ADAFACE_MAX_BATCH_SIZE=0` only when intentionally benchmarking AdaFace in isolation; a larger isolated batch fitting does not establish that it is safe in the full desktop process.
+
 Calibrate the B0497 gain response with SmartCampus closed and a completely fixed scene/lighting setup:
 
 ```bash

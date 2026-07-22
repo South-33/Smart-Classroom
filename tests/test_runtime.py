@@ -211,6 +211,7 @@ def test_runtime_reloads_registry_when_worker_updates_file(tmp_path) -> None:
         legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
     )
 
+    live_store = runtime.backend_store_for_id("adaface-scrfd-ir101-ms1mv2")
     assert runtime.get_active_enrollment("adaface-scrfd-ir101-ms1mv2")["identities"] == []
 
     registry_path.write_text(
@@ -228,9 +229,36 @@ def test_runtime_reloads_registry_when_worker_updates_file(tmp_path) -> None:
     )
     runtime._enrollment_registry_mtime = None
 
-    assert runtime.get_active_enrollment("adaface-scrfd-ir101-ms1mv2")["identities"] == [
+    reloaded_store = runtime.backend_store_for_id("adaface-scrfd-ir101-ms1mv2")
+
+    assert reloaded_store is live_store
+    assert live_store.summaries() == [
         {"label": "PhoneStudent", "embedding_count": 1}
     ]
+
+
+def test_runtime_registry_reload_clears_a_store_without_invalidating_live_reference(tmp_path) -> None:
+    registry_path = tmp_path / "runtime" / "registry.json"
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=registry_path,
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    backend = "adaface-scrfd-ir101-ms1mv2"
+    live_store = runtime.backend_store_for_id(backend)
+    live_store.upsert_embeddings("PhoneStudent", [np.array([1.0, 0.0], dtype=np.float32)], backend)
+    runtime.save_enrollment_registry()
+
+    registry_path.write_text(json.dumps({"stores": []}), encoding="utf-8")
+    runtime._enrollment_registry_mtime = None
+
+    reloaded_store = runtime.backend_store_for_id(backend)
+
+    assert reloaded_store is live_store
+    assert live_store.embedding_backend == backend
+    assert live_store.summaries() == []
 
 
 def test_runtime_identity_profiles_include_enrollment_and_guests(tmp_path) -> None:
