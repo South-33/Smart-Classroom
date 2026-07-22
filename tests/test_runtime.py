@@ -603,7 +603,7 @@ def test_hosted_enrollment_puller_background_loop_processes_sessions(tmp_path, m
     assert puller.snapshot()["last_processed_count"] == 2
 
 
-def test_hosted_enrollment_defers_gpu_work_during_live_inference(
+def test_hosted_enrollment_waits_until_live_face_embedder_is_registered(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     runtime = SmartCampusRuntime(
@@ -619,21 +619,73 @@ def test_hosted_enrollment_defers_gpu_work_during_live_inference(
         worker_token="secret-token",
     )
     monkeypatch.setattr(runtime, "has_active_inference_jobs", lambda: True)
+    monkeypatch.setattr(runtime, "active_face_embedder", lambda: None)
+    monkeypatch.setattr(runtime, "system_resources", lambda: {"memory_pressure": "normal"})
     monkeypatch.setattr(
         "smartcampus.hosted_enrollment.sync_enrollment_identities",
         lambda *_args: (_ for _ in ()).throw(
-            AssertionError("identity sync must not mutate the registry during a live run")
+            AssertionError("identity sync must wait until the shared face stack is ready")
         ),
     )
 
-    def fail_if_polled(*_args):
-        raise AssertionError("hosted face processing must not compete with a live run")
+    def fail_if_polled(*_args, **_kwargs):
+        raise AssertionError("hosted face processing must wait for the shared face stack")
 
     monkeypatch.setattr("smartcampus.hosted_enrollment.poll_uploaded_sessions", fail_if_polled)
 
     assert puller.poll_once() == 0
     assert puller.snapshot()["last_result"] == "waiting_for_live_run"
     assert puller.snapshot()["last_synced_identity_count"] == 0
+
+
+def test_hosted_enrollment_borrows_live_face_embedder_one_session_at_a_time(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+    puller = HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="secret-token",
+        limit=4,
+    )
+    live_embedder = object()
+    calls = []
+    sync_results = iter((2, 1))
+
+    monkeypatch.setattr(runtime, "has_active_inference_jobs", lambda: True)
+    monkeypatch.setattr(runtime, "active_face_embedder", lambda: live_embedder)
+    monkeypatch.setattr(runtime, "system_resources", lambda: {"memory_pressure": "normal"})
+    monkeypatch.setattr(
+        "smartcampus.hosted_enrollment.sync_enrollment_identities",
+        lambda *_args: next(sync_results),
+    )
+
+    def fake_poll(client, runtime_arg, token, limit, **kwargs):
+        calls.append((client.url, runtime_arg, token, limit, kwargs))
+        return 1
+
+    monkeypatch.setattr("smartcampus.hosted_enrollment.poll_uploaded_sessions", fake_poll)
+
+    assert puller.poll_once() == 1
+    assert calls == [
+        (
+            "https://example.convex.cloud",
+            runtime,
+            "secret-token",
+            1,
+            {
+                "shared_embedder": live_embedder,
+                "allow_embedder_creation": False,
+            },
+        )
+    ]
+    assert puller.snapshot()["last_synced_identity_count"] == 3
 
 
 def test_hosted_enrollment_defers_when_system_memory_is_low(
@@ -653,7 +705,12 @@ def test_hosted_enrollment_defers_when_system_memory_is_low(
     )
     monkeypatch.setattr(runtime, "has_active_inference_jobs", lambda: False)
     monkeypatch.setattr(runtime, "system_resources", lambda: {"memory_pressure": "warning"})
-    monkeypatch.setattr("smartcampus.hosted_enrollment.sync_enrollment_identities", lambda *_args: 1)
+    monkeypatch.setattr(
+        "smartcampus.hosted_enrollment.sync_enrollment_identities",
+        lambda *_args: (_ for _ in ()).throw(
+            AssertionError("identity sync must also wait for memory pressure to clear")
+        ),
+    )
     monkeypatch.setattr(
         "smartcampus.hosted_enrollment.poll_uploaded_sessions",
         lambda *_args: (_ for _ in ()).throw(AssertionError("GPU work must wait for memory")),
@@ -661,7 +718,7 @@ def test_hosted_enrollment_defers_when_system_memory_is_low(
 
     assert puller.poll_once() == 0
     assert puller.snapshot()["last_result"] == "waiting_for_memory"
-    assert puller.snapshot()["last_synced_identity_count"] == 1
+    assert puller.snapshot()["last_synced_identity_count"] == 0
 
 
 def test_hosted_enrollment_transport_failure_is_requeued_and_propagated(

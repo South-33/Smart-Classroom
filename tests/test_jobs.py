@@ -100,6 +100,22 @@ def test_job_manager_performance_activity_callback_is_fail_open(tmp_path) -> Non
     assert manager._performance_activity_callback is None
 
 
+def test_job_manager_exposes_only_registered_live_face_embedder(tmp_path) -> None:
+    manager = JobManager(tmp_path / "jobs")
+    embedder = object()
+
+    assert manager.active_face_embedder() is None
+
+    manager._register_active_face_embedder("paired:a:b", embedder)
+    assert manager.active_face_embedder() is embedder
+
+    manager._unregister_active_face_embedder("paired:a:b", object())
+    assert manager.active_face_embedder() is embedder
+
+    manager._unregister_active_face_embedder("paired:a:b", embedder)
+    assert manager.active_face_embedder() is None
+
+
 def test_job_manager_applies_live_camera_denoise_override(tmp_path) -> None:
     manager = JobManager(tmp_path / "jobs")
     config = CameraConfig(low_light_denoise_enabled=True)
@@ -661,6 +677,7 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
 
     class FakeBatchedDetector:
         calls: list[tuple[int, ...]] = []
+        live_embedder_states: list[object | None] = []
         init_kwargs: dict | None = None
 
         def __init__(self, **_kwargs) -> None:
@@ -669,6 +686,7 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
         def track_frames(self, frames, stream_indices=None):
             indices = tuple(stream_indices or range(len(frames)))
             self.calls.append(indices)
+            self.live_embedder_states.append(manager.active_face_embedder())
             if len(indices) == 1 and indices == (0,):
                 for stop_event in stop_events:
                     stop_event.set()
@@ -702,6 +720,9 @@ def test_dual_camera_pair_scheduler_batches_ready_slots_and_keeps_fast_slot_movi
     )
 
     assert FakeBatchedDetector.calls[0] == (0, 1)
+    assert FakeBatchedDetector.live_embedder_states[0] is None
+    assert any(value is not None for value in FakeBatchedDetector.live_embedder_states[1:])
+    assert manager.active_face_embedder() is None
     assert FakeBatchedDetector.init_kwargs is not None
     assert FakeBatchedDetector.init_kwargs["frame_rates"] == [60.0, 30.0]
     assert FakeBatchedDetector.init_kwargs["detector_iou"] == pytest.approx(0.7)

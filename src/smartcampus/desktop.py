@@ -4509,8 +4509,8 @@ def main() -> None:  # pragma: no cover - exercised manually when desktop deps a
         signal.signal(signal.SIGTERM, _request_graceful_shutdown)
         signal.signal(signal.SIGINT, _request_graceful_shutdown)
         if hosted_enrollment_puller is not None and args.terminal:
-            # The window's queued terminal startup runs first and registers the
-            # live jobs; hosted GPU admission then sees them and yields.
+            # Let terminal startup create the live jobs first; the puller then
+            # waits until their post-YOLO shared face stack is registered.
             QTimer.singleShot(0, hosted_enrollment_puller.start)
         exit_code = app.exec()
     finally:

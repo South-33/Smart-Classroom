@@ -826,6 +826,10 @@ class SmartCampusRuntime:
     def has_active_inference_jobs(self) -> bool:
         return self.job_manager.has_active_inference_jobs()
 
+    def active_face_embedder(self):
+        """Expose the live job's lock-protected face stack for enrollment."""
+        return self.job_manager.active_face_embedder()
+
     def get_job(self, job_id: str) -> dict:
         record = self.get_job_record(job_id)
         return {

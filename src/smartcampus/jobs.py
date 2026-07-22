@@ -403,7 +403,27 @@ class JobManager:
         self._camera_orientation_overrides: dict[int, tuple[bool, bool]] = {}
         self._camera_denoiser_enabled_overrides: dict[int, bool] = {}
         self._adaptive_exposure_controllers: dict[int, Any] = {}
+        self._active_face_embedders: dict[str, Any] = {}
         self._performance_activity_callback = performance_activity_callback
+
+    def active_face_embedder(self) -> Any | None:
+        """Return one face stack owned by a currently running live job.
+
+        Hosted enrollment borrows this object instead of allocating a second
+        SCRFD/AdaFace stack on memory-constrained Jetsons. The embedder's own
+        detector/model locks serialize calls with live identity work.
+        """
+        with self._lock:
+            return next(iter(self._active_face_embedders.values()), None)
+
+    def _register_active_face_embedder(self, owner_id: str, embedder: Any) -> None:
+        with self._lock:
+            self._active_face_embedders[str(owner_id)] = embedder
+
+    def _unregister_active_face_embedder(self, owner_id: str, embedder: Any) -> None:
+        with self._lock:
+            if self._active_face_embedders.get(str(owner_id)) is embedder:
+                self._active_face_embedders.pop(str(owner_id), None)
 
     def _notify_person_activity(self, active: bool) -> None:
         callback = self._performance_activity_callback
@@ -1242,6 +1262,11 @@ class JobManager:
                 motion_handoff_window_ms=max(0.0, motion_handoff_window_ms),
             )
         )
+        face_embedder_owner_id = "paired:" + ":".join(
+            records[slot_id].job_id for slot_id in ordered_slots
+        )
+        registered_face_embedder = None
+        face_embedder_registered = False
 
         try:
             with self._lock:
@@ -1301,6 +1326,7 @@ class JobManager:
                     and hasattr(pipeline.face_embedder, "model")
                 ):
                     shared_face_embedding_source = pipeline.face_embedder
+                    registered_face_embedder = shared_face_embedding_source
                 frame_writers[slot_id] = self._make_frame_bundle_writer(
                     record,
                     events_file,
@@ -1714,6 +1740,16 @@ class JobManager:
                     [detector_frames[slot_id] for slot_id in ready_slots],
                     stream_indices=[stream_indices_by_slot[slot_id] for slot_id in ready_slots],
                 )
+                if registered_face_embedder is not None and not face_embedder_registered:
+                    # The TensorRT YOLO context is lazy and allocates on its
+                    # first inference. Publish the shared face stack only
+                    # after that allocation so hosted enrollment cannot warm
+                    # AdaFace first and fragment Jetson unified memory.
+                    self._register_active_face_embedder(
+                        face_embedder_owner_id,
+                        registered_face_embedder,
+                    )
+                    face_embedder_registered = True
                 self._notify_person_activity(
                     any(batch_result.person_tracks for batch_result in batch_results)
                 )
@@ -1876,6 +1912,11 @@ class JobManager:
                             timing_payload.update(exposure_metrics)
                         self._record_frame_metrics(record, processing_ms, timing_payload)
                     except Exception as exc:
+                        logger.exception(
+                            "Camera %s downstream worker failed at frame %s",
+                            slot_id,
+                            frame_state.frame_index,
+                        )
                         if shared_context is not None:
                             condition = shared_context["condition"]
                             with condition:
@@ -1929,6 +1970,11 @@ class JobManager:
                         self._release_job_memory_locked(record)
                 self._prune_completed_jobs_locked()
         finally:
+            if registered_face_embedder is not None and face_embedder_registered:
+                self._unregister_active_face_embedder(
+                    face_embedder_owner_id,
+                    registered_face_embedder,
+                )
             if "stop_readers" in locals():
                 stop_readers.set()
             if "read_condition" in locals():

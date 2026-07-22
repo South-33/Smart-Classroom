@@ -429,7 +429,15 @@ def process_uploaded_session(
     return payload
 
 
-def poll_uploaded_sessions(client: ConvexHttpClient, runtime: SmartCampusRuntime, token: str | None, limit: int) -> int:
+def poll_uploaded_sessions(
+    client: ConvexHttpClient,
+    runtime: SmartCampusRuntime,
+    token: str | None,
+    limit: int,
+    *,
+    shared_embedder=None,
+    allow_embedder_creation: bool = True,
+) -> int:
     sessions = client.query(
         "enrollment:listUploadedSessionsForWorker",
         {"limit": limit, **worker_args(token)},
@@ -437,14 +445,17 @@ def poll_uploaded_sessions(client: ConvexHttpClient, runtime: SmartCampusRuntime
     processed = 0
     # Build the face embedder once for the whole batch to avoid reloading
     # SCRFD + AdaFace from disk/VRAM on every session (Jetson OOM risk).
-    shared_embedder = None
-    if sessions:
+    owns_embedder = False
+    if sessions and shared_embedder is None and allow_embedder_creation:
         try:
             from .backends.factory import create_face_embedder
             config = default_enrollment_config(runtime)
             shared_embedder = create_face_embedder(config)
+            owns_embedder = True
         except Exception as exc:
             print(f"[convex-enrollment] could not pre-build embedder, falling back to per-session: {exc}")
+    if sessions and shared_embedder is None and not allow_embedder_creation:
+        return 0
     try:
         for session in sessions:
             session_id = session["_id"]
@@ -486,17 +497,19 @@ def poll_uploaded_sessions(client: ConvexHttpClient, runtime: SmartCampusRuntime
                 print(f"[convex-enrollment] {session_id} failed: {exc}")
                 processed += 1
     finally:
-        # Release GPU memory held by the shared embedder as soon as the batch
-        # is done so it doesn't compete with the pipeline on the next start.
-        del shared_embedder
-        gc.collect()
-        try:
-            import torch
+        # Only an embedder created by this worker belongs to this worker. A
+        # borrowed live embedder remains resident and must not have its CUDA
+        # allocator emptied underneath the active pipeline.
+        if owns_embedder:
+            del shared_embedder
+            gc.collect()
+            try:
+                import torch
 
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-        except (ImportError, RuntimeError):
-            pass
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+            except (ImportError, RuntimeError):
+                pass
     return processed
 
 
@@ -555,7 +568,7 @@ class HostedEnrollmentPuller:
         if state["last_error"]:
             return f"Hosted enrollment sync error: {state['last_error']}"
         if state["last_result"] == "waiting_for_live_run":
-            return "Enrollment uploaded; waiting for the live run to stop"
+            return "Enrollment uploaded; waiting for the live face model to become ready"
         if state["last_result"] == "waiting_for_memory":
             return "Enrollment uploaded; waiting for Jetson memory pressure to clear"
         if state["last_result"] == "processed":
@@ -593,24 +606,38 @@ class HostedEnrollmentPuller:
             self._running = False
 
     def poll_once(self) -> int:
-        if self.runtime.has_active_inference_jobs():
-            with self._state_lock:
-                self._last_result = "waiting_for_live_run"
-            return 0
-        synced = sync_enrollment_identities(self.client, self.runtime, self.worker_token)
         with self.runtime.inference_admission_lock:
             resources = self.runtime.system_resources()
             memory_pressure = resources.get("memory_pressure")
-            if self.runtime.has_active_inference_jobs() or memory_pressure in {"warning", "critical"}:
+            if memory_pressure in {"warning", "critical"}:
                 with self._state_lock:
-                    self._last_result = (
-                        "waiting_for_memory"
-                        if memory_pressure in {"warning", "critical"}
-                        else "waiting_for_live_run"
-                    )
-                    self._last_synced_identity_count = synced
+                    self._last_result = "waiting_for_memory"
                 return 0
-            processed = poll_uploaded_sessions(self.client, self.runtime, self.worker_token, self.limit)
+
+            live_run = self.runtime.has_active_inference_jobs()
+            live_embedder = self.runtime.active_face_embedder() if live_run else None
+            if live_run and live_embedder is None:
+                with self._state_lock:
+                    self._last_result = "waiting_for_live_run"
+                return 0
+
+            synced = sync_enrollment_identities(self.client, self.runtime, self.worker_token)
+            if live_run:
+                processed = poll_uploaded_sessions(
+                    self.client,
+                    self.runtime,
+                    self.worker_token,
+                    1,
+                    shared_embedder=live_embedder,
+                    allow_embedder_creation=False,
+                )
+            else:
+                processed = poll_uploaded_sessions(
+                    self.client,
+                    self.runtime,
+                    self.worker_token,
+                    self.limit,
+                )
             if processed:
                 synced += sync_enrollment_identities(self.client, self.runtime, self.worker_token)
         with self._state_lock:
