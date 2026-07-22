@@ -2750,6 +2750,10 @@ class JobManager:
                         if label not in known_labels:
                             known_labels.add(label)
                             confirmed_labels.append(label)
+                for label in self._inside_identity_labels(pipeline, snapshots):
+                    if label not in known_labels:
+                        known_labels.add(label)
+                        confirmed_labels.append(label)
                 for reconciled_event in reconciled_entry_events:
                     if str(reconciled_event.get("status") or "").lower() != "confirmed":
                         continue
@@ -2822,6 +2826,48 @@ class JobManager:
                     }
 
         return writer
+
+    @staticmethod
+    def _inside_identity_labels(
+        pipeline: DoorwayPipeline | None,
+        snapshots: list[TrackSnapshot],
+    ) -> list[str]:
+        """Return named identities visibly established on the inside stream.
+
+        Cross-camera passage confirmation and current inside presence are
+        different evidence. Occupancy should retain a known person once the
+        inside camera itself has accepted their identity, even when ByteTrack
+        later loses that person for a few frames.
+        """
+        config = None if pipeline is None else getattr(pipeline, "config", None)
+        camera = None if config is None else getattr(config, "camera", None)
+        if camera is None or getattr(camera, "camera_role", "") != "inside_cam":
+            return []
+
+        labels: list[str] = []
+        seen: set[str] = set()
+        for snapshot in snapshots:
+            accepted_label = (
+                getattr(snapshot, "decision_label", None)
+                if getattr(snapshot, "decision_status", "") == "accepted"
+                else None
+            )
+            label = str(
+                accepted_label
+                or (getattr(snapshot, "label", "") if getattr(snapshot, "is_known", False) else "")
+                or ""
+            ).strip()
+            normalized = label.lower()
+            if (
+                not label
+                or normalized.startswith("unknown")
+                or normalized.startswith("guest")
+                or label in seen
+            ):
+                continue
+            seen.add(label)
+            labels.append(label)
+        return labels
 
     def _make_frame_writer(self, record: JobRecord):
         counter = {"value": 0}

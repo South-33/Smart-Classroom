@@ -3916,8 +3916,6 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             confidence = group["confidence"]
             confidence_text = "" if confidence is None else f" CONF {float(confidence):.0%}"
             overlay_lines.append(f"{action} {label}{confidence_text} x{int(group['count'] or 0)}")
-        if not overlay_lines and (self.active_camera_job_ids or self.current_job_id is not None):
-            overlay_lines.append("ENTRY --")
         for stage_label in self.stage_labels.values():
             if hasattr(stage_label, "setOverlayLines"):
                 stage_label.setOverlayLines(overlay_lines)

@@ -77,12 +77,12 @@ class _WindowSurface:
         pass
 
 
-def test_running_camera_keeps_neutral_entry_indicator_visible() -> None:
+def test_running_camera_hides_empty_entry_indicator() -> None:
     window = _WindowSurface()
 
     DesktopWindow._update_events(window, [], [], None)
 
-    assert window.stage_labels["A"].lines == ["ENTRY --"]
+    assert window.stage_labels["A"].lines == []
     assert window.event_list.items == []
     assert window.inside_occupancy_summary.text == "Confirmed inside: None"
 
@@ -106,7 +106,7 @@ def test_rejected_passage_decision_explains_why_no_entry_was_emitted() -> None:
     assert window.event_list.items == [
         "not entry | no stable passage pattern | confidence 10% | frame 90"
     ]
-    assert window.stage_labels["A"].lines == ["ENTRY --"]
+    assert window.stage_labels["A"].lines == []
 
 
 def test_unconfirmed_entry_shadow_explains_why_no_entry_was_emitted() -> None:
@@ -230,4 +230,4 @@ def test_frame_scrubbing_updates_events_and_inside_occupancy() -> None:
     DesktopWindow._select_frame_index(window, 0)
 
     assert window.inside_occupancy_summary.text == "Confirmed inside: None"
-    assert window.stage_labels["A"].lines == ["ENTRY --"]
+    assert window.stage_labels["A"].lines == []

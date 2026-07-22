@@ -4,6 +4,7 @@ import json
 import time
 from dataclasses import dataclass
 from io import StringIO
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -1298,3 +1299,51 @@ def test_frame_bundle_writer_persists_occupancy_without_repeating_old_evidence(t
     assert "entry_shadow_confirmation" not in frames[1]
     assert record.confirmed_inside_labels == ["Alice"]
     assert related_record.confirmed_inside_labels == ["Alice"]
+
+
+def test_inside_accepted_identity_populates_and_persists_session_occupancy(tmp_path) -> None:
+    class Pipeline:
+        config = SimpleNamespace(camera=SimpleNamespace(camera_role="inside_cam"))
+        doorway = SimpleNamespace(decisions=[])
+        last_reconciled_entry_events: list = []
+        last_entry_shadow_confirmation = None
+        active_enrollment_track_ids: set[int] = set()
+
+    manager = JobManager(tmp_path / "jobs")
+    record = make_record(tmp_path)
+    related_record = make_record(tmp_path)
+    related_record.job_id = "job-related"
+    frame_log_file = StringIO()
+    writer = manager._make_frame_bundle_writer(
+        record,
+        StringIO(),
+        frame_log_file,
+        Pipeline(),
+        occupancy_records=[record, related_record],
+    )
+    track = make_track(None)
+    track.label = "Phanith"
+    track.is_known = True
+    track.decision_status = "accepted"
+    track.decision_label = "Phanith"
+
+    writer(np.zeros((4, 4, 3), dtype=np.uint8), [track], [], 5, 166.7)
+    writer(np.zeros((4, 4, 3), dtype=np.uint8), [], [], 6, 200.0)
+
+    frames = [json.loads(line) for line in frame_log_file.getvalue().splitlines()]
+    assert frames[0]["confirmed_inside_labels"] == ["Phanith"]
+    assert frames[1]["confirmed_inside_labels"] == ["Phanith"]
+    assert related_record.confirmed_inside_labels == ["Phanith"]
+
+
+def test_outside_identity_does_not_populate_inside_occupancy() -> None:
+    pipeline = SimpleNamespace(
+        config=SimpleNamespace(camera=SimpleNamespace(camera_role="outside_cam")),
+    )
+    track = make_track(None)
+    track.label = "Phanith"
+    track.is_known = True
+    track.decision_status = "accepted"
+    track.decision_label = "Phanith"
+
+    assert JobManager._inside_identity_labels(pipeline, [track]) == []
