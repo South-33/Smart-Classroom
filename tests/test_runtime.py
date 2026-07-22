@@ -175,6 +175,20 @@ def test_runtime_info_exposes_platform_and_onnxruntime(tmp_path) -> None:
     assert "onnxruntime_providers" in info
 
 
+def test_runtime_exposes_yolo26_main_presets(tmp_path) -> None:
+    runtime = SmartCampusRuntime(
+        jobs_dir=tmp_path / "jobs",
+        benchmarks_dir=tmp_path / "benchmarks",
+        runtime_dir=tmp_path / "runtime",
+        enrollment_registry_path=tmp_path / "runtime" / "registry.json",
+        legacy_active_enrollment_path=tmp_path / "runtime" / "legacy.json",
+    )
+
+    preset_ids = [preset["id"] for preset in runtime.get_model_presets()["presets"]]
+    assert "yolo26n-pose-bytetrack-adaface" in preset_ids
+    assert "yolo26s-bytetrack-adaface-efficient" in preset_ids
+
+
 def test_runtime_can_import_and_export_backend_store(tmp_path) -> None:
     runtime = SmartCampusRuntime(
         jobs_dir=tmp_path / "jobs",

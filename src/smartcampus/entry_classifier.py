@@ -116,7 +116,14 @@ MOTION_FEATURE_NAMES: tuple[str, ...] = (
     "head_missing_ratio",
 )
 
-FEATURE_NAMES: tuple[str, ...] = BASE_FEATURE_NAMES + SEQUENCE_FEATURE_NAMES + SHAPE_FEATURE_NAMES + GEOMETRY_FEATURE_NAMES + MOTION_FEATURE_NAMES
+POSE_FEATURE_NAMES: tuple[str, ...] = (
+    "mean_torso_yaw",
+    "yaw_progress",
+    "eye_visibility_ratio",
+    "facing_motion_alignment",
+)
+
+FEATURE_NAMES: tuple[str, ...] = BASE_FEATURE_NAMES + SEQUENCE_FEATURE_NAMES + SHAPE_FEATURE_NAMES + GEOMETRY_FEATURE_NAMES + MOTION_FEATURE_NAMES + POSE_FEATURE_NAMES
 
 CONFIDENCE_BANDS: tuple[tuple[float, float], ...] = (
     (0.95, 0.05),
@@ -309,6 +316,7 @@ def features_from_sample(sample: dict, *, frame_width: int = 1280, frame_height:
                 "right_edge": 1.0 if x2 >= frame_width * 0.97 else 0.0,
                 "top_edge": 1.0 if y1 <= frame_height * 0.03 else 0.0,
                 "bottom_edge": 1.0 if y2 >= frame_height * 0.97 else 0.0,
+                "keypoints": _frame_get(frame, "keypoints"),
             }
         )
 
@@ -355,7 +363,63 @@ def features_from_sample(sample: dict, *, frame_width: int = 1280, frame_height:
     shape_values = _shape_values(frame_series, boxes)
     geometry_values = _geometry_values(frame_series, params, frame_width, frame_height)
     motion_values = _motion_values(frame_series)
-    return np.asarray(base_values + sequence_values + shape_values + geometry_values + motion_values, dtype=np.float32)
+    pose_values = _pose_values(frame_series)
+    return np.asarray(base_values + sequence_values + shape_values + geometry_values + motion_values + pose_values, dtype=np.float32)
+
+
+def _pose_values(frame_series: list[dict[str, float | bool]]) -> tuple[float, ...]:
+    if not frame_series:
+        return (0.0,) * len(POSE_FEATURE_NAMES)
+
+    yaws = []
+    eye_vis_count = 0
+    total_valid = 0
+
+    for row in frame_series:
+        kpts = row.get("keypoints")
+        if kpts is None:
+            continue
+        kpts = np.asarray(kpts, dtype=np.float32)
+        if kpts.ndim < 2 or kpts.shape[0] < 7:
+            continue
+        total_valid += 1
+
+        leye_c, reye_c = float(kpts[1][2]), float(kpts[2][2])
+        if leye_c >= 0.30 and reye_c >= 0.30:
+            eye_vis_count += 1
+
+        lsh, rsh = kpts[5][:2], kpts[6][:2]
+        lsh_c, rsh_c = float(kpts[5][2]), float(kpts[6][2])
+        if lsh_c >= 0.30 and rsh_c >= 0.30:
+            sh_dx = rsh[0] - lsh[0]
+            sh_dy = rsh[1] - lsh[1]
+            yaw_deg = math.degrees(math.atan2(sh_dy, sh_dx)) % 360.0
+            yaws.append(yaw_deg)
+
+    if not yaws:
+        return (0.0, 0.0, 0.0, 0.0)
+
+    mean_yaw = float(np.mean(yaws)) / 360.0
+    yaw_progress = float(abs(yaws[-1] - yaws[0])) / 360.0
+    eye_vis_ratio = eye_vis_count / max(1, total_valid)
+
+    first_cx = float(frame_series[0].get("cx", 0.5))
+    last_cx = float(frame_series[-1].get("cx", 0.5))
+    first_cy = float(frame_series[0].get("cy", 0.5))
+    last_cy = float(frame_series[-1].get("cy", 0.5))
+
+    motion_dx = last_cx - first_cx
+    motion_dy = last_cy - first_cy
+    motion_len = math.hypot(motion_dx, motion_dy)
+
+    if motion_len > 0.05:
+        motion_angle = math.degrees(math.atan2(motion_dy, motion_dx)) % 360.0
+        facing_diff = abs(yaws[-1] - motion_angle) % 360.0
+        facing_alignment = float(math.cos(math.radians(facing_diff)))
+    else:
+        facing_alignment = 0.0
+
+    return (mean_yaw, yaw_progress, eye_vis_ratio, facing_alignment)
 
 
 def _sequence_values(frame_series: list[dict[str, float | bool]], total_frames: int) -> tuple[float, ...]:
