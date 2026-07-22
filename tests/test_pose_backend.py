@@ -49,4 +49,4 @@ def test_extract_pose_face_crop_generates_aligned_112x112_crop() -> None:
     assert crop.shape == (112, 112, 3)
     assert bbox is not None
     assert landmarks is not None
-    assert landmarks.shape == (5, 2)
+    assert landmarks.shape == (3, 2)

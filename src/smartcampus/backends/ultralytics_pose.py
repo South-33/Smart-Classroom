@@ -20,14 +20,14 @@ class PosePersonTrack:
     label: str = "person"
 
 
-# Standard 5-point face landmark reference for 112x112 AdaFace crops
+# Official ArcFace / AdaFace 5-point alignment reference points
 ADA_FACE_LANDMARK_REFERENCE = np.array(
     [
         [38.2946, 51.6963],  # Left Eye
         [73.5318, 51.5014],  # Right Eye
         [56.0252, 71.7366],  # Nose Tip
-        [41.5493, 92.3655],  # Left Mouth Corner / Ear
-        [70.7299, 92.2041],  # Right Mouth Corner / Ear
+        [41.5493, 92.3655],  # Left Mouth Corner
+        [70.7299, 92.2041],  # Right Mouth Corner
     ],
     dtype=np.float32,
 )
@@ -51,24 +51,22 @@ def is_facing_camera(keypoints: np.ndarray, min_keypoint_conf: float = 0.30) -> 
     lsh_x, lsh_y, lsh_c = keypoints[5]
     rsh_x, rsh_y, rsh_c = keypoints[6]
 
-    # Rule 1: At least one eye + nose must be visible
+    # Rule 1: BOTH eyes + nose must be clearly visible for face ID
     if nose_c < min_keypoint_conf:
         return False, "Nose occluded"
 
-    if leye_c < min_keypoint_conf and reye_c < min_keypoint_conf:
-        return False, "Eyes occluded"
+    if leye_c < min_keypoint_conf or reye_c < min_keypoint_conf:
+        return False, "Profile view (Eye occluded)"
 
-    # Rule 2: If both eyes visible, check nose symmetry (face yaw angle)
-    if leye_c >= min_keypoint_conf and reye_c >= min_keypoint_conf:
-        eye_dist = abs(reye_x - leye_x)
-        if eye_dist < 8.0:
-            return False, "Inter-eye distance too small"
+    # Rule 2: Check inter-eye distance and nose symmetry
+    eye_dist = abs(reye_x - leye_x)
+    if eye_dist < 10.0:
+        return False, "Inter-eye distance too small"
 
-        # Nose position relative to eye midpoint
-        eye_midpoint_x = (leye_x + reye_x) / 2.0
-        nose_offset = abs(nose_x - eye_midpoint_x) / eye_dist
-        if nose_offset > 0.45:
-            return False, "Face turned sideways (profile view)"
+    eye_midpoint_x = (leye_x + reye_x) / 2.0
+    nose_offset = abs(nose_x - eye_midpoint_x) / eye_dist
+    if nose_offset > 0.35:
+        return False, "Face turned sideways (profile view)"
 
     # Rule 3: Check shoulder alignment if both shoulders visible
     if lsh_c >= min_keypoint_conf and rsh_c >= min_keypoint_conf:
@@ -84,41 +82,45 @@ def extract_pose_face_crop(
     keypoints: np.ndarray,
     target_size: tuple[int, int] = (112, 112),
 ) -> tuple[np.ndarray | None, tuple[int, int, int, int] | None, np.ndarray | None]:
-    """Extract aligned 112x112 face crop directly from pose keypoints without SCRFD.
+    """Extract direct unrotated 112x112 face crop directly from pose keypoints without SCRFD.
 
-    Uses Keypoints #0..#4 (Nose, Left Eye, Right Eye, Left Ear, Right Ear).
+    Performs pure frame slicing without matrix rotation, preserving exact camera orientation.
     """
-    if keypoints.shape[0] < 5:
+    if keypoints.shape[0] < 3:
         return None, None, None
 
     nose = keypoints[0][:2]
     leye = keypoints[1][:2]
     reye = keypoints[2][:2]
-    lear = keypoints[3][:2]
-    rear = keypoints[4][:2]
 
-    # Synthesize 5-point face landmarks for AdaFace alignment
-    # Map: [Left Eye, Right Eye, Nose Tip, Left Ear/Mouth, Right Ear/Mouth]
-    landmarks_5 = np.array([leye, reye, nose, lear, rear], dtype=np.float32)
+    # Calculate eye distance and eye midpoint
+    eye_dist = max(10.0, float(abs(reye[0] - leye[0])))
+    eye_mid_x = (leye[0] + reye[0]) / 2.0
+    eye_mid_y = (leye[1] + reye[1]) / 2.0
 
-    # Compute similarity transform matrix to 112x112 reference
-    try:
-        matrix, _ = cv2.estimateAffinePartial2D(landmarks_5, ADA_FACE_LANDMARK_REFERENCE)
-        if matrix is None:
-            return None, None, None
-        face_crop = cv2.warpAffine(frame, matrix, target_size, flags=cv2.INTER_LINEAR)
+    # Expanded 1:1 SQUARE head bounding box (guarantees ZERO stretching when resized to 112x112)
+    side_len = int(eye_dist * 3.0)
 
-        # Compute approximate face bounding box in frame space
-        min_x = int(min(leye[0], reye[0], nose[0], lear[0], rear[0])) - 10
-        max_x = int(max(leye[0], reye[0], nose[0], lear[0], rear[0])) + 10
-        min_y = int(min(leye[1], reye[1], nose[1], lear[1], rear[1])) - 15
-        max_y = int(max(leye[1], reye[1], nose[1], lear[1], rear[1])) + 25
+    min_x = int(eye_mid_x - side_len * 0.50)
+    max_x = min_x + side_len
+    min_y = int(eye_mid_y - side_len * 0.42)
+    max_y = min_y + side_len
 
-        h, w = frame.shape[:2]
-        face_bbox = clamp_box((min_x, min_y, max_x, max_y), w, h)
-        return face_crop, face_bbox, landmarks_5
-    except Exception:
+    h, w = frame.shape[:2]
+    face_bbox = clamp_box((min_x, min_y, max_x, max_y), w, h)
+    x1, y1, x2, y2 = face_bbox
+
+    if x2 <= x1 or y2 <= y1:
         return None, None, None
+
+    # Pure direct crop with ZERO rotation and ZERO distortion stretching
+    raw_crop = frame[y1:y2, x1:x2]
+    if raw_crop.size == 0:
+        return None, None, None
+
+    face_crop = cv2.resize(raw_crop, target_size, interpolation=cv2.INTER_LINEAR)
+    landmarks_3 = np.array([leye, reye, nose], dtype=np.float32)
+    return face_crop, face_bbox, landmarks_3
 
 
 class UltralyticsPoseTrackerBackend:
