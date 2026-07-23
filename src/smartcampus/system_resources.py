@@ -111,3 +111,41 @@ def system_memory_snapshot() -> dict[str, int | float | str | None]:
             "memory_pressure": "unknown",
             "memory_error": f"{type(exc).__name__}: {exc}",
         }
+
+
+def jetson_thermal_snapshot() -> dict[str, float | int | None]:
+    """Read Jetson CPU/GPU thermal sensors and OC3 over-current counters."""
+    cpu_temp: float | None = None
+    gpu_temp: float | None = None
+    oc3_count: int | None = None
+
+    thermal_dir = Path("/sys/devices/virtual/thermal")
+    if thermal_dir.exists():
+        for zone in thermal_dir.glob("thermal_zone*"):
+            try:
+                zone_type = (zone / "type").read_text(encoding="utf-8").strip()
+                raw_temp = int((zone / "temp").read_text(encoding="utf-8").strip())
+                temp_c = round(raw_temp / 1000.0, 1)
+                if zone_type == "cpu-thermal":
+                    cpu_temp = temp_c
+                elif zone_type == "gpu-thermal":
+                    gpu_temp = temp_c
+            except Exception:
+                continue
+
+    hwmon_dir = Path("/sys/class/hwmon")
+    if hwmon_dir.exists():
+        oc_values: list[int] = []
+        for oc_file in hwmon_dir.glob("hwmon*/oc3_event_cnt"):
+            try:
+                oc_values.append(int(oc_file.read_text(encoding="utf-8").strip()))
+            except Exception:
+                continue
+        if oc_values:
+            oc3_count = sum(oc_values)
+
+    return {
+        "cpu_temp_c": cpu_temp,
+        "gpu_temp_c": gpu_temp,
+        "oc3_count": oc3_count,
+    }

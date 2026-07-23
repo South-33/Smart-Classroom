@@ -23,7 +23,7 @@ from .entry_reconciler import DoorEntryReconciler, ReconcilerConfig
 from .guest_memory import GuestMemoryStore
 from .identity import EnrollmentSample, EnrollmentStore
 from .pipeline import DoorwayPipeline
-from .system_resources import system_memory_snapshot
+from .system_resources import jetson_thermal_snapshot, system_memory_snapshot
 from .types import TrackSnapshot
 from .utils import cosine_similarity, l2_normalize
 
@@ -2283,12 +2283,14 @@ class JobManager:
 
         if health_payload is not None:
             memory = system_memory_snapshot()
+            thermals = jetson_thermal_snapshot()
             available_bytes = memory.get("memory_available_bytes")
             rss_bytes = memory.get("process_rss_bytes")
             logger.info(
                 "Pipeline health source=%s frames=%s process_fps=%s capture_fps=%s ai_fps=%s "
                 "latency_ms=%s detect_ms=%s face_ms=%s render_ms=%s denoise_ms=%s "
-                "batch=%s camera=%s memory=%s available_mb=%s rss_mb=%s",
+                "batch=%s camera=%s memory=%s available_mb=%s rss_mb=%s "
+                "cpu_c=%s gpu_c=%s oc3=%s",
                 record.input_source_name,
                 health_payload["processed_frames"],
                 health_payload["processed_fps"],
@@ -2304,6 +2306,9 @@ class JobManager:
                 memory.get("memory_pressure"),
                 None if available_bytes is None else round(int(available_bytes) / (1024 * 1024)),
                 None if rss_bytes is None else round(int(rss_bytes) / (1024 * 1024)),
+                thermals.get("cpu_temp_c"),
+                thermals.get("gpu_temp_c"),
+                thermals.get("oc3_count"),
             )
 
     def _fps_from_timestamps(self, frame_count: int, first_timestamp_ms: float | None, current_timestamp_ms: float) -> float | None:
