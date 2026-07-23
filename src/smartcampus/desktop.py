@@ -3067,7 +3067,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             if status_refreshed:
                 camera = payload.get("camera") or {}
                 camera_name = camera.get("name") or f"Camera {slot_id}"
-                processed_fps = metrics.get("current_processed_fps", metrics.get("processed_fps"))
+                ai_fps = metrics.get("current_ai_input_unique_fps", metrics.get("ai_input_unique_fps", metrics.get("current_processed_fps")))
                 capture_fps = metrics.get("current_capture_unique_fps", metrics.get("capture_unique_fps"))
                 width = metrics.get("source_width")
                 height = metrics.get("source_height")
@@ -3076,8 +3076,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                     parts.append(f"{width}x{height}")
                 if capture_fps is not None:
                     parts.append(f"Cam {float(capture_fps):.1f} FPS")
-                if processed_fps is not None:
-                    parts.append(f"AI {float(processed_fps):.1f} FPS")
+                if ai_fps is not None:
+                    parts.append(f"AI {float(ai_fps):.1f} FPS")
                 self.stage_meta_labels[slot_id].setText(f"{camera_name} | " + " | ".join(parts))
                 self.camera_job_payloads[slot_id] = {
                     **payload,
