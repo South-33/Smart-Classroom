@@ -2291,7 +2291,7 @@ class DoorwayPipeline:
         render_overlays: bool = True,
     ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
 
-        render_started = perf_counter()
+        post_started = perf_counter()
         rendered = frame
         snapshots: list[TrackSnapshot] = []
         previous_decision_count = len(self.doorway.decisions)
@@ -2315,17 +2315,6 @@ class DoorwayPipeline:
                 display_label = f"{state.decision_label}?"
             sample_state, sample_age_frames = self._sample_state(state, frame_index)
             face_score = state.best_seen_score if state.locked_label is not None else state.last_match_score
-            
-            if render_overlays:
-                self._draw_track(rendered, self._display_track(track), display_label, face_score=face_score)
-
-                if state.last_face_bbox is not None and sample_age_frames == 0:
-                    self._draw_face_box(
-                        rendered,
-                        state.last_face_bbox,
-                        liveness_status=state.last_liveness_status,
-                        liveness_score=state.last_liveness_score,
-                    )
 
             snapshots.append(
                 TrackSnapshot(
@@ -2404,16 +2393,38 @@ class DoorwayPipeline:
             frame_width=frame.shape[1],
             frame_height=frame.shape[0],
         )
+        post_ms = (perf_counter() - post_started) * 1000.0
 
-        for event in events:
-            self._draw_event(rendered, event)
+        render_started = perf_counter()
+        if render_overlays:
+            for track in tracks:
+                label = track_labels[track.track_id]
+                state = self._identity_state(track.track_id)
+                display_label = label
+                if state.decision_status == "hold" and state.decision_label:
+                    display_label = f"{state.decision_label}?"
+                sample_state, sample_age_frames = self._sample_state(state, frame_index)
+                face_score = state.best_seen_score if state.locked_label is not None else state.last_match_score
+                self._draw_track(rendered, self._display_track(track), display_label, face_score=face_score)
+                if state.last_face_bbox is not None and sample_age_frames == 0:
+                    self._draw_face_box(
+                        rendered,
+                        state.last_face_bbox,
+                        liveness_status=state.last_liveness_status,
+                        liveness_score=state.last_liveness_score,
+                    )
 
-        self._draw_zones(rendered)
-        self._draw_status(rendered)
+            for event in events:
+                self._draw_event(rendered, event)
+
+            self._draw_zones(rendered)
+            self._draw_status(rendered)
         render_ms = (perf_counter() - render_started) * 1000.0
+
         self.last_frame_breakdown = {
             "detect_ms": round(detect_ms, 2),
             "face_ms": round(face_ms, 2),
+            "post_ms": round(post_ms, 2),
             "render_ms": round(render_ms, 2),
         }
         if self._frame_face_gate_counts is not None:
