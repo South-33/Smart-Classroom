@@ -3162,8 +3162,23 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             use_enrollment_memory=self.use_enrollment_memory.isChecked(),
         )
 
+    def _has_systemd_engine(self) -> bool:
+        import shutil
+        if not shutil.which("systemctl"):
+            return False
+        try:
+            res = subprocess.run(
+                ["systemctl", "--user", "is-active", "smartcampus-engine.service"],
+                capture_output=True,
+                text=True,
+                timeout=1.5,
+            )
+            return res.returncode in (0, 3)
+        except Exception:
+            return False
+
     def _toggle_run(self) -> None:
-        if self.external_engine_mode:
+        if self.external_engine_mode or self.external_engine_status is not None or self._has_systemd_engine():
             self._handle_external_engine_control()
             return
         if self.stopping_camera_job_ids or self.stopping_job_id is not None:
