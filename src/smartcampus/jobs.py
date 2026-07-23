@@ -1637,7 +1637,7 @@ class JobManager:
                             or all(read_states[slot_id].ended for slot_id in ordered_slots)
                             or any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots)
                         ),
-                        timeout=0.035,
+                        timeout=0.005,
                     )
                     for slot_id in ordered_slots:
                         if read_states[slot_id].error:
