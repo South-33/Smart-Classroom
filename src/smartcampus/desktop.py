@@ -2526,6 +2526,13 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             {
                 "diagnostic_scope": "all",
                 "active_stream_count": len(payloads),
+                "dual_batch_size": max_metric("dual_batch_size") or len(payloads),
+                "dual_batch_wait_ms": max_metric("dual_batch_wait_ms"),
+                "dual_adaptive_batch_wait_ms": max_metric("dual_adaptive_batch_wait_ms"),
+                "cross_stream_faceid_batch": any(
+                    bool((payload.get("metrics") or {}).get("cross_stream_faceid_batch"))
+                    for payload in payloads.values()
+                ),
                 "current_capture_unique_fps": sum_metric("current_capture_unique_fps", "capture_unique_fps"),
                 "capture_unique_fps": sum_metric("capture_unique_fps"),
                 "current_ai_input_fps": sum_metric("current_ai_input_fps", "current_source_fps", "source_fps"),
