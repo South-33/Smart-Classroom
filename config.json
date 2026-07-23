@@ -235,7 +235,8 @@
           25,
           15
         ],
-        "prefer_mjpeg": false,
+        "prefer_mjpeg": true,
+        "gstreamer_mjpeg_decode": true,
         "fps": 30,
         "forced_fps": null,
         "exposure": null,
