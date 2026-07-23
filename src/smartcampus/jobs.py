@@ -1890,6 +1890,7 @@ class JobManager:
                                 non_person_detections=batch_result.non_person_detections,
                                 detect_ms=detect_ms_for_frame,
                             )
+                        ipc_started = time.perf_counter()
                         frame_writer(
                             rendered,
                             snapshots,
@@ -1897,22 +1898,30 @@ class JobManager:
                             frame_state.frame_index,
                             frame_state.timestamp_ms,
                         )
+                        ipc_write_ms = (time.perf_counter() - ipc_started) * 1000.0
+
                         exposure_controller = source_exposure_controllers.get(camera_indices[slot_id])
                         exposure_metrics = None
+                        exposure_ms = 0.0
                         if (
                             exposure_controller is not None
                             and source_slots[camera_indices[slot_id]][0] == slot_id
                         ):
+                            exp_started = time.perf_counter()
                             exposure_metrics = exposure_controller.observe(
                                 frame,
                                 snapshots,
                                 captured_at=frame_state.captured_at_monotonic,
                                 frame_id=frame_state.frame_index,
                             )
+                            exposure_ms = (time.perf_counter() - exp_started) * 1000.0
+
                         processing_ms = (time.perf_counter() - frame_started) * 1000.0
                         timing_payload = dict(freshness_payload)
                         if pipeline.last_frame_breakdown:
                             timing_payload.update(pipeline.last_frame_breakdown)
+                        timing_payload["ipc_write_ms"] = round(ipc_write_ms, 2)
+                        timing_payload["exposure_ms"] = round(exposure_ms, 2)
                         if exposure_metrics is not None:
                             timing_payload.update(exposure_metrics)
                         self._record_frame_metrics(record, processing_ms, timing_payload)
@@ -2124,18 +2133,24 @@ class JobManager:
             record.metrics["last_processing_ms"] = round(float(processing_ms), 2)
             detect_ms = None if not freshness_metrics else freshness_metrics.get("detect_ms")
             face_ms = None if not freshness_metrics else freshness_metrics.get("face_ms")
+            post_ms = None if not freshness_metrics else freshness_metrics.get("post_ms")
             render_ms = None if not freshness_metrics else freshness_metrics.get("render_ms")
             camera_denoise_ms = None if not freshness_metrics else freshness_metrics.get("camera_denoise_ms")
+            ipc_write_ms = None if not freshness_metrics else freshness_metrics.get("ipc_write_ms")
+            exposure_ms = None if not freshness_metrics else freshness_metrics.get("exposure_ms")
             known_parts = [
                 float(value)
-                for value in (detect_ms, face_ms, render_ms, camera_denoise_ms)
+                for value in (detect_ms, face_ms, post_ms, render_ms, camera_denoise_ms, ipc_write_ms, exposure_ms)
                 if value is not None
             ]
             other_ms = None if not known_parts else max(0.0, float(processing_ms) - sum(known_parts))
             record.metrics["detect_ms"] = detect_ms
             record.metrics["face_ms"] = face_ms
+            record.metrics["post_ms"] = post_ms
             record.metrics["render_ms"] = render_ms
             record.metrics["camera_denoise_ms"] = camera_denoise_ms
+            record.metrics["ipc_write_ms"] = ipc_write_ms
+            record.metrics["exposure_ms"] = exposure_ms
             record.metrics["other_ms"] = None if other_ms is None else round(other_ms, 2)
 
             now = time.monotonic()
@@ -2145,8 +2160,11 @@ class JobManager:
                     "processing_ms": float(processing_ms),
                     "detect_ms": None if detect_ms is None else float(detect_ms),
                     "face_ms": None if face_ms is None else float(face_ms),
+                    "post_ms": None if post_ms is None else float(post_ms),
                     "render_ms": None if render_ms is None else float(render_ms),
                     "camera_denoise_ms": None if camera_denoise_ms is None else float(camera_denoise_ms),
+                    "ipc_write_ms": None if ipc_write_ms is None else float(ipc_write_ms),
+                    "exposure_ms": None if exposure_ms is None else float(exposure_ms),
                     "other_ms": other_ms,
                 }
             )
