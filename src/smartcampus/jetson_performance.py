@@ -76,7 +76,7 @@ class JetsonPerformanceLease:
             if not is_jetson() or not self.helper.is_file():
                 return False
             self._overcurrent_baseline = self._read_overcurrent_count()
-            completed = self._run("activate")
+            completed = self._run("boost")
             if completed is None or completed.returncode != 0:
                 detail = (
                     "helper unavailable"
@@ -86,10 +86,11 @@ class JetsonPerformanceLease:
                 logger.warning("Jetson performance profile was not activated: %s", detail)
                 return False
             self.acquired = True
+            self._boosted = True
             self._monitor_stop.clear()
             self._start_monitor()
             self._start_activity_controller()
-        logger.info("Jetson balanced GPU+EMC inference profile active for pid %s", self.owner_pid)
+        logger.info("Jetson 816 MHz GPU+EMC inference profile active for pid %s", self.owner_pid)
         return True
 
     def release(self) -> bool:
