@@ -588,6 +588,7 @@ class JobManager:
         config_payloads: dict[str, dict],
         enrollment_stores: dict[str, EnrollmentStore],
         guest_memory_store: GuestMemoryStore | None = None,
+        render_overlays: bool = True,
     ) -> dict[str, JobRecord]:
         records: dict[str, JobRecord] = {}
         for slot_id, camera_index in camera_indices.items():
@@ -610,7 +611,7 @@ class JobManager:
 
         thread = threading.Thread(
             target=self._run_camera_job_pair,
-            args=(records, camera_indices, configs, enrollment_stores, guest_memory_store),
+            args=(records, camera_indices, configs, enrollment_stores, guest_memory_store, render_overlays),
             daemon=True,
         )
         for record in records.values():
@@ -1220,6 +1221,7 @@ class JobManager:
         configs: dict[str, AppConfig],
         enrollment_stores: dict[str, EnrollmentStore],
         guest_memory_store: GuestMemoryStore | None = None,
+        render_overlays: bool = True,
     ) -> None:
         from .adaptive_exposure import create_adaptive_exposure_controller
         from .backends.ultralytics_batched import UltralyticsBatchedByteTracker
