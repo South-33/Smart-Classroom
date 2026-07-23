@@ -257,7 +257,7 @@ class PipelineEngine:
             frame_index = int(stage.get("frame_index", -1))
             if frame_index < 0 or frame_index == self.last_preview_frame_index[slot_id]:
                 continue
-            self.performance_lease.notify_person_activity()
+            self.performance_lease.notify_person_activity(True)
             frame = stage.get("frame")
             if not isinstance(frame, np.ndarray) or frame.size == 0:
                 continue
