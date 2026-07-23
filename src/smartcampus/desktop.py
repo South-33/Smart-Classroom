@@ -681,7 +681,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         self.runtime = runtime
         self.hosted_enrollment_puller = hosted_enrollment_puller
         self.terminal_mode = bool(terminal_mode)
-        self.external_engine_mode = bool(external_engine_mode)
+        self.external_engine_mode = bool(external_engine_mode) or self._has_systemd_engine()
         self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
         self.external_preview_readers = {
             slot_id: PreviewStreamReader(slot_id, ipc_dir=self.ipc_dir)
@@ -3188,9 +3188,27 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         else:
             self._start_run()
 
+    def _is_systemd_engine_running(self) -> bool:
+        import shutil
+        if not shutil.which("systemctl"):
+            return False
+        try:
+            res = subprocess.run(
+                ["systemctl", "--user", "is-active", "smartcampus-engine.service"],
+                capture_output=True,
+                text=True,
+                timeout=1.5,
+            )
+            return res.stdout.strip() in {"active", "activating"}
+        except Exception:
+            return False
+
     def _handle_external_engine_control(self) -> None:
         status = self.external_engine_status
-        is_running = status is not None and status.get("state") in {"starting", "running"}
+        if status is not None:
+            is_running = status.get("state") in {"starting", "running"}
+        else:
+            is_running = self._is_systemd_engine_running()
         if is_running:
             self.status_chip.setText("STOPPING")
             self.status_message.setText("Stopping smartcampus-engine.service...")
