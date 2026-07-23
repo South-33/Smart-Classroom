@@ -1325,9 +1325,7 @@ class DoorwayPipeline:
                 face_x1, face_y1, face_x2, face_y2 = observation.bbox
                 landmarks = None
                 if observation.landmarks is not None:
-                    landmarks = np.asarray(observation.landmarks, dtype=np.float32).reshape(-1, 2).copy()
-                    landmarks[:, 0] += float(region_x1)
-                    landmarks[:, 1] += float(region_y1)
+                    landmarks = np.asarray(observation.landmarks, dtype=np.float32).reshape(-1, 2) + np.float32([region_x1, region_y1])
                 return FaceSearchResult(
                     observation=FaceObservation(
                         embedding=np.array(observation.embedding, dtype=np.float32, copy=True),
@@ -1416,9 +1414,7 @@ class DoorwayPipeline:
                 landmarks = getattr(det, "landmarks", None)
                 full_landmarks = None
                 if landmarks is not None:
-                    full_landmarks = np.asarray(landmarks, dtype=np.float32).reshape(-1, 2).copy()
-                    full_landmarks[:, 0] += float(region_x1)
-                    full_landmarks[:, 1] += float(region_y1)
+                    full_landmarks = np.asarray(landmarks, dtype=np.float32).reshape(-1, 2) + np.float32([region_x1, region_y1])
                 return _PreDetectResult(
                     full_frame_bbox=full_bbox,
                     full_frame_pad_bbox=full_pad_bbox,
