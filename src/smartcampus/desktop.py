@@ -689,6 +689,8 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         }
         self.external_preview_sequences = {slot_id: -1 for slot_id in self.CAMERA_SLOT_IDS}
         self.external_engine_status: dict[str, Any] | None = None
+        self._external_engine_transition: str | None = None
+        self._external_engine_transition_started: float = 0.0
         self._last_external_status_read = 0.0
         self._external_status_read_interval = 0.25
         self.presets: list[dict] = []
@@ -3005,22 +3007,37 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self._last_external_status_read = now
             status_refreshed = True
         status = self.external_engine_status
+        if self._external_engine_transition is not None:
+            transition_age = now - self._external_engine_transition_started
+            if self._external_engine_transition == "stopping":
+                if status is None or status.get("state") not in {"starting", "running"} or transition_age >= 6.0:
+                    self._external_engine_transition = None
+                    self.run_toggle_button.setEnabled(True)
+            elif self._external_engine_transition == "starting":
+                if (status is not None and status.get("state") == "running") or transition_age >= 6.0:
+                    self._external_engine_transition = None
+                    self.run_toggle_button.setEnabled(True)
+
         if status is None or status.get("state") not in {"starting", "running"}:
             if status_refreshed:
                 state = "OFFLINE" if status is None else str(status.get("state") or "offline").upper()
                 self.status_chip.setText(state)
                 self.status_message.setText("Detached pipeline is offline; the operator UI will reconnect automatically")
-                self.run_toggle_button.setText("▶  START ENGINE")
-                self.run_toggle_button.setObjectName("primaryBtn")
-                self.run_toggle_button.setStyleSheet("")
+                if self._external_engine_transition is None:
+                    self.run_toggle_button.setText("▶  START ENGINE")
+                    self.run_toggle_button.setObjectName("primaryBtn")
+                    self.run_toggle_button.setStyleSheet("")
+                    self.run_toggle_button.setEnabled(True)
                 for slot_id in self.CAMERA_SLOT_IDS:
                     self.stage_meta_labels[slot_id].setText(f"Camera {slot_id}: engine offline")
                     self.stage_labels[slot_id].setText("PIPELINE OFFLINE")
             return
 
-        self.run_toggle_button.setText("■  TERMINATE ENGINE")
-        self.run_toggle_button.setObjectName("dangerBtn")
-        self.run_toggle_button.setStyleSheet("")
+        if self._external_engine_transition is None:
+            self.run_toggle_button.setText("■  TERMINATE ENGINE")
+            self.run_toggle_button.setObjectName("dangerBtn")
+            self.run_toggle_button.setStyleSheet("")
+            self.run_toggle_button.setEnabled(True)
 
         jobs = status.get("jobs") or {}
         if status_refreshed:
@@ -3217,19 +3234,21 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
         else:
             is_running = self._is_systemd_engine_running()
         if is_running:
+            self._external_engine_transition = "stopping"
+            self._external_engine_transition_started = time.monotonic()
             self.status_chip.setText("STOPPING")
             self.status_message.setText("Stopping smartcampus-engine.service...")
+            self.run_toggle_button.setText("⏳ STOPPING ENGINE...")
+            self.run_toggle_button.setEnabled(False)
             subprocess.Popen(["systemctl", "--user", "stop", "smartcampus-engine.service"])
-            self.run_toggle_button.setText("▶  START ENGINE")
-            self.run_toggle_button.setObjectName("primaryBtn")
-            self.run_toggle_button.setStyleSheet("")
         else:
+            self._external_engine_transition = "starting"
+            self._external_engine_transition_started = time.monotonic()
             self.status_chip.setText("STARTING")
             self.status_message.setText("Starting smartcampus-engine.service...")
+            self.run_toggle_button.setText("⏳ STARTING ENGINE...")
+            self.run_toggle_button.setEnabled(False)
             subprocess.Popen(["systemctl", "--user", "start", "smartcampus-engine.service"])
-            self.run_toggle_button.setText("■  TERMINATE ENGINE")
-            self.run_toggle_button.setObjectName("dangerBtn")
-            self.run_toggle_button.setStyleSheet("")
 
     def _set_run_button_running(self) -> None:
         self.run_toggle_button.setText("■  TERMINATE")
