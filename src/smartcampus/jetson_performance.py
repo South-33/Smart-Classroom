@@ -147,10 +147,7 @@ class JetsonPerformanceLease:
             with self._lock:
                 if not self.acquired or self._boost_failed:
                     return
-                should_boost = (
-                    self._last_person_activity is not None
-                    and now - self._last_person_activity <= self.activity_hold_seconds
-                )
+                should_boost = True
                 if should_boost == self._boosted:
                     continue
                 action = "boost" if should_boost else "balance"
