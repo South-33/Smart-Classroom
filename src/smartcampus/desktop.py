@@ -3186,6 +3186,18 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             use_enrollment_memory=self.use_enrollment_memory.isChecked(),
         )
 
+    @staticmethod
+    def _systemd_cmd_env() -> dict[str, str]:
+        env = dict(os.environ)
+        uid = os.getuid() if hasattr(os, "getuid") else 1000
+        if "XDG_RUNTIME_DIR" not in env:
+            env["XDG_RUNTIME_DIR"] = f"/run/user/{uid}"
+        if "DBUS_SESSION_BUS_ADDRESS" not in env:
+            bus_path = Path(f"/run/user/{uid}/bus")
+            if bus_path.exists():
+                env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus_path}"
+        return env
+
     def _has_systemd_engine(self) -> bool:
         import shutil
         if not shutil.which("systemctl"):
@@ -3196,6 +3208,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 capture_output=True,
                 text=True,
                 timeout=1.5,
+                env=self._systemd_cmd_env(),
             )
             return res.returncode in (0, 3)
         except Exception:
@@ -3222,6 +3235,7 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 capture_output=True,
                 text=True,
                 timeout=1.5,
+                env=self._systemd_cmd_env(),
             )
             return res.stdout.strip() in {"active", "activating"}
         except Exception:
@@ -3240,7 +3254,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.status_message.setText("Stopping smartcampus-engine.service...")
             self.run_toggle_button.setText("⏳ STOPPING ENGINE...")
             self.run_toggle_button.setEnabled(False)
-            subprocess.Popen(["systemctl", "--user", "stop", "smartcampus-engine.service"])
+            subprocess.Popen(
+                ["systemctl", "--user", "stop", "smartcampus-engine.service"],
+                env=self._systemd_cmd_env(),
+            )
         else:
             self._external_engine_transition = "starting"
             self._external_engine_transition_started = time.monotonic()
@@ -3248,7 +3265,10 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
             self.status_message.setText("Starting smartcampus-engine.service...")
             self.run_toggle_button.setText("⏳ STARTING ENGINE...")
             self.run_toggle_button.setEnabled(False)
-            subprocess.Popen(["systemctl", "--user", "start", "smartcampus-engine.service"])
+            subprocess.Popen(
+                ["systemctl", "--user", "start", "smartcampus-engine.service"],
+                env=self._systemd_cmd_env(),
+            )
 
     def _set_run_button_running(self) -> None:
         self.run_toggle_button.setText("■  TERMINATE")
