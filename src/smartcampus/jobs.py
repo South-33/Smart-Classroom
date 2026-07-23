@@ -1631,13 +1631,13 @@ class JobManager:
                 with read_condition:
                     read_condition.wait_for(
                         lambda: (
-                            len(_ready_slots_locked()) == len(ordered_slots)
+                            bool(_ready_slots_locked())
                             or any(read_states[slot_id].error for slot_id in ordered_slots)
                             or bool(downstream_errors)
                             or all(read_states[slot_id].ended for slot_id in ordered_slots)
                             or any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots)
                         ),
-                        timeout=0.008,
+                        timeout=0.002,
                     )
                     for slot_id in ordered_slots:
                         if read_states[slot_id].error:
