@@ -1848,8 +1848,10 @@ class JobManager:
                                         shared_context["candidate_count"] = len(pending_entries)
                                         shared_context["batched"] = bool(pending_entries)
                                         shared_context["shared_face_ms"] = (
-                                            time.perf_counter() - shared_context["face_started"]
-                                        ) * 1000.0
+                                            (time.perf_counter() - shared_context["face_started"]) * 1000.0
+                                            if pending_entries
+                                            else 0.0
+                                        )
                                         shared_context["done"] = True
                                     except Exception as exc:
                                         shared_context["error"] = exc
