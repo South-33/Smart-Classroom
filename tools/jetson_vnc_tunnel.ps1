@@ -14,7 +14,7 @@ $ErrorActionPreference = "Continue"
 function Test-LocalVncPort {
     $client = [Net.Sockets.TcpClient]::new()
     try {
-        $pending = $client.BeginConnect("127.0.0.1", 5902, $null, $null)
+        $pending = $client.BeginConnect("127.0.0.1", 5904, $null, $null)
         if (-not $pending.AsyncWaitHandle.WaitOne(400, $false)) { return $false }
         $client.EndConnect($pending)
         return $true
@@ -34,7 +34,7 @@ while ($true) {
         Assert-JetsonClientTools
         $sshArgs = @(
             "-N", "-T",
-            "-L", "127.0.0.1:5902:127.0.0.1:5900",
+            "-L", "127.0.0.1:5904:127.0.0.1:5901",
             "-o", "BatchMode=yes",
             "-o", "ExitOnForwardFailure=yes",
             "-o", "ConnectTimeout=5",

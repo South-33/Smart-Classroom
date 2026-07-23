@@ -27,18 +27,12 @@ JETSON_CAMERA_PROFILES = {
     "jetson_16mp_usb_720p25_mjpg": {
         "doorway_role": "inside_cam",
         "preferred_backend_order": ["V4L2", "DEFAULT"],
-        "preferred_resolutions": [[2320, 1744], [2048, 1536], [1920, 1080], [1280, 720], [640, 480]],
-        # The full dual pipeline tops out below the camera's 30 FPS wire rate.
-        # Requesting 15 FPS prevents software MJPEG decode of frames the AI can
-        # never consume, leaving CPU headroom for YOLO letterboxing/tracking.
-        "preferred_fps": [15, 20, 25, 30, 10],
+        "preferred_resolutions": [[1920, 1080], [1280, 720], [2320, 1744], [640, 480]],
+        "preferred_fps": [30, 25, 20, 15],
         "prefer_mjpeg": True,
-        # The ELP's 2320x1744 JPEG stream reaches its full 30 FPS through a
-        # bounded GStreamer decode pipeline; direct OpenCV V4L2 decode measured
-        # only ~19 FPS on the same device.
         "gstreamer_mjpeg_decode": True,
-        "fps": 15,
-        "forced_fps": 15,
+        "fps": 30,
+        "forced_fps": 30,
         "exposure": None,
         "backlight_compensation": 0,
         "uvc_controls": {
@@ -361,6 +355,7 @@ def write_runtime_config(
 
     model = payload.setdefault("model", {})
     model["yolo_model"] = str(engine_path)
+    model["detector_max_side"] = 640
     model["face_det_size"] = [int(face_det_size), int(face_det_size)]
     model["face_providers"] = [
         "TensorrtExecutionProvider",

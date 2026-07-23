@@ -21,7 +21,7 @@ class ModelConfig:
     preset_label: str = "YOLO26s + ByteTrack + AdaFace Efficient"
     yolo_model: str = "yolo26s.pt"
     tracker: str = "configs/bytetrack_live.yaml"
-    person_confidence: float = 0.1
+    person_confidence: float = 0.25
     detector_iou: float = 0.7
     detector_max_side: int = 800
     track_bbox_smoothing_beta: float = 0.45

@@ -345,9 +345,10 @@ class AdaFaceEmbedder:
         def _run() -> tuple[torch.Tensor, torch.Tensor]:
             batch = cpu_batch.to(device=self.device, dtype=torch.float32)
             batch = (batch / 255.0 - 0.5) / 0.5
+            use_autocast = self.device.type == "cuda" and not is_jetson()
             with self._model_lock:
                 with torch.inference_mode():
-                    with torch.autocast("cuda", enabled=self.device.type == "cuda"):
+                    with torch.autocast("cuda", enabled=use_autocast):
                         embeddings, norms = self.model(batch)
             # Complete the device-to-host transfer on the same CUDA owner
             # thread before returning to either camera worker.

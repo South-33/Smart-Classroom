@@ -64,11 +64,11 @@ Keep source edits on the laptop and treat the Jetson as a hardware runner:
 
 Use `deploy` for the normal edit-to-hardware loop. It checks the connection, syncs the safe default payload, then automatically discovers and verifies the Jetson cameras with the device-local runtime config. Use `check` when the code is already deployed. New contributors should start with these commands; `plan`, `sync`, `shell`, `exec`, and `script` are escape hatches for unusual work.
 
-The 24/7 terminal process is managed with `dev.ps1 jetson desktop install|status|restart|logs|uninstall`; see [jetson.md](jetson.md) for the recovery contract.
+The 24/7 detached stack is managed with `dev.ps1 jetson desktop install|status|restart|logs|uninstall`; the command now owns the engine, physical kiosk, independent virtual operator display, and external-engine desktop as one recovery contract. See [jetson.md](jetson.md).
 
 The first setup step is copying `configs/jetson.env.example` to `.codex/jetson.env` and replacing its local values. Put the stable Tailscale address first in `JETSON_HOSTS`, followed by LAN and cable-only fallbacks. Every helper selects the first endpoint with a reachable SSH port, so moving between school, home, Ethernet, and USB does not require editing config or setting an environment variable. `SMARTCAMPUS_JETSON_HOST` remains available as a one-command override. Do not put passwords, private URLs, or tokens in tracked files.
 
-Install the optional Windows logon supervisor once with `dev.ps1 jetson vnc install`. It silently keeps the localhost SSH tunnel available and reconnects after Jetson reboots or route changes; it leaves no terminal open and does not open TigerVNC at every login. Use `dev.ps1 jetson vnc status` to inspect it and `dev.ps1 jetson vnc uninstall` to remove it.
+Install the optional Windows logon supervisor once with `dev.ps1 jetson vnc install`. It silently keeps `localhost:5904` forwarded to the Jetson's independent `1920x1080` operator display on `localhost:5901`, reconnects after reboots or route changes, and leaves no terminal open. `dev.ps1 jetson vnc` opens that operator desktop; `dev.ps1 jetson vnc screen` opens the physical `:0` mirror through the legacy `5902 -> 5900` tunnel when visual kiosk verification is needed. Use `status` or `uninstall` to inspect or remove the supervisor.
 
 Use `plan` before any sync containing model or fixture switches. Normal `deploy`/`sync` preserves the Jetson's `.codex`, `.venv`, runtime state, output, generated TensorRT engines, root model artifacts, downloaded models, and Node dependencies without resending them. See [jetson.md](jetson.md) for installation, performance profiles, camera bring-up, and benchmark evidence.
 

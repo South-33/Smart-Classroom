@@ -496,6 +496,13 @@ class SmartCampusRuntime:
         self.enrollment_registry.reconcile_from(loaded_registry)
         self._enrollment_registry_mtime = current_mtime
 
+    def reload_enrollment_registry_if_changed(self) -> bool:
+        """Reconcile registry edits made by another local process in place."""
+        with self.enrollment_lock:
+            previous_mtime = self._enrollment_registry_mtime
+            self._reload_enrollment_registry_if_changed_locked()
+            return self._enrollment_registry_mtime != previous_mtime
+
     def _save_enrollment_registry_locked(self) -> None:
         self.enrollment_registry.save(self.enrollment_registry_path)
         self._enrollment_registry_mtime = self._registry_mtime()
@@ -747,6 +754,8 @@ class SmartCampusRuntime:
         camera_indices: dict[str, int],
         config_payload: dict,
         enrollment_store: EnrollmentStore | None = None,
+        *,
+        render_overlays: bool = True,
     ) -> dict:
         resolved_configs: dict[str, AppConfig] = {}
         resolved_payloads: dict[str, dict] = {}
@@ -796,6 +805,7 @@ class SmartCampusRuntime:
             config_payloads=resolved_payloads,
             enrollment_stores=resolved_stores,
             guest_memory_store=guest_memory_store,
+            render_overlays=render_overlays,
         )
         return {
             "jobs": {
@@ -860,6 +870,27 @@ class SmartCampusRuntime:
             "config": record.config,
             "source_kind": record.source_kind,
             "metrics": self.job_manager.get_metrics(record)
+        }
+
+    def get_live_job_snapshot(self, job_id: str) -> dict:
+        """Return the bounded live state needed by detached display clients.
+
+        Unlike ``get_job``, this does not reread event logs or rebuild completed
+        analysis. The standalone engine polls it frequently for status/preview
+        publication, so those disk-backed fields do not belong on this path.
+        """
+        record = self.get_job_record(job_id)
+        return {
+            "job_id": record.job_id,
+            "status": record.status,
+            "error": record.error,
+            "frame_count": record.frame_count,
+            "reconciled_entry_events": list(record.latest_reconciled_entry_events),
+            "entry_shadow_confirmation": record.latest_entry_shadow_confirmation,
+            "passage_decision": record.latest_passage_decision,
+            "confirmed_inside_labels": list(record.confirmed_inside_labels),
+            "tracks": self.job_manager.get_tracks(record),
+            "metrics": self.job_manager.get_metrics(record),
         }
 
     def get_job_tracks(self, job_id: str) -> dict:

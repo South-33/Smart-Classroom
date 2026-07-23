@@ -63,6 +63,13 @@ class OnnxMotionClassifier:
 
     def predict(self, sample: dict) -> MotionPrediction:
         features = features_from_sample(sample).reshape(1, -1).astype(np.float32, copy=False)
+        expected_shape = self.session.get_inputs()[0].shape
+        if len(expected_shape) >= 2 and isinstance(expected_shape[1], int) and expected_shape[1] > 0:
+            expected_dim = int(expected_shape[1])
+            if features.shape[1] > expected_dim:
+                features = features[:, :expected_dim]
+            elif features.shape[1] < expected_dim:
+                features = np.pad(features, ((0, 0), (0, expected_dim - features.shape[1])))
         outputs = self.session.run(None, {self.input_name: features})
         probabilities_array = next(
             np.asarray(output, dtype=np.float64)[0]

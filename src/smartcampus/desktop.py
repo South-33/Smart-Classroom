@@ -96,7 +96,7 @@ DIAGNOSTIC_HISTORY_SECONDS = 30.0
 ROOT_DIR = Path(__file__).resolve().parents[2]
 JETSON_RUNTIME_CONFIG = ROOT_DIR / ".codex" / "jetson_runtime_config.json"
 SMARTCAMPUS_CONFIG_ENV = "SMARTCAMPUS_CONFIG"
-EXTERNAL_ENGINE_STALE_SECONDS = 2.0
+EXTERNAL_ENGINE_STALE_SECONDS = 5.0
 
 
 def _fullscreen_layout_direction(
@@ -2514,6 +2514,20 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 if coerced is not None:
                     values.append(coerced)
             return round(max(values), 2) if values else None
+
+        def avg_metric(*names: str) -> float | None:
+            values: list[float] = []
+            for payload in payloads.values():
+                metrics = payload.get("metrics") or {}
+                value = None
+                for name in names:
+                    if metrics.get(name) is not None:
+                        value = metrics.get(name)
+                        break
+                coerced = _coerce_float(value)
+                if coerced is not None:
+                    values.append(coerced)
+            return round(sum(values) / len(values), 2) if values else None
 
         first_metrics = next(iter(payloads.values())).get("metrics") or {}
         total_faces = 0

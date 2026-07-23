@@ -85,9 +85,8 @@ class JetsonPerformanceLease:
                 )
                 logger.warning("Jetson performance profile was not activated: %s", detail)
                 return False
-            self._run("boost")
             self.acquired = True
-            self._boosted = True
+            self._boosted = False
             self._monitor_stop.clear()
             self._start_monitor()
             self._start_activity_controller()
@@ -149,7 +148,10 @@ class JetsonPerformanceLease:
             with self._lock:
                 if not self.acquired or self._boost_failed:
                     return
-                should_boost = True
+                should_boost = (
+                    self._last_person_activity is not None
+                    and (now - self._last_person_activity) <= self.activity_hold_seconds
+                )
                 if should_boost == self._boosted:
                     continue
                 action = "boost" if should_boost else "balance"

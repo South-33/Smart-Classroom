@@ -56,9 +56,11 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson deploy       Sync code, then verify the Jetson and attached cameras"
     Write-Host "  .\dev.ps1 jetson check        Verify the current remote code and hardware"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and checkout setup"
-    Write-Host "  .\dev.ps1 jetson desktop      Launch the Jetson desktop app"
+    Write-Host "  .\dev.ps1 jetson desktop      Restart the independent operator display/app"
+    Write-Host "  .\dev.ps1 jetson desktop install|status|restart|logs|uninstall"
     Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
-    Write-Host "  .\dev.ps1 jetson vnc          Open the mirrored Jetson desktop"
+    Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 operator desktop"
+    Write-Host "  .\dev.ps1 jetson vnc screen   Open the physical LCD mirror"
     Write-Host ""
     Write-Host "Advanced commands: plan, sync, shell, exec, script, smoke, and vnc install|status|uninstall"
     Write-Host "Run plan before intentionally syncing models or private fixtures."
@@ -68,7 +70,7 @@ function Show-Help {
 function Invoke-Check {
     $remote = @'
 set -eu
-service=smartcampus-desktop.service
+service=smartcampus-engine.service
 was_active=0
 if systemctl --user is-active --quiet "$service" 2>/dev/null; then
   was_active=1
@@ -176,7 +178,51 @@ switch ($Action) {
         Invoke-Doctor
     }
     "desktop" {
-        Invoke-HelperDirect "jetson_exec.ps1" @{ NoCd = $true; NoVenv = $true; Command = "bash -lc 'smartcampus-desktop'" }
+        $desktopAction = if ($Args.Count) { $Args[0].ToLowerInvariant() } else { "operator" }
+        $allUnits = "smartcampus-engine.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service"
+        switch ($desktopAction) {
+            "operator" {
+                Invoke-HelperDirect "jetson_exec.ps1" @{
+                    NoCd = $true
+                    NoVenv = $true
+                    Command = "systemctl --user restart smartcampus-operator-display.service smartcampus-operator.service"
+                }
+            }
+            "install" {
+                Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash tools/install_jetson_kiosk_services.sh" }
+            }
+            "status" {
+                Invoke-HelperDirect "jetson_exec.ps1" @{
+                    NoCd = $true
+                    NoVenv = $true
+                    Command = "systemctl --user --no-pager status $allUnits"
+                }
+            }
+            "restart" {
+                Invoke-HelperDirect "jetson_exec.ps1" @{
+                    NoCd = $true
+                    NoVenv = $true
+                    Command = "systemctl --user restart $allUnits"
+                }
+            }
+            "logs" {
+                Invoke-HelperDirect "jetson_exec.ps1" @{
+                    NoCd = $true
+                    NoVenv = $true
+                    Command = "journalctl --user --no-pager -n 200 -u smartcampus-engine.service -u smartcampus-kiosk.service -u smartcampus-operator-display.service -u smartcampus-operator.service"
+                }
+            }
+            "uninstall" {
+                Invoke-HelperDirect "jetson_exec.ps1" @{
+                    NoCd = $true
+                    NoVenv = $true
+                    Command = "systemctl --user disable --now $allUnits 2>/dev/null || true; rm -f ~/.config/systemd/user/smartcampus-{engine,kiosk,operator-display,operator}.service ~/.local/bin/smartcampus-{engine,kiosk,operator-display,operator}; systemctl --user daemon-reload"
+                }
+            }
+            default {
+                throw "Unknown desktop action '$desktopAction'. Use install, status, restart, logs, or uninstall."
+            }
+        }
     }
     "calibrate" {
         . $PSScriptRoot\jetson_env.ps1

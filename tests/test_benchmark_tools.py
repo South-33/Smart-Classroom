@@ -26,6 +26,7 @@ from tools import jetson_bringup_check
 from tools import jetson_prepare_yolo_engine
 from tools import jetson_remote_loop
 from tools import jetson_smoke_test
+from tools import run_pipeline
 from tools import tune_detector_max_side
 
 
@@ -62,6 +63,16 @@ def test_live_camera_benchmark_summarizes_observed_and_stage_throughput() -> Non
     assert summary["current_camera_denoise_ms"] == 10.25
     assert summary["camera_denoise_active"] is True
     assert summary["camera_profile_id"] == "arducam"
+
+
+def test_detached_engine_stays_starting_until_both_previews_are_real() -> None:
+    payloads = {
+        slot_id: {"status": "running", "metrics": {"processed_frames": 1}}
+        for slot_id in ("A", "B")
+    }
+
+    assert run_pipeline._engine_state(payloads, {"A": 4, "B": -1}) == "starting"
+    assert run_pipeline._engine_state(payloads, {"A": 4, "B": 3}) == "running"
 
 
 def test_yolo_benchmark_resolves_models_without_duplicates() -> None:
@@ -838,6 +849,7 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
 
     payload = json.loads(output_config.read_text(encoding="utf-8"))
     assert payload["model"]["yolo_model"] == "yolo26s.engine"
+    assert payload["model"]["detector_max_side"] == 640
     assert payload["model"]["face_det_size"] == [320, 320]
     assert payload["model"]["face_providers"] == [
         "TensorrtExecutionProvider",
@@ -864,9 +876,9 @@ def test_jetson_prepare_yolo_engine_writes_runtime_config(tmp_path: Path) -> Non
     assert payload["camera"]["device_profiles"]["16MP USB Camera"] == "jetson_16mp_usb_720p25_mjpg"
     assert payload["camera"]["device_profiles"]["Arducam B0497"] == "jetson_arducam_b0497_1080p60_yuyv"
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["prefer_mjpeg"] is True
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["preferred_resolutions"][0] == [2320, 1744]
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["fps"] == 15
-    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["forced_fps"] == 15
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["preferred_resolutions"][0] == [1920, 1080]
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["fps"] == 30
+    assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["forced_fps"] == 30
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["gstreamer_mjpeg_decode"] is True
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["saturation"] == 100
     assert payload["camera"]["profiles"]["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["exposure_time_absolute"] == 20

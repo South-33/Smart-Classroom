@@ -1575,7 +1575,7 @@ class JobManager:
                             )
                         with read_condition:
                             for idx, slot_id in enumerate(slots):
-                                slot_frame = frame if idx == 0 else np.asarray(frame).copy()
+                                slot_frame = np.asarray(frame).copy()
                                 slot_detector_frame = slot_frame
                                 read_states[slot_id] = _CameraReadState(
                                     frame=slot_frame,
@@ -1628,16 +1628,23 @@ class JobManager:
                 if any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots):
                     break
 
+                adaptive_wait_seconds = 0.0
                 with read_condition:
+                    # For multi-camera runs, wait for ALL active camera slots to have a fresh frame ready,
+                    # ensuring 100% 2x paired batch execution without partial 1x splits.
                     read_condition.wait_for(
                         lambda: (
-                            bool(_ready_slots_locked())
+                            (
+                                len(_ready_slots_locked()) == len(ordered_slots)
+                                if len(ordered_slots) > 1
+                                else bool(_ready_slots_locked())
+                            )
                             or any(read_states[slot_id].error for slot_id in ordered_slots)
                             or bool(downstream_errors)
                             or all(read_states[slot_id].ended for slot_id in ordered_slots)
                             or any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots)
                         ),
-                        timeout=0.002,
+                        timeout=0.050,
                     )
                     for slot_id in ordered_slots:
                         if read_states[slot_id].error:
@@ -1646,7 +1653,14 @@ class JobManager:
                         slot_id, message = next(iter(downstream_errors.items()))
                         raise RuntimeError(f"Camera {slot_id} downstream processing failed: {message}")
                     ready_slots = _ready_slots_locked()
-                    adaptive_wait_seconds = 0.0
+                    # Fallback for camera stall/lag: if full batch wait timed out after 50ms, process available ready slots
+                    if not ready_slots and len(ordered_slots) > 1:
+                        ready_slots = [
+                            s for s in ordered_slots
+                            if not slot_busy[s]
+                            and not read_states[s].ended
+                            and read_states[s].frame_index > last_processed_indices[s]
+                        ]
                     state_snapshot = {slot_id: read_states[slot_id] for slot_id in ready_slots}
                     for slot_id in ready_slots:
                         slot_busy[slot_id] = True

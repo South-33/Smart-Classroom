@@ -22,15 +22,15 @@ fi
 # The user may close the kiosk before launching this shortcut. The Python
 # manager restores a service it stopped itself; this also covers the already-
 # inactive case and is harmless if the service is running.
-if ! systemctl --user start smartcampus-desktop.service; then
-  echo "WARNING: SmartCampus terminal could not be restarted automatically."
+if ! systemctl --user start smartcampus-engine.service; then
+  echo "WARNING: SmartCampus engine could not be restarted automatically."
 fi
 
 echo
 if [[ ${status} -eq 0 ]]; then
-  echo "Calibration finished. The SmartCampus terminal should restart automatically."
+  echo "Calibration finished. The SmartCampus engine should restart automatically."
 else
-  echo "Calibration stopped with status ${status}. Camera controls and the terminal were restored when possible."
+  echo "Calibration stopped with status ${status}. Camera controls and the engine were restored when possible."
 fi
 echo "You can close this window after reviewing the messages above."
 read -r -p "Press Enter to close... "

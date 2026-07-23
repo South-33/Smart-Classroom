@@ -53,7 +53,7 @@ from smartcampus.utils import clamp_box, cosine_similarity  # noqa: E402
 
 DEFAULT_CONFIG = ROOT_DIR / ".codex" / "jetson_runtime_config.json"
 DEFAULT_OUTPUT_ROOT = ROOT_DIR / "output" / "face_exposure_calibration"
-DESKTOP_SERVICE = "smartcampus-desktop.service"
+DESKTOP_SERVICE = "smartcampus-engine.service"
 
 
 @dataclass(frozen=True, slots=True)
@@ -1067,7 +1067,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--no-manage-service",
         action="store_true",
-        help="Do not stop/restart smartcampus-desktop.service; the caller must own the cameras/GPU.",
+        help="Do not stop/restart smartcampus-engine.service; the caller must own the cameras/GPU.",
     )
     parser.add_argument("--list-cameras", action="store_true", help="List resolved cameras and exit.")
     return parser.parse_args(argv)

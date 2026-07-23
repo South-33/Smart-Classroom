@@ -39,7 +39,9 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson deploy       Sync and verify code, acceleration, and cameras"
     Write-Host "  .\dev.ps1 jetson check        Verify the current Jetson and cameras"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and remote checkout setup"
-    Write-Host "  .\dev.ps1 jetson vnc          Open the mirrored Jetson desktop"
+    Write-Host "  .\dev.ps1 jetson desktop status  Inspect the detached Jetson services"
+    Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 operator desktop"
+    Write-Host "  .\dev.ps1 jetson vnc screen   Open the physical LCD mirror"
     Write-Host "  .\dev.ps1 jetson vnc install  Keep its SSH tunnel alive after Windows logon"
     Write-Host "  .\dev.ps1 jetson help         Show all Jetson commands"
 }

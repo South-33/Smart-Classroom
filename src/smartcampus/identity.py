@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import threading
 
@@ -100,7 +101,14 @@ class EnrollmentStore:
         target.parent.mkdir(parents=True, exist_ok=True)
         with self._lock:
             payload = self.to_payload()
-        target.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        temporary = target.with_suffix(
+            target.suffix + f".{os.getpid()}.{threading.get_ident()}.tmp"
+        )
+        try:
+            temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     def to_payload(self) -> dict:
         return {
