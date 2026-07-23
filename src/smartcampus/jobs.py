@@ -1823,7 +1823,10 @@ class JobManager:
                                                 (shared_slot_id, candidate)
                                                 for candidate in payload["pending"]
                                             )
+                                        shared_context["candidate_count"] = len(pending_entries)
+                                        shared_context["batched"] = bool(pending_entries)
                                         if pending_entries:
+                                            face_exec_started = time.perf_counter()
                                             shared_embedder = pipelines[shared_context["slot_order"][0]].face_embedder
                                             observations = shared_embedder.embed_detections_batch(
                                                 [candidate.pre.raw_det for _slot_id, candidate in pending_entries]
@@ -1845,13 +1848,11 @@ class JobManager:
                                                     payload["pending"],
                                                     observations_by_slot[shared_slot_id],
                                                 )
-                                        shared_context["candidate_count"] = len(pending_entries)
-                                        shared_context["batched"] = bool(pending_entries)
-                                        shared_context["shared_face_ms"] = (
-                                            (time.perf_counter() - shared_context["face_started"]) * 1000.0
-                                            if pending_entries
-                                            else 0.0
-                                        )
+                                            shared_context["shared_face_ms"] = (
+                                                time.perf_counter() - face_exec_started
+                                            ) * 1000.0
+                                        else:
+                                            shared_context["shared_face_ms"] = 0.0
                                         shared_context["done"] = True
                                     except Exception as exc:
                                         shared_context["error"] = exc
