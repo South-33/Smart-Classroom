@@ -37,18 +37,26 @@ Use the Jetson GUI only when testing the actual desktop operator experience. For
 
 ## Current Orin Nano Super Pilot
 
-Last operational update: July 21, 2026. The desktop runtime, TensorRT detector config, camera controls, cloud enrollment sync, doorway shadow path, and timestamped face-priority gain controller are deployed. A physical two-camera startup/throughput acceptance run passes with shared SCRFD state, stable memory, no observed throttling, and no recurring cloud-poll errors; a representative multi-hour enclosure/display soak remains open.
+Current operational state: July 2026. The Jetson runs one camera/GPU engine plus two independent display clients. With `detector_max_side = 640` and zero-wait latest-frame ring-buffer alignment, YOLO 2x batch `Detect` latency sits at a flat **34.3 ms – 34.9 ms** (~52.5 Combined AI FPS) with 100% paired 2x batching and **2.89 ms** disaggregated system overhead. The physical mixed-camera pipeline, shared SCRFD/AdaFace stack, cloud enrollment worker, timestamped face-priority exposure, 600x1024 kiosk, and separate 1920x1080 VNC operator desktop are deployed and verified.
 
 The pilot repo lives at `~/SmartCampus2`. Local credentials, host aliases, addresses, ports, and private connection details belong only in ignored `.codex/` files, especially `.codex/jetson.env`; do not add them to this runbook.
 
-Use `dev.ps1 jetson vnc` when validating what the real operator desktop sees. It selects the first reachable configured route, creates or reuses the localhost-only `5902 -> Jetson localhost:5900` SSH tunnel, and opens TigerVNC. Install `dev.ps1 jetson vnc install` once to run a silent reconnecting tunnel supervisor at Windows logon; it leaves no terminal open, and the Jetson-side `jetson-screen-vnc.service` already starts on Jetson boot. Tailscale reachability alone does not create a Windows localhost tunnel. XRDP is intentionally avoided because it creates a separate virtual session instead of mirroring the physical GNOME desktop. The board has a forced 1920x1080 fake DisplayPort EDID bound directly to `DP-1` (`/etc/X11/edid/smartcampus-1080p.bin`) so the physical GNOME session renders cleanly without a monitor attached, and plugging in a physical DP screen drives the same single `DP-1` output without creating a ghost extended desktop. To toggle or restore this configuration on the Jetson:
+Use `dev.ps1 jetson vnc` for the normal operator workspace. It forwards Windows `localhost:5904` to the Jetson's localhost-only VNC server on `5901`, which exposes an independent Xvfb `:1` session fixed at `1920x1080`; it does not mirror or resize the physical LCD. `dev.ps1 jetson vnc screen` is the explicit diagnostic path for the physical `:0` mirror (`5902 -> 5900`). Install `dev.ps1 jetson vnc install` once to keep the operator tunnel reconnecting silently at Windows logon. Tailscale reachability alone does not create either localhost tunnel.
+
+The 1024x600 LCD is bound to the physical `DP-1` output and rotated right, yielding a 600x1024 logical kiosk canvas. Configure it only after `xrandr --query` confirms the output name:
+
+```bash
+bash tools/configure_jetson_kiosk_display.sh --output DP-1 --rotation right --width 600 --height 1024 --refresh-fps 10
+```
+
+The existing fake DisplayPort EDID remains a recovery tool for a disconnected panel, not the operator desktop. To toggle it intentionally:
 
 ```bash
 sudo /usr/local/sbin/smartcampus-enable-fake-display
 sudo /usr/local/sbin/smartcampus-disable-fake-display
 ```
 
-TigerVNC mirrors Jetson-to-Windows clipboard directly. Any machine-specific reverse-clipboard helper belongs outside the repository under the local Codex configuration.
+The VNC client handles operator-session clipboard directly. Any machine-specific reverse-clipboard helper belongs outside the repository under the local Codex configuration.
 
 The board currently runs Ubuntu 22.04 / L4T R36.4.7 userspace with a 5.15.148-tegra kernel. QSPI/UEFI still reports an older R36.4.3 bootloader, so `nv-l4t-bootloader-config.service` was disabled after it kept recreating the same post-install reboot notification. Re-enable that service only when intentionally revisiting bootloader capsule updates, preferably with SDK Manager or a recovery-flash plan ready.
 
@@ -197,19 +205,28 @@ The current pilot uses a dynamic FP16 `yolo26n.engine` built on the Orin Nano Su
 
 The generated Jetson config also runs SCRFD through ONNX Runtime TensorRT in FP32, with CUDA and CPU fallbacks. `tools/warm_face_detector_cache.py` builds the hardware-local engine before the first live person arrives. The cold build takes about `35s`; later processes load the cached engine from `~/.cache/smartcampus/tensorrt/scrfd`. Delete and rebuild that cache after changing the SCRFD model, ONNX Runtime version, TensorRT version, or Jetson hardware. Do not copy these cache files between devices.
 
-On the configured pilot Jetson, `~/.local/bin/smartcampus-desktop` wraps the venv command, so a normal terminal can launch the operator app with:
-
-```bash
-smartcampus-desktop
-```
-
-Install or refresh the crash-restarting physical-display service with:
+Install or refresh the detached production stack with:
 
 ```bash
 bash tools/install_jetson_desktop_service.sh
 ```
 
-The service runs terminal mode on display `:0`, restarts after crashes or an OOM kill, and leaves a clean operator log in the user journal. A normal window close is treated as an intentional stop. Inspect it with `systemctl --user status smartcampus-desktop.service` and `journalctl --user -u smartcampus-desktop.service -f`.
+The compatibility installer delegates to `tools/install_jetson_kiosk_services.sh`, which creates four user services:
+
+- `smartcampus-engine.service`: owns both V4L2 devices, TensorRT/ONNX Runtime/PyTorch models, tracking, Face ID, exposure control, occupancy, and hosted enrollment sync.
+- `smartcampus-kiosk.service`: reads only bounded `/dev/shm/smartcampus` preview/status IPC on physical display `:0`.
+- `smartcampus-operator-display.service`: owns the independent Xvfb/XFCE/x11vnc `:1` session at 1920x1080.
+- `smartcampus-operator.service`: runs the full PySide6 operator UI with `--external-engine`; it reads IPC and manages the shared enrollment registry without opening cameras or loading a second inference stack.
+
+The engine publishes each stream through a versioned, reader-validated double buffer and writes status atomically. Clients reconnect after either side restarts; closing or resizing a display cannot stop AI processing. Inspect the stack with:
+
+```bash
+systemctl --user status smartcampus-engine.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service
+journalctl --user -u smartcampus-engine.service -f
+python tools/soak_jetson_kiosk_stack.py --duration 600 --output output/jetson_kiosk_soak.json
+```
+
+A cold engine start may remain at `PIPELINE STARTING` for roughly one minute while the three inference stacks initialize. `RUNNING` is published only after both cameras have processed and published a real preview frame; clients continue waiting and reconnect without being restarted.
 
 Install the measured runtime performance profile once on the Jetson:
 
@@ -245,9 +262,9 @@ The subsequent same-board `yolo26n.engine` comparison promoted `n` for the const
 
 Use the LAN SSH alias from `.codex/jetson.env` when available; it avoids overlay-network SSH prompts and is faster for repeated benchmark loops. Keep the overlay-network alias as the remote fallback.
 
-`dev.ps1 jetson deploy` regenerates the ignored runtime config after syncing. Its hardware check briefly stops an active `smartcampus-desktop.service` so camera diagnostics can own the devices, then restarts the service even when a check fails. SIGTERM is translated into a Qt close so live jobs stop and shared-memory readers clean up before exit; `ExecStopPost` remains the crash fallback for the clock lease. A zero-camera result is a failure, not a pass.
+`dev.ps1 jetson deploy` regenerates the ignored runtime config after syncing. Its hardware check briefly stops an active `smartcampus-engine.service` so camera diagnostics can own the devices, then restarts the engine even when a check fails. SIGTERM stops live jobs and shared-memory capture readers before exit; `ExecStopPost` remains the crash fallback for the clock lease. A zero-camera result is a failure, not a pass.
 
-The generated runtime config also applies Jetson capture profiles for the current USB cameras. Device indexes can change by port/reboot, so camera-name matching places B0497 in desktop slot A and assigns both semantic profiles without hardcoding `/dev/video0`. The ELP uses full-resolution `2320x1744` MJPG at requested `15 FPS` through bounded GStreamer decode, Manual Mode `1`, dark-biased startup shutter/gain `20/0`, physical shutter range `1..313`, Gain `0..100`, Saturation `100`, and reviewed face/person/scene luma targets `105/95/95`. Its delayed ISP requires a `0.8 s` post-write settle and gradual shutter recovery. The B0497 uses `1920x1080` YUYV at requested `30 FPS`, driver-minimum Gain `100`, preferred shutter `5..15`, emergency ceiling `30`, and reviewed luma targets `70/70/70`. Luma is the image objective; shutter/gain values are only startup preferences and physical bounds, so the controller may darken below the normal shutter or brighten toward the emergency ceiling when measurements require it. Exact control rationale and calibration evidence live in `camera.md`. One post-inference observation uses Gaussian-weighted face highlights/clipping and the reader's monotonic capture timestamp; queued writes, settle frames, and frames captured before a completed write are not remetered. Firmware auto/ultra-low-light switching is disabled.
+The generated runtime config also applies Jetson capture profiles for the current USB cameras. Device indexes can change by port/reboot, so camera-name/profile matching places the inside ELP in slot A and the outside B0497 in slot B without hardcoding `/dev/video*`; doorway semantics still come from the matched profile, not the UI slot. The ELP uses `1920x1080` MJPG at requested `30 FPS` through bounded four-thread GStreamer software decode, Manual Mode `1`, startup shutter/gain `20/0`, physical shutter range `1..313`, Gain `0..100`, Saturation `100`, and face/person/scene luma targets `105/95/95`. The B0497 uses `1920x1080` YUYV at requested `30 FPS`, driver-minimum Gain `100`, preferred shutter `5..15`, emergency ceiling `30`, and targets `70/70/70`. Exact exposure rationale and calibration evidence live in `camera.md`. Queued writes, settling frames, and frames captured before a completed write are not remetered; firmware auto/ultra-low-light switching remains disabled.
 
 The gain controller is not HDR and does not add a model pass. `tools/benchmark_adaptive_exposure.py` measured about `1.02 ms` per 1080p two-face metering update, or roughly `1.02%` of one CPU core at 10 Hz, on the pilot Orin.
 
@@ -262,13 +279,13 @@ python tools/calibrate_camera_gain.py \
 
 The sweep restores the original gain, prints its measurements and fit, and stores the fitted inverse response gamma as `adaptive_exposure.exposure_response_power` when `--write-config` is supplied. Accept only a fit with at least three usable non-black/non-clipped samples and strong `r_squared`; otherwise repeat under representative doorway lighting. Restart the desktop after writing the config.
 
-July 2026 USB/capture probe: the four Type-A ports can negotiate SuperSpeed when tested individually. In the current two-camera layout, Arducam is on the `5000M` USB3 path and directly reads `1920x1080` YUYV at `60 FPS`; the 16MP camera is on `480M` USB2 but still measures `2320x1744` MJPG at `29.97 FPS` because MJPG is compressed. Keep the Arducam on the SuperSpeed path first because it falls back to `1280x720@10` when it negotiates USB2.
+July 2026 USB/capture probe: the four Type-A ports can negotiate SuperSpeed when tested individually. In the current two-camera layout, Arducam is on the `5000M` USB3 path and production reads `1920x1080` YUYV at `30 FPS`; the ELP is on `480M` USB2 and production reads `1920x1080` MJPG at `30 FPS`. Keep the Arducam on SuperSpeed because it falls back to `1280x720@10` on USB2. Native 60 FPS Arducam and full-resolution ELP modes remain diagnostic/calibration options, not 24/7 production defaults.
 
 All portable and Jetson camera profiles default low-light detector denoise off. The Arducam profile keeps the calibrated temporal implementation available only for explicit experiments; when deliberately enabled, it affects only the detector input copy while the camera reader and displayed/raw frame stay unsmeared. The configured `metric_interval=6` path measured `10.32ms` average on the low-light fixture (`9.45ms` filter-only); the interval-1 generic path was `14.60ms`. Do not enable it by default or move it into the camera reader/preview path without new evidence.
 
 `tools/benchmark_live_camera.py` waits for model startup and the first processed frame before warmup, then reports both observed wall-clock throughput and latency-derived capacity. Its timing includes input copies, denoise, detector, identity, rendering, exposure observation, and stage-frame publication. This is the authoritative harness for a real connected camera; fixture benchmarks remain useful for repeatable behavioral comparisons.
 
-The B0497 uses OpenCV V4L2. The ELP still originates at V4L2 but uses GStreamer software MJPEG decode because the physical benchmark measured `30.14 FPS` versus `19.43 FPS` through direct OpenCV at `2320x1744`; Jetson `nvjpegdec` could not negotiate valid frames from this UVC stream. `tools/benchmark_camera_decode.py` preserves that comparison. Each camera runs in its own spawned process and publishes complete BGR frames through a reader-pinned three-slot ring. The AI process copies only when its single pending slot is free, so decode/copy cannot flood inference.
+The B0497 uses OpenCV V4L2. The ELP originates at V4L2 but uses GStreamer software MJPEG decode; direct OpenCV at full resolution measured `19.43 FPS`, bounded `jpegdec` measured `30.14 FPS`, `nvjpegdec` could not negotiate the UVC stream, and `nvv4l2decoder` reproduced unified-memory failure with the full model stack. `tools/benchmark_camera_decode.py` preserves the comparison. Each camera has its own spawned reader-pinned three-slot process, and the AI parent accepts only one pending latest-frame copy per stream.
 
 ## Continuous Power And Thermal Policy
 
