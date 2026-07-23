@@ -3185,6 +3185,22 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
                 env["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus_path}"
         return env
 
+    def _is_systemd_engine_active(self) -> bool:
+        import shutil
+        if not shutil.which("systemctl"):
+            return False
+        try:
+            res = subprocess.run(
+                ["systemctl", "--user", "is-active", "smartcampus-engine.service"],
+                capture_output=True,
+                text=True,
+                timeout=1.5,
+                env=self._systemd_cmd_env(),
+            )
+            return res.stdout.strip() in {"active", "activating"}
+        except Exception:
+            return False
+
     def _has_systemd_engine(self) -> bool:
         import shutil
         if not shutil.which("systemctl"):
@@ -3203,54 +3219,22 @@ class DesktopWindow(QMainWindow):  # pragma: no cover - exercised in manual desk
 
     def _toggle_run(self) -> None:
         if self.external_engine_mode or self.external_engine_status is not None or self._has_systemd_engine():
-            self._handle_external_engine_control()
+            action = "stop" if self._is_systemd_engine_active() else "start"
+            self.status_chip.setText("STOPPING" if action == "stop" else "STARTING")
+            self.status_message.setText(f"{'Stopping' if action == 'stop' else 'Starting'} smartcampus-engine.service...")
+            subprocess.run(
+                ["systemctl", "--user", action, "smartcampus-engine.service"],
+                env=self._systemd_cmd_env(),
+                timeout=5.0,
+            )
             return
+
         if self.stopping_camera_job_ids or self.stopping_job_id is not None:
             return
         if self.active_camera_job_ids or self.current_job_id is not None:
             self._stop_run()
         else:
             self._start_run()
-
-    def _is_systemd_engine_running(self) -> bool:
-        import shutil
-        if not shutil.which("systemctl"):
-            return False
-        try:
-            res = subprocess.run(
-                ["systemctl", "--user", "is-active", "smartcampus-engine.service"],
-                capture_output=True,
-                text=True,
-                timeout=1.5,
-                env=self._systemd_cmd_env(),
-            )
-            return res.stdout.strip() in {"active", "activating"}
-        except Exception:
-            return False
-
-    def _handle_external_engine_control(self) -> None:
-        if self._is_systemd_engine_running():
-            self.status_chip.setText("STOPPING")
-            self.status_message.setText("Stopping smartcampus-engine.service...")
-            self.run_toggle_button.setText("▶  START ENGINE")
-            self.run_toggle_button.setObjectName("primaryBtn")
-            self.run_toggle_button.setStyleSheet("")
-            subprocess.run(
-                ["systemctl", "--user", "stop", "smartcampus-engine.service"],
-                env=self._systemd_cmd_env(),
-                timeout=5.0,
-            )
-        else:
-            self.status_chip.setText("STARTING")
-            self.status_message.setText("Starting smartcampus-engine.service...")
-            self.run_toggle_button.setText("■  TERMINATE ENGINE")
-            self.run_toggle_button.setObjectName("dangerBtn")
-            self.run_toggle_button.setStyleSheet("")
-            subprocess.run(
-                ["systemctl", "--user", "start", "smartcampus-engine.service"],
-                env=self._systemd_cmd_env(),
-                timeout=5.0,
-            )
 
     def _set_run_button_running(self) -> None:
         self.run_toggle_button.setText("■  TERMINATE")
