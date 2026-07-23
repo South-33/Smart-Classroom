@@ -76,7 +76,7 @@ class JetsonPerformanceLease:
             if not is_jetson() or not self.helper.is_file():
                 return False
             self._overcurrent_baseline = self._read_overcurrent_count()
-            completed = self._run("boost")
+            completed = self._run("activate")
             if completed is None or completed.returncode != 0:
                 detail = (
                     "helper unavailable"
@@ -85,6 +85,7 @@ class JetsonPerformanceLease:
                 )
                 logger.warning("Jetson performance profile was not activated: %s", detail)
                 return False
+            self._run("boost")
             self.acquired = True
             self._boosted = True
             self._monitor_stop.clear()
