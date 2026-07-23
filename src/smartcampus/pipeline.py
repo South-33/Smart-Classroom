@@ -2171,15 +2171,19 @@ class DoorwayPipeline:
         tracks = self._suppress_duplicate_person_tracks(tracks)
         current_track_ids = self.prepare_identity_frame(frame_index, tracks, non_person_detections)
         self._current_timestamp_ms = float(timestamp_ms)
-        face_started = perf_counter()
-        if self.can_batch_identity_embeddings():
-            track_labels = self._batch_process_identities(frame, tracks, frame_index)
+        if not tracks:
+            track_labels = {}
+            face_ms = 0.0
         else:
-            track_labels = {
-                track.track_id: self._update_identity(frame, track, frame_index)
-                for track in tracks
-            }
-        face_ms = (perf_counter() - face_started) * 1000.0
+            face_started = perf_counter()
+            if self.can_batch_identity_embeddings():
+                track_labels = self._batch_process_identities(frame, tracks, frame_index)
+            else:
+                track_labels = {
+                    track.track_id: self._update_identity(frame, track, frame_index)
+                    for track in tracks
+                }
+            face_ms = (perf_counter() - face_started) * 1000.0
         return self.render_frame_with_resolved_identities(
             frame,
             frame_index,
