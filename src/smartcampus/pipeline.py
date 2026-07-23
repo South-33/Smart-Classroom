@@ -2789,6 +2789,7 @@ class DoorwayPipeline:
                 observation = self._motion_arrival_observation(snapshot, prediction)
                 updated.extend(self.entry_reconciler.observe_doorway_arrival(observation))
         updated.extend(self.entry_reconciler.expire_stale(timestamp_ms))
+        self.entry_reconciler.prune_stale_events(timestamp_ms)
         return updated
 
     def _motion_prediction_from_snapshot(
