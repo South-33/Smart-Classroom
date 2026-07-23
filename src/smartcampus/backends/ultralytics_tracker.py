@@ -108,10 +108,17 @@ class UltralyticsTrackerBackend:
             return []
         tracked = self.tracker.update(boxes.cpu(), img=frame)
         names = getattr(result, "names", None)
+        active_track_ids = {
+            int(t.track_id)
+            for t in getattr(self.tracker, "tracked_stracks", [])
+            if getattr(t, "is_activated", True)
+        }
 
         output: list[PersonTrack] = []
         for row in tracked:
             x1, y1, x2, y2, track_id, score, class_id = row[:7]
+            if active_track_ids and int(track_id) not in active_track_ids:
+                continue
             class_id = int(class_id)
             class_name = self._class_name(names, class_id)
             bbox = (int(round(x1)), int(round(y1)), int(round(x2)), int(round(y2)))

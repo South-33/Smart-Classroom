@@ -796,6 +796,7 @@ class DoorwayPipeline:
         guest_memory_store: GuestMemoryStore | None = None,
         entry_reconciler: DoorEntryReconciler | None = None,
         shared_face_embedding_source: object | None = None,
+        shared_reconciler_lock: threading.RLock | None = None,
     ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
@@ -806,6 +807,7 @@ class DoorwayPipeline:
             if config.guest_memory.enabled
             else None
         )
+        self._reconciler_lock = shared_reconciler_lock or threading.RLock()
         self.tracker = (
             UltralyticsTrackerBackend(
                 model_name=config.model.yolo_model,
@@ -2773,47 +2775,52 @@ class DoorwayPipeline:
         frame_width: int,
         frame_height: int,
     ) -> list[ReconciledEntryEvent]:
-        updated: list[ReconciledEntryEvent] = []
-        camera_role = self.config.camera.camera_role
-        if camera_role == "standalone":
-            for decision in self.doorway.decisions[previous_decision_count:]:
-                hypothesis = self._entry_hypothesis_from_passage_decision(decision)
-                if hypothesis is None:
-                    continue
-                event = self.entry_reconciler.add_entry_hypothesis(hypothesis)
-                if event is not None:
-                    updated.append(event)
-        if camera_role == "outside_cam":
-            for snapshot in snapshots:
-                prediction = self._motion_prediction_from_snapshot(
-                    snapshot,
-                    frame_width=frame_width,
-                    frame_height=frame_height,
-                )
-                if prediction is None or prediction.label != "outside_approach":
-                    continue
-                key = (camera_role, snapshot.track_id, prediction.label)
-                if key in self._motion_emitted_tracks:
-                    continue
-                self._motion_emitted_tracks.add(key)
-                hypothesis = self._entry_hypothesis_from_motion(snapshot, prediction)
-                event = self.entry_reconciler.add_entry_hypothesis(hypothesis)
-                if event is not None:
-                    updated.append(event)
-        if camera_role == "inside_cam":
-            for snapshot in snapshots:
-                prediction = self._motion_prediction_from_snapshot(
-                    snapshot,
-                    frame_width=frame_width,
-                    frame_height=frame_height,
-                )
-                if prediction is None or prediction.label != "inside_arrival_away":
-                    continue
-                observation = self._motion_arrival_observation(snapshot, prediction)
-                updated.extend(self.entry_reconciler.observe_doorway_arrival(observation))
-        updated.extend(self.entry_reconciler.expire_stale(timestamp_ms))
-        self.entry_reconciler.prune_stale_events(timestamp_ms)
-        return updated
+        lock = getattr(self, "_reconciler_lock", None)
+        if lock is None:
+            lock = threading.RLock()
+            self._reconciler_lock = lock
+        with lock:
+            updated: list[ReconciledEntryEvent] = []
+            camera_role = self.config.camera.camera_role
+            if camera_role == "standalone":
+                for decision in self.doorway.decisions[previous_decision_count:]:
+                    hypothesis = self._entry_hypothesis_from_passage_decision(decision)
+                    if hypothesis is None:
+                        continue
+                    event = self.entry_reconciler.add_entry_hypothesis(hypothesis)
+                    if event is not None:
+                        updated.append(event)
+            if camera_role == "outside_cam":
+                for snapshot in snapshots:
+                    prediction = self._motion_prediction_from_snapshot(
+                        snapshot,
+                        frame_width=frame_width,
+                        frame_height=frame_height,
+                    )
+                    if prediction is None or prediction.label != "outside_approach":
+                        continue
+                    key = (camera_role, snapshot.track_id, prediction.label)
+                    if key in self._motion_emitted_tracks:
+                        continue
+                    self._motion_emitted_tracks.add(key)
+                    hypothesis = self._entry_hypothesis_from_motion(snapshot, prediction)
+                    event = self.entry_reconciler.add_entry_hypothesis(hypothesis)
+                    if event is not None:
+                        updated.append(event)
+            if camera_role == "inside_cam":
+                for snapshot in snapshots:
+                    prediction = self._motion_prediction_from_snapshot(
+                        snapshot,
+                        frame_width=frame_width,
+                        frame_height=frame_height,
+                    )
+                    if prediction is None or prediction.label != "inside_arrival_away":
+                        continue
+                    observation = self._motion_arrival_observation(snapshot, prediction)
+                    updated.extend(self.entry_reconciler.observe_doorway_arrival(observation))
+            updated.extend(self.entry_reconciler.expire_stale(timestamp_ms))
+            self.entry_reconciler.prune_stale_events(timestamp_ms)
+            return updated
 
     def _motion_prediction_from_snapshot(
         self,

@@ -96,6 +96,9 @@ class JetsonPerformanceLease:
     def release(self) -> bool:
         self._monitor_stop.set()
         self._activity_event.set()
+        for thread in (self._monitor_thread, self._activity_thread):
+            if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+                thread.join(timeout=1.0)
         with self._lock:
             if not self.acquired:
                 return False
@@ -148,14 +151,22 @@ class JetsonPerformanceLease:
             with self._lock:
                 if not self.acquired or self._boost_failed:
                     return
-                should_boost = (
-                    self._last_person_activity is not None
-                    and (now - self._last_person_activity) <= self.activity_hold_seconds
-                )
-                if should_boost == self._boosted:
-                    continue
-                action = "boost" if should_boost else "balance"
-                completed = self._run(action)
+                last_activity = self._last_person_activity
+                current_boosted = self._boosted
+
+            should_boost = (
+                last_activity is not None
+                and (now - last_activity) <= self.activity_hold_seconds
+            )
+            if should_boost == current_boosted:
+                continue
+
+            action = "boost" if should_boost else "balance"
+            completed = self._run(action)
+
+            with self._lock:
+                if not self.acquired or self._boost_failed:
+                    return
                 if completed is None or completed.returncode != 0:
                     detail = (
                         "helper unavailable"

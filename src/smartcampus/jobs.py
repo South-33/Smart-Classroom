@@ -1313,6 +1313,14 @@ class JobManager:
                 frame_log_file = frame_log_path.open("w", encoding="utf-8") if frame_log_path is not None else None
                 events_files[slot_id] = events_file
                 frame_log_files[slot_id] = frame_log_file
+            
+            shared_reconciler_lock = threading.RLock()
+            for slot_id in ordered_slots:
+                record = records[slot_id]
+                config = configs[slot_id]
+                enrollment_store = enrollment_stores[slot_id]
+                events_file = events_files[slot_id]
+                frame_log_file = frame_log_files[slot_id]
                 pipeline = DoorwayPipeline(
                     config,
                     enrollment_store,
@@ -1320,6 +1328,7 @@ class JobManager:
                     guest_memory_store=guest_memory_store,
                     entry_reconciler=entry_reconciler,
                     shared_face_embedding_source=shared_face_embedding_source,
+                    shared_reconciler_lock=shared_reconciler_lock,
                 )
                 pipelines[slot_id] = pipeline
                 if (
@@ -1736,6 +1745,8 @@ class JobManager:
                     [detector_frames[slot_id] for slot_id in ready_slots],
                     stream_indices=[stream_indices_by_slot[slot_id] for slot_id in ready_slots],
                 )
+                detect_batch_ms = (time.perf_counter() - detect_started) * 1000.0
+                shared_detect_ms = detect_batch_ms
                 if registered_face_embedder is not None and not face_embedder_registered:
                     # The TensorRT YOLO context is lazy and allocates on its
                     # first inference. Publish the shared face stack only
@@ -1749,8 +1760,6 @@ class JobManager:
                 self._notify_person_activity(
                     any(batch_result.person_tracks for batch_result in batch_results)
                 )
-                detect_batch_ms = (time.perf_counter() - detect_started) * 1000.0
-                shared_detect_ms = detect_batch_ms
                 use_shared_faceid = (
                     len(ready_slots) > 1
                     and all(

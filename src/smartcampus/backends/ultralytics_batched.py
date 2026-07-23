@@ -125,10 +125,17 @@ class UltralyticsBatchedByteTracker:
         for stream_index, frame, result, detector_imgsz in zip(stream_indices, frames, results, detector_imgszs, strict=True):
             tracker = self.trackers[min(int(stream_index), len(self.trackers) - 1)]
             tracked = tracker.update(result.boxes.cpu(), img=frame)
+            active_track_ids = {
+                int(t.track_id)
+                for t in getattr(tracker, "tracked_stracks", [])
+                if getattr(t, "is_activated", True)
+            }
             person_tracks: list[PersonTrack] = []
             non_person_detections: list[SceneDetection] = []
             for row in tracked:
                 x1, y1, x2, y2, track_id, score, class_id = row[:7]
+                if active_track_ids and int(track_id) not in active_track_ids:
+                    continue
                 class_index = int(class_id)
                 class_name = self._class_name(result.names, class_index)
                 detection = SceneDetection(
