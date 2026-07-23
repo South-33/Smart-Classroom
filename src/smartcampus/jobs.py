@@ -1631,13 +1631,13 @@ class JobManager:
                 with read_condition:
                     read_condition.wait_for(
                         lambda: (
-                            bool(_ready_slots_locked())
+                            len(_ready_slots_locked()) == len(ordered_slots)
                             or any(read_states[slot_id].error for slot_id in ordered_slots)
                             or bool(downstream_errors)
                             or all(read_states[slot_id].ended for slot_id in ordered_slots)
                             or any(records[slot_id].stop_event.is_set() for slot_id in ordered_slots)
                         ),
-                        timeout=0.25,
+                        timeout=0.035,
                     )
                     for slot_id in ordered_slots:
                         if read_states[slot_id].error:
@@ -1647,21 +1647,6 @@ class JobManager:
                         raise RuntimeError(f"Camera {slot_id} downstream processing failed: {message}")
                     ready_slots = _ready_slots_locked()
                     adaptive_wait_seconds = 0.0
-                    if not ready_slots and all(read_states[slot_id].ended for slot_id in ordered_slots):
-                        if any(slot_busy.values()):
-                            read_condition.wait(timeout=0.05)
-                            continue
-                        break
-                    if len(ready_slots) == 1:
-                        adaptive_wait_budget_seconds = 0.0
-                        adaptive_wait_seconds = 0.0
-                        for slot_id in ordered_slots:
-                            if read_states[slot_id].error:
-                                raise RuntimeError(str(read_states[slot_id].error))
-                        if downstream_errors:
-                            slot_id, message = next(iter(downstream_errors.items()))
-                            raise RuntimeError(f"Camera {slot_id} downstream processing failed: {message}")
-                        ready_slots = _ready_slots_locked()
                     state_snapshot = {slot_id: read_states[slot_id] for slot_id in ready_slots}
                     for slot_id in ready_slots:
                         slot_busy[slot_id] = True
