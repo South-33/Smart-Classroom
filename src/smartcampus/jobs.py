@@ -1697,6 +1697,7 @@ class JobManager:
                     slot_id: freshness_monitors[slot_id].update(
                         detector_frames[slot_id],
                         state_snapshot[slot_id].timestamp_ms,
+                        frame_id=state_snapshot[slot_id].frame_index,
                     )
                     for slot_id in ready_slots
                 }

@@ -205,10 +205,11 @@ class _FrameFreshnessMonitor:
     current_repeat_run: int = 0
     max_repeat_run: int = 0
     previous_sample: np.ndarray | None = None
+    previous_frame_id: int | None = None
     recent_frame_timestamps_ms: deque[float] = field(default_factory=deque)
     recent_unique_timestamps_ms: deque[float] = field(default_factory=deque)
 
-    def update(self, frame: np.ndarray, timestamp_ms: float) -> dict[str, float | int | None]:
+    def update(self, frame: np.ndarray, timestamp_ms: float, frame_id: int | None = None) -> dict[str, float | int | None]:
         if self.first_timestamp_ms is None:
             self.first_timestamp_ms = timestamp_ms
 
@@ -217,8 +218,14 @@ class _FrameFreshnessMonitor:
         while self.recent_frame_timestamps_ms and self.recent_frame_timestamps_ms[0] < cutoff_ms:
             self.recent_frame_timestamps_ms.popleft()
 
-        sample = frame[::16, ::16, 1]
-        repeated = self.previous_sample is not None and np.array_equal(sample, self.previous_sample)
+        if frame_id is not None and self.previous_frame_id is not None:
+            repeated = frame_id == self.previous_frame_id
+        else:
+            sample = frame[::16, ::16, 1]
+            repeated = self.previous_sample is not None and np.array_equal(sample, self.previous_sample)
+            self.previous_sample = np.array(sample, copy=True)
+        if frame_id is not None:
+            self.previous_frame_id = frame_id
         self.total_frames += 1
         if repeated:
             self.repeated_frames += 1
@@ -233,8 +240,6 @@ class _FrameFreshnessMonitor:
         if repeated:
             while self.recent_unique_timestamps_ms and self.recent_unique_timestamps_ms[0] < cutoff_ms:
                 self.recent_unique_timestamps_ms.popleft()
-
-        self.previous_sample = np.array(sample, copy=True)
 
         current_delivered_fps = _fps_from_timestamp_window(
             self.recent_frame_timestamps_ms,
