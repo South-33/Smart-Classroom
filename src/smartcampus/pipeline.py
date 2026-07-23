@@ -2284,6 +2284,7 @@ class DoorwayPipeline:
         detect_ms: float,
         face_ms: float,
         current_track_ids: set[int],
+        render_overlays: bool = True,
     ) -> tuple[np.ndarray, list[TrackSnapshot], list[DoorEvent]]:
 
         render_started = perf_counter()
@@ -2310,15 +2311,17 @@ class DoorwayPipeline:
                 display_label = f"{state.decision_label}?"
             sample_state, sample_age_frames = self._sample_state(state, frame_index)
             face_score = state.best_seen_score if state.locked_label is not None else state.last_match_score
-            self._draw_track(rendered, self._display_track(track), display_label, face_score=face_score)
+            
+            if render_overlays:
+                self._draw_track(rendered, self._display_track(track), display_label, face_score=face_score)
 
-            if state.last_face_bbox is not None and sample_age_frames == 0:
-                self._draw_face_box(
-                    rendered,
-                    state.last_face_bbox,
-                    liveness_status=state.last_liveness_status,
-                    liveness_score=state.last_liveness_score,
-                )
+                if state.last_face_bbox is not None and sample_age_frames == 0:
+                    self._draw_face_box(
+                        rendered,
+                        state.last_face_bbox,
+                        liveness_status=state.last_liveness_status,
+                        liveness_score=state.last_liveness_score,
+                    )
 
             snapshots.append(
                 TrackSnapshot(
