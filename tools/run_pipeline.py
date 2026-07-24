@@ -266,7 +266,8 @@ class PipelineEngine:
                 max_width=PREVIEW_MAX_WIDTH,
                 max_height=PREVIEW_MAX_HEIGHT,
             )
-            tracks = payloads[slot_id].get("tracks") or self.last_tracks[slot_id]
+            raw_tracks = payloads[slot_id].get("tracks")
+            tracks = raw_tracks if raw_tracks is not None else self.last_tracks[slot_id]
             self.last_tracks[slot_id] = tracks
             preview = _annotate_preview(preview, tracks, scale)
             self.preview_writers[slot_id].publish(preview, frame_index=frame_index)
