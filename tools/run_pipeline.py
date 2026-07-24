@@ -422,8 +422,8 @@ def main() -> None:
     signal.signal(signal.SIGTERM, engine.request_stop)
     try:
         engine.run()
-    except Exception:
-        logger.exception("Pipeline engine failed")
+    except Exception as exc:
+        logger.critical("FATAL ENGINE CRASH: %s", exc, exc_info=True)
         raise SystemExit(1)
 
 
