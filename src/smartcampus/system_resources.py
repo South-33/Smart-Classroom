@@ -151,13 +151,24 @@ def jetson_thermal_snapshot() -> dict[str, float | int | None]:
     }
 
 
-def defragment_runtime_memory() -> None:
-    """Trigger Python garbage collection and PyTorch CUDA cache defragmentation."""
+def defragment_runtime_memory(only_if_pressure: bool = True) -> None:
+    """Trigger Python garbage collection and PyTorch CUDA cache defragmentation.
+
+    If only_if_pressure is True, empty_cache() is only invoked when system memory
+    pressure is elevated ('warning' or 'critical') to avoid unnecessary GPU syncs.
+    """
     import gc
     gc.collect()
     try:
-        import torch
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        if not only_if_pressure:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        else:
+            mem = system_memory_snapshot()
+            if mem.get("memory_pressure") in ("warning", "critical"):
+                import torch
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
     except Exception:
         pass
