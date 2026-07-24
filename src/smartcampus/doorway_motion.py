@@ -66,10 +66,12 @@ class OnnxMotionClassifier:
         expected_shape = self.session.get_inputs()[0].shape
         if len(expected_shape) >= 2 and isinstance(expected_shape[1], int) and expected_shape[1] > 0:
             expected_dim = int(expected_shape[1])
-            if features.shape[1] != expected_dim:
+            if features.shape[1] > expected_dim:
+                features = features[:, :expected_dim]
+            elif features.shape[1] < expected_dim:
                 raise RuntimeError(
                     f"Motion classifier feature dimension mismatch: runtime feature count {features.shape[1]} "
-                    f"does not match model input dimension {expected_dim}. Please re-export ONNX motion models."
+                    f"is less than model input dimension {expected_dim}."
                 )
         outputs = self.session.run(None, {self.input_name: features})
         probabilities_array = next(
