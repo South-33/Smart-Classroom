@@ -23,7 +23,7 @@ from .entry_reconciler import DoorEntryReconciler, ReconcilerConfig
 from .guest_memory import GuestMemoryStore
 from .identity import EnrollmentSample, EnrollmentStore
 from .pipeline import DoorwayPipeline
-from .system_resources import jetson_thermal_snapshot, system_memory_snapshot
+from .system_resources import defragment_runtime_memory, jetson_thermal_snapshot, system_memory_snapshot
 from .types import TrackSnapshot
 from .utils import cosine_similarity, l2_normalize
 
@@ -2282,6 +2282,7 @@ class JobManager:
                 }
 
         if health_payload is not None:
+            defragment_runtime_memory()
             memory = system_memory_snapshot()
             thermals = jetson_thermal_snapshot()
             available_bytes = memory.get("memory_available_bytes")

@@ -149,3 +149,15 @@ def jetson_thermal_snapshot() -> dict[str, float | int | None]:
         "gpu_temp_c": gpu_temp,
         "oc3_count": oc3_count,
     }
+
+
+def defragment_runtime_memory() -> None:
+    """Trigger Python garbage collection and PyTorch CUDA cache defragmentation."""
+    import gc
+    gc.collect()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:
+        pass
