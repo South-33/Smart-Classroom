@@ -130,12 +130,6 @@ class AdaFaceEmbedder:
                 if self.device.type == "cuda"
                 else None
             )
-            if self._model_executor is not None:
-                try:
-                    dummy_crop = torch.zeros((1, 3, 112, 112), dtype=torch.float32)
-                    self._forward_model(dummy_crop)
-                except Exception:
-                    pass
         else:
             self.detector = shared_embedding_source.detector
             self._detector_lock = shared_embedding_source._detector_lock

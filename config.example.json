@@ -4,7 +4,7 @@
     "preset_label": "YOLO26s + ByteTrack + AdaFace Efficient",
     "yolo_model": "yolo26s.pt",
     "tracker": "configs/bytetrack_live.yaml",
-    "person_confidence": 0.1,
+    "person_confidence": 0.25,
     "detector_iou": 0.7,
     "detector_max_side": 800,
     "track_bbox_smoothing_beta": 0.45,

@@ -5,6 +5,8 @@ import argparse
 import json
 import logging
 import os
+os.environ.setdefault("MALLOC_ARENA_MAX", "2")
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "garbage_collection_threshold:0.80,max_split_size_mb:128")
 from pathlib import Path
 import signal
 import sys

@@ -155,8 +155,11 @@ class JetsonPerformanceLease:
                 current_boosted = self._boosted
 
             should_boost = (
-                last_activity is not None
-                and (now - last_activity) <= self.activity_hold_seconds
+                os.environ.get("SMARTCAMPUS_JETSON_PERFORMANCE_HOLD", "").strip() in _TRUE_VALUES
+                or (
+                    last_activity is not None
+                    and (now - last_activity) <= self.activity_hold_seconds
+                )
             )
             if should_boost == current_boosted:
                 continue

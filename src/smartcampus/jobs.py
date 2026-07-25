@@ -1584,7 +1584,7 @@ class JobManager:
                             )
                         with read_condition:
                             for idx, slot_id in enumerate(slots):
-                                slot_frame = np.asarray(frame).copy()
+                                slot_frame = frame if idx == 0 else frame.copy()
                                 slot_detector_frame = slot_frame
                                 read_states[slot_id] = _CameraReadState(
                                     frame=slot_frame,

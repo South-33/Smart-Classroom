@@ -137,6 +137,9 @@ MemoryHigh=5600M
 MemoryMax=6400M
 Environment=PYTHONUNBUFFERED=1
 Environment=SMARTCAMPUS_JETSON_PERFORMANCE=1
+Environment=SMARTCAMPUS_JETSON_PERFORMANCE_HOLD=1
+Environment=MALLOC_ARENA_MAX=2
+Environment=PYTORCH_CUDA_ALLOC_CONF=garbage_collection_threshold:0.80,max_split_size_mb:128
 
 [Install]
 WantedBy=default.target
