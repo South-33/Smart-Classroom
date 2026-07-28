@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
+from smartcampus.config import AppConfig, CameraConfig, FaceConfig, ModelConfig
 from smartcampus.enrollment_video import _evaluate_frame, _pose_matches_target
 from smartcampus.types import FaceObservation, FacePose
 
@@ -30,7 +30,6 @@ class _ProfileDetection:
     embedding = np.array([1.0, 0.0], dtype=np.float32)
     confidence = 0.95
     bbox = (32, 24, 128, 120)
-    pad_bbox = bbox
     blur_score = 120.0
     brightness_score = 128.0
     crop = _crop()
@@ -62,7 +61,6 @@ class _ProfileEmbedder:
             brightness_score=_ProfileDetection.brightness_score,
             crop=_ProfileDetection.crop,
             pose=_ProfileDetection.pose,
-            pad_bbox=_ProfileDetection.pad_bbox,
             landmarks=_ProfileDetection.landmarks,
             embedding_norm=_ProfileDetection.embedding_norm,
         )
@@ -71,7 +69,6 @@ class _ProfileEmbedder:
 def _config() -> AppConfig:
     return AppConfig(
         model=ModelConfig(face_backend="adaface"),
-        doorway=DoorwayConfig(),
         face=FaceConfig(min_face_size=40, min_det_score=0.3, min_blur_score=3.0),
         camera=CameraConfig(),
     )
@@ -87,7 +84,6 @@ def test_trusted_side_prompt_allows_profile_geometry_quality_reason() -> None:
         target_bucket="left",
         config=_config(),
         embedder=_ProfileEmbedder(),
-        liveness_gate=None,
         result=result,
         trust_target_pose=True,
     )
@@ -107,7 +103,6 @@ def test_untrusted_side_prompt_still_rejects_profile_geometry_quality_reason() -
         target_bucket="left",
         config=_config(),
         embedder=_ProfileEmbedder(),
-        liveness_gate=None,
         result=result,
         trust_target_pose=False,
     )

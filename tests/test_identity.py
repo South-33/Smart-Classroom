@@ -158,8 +158,6 @@ def test_enrollment_store_persists_optional_sample_metadata(tmp_path) -> None:
                 embedding=np.array([1.0, 0.0], dtype=np.float32),
                 quality_score=0.91,
                 usefulness=0.88,
-                liveness_status="live",
-                liveness_score=0.83,
                 embedding_norm=27.5,
                 pose_bucket="frontal",
                 face_size=96,

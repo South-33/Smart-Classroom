@@ -31,7 +31,7 @@ def _fit_on_canvas(frame: np.ndarray, width: int, height: int) -> np.ndarray:
     scale = min(width / max(1, source_width), height / max(1, source_height))
     target_width = max(1, round(source_width * scale))
     target_height = max(1, round(source_height * scale))
-    resized = cv2.resize(frame, (target_width, target_height), interpolation=cv2.INTER_AREA)
+    resized = cv2.resize(frame, (target_width, target_height), interpolation=cv2.INTER_LINEAR)
     x = (width - target_width) // 2
     y = (height - target_height) // 2
     canvas[y : y + target_height, x : x + target_width] = resized
@@ -106,7 +106,7 @@ def run_kiosk(
             previous_engine_state = engine_state
             if engine_running:
                 for slot_id, reader in readers.items():
-                    payload = reader.read()
+                    payload = reader.read(after_sequence=latest_sequences[slot_id])
                     if (
                         payload is not None
                         and payload.age_seconds <= FRAME_STALE_SECONDS
@@ -166,6 +166,9 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     configure_application_logging()
+    # This client must never compete with capture/decode for a pool of OpenCV
+    # worker threads. One low-priority core is ample for a 600x1024 display.
+    cv2.setNumThreads(1)
     if min(args.width, args.height) <= 0:
         raise SystemExit("Kiosk width and height must be positive")
     run_kiosk(

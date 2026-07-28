@@ -1,4 +1,4 @@
-"""SmartCampus doorway prototype package."""
+"""SmartCampus edge identity engine."""
 
 import warnings
 

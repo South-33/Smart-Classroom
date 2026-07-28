@@ -1,0 +1,950 @@
+from __future__ import annotations
+
+from copy import deepcopy
+from dataclasses import dataclass, field
+import json
+import logging
+import os
+from pathlib import Path
+import threading
+import time
+from typing import Any
+
+import numpy as np
+
+from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
+from .config import ProductionConfig, load_production_config
+from .contracts import ControlRequest, status_document
+from .control import ControlServer
+from .enrollment import EdgeEnrollmentService
+from .gpu_queue import LowPriorityGpuQueue
+from .metrics import MetricSet, RollingMetric, RollingRate
+from .motion import OnnxMotionClassifier
+from .passage import (
+    PassagePolicy as RuntimePassagePolicy,
+    PassageReconciler,
+    TrackObservation,
+    doorway_position_from_image,
+)
+from .preview import PreviewItem, PreviewPublisher
+from .recognition import PreparedRecognition, RecognitionPipeline, RecognitionSnapshot
+from .scheduler import FramePacket, LatestFrameScheduler
+from ..adaptive_exposure import AdaptiveExposureController
+from ..camera_reader_process import CameraReaderProcess
+from ..config import AppConfig
+from ..identity import EnrollmentRegistry
+from ..jetson_performance import JetsonPerformanceLease
+from ..preview_ipc import default_ipc_dir, remove_ipc_files, write_status
+from ..system_resources import (
+    jetson_clock_snapshot,
+    jetson_thermal_snapshot,
+    system_memory_snapshot,
+)
+
+
+logger = logging.getLogger(__name__)
+SLOT_IDS = ("A", "B")
+STATUS_INTERVAL_SECONDS = 0.5
+HEALTH_LOG_INTERVAL_SECONDS = 10.0
+PREVIEW_MAX_WIDTH = 960
+PREVIEW_MAX_HEIGHT = 540
+
+
+@dataclass(slots=True)
+class StreamRuntime:
+    device: CameraDevice
+    profile: Any
+    capture: "CaptureWorker"
+    recognition: RecognitionPipeline
+    exposure: AdaptiveExposureController
+    processed_rate: RollingRate = field(default_factory=RollingRate)
+    latest_snapshots: list[RecognitionSnapshot] = field(default_factory=list)
+    latest_frame_index: int = -1
+    latest_captured_at: float = 0.0
+    latest_frame_size: tuple[int, int] | None = None
+    latest_exposure: dict[str, Any] = field(default_factory=dict)
+    stage_metrics: MetricSet = field(
+        default_factory=lambda: MetricSet(
+            ("tracking_ms", "scrfd_ms", "quality_ms", "adaface_ms", "matching_ms", "exposure_ms")
+        )
+    )
+
+
+class CaptureWorker:
+    """Restartable parent-side owner for one isolated camera process."""
+
+    def __init__(
+        self,
+        slot_id: str,
+        device: CameraDevice,
+        config_payload: dict[str, Any],
+        scheduler: LatestFrameScheduler,
+        stop_event: threading.Event,
+        stale_seconds: float,
+    ) -> None:
+        self.slot_id = slot_id
+        self.device = device
+        self.config_payload = config_payload
+        self.scheduler = scheduler
+        self.stop_event = stop_event
+        self.stale_seconds = stale_seconds
+        self.ready = threading.Event()
+        self._reader: CameraReaderProcess | None = None
+        self._reader_lock = threading.Lock()
+        self._state_lock = threading.Lock()
+        self._thread = threading.Thread(
+            target=self._run,
+            name=f"capture-{slot_id}",
+            daemon=True,
+        )
+        self.capture_rate = RollingRate()
+        self.parent_copy_ms = RollingMetric()
+        self.capture_stage_metrics = MetricSet(
+            ("read_ms", "normalize_ms", "shared_publish_ms")
+        )
+        self.restart_count = 0
+        self.reconnect_count = 0
+        self._next_frame_index = 0
+        self.last_error: str | None = None
+        self.capture_info: dict[str, Any] = {}
+        self.child_metrics: dict[str, Any] = {}
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def close(self) -> None:
+        with self._reader_lock:
+            reader = self._reader
+        if reader is not None:
+            reader.stop()
+        if self._thread.ident is not None:
+            self._thread.join(timeout=6.0)
+
+    def controls(self) -> list[dict[str, Any]]:
+        return self._require_reader().camera_controls()
+
+    def read_control(self, name: str) -> int | float:
+        return self._require_reader().read_control(name)
+
+    def write_control(
+        self,
+        name: str,
+        value: int | float | bool,
+        *,
+        trusted: bool = False,
+    ) -> int | float:
+        return self._require_reader().write_control(name, value, trusted=trusted)
+
+    def _allocate_frame_index(self) -> int:
+        frame_index = self._next_frame_index
+        self._next_frame_index += 1
+        return frame_index
+
+    def _require_reader(self) -> CameraReaderProcess:
+        with self._reader_lock:
+            reader = self._reader
+        if reader is None or not reader.is_alive():
+            raise RuntimeError(f"Camera {self.slot_id} is not connected")
+        return reader
+
+    def _run(self) -> None:
+        backoff = 0.25
+        while not self.stop_event.is_set():
+            reader = CameraReaderProcess(
+                self.device.index,
+                self.config_payload,
+                startup_timeout=60.0,
+            )
+            with self._reader_lock:
+                self._reader = reader
+            try:
+                capture_info = reader.start()
+                with self._state_lock:
+                    self.capture_info = capture_info
+                    self.last_error = None
+                self.ready.set()
+                backoff = 0.25
+                sequence = -1
+                previous_captured_at: float | None = None
+                last_frame_received_at = time.monotonic()
+                while not self.stop_event.is_set() and reader.is_alive():
+                    frame, sequence, captured_at = reader.wait_frame(sequence, timeout=0.25)
+                    if frame is None:
+                        if time.monotonic() - last_frame_received_at >= self.stale_seconds:
+                            self.scheduler.set_slot_state(self.slot_id, "down")
+                        self._merge_child_metrics(reader)
+                        error = reader.check_error()
+                        if error:
+                            raise RuntimeError(error)
+                        continue
+                    copied_at = time.monotonic()
+                    last_frame_received_at = copied_at
+                    self.scheduler.set_slot_state(self.slot_id, "healthy")
+                    self.parent_copy_ms.add(reader.last_copy_ms)
+                    self.capture_rate.mark(now=copied_at)
+                    observed_period = (
+                        None
+                        if previous_captured_at is None
+                        else max(0.0, captured_at - previous_captured_at)
+                    )
+                    previous_captured_at = captured_at
+                    frame_index = self._allocate_frame_index()
+                    self.scheduler.publish(
+                        FramePacket(
+                            slot_id=self.slot_id,
+                            # Child-local sequences restart at zero after a
+                            # capture-process recovery. Keep the engine-facing
+                            # index monotonic so scheduler and recognition
+                            # cadence cannot mistake recovered frames for old
+                            # ones.
+                            frame_index=frame_index,
+                            captured_at=captured_at,
+                            published_at=copied_at,
+                            observed_period=observed_period,
+                            frame=frame,
+                        )
+                    )
+                    self._merge_child_metrics(reader)
+                if not self.stop_event.is_set():
+                    error = reader.check_error()
+                    raise RuntimeError(error or "Camera process exited")
+            except Exception as exc:
+                self.scheduler.set_slot_state(self.slot_id, "down")
+                with self._state_lock:
+                    self.last_error = f"{type(exc).__name__}: {exc}"
+                if not self.stop_event.is_set():
+                    with self._state_lock:
+                        self.restart_count += 1
+                    logger.warning(
+                        "Camera %s failed; retrying in %.2fs: %s",
+                        self.slot_id,
+                        backoff,
+                        f"{type(exc).__name__}: {exc}",
+                    )
+                    self.stop_event.wait(backoff)
+                    backoff = min(5.0, backoff * 2.0)
+            finally:
+                reader.stop()
+                with self._reader_lock:
+                    if self._reader is reader:
+                        self._reader = None
+
+    def _merge_child_metrics(self, reader: CameraReaderProcess) -> None:
+        for payload in reader.drain_metrics():
+            payload = dict(payload)
+            reconnects = int(payload.get("camera_reconnects") or 0)
+            timings = payload.pop("capture_timings", {}) or {}
+            with self._state_lock:
+                self.reconnect_count += reconnects
+                self.child_metrics.update(payload)
+            for name in ("read_ms", "normalize_ms", "shared_publish_ms"):
+                for value in timings.get(name) or ():
+                    self.capture_stage_metrics.add(name, float(value))
+
+    def snapshot(self, *, now: float) -> dict[str, Any]:
+        latest = self.scheduler.latest(self.slot_id)
+        with self._state_lock:
+            state = {
+                "reader_restarts": self.restart_count,
+                "camera_reconnects": self.reconnect_count,
+                "last_error": self.last_error,
+                "capture_info": dict(self.capture_info),
+                **self.child_metrics,
+            }
+        return {
+            "capture": self.capture_rate.snapshot(now=now),
+            "parent_copy_ms": self.parent_copy_ms.snapshot(now=now),
+            "capture_stages": self.capture_stage_metrics.snapshot(now=now),
+            "latest_frame_age_ms": (
+                None
+                if latest is None
+                else round(max(0.0, now - latest.captured_at) * 1000.0, 3)
+            ),
+            "replacements": self.scheduler.replaced_frames[self.slot_id],
+            "scheduler_state": self.scheduler.slot_states()[self.slot_id],
+            **state,
+        }
+
+
+class ProductionEngine:
+    """Small production orchestrator: capture, one GPU owner, identity, and IPC."""
+
+    def __init__(
+        self,
+        *,
+        config_path: Path,
+        registry_path: Path,
+        ipc_dir: Path | None = None,
+        camera_a: int | None = None,
+        camera_b: int | None = None,
+        preview_fps: float | None = None,
+    ) -> None:
+        self.config_path = Path(config_path)
+        self.registry_path = Path(registry_path)
+        self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
+        self.camera_overrides = {"A": camera_a, "B": camera_b}
+        self.preview_fps = preview_fps
+        self.started_at = time.monotonic()
+        self.stop_event = threading.Event()
+        self.performance = JetsonPerformanceLease()
+        self.config: AppConfig | None = None
+        self.production_config: ProductionConfig | None = None
+        self.raw_config: dict[str, Any] = {}
+        self.registry: EnrollmentRegistry | None = None
+        self.enrollment_store = None
+        self.face_embedder = None
+        self.tracker = None
+        self.scheduler: LatestFrameScheduler | None = None
+        self.streams: dict[str, StreamRuntime] = {}
+        self.preview: PreviewPublisher | None = None
+        self.control: ControlServer | None = None
+        self.global_metrics = MetricSet(
+            (
+                "yolo_ms",
+                "yolo_predict_ms",
+                "tracking_ms",
+                "batch_wait_ms",
+                "preview_ms",
+                "batch_size",
+                "enrollment_ms",
+                "passage_ms",
+            )
+        )
+        self.batch_count = 0
+        self.paired_batch_count = 0
+        self.batch_rate = RollingRate()
+        self.last_error: str | None = None
+        self._registry_lock = threading.RLock()
+        self.gpu_queue = LowPriorityGpuQueue()
+        self.enrollment: EdgeEnrollmentService | None = None
+        self.motion_classifier: OnnxMotionClassifier | None = None
+        self.passage: PassageReconciler | None = None
+
+    def request_stop(self, *_args: Any) -> None:
+        self.stop_event.set()
+        if self.scheduler is not None:
+            self.scheduler.close()
+
+    def run(self) -> None:
+        self._publish_status("starting")
+        self.performance.acquire()
+        try:
+            self._initialize()
+            self._run_inference()
+        except Exception as exc:
+            self.last_error = f"{type(exc).__name__}: {exc}"
+            self._publish_status("failed", error=self.last_error)
+            raise
+        finally:
+            self._shutdown()
+
+    def _initialize(self) -> None:
+        if not self.config_path.is_file():
+            raise FileNotFoundError(f"SmartCampus config does not exist: {self.config_path}")
+        self.production_config = load_production_config(self.config_path)
+        self.raw_config = self.production_config.raw
+        self.config = self.production_config.app
+        if self.config.model.face_backend != "adaface":
+            raise ValueError("The production engine requires the AdaFace/SCRFD backend")
+        passage_policy = self.production_config.passage
+        if passage_policy.enabled:
+            if not passage_policy.model_path:
+                raise ValueError("passage.model_path is required when passage is enabled")
+            self.motion_classifier = OnnxMotionClassifier(
+                passage_policy.model_path,
+                sequence_seconds=passage_policy.sequence_seconds,
+                sample_hz=passage_policy.sample_hz,
+            )
+            self.passage = PassageReconciler(
+                RuntimePassagePolicy(
+                    enabled=True,
+                    shadow_only=passage_policy.shadow_only,
+                    minimum_transition_ms=passage_policy.minimum_transition_ms,
+                    maximum_transition_ms=passage_policy.maximum_transition_ms,
+                    maximum_lateral_delta=passage_policy.maximum_lateral_delta,
+                    minimum_confidence=passage_policy.minimum_confidence,
+                    pending_ttl_ms=passage_policy.pending_ttl_ms,
+                )
+            )
+        devices = discover_linux_cameras(self.config.camera)
+        selected = select_two_cameras(
+            devices,
+            camera_a=self.camera_overrides["A"],
+            camera_b=self.camera_overrides["B"],
+        )
+        nominal_fps = {
+            slot_id: float(
+                self.config.camera.resolved_for_device(device.name).active_profile(device.name).fps
+                or 30.0
+            )
+            for slot_id, device in selected.items()
+        }
+        self.scheduler = LatestFrameScheduler(
+            SLOT_IDS,
+            nominal_fps,
+            pair_rate_fraction=self.production_config.engine.pair_rate_fraction,
+        )
+        remove_ipc_files(ipc_dir=self.ipc_dir)
+
+        # Import native model wrappers only in the engine process.
+        from ..backends.adaface_embedder import AdaFaceEmbedder
+        from ..backends.ultralytics_batched import UltralyticsBatchedByteTracker
+
+        self.tracker = UltralyticsBatchedByteTracker(
+            model_name=self.config.model.yolo_model,
+            tracker_name=self.config.model.tracker,
+            confidence=self.config.model.person_confidence,
+            task=self.config.model.yolo_task,
+            detector_max_side=self.config.model.detector_max_side,
+            detector_iou=self.config.model.detector_iou,
+            stream_count=2,
+            frame_rates=[nominal_fps["A"], nominal_fps["B"]],
+        )
+        self.face_embedder = AdaFaceEmbedder(
+            det_size=self.config.model.face_det_size,
+            providers=self.config.model.face_providers,
+            model_path=self.config.model.adaface_model_path,
+            face_config=self.config.face,
+        )
+        self.registry = EnrollmentRegistry.load(self.registry_path)
+        self.enrollment_store = self.registry.get_store(self.face_embedder.backend_id)
+        self.enrollment = EdgeEnrollmentService.from_env(
+            config_path=self.config_path,
+            config=self.config,
+            registry_path=self.registry_path,
+            registry=self.registry,
+            registry_lock=self._registry_lock,
+            face_embedder=self.face_embedder,
+            gpu_queue=self.gpu_queue,
+            poll_seconds=self.production_config.enrollment.poll_seconds,
+            memory_warning_mib=self.production_config.resources.memory_warning_mib,
+            memory_critical_mib=self.production_config.resources.memory_critical_mib,
+        )
+
+        for slot_id, device in selected.items():
+            profile = self.config.camera.resolved_for_device(device.name).active_profile(device.name)
+            capture = CaptureWorker(
+                slot_id,
+                device,
+                self._camera_config_payload(device),
+                self.scheduler,
+                self.stop_event,
+                self.production_config.engine.camera_stale_seconds,
+            )
+            recognition = RecognitionPipeline(
+                self.config,
+                self.enrollment_store,
+                self.face_embedder,
+            )
+            exposure = AdaptiveExposureController(
+                device.index,
+                profile,
+                setter=lambda _index, name, value, worker=capture: worker.write_control(
+                    name,
+                    value,
+                    trusted=True,
+                ),
+                getter=lambda _index, name, worker=capture: worker.read_control(name),
+                exposure_bounds=(
+                    int(profile.adaptive_exposure.min_exposure),
+                    int(profile.adaptive_exposure.max_exposure),
+                ),
+            )
+            self.streams[slot_id] = StreamRuntime(
+                device=device,
+                profile=profile,
+                capture=capture,
+                recognition=recognition,
+                exposure=exposure,
+            )
+
+        self.preview = PreviewPublisher(
+            SLOT_IDS,
+            ipc_dir=self.ipc_dir,
+            fps=(
+                self.production_config.preview.fps
+                if self.preview_fps is None
+                else self.preview_fps
+            ),
+            max_width=self.production_config.preview.max_width,
+            max_height=self.production_config.preview.max_height,
+            timing_callback=lambda value: self.global_metrics.add("preview_ms", value),
+        )
+        self.preview.start()
+        self.control = ControlServer(
+            self.ipc_dir / "control.sock",
+            handler=self._dispatch_control,
+        )
+        self.control.start()
+        for stream in self.streams.values():
+            stream.capture.start()
+        if self.enrollment is not None:
+            self.enrollment.start()
+        self._publish_status("starting")
+
+    def _camera_config_payload(self, device: CameraDevice) -> dict[str, Any]:
+        payload = deepcopy(self.raw_config)
+        camera = payload.setdefault("camera", {})
+        camera["profile_id"] = device.profile_id
+        camera["camera_name"] = device.name
+        return payload
+
+    def _run_inference(self) -> None:
+        assert self.scheduler is not None
+        assert self.tracker is not None
+        assert self.face_embedder is not None
+        last_status_at = 0.0
+        last_health_log_at = 0.0
+        while not self.stop_event.is_set():
+            packets, waited = self.scheduler.next_batch(stop_event=self.stop_event)
+            if not packets:
+                self._service_enrollment_gpu()
+                now = time.monotonic()
+                if now - last_status_at >= STATUS_INTERVAL_SECONDS:
+                    self._publish_status("starting")
+                    last_status_at = now
+                continue
+            batch_started = time.perf_counter()
+            stream_indices = [SLOT_IDS.index(packet.slot_id) for packet in packets]
+            yolo_started = time.perf_counter()
+            tracked = self.tracker.track_frames(
+                [packet.frame for packet in packets],
+                stream_indices=stream_indices,
+            )
+            yolo_ms = (time.perf_counter() - yolo_started) * 1000.0
+            self.global_metrics.add("yolo_ms", yolo_ms)
+            self.global_metrics.add("yolo_predict_ms", self.tracker.last_predict_ms)
+            self.global_metrics.add("tracking_ms", self.tracker.last_tracking_ms)
+            self.global_metrics.add("batch_wait_ms", waited * 1000.0)
+            self.global_metrics.add("batch_size", len(packets))
+            self.batch_count += 1
+            self.batch_rate.mark()
+            if len(packets) > 1:
+                self.paired_batch_count += 1
+
+            prepared: list[tuple[FramePacket, PreparedRecognition]] = []
+            all_candidates: list[Any] = []
+            candidate_counts: list[int] = []
+            tracking_per_stream = self.tracker.last_tracking_ms / len(packets)
+            for packet, result in zip(packets, tracked, strict=True):
+                stream = self.streams[packet.slot_id]
+                stream.stage_metrics.add("tracking_ms", tracking_per_stream)
+                item = stream.recognition.prepare(
+                    packet.frame,
+                    result.person_tracks,
+                    frame_index=packet.frame_index,
+                    timestamp_ms=packet.captured_at * 1000.0,
+                )
+                stream.stage_metrics.add("scrfd_ms", item.scrfd_ms)
+                stream.stage_metrics.add("quality_ms", item.quality_ms)
+                prepared.append((packet, item))
+                candidate_counts.append(len(item.candidates))
+                all_candidates.extend(candidate.detection for candidate in item.candidates)
+
+            embed_started = time.perf_counter()
+            observations = (
+                self.face_embedder.embed_detections_batch(all_candidates)
+                if all_candidates
+                else []
+            )
+            adaface_ms = (time.perf_counter() - embed_started) * 1000.0
+            observation_offset = 0
+            any_person = False
+            for (packet, item), candidate_count in zip(
+                prepared,
+                candidate_counts,
+                strict=True,
+            ):
+                stream = self.streams[packet.slot_id]
+                stream_observations = observations[
+                    observation_offset : observation_offset + candidate_count
+                ]
+                observation_offset += candidate_count
+                snapshots = stream.recognition.resolve(item, stream_observations)
+                stream.stage_metrics.add(
+                    "adaface_ms",
+                    0.0 if not all_candidates else adaface_ms * candidate_count / len(all_candidates),
+                )
+                stream.stage_metrics.add("matching_ms", item.match_ms)
+                exposure_started = time.perf_counter()
+                stream.latest_exposure = stream.exposure.observe(
+                    packet.frame,
+                    snapshots,
+                    now=time.monotonic(),
+                    captured_at=packet.captured_at,
+                    frame_id=packet.frame_index,
+                )
+                stream.stage_metrics.add(
+                    "exposure_ms",
+                    (time.perf_counter() - exposure_started) * 1000.0,
+                )
+                stream.latest_snapshots = snapshots
+                stream.latest_frame_index = packet.frame_index
+                stream.latest_captured_at = packet.captured_at
+                stream.latest_frame_size = (packet.frame.shape[1], packet.frame.shape[0])
+                stream.processed_rate.mark()
+                any_person = any_person or bool(snapshots)
+                assert self.preview is not None
+                self.preview.submit(
+                    PreviewItem(
+                        slot_id=packet.slot_id,
+                        frame_index=packet.frame_index,
+                        captured_at=packet.captured_at,
+                        frame=packet.frame,
+                        snapshots=tuple(snapshots),
+                    )
+                )
+            self._service_passage(prepared)
+            self.performance.notify_person_activity(any_person)
+            self._service_enrollment_gpu()
+
+            now = time.monotonic()
+            if now - last_status_at >= STATUS_INTERVAL_SECONDS:
+                self._publish_status("running")
+                last_status_at = now
+            if now - last_health_log_at >= HEALTH_LOG_INTERVAL_SECONDS:
+                combined_fps = sum(
+                    stream.processed_rate.snapshot(now=now)["current_2s"]
+                    for stream in self.streams.values()
+                )
+                logger.info(
+                    "health %s",
+                    json.dumps(
+                        {
+                            "event": "engine_health",
+                            "uptime_seconds": round(now - self.started_at, 1),
+                            "combined_fps": round(combined_fps, 2),
+                            "pairing_ratio": round(self._pairing_ratio(), 4),
+                            "batch_ms": round(
+                                (time.perf_counter() - batch_started) * 1000.0,
+                                2,
+                            ),
+                            "memory_pressure": self._memory_snapshot().get(
+                                "memory_pressure"
+                            ),
+                            "camera_states": self.scheduler.slot_states(),
+                        },
+                        separators=(",", ":"),
+                    ),
+                )
+                last_health_log_at = now
+
+    def _service_enrollment_gpu(self) -> None:
+        if self.face_embedder is None:
+            return
+        started = time.perf_counter()
+        if self.gpu_queue.process_one(self.face_embedder):
+            self.global_metrics.add(
+                "enrollment_ms",
+                (time.perf_counter() - started) * 1000.0,
+            )
+
+    def _service_passage(
+        self,
+        prepared: list[tuple[FramePacket, PreparedRecognition]],
+    ) -> None:
+        """Classify local track motion without ever blocking GPU inference.
+
+        The classifier sees only each camera's projected box/keypoints and a
+        short local track history.  The reconciler is responsible for the
+        capture-timestamped, cross-camera decision; no bird's-eye transform or
+        shared ByteTrack ID leaks into the learned model.
+        """
+        if self.motion_classifier is None or self.passage is None:
+            return
+        started = time.perf_counter()
+        # A quiet scene still needs to retire temporal state.  Otherwise a
+        # long-running kiosk retains every historical ByteTrack ID until a
+        # person happens to be classified again.
+        if prepared:
+            self.motion_classifier.buffer.prune(
+                max(packet.captured_at for packet, _item in prepared) * 1_000.0
+            )
+        observations: list[TrackObservation] = []
+        snapshots_by_track: dict[tuple[str, int], RecognitionSnapshot] = {}
+        for packet, _item in prepared:
+            stream = self.streams[packet.slot_id]
+            camera_role = _passage_camera_role(stream.device.role)
+            if camera_role is None:
+                continue
+            height, width = packet.frame.shape[:2]
+            for snapshot in stream.latest_snapshots:
+                identity_label = (
+                    snapshot.decision_label
+                    if snapshot.is_known and snapshot.decision_status == "accepted"
+                    else None
+                )
+                observations.append(
+                    TrackObservation(
+                        slot_id=packet.slot_id,
+                        camera_role=camera_role,
+                        track_id=snapshot.track_id,
+                        timestamp_ms=snapshot.timestamp_ms,
+                        frame_index=snapshot.frame_index,
+                        bbox=snapshot.bbox,
+                        frame_size=(width, height),
+                        pose_keypoints=snapshot.pose_keypoints,
+                        pose_direction=snapshot.pose_direction,
+                        identity_label=identity_label,
+                        identity_confident=identity_label is not None,
+                        doorway_position=doorway_position_from_image(
+                            snapshot.bbox,
+                            (width, height),
+                            self.production_config.passage.doorway_lines.get(camera_role)
+                            if self.production_config is not None
+                            else None,
+                        ),
+                    )
+                )
+                snapshots_by_track[(packet.slot_id, snapshot.track_id)] = snapshot
+
+        emitted = []
+        for evidence in self.motion_classifier.classify(observations):
+            emitted.extend(self.passage.observe(evidence))
+
+        # A confirmed anonymous entry is allowed to gain a name later, but
+        # only from the same inside-camera track.  This cannot relabel another
+        # person merely because an identity was recognized in the room.
+        for (slot_id, track_id), snapshot in snapshots_by_track.items():
+            if (
+                snapshot.is_known
+                and snapshot.decision_status == "accepted"
+                and snapshot.decision_label
+            ):
+                self.passage.resolve_identity(slot_id, track_id, snapshot.decision_label)
+
+        self.global_metrics.add(
+            "passage_ms",
+            (time.perf_counter() - started) * 1000.0,
+        )
+        if emitted:
+            logger.info(
+                "passage %s",
+                json.dumps(
+                    {
+                        "event": "passage_update",
+                        "events": [event.payload() for event in emitted],
+                    },
+                    separators=(",", ":"),
+                ),
+            )
+
+    def _pairing_ratio(self) -> float:
+        return 0.0 if not self.batch_count else self.paired_batch_count / self.batch_count
+
+    def _publish_status(self, state: str, *, error: str | None = None) -> None:
+        now = time.monotonic()
+        model_config = None if self.config is None else self.config.model
+        streams: dict[str, Any] = {}
+        for slot_id, stream in self.streams.items():
+            streams[slot_id] = {
+                "camera": stream.device.payload(),
+                "processed": stream.processed_rate.snapshot(now=now),
+                "capture_health": stream.capture.snapshot(now=now),
+                "stages": stream.stage_metrics.snapshot(now=now),
+                "tracks": [snapshot.payload() for snapshot in stream.latest_snapshots],
+                "frame_index": stream.latest_frame_index,
+                "frame_size": stream.latest_frame_size,
+                "exposure": stream.latest_exposure,
+                "preview_frame_index": (
+                    -1
+                    if self.preview is None
+                    else self.preview.last_frame_indices[slot_id]
+                ),
+            }
+        memory = self._memory_snapshot()
+        health = {
+            "uptime_seconds": round(max(0.0, now - self.started_at), 3),
+            "yolo_task": "detect" if model_config is None else model_config.yolo_task,
+            "yolo_model": None if model_config is None else model_config.yolo_model,
+            "batching_ratio": round(self._pairing_ratio(), 4),
+            "batch_rate": self.batch_rate.snapshot(now=now),
+            "target_pair_fps": (
+                None if self.scheduler is None else self.scheduler.target_pair_fps
+            ),
+            "global_stages": self.global_metrics.snapshot(now=now),
+            **memory,
+            **jetson_thermal_snapshot(),
+            **jetson_clock_snapshot(),
+        }
+        enrollment = {
+            "state": "disabled" if self.enrollment is None else "running",
+            "identity_count": (
+                0
+                if self.enrollment_store is None
+                else self.enrollment_store.identity_count()
+            ),
+            "identities": (
+                []
+                if self.enrollment_store is None
+                else self.enrollment_store.labels()
+            ),
+            **({} if self.enrollment is None else self.enrollment.snapshot()),
+        }
+        document = status_document(
+            state=state,
+            pid=os.getpid(),
+            started_at=self.started_at,
+            streams=streams,
+            health=health,
+            enrollment=enrollment,
+            passage=(
+                {
+                    "enabled": False,
+                    "shadow_only": True,
+                    "pending": 0,
+                    "events": [],
+                    "occupancy": {"total": 0, "named": [], "anonymous": 0, "uncertain": []},
+                }
+                if self.passage is None
+                else self.passage.snapshot()
+            ),
+            error=error,
+        )
+        write_status(document, ipc_dir=self.ipc_dir)
+
+    def _memory_snapshot(self) -> dict[str, Any]:
+        if self.production_config is None:
+            return system_memory_snapshot()
+        return system_memory_snapshot(
+            warning_mib=self.production_config.resources.memory_warning_mib,
+            critical_mib=self.production_config.resources.memory_critical_mib,
+        )
+
+    def _dispatch_control(self, request: ControlRequest) -> dict[str, Any]:
+        params = request.params
+        if request.action.startswith("camera."):
+            slot_id = str(params.get("slot_id") or "").upper()
+            if slot_id not in self.streams:
+                raise ValueError("slot_id must be A or B")
+            stream = self.streams[slot_id]
+            if request.action == "camera.controls.get":
+                return {"controls": stream.capture.controls()}
+            if request.action == "camera.controls.set":
+                name = str(params.get("name") or "").strip()
+                if not name:
+                    raise ValueError("name is required")
+                if "value" not in params:
+                    raise ValueError("value is required")
+                stream.exposure.set_enabled(False)
+                readback = stream.capture.write_control(name, params["value"])
+                stream.exposure.set_current_control(name, readback)
+                return {
+                    "slot_id": slot_id,
+                    "name": name,
+                    "readback": readback,
+                    "face_priority_exposure": False,
+                }
+            if request.action == "camera.exposure.set_enabled":
+                enabled = bool(params.get("enabled"))
+                stream.exposure.set_enabled(enabled)
+                return {"slot_id": slot_id, "enabled": enabled}
+            if request.action == "camera.profile.save":
+                controls = params.get("controls")
+                if not isinstance(controls, dict) or not controls:
+                    raise ValueError("controls must be a non-empty object")
+                self._persist_camera_controls(stream.device.profile_id, controls)
+                return {"slot_id": slot_id, "saved": sorted(controls)}
+        if request.action == "identity.rename":
+            old_label = str(params.get("old_label") or "")
+            new_label = str(params.get("new_label") or "")
+            if self.enrollment is not None:
+                self.enrollment.rename_identity(
+                    self.face_embedder.backend_id,
+                    old_label,
+                    new_label,
+                )
+                return {"renamed": True}
+            with self._registry_lock:
+                changed = self.enrollment_store.rename(old_label, new_label)
+                if changed:
+                    self.registry.save(self.registry_path)
+            return {"renamed": changed}
+        if request.action == "identity.delete":
+            label = str(params.get("label") or "")
+            if self.enrollment is not None:
+                self.enrollment.delete_identity(self.face_embedder.backend_id, label)
+                return {"deleted": True}
+            with self._registry_lock:
+                changed = self.enrollment_store.delete(label)
+                if changed:
+                    self.registry.save(self.registry_path)
+                    self._record_tombstone(label)
+            return {"deleted": changed}
+        if request.action == "enrollment.retry":
+            if self.enrollment is None:
+                return {"queued": False, "reason": "Enrollment sync is not configured"}
+            self.enrollment.retry(str(params.get("session_id") or ""))
+            return {"queued": True}
+        raise ValueError(f"Unsupported control action: {request.action}")
+
+    def _persist_camera_controls(self, profile_id: str, controls: dict[str, Any]) -> None:
+        payload = json.loads(self.config_path.read_text(encoding="utf-8"))
+        camera = payload.setdefault("camera", {})
+        target = (
+            camera.setdefault("uvc_controls", {})
+            if profile_id == "default"
+            else camera.setdefault("profiles", {})
+            .setdefault(profile_id, {})
+            .setdefault("uvc_controls", {})
+        )
+        target.update(controls)
+        self._atomic_write_json(self.config_path, payload)
+
+    def _record_tombstone(self, label: str) -> None:
+        path = self.registry_path.with_name("identity_tombstones.json")
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        except (OSError, ValueError, TypeError):
+            payload = {}
+        tombstones = payload.setdefault("labels", {})
+        tombstones[label] = time.time()
+        self._atomic_write_json(path, payload)
+
+    @staticmethod
+    def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+        try:
+            with temporary.open("w", encoding="utf-8", newline="\n") as handle:
+                json.dump(payload, handle, indent=2)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    def _shutdown(self) -> None:
+        self.stop_event.set()
+        if self.scheduler is not None:
+            self.scheduler.close()
+        self.gpu_queue.close()
+        if self.enrollment is not None:
+            self.enrollment.close()
+        if self.control is not None:
+            self.control.stop()
+        for stream in self.streams.values():
+            stream.exposure.close()
+        for stream in self.streams.values():
+            stream.capture.close()
+            stream.recognition.close()
+        if self.preview is not None:
+            self.preview.close()
+        if self.face_embedder is not None:
+            self.face_embedder.close()
+        self.performance.release()
+        if self.streams:
+            try:
+                self._publish_status("stopped", error=self.last_error)
+            except OSError:
+                logger.exception("Could not publish final engine status")
+
+
+def _passage_camera_role(role: str) -> str | None:
+    """Map deployment-specific camera roles to the two passage viewpoints."""
+    normalized = role.casefold().replace("-", "_").replace(" ", "_")
+    if "inside" in normalized:
+        return "inside"
+    if "outside" in normalized:
+        return "outside"
+    return None

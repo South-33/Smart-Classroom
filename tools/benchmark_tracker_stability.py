@@ -234,7 +234,7 @@ def main() -> None:
 
     # Load configuration
     config = _load_config(args.config)
-    model_name = str(config.get("model", {}).get("yolo_model") or "yolo26s.pt")
+    model_name = str(config.get("model", {}).get("yolo_model") or "models/person/yolo26s.pt")
     tracker_name = str(config.get("model", {}).get("tracker") or "configs/bytetrack_live.yaml")
     confidence = float(config.get("model", {}).get("person_confidence") or 0.25)
     detector_iou = config.get("model", {}).get("detector_iou")

@@ -15,13 +15,13 @@ import torch
 
 from . import ADAFACE_BACKEND_ID
 from .adaface_net import build_model
-from .insightface_embedder import resolve_face_providers
+from .scrfd_runtime import resolve_face_providers
 from ..config import FaceConfig
 from ..jetson_performance import is_jetson
 from ..logging_config import concise_insightface_startup
 from ..pose import estimate_face_pose
 from ..types import FaceObservation, FaceSearchResult
-from ..utils import blur_score, brightness_score, clamp_box, pad_bbox_from_landmarks
+from ..utils import blur_score, brightness_score, clamp_box
 
 
 # ---------------------------------------------------------------------------
@@ -44,16 +44,12 @@ class _FaceDetection:
     crop: np.ndarray       # raw BGR face crop
     aligned: np.ndarray    # 112x112 aligned BGR crop (input for AdaFace)
     pose: object           # FacePose | None
-    pad_bbox: tuple[int, int, int, int]  # crop-relative PAD box, landmark-guided
     landmarks: np.ndarray  # crop-relative 5-point landmarks
 
 
 ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_ms1mv2/resolve/main/pretrained_model/model.pt"
-DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / "data" / "models" / "adaface_ir101_ms1mv2.pt"
+DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / "models" / "face" / "adaface_ir101_ms1mv2.pt"
 ADAFACE_ALIGNMENT_PADDING_RATIO = 0.00
-PAD_LANDMARK_X_PAD_RATIO = 0.25
-PAD_LANDMARK_TOP_PAD_RATIO = 0.60
-PAD_LANDMARK_BOTTOM_PAD_RATIO = 0.40
 _ARCFACE_REFERENCE_POINTS = np.asarray(
     [
         [38.2946, 51.6963],
@@ -130,6 +126,8 @@ class AdaFaceEmbedder:
                 if self.device.type == "cuda"
                 else None
             )
+            if self._model_executor is not None:
+                self._warm_up_cuda_model()
         else:
             self.detector = shared_embedding_source.detector
             self._detector_lock = shared_embedding_source._detector_lock
@@ -145,6 +143,19 @@ class AdaFaceEmbedder:
             return
         self._model_executor = None
         executor.shutdown(wait=True, cancel_futures=True)
+
+    def _warm_up_cuda_model(self) -> None:
+        """Create CUDA library state before long-running capture claims memory."""
+        batch_sizes = {1}
+        if self.max_embedding_batch_size is not None:
+            batch_sizes.add(self.max_embedding_batch_size)
+        for batch_size in sorted(batch_sizes):
+            dummy = torch.zeros((batch_size, 3, 112, 112), dtype=torch.uint8)
+            self._forward_model(dummy)
+        logger.info(
+            "AdaFace CUDA owner warmed for batch sizes %s",
+            ", ".join(str(value) for value in sorted(batch_sizes)),
+        )
 
 
     def detect_best(
@@ -200,8 +211,6 @@ class AdaFaceEmbedder:
             aligned = None if landmarks is None else self._align_face(frame, landmarks)
             if aligned is None:
                 continue
-            pad_bbox = self._pad_bbox_from_landmarks(landmarks, frame.shape[:2])
-
             pose = estimate_face_pose(
                 landmarks, frame.shape[:2], min(width, height), self.face_config.enrollment_pose
             )
@@ -215,7 +224,6 @@ class AdaFaceEmbedder:
                     crop=crop,
                     aligned=aligned,
                     pose=pose,
-                    pad_bbox=pad_bbox,
                     landmarks=np.asarray(landmarks, dtype=np.float32),
                 )
                 best_key = key
@@ -232,12 +240,7 @@ class AdaFaceEmbedder:
         return best, None
 
     def embed_detection(self, det: _FaceDetection) -> FaceObservation:
-        """Compute AdaFace embedding from a pre-detected face (the expensive GPU step).
-
-        Call detect_best() first, then run PAD before this method. The current
-        live pipeline treats PAD as advisory by default, but can opt into
-        skipping this GPU call with liveness.antispoof_blocks_identity=true.
-        """
+        """Compute an AdaFace embedding from an existing SCRFD detection."""
         embedding, embedding_norm = self._encode(det.aligned)
         return FaceObservation(
             embedding=embedding,
@@ -247,7 +250,6 @@ class AdaFaceEmbedder:
             brightness_score=det.brightness_score,
             crop=det.crop,
             pose=det.pose,
-            pad_bbox=det.pad_bbox,
             landmarks=np.asarray(det.landmarks, dtype=np.float32),
             embedding_norm=embedding_norm,
         )
@@ -255,8 +257,7 @@ class AdaFaceEmbedder:
     def best_face(self, frame: np.ndarray) -> FaceSearchResult:
         """Original single-step API — SCRFD + AdaFace in one call.
 
-        Kept for backward compatibility. The pipeline uses detect_best() +
-        embed_detection() when a liveness gate is present.
+        This convenience API is used by enrollment and calibration tools.
         """
         det, rejection = self.detect_best(frame)
         if det is None:
@@ -318,27 +319,6 @@ class AdaFaceEmbedder:
         if transform is None:
             return None
         return cv2.warpAffine(frame, transform, (112, 112), borderMode=cv2.BORDER_CONSTANT, borderValue=0.0)
-
-    def _pad_bbox_from_landmarks(
-        self,
-        landmarks: np.ndarray,
-        frame_shape: tuple[int, int],
-    ) -> tuple[int, int, int, int]:
-        """Build a PAD-oriented box from 5-point landmarks.
-
-        SCRFD face boxes can drift low on chin-down poses and pull in neck or
-        background. FaceNox is sensitive to that extra context. A landmark box
-        anchored on the stable eye/nose/mouth geometry is more consistent across
-        pose changes while still allowing the FaceNox adapter to do its own
-        square-expand crop afterwards.
-        """
-        return pad_bbox_from_landmarks(
-            landmarks,
-            frame_shape,
-            x_pad_ratio=PAD_LANDMARK_X_PAD_RATIO,
-            top_pad_ratio=PAD_LANDMARK_TOP_PAD_RATIO,
-            bottom_pad_ratio=PAD_LANDMARK_BOTTOM_PAD_RATIO,
-        )
 
     def _forward_model(self, cpu_batch: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Run a model forward on the embedder's single persistent CUDA thread."""
@@ -405,7 +385,6 @@ class AdaFaceEmbedder:
                 brightness_score=det.brightness_score,
                 crop=det.crop,
                 pose=det.pose,
-                pad_bbox=det.pad_bbox,
                 landmarks=np.asarray(det.landmarks, dtype=np.float32),
                 embedding_norm=embedding_norm,
             )

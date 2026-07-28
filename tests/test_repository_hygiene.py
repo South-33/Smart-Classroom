@@ -44,15 +44,29 @@ def test_runtime_and_private_workspaces_are_not_tracked() -> None:
     ).stdout.decode("utf-8").split("\0")
     forbidden_prefixes = (
         ".codex/",
-        "Classroom + Doorway + Hall Lidar scan/",
-        "Liveness test/",
-        "models/",
+        "data/scenes/classroom_doorway_lidar/",
+        "data/evaluation/liveness/",
         "output/",
         "tmp/",
         "web/node_modules/",
         "web/dist/",
-        "student-app/node_modules/",
     )
 
     leaked = [path for path in tracked if path.startswith(forbidden_prefixes)]
     assert leaked == []
+
+
+def test_operator_and_kiosk_do_not_import_the_ai_runtime() -> None:
+    client_files = (
+        PROJECT_ROOT / "src" / "smartcampus" / "edge" / "operator.py",
+        PROJECT_ROOT / "tools" / "run_operator.py",
+        PROJECT_ROOT / "tools" / "run_kiosk_display.py",
+    )
+    forbidden = ("torch", "onnxruntime", "ultralytics", "SmartCampusRuntime")
+    violations = [
+        f"{path.relative_to(PROJECT_ROOT)} imports {token}"
+        for path in client_files
+        for token in forbidden
+        if re.search(rf"^\s*(?:from|import)\s+{re.escape(token)}\b", path.read_text(encoding="utf-8"), re.MULTILINE)
+    ]
+    assert violations == []

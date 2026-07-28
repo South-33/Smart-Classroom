@@ -95,7 +95,7 @@ function Invoke-Doctor {
         }
     }
 
-    foreach ($path in @("config.json", "web\package.json", "tools\jetson.ps1")) {
+    foreach ($path in @("config.json", "web\package.json", "jetson\tools\jetson.ps1")) {
         if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $path))) {
             $failures.Add("required project file is missing: $path")
         }
@@ -248,7 +248,7 @@ try {
         "clean" { Remove-DisposableCaches }
         "link" { Invoke-Link }
         "jetson" {
-            $jetson = Join-Path $repoRoot "tools\jetson.ps1"
+            $jetson = Join-Path $repoRoot "jetson\tools\jetson.ps1"
             & $jetson @ActionArgs
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }

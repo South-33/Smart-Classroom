@@ -1,0 +1,197 @@
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+import threading
+from typing import Any
+
+from .gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
+from ..backends import backend_id_for_name
+from ..config import AppConfig
+from ..hosted_enrollment import (
+    HostedEnrollmentPuller,
+    _hosted_enrollment_env,
+)
+from ..identity import EnrollmentRegistry
+from ..system_resources import system_memory_snapshot
+
+
+logger = logging.getLogger(__name__)
+
+
+class EdgeRuntimeAdapter:
+    """Narrow compatibility surface for the existing Convex/R2 protocol."""
+
+    def __init__(
+        self,
+        *,
+        config_path: Path,
+        config: AppConfig,
+        registry_path: Path,
+        registry: EnrollmentRegistry,
+        registry_lock: threading.RLock,
+        embedder_proxy: EnrollmentEmbedderProxy,
+        memory_warning_mib: int,
+        memory_critical_mib: int,
+    ) -> None:
+        self.config_path = config_path
+        self.config = config
+        self.registry_path = registry_path
+        self.enrollment_registry = registry
+        self.enrollment_lock = registry_lock
+        self.inference_admission_lock = threading.Lock()
+        self._embedder_proxy = embedder_proxy
+        self.memory_warning_mib = memory_warning_mib
+        self.memory_critical_mib = memory_critical_mib
+        self._staged_store = None
+
+    def system_resources(self) -> dict[str, Any]:
+        return system_memory_snapshot(
+            warning_mib=self.memory_warning_mib,
+            critical_mib=self.memory_critical_mib,
+        )
+
+    def has_active_inference_jobs(self) -> bool:
+        return True
+
+    def active_face_embedder(self) -> EnrollmentEmbedderProxy:
+        return self._embedder_proxy
+
+    def store_for_config(self, config: AppConfig):
+        backend = backend_id_for_name(config.model.face_backend)
+        live = self.enrollment_registry.get_store(backend)
+        self._staged_store = type(live).from_payload(live.to_payload())
+        return self._staged_store
+
+    def _reload_enrollment_registry_if_changed_locked(self) -> bool:
+        return False
+
+    def _save_enrollment_registry_locked(self) -> None:
+        if self._staged_store is not None:
+            staged = self._staged_store
+            self.enrollment_registry.save_with_store(self.registry_path, staged)
+            self.enrollment_registry.replace_store(staged)
+            self._staged_store = None
+            return
+        self.enrollment_registry.save(self.registry_path)
+
+    def delete_active_enrollment(self, label: str, embedding_backend: str) -> bool:
+        with self.enrollment_lock:
+            changed = self.enrollment_registry.get_store(embedding_backend).delete(label)
+            if changed:
+                self._save_enrollment_registry_locked()
+            return changed
+
+    def rename_active_enrollment(
+        self,
+        old_label: str,
+        new_label: str,
+        embedding_backend: str,
+    ) -> bool:
+        with self.enrollment_lock:
+            changed = self.enrollment_registry.get_store(embedding_backend).rename(
+                old_label,
+                new_label,
+            )
+            if changed:
+                self._save_enrollment_registry_locked()
+            return changed
+
+    def clear_active_enrollment(self, embedding_backend: str) -> None:
+        with self.enrollment_lock:
+            self.enrollment_registry.get_store(embedding_backend).clear()
+            self._save_enrollment_registry_locked()
+
+
+class EdgeEnrollmentService:
+    def __init__(
+        self,
+        *,
+        puller: HostedEnrollmentPuller,
+        runtime: EdgeRuntimeAdapter,
+        gpu_queue: LowPriorityGpuQueue,
+    ) -> None:
+        self.puller = puller
+        self.runtime = runtime
+        self.gpu_queue = gpu_queue
+
+    @classmethod
+    def from_env(
+        cls,
+        *,
+        config_path: Path,
+        config: AppConfig,
+        registry_path: Path,
+        registry: EnrollmentRegistry,
+        registry_lock: threading.RLock,
+        face_embedder: Any,
+        gpu_queue: LowPriorityGpuQueue,
+        poll_seconds: float = 2.0,
+        memory_warning_mib: int = 1024,
+        memory_critical_mib: int = 512,
+        env_paths: list[Path] | None = None,
+    ) -> "EdgeEnrollmentService | None":
+        values = _hosted_enrollment_env(env_paths)
+        convex_url = values.get("CONVEX_URL") or values.get("VITE_CONVEX_URL")
+        if not convex_url:
+            return None
+        proxy = EnrollmentEmbedderProxy(face_embedder.backend_id, gpu_queue)
+        runtime = EdgeRuntimeAdapter(
+            config_path=config_path,
+            config=config,
+            registry_path=registry_path,
+            registry=registry,
+            registry_lock=registry_lock,
+            embedder_proxy=proxy,
+            memory_warning_mib=memory_warning_mib,
+            memory_critical_mib=memory_critical_mib,
+        )
+        puller = HostedEnrollmentPuller(
+            runtime=runtime,
+            convex_url=convex_url,
+            worker_token=values.get("MODEL_WORKER_TOKEN"),
+            poll_seconds=poll_seconds,
+            limit=1,
+            logger=lambda message: logger.info("%s", message),
+        )
+        return cls(puller=puller, runtime=runtime, gpu_queue=gpu_queue)
+
+    def start(self) -> None:
+        self._flush_local_tombstones()
+        self.puller.start()
+
+    def close(self) -> None:
+        self.puller.stop()
+
+    def snapshot(self) -> dict[str, Any]:
+        return self.puller.snapshot()
+
+    def delete_identity(self, embedding_backend: str, label: str) -> None:
+        self.puller.delete_identity(embedding_backend, label)
+
+    def rename_identity(
+        self,
+        embedding_backend: str,
+        old_label: str,
+        new_label: str,
+    ) -> None:
+        self.puller.rename_identity(embedding_backend, old_label, new_label)
+
+    def retry(self, session_id: str) -> None:
+        if not session_id.strip():
+            raise ValueError("session_id is required")
+        self.puller.retry_session(session_id)
+
+    def _flush_local_tombstones(self) -> None:
+        path = self.runtime.registry_path.with_name("identity_tombstones.json")
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            labels = list((payload.get("labels") or {}).keys())
+        except (FileNotFoundError, OSError, ValueError, TypeError):
+            return
+        if not labels or not self.puller.worker_token:
+            return
+        for label in labels:
+            self.puller.delete_identity(self.runtime._embedder_proxy.backend_id, str(label))
+        path.unlink(missing_ok=True)

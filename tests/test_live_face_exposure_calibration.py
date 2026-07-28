@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from smartcampus.config import CameraConfig, CameraProfile
-from tools.calibrate_live_face_exposure import (
+from jetson.tools.calibrate_live_face_exposure import (
     CameraTarget,
     ExposureCandidate,
     choose_recommended_summary,
@@ -33,7 +33,6 @@ def _row(
         "target_score": 0.71 if target_accepted else 0.55,
         "match_margin": 0.12 if target_accepted else 0.03,
         "target_accepted": target_accepted,
-        "pad_live_score": 0.7,
     }
 
 
@@ -91,7 +90,7 @@ def test_arducam_sweep_uses_minimum_gain_and_short_shutters() -> None:
     assert {candidate.gain for candidate in candidates} == {100}
 
 
-def test_summary_keeps_pad_diagnostic_separate_from_face_objective() -> None:
+def test_summary_uses_face_quality_and_identity_objective() -> None:
     rows = [
         _row(quality=0.78, luma=120.0, highlight=220.0, white_clip=0.0, target_accepted=True),
         _row(quality=0.74, luma=125.0, highlight=225.0, white_clip=0.0, target_accepted=True),
@@ -101,11 +100,9 @@ def test_summary_keeps_pad_diagnostic_separate_from_face_objective() -> None:
         50,
         rows,
         target_label="South",
-        pad_threshold=0.8,
     )
 
     assert summary["target_accept_rate"] == 1.0
-    assert summary["pad_live_rate"] == 0.0
     assert summary["objective_score"] > 0.8
 
 
@@ -118,7 +115,6 @@ def test_recommendation_avoids_clipped_high_gain_and_prefers_lower_near_tie() ->
             _row(quality=0.76, luma=122.0, highlight=228.0, white_clip=0.0, target_accepted=True),
         ],
         target_label="South",
-        pad_threshold=None,
     )
     high = summarize_exposure_rows(
         100,
@@ -128,7 +124,6 @@ def test_recommendation_avoids_clipped_high_gain_and_prefers_lower_near_tie() ->
             _row(quality=0.77, luma=195.0, highlight=255.0, white_clip=0.30, target_accepted=True),
         ],
         target_label="South",
-        pad_threshold=None,
     )
 
     recommendation = choose_recommended_summary([moderate, high])
@@ -167,7 +162,6 @@ def test_recommendation_selects_shorter_shutter_when_motion_score_improves() -> 
         requested_shutter=313,
         readback_shutter=313,
         target_label="South",
-        pad_threshold=None,
     )
     faster = summarize_exposure_rows(
         25,
@@ -176,7 +170,6 @@ def test_recommendation_selects_shorter_shutter_when_motion_score_improves() -> 
         requested_shutter=250,
         readback_shutter=250,
         target_label="South",
-        pad_threshold=None,
     )
 
     assert choose_recommended_summary([slower, faster]) is faster

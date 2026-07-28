@@ -37,6 +37,25 @@ _RECONNECT_MAX_SECONDS = 5.0
 _CAPTURE_METRIC_WINDOW_SECONDS = 2.0
 
 
+class _CaptureTimingWindow:
+    def __init__(self) -> None:
+        self.values = {
+            "read_ms": [],
+            "normalize_ms": [],
+            "shared_publish_ms": [],
+        }
+
+    def add(self, *, read_ms: float, normalize_ms: float, shared_publish_ms: float) -> None:
+        self.values["read_ms"].append(round(float(read_ms), 3))
+        self.values["normalize_ms"].append(round(float(normalize_ms), 3))
+        self.values["shared_publish_ms"].append(round(float(shared_publish_ms), 3))
+
+    def take(self) -> dict[str, list[float]]:
+        payload = self.values
+        self.values = {name: [] for name in payload}
+        return payload
+
+
 class _CaptureFreshnessMeter:
     """Measure camera delivery/freshness without retaining another full frame."""
 
@@ -116,6 +135,61 @@ def _put_latest(channel: Any, payload: dict[str, Any]) -> None:
         pass
 
 
+def _handle_control_command(camera_index: int, request: dict[str, Any]) -> dict[str, Any]:
+    """Run one V4L2 control operation inside the process that owns capture."""
+    from smartcampus.camera_controls import (
+        list_camera_controls,
+        read_camera_control,
+        set_camera_control,
+        write_camera_control,
+    )
+
+    action = str(request.get("action", ""))
+    name = str(request.get("name", ""))
+    if action == "list":
+        result: Any = list_camera_controls(camera_index)
+    elif action == "read":
+        if not name:
+            raise ValueError("Camera control name is required")
+        result = read_camera_control(camera_index, name)
+    elif action in {"set", "write"}:
+        if not name:
+            raise ValueError("Camera control name is required")
+        value = request.get("value")
+        if action == "set":
+            set_camera_control(camera_index, name, value)
+        else:
+            write_camera_control(camera_index, name, value)
+        result = read_camera_control(camera_index, name)
+    else:
+        raise ValueError(f"Unsupported camera control action: {action}")
+    return {"id": request.get("id"), "ok": True, "result": result}
+
+
+def _drain_control_commands(
+    camera_index: int,
+    command_queue: Any,
+    response_queue: Any,
+) -> None:
+    while True:
+        try:
+            request = command_queue.get_nowait()
+        except queue.Empty:
+            return
+        try:
+            response = _handle_control_command(camera_index, request)
+        except Exception as exc:
+            response = {
+                "id": request.get("id"),
+                "ok": False,
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+        try:
+            response_queue.put(response, timeout=0.1)
+        except (queue.Full, OSError, ValueError):
+            return
+
+
 def _open_valid_camera(
     camera_index: int,
     camera_cfg: Any,
@@ -131,7 +205,11 @@ def _open_valid_camera(
         capture, frame, negotiation = opened
         return capture, normalize_frame(frame, camera_cfg), (negotiation, time.monotonic())
 
-    from smartcampus.pipeline import _frame_has_signal, normalize_camera_frame, open_video_capture
+    from smartcampus.camera_capture import (
+        frame_has_signal,
+        normalize_camera_frame,
+        open_video_capture,
+    )
 
     candidate = None
     try:
@@ -147,7 +225,7 @@ def _open_valid_camera(
             captured_at = time.monotonic()
             if ok and raw_frame is not None and raw_frame.size:
                 frame = normalize_camera_frame(raw_frame, camera_cfg)
-                if _frame_has_signal(frame):
+                if frame_has_signal(frame):
                     return candidate, frame, (negotiation, captured_at)
             stop_event.wait(0.02)
     except Exception:
@@ -168,6 +246,8 @@ def _camera_reader_child(
     ready_queue: Any,
     error_queue: Any,
     metrics_queue: Any,
+    command_queue: Any,
+    response_queue: Any,
     stop_event: Any,
     frame_event: Any,
     published_seq: Any,
@@ -181,7 +261,7 @@ def _camera_reader_child(
     if sys.platform.startswith("linux"):
         from smartcampus.linux_camera_capture import normalize_frame as normalize_camera_frame
     else:
-        from smartcampus.pipeline import normalize_camera_frame
+        from smartcampus.camera_capture import normalize_camera_frame
 
     capture = None
     region: shared_memory.SharedMemory | None = None
@@ -254,16 +334,20 @@ def _camera_reader_child(
         )
         _put_latest(metrics_queue, {"camera_connection_state": "connected"})
         freshness_meter = _CaptureFreshnessMeter(started_at=first_captured_at)
+        timing_window = _CaptureTimingWindow()
         freshness_meter.update(first_frame, first_captured_at)
 
         next_seq = 2
         failures = 0
         reconnect_attempts = 0
         while not stop_event.is_set():
+            _drain_control_commands(camera_index, command_queue, response_queue)
+            read_started = time.perf_counter()
             try:
                 ok, raw_frame = capture.read()
             except Exception:
                 ok, raw_frame = False, None
+            read_ms = (time.perf_counter() - read_started) * 1000.0
             captured_at = time.monotonic()
             if not ok or raw_frame is None or not raw_frame.size:
                 failures += 1
@@ -329,9 +413,12 @@ def _camera_reader_child(
                     error_queue.put_nowait(f"Camera {camera_index} could not reconnect")
                     return
                 frame = raw_frame
+                normalize_ms = 0.0
             else:
                 failures = 0
+                normalize_started = time.perf_counter()
                 frame = normalize_camera_frame(raw_frame, camera_cfg)
+                normalize_ms = (time.perf_counter() - normalize_started) * 1000.0
 
             if frame.shape != frame_shape or frame.dtype != frame_dtype:
                 error_queue.put_nowait(
@@ -343,18 +430,28 @@ def _camera_reader_child(
             with metadata_lock:
                 blocked = {int(published_slot.value), int(reader_slot.value)}
                 write_slot = next(slot for slot in range(_FRAME_SLOT_COUNT) if slot not in blocked)
+            publish_started = time.perf_counter()
             slots[write_slot][:] = frame
             with metadata_lock:
                 published_slot.value = write_slot
                 published_at_ns.value = int(captured_at * 1_000_000_000)
                 published_seq.value = next_seq
+            publish_ms = (time.perf_counter() - publish_started) * 1000.0
+            timing_window.add(
+                read_ms=read_ms,
+                normalize_ms=normalize_ms,
+                shared_publish_ms=publish_ms,
+            )
             next_seq += 1
             frame_event.set()
             freshness_metrics = freshness_meter.update(frame, captured_at)
             if freshness_metrics is not None:
                 _put_latest(
                     metrics_queue,
-                    {"capture_freshness": freshness_metrics},
+                    {
+                        "capture_freshness": freshness_metrics,
+                        "capture_timings": timing_window.take(),
+                    },
                 )
     except Exception as exc:
         try:
@@ -387,6 +484,8 @@ class CameraReaderProcess:
         self._ready_queue = context.Queue(maxsize=1)
         self._error_queue = context.Queue(maxsize=4)
         self._metrics_queue = context.Queue(maxsize=8)
+        self._command_queue = context.Queue(maxsize=8)
+        self._response_queue = context.Queue(maxsize=8)
         self._stop_event = context.Event()
         self._frame_event = context.Event()
         self._published_seq = context.RawValue("Q", 0)
@@ -402,6 +501,8 @@ class CameraReaderProcess:
                 self._ready_queue,
                 self._error_queue,
                 self._metrics_queue,
+                self._command_queue,
+                self._response_queue,
                 self._stop_event,
                 self._frame_event,
                 self._published_seq,
@@ -418,6 +519,9 @@ class CameraReaderProcess:
         self._started = False
         self._stopped = False
         self._stop_lock = threading.Lock()
+        self._command_lock = threading.Lock()
+        self._next_command_id = 1
+        self.last_copy_ms = 0.0
 
     def start(self) -> dict[str, Any]:
         if self._stop_event.is_set():
@@ -463,7 +567,9 @@ class CameraReaderProcess:
             captured_at = float(self._published_at_ns.value) / 1_000_000_000.0
             self._reader_slot.value = slot
         try:
+            copy_started = time.perf_counter()
             frame = self._slots[slot].copy()
+            self.last_copy_ms = (time.perf_counter() - copy_started) * 1000.0
         finally:
             with self._metadata_lock:
                 if int(self._reader_slot.value) == slot:
@@ -503,6 +609,64 @@ class CameraReaderProcess:
         except queue.Empty:
             return None
 
+    def camera_controls(self, *, timeout: float = 4.0) -> list[dict[str, Any]]:
+        result = self._command({"action": "list"}, timeout=timeout)
+        return list(result)
+
+    def read_control(self, name: str, *, timeout: float = 4.0) -> int | float:
+        result = self._command({"action": "read", "name": str(name)}, timeout=timeout)
+        if not isinstance(result, (int, float)):
+            raise RuntimeError(f"Camera control '{name}' returned an invalid value")
+        return result
+
+    def write_control(
+        self,
+        name: str,
+        value: int | float | bool,
+        *,
+        trusted: bool = False,
+        timeout: float = 4.0,
+    ) -> int | float:
+        result = self._command(
+            {
+                "action": "write" if trusted else "set",
+                "name": str(name),
+                "value": value,
+            },
+            timeout=timeout,
+        )
+        if not isinstance(result, (int, float)):
+            raise RuntimeError(f"Camera control '{name}' returned an invalid readback")
+        return result
+
+    def _command(self, request: dict[str, Any], *, timeout: float) -> Any:
+        if not self._started or self._stopped or not self._process.is_alive():
+            raise RuntimeError(f"Camera {self.camera_index} reader is not running")
+        with self._command_lock:
+            request_id = self._next_command_id
+            self._next_command_id += 1
+            payload = {**request, "id": request_id}
+            try:
+                self._command_queue.put(payload, timeout=max(0.1, min(timeout, 1.0)))
+            except queue.Full as exc:
+                raise TimeoutError(f"Camera {self.camera_index} control queue is busy") from exc
+            deadline = time.monotonic() + max(0.1, float(timeout))
+            while time.monotonic() < deadline:
+                if not self._process.is_alive():
+                    raise RuntimeError(f"Camera {self.camera_index} reader stopped during control request")
+                try:
+                    response = self._response_queue.get(
+                        timeout=min(0.1, max(0.0, deadline - time.monotonic()))
+                    )
+                except queue.Empty:
+                    continue
+                if int(response.get("id", -1)) != request_id:
+                    continue
+                if not bool(response.get("ok")):
+                    raise RuntimeError(str(response.get("error") or "Camera control failed"))
+                return response.get("result")
+        raise TimeoutError(f"Camera {self.camera_index} control request timed out")
+
     def is_alive(self) -> bool:
         return self._process.is_alive()
 
@@ -528,7 +692,13 @@ class CameraReaderProcess:
                         pass
             self._region = None
             self._slots = None
-            for channel in (self._ready_queue, self._error_queue, self._metrics_queue):
+            for channel in (
+                self._ready_queue,
+                self._error_queue,
+                self._metrics_queue,
+                self._command_queue,
+                self._response_queue,
+            ):
                 try:
                     channel.close()
                     channel.join_thread()

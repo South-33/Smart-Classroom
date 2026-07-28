@@ -20,11 +20,7 @@ from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape  #
 
 
 DEFAULT_RESULTS_PATH = ROOT_DIR / "output" / "yolo_only_benchmark.json"
-DEFAULT_VIDEOS = (
-    ROOT_DIR / "Liveness test" / "phone_indoor_fullbody_walk.MOV",
-    ROOT_DIR / "Liveness test" / "phone_backlit_close_walk.MOV",
-)
-DEFAULT_MODELS = ("yolo26n.pt", "yolo26s.pt")
+DEFAULT_MODELS = ("models/person/yolo26n.pt", "models/person/yolo26s.pt")
 
 
 def _load_config_payload(config_path: Path) -> dict[str, Any]:
@@ -32,22 +28,7 @@ def _load_config_payload(config_path: Path) -> dict[str, Any]:
 
 
 def _default_videos() -> list[Path]:
-    videos = [path for path in DEFAULT_VIDEOS if path.exists()]
-    if videos:
-        return videos
-
-    fallbacks = sorted(
-        (
-            path
-            for path in ROOT_DIR.glob("data/jobs/*/input/*")
-            if path.suffix.lower() in {".mp4", ".mov", ".avi", ".mkv"}
-        ),
-        key=lambda path: path.stat().st_size,
-        reverse=True,
-    )
-    if fallbacks:
-        return [fallbacks[0]]
-    raise FileNotFoundError("No local benchmark videos were found.")
+    raise FileNotFoundError("Pass at least one representative --video.")
 
 
 def _resolve_models(config_payload: dict[str, Any], requested_models: list[str] | None) -> list[str]:

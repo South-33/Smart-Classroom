@@ -18,7 +18,7 @@ if str(SRC_DIR) not in sys.path:
 
 from smartcampus.backends.adaface_embedder import AdaFaceEmbedder  # noqa: E402
 from smartcampus.config import FaceConfig, default_app_config, load_config  # noqa: E402
-from smartcampus.pipeline import normalize_camera_frame, open_video_capture  # noqa: E402
+from smartcampus.camera_capture import normalize_camera_frame, open_video_capture  # noqa: E402
 
 
 DEFAULT_RESULTS_PATH = ROOT_DIR / "output" / "face_detector_benchmark.json"

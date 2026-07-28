@@ -11,13 +11,13 @@ from .types import FacePose
 
 _CANONICAL_FACE_POINTS = np.asarray(
     [
-        (-30.0, 35.0, -30.0),   # left eye
-        (30.0, 35.0, -30.0),    # right eye
-        (0.0, 0.0, 0.0),        # nose tip
-        (-24.0, -35.0, -25.0),  # left mouth
-        (24.0, -35.0, -25.0)    # right mouth
+        (-30.0, 35.0, -30.0),
+        (30.0, 35.0, -30.0),
+        (0.0, 0.0, 0.0),
+        (-24.0, -35.0, -25.0),
+        (24.0, -35.0, -25.0),
     ],
-    dtype=np.float64
+    dtype=np.float64,
 )
 
 
@@ -33,19 +33,25 @@ def _normalize_landmarks(landmarks: np.ndarray) -> np.ndarray | None:
 
     left_eye, right_eye = sorted(top_two, key=lambda point: point[0])
     left_mouth, right_mouth = sorted(bottom_two, key=lambda point: point[0])
-    return np.asarray([left_eye, right_eye, middle, left_mouth, right_mouth], dtype=np.float64)
+    return np.asarray(
+        [left_eye, right_eye, middle, left_mouth, right_mouth],
+        dtype=np.float64,
+    )
 
 
-def _solve_head_pose(points_2d: np.ndarray, frame_size: tuple[int, int]) -> tuple[float, float, float] | None:
+def _solve_head_pose(
+    points_2d: np.ndarray,
+    frame_size: tuple[int, int],
+) -> tuple[float, float, float] | None:
     frame_height, frame_width = frame_size
     focal_length = float(max(frame_width, frame_height))
     camera_matrix = np.asarray(
         [
             [focal_length, 0.0, frame_width / 2.0],
             [0.0, focal_length, frame_height / 2.0],
-            [0.0, 0.0, 1.0]
+            [0.0, 0.0, 1.0],
         ],
-        dtype=np.float64
+        dtype=np.float64,
     )
     distortion = np.zeros((4, 1), dtype=np.float64)
 
@@ -55,7 +61,7 @@ def _solve_head_pose(points_2d: np.ndarray, frame_size: tuple[int, int]) -> tupl
             points_2d,
             camera_matrix,
             distortion,
-            flags=cv2.SOLVEPNP_ITERATIVE
+            flags=cv2.SOLVEPNP_ITERATIVE,
         )
     except cv2.error:
         try:
@@ -64,7 +70,7 @@ def _solve_head_pose(points_2d: np.ndarray, frame_size: tuple[int, int]) -> tupl
                 points_2d,
                 camera_matrix,
                 distortion,
-                flags=cv2.SOLVEPNP_SQPNP
+                flags=cv2.SOLVEPNP_SQPNP,
             )
         except cv2.error:
             return None
@@ -92,7 +98,7 @@ def _classify_orientation_pose(
     yaw_deg: float,
     pitch_deg: float,
     roll_deg: float,
-    config: EnrollmentPoseConfig
+    config: EnrollmentPoseConfig,
 ) -> tuple[str, bool, str]:
     if (
         abs(yaw_deg) <= config.frontal_yaw_max_deg
@@ -138,7 +144,7 @@ def estimate_face_pose(
     landmarks: np.ndarray | None,
     frame_size: tuple[int, int],
     face_size: int,
-    config: EnrollmentPoseConfig
+    config: EnrollmentPoseConfig,
 ) -> FacePose | None:
     if not config.enabled:
         return None
@@ -150,7 +156,7 @@ def estimate_face_pose(
             face_size=face_size,
             bucket="unknown",
             verified=False,
-            reason="No usable face landmarks"
+            reason="No usable face landmarks",
         )
 
     normalized = _normalize_landmarks(landmarks)
@@ -162,7 +168,7 @@ def estimate_face_pose(
             face_size=face_size,
             bucket="unknown",
             verified=False,
-            reason="Not enough face landmarks"
+            reason="Not enough face landmarks",
         )
 
     pose = _solve_head_pose(normalized, frame_size)
@@ -174,11 +180,16 @@ def estimate_face_pose(
             face_size=face_size,
             bucket="unknown",
             verified=False,
-            reason="Unable to estimate head pose"
+            reason="Unable to estimate head pose",
         )
 
     yaw_deg, pitch_deg, roll_deg = pose
-    bucket, verified, reason = _classify_orientation_pose(yaw_deg, pitch_deg, roll_deg, config)
+    bucket, verified, reason = _classify_orientation_pose(
+        yaw_deg,
+        pitch_deg,
+        roll_deg,
+        config,
+    )
     return FacePose(
         yaw_deg=float(yaw_deg),
         pitch_deg=float(pitch_deg),
@@ -186,5 +197,5 @@ def estimate_face_pose(
         face_size=face_size,
         bucket=bucket,
         verified=verified,
-        reason=reason
+        reason=reason,
     )

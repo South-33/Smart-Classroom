@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import gc
 import hashlib
 import json
 import os
@@ -14,10 +13,12 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
-from .config import default_config_payload, load_config
+from .config import load_config
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
 from .jetson_performance import is_jetson
-from .runtime import ROOT_DIR, SmartCampusRuntime
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+EnrollmentRuntime = Any
 
 
 class ConvexHttpClient:
@@ -64,12 +65,14 @@ class ConvexHttpClient:
         return payload.get("value")
 
 
-def default_enrollment_config(runtime: SmartCampusRuntime):
-    if runtime.config_path is not None and runtime.config_path.exists():
-        return load_config(runtime.config_path)
-    preset_payload = runtime.preset_payload_for_id("yolo26s-bytetrack-adaface-efficient")
-    config_payload = preset_payload["config"] if preset_payload is not None else default_config_payload()
-    return runtime.app_config_from_payload(config_payload)
+def default_enrollment_config(runtime: EnrollmentRuntime):
+    active_config = getattr(runtime, "config", None)
+    if active_config is not None:
+        return active_config
+    config_path = getattr(runtime, "config_path", None)
+    if config_path is None or not config_path.exists():
+        raise RuntimeError("Enrollment requires the active production configuration")
+    return load_config(config_path)
 
 
 def worker_args(token: str | None) -> dict[str, str]:
@@ -110,7 +113,7 @@ def _identity_payload(label: str, embeddings: list[object]) -> dict[str, Any]:
 
 def sync_enrollment_identities(
     client: ConvexHttpClient,
-    runtime: SmartCampusRuntime,
+    runtime: EnrollmentRuntime,
     token: str | None,
 ) -> int:
     """Converge backend-specific matching templates without uploading raw enrollment media."""
@@ -352,7 +355,7 @@ def update_processing_status(
 
 def process_uploaded_session(
     client: ConvexHttpClient,
-    runtime: SmartCampusRuntime,
+    runtime: EnrollmentRuntime,
     session_id: str,
     token: str | None,
     shared_embedder=None,
@@ -431,7 +434,7 @@ def process_uploaded_session(
 
 def poll_uploaded_sessions(
     client: ConvexHttpClient,
-    runtime: SmartCampusRuntime,
+    runtime: EnrollmentRuntime,
     token: str | None,
     limit: int,
     *,
@@ -505,14 +508,6 @@ def poll_uploaded_sessions(
             if callable(close_embedder):
                 close_embedder()
             del shared_embedder
-            gc.collect()
-            try:
-                import torch
-
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
-            except (ImportError, RuntimeError):
-                pass
     return processed
 
 
@@ -520,7 +515,7 @@ class HostedEnrollmentPuller:
     def __init__(
         self,
         *,
-        runtime: SmartCampusRuntime,
+        runtime: EnrollmentRuntime,
         convex_url: str,
         worker_token: str | None = None,
         poll_seconds: float = 2.0,
@@ -759,7 +754,7 @@ class HostedEnrollmentPuller:
 
 
 def hosted_enrollment_puller_from_env(
-    runtime: SmartCampusRuntime,
+    runtime: EnrollmentRuntime,
     *,
     poll_seconds: float = 2.0,
     limit: int = 3,

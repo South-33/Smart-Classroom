@@ -12,7 +12,6 @@ from .config import FaceQualityConfig
 @dataclass(frozen=True, slots=True)
 class FaceQualityResult:
     passed: bool
-    usable_for_liveness: bool
     usable_for_face_id: bool
     quality_score: float
     reasons: list[str] = field(default_factory=list)
@@ -36,7 +35,6 @@ class FaceQualityGate:
         if not self.config.enabled:
             return FaceQualityResult(
                 passed=True,
-                usable_for_liveness=True,
                 usable_for_face_id=True,
                 quality_score=1.0,
                 reasons=[],
@@ -60,7 +58,6 @@ class FaceQualityGate:
         if luminance.size == 0:
             return FaceQualityResult(
                 passed=False,
-                usable_for_liveness=False,
                 usable_for_face_id=False,
                 quality_score=0.0,
                 reasons=["bad_landmarks"],
@@ -148,20 +145,13 @@ class FaceQualityGate:
             "overexposed",
         }
         hard_failed = any(reason in hard_reasons for reason in reasons)
-        usable_for_liveness = (not hard_failed) and quality_score >= self.config.min_quality_score_for_liveness
         usable_for_face_id = (not hard_failed) and quality_score >= self.config.min_quality_score_for_face_id
-        if self.config.allow_liveness_when_face_id_borderline:
-            usable_for_liveness = (not hard_failed) and quality_score >= self.config.min_quality_score_for_liveness
-        else:
-            usable_for_liveness = usable_for_liveness and usable_for_face_id
-
-        passed = usable_for_liveness and usable_for_face_id
+        passed = usable_for_face_id
         if not passed and not reasons:
             reasons.append("low_quality_score")
 
         return FaceQualityResult(
             passed=passed,
-            usable_for_liveness=usable_for_liveness,
             usable_for_face_id=usable_for_face_id,
             quality_score=quality_score,
             reasons=sorted(set(reasons), key=reasons.index),

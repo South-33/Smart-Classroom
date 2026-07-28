@@ -1,0 +1,178 @@
+# Jetson operations
+
+## Services and displays
+
+The Jetson runs four user services:
+
+| Service | Responsibility |
+|---|---|
+| `smartcampus-engine.service` | cameras, models, identity, enrollment, IPC |
+| `smartcampus-kiosk.service` | read-only physical 1024×600 LCD client on `DISPLAY=:0` |
+| `smartcampus-operator-display.service` | independent Xvfb/XFCE 1920×1080 desktop on `DISPLAY=:1` |
+| `smartcampus-operator.service` | lightweight operator client inside `:1` |
+
+The XFCE desktop shown in TigerVNC is intentional. It is a smaller independent
+session than the physical Ubuntu/GNOME desktop, so remote window management
+cannot rotate, resize, or interrupt the LCD kiosk. Use:
+
+```powershell
+.\dev.ps1 jetson vnc
+.\dev.ps1 jetson vnc screen
+```
+
+The first command opens the independent operator desktop. `screen` mirrors the
+physical display for visual verification.
+
+## Deploy
+
+Store connection settings in ignored `.codex/jetson.env` using
+`jetson/env.example`.
+
+```powershell
+.\dev.ps1 jetson doctor
+.\dev.ps1 jetson plan
+.\dev.ps1 jetson deploy
+.\dev.ps1 jetson desktop install
+.\dev.ps1 jetson desktop status
+```
+
+Deploy syncs source (while preserving the device-local model payload), refreshes ignored
+`.codex/jetson_production_config.json`, checks acceleration and cameras, and
+restores the engine if it was running. The config generator reuses an existing
+TensorRT engine unless `--force` is explicitly requested.
+
+For a blank Jetson or an intentional checkpoint refresh, add
+`-WithRootModels -ForceLarge` to the sync command; this transfers the large
+AdaFace files and is intentionally not part of the normal deploy path.
+
+Offline links:
+
+- direct Ethernet: Windows `192.168.77.1`, Jetson `192.168.77.2`;
+- NVIDIA USB/RNDIS: Windows `192.168.55.100`, Jetson `192.168.55.1`.
+
+Do not configure a gateway on either point-to-point profile.
+
+## Power and memory policy
+
+- NVIDIA supported 25W mode;
+- `nvfancontrol` cool profile;
+- CPU DVFS/idle enabled;
+- validation hold: GPU 816 MHz and EMC 3199 MHz;
+- never select the 918 MHz GPU ceiling;
+- service memory warning/critical thresholds: 1024/512 MiB available;
+- systemd engine bounds: 6 GiB high, 6.5 GiB maximum;
+- `MALLOC_ARENA_MAX=2`;
+- `PYTORCH_CUDA_ALLOC_CONF=garbage_collection_threshold:0.80,max_split_size_mb:128`.
+
+The performance lease falls back after a new OC3 event. OC3 is cumulative, so
+acceptance compares the count before and after a run rather than expecting zero.
+Do not use `torch.cuda.empty_cache()` or periodic full garbage collection in the
+frame loop.
+
+## Status and logs
+
+```powershell
+.\dev.ps1 jetson desktop status
+.\dev.ps1 jetson desktop logs
+.\dev.ps1 jetson exec "cat /dev/shm/smartcampus/status.json"
+```
+
+Health is emitted every ten seconds, not per frame. It reports capture and
+processed FPS, frame age/replacements, paired ratio, rolling stage p50/p95,
+RSS/available/swap/CUDA memory, temperatures/clocks/OC3, camera restarts,
+enrollment state, and uptime.
+
+For deeper service checks, use the repeatable probes in `jetson/tools/` (for
+example `bash jetson/tools/probe_stack.sh` or
+`bash jetson/tools/read_engine_status.sh`). Keep only machine-specific
+connection settings and generated target configuration in ignored `.codex/`.
+
+The operator and kiosk may be restarted independently:
+
+```bash
+systemctl --user restart smartcampus-operator.service
+systemctl --user restart smartcampus-kiosk.service
+```
+
+The engine PID and model memory must not change.
+
+## Acceleration and cameras
+
+```bash
+python jetson/tools/check_runtime_acceleration.py
+python jetson/tools/camera_diagnostics.py --config .codex/jetson_production_config.json
+```
+
+Trust a benchmark only after confirming TensorRT/CUDA providers. CPU ONNX
+Runtime can otherwise look like a pipeline regression. Camera diagnostics stop
+the engine temporarily because only one process may own each UVC device.
+
+## Soak acceptance
+
+Use the production monitor:
+
+```bash
+python jetson/tools/soak_jetson_kiosk_stack.py \
+  --duration-hours 18 \
+  --interval-seconds 10 \
+  --output output/soak/production-18h.json
+```
+
+Pass conditions:
+
+- no engine restart, OOM, NvMap failure, CPU inference fallback, or new OC3;
+- no unbounded queue or memory growth;
+- RSS growth no greater than 256 MiB after the first stable 30 minutes;
+- final 30-minute detector p50 no worse than 15% over the first stable window;
+- final normalized combined FPS at least 90% of the initial stable value;
+- sustained temperature below 70°C.
+
+Also verify under load that one browser enrollment becomes matchable without an
+engine restart and throughput returns to baseline, and that unplug/replug of
+either camera recovers without restarting its peer.
+
+### Accepted production soak
+
+`output/soak/production-18h-r2.json` passed on 2026-07-28 after 64,800 seconds
+and 6,418 samples:
+
+- one engine PID for the complete run and zero camera-reader restarts;
+- 54.0 combined median and final FPS with 100% paired batching;
+- detector p50 changed from 26.110 ms to 26.361 ms;
+- stable engine RSS changed by -8.0 MiB;
+- maximum temperature was 60.5°C;
+- OC3 remained 2 before and after;
+- no CUDA, NvMap, OOM, or production runtime failure was logged.
+
+An earlier run failed late in AdaFace when `cublasCreate` attempted its first
+workspace allocation under long-running memory pressure. AdaFace is now warmed
+on its permanent CUDA-owner thread for Jetson batch sizes one and two before
+capture and enrollment begin. Do not remove that startup warm-up or defer its
+first forward to a live face.
+
+Post-soak checks completed the remaining gates:
+
+- a seven-image browser enrollment completed through the shared live model
+  stack with no engine restart;
+- each camera child was killed independently and recovered to paired
+  52.5 FPS without changing the engine PID;
+- operator and kiosk restarts left the engine at 54 FPS on the same PID;
+- a manual camera-control write returned matching applied readback and disabled
+  face-priority exposure.
+
+Capture-child frame sequences restart at zero. `CaptureWorker` therefore owns
+the monotonic engine frame index across reader lifetimes; using the child-local
+sequence directly stalls scheduling and face cadence after recovery.
+
+## Recovery
+
+Capture children restart independently with bounded backoff. Systemd restarts
+the complete engine only after an unrecoverable GPU/model failure.
+
+```bash
+systemctl --user restart smartcampus-engine.service
+journalctl --user -u smartcampus-engine.service -n 200 --no-pager
+```
+
+If the engine reports offline while its service is active, inspect the concise
+fatal error first. Do not launch another camera/model process beside it.

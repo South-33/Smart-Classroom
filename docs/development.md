@@ -1,121 +1,164 @@
-# Development Guide
+# Development
 
-This is the shortest path from a fresh terminal to useful SmartCampus work. The desktop app is the primary product surface; `web/` is the hosted phone-enrollment app; `student-app/` is experimental; the Jetson is a remote hardware runner.
+## Local setup
 
-## Everyday Commands
-
-From the repository root on Windows:
-
-```powershell
-.\dev.ps1                 # show commands
-.\dev.ps1 doctor          # check Python, package import, Node/pnpm, Git, and SSH tools
-.\dev.ps1 desktop         # launch with this repo's .venv
-.\dev.ps1 test            # run the Python test suite
-.\dev.ps1 test tests/test_camera_controls.py -q
-.\dev.ps1 web-build       # production-build web/
-.\dev.ps1 clean           # remove caches and generated web build output only
-.\dev.ps1 link status     # inspect direct Ethernet and USB-C Jetson links
-```
-
-`start-desktop.bat` remains the double-click launcher. The global `smartcampus-desktop` command is convenient, but `dev.ps1 desktop` and `start-desktop.bat` are safer during development because they always use this checkout's `.venv` and current source.
-
-## Initial Laptop Setup
-
-Use Python 3.10 or newer. On this project, GPU package compatibility matters more than using the newest Python release.
+Use Python 3.10 or newer and pnpm:
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip setuptools wheel
 .\.venv\Scripts\python.exe -m pip install -e ".[prototype,desktop,test]"
+pnpm --dir web install
 .\dev.ps1 doctor
 ```
 
-Do not use the laptop install command on Jetson. JetPack requires NVIDIA-compatible PyTorch and ONNX Runtime builds; use [jetson.md](jetson.md).
+JetPack needs NVIDIA-compatible PyTorch and ONNX Runtime builds; do not replace
+the Jetson environment with the laptop install.
 
-## Configuration Ownership
-
-- `src/smartcampus/config.py`: portable defaults and schema source of truth.
-- `config.example.json`: fresh-install example, tested against portable defaults.
-- `config.json`: calibrated laptop deployment.
-- `.codex/jetson_runtime_config.json`: ignored, generated Jetson deployment.
-- `.codex/jetson.env`: ignored laptop-to-Jetson connection settings.
-- `configs/jetson.env.example`: safe template for that connection file.
-
-> [!NOTE]
-> **Why are `config.json` and `.codex/jetson_runtime_config.json` separate?**
-> They contain platform-specific differences that would crash if shared:
-> * **Camera Drivers**: Laptop config uses Windows `DirectShow/MSMF`, while Jetson uses Linux `V4L2`.
-> * **Models**: Laptop uses generic CPU PyTorch models (like `.pt` files), while Jetson uses hardware-accelerated TensorRT engines (like `.engine` files) with absolute `/home/jetsonnum` Linux paths.
-> * **Syncs**: Keeping `.codex/` git-ignored ensures that laptop development syncs never overwrite your Jetson's local hardware calibrations and doorway coordinates.
-
-Relative model and tracker paths resolve from the selected config file, not the terminal's current directory.
-
-## Jetson Workflow
-
-Keep source edits on the laptop and treat the Jetson as a hardware runner:
+## Everyday commands
 
 ```powershell
+.\dev.ps1 test
+.\dev.ps1 test tests/test_edge_contracts.py -q
+.\dev.ps1 desktop
+.\dev.ps1 web-build
+.\dev.ps1 jetson plan
 .\dev.ps1 jetson deploy
 .\dev.ps1 jetson check
-.\dev.ps1 jetson doctor
-.\dev.ps1 jetson vnc
-.\dev.ps1 jetson desktop status
+.\dev.ps1 jetson desktop logs
 ```
 
-Use `deploy` for the normal edit-to-hardware loop. It checks the connection, syncs the safe default payload, then automatically discovers and verifies the Jetson cameras with the device-local runtime config. Use `check` when the code is already deployed. New contributors should start with these commands; `plan`, `sync`, `shell`, `exec`, and `script` are escape hatches for unusual work.
+`smartcampus.desktop` is now a compatibility entry point for the lightweight
+operator client. It does not run an in-process camera/model pipeline.
 
-The 24/7 detached stack is managed with `dev.ps1 jetson desktop install|status|restart|logs|uninstall`; the command now owns the engine, physical kiosk, independent virtual operator display, and external-engine desktop as one recovery contract. See [jetson.md](jetson.md).
+## Production boundaries
 
-The first setup step is copying `configs/jetson.env.example` to `.codex/jetson.env` and replacing its local values. Put the stable Tailscale address first in `JETSON_HOSTS`, followed by LAN and cable-only fallbacks. Every helper selects the first endpoint with a reachable SSH port, so moving between school, home, Ethernet, and USB does not require editing config or setting an environment variable. `SMARTCAMPUS_JETSON_HOST` remains available as a one-command override. Do not put passwords, private URLs, or tokens in tracked files.
+- `src/smartcampus/edge/engine.py` owns orchestration and recovery.
+- `edge/scheduler.py` owns latest-only paired cadence.
+- `camera_reader_process.py` and `linux_camera_capture.py` own physical capture.
+- `backends/ultralytics_batched.py` owns shared detector inference.
+- `edge/recognition.py` owns per-stream identity state.
+- `edge/motion.py` owns optional local pose-sequence features; `edge/passage.py`
+  owns timestamped two-camera reconciliation and conservative occupancy state.
+- `hosted_enrollment.py` owns the Convex/R2 protocol; `edge/enrollment.py`
+  supplies its narrow production adapter.
+- `preview_ipc.py` owns raw-frame and atomic-status IPC.
+- `edge/operator.py` and `tools/run_kiosk_display.py` are clients only.
+- `config.py` owns camera/model leaf validation; `edge/config.py` owns the
+  versioned production envelope.
 
-Install the optional Windows logon supervisor once with `dev.ps1 jetson vnc install`. It silently keeps `localhost:5904` forwarded to the Jetson's independent `1920x1080` operator display on `localhost:5901`, reconnects after reboots or route changes, and leaves no terminal open. `dev.ps1 jetson vnc` opens that operator desktop; `dev.ps1 jetson vnc screen` opens the physical `:0` mirror through the legacy `5902 -> 5900` tunnel when visual kiosk verification is needed. Use `status` or `uninstall` to inspect or remove the supervisor.
+Keep GPU calls on the engine's persistent owner. Do not introduce a second
+SCRFD/AdaFace stack for enrollment, a frame-history queue, JPEG preview
+round-trips, per-frame logs, or GUI imports in the engine.
 
-Use `plan` before any sync containing model or fixture switches. Normal `deploy`/`sync` preserves the Jetson's `.codex`, `.venv`, runtime state, output, generated TensorRT engines, root model artifacts, downloaded models, and Node dependencies without resending them. See [jetson.md](jetson.md) for installation, performance profiles, camera bring-up, and benchmark evidence.
+## Configuration
 
-### Working Without Wi-Fi
+`config.json` is the portable, versioned production schema. The Jetson generator
+creates ignored `.codex/jetson_production_config.json` with target-built
+TensorRT paths and physical camera profiles. Deploys preserve device-local UVC
+controls and explicit exposure calibration values.
 
-The preferred offline link is a direct Ethernet cable. The Jetson profile uses `192.168.77.2/24`; from an Administrator PowerShell on the laptop:
+The retired experiment schema is accepted only by
+`tools/migrate_production_config.py` as a one-time source. Production engine
+startup rejects unknown top-level sections and unsupported versions.
+
+Machine-specific SSH information belongs only in ignored
+`.codex/jetson.env`, templated by `jetson/env.example`.
+
+## Test policy
+
+Keep unit tests for boundaries whose failure is expensive or subtle:
+
+- config validation;
+- scheduler pairing/latest-only behavior;
+- shared-memory atomicity;
+- identity ranking and immutable registry swaps;
+- exposure stale-frame rejection;
+- enrollment state transitions;
+- control-message validation.
+
+Use fake boundaries only for contracts. Real cameras and CUDA need the separate
+Jetson checks and soak monitor. Avoid getter tests, deleted-feature tests, large
+UI snapshots, and tests coupled to private implementation structure.
+
+## Web enrollment
+
+`web/` is the authoritative enrollment frontend.
 
 ```powershell
-.\dev.ps1 link ethernet
-.\dev.ps1 jetson doctor
+pnpm --dir web dev
+pnpm --dir web build
 ```
 
-Restore the laptop's wired adapter before reconnecting it to a normal DHCP network:
+Browser code uploads curated source images and metadata. Canonical SCRFD/AdaFace
+embeddings are computed on the Jetson with the same already-loaded stack used
+for live recognition.
 
-```powershell
-.\dev.ps1 link dhcp
-```
+## Passage development
 
-USB-C device mode is the cable-only fallback. NVIDIA exposes the Jetson as `192.168.55.1`; Windows normally receives `192.168.55.100`. If Windows falls back to a `169.254.x.x` address, connect a data-capable USB cable and run:
+`tools/synthetic_passage.py` generates camera-perspective training
+augmentation. It covers partial edge and near-camera people, queues,
+occlusion, dropped/reborn tracks, false tracks, and independent camera
+cadence. It is deliberately not a substitute for detector/tracker replay:
+its paths and labels are scripted, boxes are projected from synthetic pose,
+and its pose direction is cleaner than YOLO output.
 
-```powershell
-.\dev.ps1 link usb
-.\dev.ps1 jetson doctor
-```
+`tools/train_passage_motion.py` splits whole episodes (never overlapping
+temporal windows), fits confidence temperature only on validation episodes,
+and writes a companion `*.report.json`. Keep the resulting ONNX file outside a
+live config until a separate replay has measured real paired-camera,
+event-level precision, recall, duplicate events, and false entries. A live
+config needs `passage.model_path` plus normalized image-plane `doorway_lines`
+for `inside` and `outside`; never use the LiDAR floor map as a runtime model
+input. Start `passage.shadow_only: true` and promote only after that real-data
+evaluation proves the thresholds.
 
-The USB-C connector is data-only on the Orin Nano developer kit, so keep the Jetson on its normal DC power supply.
+The **Record dataset** tab saves paired review videos and only status tracks
+whose engine frame index exactly matches the stored preview. This avoids
+silently pairing a detector result with the wrong image. Run
+`tools/evaluate_passage_recordings.py` with the candidate model and the
+calibrated production config to report take-level misses, duplicate crossings,
+and false events. Labels `Entry`, `Exit`, and the listed no-crossing labels are
+scorable; multi-person takes require person-level annotations and are skipped.
 
-## Repository Map
+`tools/calibrate_passage_geometry.py` writes one of those lines from two
+operator clicks on a representative still; it never opens a physical camera or
+interrupts the engine.
 
-| Path | Purpose |
-| --- | --- |
-| `src/smartcampus/` | Shared Python runtime, desktop app, camera pipeline, identity, doorway logic |
-| `tests/` | Python behavior and repository-contract tests |
-| `tools/` | Benchmarks, calibration, simulation, and Jetson helpers |
-| `configs/` | Tracked portable runtime assets and safe templates |
-| `web/` | Hosted React enrollment app and Convex functions |
-| `student-app/` | Experimental Expo enrollment client |
-| `docs/` | Focused runbooks and retained design evidence |
-| `data/`, `models/`, `output/`, `tmp/` | Local runtime/model/generated state; mostly ignored |
+## Documentation ownership
 
-## Which Document
+- `README.md`: architecture, pipeline, performance, acceptance.
+- `camera.md`: physical cameras and exposure.
+- `jetson/README.md`: Jetson deployment, hardware, and operations.
+- `docs/development.md`: local workflow and ownership.
 
-- `README.md`: current pipeline, model decisions, benchmark ledger, and product quick start.
-- `camera.md`: physical camera selection, optics, control policy, and calibration.
-- `docs/doorway-entry-contract.md`: authoritative observable-motion labels, pairing rules, edge cases, and pilot gate.
-- `docs/jetson.md`: Jetson setup, remote operation, performance, and deployment validation.
-- `docs/guest-memory-and-template-quality.md`: guest-memory rationale, implementation status, risk model, and validation backlog.
-- `AGENTS.md`: only non-obvious, costly-to-rediscover engineering constraints.
+Update one owner instead of duplicating instructions.
 
-When a measurement changes a decision, update the owning document instead of repeating the result in several files.
+## Repository layout
+
+Keep the tree navigable by separating source, active assets, generated state,
+and history:
+
+- `src/smartcampus/` is the production Python package; `src/smartcampus/edge/`
+  contains orchestration and IPC clients.
+- `tools/` contains generic diagnostics, calibration, evaluation, and soak
+  entry points. Jetson deployment and hardware tooling lives under `jetson/`.
+  Retired experiments stay in a clearly named domain archive rather than in
+  the production package.
+- `models/person/` and `models/face/` contain active detector/pose weights and
+  active AdaFace checkpoints. `models/archive/` is for retired weights kept for
+  reproducible comparisons.
+- `data/models/` is reserved for generated/runtime model artifacts such as the
+  passage ONNX file; it is not the home for active face or person checkpoints.
+- `data/scenes/` and `data/evaluation/` are local fixtures; `data/runtime/` is
+  mutable device state. None belongs in a normal source commit or deploy.
+- `output/` contains generated reports and `output/archive/` contains old
+  runs. Retired tool probes are under `tools/archive/`; do not create a global
+  catch-all archive.
+- `.codex/` is ignored machine-local state only (SSH facts, generated Jetson
+  config, and environment snapshots). Reusable scripts and documentation must
+  live in tracked `tools/` or `docs/` so any harness can use them.
+
+The active web enrollment client is `web/`. The former experimental
+`student-app/` is no longer in the working tree; Git history is the reference
+for that retired prototype, and production code must not depend on it.

@@ -1,0 +1,302 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import socket
+import threading
+from types import SimpleNamespace
+
+import pytest
+import numpy as np
+
+from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker
+from smartcampus.edge.contracts import ControlRequest, ControlResponse
+from smartcampus.edge.config import (
+    load_production_config,
+    production_payload_from_legacy,
+)
+from smartcampus.edge.control import ControlServer, send_control_request
+from smartcampus.edge.engine import CaptureWorker, ProductionEngine, _passage_camera_role
+from smartcampus.edge.metrics import RollingMetric
+from smartcampus.edge.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
+from smartcampus.edge.scheduler import FramePacket, LatestFrameScheduler
+from smartcampus.body_pose import estimate_pose_direction
+from jetson.tools import soak_jetson_kiosk_stack
+
+
+def test_control_request_rejects_unknown_action() -> None:
+    with pytest.raises(ValueError, match="Unsupported control action"):
+        ControlRequest.create("engine.erase_everything")
+
+
+def test_soak_monitor_reads_user_unit_logs_from_the_system_journal(monkeypatch) -> None:
+    captured: list[str] = []
+
+    def run(args, **_kwargs):
+        captured.extend(args)
+        return SimpleNamespace(
+            returncode=0,
+            stdout="NvMapMemAllocInternalTagged: error 12\n",
+            stderr="",
+        )
+
+    monkeypatch.setattr(soak_jetson_kiosk_stack.subprocess, "run", run)
+
+    failures, error = soak_jetson_kiosk_stack._journal_failures(123.0)
+
+    assert "_SYSTEMD_USER_UNIT=smartcampus-engine.service" in captured
+    assert "--user" not in captured
+    assert failures == ["NvMapMemAllocInternalTagged: error 12"]
+    assert error is None
+
+
+def test_production_config_projection_excludes_experiment_sections(tmp_path: Path) -> None:
+    payload = production_payload_from_legacy(
+        {
+            "model": {"face_backend": "adaface"},
+            "camera": {"fps": 30},
+            "doorway": {"motion_classifier_enabled": True},
+            "guest_memory": {"enabled": True},
+            "liveness": {"enabled": True},
+        }
+    )
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_production_config(path)
+
+    assert "doorway" not in config.raw
+    assert "guest_memory" not in config.raw
+    assert "liveness" not in config.raw
+    assert not hasattr(config.app, "guest_memory")
+    assert not hasattr(config.app, "liveness")
+    assert config.engine.pair_rate_fraction == 0.95
+
+
+def test_production_config_validates_camera_perspective_doorway_lines(tmp_path: Path) -> None:
+    payload = production_payload_from_legacy({"model": {"face_backend": "adaface"}})
+    payload["passage"]["doorway_lines"] = {
+        "inside": [0.2, 0.8, 0.8, 0.8],
+        "outside": [0.1, 0.7, 0.9, 0.7],
+    }
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_production_config(path)
+
+    assert config.passage.doorway_lines["inside"] == (0.2, 0.8, 0.8, 0.8)
+
+
+def test_enabled_passage_requires_both_camera_perspective_lines(tmp_path: Path) -> None:
+    payload = production_payload_from_legacy({"model": {"face_backend": "adaface"}})
+    payload["passage"]["enabled"] = True
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="doorway_lines"):
+        load_production_config(path)
+
+
+@pytest.mark.skipif(not hasattr(socket, "AF_UNIX"), reason="Unix sockets are unavailable")
+def test_control_server_round_trip(tmp_path: Path) -> None:
+    socket_path = tmp_path / "control.sock"
+    with ControlServer(socket_path, lambda request: {"action": request.action}):
+        request = ControlRequest.create("camera.controls.get", {"camera": "inside"})
+        response = send_control_request(socket_path, request)
+
+    assert response == ControlResponse.success(
+        request.request_id,
+        {"action": "camera.controls.get"},
+    )
+    assert not socket_path.exists()
+
+
+def test_rolling_metric_is_bounded_but_retains_lifetime_summary() -> None:
+    metric = RollingMetric(window_seconds=30.0)
+    metric.add(10.0, now=0.0)
+    metric.add(20.0, now=29.0)
+    metric.add(30.0, now=31.0)
+
+    snapshot = metric.snapshot(now=31.0)
+
+    assert snapshot["current_2s"] == 25.0
+    assert snapshot["p50_30s"] == 20.0
+    assert snapshot["p95_30s"] == 30.0
+    assert snapshot["lifetime_mean"] == 20.0
+    assert snapshot["lifetime_count"] == 3
+
+
+def _packet(slot_id: str, frame_index: int, published_at: float) -> FramePacket:
+    return FramePacket(
+        slot_id=slot_id,
+        frame_index=frame_index,
+        captured_at=published_at,
+        published_at=published_at,
+        observed_period=1.0 / 30.0,
+        frame=np.zeros((2, 2, 3), dtype=np.uint8),
+    )
+
+
+def test_scheduler_pairs_a_due_frame_without_queuing_history() -> None:
+    now = {"value": 1.0}
+    scheduler = LatestFrameScheduler(
+        ("A", "B"),
+        {"A": 30.0, "B": 30.0},
+        clock=lambda: now["value"],
+    )
+    scheduler.publish(_packet("A", 1, 0.99))
+    scheduler.publish(_packet("A", 2, 1.0))
+    scheduler.publish(_packet("B", 1, 1.0))
+
+    packets, waited = scheduler.next_batch(stop_event=threading.Event())
+
+    assert [(packet.slot_id, packet.frame_index) for packet in packets] == [
+        ("A", 2),
+        ("B", 1),
+    ]
+    assert scheduler.replaced_frames["A"] == 1
+    assert waited == 0.0
+
+
+def test_capture_worker_frame_index_survives_child_sequence_reset() -> None:
+    worker = CaptureWorker(
+        "A",
+        SimpleNamespace(index=0),
+        {},
+        LatestFrameScheduler(("A",), {"A": 30.0}),
+        threading.Event(),
+        1.0,
+    )
+
+    first_reader_indices = [worker._allocate_frame_index() for _ in range(3)]
+    restarted_reader_indices = [worker._allocate_frame_index() for _ in range(2)]
+
+    assert first_reader_indices == [0, 1, 2]
+    assert restarted_reader_indices == [3, 4]
+
+
+def test_engine_can_publish_starting_status_before_config_is_loaded(
+    tmp_path: Path,
+) -> None:
+    engine = ProductionEngine(
+        config_path=tmp_path / "config.json",
+        registry_path=tmp_path / "registry.json",
+        ipc_dir=tmp_path / "ipc",
+    )
+
+    engine._publish_status("starting")
+
+    status = json.loads((tmp_path / "ipc" / "status.json").read_text())
+    assert status["state"] == "starting"
+    assert status["health"]["yolo_task"] == "detect"
+    assert status["health"]["yolo_model"] is None
+    assert status["passage"]["enabled"] is False
+
+
+def test_passage_roles_are_derived_from_camera_viewpoint_not_slot_order() -> None:
+    assert _passage_camera_role("outside_cam") == "outside"
+    assert _passage_camera_role("Inside Camera") == "inside"
+    assert _passage_camera_role("standalone") is None
+
+
+def test_pose_keypoints_follow_bytetrack_detection_index() -> None:
+    pose_data = np.zeros((2, 17, 3), dtype=np.float32)
+    pose_data[1, 0] = (100.0, 50.0, 0.9)
+    tracked_row = np.array([0, 0, 200, 400, 7, 0.8, 0, 1], dtype=np.float32)
+
+    keypoints = UltralyticsBatchedByteTracker._pose_for_tracked_row(
+        tracked_row,
+        pose_data,
+    )
+
+    assert keypoints is not None
+    assert keypoints[0] == pytest.approx((100.0, 50.0, 0.9))
+
+
+def test_pose_direction_is_conservative_and_camera_relative() -> None:
+    keypoints = np.zeros((17, 3), dtype=np.float32)
+    keypoints[0] = (100, 80, 0.9)
+    keypoints[1] = (80, 70, 0.9)
+    keypoints[2] = (120, 70, 0.9)
+
+    assert estimate_pose_direction(keypoints, (20, 20, 180, 300)) == "FRONT"
+    keypoints[0, 0] = 70
+    assert estimate_pose_direction(keypoints, (20, 20, 180, 300)) == "CAMERA LEFT"
+
+
+def test_scheduler_never_emits_single_while_both_cameras_are_healthy() -> None:
+    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 29.9})
+    scheduler.set_slot_state("A", "healthy")
+    scheduler.set_slot_state("B", "healthy")
+    scheduler.publish(_packet("A", 1, 1.0))
+    result: list[list[FramePacket]] = []
+
+    worker = threading.Thread(
+        target=lambda: result.append(
+            scheduler.next_batch(stop_event=threading.Event(), idle_poll_seconds=1.0)[0]
+        )
+    )
+    worker.start()
+    worker.join(timeout=0.05)
+    assert worker.is_alive()
+
+    scheduler.publish(_packet("B", 1, 1.01))
+    worker.join(timeout=1.0)
+
+    assert [packet.slot_id for packet in result[0]] == ["A", "B"]
+
+
+def test_scheduler_degrades_to_single_only_after_other_camera_is_down() -> None:
+    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 30.0})
+    scheduler.set_slot_state("A", "healthy")
+    scheduler.set_slot_state("B", "healthy")
+    scheduler.set_slot_state("B", "down")
+    scheduler.publish(_packet("A", 1, 1.0))
+
+    packets, _waited = scheduler.next_batch(stop_event=threading.Event())
+
+    assert [packet.slot_id for packet in packets] == ["A"]
+
+
+def test_scheduler_does_not_degrade_before_every_camera_has_started() -> None:
+    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 30.0})
+    scheduler.set_slot_state("A", "healthy")
+    scheduler.set_slot_state("B", "down")
+    scheduler.publish(_packet("A", 1, 1.0))
+    stop = threading.Event()
+    result: list[list[FramePacket]] = []
+    worker = threading.Thread(
+        target=lambda: result.append(
+            scheduler.next_batch(stop_event=stop, idle_poll_seconds=1.0)[0]
+        )
+    )
+    worker.start()
+    worker.join(timeout=0.05)
+    assert worker.is_alive()
+
+    scheduler.set_slot_state("B", "healthy")
+    scheduler.publish(_packet("B", 1, 1.01))
+    worker.join(timeout=1.0)
+
+    assert [packet.slot_id for packet in result[0]] == ["A", "B"]
+
+
+def test_enrollment_gpu_proxy_runs_only_when_engine_services_the_queue() -> None:
+    class Target:
+        backend_id = "test"
+
+        def detect_best(self, value):
+            return value + 1, None
+
+    gpu_queue = LowPriorityGpuQueue()
+    proxy = EnrollmentEmbedderProxy("test", gpu_queue)
+    result: list[object] = []
+    worker = threading.Thread(target=lambda: result.append(proxy.detect_best(41)))
+    worker.start()
+    worker.join(timeout=0.05)
+    assert worker.is_alive()
+
+    assert gpu_queue.process_one(Target())
+    worker.join(timeout=1.0)
+
+    assert result == [(42, None)]

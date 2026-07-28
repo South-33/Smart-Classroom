@@ -2,18 +2,25 @@ from __future__ import annotations
 
 import ctypes
 from pathlib import Path
+import sys
 
 
 MIB = 1024 * 1024
 
 
-def _pressure_level(total_bytes: int, available_bytes: int) -> str:
+def _pressure_level(
+    total_bytes: int,
+    available_bytes: int,
+    *,
+    warning_bytes: int = 1024 * MIB,
+    critical_bytes: int = 512 * MIB,
+) -> str:
     if total_bytes <= 0:
         return "unknown"
     available_ratio = available_bytes / total_bytes
-    if available_bytes < 512 * MIB or available_ratio < 0.08:
+    if available_bytes < critical_bytes or available_ratio < 0.08:
         return "critical"
-    if available_bytes < 1024 * MIB or available_ratio < 0.15:
+    if available_bytes < warning_bytes or available_ratio < 0.15:
         return "warning"
     return "normal"
 
@@ -21,6 +28,9 @@ def _pressure_level(total_bytes: int, available_bytes: int) -> str:
 def _linux_memory_snapshot(
     meminfo_path: Path = Path("/proc/meminfo"),
     status_path: Path = Path("/proc/self/status"),
+    *,
+    warning_bytes: int = 1024 * MIB,
+    critical_bytes: int = 512 * MIB,
 ) -> dict[str, int | float | str | None]:
     values: dict[str, int] = {}
     for line in meminfo_path.read_text(encoding="utf-8").splitlines():
@@ -29,19 +39,12 @@ def _linux_memory_snapshot(
         if fields:
             values[name] = int(fields[0]) * 1024
 
-    process_rss_bytes = None
-    if status_path.exists():
-        for line in status_path.read_text(encoding="utf-8").splitlines():
-            if line.startswith("VmRSS:"):
-                process_rss_bytes = int(line.split()[1]) * 1024
-                break
-
     total_bytes = values.get("MemTotal", 0)
     available_bytes = values.get("MemAvailable", values.get("MemFree", 0))
     swap_total_bytes = values.get("SwapTotal", 0)
     swap_free_bytes = values.get("SwapFree", 0)
 
-    # Detailed process RSS breakdown from /proc/self/status or /proc/self/smaps_rollup
+    process_rss_bytes = None
     rss_anon_bytes = None
     rss_file_bytes = None
     rss_shmem_bytes = None
@@ -59,14 +62,17 @@ def _linux_memory_snapshot(
             elif line.startswith("VmSwap:"):
                 vm_swap_bytes = int(line.split()[1]) * 1024
 
-    # PyTorch CUDA memory telemetry
     pytorch_cuda_allocated_bytes = None
     pytorch_cuda_reserved_bytes = None
+    pytorch_cuda_peak_allocated_bytes = None
+    pytorch_cuda_peak_reserved_bytes = None
+    torch = sys.modules.get("torch")
     try:
-        import torch
-        if torch.cuda.is_available():
+        if torch is not None and torch.cuda.is_available():
             pytorch_cuda_allocated_bytes = torch.cuda.memory_allocated()
             pytorch_cuda_reserved_bytes = torch.cuda.memory_reserved()
+            pytorch_cuda_peak_allocated_bytes = torch.cuda.max_memory_allocated()
+            pytorch_cuda_peak_reserved_bytes = torch.cuda.max_memory_reserved()
     except Exception:
         pass
 
@@ -76,6 +82,8 @@ def _linux_memory_snapshot(
         swap_total_bytes,
         swap_free_bytes,
         process_rss_bytes,
+        warning_bytes=warning_bytes,
+        critical_bytes=critical_bytes,
     )
     payload["process_rss_anon_bytes"] = rss_anon_bytes
     payload["process_rss_file_bytes"] = rss_file_bytes
@@ -83,10 +91,16 @@ def _linux_memory_snapshot(
     payload["process_vm_swap_bytes"] = vm_swap_bytes
     payload["pytorch_cuda_allocated_bytes"] = pytorch_cuda_allocated_bytes
     payload["pytorch_cuda_reserved_bytes"] = pytorch_cuda_reserved_bytes
+    payload["pytorch_cuda_peak_allocated_bytes"] = pytorch_cuda_peak_allocated_bytes
+    payload["pytorch_cuda_peak_reserved_bytes"] = pytorch_cuda_peak_reserved_bytes
     return payload
 
 
-def _windows_memory_snapshot() -> dict[str, int | float | str | None]:
+def _windows_memory_snapshot(
+    *,
+    warning_bytes: int = 1024 * MIB,
+    critical_bytes: int = 512 * MIB,
+) -> dict[str, int | float | str | None]:
     class MemoryStatus(ctypes.Structure):
         _fields_ = [
             ("length", ctypes.c_ulong),
@@ -110,6 +124,8 @@ def _windows_memory_snapshot() -> dict[str, int | float | str | None]:
         int(status.total_page_file),
         int(status.available_page_file),
         None,
+        warning_bytes=warning_bytes,
+        critical_bytes=critical_bytes,
     )
 
 
@@ -119,6 +135,9 @@ def _memory_payload(
     swap_total_bytes: int,
     swap_free_bytes: int,
     process_rss_bytes: int | None,
+    *,
+    warning_bytes: int = 1024 * MIB,
+    critical_bytes: int = 512 * MIB,
 ) -> dict[str, int | float | str | None]:
     used_bytes = max(0, total_bytes - available_bytes)
     swap_used_bytes = max(0, swap_total_bytes - swap_free_bytes)
@@ -134,15 +153,32 @@ def _memory_payload(
         "swap_total_bytes": swap_total_bytes,
         "swap_used_bytes": swap_used_bytes,
         "process_rss_bytes": process_rss_bytes,
-        "memory_pressure": _pressure_level(total_bytes, available_bytes),
+        "memory_pressure": _pressure_level(
+            total_bytes,
+            available_bytes,
+            warning_bytes=warning_bytes,
+            critical_bytes=critical_bytes,
+        ),
     }
 
 
-def system_memory_snapshot() -> dict[str, int | float | str | None]:
+def system_memory_snapshot(
+    *,
+    warning_mib: int = 1024,
+    critical_mib: int = 512,
+) -> dict[str, int | float | str | None]:
+    warning_bytes = int(warning_mib) * MIB
+    critical_bytes = int(critical_mib) * MIB
     try:
         if Path("/proc/meminfo").exists():
-            return _linux_memory_snapshot()
-        return _windows_memory_snapshot()
+            return _linux_memory_snapshot(
+                warning_bytes=warning_bytes,
+                critical_bytes=critical_bytes,
+            )
+        return _windows_memory_snapshot(
+            warning_bytes=warning_bytes,
+            critical_bytes=critical_bytes,
+        )
     except Exception as exc:
         return {
             "memory_pressure": "unknown",
@@ -188,57 +224,41 @@ def jetson_thermal_snapshot() -> dict[str, float | int | None]:
     }
 
 
-def trim_native_heap_probe() -> dict[str, float | bool]:
-    """Diagnostic helper to test glibc malloc_trim(0) retention.
-
-    Measures RSS before and after gc.collect() + malloc_trim(0).
-    Returns before/after RSS in MiB and bytes released.
-    """
-    import gc
-    import sys
-
-    before_snap = system_memory_snapshot()
-    rss_before_mb = (before_snap.get("process_rss_bytes") or 0) / MIB
-    gc.collect()
-    trimmed = False
-    if sys.platform.startswith("linux"):
-        try:
-            _libc = ctypes.CDLL("libc.so.6", use_errno=True)
-            _libc.malloc_trim.argtypes = [ctypes.c_size_t]
-            _libc.malloc_trim.restype = ctypes.c_int
-            trimmed = bool(_libc.malloc_trim(0))
-        except Exception:
-            pass
-    after_snap = system_memory_snapshot()
-    rss_after_mb = (after_snap.get("process_rss_bytes") or 0) / MIB
-    released_mb = max(0.0, rss_before_mb - rss_after_mb)
+def jetson_clock_snapshot() -> dict[str, int | None]:
+    """Read active Jetson GPU and EMC rates without invoking tegrastats."""
+    gpu_hz = _first_int(
+        (
+            Path("/sys/devices/platform/17000000.gpu/devfreq/17000000.gpu/cur_freq"),
+            Path("/sys/class/devfreq/17000000.gpu/cur_freq"),
+        )
+    )
+    emc_hz = _first_glob_int(
+        (
+            "/sys/kernel/debug/bpmp/debug/clk/emc/rate",
+            "/sys/class/devfreq/*memory-controller*/cur_freq",
+        )
+    )
     return {
-        "rss_before_mb": round(rss_before_mb, 2),
-        "rss_after_mb": round(rss_after_mb, 2),
-        "released_mb": round(released_mb, 2),
-        "trimmed": trimmed,
+        "gpu_clock_hz": gpu_hz,
+        "emc_clock_hz": emc_hz,
     }
 
 
-def defragment_runtime_memory(only_if_pressure: bool = True) -> None:
-    """Trigger Python garbage collection and PyTorch CUDA cache defragmentation.
+def _first_int(paths: tuple[Path, ...]) -> int | None:
+    for path in paths:
+        try:
+            return int(path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            continue
+    return None
 
-    If only_if_pressure is True, empty_cache() is only invoked when system memory
-    pressure is elevated ('warning' or 'critical') to avoid unnecessary GPU syncs.
-    """
-    import gc
-    gc.collect()
-    try:
-        if not only_if_pressure:
-            import torch
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-        else:
-            mem = system_memory_snapshot()
-            if mem.get("memory_pressure") in ("warning", "critical"):
-                import torch
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
-    except Exception:
-        pass
+
+def _first_glob_int(patterns: tuple[str, ...]) -> int | None:
+    for pattern in patterns:
+        for path in Path("/").glob(pattern.removeprefix("/")):
+            try:
+                return int(path.read_text(encoding="utf-8").strip())
+            except (OSError, ValueError):
+                continue
+    return None
 

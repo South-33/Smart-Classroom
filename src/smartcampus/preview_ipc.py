@@ -305,6 +305,8 @@ def read_status(*, ipc_dir: Path | None = None, max_age_seconds: float | None = 
     published_at_ns = int(payload.get("published_at_monotonic_ns") or 0)
     if published_at_ns <= 0:
         return None
+    if max_age_seconds is not None and max_age_seconds <= 0:
+        return None
     age_seconds = max(0.0, (time.monotonic_ns() - published_at_ns) / 1_000_000_000.0)
     payload["age_seconds"] = age_seconds
     if max_age_seconds is not None and age_seconds > max_age_seconds:

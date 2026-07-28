@@ -11,7 +11,6 @@ from .backends.factory import create_face_embedder
 from .config import AppConfig
 from .face_quality import FaceQualityGate
 from .identity import EnrollmentSample, EnrollmentStore
-from .liveness import LivenessGate
 from .types import FaceObservation
 from .utils import cosine_similarity, l2_normalize
 
@@ -45,9 +44,6 @@ class VideoEnrollmentSample:
     face_size: int
     frame_index: int
     timestamp_ms: float
-    liveness_status: str
-    liveness_score: float | None
-    liveness_variance: float | None
     embedding_norm: float | None
     pose_bucket: str | None
     pose_yaw_deg: float | None
@@ -89,7 +85,6 @@ def enroll_from_video(
         raise ValueError("Enrollment label cannot be empty")
 
     embedder = create_face_embedder(config)
-    liveness_gate = LivenessGate(config.liveness) if config.liveness.enabled else None
     capture = cv2.VideoCapture(str(video_path))
     if not capture.isOpened():
         raise ValueError("Unable to open uploaded enrollment video")
@@ -145,7 +140,6 @@ def enroll_from_video(
                 target_bucket=bucket,
                 config=config,
                 embedder=embedder,
-                liveness_gate=liveness_gate,
                 result=result,
                 trust_target_pose=bool(timeline_item.get("trusted_pose")),
             )
@@ -179,7 +173,6 @@ def enroll_from_frame_files(
         raise ValueError("No enrollment frames were uploaded")
 
     embedder = shared_embedder if shared_embedder is not None else create_face_embedder(config)
-    liveness_gate = LivenessGate(config.liveness) if config.liveness.enabled else None
     duration_seconds = max(1.0, len(frame_paths) * MIN_SAMPLE_GAP_SECONDS)
     timeline = _normalized_timeline(challenge_timeline, duration_seconds, trust_pose_metadata=trust_challenge_pose)
     result = VideoEnrollmentResult(
@@ -219,7 +212,6 @@ def enroll_from_frame_files(
             target_bucket=bucket,
             config=config,
             embedder=embedder,
-            liveness_gate=liveness_gate,
             result=result,
             trust_target_pose=bool(timeline_item.get("trusted_pose")),
         )
@@ -365,7 +357,6 @@ def _evaluate_frame(
     target_bucket: str,
     config: AppConfig,
     embedder: Any,
-    liveness_gate: LivenessGate | None,
     result: VideoEnrollmentResult,
     trust_target_pose: bool = False,
 ) -> VideoEnrollmentSample | None:
@@ -390,30 +381,7 @@ def _evaluate_frame(
         _reject(result, f"Face quality deferred: {reason}")
         return None
 
-    pad_bbox = det.pad_bbox
-    antispoof_score = None
-    liveness_status = "disabled"
-    liveness_variance = None
-    if liveness_gate is not None:
-        antispoof = liveness_gate.check_antispoof(frame, pad_bbox, track_id=1)
-        antispoof_score = antispoof.antispoof_score
-        liveness_status = antispoof.status
-        if not antispoof.is_live:
-            _reject(result, f"Liveness {antispoof.status}: {antispoof.reason or 'anti-spoof rejected frame'}")
-            return None
-
     observation: FaceObservation = embedder.embed_detection(det)
-    if liveness_gate is not None:
-        variance = liveness_gate.check_variance(
-            observation.embedding,
-            track_id=1,
-            antispoof_score=antispoof_score,
-        )
-        liveness_status = variance.status
-        liveness_variance = variance.variance
-        if not variance.is_live:
-            _reject(result, f"Liveness {variance.status}: {variance.reason or 'variance gate rejected frame'}")
-            return None
 
     quality_score, face_size = _quality_score(config, observation)
     if quality_score < MIN_QUALITY_SCORE:
@@ -434,9 +402,6 @@ def _evaluate_frame(
         face_size=face_size,
         frame_index=int(frame_index),
         timestamp_ms=float(timestamp_ms),
-        liveness_status=liveness_status,
-        liveness_score=antispoof_score,
-        liveness_variance=liveness_variance,
         embedding_norm=observation.embedding_norm,
         pose_bucket=pose_bucket,
         pose_yaw_deg=None if pose is None else pose.yaw_deg,
@@ -620,7 +585,6 @@ def _build_curated_samples(samples: list[VideoEnrollmentSample]) -> tuple[list[E
                 embedding=np.asarray(centroid, dtype=np.float32),
                 quality_score=float(np.mean([sample.quality_score or 0.0 for sample in curated_samples])),
                 usefulness=float(np.mean([sample.usefulness or sample.quality_score or 0.0 for sample in curated_samples])),
-                liveness_status="template",
                 pose_bucket="template",
                 bucket="template",
                 is_template=True,
@@ -635,8 +599,6 @@ def _enrollment_sample_from_video_sample(sample: VideoEnrollmentSample, *, is_te
         embedding=np.asarray(sample.embedding, dtype=np.float32),
         quality_score=float(sample.quality_score),
         usefulness=float(sample.quality_score),
-        liveness_status=sample.liveness_status,
-        liveness_score=sample.liveness_score,
         embedding_norm=sample.embedding_norm,
         pose_bucket=sample.pose_bucket or sample.bucket,
         face_size=sample.face_size,
@@ -685,7 +647,7 @@ def _sample_payload(sample: VideoEnrollmentSample) -> dict[str, Any]:
     payload.pop("embedding", None)
     for key in ("quality_score", "face_confidence", "blur_score", "brightness_score", "timestamp_ms"):
         payload[key] = round(float(payload[key]), 3)
-    for key in ("liveness_score", "liveness_variance", "pose_yaw_deg", "pose_pitch_deg", "pose_roll_deg"):
+    for key in ("pose_yaw_deg", "pose_pitch_deg", "pose_roll_deg"):
         if payload[key] is not None:
             payload[key] = round(float(payload[key]), 4)
     return payload

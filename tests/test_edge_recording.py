@@ -1,0 +1,96 @@
+from pathlib import Path
+import json
+
+import numpy as np
+
+from smartcampus.edge.recording import (
+    DualPreviewRecorder,
+    delete_recording,
+    list_recordings,
+    load_manifest,
+    update_recording_label,
+)
+from smartcampus.preview_ipc import PreviewFrame
+
+
+class _FakeWriter:
+    def __init__(self) -> None:
+        self.frames = 0
+
+    def write(self, _frame: np.ndarray) -> None:
+        self.frames += 1
+
+    def release(self) -> None:
+        pass
+
+
+def _preview(slot: str, sequence: int, captured_at_ns: int) -> PreviewFrame:
+    return PreviewFrame(
+        slot_id=slot,
+        sequence=sequence,
+        frame_index=sequence // 2,
+        captured_at_ns=captured_at_ns,
+        published_at_ns=captured_at_ns + 1,
+        frame=np.full((24, 32, 3), sequence, dtype=np.uint8),
+    )
+
+
+def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=2)
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return _FakeWriter(), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    session_dir = recorder.start(camera_metadata={"A": {"role": "inside"}})
+    assert recorder.submit(
+        _preview("A", 2, 1_000),
+        _preview("B", 2, 1_100),
+        tracks={"A": {"matched": True, "tracks": [{"track_id": 7}]}, "B": {}},
+    )
+    assert not recorder.submit(_preview("A", 2, 1_000), _preview("B", 2, 1_100))
+    assert recorder.submit(_preview("A", 4, 2_000), _preview("B", 4, 2_300))
+    recorder.stop()
+
+    manifest = load_manifest(session_dir)
+    assert manifest["state"] == "complete"
+    assert manifest["paired_samples"] == 2
+    assert manifest["cameras"]["A"]["role"] == "inside"
+    assert manifest["videos"] == {"A": "camera_a.mp4", "B": "camera_b.mp4"}
+    samples = (session_dir / "samples.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(samples) == 2
+    assert json.loads(samples[0])["tracks"]["A"]["tracks"][0]["track_id"] == 7
+
+
+def test_recording_library_labels_and_deletes_take(tmp_path):
+    # Stopping without a frame still preserves an explicitly visible unlabeled take.
+    recorder = DualPreviewRecorder(tmp_path)
+    session_dir = recorder.start()
+    recorder.stop()
+
+    manifest = update_recording_label(
+        session_dir,
+        classification="Approach then turn away",
+        subject="unknown person",
+        notes="Paused at the doorway.",
+    )
+    assert manifest["label"]["classification"] == "Approach then turn away"
+    assert list_recordings(tmp_path)[0][0] == session_dir
+
+    delete_recording(tmp_path, session_dir)
+    assert not session_dir.exists()
+
+
+def test_delete_rejects_path_outside_library(tmp_path):
+    outside = tmp_path.parent / "not-a-recording"
+    outside.mkdir(exist_ok=True)
+    (outside / "manifest.json").write_text("{}", encoding="utf-8")
+
+    try:
+        delete_recording(tmp_path, outside)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Expected an outside-library path to be rejected")

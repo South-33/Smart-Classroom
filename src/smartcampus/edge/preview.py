@@ -1,0 +1,191 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+import threading
+import time
+from typing import Callable, Iterable
+
+import cv2
+import numpy as np
+
+from .recognition import RecognitionSnapshot
+from ..body_pose import COCO_SKELETON
+from ..preview_ipc import PreviewStreamWriter
+
+
+@dataclass(frozen=True, slots=True)
+class PreviewItem:
+    slot_id: str
+    frame_index: int
+    captured_at: float
+    frame: np.ndarray
+    snapshots: tuple[RecognitionSnapshot, ...]
+
+
+def resize_preview(
+    frame: np.ndarray,
+    *,
+    max_width: int,
+    max_height: int,
+) -> tuple[np.ndarray, float]:
+    height, width = frame.shape[:2]
+    scale = min(1.0, max_width / max(1, width), max_height / max(1, height))
+    if scale >= 1.0:
+        return np.ascontiguousarray(frame), 1.0
+    size = (max(1, round(width * scale)), max(1, round(height * scale)))
+    return cv2.resize(frame, size, interpolation=cv2.INTER_AREA), scale
+
+
+def annotate_preview(
+    frame: np.ndarray,
+    snapshots: Iterable[RecognitionSnapshot],
+    *,
+    scale: float,
+) -> np.ndarray:
+    items = list(snapshots)
+    if not items:
+        return frame
+    rendered = frame.copy()
+    for snapshot in items:
+        keypoints = snapshot.pose_keypoints
+        if keypoints is not None:
+            scaled_points = [
+                (
+                    int(round(point[0] * scale)),
+                    int(round(point[1] * scale)),
+                    float(point[2]),
+                )
+                for point in keypoints
+            ]
+            for first, second in COCO_SKELETON:
+                if (
+                    first >= len(scaled_points)
+                    or second >= len(scaled_points)
+                    or scaled_points[first][2] < 0.35
+                    or scaled_points[second][2] < 0.35
+                ):
+                    continue
+                cv2.line(
+                    rendered,
+                    scaled_points[first][:2],
+                    scaled_points[second][:2],
+                    (255, 170, 40),
+                    1,
+                    cv2.LINE_AA,
+                )
+            for x, y, confidence in scaled_points:
+                if confidence >= 0.35:
+                    cv2.circle(rendered, (x, y), 2, (255, 210, 80), -1, cv2.LINE_AA)
+        x1, y1, x2, y2 = (
+            int(round(value * scale))
+            for value in snapshot.bbox
+        )
+        color = (70, 220, 120) if snapshot.is_known else (0, 190, 255)
+        cv2.rectangle(rendered, (x1, y1), (x2, y2), color, 2)
+        cv2.putText(
+            rendered,
+            (
+                f"{snapshot.label} #{snapshot.track_id}"
+                if snapshot.pose_direction is None
+                else f"{snapshot.label} #{snapshot.track_id} | {snapshot.pose_direction}"
+            ),
+            (max(0, x1), max(18, y1 - 6)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.48,
+            color,
+            1,
+            cv2.LINE_AA,
+        )
+    return rendered
+
+
+class PreviewPublisher:
+    """Rate-limited latest-only preview renderer outside the inference thread."""
+
+    def __init__(
+        self,
+        slot_ids: tuple[str, ...],
+        *,
+        ipc_dir: Path,
+        fps: float = 12.0,
+        max_width: int = 960,
+        max_height: int = 540,
+        timing_callback: Callable[[float], None] | None = None,
+    ) -> None:
+        self.slot_ids = slot_ids
+        self.interval = 1.0 / max(1.0, min(30.0, float(fps)))
+        self.max_width = int(max_width)
+        self.max_height = int(max_height)
+        self.timing_callback = timing_callback
+        self.writers = {
+            slot_id: PreviewStreamWriter(
+                slot_id,
+                ipc_dir=ipc_dir,
+                max_width=self.max_width,
+                max_height=self.max_height,
+            )
+            for slot_id in slot_ids
+        }
+        self.last_frame_indices = {slot_id: -1 for slot_id in slot_ids}
+        self._latest: dict[str, PreviewItem] = {}
+        self._condition = threading.Condition()
+        self._stop = False
+        self._thread = threading.Thread(
+            target=self._run,
+            name="preview-publisher",
+            daemon=True,
+        )
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def submit(self, item: PreviewItem) -> None:
+        with self._condition:
+            self._latest[item.slot_id] = item
+            self._condition.notify()
+
+    def close(self) -> None:
+        with self._condition:
+            self._stop = True
+            self._condition.notify_all()
+        if self._thread.ident is not None:
+            self._thread.join(timeout=2.0)
+        for writer in self.writers.values():
+            writer.close()
+
+    def _run(self) -> None:
+        next_publish = time.monotonic()
+        while True:
+            with self._condition:
+                self._condition.wait_for(
+                    lambda: self._stop or bool(self._latest),
+                    timeout=0.25,
+                )
+                if self._stop:
+                    return
+                now = time.monotonic()
+                wait = next_publish - now
+                if wait > 0.0:
+                    self._condition.wait_for(lambda: self._stop, timeout=wait)
+                    if self._stop:
+                        return
+                items = self._latest
+                self._latest = {}
+            started = time.perf_counter()
+            for item in items.values():
+                preview, scale = resize_preview(
+                    item.frame,
+                    max_width=self.max_width,
+                    max_height=self.max_height,
+                )
+                preview = annotate_preview(preview, item.snapshots, scale=scale)
+                self.writers[item.slot_id].publish(
+                    preview,
+                    frame_index=item.frame_index,
+                    captured_at_ns=int(item.captured_at * 1_000_000_000),
+                )
+                self.last_frame_indices[item.slot_id] = item.frame_index
+            if self.timing_callback is not None:
+                self.timing_callback((time.perf_counter() - started) * 1000.0)
+            next_publish = time.monotonic() + self.interval

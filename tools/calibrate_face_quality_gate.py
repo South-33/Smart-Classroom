@@ -21,7 +21,7 @@ if str(SRC_DIR) not in sys.path:
 from smartcampus.backends.factory import create_face_embedder  # noqa: E402
 from smartcampus.config import load_config_payload  # noqa: E402
 from smartcampus.face_quality import FaceQualityGate  # noqa: E402
-from smartcampus.runtime import SmartCampusRuntime  # noqa: E402
+from smartcampus.identity import EnrollmentRegistry  # noqa: E402
 
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
@@ -106,7 +106,6 @@ def _row_from_result(
         row.update(
             {
                 "quality_passed": False,
-                "usable_for_liveness": False,
                 "usable_for_face_id": False,
                 "quality_score": None,
                 "quality_reasons": rejection or "detect_failed",
@@ -116,7 +115,6 @@ def _row_from_result(
     row.update(
         {
             "quality_passed": bool(quality.passed),
-            "usable_for_liveness": bool(quality.usable_for_liveness),
             "usable_for_face_id": bool(quality.usable_for_face_id),
             "quality_score": quality.quality_score,
             "quality_reasons": "|".join(quality.reasons),
@@ -320,8 +318,10 @@ def run(
     gate = FaceQualityGate(config.face_quality)
     store = None
     if match_all:
-        runtime = SmartCampusRuntime(config_path=None)
-        store = runtime.store_for_config(config)
+        registry = EnrollmentRegistry.load(
+            ROOT_DIR / "data" / "runtime" / "enrollment_registry.json"
+        )
+        store = registry.get_store(embedder.backend_id)
 
     rows: list[dict[str, Any]] = []
     source_stats: dict[str, Counter[str]] = defaultdict(Counter)

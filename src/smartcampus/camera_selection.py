@@ -36,10 +36,10 @@ def default_camera_indices(cameras: list[dict]) -> dict[str, int | None]:
 
     secondary = first_matching(is_arducam_camera)
     if secondary is None:
-        secondary = first_matching(lambda item: item.get("doorway_role") == "outside_cam")
+        secondary = first_matching(lambda item: item.get("role") == "outside_cam")
 
     excluded = set() if secondary is None else {secondary}
-    primary = first_matching(lambda item: item.get("doorway_role") == "inside_cam", exclude=excluded)
+    primary = first_matching(lambda item: item.get("role") == "inside_cam", exclude=excluded)
     if primary is None:
         primary = first_matching(
             lambda item: item.get("profile_id") not in {None, "", "default"} and not is_virtual(item),
@@ -54,7 +54,7 @@ def default_camera_indices(cameras: list[dict]) -> dict[str, int | None]:
         secondary = None
     excluded = {primary}
     if secondary is None:
-        secondary = first_matching(lambda item: item.get("doorway_role") == "outside_cam", exclude=excluded)
+        secondary = first_matching(lambda item: item.get("role") == "outside_cam", exclude=excluded)
     if secondary is None:
         secondary = first_matching(
             lambda item: item.get("profile_id") not in {None, "", "default"} and not is_virtual(item),

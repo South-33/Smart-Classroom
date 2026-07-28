@@ -7,30 +7,29 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-from smartcampus.backends import ADAFACE_BACKEND_ID, INSIGHTFACE_BACKEND_ID, OPENCV_SFACE_BACKEND_ID, backend_id_for_name
+from smartcampus.backends import ADAFACE_BACKEND_ID, backend_id_for_name
 from smartcampus.backends.adaface_embedder import AdaFaceEmbedder, _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
 from smartcampus.backends import factory
-from smartcampus.backends import insightface_embedder
+from smartcampus.backends import scrfd_runtime
 from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape, warmup_tensorrt_detector
-from smartcampus.backends.ultralytics_batched import common_detector_imgsz
-from smartcampus.config import AppConfig, CameraConfig, DoorwayConfig, FaceConfig, ModelConfig
+from smartcampus.backends.ultralytics_batched import (
+    UltralyticsBatchedByteTracker,
+    common_detector_imgsz,
+)
+from smartcampus.config import AppConfig, CameraConfig, FaceConfig, ModelConfig
 from smartcampus.utils import motion_anisotropy_score
-from tools.export_antispoof_mn3 import _auto_detect_kprokofi_config
 
 
 def make_config(face_backend: str) -> AppConfig:
     return AppConfig(
-        model=ModelConfig(face_backend=face_backend, adaface_model_path="data/models/adaface_ir101_ms1mv2.pt"),
-        doorway=DoorwayConfig(),
+        model=ModelConfig(face_backend=face_backend, adaface_model_path="models/face/adaface_ir101_ms1mv2.pt"),
         face=FaceConfig(),
         camera=CameraConfig()
     )
 
 
-def test_backend_id_for_name_supports_all_configured_backends() -> None:
-    assert backend_id_for_name("insightface") == INSIGHTFACE_BACKEND_ID
+def test_backend_id_for_name_supports_production_backend() -> None:
     assert backend_id_for_name("adaface") == ADAFACE_BACKEND_ID
-    assert backend_id_for_name("opencv_sface") == OPENCV_SFACE_BACKEND_ID
 
 
 def test_create_face_embedder_selects_adaface(monkeypatch) -> None:
@@ -45,7 +44,7 @@ def test_create_face_embedder_selects_adaface(monkeypatch) -> None:
     embedder = factory.create_face_embedder(make_config("adaface"))
 
     assert isinstance(embedder, DummyAdaFace)
-    assert captured["model_path"] == "data/models/adaface_ir101_ms1mv2.pt"
+    assert captured["model_path"] == "models/face/adaface_ir101_ms1mv2.pt"
 
 
 def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypatch) -> None:
@@ -142,6 +141,22 @@ def test_standalone_adaface_close_shuts_down_its_executor() -> None:
     assert calls == [{"wait": True, "cancel_futures": True}]
 
 
+def test_adaface_cuda_warmup_reserves_single_and_paired_shapes(monkeypatch) -> None:
+    embedder = object.__new__(AdaFaceEmbedder)
+    embedder.max_embedding_batch_size = 2
+    warmed_shapes: list[tuple[int, ...]] = []
+
+    monkeypatch.setattr(
+        embedder,
+        "_forward_model",
+        lambda batch: warmed_shapes.append(tuple(batch.shape)),
+    )
+
+    embedder._warm_up_cuda_model()
+
+    assert warmed_shapes == [(1, 3, 112, 112), (2, 3, 112, 112)]
+
+
 def test_adaface_embedding_batch_limit_preserves_order(monkeypatch) -> None:
     embedder = object.__new__(AdaFaceEmbedder)
     embedder.max_embedding_batch_size = 2
@@ -163,10 +178,10 @@ def test_adaface_embedding_batch_limit_preserves_order(monkeypatch) -> None:
 
 
 def test_tensor_rt_face_provider_uses_fp32_engine_cache(monkeypatch, tmp_path) -> None:
-    monkeypatch.setattr(insightface_embedder.os, "name", "posix")
-    monkeypatch.setenv(insightface_embedder.TRT_CACHE_ENV, str(tmp_path))
+    monkeypatch.setattr(scrfd_runtime.os, "name", "posix")
+    monkeypatch.setenv(scrfd_runtime.TRT_CACHE_ENV, str(tmp_path))
 
-    providers = insightface_embedder.resolve_face_providers(
+    providers = scrfd_runtime.resolve_face_providers(
         ("TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider")
     )
 
@@ -189,20 +204,6 @@ def test_adaface_alignment_padding_keeps_template_centered() -> None:
     assert np.linalg.norm(padded[0] - _ALIGNMENT_OUTPUT_CENTER) < np.linalg.norm(_ARCFACE_REFERENCE_POINTS[0] - _ALIGNMENT_OUTPUT_CENTER)
 
 
-def test_auto_detect_kprokofi_config_prefers_configs_directory(tmp_path) -> None:
-    repo_root = tmp_path / "kprokofi"
-    configs_dir = repo_root / "configs"
-    configs_dir.mkdir(parents=True)
-    preferred = configs_dir / "config.py"
-    fallback = repo_root / "config.py"
-    preferred.write_text("# preferred\n", encoding="utf-8")
-    fallback.write_text("# fallback\n", encoding="utf-8")
-
-    detected = _auto_detect_kprokofi_config(repo_root)
-
-    assert detected == preferred
-
-
 def test_detector_imgsz_for_shape_caps_longest_side_preserving_aspect_ratio() -> None:
     assert detector_imgsz_for_shape((1536, 2048, 3), 640) == (480, 640)
     assert detector_imgsz_for_shape((1080, 1920, 3), 960) == (544, 960)
@@ -217,6 +218,50 @@ def test_common_detector_imgsz_uses_smallest_mixed_aspect_canvas() -> None:
     assert common_detector_imgsz([(608, 800), (448, 800)]) == (608, 800)
     assert common_detector_imgsz([(448, 800), (448, 800)]) == (448, 800)
     assert common_detector_imgsz([(608, 800), None]) is None
+
+
+def test_empty_bytetrack_update_is_needed_only_with_live_tracker_state() -> None:
+    empty = SimpleNamespace(tracked_stracks=[], lost_stracks=[])
+    tracked = SimpleNamespace(tracked_stracks=[object()], lost_stracks=[])
+    lost = SimpleNamespace(tracked_stracks=[], lost_stracks=[object()])
+
+    assert not UltralyticsBatchedByteTracker._tracker_has_live_state(empty)
+    assert UltralyticsBatchedByteTracker._tracker_has_live_state(tracked)
+    assert UltralyticsBatchedByteTracker._tracker_has_live_state(lost)
+
+
+def test_empty_scene_skips_bytetrack_update_and_cpu_box_transfer() -> None:
+    class EmptyBoxes:
+        def __len__(self):
+            return 0
+
+        def cpu(self):
+            raise AssertionError("empty boxes should not be copied to CPU")
+
+    class FakeModel:
+        def predict(self, _frames, **_kwargs):
+            return [SimpleNamespace(boxes=EmptyBoxes(), names={0: "person"})]
+
+    class EmptyTracker:
+        tracked_stracks = []
+        lost_stracks = []
+
+        def update(self, _boxes, *, img):
+            raise AssertionError("stateless empty tracker should not be updated")
+
+    backend = object.__new__(UltralyticsBatchedByteTracker)
+    backend.model = FakeModel()
+    backend.trackers = [EmptyTracker()]
+    backend.confidence = 0.25
+    backend.detector_max_side = None
+    backend.detector_iou = None
+    backend.last_predict_ms = 0.0
+    backend.last_tracking_ms = 0.0
+
+    results = backend.track_frames([np.zeros((32, 32, 3), dtype=np.uint8)])
+
+    assert results[0].person_tracks == []
+    assert backend.last_tracking_ms >= 0.0
 
 
 def test_tensorrt_detector_warmup_reserves_requested_batch_and_shape() -> None:

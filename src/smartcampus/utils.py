@@ -50,43 +50,6 @@ def clamp_box(bbox: tuple[int, int, int, int], width: int, height: int) -> tuple
     return x1, y1, x2, y2
 
 
-def pad_bbox_from_landmarks(
-    landmarks: np.ndarray,
-    frame_shape: tuple[int, int],
-    *,
-    x_pad_ratio: float = 0.25,
-    top_pad_ratio: float = 0.60,
-    bottom_pad_ratio: float = 0.40,
-) -> tuple[int, int, int, int]:
-    points = np.asarray(landmarks, dtype=np.float32).reshape(-1, 2)
-    min_x = float(points[:, 0].min())
-    max_x = float(points[:, 0].max())
-    min_y = float(points[:, 1].min())
-    max_y = float(points[:, 1].max())
-    span_x = max(1.0, max_x - min_x)
-    span_y = max(1.0, max_y - min_y)
-
-    bbox = (
-        int(round(min_x - span_x * x_pad_ratio)),
-        int(round(min_y - span_y * top_pad_ratio)),
-        int(round(max_x + span_x * x_pad_ratio)),
-        int(round(max_y + span_y * bottom_pad_ratio)),
-    )
-    frame_height, frame_width = frame_shape
-    return clamp_box(bbox, frame_width, frame_height)
-
-
-def normalized_axis_position(
-    bbox: tuple[int, int, int, int], frame_width: int, frame_height: int, axis: str
-) -> float:
-    x1, y1, x2, y2 = bbox
-    if axis == "y":
-        center = (y1 + y2) / 2.0
-        return center / max(1, frame_height)
-    center = (x1 + x2) / 2.0
-    return center / max(1, frame_width)
-
-
 def json_ready_float_list(embedding: np.ndarray) -> list[float]:
     return [float(value) for value in embedding.tolist()]
 

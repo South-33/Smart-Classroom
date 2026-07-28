@@ -7,12 +7,16 @@ from functools import lru_cache
 import queue
 import threading
 import time
-from typing import Callable, Sequence
+from typing import Callable, Protocol, Sequence
 
 import numpy as np
 
 from .config import AdaptiveExposureConfig, CameraProfile
-from .types import TrackSnapshot
+
+
+class ExposureTrack(Protocol):
+    bbox: tuple[int, int, int, int]
+    face_bbox: tuple[int, int, int, int] | None
 
 logger = logging.getLogger(__name__)
 
@@ -161,7 +165,7 @@ class AdaptiveExposureController:
     def observe(
         self,
         frame: np.ndarray,
-        snapshots: Sequence[TrackSnapshot],
+        snapshots: Sequence[ExposureTrack],
         *,
         now: float | None = None,
         captured_at: float | None = None,
@@ -185,7 +189,7 @@ class AdaptiveExposureController:
     def _observe_locked(
         self,
         frame: np.ndarray,
-        snapshots: Sequence[TrackSnapshot],
+        snapshots: Sequence[ExposureTrack],
         *,
         now: float | None = None,
         captured_at: float | None = None,
@@ -897,7 +901,7 @@ def _get_uvc_control_bounds(camera_index: int, name: str) -> tuple[int, int] | N
 
 def _metering_regions(
     frame_shape: tuple[int, ...],
-    snapshots: Sequence[TrackSnapshot],
+    snapshots: Sequence[ExposureTrack],
     config: AdaptiveExposureConfig,
 ) -> tuple[str, list[_MeteringRegion]]:
     height, width = frame_shape[:2]

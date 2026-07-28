@@ -13,13 +13,27 @@ from .types import MatchResult
 from .utils import cosine_similarity, json_ready_float_list
 
 
+def _atomic_json_write(target: Path, payload: dict) -> None:
+    """Replace a JSON document without exposing a partial registry to readers."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix(
+        target.suffix + f".{os.getpid()}.{threading.get_ident()}.tmp"
+    )
+    try:
+        with temporary.open("w", encoding="utf-8", newline="\n") as handle:
+            json.dump(payload, handle, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 @dataclass(slots=True)
 class EnrollmentSample:
     embedding: np.ndarray
     quality_score: float | None = None
     usefulness: float | None = None
-    liveness_status: str | None = None
-    liveness_score: float | None = None
     embedding_norm: float | None = None
     pose_bucket: str | None = None
     face_size: int | None = None
@@ -41,6 +55,32 @@ class EnrollmentRecord:
     samples: list[EnrollmentSample] | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class EnrollmentSnapshot:
+    """Immutable matcher generation swapped after a registry mutation."""
+
+    revision: int
+    embedding_backend: str | None
+    identities: tuple[tuple[str, tuple[np.ndarray, ...]], ...]
+
+    def match(
+        self,
+        embedding: np.ndarray,
+        threshold: float,
+        embedding_backend: str,
+    ) -> MatchResult:
+        if self.embedding_backend not in {None, embedding_backend}:
+            return _empty_match("incompatible_backend")
+        if not self.identities:
+            return _empty_match("no_enrollment")
+        label_scores = {
+            label: max(cosine_similarity(embedding, candidate) for candidate in candidates)
+            for label, candidates in self.identities
+            if candidates
+        }
+        return _ranked_match(label_scores, threshold)
+
+
 class EnrollmentStore:
     def __init__(self, records: list[EnrollmentRecord] | None = None, embedding_backend: str | None = None) -> None:
         self.records = records or []
@@ -53,6 +93,30 @@ class EnrollmentStore:
         """Monotonic in-process generation used to invalidate live match evidence."""
         with self._lock:
             return self._revision
+
+    def labels(self) -> list[str]:
+        with self._lock:
+            return [record.label for record in self.records]
+
+    def identity_count(self) -> int:
+        with self._lock:
+            return len(self.records)
+
+    def snapshot(self) -> EnrollmentSnapshot:
+        with self._lock:
+            identities: list[tuple[str, tuple[np.ndarray, ...]]] = []
+            for record in self.records:
+                embeddings: list[np.ndarray] = []
+                for embedding in record.embeddings:
+                    frozen = np.asarray(embedding, dtype=np.float32).copy()
+                    frozen.setflags(write=False)
+                    embeddings.append(frozen)
+                identities.append((record.label, tuple(embeddings)))
+            return EnrollmentSnapshot(
+                revision=self._revision,
+                embedding_backend=self.embedding_backend,
+                identities=tuple(identities),
+            )
 
     def _mark_changed_locked(self) -> None:
         self._revision += 1
@@ -97,31 +161,23 @@ class EnrollmentStore:
         return cls(records, embedding_backend=embedding_backend)
 
     def save(self, path: str | Path) -> None:
-        target = Path(path)
-        target.parent.mkdir(parents=True, exist_ok=True)
         with self._lock:
             payload = self.to_payload()
-        temporary = target.with_suffix(
-            target.suffix + f".{os.getpid()}.{threading.get_ident()}.tmp"
-        )
-        try:
-            temporary.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-            temporary.replace(target)
-        finally:
-            temporary.unlink(missing_ok=True)
+        _atomic_json_write(Path(path), payload)
 
     def to_payload(self) -> dict:
-        return {
-            "embedding_backend": self.embedding_backend,
-            "identities": [
-                {
-                    "label": record.label,
-                    "embeddings": [json_ready_float_list(embedding) for embedding in record.embeddings],
-                    **({"samples": [_sample_to_payload(sample) for sample in record.samples]} if record.samples else {}),
-                }
-                for record in self.records
-            ]
-        }
+        with self._lock:
+            return {
+                "embedding_backend": self.embedding_backend,
+                "identities": [
+                    {
+                        "label": record.label,
+                        "embeddings": [json_ready_float_list(embedding) for embedding in record.embeddings],
+                        **({"samples": [_sample_to_payload(sample) for sample in record.samples]} if record.samples else {}),
+                    }
+                    for record in self.records
+                ]
+            }
 
     def add(self, label: str, embeddings: list[np.ndarray], embedding_backend: str) -> None:
         with self._lock:
@@ -237,10 +293,6 @@ class EnrollmentStore:
                 for record in self.records
             ]
 
-    def labels(self) -> list[str]:
-        with self._lock:
-            return [record.label for record in self.records]
-
     def has_label(self, label: str) -> bool:
         with self._lock:
             return self._find_record(label) is not None
@@ -250,82 +302,7 @@ class EnrollmentStore:
             return self.embedding_backend in {None, embedding_backend}
 
     def match(self, embedding: np.ndarray, threshold: float, embedding_backend: str) -> MatchResult:
-        with self._lock:
-            if self.embedding_backend not in {None, embedding_backend}:
-                return MatchResult(
-                    best_label=None,
-                    best_score=None,
-                    second_label=None,
-                    second_score=None,
-                    score_margin=None,
-                    accepted_label=None,
-                    is_known=False,
-                    status="incompatible_backend"
-                )
-            if not self.records:
-                return MatchResult(
-                    best_label=None,
-                    best_score=None,
-                    second_label=None,
-                    second_score=None,
-                    score_margin=None,
-                    accepted_label=None,
-                    is_known=False,
-                    status="no_enrollment"
-                )
-
-            label_scores: dict[str, float] = {}
-            for record in self.records:
-                for candidate in record.embeddings:
-                    score = cosine_similarity(embedding, candidate)
-                    previous_best = label_scores.get(record.label)
-                    if previous_best is None or score > previous_best:
-                        label_scores[record.label] = score
-
-            ranked_labels = sorted(label_scores.items(), key=lambda item: item[1], reverse=True)
-            best_label: str | None = None
-            best_score: float | None = None
-            second_label: str | None = None
-            second_score: float | None = None
-            if ranked_labels:
-                best_label, best_score = ranked_labels[0]
-            if len(ranked_labels) > 1:
-                second_label, second_score = ranked_labels[1]
-
-            if best_score is None:
-                return MatchResult(
-                    best_label=None,
-                    best_score=None,
-                    second_label=None,
-                    second_score=None,
-                    score_margin=None,
-                    accepted_label=None,
-                    is_known=False,
-                    status="no_enrollment"
-                )
-
-            score_margin = None if second_score is None else best_score - second_score
-            if best_score >= threshold and best_label is not None:
-                return MatchResult(
-                    best_label=best_label,
-                    best_score=best_score,
-                    second_label=second_label,
-                    second_score=second_score,
-                    score_margin=score_margin,
-                    accepted_label=best_label,
-                    is_known=True,
-                    status="accepted"
-                )
-            return MatchResult(
-                best_label=best_label,
-                best_score=best_score,
-                second_label=second_label,
-                second_score=second_score,
-                score_margin=score_margin,
-                accepted_label=None,
-                is_known=False,
-                status="below_threshold"
-            )
+        return self.snapshot().match(embedding, threshold, embedding_backend)
 
     def ensure_backend(self, embedding_backend: str) -> None:
         with self._lock:
@@ -353,6 +330,39 @@ class EnrollmentStore:
             )
 
 
+def _empty_match(status: str) -> MatchResult:
+    return MatchResult(
+        best_label=None,
+        best_score=None,
+        second_label=None,
+        second_score=None,
+        score_margin=None,
+        accepted_label=None,
+        is_known=False,
+        status=status,
+    )
+
+
+def _ranked_match(label_scores: dict[str, float], threshold: float) -> MatchResult:
+    ranked = sorted(label_scores.items(), key=lambda item: item[1], reverse=True)
+    if not ranked:
+        return _empty_match("no_enrollment")
+    best_label, best_score = ranked[0]
+    second_label, second_score = (ranked[1] if len(ranked) > 1 else (None, None))
+    margin = None if second_score is None else best_score - second_score
+    accepted = best_score >= threshold
+    return MatchResult(
+        best_label=best_label,
+        best_score=best_score,
+        second_label=second_label,
+        second_score=second_score,
+        score_margin=margin,
+        accepted_label=best_label if accepted else None,
+        is_known=accepted,
+        status="accepted" if accepted else "below_threshold",
+    )
+
+
 class EnrollmentRegistry:
     def __init__(self, stores: dict[str, EnrollmentStore] | None = None) -> None:
         self.stores = stores or {}
@@ -377,16 +387,29 @@ class EnrollmentRegistry:
         return cls({})
 
     def save(self, path: str | Path) -> None:
-        target = Path(path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        payload = {
+        payload = self._payload()
+        _atomic_json_write(Path(path), payload)
+
+    def save_with_store(self, path: str | Path, store: EnrollmentStore) -> None:
+        """Persist a staged store before making it visible to live matching."""
+        backend = store.embedding_backend
+        if backend is None:
+            raise ValueError("Enrollment store must declare an embedding backend")
+        _atomic_json_write(Path(path), self._payload({backend: store}))
+
+    def _payload(
+        self,
+        replacements: dict[str, EnrollmentStore] | None = None,
+    ) -> dict:
+        stores = dict(self.stores)
+        stores.update(replacements or {})
+        return {
             "stores": [
-                self.stores[backend].to_payload()
-                for backend in sorted(self.stores)
-                if self.stores[backend].embedding_backend is not None
+                stores[backend].to_payload()
+                for backend in sorted(stores)
+                if stores[backend].embedding_backend is not None
             ]
         }
-        target.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
     def get_store(self, embedding_backend: str) -> EnrollmentStore:
         if embedding_backend not in self.stores:
@@ -436,8 +459,6 @@ def _load_samples(payload: object) -> list[EnrollmentSample] | None:
                 embedding=np.asarray(item["embedding"], dtype=np.float32),
                 quality_score=_optional_float(item.get("quality_score")),
                 usefulness=_optional_float(item.get("usefulness")),
-                liveness_status=None if item.get("liveness_status") is None else str(item.get("liveness_status")),
-                liveness_score=_optional_float(item.get("liveness_score")),
                 embedding_norm=_optional_float(item.get("embedding_norm")),
                 pose_bucket=None if item.get("pose_bucket") is None else str(item.get("pose_bucket")),
                 face_size=None if item.get("face_size") is None else int(item.get("face_size")),
@@ -460,8 +481,6 @@ def _sample_to_payload(sample: EnrollmentSample) -> dict:
         "embedding": json_ready_float_list(sample.embedding),
         "quality_score": sample.quality_score,
         "usefulness": sample.usefulness,
-        "liveness_status": sample.liveness_status,
-        "liveness_score": sample.liveness_score,
         "embedding_norm": sample.embedding_norm,
         "pose_bucket": sample.pose_bucket,
         "face_size": sample.face_size,
@@ -482,8 +501,6 @@ def _copy_sample(sample: EnrollmentSample) -> EnrollmentSample:
         embedding=np.array(sample.embedding, dtype=np.float32, copy=True),
         quality_score=sample.quality_score,
         usefulness=sample.usefulness,
-        liveness_status=sample.liveness_status,
-        liveness_score=sample.liveness_score,
         embedding_norm=sample.embedding_norm,
         pose_bucket=sample.pose_bucket,
         face_size=sample.face_size,

@@ -1,18 +1,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import time
 from typing import Any
 
 import numpy as np
 
 from .ultralytics_tracker import PERSON_CLASS_NAME, detector_imgsz_for_shape, warmup_tensorrt_detector
-from ..types import PersonTrack, SceneDetection
+from ..body_pose import PoseKeypoints, estimate_pose_direction
+from ..types import PersonTrack
 
 
 @dataclass(slots=True)
 class BatchedTrackResult:
     person_tracks: list[PersonTrack]
-    non_person_detections: list[SceneDetection]
     detector_imgsz: tuple[int, int] | None
 
 
@@ -36,6 +37,7 @@ class UltralyticsBatchedByteTracker:
         model_name: str,
         tracker_name: str,
         confidence: float,
+        task: str = "detect",
         detector_max_side: int | None = None,
         detector_iou: float | None = None,
         stream_count: int = 2,
@@ -50,7 +52,10 @@ class UltralyticsBatchedByteTracker:
         except ImportError as exc:
             raise RuntimeError("Ultralytics is not installed. Run: pip install -e .[prototype]") from exc
 
-        self.model = YOLO(model_name, task="detect")
+        self.task = str(task).strip().lower()
+        if self.task not in {"detect", "pose"}:
+            raise ValueError("task must be 'detect' or 'pose'")
+        self.model = YOLO(model_name, task=self.task)
         warmup_tensorrt_detector(
             self.model,
             model_name,
@@ -68,6 +73,8 @@ class UltralyticsBatchedByteTracker:
         self.confidence = confidence
         self.detector_max_side = detector_max_side
         self.detector_iou = detector_iou
+        self.last_predict_ms = 0.0
+        self.last_tracking_ms = 0.0
 
     def set_frame_rates(
         self,
@@ -110,6 +117,8 @@ class UltralyticsBatchedByteTracker:
         detector_imgszs = [detector_imgsz_for_shape(frame.shape, self.detector_max_side) for frame in frames]
         predict_kwargs: dict[str, Any] = {
             "conf": self.confidence,
+            "classes": [0],
+            "max_det": 50,
             "verbose": False,
         }
         if self.detector_iou is not None:
@@ -120,51 +129,103 @@ class UltralyticsBatchedByteTracker:
             # A mixed 4:3 + 16:9 pair at max_side=800 needs only 608x800,
             # rather than falling back to an unnecessarily square 800x800.
             predict_kwargs["imgsz"] = batch_imgsz
+        predict_started = time.perf_counter()
         results = self.model.predict(frames, **predict_kwargs)
+        self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
+        tracking_started = time.perf_counter()
         output: list[BatchedTrackResult] = []
         for stream_index, frame, result, detector_imgsz in zip(stream_indices, frames, results, detector_imgszs, strict=True):
             tracker = self.trackers[min(int(stream_index), len(self.trackers) - 1)]
-            tracked = tracker.update(result.boxes.cpu(), img=frame)
+            if len(result.boxes) == 0 and not self._tracker_has_live_state(tracker):
+                # An empty update is useful only while ByteTrack has a tracked or
+                # lost object to age. Avoid the CPU transfer and tracker machinery
+                # for the common empty-scene case.
+                tracked = np.empty((0, 7), dtype=np.float32)
+            else:
+                tracked = tracker.update(result.boxes.cpu(), img=frame)
             active_track_ids = {
                 int(t.track_id)
                 for t in getattr(tracker, "tracked_stracks", [])
                 if getattr(t, "is_activated", True)
             }
+            pose_data = self._pose_data(result)
             person_tracks: list[PersonTrack] = []
-            non_person_detections: list[SceneDetection] = []
             for row in tracked:
                 x1, y1, x2, y2, track_id, score, class_id = row[:7]
                 if active_track_ids and int(track_id) not in active_track_ids:
                     continue
                 class_index = int(class_id)
                 class_name = self._class_name(result.names, class_index)
-                detection = SceneDetection(
-                    bbox=(int(round(x1)), int(round(y1)), int(round(x2)), int(round(y2))),
-                    confidence=float(score),
-                    class_id=class_index,
-                    class_name=class_name,
-                    track_id=int(track_id),
+                if class_name != PERSON_CLASS_NAME:
+                    continue
+                bbox = (
+                    int(round(x1)),
+                    int(round(y1)),
+                    int(round(x2)),
+                    int(round(y2)),
                 )
-                if class_name == PERSON_CLASS_NAME:
-                    person_tracks.append(
-                        PersonTrack(
-                            track_id=int(track_id),
-                            bbox=detection.bbox,
-                            confidence=detection.confidence,
-                            class_id=detection.class_id,
-                            class_name=detection.class_name,
-                        )
+                pose_keypoints = self._pose_for_tracked_row(row, pose_data)
+                person_tracks.append(
+                    PersonTrack(
+                        track_id=int(track_id),
+                        bbox=bbox,
+                        confidence=float(score),
+                        class_id=class_index,
+                        class_name=class_name,
+                        pose_keypoints=pose_keypoints,
+                        pose_direction=(
+                            None
+                            if pose_keypoints is None
+                            else estimate_pose_direction(pose_keypoints, bbox)
+                        ),
                     )
-                else:
-                    non_person_detections.append(detection)
+                )
             output.append(
                 BatchedTrackResult(
                     person_tracks=person_tracks,
-                    non_person_detections=non_person_detections,
                     detector_imgsz=detector_imgsz,
                 )
             )
+        self.last_tracking_ms = (time.perf_counter() - tracking_started) * 1000.0
         return output
+
+    def _pose_data(self, result: object) -> np.ndarray | None:
+        if getattr(self, "task", "detect") != "pose":
+            return None
+        keypoints = getattr(result, "keypoints", None)
+        data = getattr(keypoints, "data", None)
+        if data is None:
+            return None
+        return np.asarray(data.detach().cpu().numpy(), dtype=np.float32)
+
+    @staticmethod
+    def _pose_for_tracked_row(
+        row: np.ndarray,
+        pose_data: np.ndarray | None,
+    ) -> PoseKeypoints | None:
+        if pose_data is None or len(row) < 8:
+            return None
+        detection_index = int(round(float(row[7])))
+        if not 0 <= detection_index < len(pose_data):
+            return None
+        points = pose_data[detection_index]
+        if points.ndim != 2 or points.shape[1] < 2:
+            return None
+        return tuple(
+            (
+                float(point[0]),
+                float(point[1]),
+                float(point[2]) if len(point) >= 3 else 1.0,
+            )
+            for point in points
+        )
+
+    @staticmethod
+    def _tracker_has_live_state(tracker: object) -> bool:
+        return bool(
+            getattr(tracker, "tracked_stracks", ())
+            or getattr(tracker, "lost_stracks", ())
+        )
 
     def reset(self) -> None:
         for tracker in self.trackers:

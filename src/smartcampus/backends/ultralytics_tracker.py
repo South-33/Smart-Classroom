@@ -56,7 +56,7 @@ def warmup_tensorrt_detector(
         raise RuntimeError(
             f"TensorRT detector failed to initialize from '{model_name}'. "
             "Close other GPU workloads or rebuild the engine on this machine with "
-            "'python tools/jetson_prepare_yolo_engine.py --force --write-config'. "
+            "'python jetson/tools/jetson_prepare_yolo_engine.py --force --write-config'. "
             f"Original error: {exc}"
         ) from exc
 

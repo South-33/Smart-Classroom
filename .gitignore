@@ -20,7 +20,18 @@ web/.env.*
 .playwright-cli/
 data/
 output/
-models/
+models/*
+!models/README.md
+!models/person/
+!models/person/yolo26n.pt
+!models/person/yolo26s.pt
+!models/person/yolo26n-pose.pt
+!models/face/
+models/face/*
+!models/face/README.md
+!models/archive/
+models/archive/*
+!models/archive/README.md
 *.onnx
 *.engine
 
@@ -32,19 +43,15 @@ data/models/*
 !data/models/doorway_motion_outside_v1.onnx
 !data/models/doorway_motion_inside_v1.onnx
 tmp/
-scratch/
-Liveness test/
-Classroom + Doorway + Hall Lidar scan/
+data/evaluation/liveness/
+data/scenes/classroom_doorway_lidar/
 Arducam Noise/
 ardu_noise_capture_*/
 yolo11n.pt
 web/node_modules/
 web/dist/
-web/.agents/
-web/.claude/
 web/skills-lock.json
 web/convex/_generated/ai/
-student-app/node_modules/
 .expo/
 
 .vercel
