@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { action, internalMutation } from "./_generated/server";
+import { action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 
 const frameGuidanceMetadata = v.object({
@@ -80,6 +80,27 @@ export const reserveFrames = internalMutation({
   },
 });
 
+export const uploadedFrameKeys = internalQuery({
+  args: { sessionId: v.id("enrollmentSessions") },
+  handler: async (ctx, args) => {
+    const frames = await ctx.db
+      .query("enrollmentFrames")
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    return frames.filter((frame) => frame.uploaded).map((frame) => frame.objectKey);
+  },
+});
+
+export const markSourceMediaPurged = internalMutation({
+  args: { sessionId: v.id("enrollmentSessions") },
+  handler: async (ctx, args) => {
+    await ctx.db.patch(args.sessionId, {
+      sourceMediaState: "purged",
+      sourceMediaUpdatedAt: Date.now(),
+    });
+  },
+});
+
 export const createFrameUploadUrls = action({
   args: {
     sessionId: v.id("enrollmentSessions"),
@@ -136,5 +157,34 @@ export const createFrameDownloadUrls = action({
     return await _ctx.runAction(internal.r2Node.createFrameDownloadUrls, {
       objectKeys: args.objectKeys,
     }) as DownloadPlan;
+  },
+});
+
+function sourceMediaRetention(): "retain" | "purge_after_embedding" {
+  const policy = process.env.ENROLLMENT_SOURCE_RETENTION ?? "retain";
+  if (policy === "retain" || policy === "purge_after_embedding") return policy;
+  throw new Error("ENROLLMENT_SOURCE_RETENTION must be retain or purge_after_embedding");
+}
+
+export const finalizeSourceMediaForWorker = action({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    workerToken: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<{ retained: boolean; deleted: number }> => {
+    const expectedToken = process.env.MODEL_WORKER_TOKEN;
+    if (expectedToken && args.workerToken !== expectedToken) {
+      throw new Error("Invalid worker token");
+    }
+    if (sourceMediaRetention() === "retain") return { retained: true, deleted: 0 };
+    const objectKeys: string[] = await ctx.runQuery(
+      internal.r2.uploadedFrameKeys,
+      { sessionId: args.sessionId },
+    );
+    if (objectKeys.length) {
+      await ctx.runAction(internal.r2Node.deleteFrameObjects, { objectKeys });
+    }
+    await ctx.runMutation(internal.r2.markSourceMediaPurged, { sessionId: args.sessionId });
+    return { retained: false, deleted: objectKeys.length };
   },
 });

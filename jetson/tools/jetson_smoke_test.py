@@ -107,7 +107,7 @@ def _model_file_info() -> dict[str, Any]:
     paths = {
         "yolo26n": ROOT_DIR / "models/person/yolo26n.pt",
         "yolo26s": ROOT_DIR / "models/person/yolo26s.pt",
-        "adaface_ir101": ROOT_DIR / "models" / "face" / "adaface_ir101_ms1mv2.pt",
+        "adaface_ir101_webface12m": ROOT_DIR / "models" / "face" / "adaface_ir101_webface12m.pt",
     }
     return {
         name: {

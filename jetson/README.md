@@ -66,6 +66,16 @@ python jetson/tools/migrate_adaface_webface12m.py --audit-sources
 The R2 bucket must retain completed enrollment media for as long as a checkpoint
 migration may be needed; Convex session metadata alone cannot recreate embeddings.
 
+To deliberately begin a new checkpoint with no existing identities, use the
+guarded reset only after stopping the engine. It clears Convex and local vectors,
+leaves retained source photos alone, and selects WebFace12M for the next start:
+
+```bash
+systemctl --user stop smartcampus-engine.service
+python jetson/tools/reset_enrollment_identities.py --apply --confirm DELETE_ALL_IDENTITIES
+systemctl --user start smartcampus-engine.service
+```
+
 After the audit reports no missing identities, stop only the engine, apply the
 rebuild, then start it again. The kiosk and operator remain available:
 

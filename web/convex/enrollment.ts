@@ -21,30 +21,11 @@ export const createSession = mutation({
       targetCount: args.targetCount ?? 7,
       savedEmbeddingCount: 0,
       templateEmbeddingCount: 0,
+      sourceMediaState: "pending",
+      sourceMediaUpdatedAt: now,
       createdAt: now,
       updatedAt: now,
     });
-  },
-});
-
-export const listSessions = query({
-  args: { limit: v.optional(v.number()) },
-  handler: async (ctx, args) => {
-    const sessions = await ctx.db.query("enrollmentSessions").order("desc").take(args.limit ?? 30);
-    return sessions;
-  },
-});
-
-export const getSession = query({
-  args: { sessionId: v.id("enrollmentSessions") },
-  handler: async (ctx, args) => {
-    const session = await ctx.db.get(args.sessionId);
-    if (!session) return null;
-    const frames = await ctx.db
-      .query("enrollmentFrames")
-      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-      .collect();
-    return { ...session, frames };
   },
 });
 
@@ -142,6 +123,8 @@ export const markFramesUploaded = mutation({
       uploadedAt: now,
       updatedAt: now,
       frameCount: args.frames.length,
+      sourceMediaState: "retained",
+      sourceMediaUpdatedAt: now,
     });
   },
 });

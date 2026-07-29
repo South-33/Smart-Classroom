@@ -47,8 +47,8 @@ class _FaceDetection:
     landmarks: np.ndarray  # crop-relative 5-point landmarks
 
 
-ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_ms1mv2/resolve/main/pretrained_model/model.pt"
-DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / "models" / "face" / "adaface_ir101_ms1mv2.pt"
+ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_webface12m/resolve/main/pretrained_model/model.pt"
+DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / "models" / "face" / "adaface_ir101_webface12m.pt"
 ADAFACE_ALIGNMENT_PADDING_RATIO = 0.00
 _ARCFACE_REFERENCE_POINTS = np.asarray(
     [

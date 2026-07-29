@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { ConvexProvider, ConvexReactClient, useAction, useMutation } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import {
@@ -55,8 +55,6 @@ type EnrollmentResult = {
   coverage: CoverageBucket[];
 };
 
-type HealthState = "checking" | "ready" | "offline";
-type ClientConfig = { recommended_api_base?: string; api_bases?: string[] };
 type CapturedFrame = { blob: Blob; step: string; timestampMs: number; guidance?: FaceGuidanceResult };
 type FrameGuidanceMetadata = {
   poseBucket?: string;
@@ -84,7 +82,6 @@ type UploadProgress = {
   total: number;
   detail?: string;
 };
-type AppRoute = "station" | "student";
 type CaptureUx = "standard" | "nose-match" | "sweep";
 
 function inferApiBase(): string {
@@ -117,6 +114,7 @@ function cleanEnvValue(value: unknown): string {
 const API_BASE = inferApiBase();
 const CONVEX_URL = cleanEnvValue(import.meta.env.VITE_CONVEX_URL);
 const ENROLLMENT_STORAGE = cleanEnvValue(import.meta.env.VITE_ENROLLMENT_STORAGE);
+const convexClient = CONVEX_URL ? new ConvexReactClient(CONVEX_URL) : null;
 const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   video: {
     facingMode: "user",
@@ -152,12 +150,6 @@ function formatBucket(bucket: string): string {
   return bucket;
 }
 
-function formatBytes(bytes: number): string {
-  if (!bytes) return "--";
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 function formatCameraMode(settings: MediaTrackSettings, video: HTMLVideoElement | null): string {
   const width = Math.round(Number(settings.width || video?.videoWidth || 0));
   const height = Math.round(Number(settings.height || video?.videoHeight || 0));
@@ -166,25 +158,8 @@ function formatCameraMode(settings: MediaTrackSettings, video: HTMLVideoElement 
   return fps > 0 ? `${resolution} @ ${fps.toFixed(fps % 1 === 0 ? 0 : 1)} fps` : resolution;
 }
 
-function formatTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "--";
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-}
-
 function statusLabel(status: string): string {
   return status.replaceAll("_", " ");
-}
-
-function getStatusCopy(session: StudentEnrollmentSession): string {
-  if (session.status === "created") return "Starting session...";
-  if (session.status === "uploading") return "Uploading your photos...";
-  if (session.status === "uploaded") return "Photos uploaded! Processing...";
-  if (session.status === "waiting_for_video") return "Connecting to camera...";
-  if (session.status === "processing") return "Processing your enrollment...";
-  if (session.status === "completed") return "Enrollment completed successfully!";
-  if (session.status === "failed") return session.error ?? session.latest_rejection_reason ?? "Enrollment failed.";
-  return session.source_name ?? "Enrollment active.";
 }
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 30000): Promise<Response> {
@@ -378,17 +353,14 @@ function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMe
 }
 
 export default function App() {
-  if (CONVEX_URL && ENROLLMENT_STORAGE === "convex-r2") {
+  if (convexClient && ENROLLMENT_STORAGE === "convex-r2") {
     return (
-      <ConvexProvider client={new ConvexReactClient(CONVEX_URL)}>
-        <RoutedApp storageMode="convex-r2" />
+      <ConvexProvider client={convexClient}>
+        <ConvexStudentCapture ux="sweep" />
       </ConvexProvider>
     );
   }
-  if (isHostedEnrollmentPage()) {
-    return <HostedConfigError />;
-  }
-  return <RoutedApp storageMode="fastapi" />;
+  return <HostedConfigError />;
 }
 
 function HostedConfigError() {
@@ -409,66 +381,7 @@ function HostedConfigError() {
   );
 }
 
-function routeFromPathname(pathname: string): AppRoute {
-  if (pathname.includes("student")) return "student";
-  return "station";
-}
-
-function RoutedApp({ storageMode }: { storageMode: "fastapi" | "convex-r2" }) {
-  const [route, setRoute] = useState<AppRoute>(() => routeFromPathname(window.location.pathname));
-
-  function navigate(nextRoute: AppRoute) {
-    window.history.pushState(null, "", `/${nextRoute}`);
-    setRoute(nextRoute);
-  }
-
-  useEffect(() => {
-    if (route === "student" && window.location.pathname !== "/student") {
-      window.history.replaceState(null, "", "/student");
-    }
-    const onPopState = () => setRoute(routeFromPathname(window.location.pathname));
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, []);
-
-  return route === "student"
-    ? storageMode === "convex-r2"
-      ? <ConvexStudentCapture onNavigate={navigate} ux="sweep" />
-      : <StudentCapture onNavigate={navigate} storageMode="fastapi" ux="sweep" />
-    : <Station onNavigate={navigate} storageMode={storageMode} />;
-}
-
-function ConvexStationBridge({ setSessions }: { setSessions: (sessions: StudentEnrollmentSession[]) => void }) {
-  const convexSessions = useQuery(api.enrollment.listSessions, { limit: 30 });
-  useEffect(() => {
-    if (convexSessions) setSessions(convexSessions.map(mapConvexSession));
-  }, [convexSessions, setSessions]);
-  return null;
-}
-
-function mapConvexSession(session: any): StudentEnrollmentSession {
-  return {
-    session_id: session._id,
-    label: session.studentId,
-    status: session.status,
-    created_at: new Date(session.createdAt).toISOString(),
-    updated_at: new Date(session.updatedAt).toISOString(),
-    source_name: session.sourceName ?? null,
-    device_label: session.deviceLabel ?? null,
-    video_bytes: 0,
-    frame_count: session.frameCount ?? 0,
-    accepted_count: session.acceptedCount ?? 0,
-    target_count: session.targetCount ?? TARGET_FRAME_COUNT,
-    saved_embedding_count: session.savedEmbeddingCount ?? 0,
-    template_embedding_count: session.templateEmbeddingCount ?? 0,
-    quality_score: session.qualityScore ?? null,
-    latest_rejection_reason: session.latestRejectionReason ?? null,
-    error: session.error ?? null,
-    coverage: [],
-  };
-}
-
-function ConvexStudentCapture({ onNavigate, ux = "standard" }: { onNavigate: (route: AppRoute) => void; ux?: CaptureUx }) {
+function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
   const createSession = useMutation(api.enrollment.createSession);
   const createUploadUrls = useAction(api.r2.createFrameUploadUrls);
   const markFramesUploaded = useMutation(api.enrollment.markFramesUploaded);
@@ -573,109 +486,14 @@ function ConvexStudentCapture({ onNavigate, ux = "standard" }: { onNavigate: (ro
     });
   }
 
-  return <StudentCapture onNavigate={onNavigate} storageMode="convex-r2" uploadFramesOverride={uploadFrames} ux={ux} />;
-}
-
-function Station({ onNavigate, storageMode }: { onNavigate: (route: AppRoute) => void; storageMode: "fastapi" | "convex-r2" }) {
-  const [health, setHealth] = useState<HealthState>("checking");
-  const [sessions, setSessions] = useState<StudentEnrollmentSession[]>([]);
-  const [lastRefresh, setLastRefresh] = useState<string | null>(null);
-  const [phoneApiBase, setPhoneApiBase] = useState("Detecting laptop IP...");
-  const studentUrl = `${window.location.origin}/student`;
-
-  const activeSession = useMemo(
-    () => sessions.find((session) => ["processing", "waiting_for_video"].includes(session.status)) ?? sessions[0] ?? null,
-    [sessions]
-  );
-
-  async function refresh() {
-    try {
-      const [healthResponse, sessionsResponse, configResponse] = await Promise.all([
-        fetch(`${API_BASE}/api/health`),
-        fetch(`${API_BASE}/api/student-enrollment/sessions`),
-        fetch(`${API_BASE}/api/student-enrollment/client-config`)
-      ]);
-      setHealth(healthResponse.ok ? "ready" : "offline");
-      if (configResponse.ok) {
-        const config = (await configResponse.json()) as ClientConfig;
-        setPhoneApiBase(config.recommended_api_base ?? "http://YOUR_LAPTOP_IP:8000");
-      }
-      if (sessionsResponse.ok) {
-        const payload = (await sessionsResponse.json()) as { sessions?: StudentEnrollmentSession[] };
-        setSessions(payload.sessions ?? []);
-      }
-      setLastRefresh(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
-    } catch {
-      setHealth("offline");
-    }
-  }
-
-  useEffect(() => {
-    void refresh();
-    const interval = window.setInterval(() => void refresh(), 1200);
-    return () => window.clearInterval(interval);
-  }, []);
-
-  return (
-    <main className="station-shell">
-      {storageMode === "convex-r2" ? <ConvexStationBridge setSessions={setSessions} /> : null}
-      <header className="station-header">
-        <div>
-          <p>SmartCampus ID</p>
-          <h1>Enrollment Station</h1>
-        </div>
-        <div className="header-actions">
-          <button className="ghost-button" onClick={() => onNavigate("student")}>Open enrollment</button>
-          <div className={`health-pill ${storageMode === "convex-r2" ? "ready" : health}`}>
-            <span />{storageMode === "convex-r2" ? "Convex ready" : health === "ready" ? "Backend ready" : health}
-          </div>
-        </div>
-      </header>
-
-      <section className="hero-panel">
-        <div>
-          <span className="eyebrow">Student web link</span>
-          <div style={{ display: "flex", flexDirection: "column", gap: "4px", margin: "8px 0" }}>
-            <strong>Enrollment: {studentUrl}</strong>
-          </div>
-          <p>Open this on the phone browser for the web enrollment flow. Use the Vercel HTTPS URL once deployed; local LAN HTTP can block iPhone camera.</p>
-        </div>
-        <div className="hero-side">
-          <span>{storageMode === "convex-r2" ? "Storage" : "API"}</span>
-          <code>{storageMode === "convex-r2" ? "Convex + R2 direct upload" : phoneApiBase}</code>
-          <button className="refresh-button" onClick={() => void refresh()}>Refresh</button>
-        </div>
-      </section>
-
-      {activeSession ? <ActiveSession session={activeSession} /> : (
-        <section className="empty-panel">
-          <h2>Waiting for a student</h2>
-          <p>Start enrollment from the student view. Sessions appear here as soon as frames are uploaded.</p>
-        </section>
-      )}
-
-      <section className="session-list">
-        <div className="section-head">
-          <h2>Recent Sessions</h2>
-          <span>{lastRefresh ? `Updated ${lastRefresh}` : "Not refreshed yet"}</span>
-        </div>
-        {sessions.length ? (
-          <div className="session-grid">
-            {sessions.map((session) => <SessionCard key={session.session_id} session={session} />)}
-          </div>
-        ) : <div className="empty-list">No enrollment sessions yet.</div>}
-      </section>
-    </main>
-  );
+  return <StudentCapture storageMode="convex-r2" uploadFramesOverride={uploadFrames} ux={ux} />;
 }
 
 function StudentCapture({
-  onNavigate,
   storageMode,
   uploadFramesOverride,
   ux = "standard",
 }: {
-  onNavigate: (route: AppRoute) => void;
   storageMode: "fastapi" | "convex-r2";
   ux?: CaptureUx;
   uploadFramesOverride?: (
@@ -1384,7 +1202,7 @@ function StudentCapture({
         <video ref={videoRef} className="student-video" muted playsInline />
         <div className="camera-scrim" />
         <div className="phone-topbar">
-          <button onClick={() => onNavigate("station")}>Station</button>
+          <span>SmartCampus</span>
           <strong>{nameConfirmed ? studentId.trim() || "Student" : "SmartCampus ID"}</strong>
         </div>
         <div className={`capture-frame ${captureFlash ? "captured" : ""}`} aria-hidden="true">
@@ -1721,58 +1539,6 @@ function UploadProgressPanel({
         })}
       </div>
     </div>
-  );
-}
-
-function ActiveSession({ session }: { session: StudentEnrollmentSession }) {
-  return (
-    <section className={`active-session ${session.status}`}>
-      <div className="session-main">
-        <div className="session-title-row">
-          <div><span>Current session</span><h2>{session.label}</h2></div>
-          <em>{statusLabel(session.status)}</em>
-        </div>
-        <p>{getStatusCopy(session)}</p>
-        <CoverageRow coverage={session.coverage} />
-      </div>
-      <div className="metric-stack">
-        <Metric label="Accepted" value={`${session.accepted_count}/${session.target_count}`} />
-        <Metric label="Saved" value={String(session.saved_embedding_count)} />
-        <Metric label="Quality" value={session.quality_score === null ? "--" : String(session.quality_score)} />
-        <Metric label="Payload" value={formatBytes(session.video_bytes)} />
-      </div>
-    </section>
-  );
-}
-
-function CoverageRow({ coverage }: { coverage: CoverageBucket[] }) {
-  return (
-    <div className="coverage-row">
-      {coverage.length ? coverage.map((bucket) => (
-        <div key={bucket.bucket} className={bucket.completed ? "coverage complete" : "coverage"}>
-          <span>{formatBucket(bucket.bucket)}</span>
-          <strong>{bucket.accepted}/{bucket.target}</strong>
-        </div>
-      )) : <div className="coverage pending"><span>Coverage</span><strong>Waiting</strong></div>}
-    </div>
-  );
-}
-
-function SessionCard({ session }: { session: StudentEnrollmentSession }) {
-  return (
-    <article className={`session-card ${session.status}`}>
-      <div className="card-head">
-        <div><span>{session.session_id}</span><strong>{session.label}</strong></div>
-        <em>{statusLabel(session.status)}</em>
-      </div>
-      <div className="card-metrics">
-        <Metric label="Accepted" value={`${session.accepted_count}/${session.target_count}`} />
-        <Metric label="Saved" value={String(session.saved_embedding_count)} />
-        <Metric label="Payload" value={formatBytes(session.video_bytes)} />
-      </div>
-      <p>{session.error ?? session.latest_rejection_reason ?? `${session.source_name ?? "phone"} ${session.device_label ?? ""}`}</p>
-      <footer><span>Created {formatTime(session.created_at)}</span><span>Updated {formatTime(session.updated_at)}</span></footer>
-    </article>
   );
 }
 

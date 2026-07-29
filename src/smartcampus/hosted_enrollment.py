@@ -429,6 +429,14 @@ def process_uploaded_session(
         latest_rejection_reason=result.latest_rejection_reason,
         error=None if result.status == "completed" else result.latest_rejection_reason,
     )
+    if result.status == "completed" and token:
+        try:
+            client.action(
+                "r2:finalizeSourceMediaForWorker",
+                {"sessionId": session_id, "workerToken": token},
+            )
+        except Exception as exc:
+            logger.warning("Enrollment %s completed, but source-media finalization failed: %s", session_id, exc)
     return payload
 
 

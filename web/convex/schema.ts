@@ -46,6 +46,8 @@ export default defineSchema({
     uploadedAt: v.optional(v.number()),
     processingStartedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
+    sourceMediaState: v.optional(v.union(v.literal("pending"), v.literal("retained"), v.literal("purged"))),
+    sourceMediaUpdatedAt: v.optional(v.number()),
   }).index("by_status", ["status"]).index("by_student", ["studentId"]),
 
   enrollmentFrames: defineTable({
