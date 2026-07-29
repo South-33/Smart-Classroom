@@ -19,26 +19,13 @@ Assert-JetsonClientTools
 
 $taskName = "SmartCampus Jetson VNC Tunnel"
 $tunnelLauncher = Join-Path $PSScriptRoot "jetson_vnc_tunnel.vbs"
+$windowsScriptHost = Join-Path $env:SystemRoot "System32\wscript.exe"
 
-function Test-LocalVncPort {
-    param([int]$Port)
-    $client = [Net.Sockets.TcpClient]::new()
-    try {
-        $pending = $client.BeginConnect("127.0.0.1", $Port, $null, $null)
-        if (-not $pending.AsyncWaitHandle.WaitOne(400, $false)) { return $false }
-        $client.EndConnect($pending)
-        return $true
-    }
-    catch { return $false }
-    finally { $client.Dispose() }
-}
-
-if ($Mode -eq "install") {
+function Install-VncTunnelTask {
     $existingTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
     if ($null -ne $existingTask) {
         Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
     }
-    $windowsScriptHost = Join-Path $env:SystemRoot "System32\wscript.exe"
     $taskArguments = "//B //Nologo `"$tunnelLauncher`""
     $action = New-ScheduledTaskAction -Execute $windowsScriptHost -Argument $taskArguments
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
@@ -56,6 +43,32 @@ if ($Mode -eq "install") {
         -Description "Keep the localhost SSH tunnel to the SmartCampus Jetson VNC server available." `
         -Force | Out-Null
     Start-ScheduledTask -TaskName $taskName
+}
+
+function Test-VncTunnelTaskCurrent {
+    $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    if ($null -eq $task) { return $false }
+    $expectedLauncher = [IO.Path]::GetFullPath($tunnelLauncher)
+    return @($task.Actions | Where-Object {
+        $_.Execute -eq $windowsScriptHost -and $_.Arguments -like "*$expectedLauncher*"
+    }).Count -gt 0
+}
+
+function Test-LocalVncPort {
+    param([int]$Port)
+    $client = [Net.Sockets.TcpClient]::new()
+    try {
+        $pending = $client.BeginConnect("127.0.0.1", $Port, $null, $null)
+        if (-not $pending.AsyncWaitHandle.WaitOne(400, $false)) { return $false }
+        $client.EndConnect($pending)
+        return $true
+    }
+    catch { return $false }
+    finally { $client.Dispose() }
+}
+
+if ($Mode -eq "install") {
+    Install-VncTunnelTask
     Write-Host "Installed and started the Windows logon VNC tunnel supervisor."
     exit 0
 }
@@ -80,7 +93,10 @@ if ($Mode -eq "status") {
     }
     else {
         $info = Get-ScheduledTaskInfo -TaskName $taskName
-        if ($task.State -eq "Running") {
+        if (-not (Test-VncTunnelTaskCurrent)) {
+            Write-Host "VNC autostart: legacy path; run '.\dev.ps1 jetson vnc install' to repair it"
+        }
+        elseif ($task.State -eq "Running") {
             Write-Host "VNC autostart: running"
         }
         else {
@@ -90,6 +106,15 @@ if ($Mode -eq "status") {
     Write-Host ("Operator tunnel : {0}" -f $(if (Test-LocalVncPort -Port 5904) { "ready" } else { "not ready" }))
     Write-Host ("Physical tunnel : {0}" -f $(if (Test-LocalVncPort -Port 5902) { "ready" } else { "not ready" }))
     exit 0
+}
+
+if ($Mode -eq "open" -and -not (Test-VncTunnelTaskCurrent)) {
+    $staleTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+    if ($null -ne $staleTask) {
+        Write-Host "Refreshing the VNC autostart task after the Jetson tooling move."
+        Install-VncTunnelTask
+        Start-Sleep -Milliseconds 300
+    }
 }
 
 $localPort = if ($Mode -eq "screen") { 5902 } else { 5904 }
