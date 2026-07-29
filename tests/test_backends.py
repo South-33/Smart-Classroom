@@ -7,7 +7,12 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-from smartcampus.backends import ADAFACE_BACKEND_ID, backend_id_for_name
+from smartcampus.backends import (
+    ADAFACE_BACKEND_ID,
+    ADAFACE_WEBFACE12M_BACKEND_ID,
+    adaface_backend_id_for_model,
+    backend_id_for_name,
+)
 from smartcampus.backends.adaface_embedder import AdaFaceEmbedder, _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
 from smartcampus.backends import factory
 from smartcampus.backends import scrfd_runtime
@@ -30,6 +35,14 @@ def make_config(face_backend: str) -> AppConfig:
 
 def test_backend_id_for_name_supports_production_backend() -> None:
     assert backend_id_for_name("adaface") == ADAFACE_BACKEND_ID
+
+
+def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None:
+    assert adaface_backend_id_for_model("models/face/adaface_ir101_ms1mv2.pt") == ADAFACE_BACKEND_ID
+    assert (
+        adaface_backend_id_for_model("models/face/adaface_ir101_webface12m.pt")
+        == ADAFACE_WEBFACE12M_BACKEND_ID
+    )
 
 
 def test_create_face_embedder_selects_adaface(monkeypatch) -> None:
@@ -72,6 +85,7 @@ def test_shared_adaface_source_reuses_detector_and_model() -> None:
         detector=detector,
         _detector_lock=detector_lock,
         model_path="shared.pt",
+        backend_id=ADAFACE_BACKEND_ID,
         model=model,
         _model_lock=model_lock,
         _model_executor=model_executor,

@@ -34,6 +34,7 @@ Store connection settings in ignored `.codex/jetson.env` using
 .\dev.ps1 jetson deploy
 .\dev.ps1 jetson desktop install
 .\dev.ps1 jetson desktop status
+.\dev.ps1 jetson health
 ```
 
 Deploy syncs source (while preserving the device-local model payload), refreshes ignored
@@ -44,6 +45,21 @@ TensorRT engine unless `--force` is explicitly requested.
 For a blank Jetson or an intentional checkpoint refresh, add
 `-WithRootModels -ForceLarge` to the sync command; this transfers the large
 AdaFace files and is intentionally not part of the normal deploy path.
+
+To change AdaFace checkpoints, do not point the engine at new weights until the
+active identities have been rebuilt from retained enrollment frames. The
+checkpoint migration tool is deliberately fail-closed: it reports every active
+identity missing a completed Convex/R2 source session and makes no change until
+all are recoverable.
+
+After the audit reports no missing identities, stop only the engine, apply the
+rebuild, then start it again. The kiosk and operator remain available:
+
+```bash
+systemctl --user stop smartcampus-engine.service
+python jetson/tools/migrate_adaface_webface12m.py --apply
+systemctl --user start smartcampus-engine.service
+```
 
 Offline links:
 
@@ -74,6 +90,7 @@ frame loop.
 ```powershell
 .\dev.ps1 jetson desktop status
 .\dev.ps1 jetson desktop logs
+.\dev.ps1 jetson health
 .\dev.ps1 jetson exec "cat /dev/shm/smartcampus/status.json"
 ```
 
@@ -83,8 +100,10 @@ RSS/available/swap/CUDA memory, temperatures/clocks/OC3, camera restarts,
 enrollment state, and uptime.
 
 For deeper service checks, use the repeatable probes in `jetson/tools/` (for
-example `bash jetson/tools/probe_stack.sh` or
-`bash jetson/tools/read_engine_status.sh`). Keep only machine-specific
+example `bash jetson/tools/probe_stack.sh`). `jetson health` is the normal
+single-command version: it distinguishes the engine, IPC, local VNC endpoint,
+OpenSSH, and optional Tailscale SSH so a missing Tailscale SSH badge is not
+mistaken for a pipeline failure. Keep only machine-specific
 connection settings and generated target configuration in ignored `.codex/`.
 
 The operator and kiosk may be restarted independently:

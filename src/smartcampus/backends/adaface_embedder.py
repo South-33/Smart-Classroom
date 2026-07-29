@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 import torch
 
-from . import ADAFACE_BACKEND_ID
+from . import adaface_backend_id_for_model
 from .adaface_net import build_model
 from .scrfd_runtime import resolve_face_providers
 from ..config import FaceConfig
@@ -78,7 +78,6 @@ def _embedding_batch_limit(device: torch.device) -> int | None:
 
 class AdaFaceEmbedder:
     backend_name = "adaface"
-    backend_id = ADAFACE_BACKEND_ID
 
     def __init__(
         self,
@@ -115,6 +114,7 @@ class AdaFaceEmbedder:
             except Exception:
                 pass
             self.model_path = self._ensure_model_file(model_path)
+            self.backend_id = adaface_backend_id_for_model(self.model_path)
             self.model = self._load_model(self.model_path)
             self._model_lock = threading.RLock()
             # CUDA libraries keep handles/workspaces per host thread. Running
@@ -132,6 +132,9 @@ class AdaFaceEmbedder:
             self.detector = shared_embedding_source.detector
             self._detector_lock = shared_embedding_source._detector_lock
             self.model_path = shared_embedding_source.model_path
+            self.backend_id = getattr(shared_embedding_source, "backend_id", None)
+            if self.backend_id is None:
+                self.backend_id = adaface_backend_id_for_model(self.model_path)
             self.model = shared_embedding_source.model
             self._model_lock = shared_embedding_source._model_lock
             self._model_executor = shared_embedding_source._model_executor

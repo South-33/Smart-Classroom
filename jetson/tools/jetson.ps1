@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\tools\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
+    [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "health", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -57,6 +57,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and checkout setup"
     Write-Host "  .\dev.ps1 jetson desktop      Restart the independent operator display/app"
     Write-Host "  .\dev.ps1 jetson desktop install|status|restart|logs|uninstall"
+    Write-Host "  .\dev.ps1 jetson health       Summarize engine, IPC, VNC, SSH, and Tailscale health"
     Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
     Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 operator desktop"
     Write-Host "  .\dev.ps1 jetson vnc screen   Open the physical LCD mirror"
@@ -179,6 +180,9 @@ switch ($Action) {
     }
     "smoke" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python jetson/tools/jetson_smoke_test.py" }
+    }
+    "health" {
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/tools/probe_stack.sh" }
     }
     "doctor" {
         Invoke-Doctor

@@ -5,6 +5,24 @@ for unit in smartcampus-engine.service smartcampus-kiosk.service smartcampus-ope
   printf '%-42s ' "$unit"
   systemctl --user is-active "$unit" 2>/dev/null || true
 done
+systemctl --user show smartcampus-engine.service \
+  -p MainPID -p NRestarts -p ExecMainStatus -p MemoryCurrent --no-pager 2>/dev/null || true
+echo '--- remote access ---'
+if command -v tailscale >/dev/null 2>&1; then
+  tailscale status --json 2>/dev/null | python -c '
+import json, sys
+payload = json.load(sys.stdin)
+print("tailscale: " + str(payload.get("BackendState")) + " " + ", ".join(payload.get("Self", {}).get("TailscaleIPs", [])))
+' || echo 'tailscale: unavailable'
+  printf 'tailscale SSH: '
+  tailscale debug prefs 2>/dev/null | grep -E '"RunSSH"' | head -n 1 || true
+else
+  echo 'tailscale: not installed'
+fi
+printf 'OpenSSH: '
+systemctl is-active ssh 2>/dev/null || systemctl is-active sshd 2>/dev/null || true
+printf 'operator VNC port: '
+ss -ltn '( sport = :5901 )' 2>/dev/null | tail -n +2 | grep -q . && echo listening || echo unavailable
 echo '--- IPC ---'
 ls -lh /dev/shm/smartcampus 2>/dev/null || true
 python - <<'PY'
@@ -18,15 +36,16 @@ else:
         'state': status.get('state'),
         'age_seconds': round(status.get('age_seconds', 0), 2),
         'error': status.get('error'),
-        'jobs': {
+        'streams': {
             slot: {
-                'status': item.get('status'),
-                'error': item.get('error'),
                 'camera': (item.get('camera') or {}).get('name'),
                 'preview_frame_index': item.get('preview_frame_index'),
-                'fps': (item.get('metrics') or {}).get('current_processed_fps'),
+                'capture_fps': ((item.get('capture_health') or {}).get('capture') or {}).get('current_2s'),
+                'processed_fps': (item.get('processed') or {}).get('current_2s'),
+                'frame_index': item.get('frame_index'),
+                'track_count': len(item.get('tracks') or []),
             }
-            for slot, item in (status.get('jobs') or {}).items()
+            for slot, item in (status.get('streams') or {}).items()
         },
     }, indent=2))
 PY

@@ -1,0 +1,283 @@
+"""Rebuild the active AdaFace registry from retained Convex/R2 enrollment media.
+
+This is a one-way, fail-closed checkpoint migration.  IR101 checkpoints have
+the same vector shape, but their embeddings must never share a matcher store.
+The tool first proves that every active MS1MV2 identity has retained source
+frames.  Only then does ``--apply`` publish a separate WebFace12M store and
+switch the production config atomically while the engine is stopped.
+"""
+from __future__ import annotations
+
+import argparse
+from dataclasses import replace
+import json
+from pathlib import Path
+import sys
+import tempfile
+from typing import Any
+
+import cv2
+import numpy as np
+
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+if str(ROOT_DIR / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR / "src"))
+
+from smartcampus.backends import (  # noqa: E402
+    ADAFACE_MS1MV2_BACKEND_ID,
+    ADAFACE_WEBFACE12M_BACKEND_ID,
+)
+from smartcampus.backends.adaface_embedder import AdaFaceEmbedder  # noqa: E402
+from smartcampus.config import load_config  # noqa: E402
+from smartcampus.enrollment_video import (  # noqa: E402
+    MIN_QUALITY_SCORE,
+    VideoEnrollmentSample,
+    _build_curated_samples,
+    _is_duplicate,
+    _quality_score,
+)
+from smartcampus.face_quality import FaceQualityGate  # noqa: E402
+from smartcampus.hosted_enrollment import (  # noqa: E402
+    ConvexHttpClient,
+    _hosted_enrollment_env,
+    _identity_payload,
+    download_frame,
+)
+from smartcampus.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
+
+
+DEFAULT_CONFIG = ROOT_DIR / ".codex" / "jetson_production_config.json"
+DEFAULT_REGISTRY = ROOT_DIR / "data" / "runtime" / "enrollment_registry.json"
+DEFAULT_MODEL = ROOT_DIR / "models" / "face" / "adaface_ir101_webface12m.pt"
+
+
+def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def _completed_sessions_by_label(
+    client: ConvexHttpClient,
+    token: str,
+    labels: set[str],
+) -> dict[str, dict[str, Any]]:
+    sessions = client.query("enrollment:listSessions", {"limit": 100})
+    selected: dict[str, dict[str, Any]] = {}
+    for session in sessions:
+        label = str(session.get("studentId") or "").strip()
+        if label not in labels or session.get("status") != "completed":
+            continue
+        current = selected.get(label)
+        if current is None or int(session.get("updatedAt") or 0) > int(current.get("updatedAt") or 0):
+            selected[label] = session
+    return selected
+
+
+def _download_session_frames(
+    client: ConvexHttpClient,
+    token: str,
+    session: dict[str, Any],
+    destination: Path,
+) -> list[tuple[Path, dict[str, Any]]]:
+    destination.mkdir(parents=True, exist_ok=True)
+    detail = client.query(
+        "enrollment:getSessionForWorker",
+        {"sessionId": session["_id"], "workerToken": token},
+    )
+    frames = [frame for frame in (detail or {}).get("frames", []) if frame.get("uploaded")]
+    if not frames:
+        return []
+    response = client.action(
+        "r2:createFrameDownloadUrls",
+        {
+            "sessionId": session["_id"],
+            "objectKeys": [frame["objectKey"] for frame in frames],
+            "workerToken": token,
+        },
+    )
+    downloads = response.get("downloads", [])
+    if len(downloads) != len(frames):
+        raise RuntimeError(f"Enrollment session {session['_id']} returned an incomplete download plan")
+    output: list[tuple[Path, dict[str, Any]]] = []
+    for index, (frame, download) in enumerate(zip(frames, downloads, strict=True)):
+        target = destination / f"{index:03d}.jpg"
+        download_frame(str(download["url"]), target)
+        output.append((target, frame))
+    return output
+
+
+def _rebuild_identity(
+    *,
+    label: str,
+    frames: list[tuple[Path, dict[str, Any]]],
+    config: Any,
+    embedder: AdaFaceEmbedder,
+) -> tuple[list[Any], dict[str, Any]]:
+    gate = FaceQualityGate(config.face_quality)
+    candidates: dict[str, list[VideoEnrollmentSample]] = {"migration": []}
+    rejected: dict[str, int] = {}
+
+    def reject(reason: str) -> None:
+        rejected[reason] = rejected.get(reason, 0) + 1
+
+    for index, (path, source) in enumerate(frames):
+        image = cv2.imread(str(path))
+        if image is None or image.size == 0:
+            reject("unable_to_decode")
+            continue
+        detection, reason = embedder.detect_best(image)
+        if detection is None:
+            reject(reason or "no_usable_face")
+            continue
+        quality = gate.evaluate(
+            frame=image,
+            face_bbox=detection.bbox,
+            face_crop=detection.crop,
+            landmarks=getattr(detection, "landmarks", None),
+        )
+        if not quality.usable_for_face_id:
+            reject("quality:" + ",".join(quality.reasons or ["rejected"]))
+            continue
+        observation = embedder.embed_detection(detection)
+        score, face_size = _quality_score(config, observation)
+        if score < MIN_QUALITY_SCORE:
+            reject("quality_score_below_floor")
+            continue
+        pose = observation.pose
+        sample = VideoEnrollmentSample(
+            embedding=np.asarray(observation.embedding, dtype=np.float32),
+            bucket="migration",
+            quality_score=score,
+            face_confidence=float(observation.confidence),
+            blur_score=float(observation.blur_score),
+            brightness_score=float(observation.brightness_score),
+            face_size=face_size,
+            frame_index=index,
+            timestamp_ms=float(source.get("timestampMs") or index * 1000),
+            embedding_norm=observation.embedding_norm,
+            pose_bucket=None if pose is None else pose.bucket,
+            pose_yaw_deg=None if pose is None else pose.yaw_deg,
+            pose_pitch_deg=None if pose is None else pose.pitch_deg,
+            pose_roll_deg=None if pose is None else pose.roll_deg,
+        )
+        if _is_duplicate(sample, candidates):
+            reject("near_duplicate")
+            continue
+        candidates["migration"].append(sample)
+
+    curated, template_count = _build_curated_samples(candidates["migration"])
+    report = {
+        "label": label,
+        "source_frames": len(frames),
+        "accepted_frames": len(candidates["migration"]),
+        "saved_embeddings": len(curated),
+        "template_embeddings": template_count,
+        "rejections": rejected,
+    }
+    return curated, report
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    parser.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY)
+    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
+    parser.add_argument("--report", type=Path, default=ROOT_DIR / "output" / "migration" / "adaface_webface12m.json")
+    parser.add_argument("--apply", action="store_true", help="Publish the rebuilt WebFace12M store and switch config.")
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    registry = EnrollmentRegistry.load(args.registry)
+    source = registry.stores.get(ADAFACE_MS1MV2_BACKEND_ID)
+    labels = set() if source is None else set(source.labels())
+    if not labels:
+        raise RuntimeError(f"No active identities in {ADAFACE_MS1MV2_BACKEND_ID}")
+    if not args.model.is_file():
+        raise RuntimeError(f"WebFace12M checkpoint is missing: {args.model}")
+
+    env = _hosted_enrollment_env([ROOT_DIR / ".codex" / "jetson.env", ROOT_DIR / ".env.local", ROOT_DIR / "web" / ".env.local"])
+    url = env.get("CONVEX_URL") or env.get("VITE_CONVEX_URL")
+    token = env.get("MODEL_WORKER_TOKEN")
+    if not url or not token:
+        raise RuntimeError("Convex URL and MODEL_WORKER_TOKEN are required to recover enrollment source frames")
+    client = ConvexHttpClient(url)
+    sessions = _completed_sessions_by_label(client, token, labels)
+    missing = sorted(labels - set(sessions))
+    report: dict[str, Any] = {
+        "source_backend": ADAFACE_MS1MV2_BACKEND_ID,
+        "target_backend": ADAFACE_WEBFACE12M_BACKEND_ID,
+        "active_labels": sorted(labels),
+        "sessions_found": sorted(sessions),
+        "missing_source_sessions": missing,
+        "identities": [],
+        "applied": False,
+    }
+    if missing:
+        _write_json(args.report, report)
+        print(json.dumps(report, indent=2))
+        print("Refusing migration: re-enroll each missing identity before switching checkpoints.", file=sys.stderr)
+        return 2
+
+    config = load_config(args.config)
+    config.model = replace(config.model, adaface_model_path=str(args.model.resolve()))
+    embedder = AdaFaceEmbedder(
+        det_size=config.model.face_det_size,
+        providers=config.model.face_providers,
+        model_path=config.model.adaface_model_path,
+        face_config=config.face,
+    )
+    try:
+        if embedder.backend_id != ADAFACE_WEBFACE12M_BACKEND_ID:
+            raise RuntimeError(f"Unexpected target backend {embedder.backend_id}")
+        staged = EnrollmentStore([], embedding_backend=embedder.backend_id)
+        with tempfile.TemporaryDirectory(prefix="smartcampus-webface-migration-") as temporary:
+            root = Path(temporary)
+            for label in sorted(labels):
+                frames = _download_session_frames(client, token, sessions[label], root / label.replace("/", "_"))
+                curated, identity_report = _rebuild_identity(
+                    label=label,
+                    frames=frames,
+                    config=config,
+                    embedder=embedder,
+                )
+                report["identities"].append(identity_report)
+                if len(curated) < 4:
+                    _write_json(args.report, report)
+                    print(json.dumps(report, indent=2))
+                    print(f"Refusing migration: {label!r} produced fewer than four usable WebFace embeddings.", file=sys.stderr)
+                    return 3
+                staged.upsert_samples(label, curated, embedder.backend_id)
+
+        if args.apply:
+            for record in staged.records:
+                client.mutation(
+                    "identitySync:mergeForWorker",
+                    {
+                        "embeddingBackend": embedder.backend_id,
+                        **_identity_payload(record.label, list(record.embeddings)),
+                        "workerToken": token,
+                    },
+                )
+                client.mutation(
+                    "identitySync:reviveForWorker",
+                    {"embeddingBackend": embedder.backend_id, "label": record.label, "workerToken": token},
+                )
+            registry.save_with_store(args.registry, staged)
+            payload = json.loads(args.config.read_text(encoding="utf-8"))
+            payload["model"]["adaface_model_path"] = str(args.model.resolve())
+            _write_json(args.config, payload)
+            report["applied"] = True
+        _write_json(args.report, report)
+        print(json.dumps(report, indent=2))
+        return 0
+    finally:
+        embedder.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

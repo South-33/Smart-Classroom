@@ -59,7 +59,10 @@ class EdgeRuntimeAdapter:
         return self._embedder_proxy
 
     def store_for_config(self, config: AppConfig):
-        backend = backend_id_for_name(config.model.face_backend)
+        backend = backend_id_for_name(
+            config.model.face_backend,
+            adaface_model_path=config.model.adaface_model_path,
+        )
         live = self.enrollment_registry.get_store(backend)
         self._staged_store = type(live).from_payload(live.to_payload())
         return self._staged_store
