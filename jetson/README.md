@@ -49,8 +49,22 @@ AdaFace files and is intentionally not part of the normal deploy path.
 To change AdaFace checkpoints, do not point the engine at new weights until the
 active identities have been rebuilt from retained enrollment frames. The
 checkpoint migration tool is deliberately fail-closed: it reports every active
-identity missing a completed Convex/R2 source session and makes no change until
+identity missing a completed Convex/R2 source session (or its retained R2 media)
+and makes no change until
 all are recoverable.
+
+If an old identity can be re-enrolled later, use `--allow-missing` to omit it
+from the new matcher; it will remain unknown until a fresh WebFace enrollment.
+
+Before changing a checkpoint, verify that the browser enrollment sources are
+still readable without loading a model or disturbing the live engine:
+
+```bash
+python jetson/tools/migrate_adaface_webface12m.py --audit-sources
+```
+
+The R2 bucket must retain completed enrollment media for as long as a checkpoint
+migration may be needed; Convex session metadata alone cannot recreate embeddings.
 
 After the audit reports no missing identities, stop only the engine, apply the
 rebuild, then start it again. The kiosk and operator remain available:

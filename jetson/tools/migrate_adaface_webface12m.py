@@ -63,16 +63,19 @@ def _completed_sessions_by_label(
     client: ConvexHttpClient,
     token: str,
     labels: set[str],
-) -> dict[str, dict[str, Any]]:
-    sessions = client.query("enrollment:listSessions", {"limit": 100})
-    selected: dict[str, dict[str, Any]] = {}
+) -> dict[str, list[dict[str, Any]]]:
+    sessions = client.query(
+        "enrollment:listCompletedSessionsForWorker",
+        {"workerToken": token, "limit": 100},
+    )
+    selected: dict[str, list[dict[str, Any]]] = {}
     for session in sessions:
         label = str(session.get("studentId") or "").strip()
-        if label not in labels or session.get("status") != "completed":
+        if label not in labels:
             continue
-        current = selected.get(label)
-        if current is None or int(session.get("updatedAt") or 0) > int(current.get("updatedAt") or 0):
-            selected[label] = session
+        selected.setdefault(label, []).append(session)
+    for candidates in selected.values():
+        candidates.sort(key=lambda session: int(session.get("updatedAt") or 0), reverse=True)
     return selected
 
 
@@ -186,12 +189,24 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY)
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
     parser.add_argument("--report", type=Path, default=ROOT_DIR / "output" / "migration" / "adaface_webface12m.json")
+    parser.add_argument(
+        "--allow-missing",
+        action="store_true",
+        help="Omit identities without retained source frames instead of refusing the checkpoint migration.",
+    )
+    parser.add_argument(
+        "--audit-sources",
+        action="store_true",
+        help="Verify retained Convex/R2 source media without loading a model or changing identities.",
+    )
     parser.add_argument("--apply", action="store_true", help="Publish the rebuilt WebFace12M store and switch config.")
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
+    if args.audit_sources and args.apply:
+        raise SystemExit("--audit-sources cannot be combined with --apply")
     registry = EnrollmentRegistry.load(args.registry)
     source = registry.stores.get(ADAFACE_MS1MV2_BACKEND_ID)
     labels = set() if source is None else set(source.labels())
@@ -212,16 +227,46 @@ def main() -> int:
         "source_backend": ADAFACE_MS1MV2_BACKEND_ID,
         "target_backend": ADAFACE_WEBFACE12M_BACKEND_ID,
         "active_labels": sorted(labels),
-        "sessions_found": sorted(sessions),
+        "sessions_found": {label: len(candidates) for label, candidates in sorted(sessions.items())},
         "missing_source_sessions": missing,
+        "omitted_identities": missing if args.allow_missing else [],
         "identities": [],
         "applied": False,
     }
-    if missing:
+    if missing and not args.allow_missing and not args.audit_sources:
         _write_json(args.report, report)
         print(json.dumps(report, indent=2))
         print("Refusing migration: re-enroll each missing identity before switching checkpoints.", file=sys.stderr)
         return 2
+
+    if args.audit_sources:
+        with tempfile.TemporaryDirectory(prefix="smartcampus-enrollment-source-audit-") as temporary:
+            root = Path(temporary)
+            for label in sorted(labels - set(missing)):
+                download_errors: list[str] = []
+                frame_count = 0
+                for candidate in sessions[label]:
+                    try:
+                        frames = _download_session_frames(client, token, candidate, root / label.replace("/", "_"))
+                    except Exception as exc:
+                        download_errors.append(f"{candidate['_id']}: {exc}")
+                        continue
+                    frame_count = len(frames)
+                    if frame_count:
+                        break
+                if not frame_count:
+                    missing.append(label)
+                report["identities"].append({
+                    "label": label,
+                    "source_frames_available": frame_count,
+                    "source_download_errors": download_errors,
+                })
+        missing = sorted(set(missing))
+        report["missing_source_sessions"] = missing
+        report["source_media_healthy"] = not missing
+        _write_json(args.report, report)
+        print(json.dumps(report, indent=2))
+        return 0 if not missing else 2
 
     config = load_config(args.config)
     config.model = replace(config.model, adaface_model_path=str(args.model.resolve()))
@@ -237,14 +282,33 @@ def main() -> int:
         staged = EnrollmentStore([], embedding_backend=embedder.backend_id)
         with tempfile.TemporaryDirectory(prefix="smartcampus-webface-migration-") as temporary:
             root = Path(temporary)
-            for label in sorted(labels):
-                frames = _download_session_frames(client, token, sessions[label], root / label.replace("/", "_"))
+            recovered_labels: set[str] = set()
+            for label in sorted(labels - set(missing)):
+                frames: list[tuple[Path, dict[str, Any]]] = []
+                download_errors: list[str] = []
+                for candidate in sessions[label]:
+                    try:
+                        frames = _download_session_frames(client, token, candidate, root / label.replace("/", "_"))
+                    except Exception as exc:
+                        download_errors.append(f"{candidate['_id']}: {exc}")
+                        continue
+                    if frames:
+                        break
+                if not frames:
+                    report["identities"].append({
+                        "label": label,
+                        "usable_embeddings": 0,
+                        "source_download_errors": download_errors,
+                    })
+                    missing.append(label)
+                    continue
                 curated, identity_report = _rebuild_identity(
                     label=label,
                     frames=frames,
                     config=config,
                     embedder=embedder,
                 )
+                identity_report["source_download_errors"] = download_errors
                 report["identities"].append(identity_report)
                 if len(curated) < 4:
                     _write_json(args.report, report)
@@ -252,6 +316,21 @@ def main() -> int:
                     print(f"Refusing migration: {label!r} produced fewer than four usable WebFace embeddings.", file=sys.stderr)
                     return 3
                 staged.upsert_samples(label, curated, embedder.backend_id)
+                recovered_labels.add(label)
+
+            missing = sorted(set(missing))
+            report["missing_source_sessions"] = missing
+            report["omitted_identities"] = missing if args.allow_missing else []
+            if missing and not args.allow_missing:
+                _write_json(args.report, report)
+                print(json.dumps(report, indent=2))
+                print("Refusing migration: re-enroll each missing identity before switching checkpoints.", file=sys.stderr)
+                return 2
+            if not recovered_labels:
+                _write_json(args.report, report)
+                print(json.dumps(report, indent=2))
+                print("Refusing migration: no identities had recoverable source frames.", file=sys.stderr)
+                return 3
 
         if args.apply:
             for record in staged.records:

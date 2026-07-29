@@ -66,6 +66,29 @@ export const listUploadedSessionsForWorker = query({
   },
 });
 
+/**
+ * Completed sessions are retained so a model checkpoint migration can rebuild
+ * embeddings from the original curated frames.  This is intentionally a
+ * worker-only listing: browser clients should use the bounded UI query above.
+ */
+export const listCompletedSessionsForWorker = query({
+  args: {
+    workerToken: v.optional(v.string()),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const expectedToken = process.env.MODEL_WORKER_TOKEN;
+    if (expectedToken && args.workerToken !== expectedToken) {
+      throw new Error("Invalid worker token");
+    }
+    return await ctx.db
+      .query("enrollmentSessions")
+      .withIndex("by_status", (q) => q.eq("status", "completed"))
+      .order("desc")
+      .take(Math.max(1, Math.min(args.limit ?? 100, 500)));
+  },
+});
+
 export const getSessionForWorker = query({
   args: {
     sessionId: v.id("enrollmentSessions"),
