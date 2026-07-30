@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartCampus Dual Video Labeler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0b0e; --surface: #111318; --surface2: #181c24;
+  --border: #232736; --border2: #2e3447;
+  --text: #e8eaf0; --text-dim: #7a8099; --text-dimmer: #4a5068;
+  --accent: #5b7fff; --accent-glow: rgba(91,127,255,0.18);
+  --green: #3ddc84; --green-glow: rgba(61,220,132,0.15);
+  --red: #ff5f72; --red-glow: rgba(255,95,114,0.15);
+  --amber: #ffb347; --radius: 12px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;font-size:14px;overflow:hidden}
+.app{display:flex;flex-direction:column;height:100vh}
+
+/* HEADER */
+.header{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;z-index:10}
+.hdr-l{display:flex;align-items:center;gap:10px}
+.logo-icon{width:28px;height:28px;background:linear-gradient(135deg,var(--accent),#8b5cf6);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.logo-text{font-weight:700;font-size:15px;letter-spacing:-0.3px}
+.logo-sub{color:var(--text-dim);font-size:12px;font-weight:400;margin-left:4px}
+.hdr-r{display:flex;align-items:center;gap:10px}
+.btn-load{display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);cursor:pointer;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;transition:all .15s}
+.btn-load:hover{background:var(--accent-glow);border-color:var(--accent);color:var(--accent)}
+
+/* MAIN */
+.main{display:flex;flex:1;overflow:hidden}
+
+/* LEFT PANEL (DUAL VIDEO + CONTROLS) */
+.left-panel{display:flex;flex-direction:column;flex:0 0 70%;min-width:0;border-right:1px solid var(--border);background:var(--bg)}
+
+/* DUAL VIDEO CONTAINER */
+.video-area{flex:1;position:relative;background:#000;overflow:hidden;display:flex;gap:4px;padding:4px}
+.video-box{flex:1;position:relative;background:#000;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center;border:1px solid var(--border)}
+.video-tag{position:absolute;top:8px;left:8px;background:rgba(0,0,0,0.65);border:1px solid rgba(255,255,255,0.15);padding:2px 8px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:11px;color:#fff;z-index:2}
+video{width:100%;height:100%;object-fit:contain;display:none}
+
+/* DROP ZONE */
+.drop-zone{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;cursor:pointer;transition:background .2s;z-index:10;background:var(--bg)}
+.drop-zone.drag-over{background:var(--accent-glow);outline:2px dashed var(--accent)}
+.dz-icon{width:72px;height:72px;border:2px dashed var(--border2);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--text-dimmer);transition:border-color .2s,color .2s}
+.drop-zone:hover .dz-icon,.drop-zone.drag-over .dz-icon{border-color:var(--accent);color:var(--accent)}
+.dz-title{font-size:18px;font-weight:600}
+.dz-sub{font-size:13px;color:var(--text-dim);text-align:center;max-width:400px;line-height:1.5}
+.dz-btns{display:flex;gap:10px;margin-top:8px}
+.dz-btn{padding:10px 20px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;transition:opacity .15s,transform .1s}
+.dz-btn:hover{opacity:.88;transform:translateY(-1px)}
+.dz-btn.sec{background:var(--surface2);border:1px solid var(--border2);color:var(--text)}
+
+/* SCRUB BAR */
+.scrub-wrap{position:relative;padding:8px 14px 4px;background:var(--surface);border-top:1px solid var(--border);flex-shrink:0}
+.scrub-bar{position:relative;height:44px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;cursor:pointer;overflow:visible;user-select:none}
+.scrub-track{position:absolute;inset:0;border-radius:8px;overflow:hidden}
+.scrub-prog{position:absolute;top:0;left:0;bottom:0;background:linear-gradient(90deg,rgba(91,127,255,.3),rgba(91,127,255,.12));pointer-events:none;width:0}
+.scrub-span-rgn{position:absolute;top:4px;bottom:4px;background:rgba(91,127,255,.25);border:1px solid rgba(91,127,255,.6);border-radius:4px;pointer-events:none}
+.scrub-tick{position:absolute;top:6px;bottom:6px;width:3px;background:var(--green);border-radius:2px;pointer-events:none;box-shadow:0 0 8px var(--green)}
+.scrub-head{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;border-radius:1px;pointer-events:none;box-shadow:0 0 8px rgba(255,255,255,.8);transform:translateX(-50%);left:0;z-index:5}
+.scrub-head::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:10px;height:10px;background:#fff;border-radius:50%;box-shadow:0 0 10px rgba(255,255,255,1)}
+.scrub-tip{position:absolute;top:-30px;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--border2);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:11px;padding:3px 7px;border-radius:5px;pointer-events:none;white-space:nowrap;display:none;z-index:20}
+.scrub-marks{display:flex;justify-content:space-between;padding:2px 2px 0;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-dimmer);pointer-events:none}
+
+/* CONTROLS */
+.ctrl-bar{display:flex;align-items:center;gap:10px;padding:8px 14px 10px;background:var(--surface);flex-shrink:0}
+.btn-icon{width:36px;height:36px;border-radius:8px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;transition:background .15s,border-color .15s;flex-shrink:0}
+.btn-icon:hover{background:var(--border);border-color:var(--accent)}
+.time-disp{font-family:'JetBrains Mono',monospace;font-size:13px;white-space:nowrap;flex-shrink:0;min-width:140px}
+.spd-grp{display:flex;gap:3px;align-items:center;flex-shrink:0}
+.spd-btn{padding:3px 8px;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--text-dim);cursor:pointer;font-size:11px;font-family:'Inter',sans-serif;font-weight:500;transition:all .15s}
+.spd-btn.active{background:var(--accent-glow);border-color:var(--accent);color:var(--accent)}
+
+/* INPUT AREA */
+.inp-area{padding:12px 14px;background:var(--surface);border-top:1px solid var(--border);flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+.mode-ind{display:flex;align-items:center;gap:8px;font-size:12px}
+.mode-badge{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;letter-spacing:.5px;background:var(--surface2);color:var(--text-dimmer);border:1px solid var(--border)}
+.mode-badge.pt{background:var(--green-glow);color:var(--green);border-color:rgba(61,220,132,.4)}
+.mode-badge.sp{background:var(--accent-glow);color:var(--accent);border-color:rgba(91,127,255,.4)}
+.mode-badge.spp{background:rgba(255,179,71,.12);color:var(--amber);border-color:rgba(255,179,71,.35)}
+.mode-txt{color:var(--text-dim);font-size:12px}
+.presets{display:flex;gap:5px;flex-wrap:wrap}
+.preset-btn{padding:4px 10px;border-radius:5px;border:1px solid var(--border2);background:var(--surface2);color:var(--text-dim);cursor:pointer;font-size:11px;font-family:'Inter',sans-serif;font-weight:500;transition:all .15s}
+.preset-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-glow)}
+.inp-row{display:flex;gap:8px;align-items:center}
+.lbl-inp{flex:1;height:36px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-family:'Inter',sans-serif;font-size:13px;padding:0 12px;outline:none;transition:border-color .2s,box-shadow .2s}
+.lbl-inp::placeholder{color:var(--text-dimmer)}
+.lbl-inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+.btn-act{height:36px;padding:0 16px;border-radius:8px;border:1px solid var(--border2);background:var(--surface2);color:var(--text-dim);cursor:pointer;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;transition:all .15s}
+.btn-act.green{background:var(--green-glow);border-color:rgba(61,220,132,.4);color:var(--green)}
+.btn-act.accent{background:var(--accent-glow);border-color:rgba(91,127,255,.4);color:var(--accent)}
+.btn-act:disabled{opacity:.35;cursor:not-allowed}
+.mode-btns{display:flex;gap:6px}
+
+/* RIGHT PANEL (ANNOTATIONS LIST) */
+.right-panel{display:flex;flex-direction:column;flex:1;min-width:300px;background:var(--surface)}
+.panel-hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);flex-shrink:0}
+.panel-title{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.count-badge{background:var(--surface2);border:1px solid var(--border);color:var(--text-dim);font-family:'JetBrains Mono',monospace;font-size:11px;padding:2px 7px;border-radius:100px}
+.export-btns{display:flex;gap:6px}
+.btn-exp{padding:6px 12px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);cursor:pointer;font-size:12px;font-weight:600;font-family:'Inter',sans-serif;transition:all .15s}
+.btn-exp:hover:not(:disabled){background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-exp:disabled{opacity:.35;cursor:not-allowed}
+.ann-list{flex:1;overflow-y:auto;padding:10px}
+.ann-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--text-dimmer);gap:8px;font-size:13px;text-align:center}
+.ann-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);margin-bottom:6px;cursor:pointer;transition:border-color .15s,background .15s}
+.ann-item:hover{border-color:var(--border2);background:#1c212c}
+.ann-item.selected{border-color:var(--accent);background:var(--accent-glow)}
+.ann-badge{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.ann-badge.pt{background:var(--green);box-shadow:0 0 6px var(--green)}
+.ann-badge.sp{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.ann-time{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);white-space:nowrap;flex-shrink:0}
+.ann-txt{flex:1;font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ann-acts{display:flex;gap:4px;opacity:0;transition:opacity .15s}
+.ann-item:hover .ann-acts{opacity:1}
+.btn-sm{width:24px;height:24px;border-radius:4px;border:1px solid var(--border2);background:var(--surface);color:var(--text-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px}
+.btn-sm:hover{background:var(--red-glow);color:var(--red);border-color:var(--red)}
+
+/* SHORTCUTS FOOTER */
+.kbd-bar{padding:8px 16px;background:var(--surface2);border-top:1px solid var(--border);display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--text-dimmer);font-family:'JetBrains Mono',monospace;flex-shrink:0}
+kbd{background:var(--surface);border:1px solid var(--border2);color:var(--text-dim);padding:1px 4px;border-radius:3px;font-size:10px}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- HEADER -->
+  <div class="header">
+    <div class="hdr-l">
+      <div class="logo-icon">⬡</div>
+      <div class="logo-text">SmartCampus <span class="logo-sub">Dual Video Labeler</span></div>
+    </div>
+    <div class="hdr-r">
+      <span class="logo-sub" id="syncStatus">No videos loaded</span>
+      <button class="btn-load" onclick="triggerFileInput()"><span style="color:var(--accent)">+</span> Load Videos</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <!-- LEFT: DUAL VIDEO PLAYER + SCRUBBER -->
+    <div class="left-panel">
+      <div class="video-area" id="videoArea">
+        <!-- DROP ZONE -->
+        <div class="drop-zone" id="dropZone" onclick="triggerFileInput()">
+          <div class="dz-icon">🎬</div>
+          <div class="dz-title">Load Dual Video Pair</div>
+          <div class="dz-sub">Select both camera videos and, when available, <b>sync.json</b>. Capture timestamps provide exact alignment; older sessions use duration-normalized alignment.</div>
+          <div class="dz-btns">
+            <button class="dz-btn" type="button">Select Videos</button>
+            <button class="dz-btn sec" type="button" onclick="event.stopPropagation(); loadSampleLocal();">Load Local Session 4</button>
+          </div>
+        </div>
+
+        <div class="video-box">
+          <div class="video-tag">Cam A (Inside)</div>
+          <video id="playerA" playsinline></video>
+        </div>
+        <div class="video-box">
+          <div class="video-tag">Cam B (Outside)</div>
+          <video id="playerB" playsinline></video>
+        </div>
+      </div>
+
+      <!-- SCRUB BAR -->
+      <div class="scrub-wrap">
+        <div class="scrub-tip" id="scrubTip">0:00.0</div>
+        <div class="scrub-bar" id="scrubBar">
+          <div class="scrub-track">
+            <div class="scrub-prog" id="scrubProg"></div>
+            <div id="scrubAnnotations"></div>
+          </div>
+          <div class="scrub-head" id="scrubHead"></div>
+        </div>
+        <div class="scrub-marks">
+          <span>0:00.0</span>
+          <span id="markMid">0:00.0</span>
+          <span id="markEnd">0:00.0</span>
+        </div>
+      </div>
+
+      <!-- CONTROLS -->
+      <div class="ctrl-bar">
+        <button class="btn-icon" id="btnPlay" onclick="togglePlay()">▶</button>
+        <div class="time-disp">
+          <span id="timeCur" style="color:var(--text)">0:00.0</span> <span style="color:var(--text-dimmer)">/</span> <span id="timeDur" style="color:var(--text-dim)">0:00.0</span>
+        </div>
+
+        <div class="spd-grp">
+          <button class="spd-btn" onclick="setSpeed(0.25)">0.25x</button>
+          <button class="spd-btn" onclick="setSpeed(0.5)">0.5x</button>
+          <button class="spd-btn active" id="spd1" onclick="setSpeed(1.0)">1x</button>
+          <button class="spd-btn" onclick="setSpeed(2.0)">2x</button>
+        </div>
+      </div>
+
+      <!-- INPUT AREA -->
+      <div class="inp-area">
+        <div class="mode-ind">
+          <span class="mode-badge" id="modeBadge">IDLE</span>
+          <span class="mode-txt" id="modeTxt">Press <b>P</b> for point annotation, <b>S</b> to start span</span>
+        </div>
+
+        <div class="presets">
+          <button class="preset-btn" onclick="applyPreset('Person entered from outside')">Entry</button>
+          <button class="preset-btn" onclick="applyPreset('Person exited to outside')">Exit</button>
+          <button class="preset-btn" onclick="applyPreset('Passerby walked past outside')">Pass-by</button>
+          <button class="preset-btn" onclick="applyPreset('Approach & turned away')">Retreat</button>
+          <button class="preset-btn" onclick="applyPreset('Waited outside doorway')">Wait</button>
+        </div>
+
+        <div class="inp-row">
+          <input type="text" class="lbl-inp" id="lblInp" placeholder="Describe human action across both cameras..." onkeydown="if(event.key==='Enter') saveAnnotation()">
+          <div class="act-btns">
+            <button class="btn-act green" id="btnSavePt" onclick="saveAnnotation()" disabled>Save Point</button>
+            <button class="btn-act accent" id="btnSaveSp" onclick="saveAnnotation()" disabled>Save Span</button>
+          </div>
+        </div>
+
+        <div class="mode-btns">
+          <button class="preset-btn" onclick="setModePoint()">Set Point [P]</button>
+          <button class="preset-btn" onclick="setModeSpanStart()">Mark Start [S]</button>
+          <button class="preset-btn" id="btnSpanEnd" onclick="setModeSpanEnd()" style="display:none">Mark End [E]</button>
+          <button class="preset-btn" onclick="quickSpanFromStart()" title="Span from 0:00 to current playhead">From Start → Now</button>
+          <button class="preset-btn" onclick="quickSpanFromLast()" title="Span from end of last annotation to current playhead">From Last Label → Now</button>
+          <button class="preset-btn" onclick="quickSpanToNowEnd()" title="Span from current playhead to end of video">From Now → End</button>
+          <button class="preset-btn" onclick="resetMode()" style="color:var(--red)">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: ANNOTATIONS LIST -->
+    <div class="right-panel">
+      <div class="panel-hdr">
+        <div class="panel-title">Annotations <span class="count-badge" id="annCount">0</span></div>
+        <div class="export-btns">
+          <button class="btn-exp" id="btnExpJson" onclick="exportJSON()" disabled>JSON</button>
+          <button class="btn-exp" id="btnExpTxt" onclick="exportTXT()" disabled>TXT</button>
+        </div>
+      </div>
+
+      <div class="ann-list" id="annList">
+        <div class="ann-empty">
+          <div style="font-size:24px;opacity:0.4">📝</div>
+          <div>No annotations yet</div>
+          <div style="font-size:11px;color:var(--text-dimmer)">Scrub through synced videos and add point/span labels</div>
+        </div>
+      </div>
+
+      <div class="kbd-bar">
+        <span><kbd>Space</kbd> Play/Pause</span>
+        <span><kbd>←</kbd><kbd>→</kbd> ±2s</span>
+        <span><kbd>,</kbd><kbd>.</kbd> ±1 Frame</span>
+        <span><kbd>P</kbd> Point</span>
+        <span><kbd>S</kbd>/<kbd>E</kbd> Span</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" multiple accept="video/*,.json" style="display:none" onchange="handleFiles(this.files)">
+
+<script>
+let playerA = document.getElementById('playerA');
+let playerB = document.getElementById('playerB');
+let scrubBar = document.getElementById('scrubBar');
+let scrubProg = document.getElementById('scrubProg');
+let scrubHead = document.getElementById('scrubHead');
+let scrubTip = document.getElementById('scrubTip');
+let lblInp = document.getElementById('lblInp');
+
+let annotations = [];
+let mode = 'IDLE'; // IDLE | POINT | SPAN_START | SPAN_END
+let pointTime = 0;
+let spanStart = 0;
+let spanEnd = 0;
+let duration = 0;
+let currentSpeed = 1.0;
+let isSeeking = false;
+let syncMetadata = null;
+let loadedNames = {a: null, b: null};
+
+// Dual Sync
+playerA.addEventListener('timeupdate', syncTimeline);
+playerA.addEventListener('play', () => playerB.play().catch(() => {}));
+playerA.addEventListener('pause', () => playerB.pause());
+playerA.addEventListener('seeking', alignFollower);
+
+function loadSampleLocal() {
+  const urlA = '/output/dataset_recordings/doorway_session4_20260730_180318/cam_A.mp4';
+  const urlB = '/output/dataset_recordings/doorway_session4_20260730_180318/cam_B.mp4';
+  syncMetadata = null;
+  loadedNames = {a: 'cam_A.mp4', b: 'cam_B.mp4'};
+  playerA.src = urlA;
+  playerB.src = urlB;
+  initPlayers();
+}
+
+function triggerFileInput() {
+  const input = document.getElementById('fileInput');
+  input.value = '';
+  input.click();
+}
+
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', (event) => {
+  event.preventDefault();
+  dropZone.classList.add('drag-over');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', (event) => {
+  event.preventDefault();
+  dropZone.classList.remove('drag-over');
+  handleFiles(event.dataTransfer.files);
+});
+
+async function handleFiles(files) {
+  const selected = Array.from(files);
+  const videos = selected.filter(file =>
+    file.type.startsWith('video/') || /\.(avi|mp4|mov|mkv)$/i.test(file.name)
+  );
+  if (videos.length < 2) {
+    alert('Select both cam_A and cam_B videos.');
+    return;
+  }
+
+  const preferMp4 = (left, right) => (
+    Number(right.name.toLowerCase().endsWith('.mp4')) -
+    Number(left.name.toLowerCase().endsWith('.mp4'))
+  );
+  const pick = (pattern) => videos.filter(file => pattern.test(file.name)).sort(preferMp4)[0];
+  const fileA = pick(/^cam_a\.(avi|mp4|mov|mkv)$/i) || videos[0];
+  const fileB = pick(/^cam_b\.(avi|mp4|mov|mkv)$/i) || videos.find(file => file !== fileA);
+  const syncFile = selected.find(file => file.name.toLowerCase() === 'sync.json');
+
+  syncMetadata = null;
+  if (syncFile) {
+    try {
+      const candidate = JSON.parse(await syncFile.text());
+      if (Array.isArray(candidate.follower_frame_by_master)) syncMetadata = candidate;
+    } catch (error) {
+      alert(`Could not read sync.json: ${error}`);
+    }
+  }
+
+  loadedNames = {a: fileA.name, b: fileB.name};
+  playerA.src = URL.createObjectURL(fileA);
+  playerB.src = URL.createObjectURL(fileB);
+  initPlayers();
+}
+
+function initPlayers() {
+  document.getElementById('dropZone').style.display = 'none';
+  playerA.style.display = 'block';
+  playerB.style.display = 'block';
+
+  const metadataLoaded = () => {
+    if (!Number.isFinite(playerA.duration) || !Number.isFinite(playerB.duration)) return;
+    duration = playerA.duration;
+    document.getElementById('timeDur').textContent = formatTime(duration);
+    document.getElementById('markEnd').textContent = formatTime(duration);
+    document.getElementById('markMid').textContent = formatTime(duration / 2);
+    updateFollowerRate();
+    alignFollower();
+    const method = syncMetadata ? 'capture timestamps' : 'duration normalized';
+    document.getElementById('syncStatus').textContent =
+      `Synced by ${method} · ${playerA.duration.toFixed(3)}s / ${playerB.duration.toFixed(3)}s`;
+  };
+  playerA.onloadedmetadata = metadataLoaded;
+  playerB.onloadedmetadata = metadataLoaded;
+}
+
+function mappedFollowerTime(masterTime) {
+  const mapping = syncMetadata?.follower_frame_by_master;
+  if (mapping?.length) {
+    const masterFps = Number(syncMetadata.master?.fps) || 30;
+    const followerFps = Number(syncMetadata.follower?.fps) || 30;
+    const masterIndex = Math.max(0, Math.min(
+      mapping.length - 1,
+      Math.round(masterTime * masterFps)
+    ));
+    return Math.min(playerB.duration, mapping[masterIndex] / followerFps);
+  }
+  if (playerA.duration > 0 && playerB.duration > 0) {
+    return masterTime * playerB.duration / playerA.duration;
+  }
+  return masterTime;
+}
+
+function updateFollowerRate() {
+  const ratio = playerA.duration > 0 ? playerB.duration / playerA.duration : 1;
+  playerA.playbackRate = currentSpeed;
+  playerB.playbackRate = currentSpeed * ratio;
+}
+
+function alignFollower() {
+  if (!Number.isFinite(playerB.duration)) return;
+  const target = mappedFollowerTime(playerA.currentTime);
+  if (Math.abs(playerB.currentTime - target) > 0.035) playerB.currentTime = target;
+}
+
+function syncTimeline() {
+  if (!duration) return;
+  const t = playerA.currentTime;
+  document.getElementById('timeCur').textContent = formatTime(t);
+  const pct = (t / duration) * 100;
+  scrubProg.style.width = pct + '%';
+  scrubHead.style.left = pct + '%';
+
+  alignFollower();
+}
+
+function togglePlay() {
+  if (playerA.paused) {
+    playerA.play();
+    document.getElementById('btnPlay').textContent = '⏸';
+  } else {
+    playerA.pause();
+    document.getElementById('btnPlay').textContent = '▶';
+  }
+}
+
+function setSpeed(spd) {
+  currentSpeed = spd;
+  updateFollowerRate();
+  document.querySelectorAll('.spd-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+// Scrubber interaction
+scrubBar.addEventListener('mousedown', (e) => {
+  isSeeking = true;
+  seekToPosition(e);
+});
+window.addEventListener('mousemove', (e) => {
+  if (isSeeking) seekToPosition(e);
+  updateTooltip(e);
+});
+window.addEventListener('mouseup', () => { isSeeking = false; });
+
+function seekToPosition(e) {
+  const rect = scrubBar.getBoundingClientRect();
+  const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  playerA.currentTime = pos * duration;
+}
+
+function updateTooltip(e) {
+  const rect = scrubBar.getBoundingClientRect();
+  if (e.clientX >= rect.left && e.clientX <= rect.right) {
+    const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    scrubTip.style.left = (pos * 100) + '%';
+    scrubTip.textContent = formatTime(pos * duration);
+    scrubTip.style.display = 'block';
+  } else {
+    scrubTip.style.display = 'none';
+  }
+}
+
+// Keyboard shortcuts
+window.addEventListener('keydown', (e) => {
+  if (document.activeElement === lblInp) return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  if (e.code === 'ArrowLeft') {
+    e.preventDefault();
+    playerA.currentTime = Math.max(0, playerA.currentTime - (e.shiftKey ? 2.0 : 1/30));
+  }
+  if (e.code === 'ArrowRight') {
+    e.preventDefault();
+    playerA.currentTime = Math.min(duration, playerA.currentTime + (e.shiftKey ? 2.0 : 1/30));
+  }
+  if (e.code === 'Comma') { playerA.currentTime = Math.max(0, playerA.currentTime - (1/30)); }
+  if (e.code === 'Period') { playerA.currentTime = Math.min(duration, playerA.currentTime + (1/30)); }
+  if (e.code === 'KeyP') { setModePoint(); }
+  if (e.code === 'KeyS') { setModeSpanStart(); }
+  if (e.code === 'KeyE') { setModeSpanEnd(); }
+});
+
+function quickSpanFromStart() {
+  spanStart = 0;
+  spanEnd = playerA.currentTime;
+  mode = 'SPAN_END';
+  document.getElementById('modeBadge').className = 'mode-badge sp';
+  document.getElementById('modeBadge').textContent = 'SPAN';
+  document.getElementById('modeTxt').innerHTML = `From <b>0:00.0</b> → <b>${formatTime(spanEnd)}</b>`;
+  document.getElementById('btnSavePt').disabled = true;
+  document.getElementById('btnSaveSp').disabled = false;
+  lblInp.focus();
+}
+
+function quickSpanFromLast() {
+  let lastTime = 0;
+  if (annotations.length > 0) {
+    const last = annotations[annotations.length - 1];
+    lastTime = last.type === 'span' ? last.t_end : last.t;
+  }
+  spanStart = lastTime;
+  spanEnd = playerA.currentTime;
+  if (spanEnd < spanStart) { const tmp = spanStart; spanStart = spanEnd; spanEnd = tmp; }
+  mode = 'SPAN_END';
+  document.getElementById('modeBadge').className = 'mode-badge sp';
+  document.getElementById('modeBadge').textContent = 'SPAN';
+  document.getElementById('modeTxt').innerHTML = `From last label <b>${formatTime(spanStart)}</b> → <b>${formatTime(spanEnd)}</b>`;
+  document.getElementById('btnSavePt').disabled = true;
+  document.getElementById('btnSaveSp').disabled = false;
+  lblInp.focus();
+}
+
+function quickSpanToNowEnd() {
+  spanStart = playerA.currentTime;
+  spanEnd = duration;
+  mode = 'SPAN_END';
+  document.getElementById('modeBadge').className = 'mode-badge sp';
+  document.getElementById('modeBadge').textContent = 'SPAN';
+  document.getElementById('modeTxt').innerHTML = `From <b>${formatTime(spanStart)}</b> → End (<b>${formatTime(spanEnd)}</b>)`;
+  document.getElementById('btnSavePt').disabled = true;
+  document.getElementById('btnSaveSp').disabled = false;
+  lblInp.focus();
+}
+
+// Annotation modes
+function setModePoint() {
+  mode = 'POINT';
+  pointTime = playerA.currentTime;
+  document.getElementById('modeBadge').className = 'mode-badge pt';
+  document.getElementById('modeBadge').textContent = 'POINT';
+  document.getElementById('modeTxt').innerHTML = `At timestamp <b>${formatTime(pointTime)}</b>`;
+  document.getElementById('btnSavePt').disabled = false;
+  document.getElementById('btnSaveSp').disabled = true;
+  lblInp.focus();
+}
+
+function setModeSpanStart() {
+  mode = 'SPAN_START';
+  spanStart = playerA.currentTime;
+  document.getElementById('modeBadge').className = 'mode-badge spp';
+  document.getElementById('modeBadge').textContent = 'SPAN START';
+  document.getElementById('modeTxt').innerHTML = `Start at <b>${formatTime(spanStart)}</b> — press <b>E</b> to mark end`;
+  document.getElementById('btnSpanEnd').style.display = 'inline-block';
+}
+
+function setModeSpanEnd() {
+  if (mode !== 'SPAN_START') return;
+  mode = 'SPAN_END';
+  spanEnd = playerA.currentTime;
+  if (spanEnd < spanStart) { const tmp = spanStart; spanStart = spanEnd; spanEnd = tmp; }
+  document.getElementById('modeBadge').className = 'mode-badge sp';
+  document.getElementById('modeBadge').textContent = 'SPAN';
+  document.getElementById('modeTxt').innerHTML = `From <b>${formatTime(spanStart)}</b> → <b>${formatTime(spanEnd)}</b>`;
+  document.getElementById('btnSavePt').disabled = true;
+  document.getElementById('btnSaveSp').disabled = false;
+  lblInp.focus();
+}
+
+function resetMode() {
+  mode = 'IDLE';
+  document.getElementById('modeBadge').className = 'mode-badge';
+  document.getElementById('modeBadge').textContent = 'IDLE';
+  document.getElementById('modeTxt').innerHTML = 'Press <b>P</b> for point annotation, <b>S</b> to start span';
+  document.getElementById('btnSavePt').disabled = true;
+  document.getElementById('btnSaveSp').disabled = true;
+  document.getElementById('btnSpanEnd').style.display = 'none';
+  lblInp.value = '';
+}
+
+function applyPreset(txt) {
+  lblInp.value = txt;
+  if (mode === 'IDLE') setModePoint();
+}
+
+function saveAnnotation() {
+  const text = lblInp.value.trim();
+  if (!text) return;
+
+  if (mode === 'POINT') {
+    annotations.push({ id: Date.now(), type: 'point', t: pointTime, label: text });
+  } else if (mode === 'SPAN_END') {
+    annotations.push({ id: Date.now(), type: 'span', t_start: spanStart, t_end: spanEnd, label: text });
+  }
+
+  annotations.sort((a, b) => (a.t || a.t_start) - (b.t || b.t_start));
+  renderAnnotations();
+  resetMode();
+}
+
+function renderAnnotations() {
+  const list = document.getElementById('annList');
+  const marks = document.getElementById('scrubAnnotations');
+  document.getElementById('annCount').textContent = annotations.length;
+  document.getElementById('btnExpJson').disabled = annotations.length === 0;
+  document.getElementById('btnExpTxt').disabled = annotations.length === 0;
+
+  if (annotations.length === 0) {
+    list.innerHTML = `<div class="ann-empty"><div style="font-size:24px;opacity:0.4">📝</div><div>No annotations yet</div></div>`;
+    marks.innerHTML = '';
+    return;
+  }
+
+  list.innerHTML = '';
+  marks.innerHTML = '';
+
+  annotations.forEach(a => {
+    // List Item
+    const item = document.createElement('div');
+    item.className = 'ann-item';
+    const isPt = a.type === 'point';
+    const tStr = isPt ? formatTime(a.t) : `${formatTime(a.t_start)} → ${formatTime(a.t_end)}`;
+    item.innerHTML = `
+      <div class="ann-badge ${isPt ? 'pt' : 'sp'}"></div>
+      <div class="ann-time">[${tStr}]</div>
+      <div class="ann-txt" title="${a.label}">${a.label}</div>
+      <div class="ann-acts">
+        <button class="btn-sm" onclick="deleteAnn(${a.id})">✕</button>
+      </div>
+    `;
+    item.onclick = () => { playerA.currentTime = isPt ? a.t : a.t_start; };
+    list.appendChild(item);
+
+    // Scrub Marker
+    if (duration > 0) {
+      if (isPt) {
+        const tick = document.createElement('div');
+        tick.className = 'scrub-tick';
+        tick.style.left = ((a.t / duration) * 100) + '%';
+        marks.appendChild(tick);
+      } else {
+        const rgn = document.createElement('div');
+        rgn.className = 'scrub-span-rgn';
+        rgn.style.left = ((a.t_start / duration) * 100) + '%';
+        rgn.style.width = (((a.t_end - a.t_start) / duration) * 100) + '%';
+        marks.appendChild(rgn);
+      }
+    }
+  });
+}
+
+function deleteAnn(id) {
+  annotations = annotations.filter(a => a.id !== id);
+  renderAnnotations();
+}
+
+function formatTime(s) {
+  if (!s || isNaN(s)) return '0:00.0';
+  const m = Math.floor(s / 60);
+  const sec = (s % 60).toFixed(1);
+  return `${m}:${sec < 10 ? '0' : ''}${sec}`;
+}
+
+function exportJSON() {
+  const data = {
+    labeled_at: new Date().toISOString(),
+    source_videos: loadedNames,
+    timeline: {
+      master: "cam_A",
+      master_duration_seconds: playerA.duration,
+      follower: "cam_B",
+      follower_duration_seconds: playerB.duration,
+      alignment: syncMetadata ? "capture_timestamps" : "duration_normalized",
+      follower_time_scale: playerA.duration > 0 ? playerB.duration / playerA.duration : 1
+    },
+    annotations: annotations
+  };
+  downloadFile(JSON.stringify(data, null, 2), 'labels.json', 'application/json');
+}
+
+function exportTXT() {
+  let txt = `SmartCampus Ground Truth Labels\nDate: ${new Date().toISOString()}\n\n`;
+  annotations.forEach(a => {
+    const tStr = a.type === 'point' ? `[${formatTime(a.t)}]` : `[${formatTime(a.t_start)} -> ${formatTime(a.t_end)}]`;
+    txt += `${tStr.padEnd(22)} ${a.label}\n`;
+  });
+  downloadFile(txt, 'labels_session4.txt', 'text/plain');
+}
+
+function downloadFile(content, name, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+}
+</script>
+</body>
+</html>

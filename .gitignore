@@ -44,6 +44,11 @@ data/models/*
 !data/models/doorway_motion_inside_v1.onnx
 tmp/
 data/evaluation/liveness/
+!data/evaluation/
+data/evaluation/*
+!data/evaluation/passage/
+data/evaluation/passage/*
+!data/evaluation/passage/doorway_session4_ground_truth.json
 data/scenes/classroom_doorway_lidar/
 Arducam Noise/
 ardu_noise_capture_*/

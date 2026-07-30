@@ -3,9 +3,12 @@ import pytest
 from tools.evaluate_passage_recordings import expected_direction, score_take
 
 from smartcampus.edge.passage import (
+    HandoffTransitionDetector,
+    HandoffZone,
     MotionEvidence,
     PassagePolicy,
     PassageReconciler,
+    TrackObservation,
     doorway_position_from_image,
 )
 
@@ -74,6 +77,18 @@ def test_repeated_emergence_does_not_duplicate_a_confirmed_event() -> None:
     reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=42))
     assert reconciler.observe(_evidence("inside", "emerge_handoff", 1_700, track_id=42)) == ()
     assert len([event for event in reconciler.events if event.status == "confirmed"]) == 1
+
+
+def test_consumed_track_can_reverse_direction_and_cross_again() -> None:
+    reconciler = _reconciler()
+
+    reconciler.observe(_evidence("inside", "approach_handoff", 1_000))
+    reconciler.observe(_evidence("outside", "emerge_handoff", 1_300, track_id=9))
+    reconciler.observe(_evidence("outside", "approach_handoff", 1_900, track_id=9))
+    reconciler.observe(_evidence("inside", "emerge_handoff", 2_200, track_id=12))
+
+    confirmed = [event.direction for event in reconciler.events if event.status == "confirmed"]
+    assert confirmed == ["exit", "entry"]
 
 
 def test_inside_approach_then_outside_emergence_confirms_exit() -> None:
@@ -152,6 +167,64 @@ def test_doorway_coordinate_is_calculated_in_the_camera_image_plane() -> None:
     assert doorway_position_from_image((150, 300, 250, 800), (1_000, 1_000), line) == 0.0
     assert doorway_position_from_image((750, 300, 850, 800), (1_000, 1_000), line) == 1.0
     assert doorway_position_from_image((450, 300, 550, 800), (1_000, 1_000), line) == pytest.approx(0.5)
+
+
+def _track(
+    role: str,
+    track_id: int,
+    timestamp_ms: float,
+    bbox: tuple[int, int, int, int],
+) -> TrackObservation:
+    return TrackObservation(
+        slot_id="A" if role == "inside" else "B",
+        camera_role=role,  # type: ignore[arg-type]
+        track_id=track_id,
+        timestamp_ms=timestamp_ms,
+        frame_index=round(timestamp_ms / 33.3),
+        bbox=bbox,
+        frame_size=(1_000, 1_000),
+    )
+
+
+def test_handoff_transition_detector_uses_stable_zone_endpoints() -> None:
+    detector = HandoffTransitionDetector(
+        {
+            "inside": HandoffZone(0.0, 0.45, minimum_box_height=0.50),
+            "outside": HandoffZone(0.60, 1.0, minimum_box_height=0.50),
+        },
+        missing_after_ms=200.0,
+        minimum_observations=3,
+    )
+    track = _track("outside", 4, 1_000, (650, 100, 950, 1_000))
+
+    assert detector.observe([track], timestamp_ms=1_000) == ()
+    assert detector.observe(
+        [_track("outside", 4, 1_033, track.bbox)],
+        timestamp_ms=1_033,
+    ) == ()
+    emerged = detector.observe(
+        [_track("outside", 4, 1_066, track.bbox)],
+        timestamp_ms=1_066,
+    )
+    assert [item.state for item in emerged] == ["emerge_handoff"]
+
+    assert detector.observe([], timestamp_ms=1_200) == ()
+    approach = detector.observe([], timestamp_ms=1_300)
+    assert [item.state for item in approach] == ["approach_handoff"]
+
+
+def test_handoff_transition_detector_rejects_small_edge_track() -> None:
+    detector = HandoffTransitionDetector(
+        {
+            "inside": HandoffZone(0.0, 0.45, minimum_box_height=0.50),
+            "outside": HandoffZone(0.60, 1.0, minimum_box_height=0.50),
+        },
+        minimum_observations=1,
+    )
+    small = _track("outside", 4, 1_000, (700, 500, 900, 900))
+
+    assert detector.observe([small], timestamp_ms=1_000) == ()
+    assert detector.flush(2_000) == ()
 
 
 def test_recording_event_score_counts_misses_duplicates_and_false_events() -> None:

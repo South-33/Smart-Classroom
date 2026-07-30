@@ -89,51 +89,26 @@ when benchmarking detector image accuracy.
 
 ## Optional pose-aware passage shadow
 
-The entry/exit subsystem is split into two parts: a compact temporal motion
-classifier labels local track behavior (`approach`, `emerge`, `pass-by`,
-`retreat`, or `wait`) from each camera's own box and pose sequence; deterministic
-code then reconciles compatible A/B evidence by capture time. It does not
-consume bird's-eye coordinates or assume ByteTrack IDs survive between cameras.
+Passage authority remains disabled. Camera-plane geometry is mandatory: neither
+pose direction nor a LiDAR bird's-eye floor plan can by itself distinguish a
+door crossing from a hallway pass-by.
 
-The optional calibration is one normalized **image-plane** doorway line per
-camera. The system projects each person box's bottom-center onto that line to
-compare lateral position; it does not transform a live box into the LiDAR floor
-plan. Keep `passage.enabled` false until a model, both image-plane lines, and
-labeled replay results are available. Start with `shadow_only: true`; only then
-allow it to update occupancy.
+The first raw paired replay, `doorway_session4_20260730_180318`, contains four
+crossings plus in-room disappearances, hallway pass-bys, circling, a backward
+exit, and a spinning/sideways entry. The prior synthetic Conv1D classifier
+confirmed **0/4** events. A conservative candidate using a large local track
+ending in the calibrated door-side zone followed by a large track beginning on
+the opposite camera confirmed **4/4 with zero false events**. That result was
+fitted and measured on one person in one take, so it is a feasibility result,
+not a reliability estimate or permission to update occupancy.
 
-Use a representative still from each view to mark those two lines:
-
-```powershell
-python tools/calibrate_passage_geometry.py --image inside.png --role inside
-python tools/calibrate_passage_geometry.py --image outside.png --role outside
-```
-
-```powershell
-python tools/synthetic_passage.py --output output/passage/episodes.jsonl --episodes 800 --seed 7
-python tools/train_passage_motion.py output/passage/episodes.jsonl --output data/models/passage_motion.onnx
-```
-
-The trainer holds out complete episodes, calibrates confidence on validation
-episodes, and writes `passage_motion.report.json`. That report is local-motion
-diagnostics only—not an authorization to update occupancy. The generator has
-perspective, cadence jitter, partial edge/near-camera people, queues,
-occlusion, track loss, and transient false tracks, but it still has scripted
-routes and idealized detector inputs. Use it as augmentation. Record and label
-real paired actions, replay them through the exact YOLO pose/ByteTrack stack,
-and measure event-level false entries, misses, and duplicates before enabling
-authority.
-
-New takes also save frame-index-matched live tracker/pose observations beside
-the review videos. After labelling a take as `Entry`, `Exit`, or a no-crossing
-negative, score it with the candidate model and calibrated lines:
-
-```powershell
-python tools/evaluate_passage_recordings.py --recordings output/entry_recordings --model data/models/passage_motion.onnx --config .codex/jetson_production_config.json --output output/passage/real_event_report.json
-```
-
-`Two people crossing` is intentionally skipped until it has per-person event
-labels; guessing a one-person ground truth would make the report dishonest.
+`HandoffTransitionDetector` implements the causal endpoint evidence and
+`PassageReconciler` performs timestamped cross-camera confirmation. Pose remains
+supporting evidence for later event semantics; inferred YOLO eye keypoints are
+not used as a crossing gate. Promotion requires held-out real sessions covering
+multiple people, tailgating, simultaneous opposite directions, bags, occlusion,
+day/night lighting, and camera restarts. The reproducible collection and replay
+workflow lives in `docs/development.md`.
 
 ## Measured Jetson baseline
 

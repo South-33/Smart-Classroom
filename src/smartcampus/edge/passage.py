@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import itertools
-from typing import Literal, Sequence
+from typing import Iterable, Literal, Sequence
 
 
 MotionState = Literal[
@@ -155,6 +155,179 @@ class PassagePolicy:
             raise ValueError("pending_ttl_ms must cover maximum_transition_ms")
 
 
+@dataclass(frozen=True, slots=True)
+class HandoffZone:
+    """Camera-plane region where a track may cross the camera blind spot.
+
+    The zone is deliberately site-calibrated. A generic pose direction cannot
+    distinguish a doorway crossing from walking past the camera; a track must
+    begin or end large and close to the known handoff edge before it can become
+    cross-camera evidence.
+    """
+
+    minimum_x: float
+    maximum_x: float
+    minimum_foot_y: float = 0.80
+    maximum_foot_y: float = 1.05
+    minimum_box_height: float = 0.50
+
+    def __post_init__(self) -> None:
+        values = (
+            self.minimum_x,
+            self.maximum_x,
+            self.minimum_foot_y,
+            self.maximum_foot_y,
+            self.minimum_box_height,
+        )
+        if any(not 0.0 <= value <= 1.05 for value in values):
+            raise ValueError("Handoff-zone coordinates must be normalized")
+        if self.minimum_x >= self.maximum_x:
+            raise ValueError("Handoff-zone x range is empty")
+        if self.minimum_foot_y >= self.maximum_foot_y:
+            raise ValueError("Handoff-zone foot range is empty")
+
+    def contains(self, observation: TrackObservation) -> bool:
+        width, height = observation.frame_size
+        if width <= 0 or height <= 0:
+            return False
+        x1, _y1, x2, y2 = observation.bbox
+        center_x = (x1 + x2) * 0.5 / width
+        foot_y = y2 / height
+        box_height = max(0, y2 - observation.bbox[1]) / height
+        return (
+            self.minimum_x <= center_x <= self.maximum_x
+            and self.minimum_foot_y <= foot_y <= self.maximum_foot_y
+            and box_height >= self.minimum_box_height
+        )
+
+
+@dataclass(slots=True)
+class _LocalTrack:
+    first: TrackObservation
+    last: TrackObservation
+    observations: int = 1
+    emerged: bool = False
+
+
+class HandoffTransitionDetector:
+    """Convert local track endpoints into conservative handoff evidence.
+
+    This detector is causal and model-free. It emits ``emerge_handoff`` only
+    after a new track is stable for a few frames, and ``approach_handoff`` only
+    after a track has actually disappeared. The opposite camera must still
+    provide compatible evidence through :class:`PassageReconciler`.
+    """
+
+    def __init__(
+        self,
+        zones: dict[str, HandoffZone],
+        *,
+        missing_after_ms: float = 220.0,
+        minimum_observations: int = 3,
+    ) -> None:
+        if set(zones) != {"inside", "outside"}:
+            raise ValueError("Handoff zones are required for inside and outside")
+        if missing_after_ms <= 0:
+            raise ValueError("missing_after_ms must be positive")
+        if minimum_observations < 1:
+            raise ValueError("minimum_observations must be positive")
+        self.zones = dict(zones)
+        self.missing_after_ms = float(missing_after_ms)
+        self.minimum_observations = int(minimum_observations)
+        self._tracks: dict[tuple[str, int], _LocalTrack] = {}
+
+    def observe(
+        self,
+        observations: Iterable[TrackObservation],
+        *,
+        timestamp_ms: float,
+    ) -> tuple[MotionEvidence, ...]:
+        prepared = list(observations)
+        active = {(item.slot_id, item.track_id) for item in prepared}
+        emitted = self._finish_missing(active, timestamp_ms)
+        for observation in prepared:
+            key = (observation.slot_id, observation.track_id)
+            local = self._tracks.get(key)
+            if local is None:
+                local = _LocalTrack(first=observation, last=observation)
+                self._tracks[key] = local
+            else:
+                local.last = observation
+                local.observations += 1
+            if (
+                not local.emerged
+                and local.observations >= self.minimum_observations
+                and self.zones[observation.camera_role].contains(local.first)
+            ):
+                local.emerged = True
+                emitted.append(
+                    self._evidence(
+                        local.first,
+                        state="emerge_handoff",
+                        observations=local.observations,
+                    )
+                )
+        return tuple(sorted(emitted, key=lambda item: item.timestamp_ms))
+
+    def flush(self, timestamp_ms: float) -> tuple[MotionEvidence, ...]:
+        emitted = self._finish_missing(set(), timestamp_ms, force=True)
+        return tuple(sorted(emitted, key=lambda item: item.timestamp_ms))
+
+    def _finish_missing(
+        self,
+        active: set[tuple[str, int]],
+        timestamp_ms: float,
+        *,
+        force: bool = False,
+    ) -> list[MotionEvidence]:
+        emitted: list[MotionEvidence] = []
+        for key, local in list(self._tracks.items()):
+            if key in active:
+                continue
+            if not force and timestamp_ms - local.last.timestamp_ms < self.missing_after_ms:
+                continue
+            self._tracks.pop(key, None)
+            if (
+                local.observations >= self.minimum_observations
+                and self.zones[local.last.camera_role].contains(local.last)
+            ):
+                emitted.append(
+                    self._evidence(
+                        local.last,
+                        state="approach_handoff",
+                        observations=local.observations,
+                    )
+                )
+        return emitted
+
+    def _evidence(
+        self,
+        observation: TrackObservation,
+        *,
+        state: MotionState,
+        observations: int,
+    ) -> MotionEvidence:
+        width, height = observation.frame_size
+        box_height = max(0, observation.bbox[3] - observation.bbox[1]) / max(1, height)
+        confidence = min(
+            0.98,
+            0.72
+            + min(0.16, box_height * 0.16)
+            + min(0.10, observations / 100.0),
+        )
+        return MotionEvidence(
+            slot_id=observation.slot_id,
+            camera_role=observation.camera_role,
+            track_id=observation.track_id,
+            timestamp_ms=observation.timestamp_ms,
+            state=state,
+            confidence=confidence,
+            doorway_position=observation.doorway_position,
+            identity_label=observation.identity_label,
+            identity_confident=observation.identity_confident,
+        )
+
+
 @dataclass(slots=True)
 class Occupant:
     occupant_id: str
@@ -269,7 +442,7 @@ class PassageReconciler:
         self._pending: list[PassageEvent] = []
         self._events: list[PassageEvent] = []
         self._next_event = itertools.count()
-        self._recently_consumed: dict[tuple[str, int], float] = {}
+        self._recently_consumed: dict[tuple[str, int], tuple[float, MotionState]] = {}
 
     @property
     def events(self) -> tuple[PassageEvent, ...]:
@@ -284,8 +457,12 @@ class PassageReconciler:
         if direction is None:
             return tuple(emitted)
         key = (evidence.slot_id, evidence.track_id)
-        consumed_at = self._recently_consumed.get(key)
-        if consumed_at is not None and evidence.timestamp_ms - consumed_at < 2_000.0:
+        consumed = self._recently_consumed.get(key)
+        if (
+            consumed is not None
+            and evidence.state == consumed[1]
+            and evidence.timestamp_ms - consumed[0] < 2_000.0
+        ):
             return tuple(emitted)
 
         matched = self._best_pending(direction, evidence)
@@ -300,8 +477,14 @@ class PassageReconciler:
         )
         event = self._confirm(matched, source, arrival)
         self._events.append(event)
-        self._recently_consumed[(source.slot_id, source.track_id)] = event.timestamp_ms
-        self._recently_consumed[(arrival.slot_id, arrival.track_id)] = event.timestamp_ms
+        self._recently_consumed[(source.slot_id, source.track_id)] = (
+            event.timestamp_ms,
+            source.state,
+        )
+        self._recently_consumed[(arrival.slot_id, arrival.track_id)] = (
+            event.timestamp_ms,
+            arrival.state,
+        )
         if not self.policy.shadow_only:
             self.occupancy.apply(event)
         emitted.append(event)
@@ -427,9 +610,9 @@ class PassageReconciler:
             expired.append(event)
         self._pending = retained
         self._recently_consumed = {
-            key: timestamp
-            for key, timestamp in self._recently_consumed.items()
-            if now_ms - timestamp < 2_000.0
+            key: consumed
+            for key, consumed in self._recently_consumed.items()
+            if now_ms - consumed[0] < 2_000.0
         }
         return expired
 

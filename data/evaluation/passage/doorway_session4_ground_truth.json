@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "session_id": "doorway_session4_20260730_180318",
+  "timebase": {
+    "master_camera": "inside",
+    "master_file": "cam_A.mp4",
+    "note": "Times are human-labelled on the inside video timeline. The legacy player incorrectly used the same media time for both streams; evaluation maps the longer outside video by normalized frame position."
+  },
+  "source_videos": {
+    "inside": {
+      "frames": 1125,
+      "fps": 30.0,
+      "sha256": "e1d9f192ec11f3ef504bcfde3ec5575059af24b1806b3ca91f65448ef3e5265c"
+    },
+    "outside": {
+      "frames": 1141,
+      "fps": 30.0,
+      "sha256": "9e68a0b6d04c7220b395c94d54dbd0291bc2e3d24a5c7e63f58d5ff1e50c5868"
+    }
+  },
+  "events": [
+    {
+      "event_id": "exit-1",
+      "direction": "exit",
+      "start_seconds": 21.6,
+      "end_seconds": 22.4,
+      "description": "Leaves the inside view and appears outside."
+    },
+    {
+      "event_id": "entry-1",
+      "direction": "entry",
+      "start_seconds": 28.8,
+      "end_seconds": 30.0,
+      "description": "Enters normally; this is the clearest visible legacy sync drift."
+    },
+    {
+      "event_id": "exit-2",
+      "direction": "exit",
+      "start_seconds": 31.3,
+      "end_seconds": 32.6,
+      "description": "Exits while walking backward."
+    },
+    {
+      "event_id": "entry-2",
+      "direction": "entry",
+      "start_seconds": 33.2,
+      "end_seconds": 34.3,
+      "description": "Enters while spinning and moving backward/sideways."
+    }
+  ],
+  "hard_negative_intervals": [
+    {
+      "start_seconds": 6.3,
+      "end_seconds": 20.3,
+      "description": "Repeated disappear/reappear events inside without crossing."
+    },
+    {
+      "start_seconds": 22.6,
+      "end_seconds": 28.7,
+      "description": "Outside left-right and right-left pass-bys plus circling."
+    },
+    {
+      "start_seconds": 30.2,
+      "end_seconds": 31.2,
+      "description": "Disappears at the inside camera edge before the later real exit."
+    },
+    {
+      "start_seconds": 34.4,
+      "end_seconds": 37.5,
+      "description": "Inside edge disappearance and reappearance after entry."
+    }
+  ]
+}

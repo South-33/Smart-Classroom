@@ -96,34 +96,33 @@ for live recognition.
 
 ## Passage development
 
-`tools/synthetic_passage.py` generates camera-perspective training
-augmentation. It covers partial edge and near-camera people, queues,
-occlusion, dropped/reborn tracks, false tracks, and independent camera
-cadence. It is deliberately not a substitute for detector/tracker replay:
-its paths and labels are scripted, boxes are projected from synthetic pose,
-and its pose direction is cleaner than YOLO output.
+For raw detector evaluation, stop the engine and run
+`python tools/record_dual_camera.py` on the Jetson operator desktop. The recorder
+keeps camera capture independent, bounds both writer queues, records queue
+overflow explicitly, and writes per-frame monotonic timestamps plus
+`sync.json`. Never force one physical camera to wait for the other.
 
-`tools/train_passage_motion.py` splits whole episodes (never overlapping
-temporal windows), fits confidence temperature only on validation episodes,
-and writes a companion `*.report.json`. Keep the resulting ONNX file outside a
-live config until a separate replay has measured real paired-camera,
-event-level precision, recall, duplicate events, and false entries. A live
-config needs `passage.model_path` plus normalized image-plane `doorway_lines`
-for `inside` and `outside`; never use the LiDAR floor map as a runtime model
-input. Start `passage.shadow_only: true` and promote only after that real-data
-evaluation proves the thresholds.
+Serve the repository with `python -m http.server 8080`, then open
+`http://localhost:8080/tools/video_labeler.html`. Select `cam_A`, `cam_B`, and
+`sync.json` together. The labeler uses exact capture alignment when present and
+duration-normalized alignment for legacy takes; exported JSON records the
+method.
 
-The **Record dataset** tab saves paired review videos and only status tracks
-whose engine frame index exactly matches the stored preview. This avoids
-silently pairing a detector result with the wrong image. Run
-`tools/evaluate_passage_recordings.py` with the candidate model and the
-calibrated production config to report take-level misses, duplicate crossings,
-and false events. Labels `Entry`, `Exit`, and the listed no-crossing labels are
-scorable; multi-person takes require person-level annotations and are skipped.
+Replay the raw pair through the exact pose/tracker boundary:
 
-`tools/calibrate_passage_geometry.py` writes one of those lines from two
-operator clicks on a representative still; it never opens a physical camera or
-interrupts the engine.
+```powershell
+python tools/evaluate_raw_passage_recording.py <session> `
+  --ground-truth data/evaluation/passage/<take>.json `
+  --output output/passage/<take>
+```
+
+The legacy synthetic Conv1D model failed the first real take and must not be
+deployed. `HandoffTransitionDetector` is the current candidate: it converts
+stable starts/ends in per-camera image-plane handoff zones into evidence, then
+`PassageReconciler` requires compatible evidence from the opposite camera.
+Synthetic generation remains augmentation only. Keep passage disabled until
+held-out real recordings establish event-level misses, false events, duplicates,
+and multi-person behavior.
 
 ## Documentation ownership
 
