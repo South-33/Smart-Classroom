@@ -321,9 +321,11 @@ class RecognitionPipeline:
             if (
                 self.config.model.yolo_task == "pose"
                 and self.config.face.pose_face_pre_gate_enabled
-                and pose_allows_face_search(track.pose_keypoints) is False
+                and pose_allows_face_search(track.pose_keypoints, track.bbox) is False
             ):
-                state.last_face_rejection = "Pose pre-gate: no visible nose and eye"
+                state.last_face_rejection = (
+                    "Pose pre-gate: no plausible nose and two-eye view"
+                )
                 continue
 
             detect_started = time.perf_counter()

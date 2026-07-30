@@ -224,7 +224,7 @@ def test_pose_direction_is_conservative_and_camera_relative() -> None:
     assert estimate_pose_direction(keypoints, (20, 20, 180, 300)) == "CAMERA LEFT"
 
 
-def test_pose_face_pre_gate_requires_nose_and_one_eye_from_a_reliable_pose() -> None:
+def test_pose_face_pre_gate_requires_nose_and_both_eyes_from_a_reliable_pose() -> None:
     keypoints = np.zeros((17, 3), dtype=np.float32)
     keypoints[5] = (70, 160, 0.9)
     keypoints[6] = (130, 160, 0.9)
@@ -235,7 +235,13 @@ def test_pose_face_pre_gate_requires_nose_and_one_eye_from_a_reliable_pose() -> 
 
     keypoints[0] = (100, 85, 0.9)
     keypoints[1] = (88, 80, 0.9)
-    assert pose_allows_face_search(keypoints) is True
+    assert pose_allows_face_search(keypoints, (20, 20, 180, 300)) is False
+
+    keypoints[2] = (112, 80, 0.9)
+    assert pose_allows_face_search(keypoints, (20, 20, 180, 300)) is True
+
+    keypoints[2] = (90, 80, 0.9)
+    assert pose_allows_face_search(keypoints, (20, 20, 180, 300)) is False
 
 
 def test_pose_face_pre_gate_preserves_scrfd_fallback_for_weak_pose() -> None:

@@ -404,6 +404,7 @@ class OperatorWindow(QMainWindow):
             [
                 ("throughput", "Combined AI"),
                 ("batching", "Paired batching"),
+                ("stage_batch_total", "End-to-end batch"),
                 ("stage_yolo", "YOLO detector"),
                 ("stage_pose_decode", "Pose output decode"),
                 ("stage_tracking", "ByteTrack"),
@@ -1010,15 +1011,49 @@ class OperatorWindow(QMainWindow):
             f"{_number(batch_wait.get('p50_30s'))} ms | batch size 2",
         )
         stages = health.get("global_stages") or {}
+        self._stage_metric(
+            "stage_batch_total",
+            stages.get("batch_total_ms"),
+            "End-to-end batch",
+        )
         self._stage_metric("stage_yolo", stages.get("yolo_ms"), "YOLO")
-        yolo_predict = stages.get("yolo_predict_ms") or {}
         yolo_detail = self._stage_detail(stages.get("yolo_ms") or {})
-        if yolo_predict.get("lifetime_count", 0):
-            yolo_detail += f" | predict p50 {_number(yolo_predict.get('p50_30s'))} ms"
+        detections = stages.get("detection_count") or {}
+        if detections.get("lifetime_count", 0):
+            yolo_detail += (
+                f" | detections {_number(detections.get('current_2s'), decimals=1)}"
+                " per batch"
+            )
+        components = []
+        for key, label in (
+            ("yolo_preprocess_ms", "pre"),
+            ("yolo_inference_ms", "TRT"),
+            ("yolo_postprocess_ms", "post"),
+        ):
+            metric = stages.get(key) or {}
+            value = metric.get("current_2s")
+            if value is not None:
+                components.append(f"{label} {_number(value)}")
+        if components:
+            yolo_detail += " | " + " / ".join(components) + " ms"
         yolo_detail += f" | task {str(health.get('yolo_task') or 'detect')}"
         self._metric("stage_yolo", self.metrics["stage_yolo"][0].text(), yolo_detail)
         self._stage_metric("stage_pose_decode", stages.get("pose_decode_ms"), "Pose output decode")
         self._stage_metric("stage_tracking", stages.get("tracking_ms"), "ByteTrack")
+        tracking = stages.get("tracking_ms") or {}
+        tracking_detail = self._stage_detail(tracking)
+        active_tracks = stages.get("tracker_active_count") or {}
+        lost_tracks = stages.get("tracker_lost_count") or {}
+        tracking_detail += (
+            f" | active {_number(active_tracks.get('current_2s'), decimals=1)}"
+            f" | lost {_number(lost_tracks.get('current_2s'), decimals=1)}"
+        )
+        tracking_current = tracking.get("current_2s")
+        self._metric(
+            "stage_tracking",
+            f"{_number(tracking_current if tracking_current is not None else tracking.get('p50_30s'))} ms",
+            tracking_detail,
+        )
         self._stage_metric("stage_preview", stages.get("preview_ms"), "Preview")
         self._stage_metric("stage_enrollment", stages.get("enrollment_ms"), "Enrollment")
         passage = status.get("passage") or {}
@@ -1104,7 +1139,12 @@ class OperatorWindow(QMainWindow):
         if not stage.get("lifetime_count"):
             self._metric(key, "0.0 ms", f"{label} has no observations in this run")
             return
-        self._metric(key, f"{_number(stage.get('p50_30s'))} ms", self._stage_detail(stage))
+        current = stage.get("current_2s")
+        self._metric(
+            key,
+            f"{_number(current if current is not None else stage.get('p50_30s'))} ms",
+            self._stage_detail(stage),
+        )
 
     def _stage_metric_stream(
         self,
@@ -1133,7 +1173,7 @@ class OperatorWindow(QMainWindow):
             return
         self._metric(
             key,
-            f"{p50:.1f} ms",
+            f"{current:.1f} ms",
             f"p95 {p95:.1f} ms | current {current:.1f} ms | " + " | ".join(values),
         )
 

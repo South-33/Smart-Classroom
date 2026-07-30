@@ -153,6 +153,16 @@ running on 2026-07-26:
 | GPU clock | 816 MHz |
 | OC3 change | 0 |
 
+The pose path later exposed a person-active CPU regression that looked like a
+YOLO slowdown: ByteTrack's tiny Kalman matrices caused multithreaded BLAS to
+spin all six Orin cores. The engine now fixes BLAS/OMP to one thread before any
+numerical runtime is imported. With one active pose track, live p50 changed
+from roughly 11-14 ms to 1.5 ms for ByteTrack; paired YOLO returned to about
+27 ms and the complete batch to about 31 ms. Operator diagnostics report the
+outer YOLO prediction separately from Ultralytics preprocess, TensorRT
+inference, and postprocess timing so this failure cannot be misdiagnosed as GPU
+capacity again.
+
 The production engine passed its 18-hour physical dual-camera soak on
 2026-07-28:
 

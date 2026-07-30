@@ -30,8 +30,9 @@ COCO_SKELETON = (
 
 def pose_allows_face_search(
     keypoints: Sequence[Sequence[float]] | None,
+    bbox: tuple[int, int, int, int] | None = None,
     *,
-    minimum_confidence: float = 0.35,
+    minimum_confidence: float = 0.45,
 ) -> bool | None:
     """Return whether reliable body pose supports running SCRFD.
 
@@ -47,8 +48,12 @@ def pose_allows_face_search(
         point = keypoints[index]
         return len(point) >= 3 and float(point[2]) >= minimum_confidence
 
-    nose_and_eye = visible(0) and (visible(1) or visible(2))
-    if nose_and_eye:
+    face_visible = visible(0) and visible(1) and visible(2)
+    if face_visible and bbox is not None:
+        box_width = max(1.0, float(bbox[2] - bbox[0]))
+        eye_span = abs(float(keypoints[1][0]) - float(keypoints[2][0]))
+        face_visible = eye_span >= box_width * 0.025
+    if face_visible:
         return True
 
     # Only reject when the body pose itself is reliable. A tiny, clipped, or

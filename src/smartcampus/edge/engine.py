@@ -302,8 +302,15 @@ class ProductionEngine:
             (
                 "yolo_ms",
                 "yolo_predict_ms",
+                "yolo_preprocess_ms",
+                "yolo_inference_ms",
+                "yolo_postprocess_ms",
                 "pose_decode_ms",
                 "tracking_ms",
+                "detection_count",
+                "tracker_active_count",
+                "tracker_lost_count",
+                "batch_total_ms",
                 "batch_wait_ms",
                 "preview_ms",
                 "batch_size",
@@ -507,16 +514,33 @@ class ProductionEngine:
                 continue
             batch_started = time.perf_counter()
             stream_indices = [SLOT_IDS.index(packet.slot_id) for packet in packets]
-            yolo_started = time.perf_counter()
             tracked = self.tracker.track_frames(
                 [packet.frame for packet in packets],
                 stream_indices=stream_indices,
             )
-            yolo_ms = (time.perf_counter() - yolo_started) * 1000.0
-            self.global_metrics.add("yolo_ms", yolo_ms)
+            # YOLO must describe model prediction only. track_frames also
+            # performs pose transfer and ByteTrack; timing that entire call
+            # here double-counted tracking in the operator diagnostics.
+            self.global_metrics.add("yolo_ms", self.tracker.last_predict_ms)
             self.global_metrics.add("yolo_predict_ms", self.tracker.last_predict_ms)
+            for component in ("preprocess", "inference", "postprocess"):
+                value = self.tracker.last_predict_breakdown_ms.get(component)
+                if value is not None:
+                    self.global_metrics.add(f"yolo_{component}_ms", value)
             self.global_metrics.add("pose_decode_ms", self.tracker.last_pose_decode_ms)
             self.global_metrics.add("tracking_ms", self.tracker.last_tracking_ms)
+            self.global_metrics.add(
+                "detection_count",
+                sum(self.tracker.last_detection_counts),
+            )
+            self.global_metrics.add(
+                "tracker_active_count",
+                sum(active for active, _lost in self.tracker.last_tracker_state_counts),
+            )
+            self.global_metrics.add(
+                "tracker_lost_count",
+                sum(lost for _active, lost in self.tracker.last_tracker_state_counts),
+            )
             self.global_metrics.add("batch_wait_ms", waited * 1000.0)
             self.global_metrics.add("batch_size", len(packets))
             self.batch_count += 1
@@ -527,10 +551,14 @@ class ProductionEngine:
             prepared: list[tuple[FramePacket, PreparedRecognition]] = []
             all_candidates: list[Any] = []
             candidate_counts: list[int] = []
-            tracking_per_stream = self.tracker.last_tracking_ms / len(packets)
-            for packet, result in zip(packets, tracked, strict=True):
+            for packet, result, tracking_ms in zip(
+                packets,
+                tracked,
+                self.tracker.last_tracking_ms_by_stream,
+                strict=True,
+            ):
                 stream = self.streams[packet.slot_id]
-                stream.stage_metrics.add("tracking_ms", tracking_per_stream)
+                stream.stage_metrics.add("tracking_ms", tracking_ms)
                 item = stream.recognition.prepare(
                     packet.frame,
                     result.person_tracks,
@@ -599,6 +627,10 @@ class ProductionEngine:
             self._service_passage(prepared)
             self.performance.notify_person_activity(any_person)
             self._service_enrollment_gpu()
+            self.global_metrics.add(
+                "batch_total_ms",
+                (time.perf_counter() - batch_started) * 1000.0,
+            )
 
             now = time.monotonic()
             if now - last_status_at >= STATUS_INTERVAL_SECONDS:

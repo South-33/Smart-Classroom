@@ -74,8 +74,12 @@ class UltralyticsBatchedByteTracker:
         self.detector_max_side = detector_max_side
         self.detector_iou = detector_iou
         self.last_predict_ms = 0.0
+        self.last_predict_breakdown_ms: dict[str, float] = {}
         self.last_pose_decode_ms = 0.0
         self.last_tracking_ms = 0.0
+        self.last_tracking_ms_by_stream: tuple[float, ...] = ()
+        self.last_detection_counts: tuple[int, ...] = ()
+        self.last_tracker_state_counts: tuple[tuple[int, int], ...] = ()
 
     def set_frame_rates(
         self,
@@ -133,12 +137,28 @@ class UltralyticsBatchedByteTracker:
         predict_started = time.perf_counter()
         results = self.model.predict(frames, **predict_kwargs)
         self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
+        # Ultralytics reports each component per image and repeats the same
+        # speed dictionary on every result. Convert it back to batch time so
+        # it can be compared directly with the outer prediction measurement.
+        speed = getattr(results[0], "speed", None) if results else None
+        batch_size = len(results)
+        self.last_predict_breakdown_ms = {
+            name: float(speed.get(name, 0.0)) * batch_size
+            for name in ("preprocess", "inference", "postprocess")
+            if isinstance(speed, dict) and speed.get(name) is not None
+        }
         output_decode_ms = 0.0
         tracking_ms = 0.0
+        tracking_ms_by_stream: list[float] = []
+        detection_counts: list[int] = []
+        tracker_state_counts: list[tuple[int, int]] = []
         output: list[BatchedTrackResult] = []
         for stream_index, frame, result, detector_imgsz in zip(stream_indices, frames, results, detector_imgszs, strict=True):
             tracker = self.trackers[min(int(stream_index), len(self.trackers) - 1)]
-            empty_scene = len(result.boxes) == 0
+            detection_count = len(result.boxes)
+            detection_counts.append(detection_count)
+            empty_scene = detection_count == 0
+            stream_tracking_ms = 0.0
             if empty_scene and not self._tracker_has_live_state(tracker):
                 # An empty update is useful only while ByteTrack has a tracked or
                 # lost object to age. Avoid the CPU transfer and tracker machinery
@@ -147,14 +167,25 @@ class UltralyticsBatchedByteTracker:
                 pose_data = None
             else:
                 decode_started = time.perf_counter()
-                boxes = result.boxes.cpu()
+                # ByteTrack performs many tiny masks and slices. Keeping those
+                # operations as PyTorch CPU tensors costs roughly twice as much
+                # as NumPy on the Orin Nano for the common one-person case.
+                boxes = result.boxes.cpu().numpy()
                 pose_data = self._pose_data(result)
                 output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
                 tracking_started = time.perf_counter()
                 # ByteTrack has neither GMC nor ReID enabled. Passing the full
                 # BGR frame only invites needless work in tracker extensions.
                 tracked = tracker.update(boxes, img=None)
-                tracking_ms += (time.perf_counter() - tracking_started) * 1000.0
+                stream_tracking_ms = (time.perf_counter() - tracking_started) * 1000.0
+                tracking_ms += stream_tracking_ms
+            tracking_ms_by_stream.append(stream_tracking_ms)
+            tracker_state_counts.append(
+                (
+                    len(getattr(tracker, "tracked_stracks", ())),
+                    len(getattr(tracker, "lost_stracks", ())),
+                )
+            )
             active_track_ids = {
                 int(t.track_id)
                 for t in getattr(tracker, "tracked_stracks", [])
@@ -199,6 +230,9 @@ class UltralyticsBatchedByteTracker:
             )
         self.last_pose_decode_ms = output_decode_ms
         self.last_tracking_ms = tracking_ms
+        self.last_tracking_ms_by_stream = tuple(tracking_ms_by_stream)
+        self.last_detection_counts = tuple(detection_counts)
+        self.last_tracker_state_counts = tuple(tracker_state_counts)
         return output
 
     def _pose_data(self, result: object) -> np.ndarray | None:
