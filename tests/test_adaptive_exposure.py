@@ -187,6 +187,65 @@ def test_bright_empty_scene_reduces_exposure() -> None:
     assert writes[0][2] < 150
 
 
+def test_subject_hold_mode_keeps_last_subject_setting_when_scene_empties() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            metering_mode="subject_hold",
+            face_target_luma=100,
+            filter_speed=1.0,
+            min_step_ratio=0.05,
+            max_step_ratio=20.0,
+            post_write_settle_seconds=0.0,
+        ),
+        setter=lambda *args: writes.append(args),
+    )
+    face = np.full((180, 320, 3), 50, dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        bbox=(100, 20, 220, 175),
+        face_bbox=(130, 30, 190, 95),
+        sample_age_frames=0,
+    )
+
+    controller.observe(face, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    held = controller.observe(np.full_like(face, 240), [], now=2.0)
+    controller.close()
+
+    assert writes == [(0, "exposure_time_absolute", 300)]
+    assert held["adaptive_exposure_source"] == "subject_hold"
+    assert held["adaptive_exposure_exposure"] == 300
+
+
+def test_scene_metering_excludes_tracked_person_pixels() -> None:
+    frame = np.full((200, 300, 3), 100, dtype=np.uint8)
+    frame[20:190, 70:230] = 10
+    snapshot = SimpleNamespace(
+        bbox=(70, 20, 230, 190),
+        face_bbox=(120, 30, 180, 90),
+        sample_age_frames=0,
+    )
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(
+            metering_mode="scene",
+            scene_target_luma=100,
+            deadband_luma=2,
+            post_write_settle_seconds=0.0,
+        ),
+        setter=lambda *args: writes.append(args),
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "scene"
+    assert telemetry["adaptive_exposure_measured_luma"] == 100.0
+    assert writes == []
+
+
 def test_subject_evidence_preempts_recent_scene_metering() -> None:
     clock = [1.0]
     writes: list[tuple[int, str, int]] = []

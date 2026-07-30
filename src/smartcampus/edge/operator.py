@@ -497,9 +497,10 @@ class OperatorWindow(QMainWindow):
         exposure_card = QFrame(objectName="sectionCard")
         exposure_layout = QHBoxLayout(exposure_card)
         exposure_copy = QVBoxLayout()
-        exposure_title = QLabel("Face-priority exposure", objectName="sectionTitle")
+        exposure_title = QLabel("Adaptive exposure", objectName="sectionTitle")
         exposure_hint = QLabel(
-            "The engine meters faces when present and the scene otherwise. "
+            "Inside meters people and holds the last useful setting; outside "
+            "meters the background scene. "
             "Applying a manual camera value disables this mode.",
             objectName="hint",
         )
@@ -532,7 +533,10 @@ class OperatorWindow(QMainWindow):
         outer.addWidget(scroll, 1)
 
         buttons = QHBoxLayout()
-        auto_apply_hint = QLabel("Changes apply automatically after a short pause.", objectName="hint")
+        auto_apply_hint = QLabel(
+            "Numeric changes apply on Enter or when you leave the field.",
+            objectName="hint",
+        )
         self.save_profile_button = QPushButton("Save applied values as startup profile")
         self.save_profile_button.setEnabled(False)
         self.save_profile_button.clicked.connect(self._save_profile)
@@ -1278,6 +1282,10 @@ class OperatorWindow(QMainWindow):
             editor.setSingleStep(max(1, int(control.get("step") or 1)))
             editor.setValue(int(value or 0))
             editor.setGroupSeparatorShown(True)
+            # Defer parsing until Enter or focus-out. Qt then emits valueChanged
+            # only when the committed value actually differs, so merely
+            # visiting a field cannot disable adaptive exposure.
+            editor.setKeyboardTracking(False)
             editor.valueChanged.connect(
                 lambda _value, control_name=name, widget=editor:
                 self._camera_control_changed(control_name, widget)
@@ -1309,8 +1317,8 @@ class OperatorWindow(QMainWindow):
             return
         slot_id = self._selected_slot()
         self.auto_control_pending[slot_id][name] = self._editor_value(editor)
-        self.controls_status.setText("Pending camera change; applying shortly...")
-        self.control_apply_timer.start(350)
+        self.controls_status.setText("Applying camera change...")
+        self.control_apply_timer.start(25)
 
     def _flush_auto_controls(self) -> None:
         pending = {
@@ -1338,7 +1346,7 @@ class OperatorWindow(QMainWindow):
                     self.exposure_enabled.setChecked(False)
                     self.exposure_enabled.blockSignals(False)
                     self.controls_status.setText(
-                        f"Auto-applied {len(readbacks)} control(s); face exposure disabled"
+                        f"Applied {len(readbacks)} control(s); adaptive exposure disabled"
                     )
                     self._request_controls(force=True)
                 self._update_save_profile_button()
@@ -1402,7 +1410,7 @@ class OperatorWindow(QMainWindow):
 
         def applied(_result: dict[str, Any]) -> None:
             mode = "enabled" if self.exposure_enabled.isChecked() else "disabled"
-            self.controls_status.setText(f"Face-priority exposure {mode}")
+            self.controls_status.setText(f"Adaptive exposure {mode}")
 
         self._control(
             "camera.exposure.set_enabled",

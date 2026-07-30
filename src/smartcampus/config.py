@@ -94,6 +94,7 @@ class AdaptiveExposureConfig:
     target_shutter_exposure: int | None = None
     max_shutter_exposure: int | None = None
     immediate_subject_shutter_restore: bool = True
+    metering_mode: str = "subject_priority"
     face_target_luma: float = 115.0
     person_target_luma: float = 110.0
     scene_target_luma: float = 105.0
@@ -555,6 +556,10 @@ def _validate(config: AppConfig) -> None:
 
 
 def _validate_exposure(config: AdaptiveExposureConfig) -> None:
+    if config.metering_mode not in {"subject_priority", "subject_hold", "scene"}:
+        raise ValueError(
+            "adaptive metering_mode must be 'subject_priority', 'subject_hold', or 'scene'"
+        )
     if config.min_exposure < 0 or config.max_exposure < max(1, config.min_exposure):
         raise ValueError("adaptive exposure bounds are invalid")
     if not config.min_exposure <= config.initial_exposure <= config.max_exposure:

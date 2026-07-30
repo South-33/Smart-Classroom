@@ -79,6 +79,10 @@ JETSON_CAMERA_PROFILES = {
             # newly seen person directly from a short empty-scene shutter to
             # 250 caused the observed dark/white pumping cycle.
             "immediate_subject_shutter_restore": False,
+            # Once a person has been metered, keep that subject-derived
+            # exposure through empty-room periods. The room is not a useful
+            # substitute target for skin and clothing.
+            "metering_mode": "subject_hold",
             # The reviewed physical sweep selected 105 as the best face
             # midtone for this sensor. Shutter/gain remain actuators, not the
             # learned objective.
@@ -166,13 +170,17 @@ JETSON_CAMERA_PROFILES = {
             # Walk toward the comfortable 10..15 range while re-metering;
             # 30 remains an emergency ceiling for genuinely dark scenes.
             "immediate_subject_shutter_restore": False,
-            # The reviewed physical sweep strongly preferred a face midtone
-            # near 70; higher shutter samples clipped highlights and reduced
-            # identity quality. Use the same target for the pre-face fallback
-            # so a newly detected face is not already overexposed.
+            # Outside faces are backlit by the sky. Meter the background only
+            # and exclude tracked people so a dark silhouette cannot brighten
+            # an already clipped scene.
+            "metering_mode": "scene",
+            # Outdoor faces are much darker than the sky. The reviewed
+            # exposure-130/150 frames kept faces usable while deliberately
+            # clipping the background. Anchor the darker quarter of the
+            # background near that reference instead of protecting the sky.
             "face_target_luma": 70,
             "person_target_luma": 70,
-            "scene_target_luma": 70,
+            "scene_target_luma": 210,
             "deadband_luma": 8,
             "update_interval_seconds": 0.2,
             "subject_hold_seconds": 1.25,
@@ -187,7 +195,12 @@ JETSON_CAMERA_PROFILES = {
             "multi_subject_quantile": 0.5,
             "face_meter_percentile": 38.0,
             "person_meter_percentile": 50.0,
-            "scene_meter_percentile": 55.0,
+            "scene_meter_percentile": 25.0,
+            # The accepted reference clips roughly 45-58% of background
+            # pixels. Only a more severe washout should override the midtone
+            # objective and force the camera darker.
+            "clipped_fraction_limit": 0.68,
+            "clipped_step_ratio": 0.90,
             "firmware_low_light_available": False,
             "firmware_low_light_backlight_control": "backlight_compensation",
             "firmware_low_light_auto_control": "auto_exposure",
@@ -328,7 +341,6 @@ def write_runtime_config(
             existing_adaptive = dict(existing_profile.get("adaptive_exposure") or {})
             adaptive = generated_profile["adaptive_exposure"]
             for key in (
-                "enabled",
                 "initial_exposure",
                 "min_exposure",
                 "max_exposure",

@@ -26,12 +26,23 @@ without an end-to-end negotiation and cadence measurement on this camera.
 
 ## Exposure policy
 
-Face-priority exposure meters in this order:
+The installed cameras intentionally use different metering policies.
+
+Inside, subject-priority exposure meters in this order:
 
 1. fresh SCRFD face region;
 2. projected last face region on the current ByteTrack person;
 3. upper-person region;
-4. whole scene only when no subject evidence exists.
+4. whole scene only until the first subject has been metered.
+
+After subject metering begins, an empty inside frame holds the last
+subject-derived setting indefinitely. A new subject immediately resumes
+metering; the empty room cannot pull exposure away from a setting that was
+already useful for recognition.
+
+Outside, exposure meters the central background only. Current tracked-person
+boxes (with a small halo margin) are excluded so a dark backlit silhouette
+cannot brighten the sky and wash out the frame.
 
 The controller uses weighted face midtones plus highlight/clipping guards. It
 serializes writes through the capture owner, waits for actual write completion,
@@ -50,6 +61,7 @@ step are held rather than forced, which prevents two-point pumping.
 - Face/person/scene luma targets: `105 / 95 / 95`
 - Post-write settle: `0.8 s`
 - Direction-reversal hold: `2.5 s`
+- Metering: subject priority, then hold while the room is empty
 - Whole-scene subject brake begins only at severe clipping; facial clipping
   still darkens immediately
 
@@ -59,8 +71,11 @@ step are held rather than forced, which prevents two-point pumping.
 - Minimum gain reported by the camera: `100`
 - Normal shutter range: `5..15`
 - Emergency shutter ceiling: `30`, unlocked only at maximum gain
-- Face/person/scene luma targets: `70 / 70 / 70`
-- Outdoor face exposure wins over a clipped sky/window
+- Background p25 luma target: `210`, calibrated from the accepted
+  exposure-130/150 face frames
+- Metering: central scene with tracked people excluded
+- Deliberate sky/background clipping is accepted; the clipping brake begins
+  only beyond `68%` of the metered background
 
 Longer shutter increases brightness but increases motion blur. Gain preserves
 motion better but adds noise and does not recover already clipped highlights.

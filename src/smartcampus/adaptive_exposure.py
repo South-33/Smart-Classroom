@@ -25,6 +25,7 @@ logger = logging.getLogger(__name__)
 @dataclass(slots=True)
 class ExposureTelemetry:
     enabled: bool = True
+    metering_mode: str = "subject_priority"
     source: str = "idle"
     measured_luma: float | None = None
     target_luma: float | None = None
@@ -142,6 +143,7 @@ class AdaptiveExposureController:
         self._prev_luma_source: str = "idle"
         self._telemetry = ExposureTelemetry(
             enabled=self._enabled,
+            metering_mode=self.config.metering_mode,
             exposure=self._exposure,
             requested_exposure=self._exposure,
             shutter_exposure=self._shutter_exposure,
@@ -155,6 +157,7 @@ class AdaptiveExposureController:
         self._lock = threading.Lock()
         self._meter_lock = threading.Lock()
         self._last_source = "idle"
+        self._has_subject_metering = False
         self._writer = threading.Thread(
             target=self._writer_loop,
             name=f"adaptive-exposure-{self.camera_index}",
@@ -216,7 +219,10 @@ class AdaptiveExposureController:
             return self.telemetry()
 
         previous_source = self._last_source
-        source, regions = _metering_regions(frame.shape, snapshots, self.config)
+        if self.config.metering_mode == "scene":
+            source, regions = "scene", []
+        else:
+            source, regions = _metering_regions(frame.shape, snapshots, self.config)
         if regions:
             # Refresh subject presence on every AI observation even when the
             # slower UVC metering cadence suppresses this particular update.
@@ -242,14 +248,19 @@ class AdaptiveExposureController:
         self._last_metered_at = current_time
 
         if not regions:
-            if current_time - self._last_subject_at < self.config.subject_hold_seconds:
+            hold_subject = (
+                self.config.metering_mode == "subject_hold"
+                and self._has_subject_metering
+            )
+            if hold_subject or (
+                current_time - self._last_subject_at < self.config.subject_hold_seconds
+            ):
                 self._last_source = "subject_hold"
                 self._prev_luma_source = "subject_hold"
                 with self._lock:
                     self._telemetry.source = "subject_hold"
                 return self.telemetry()
             source = "scene"
-            regions = [_MeteringRegion(_scene_region(frame.shape))]
 
         subject_transition = (
             source in {"face", "person"}
@@ -262,20 +273,30 @@ class AdaptiveExposureController:
             "person": self.config.person_meter_percentile,
             "scene": self.config.scene_meter_percentile,
         }[source]
-        samples = [
-            _region_sample_stats(
+        if source == "scene":
+            scene_sample = _scene_sample_stats(
                 frame,
-                region.bbox,
                 meter_percentile,
-                gaussian_weighted=(source in {"face", "person"}),
-                gaussian_sigma=0.45,
-                weight_scale=region.weight_scale,
+                snapshots=snapshots if self.config.metering_mode == "scene" else (),
             )
-            for region in regions
-        ]
+            samples = [] if scene_sample is None else [scene_sample]
+        else:
+            samples = [
+                _region_sample_stats(
+                    frame,
+                    region.bbox,
+                    meter_percentile,
+                    gaussian_weighted=True,
+                    gaussian_sigma=0.45,
+                    weight_scale=region.weight_scale,
+                )
+                for region in regions
+            ]
         samples = [sample for sample in samples if sample is not None]
         if not samples:
             return self.telemetry()
+        if source in {"face", "person"}:
+            self._has_subject_metering = True
 
         lumas = [sample.measured_luma for sample in samples]
         weights = [sample.area_weight for sample in samples]
@@ -395,6 +416,7 @@ class AdaptiveExposureController:
     def set_enabled(self, enabled: bool) -> None:
         reset_commands: tuple[tuple[str, int], ...] = ()
         with self._lock:
+            was_enabled = self._enabled
             self._enabled = bool(enabled)
             self._telemetry.enabled = self._enabled
             self._telemetry.source = "idle" if self._enabled else "disabled"
@@ -402,6 +424,11 @@ class AdaptiveExposureController:
                 reset_commands = self._leave_firmware_low_light_commands()
             if not self._enabled:
                 self._firmware_low_light_candidate_since = None
+            elif not was_enabled:
+                self._has_subject_metering = False
+                self._last_source = "idle"
+                self._prev_luma_source = "idle"
+                self._prev_measured_luma = None
         if reset_commands:
             self._queue_latest(reset_commands)
 
@@ -991,6 +1018,62 @@ def _region_sample_stats(
     area_weight = max(1.0, float(np.sqrt((x2 - x1) * (y2 - y1))))
     area_weight *= max(0.0, float(weight_scale))
     return _RegionSample(measured, area_weight, clipped, highlight)
+
+
+def _scene_sample_stats(
+    frame: np.ndarray,
+    percentile: float,
+    *,
+    snapshots: Sequence[ExposureTrack] = (),
+) -> _RegionSample | None:
+    """Meter the central scene while excluding tracked people.
+
+    Outdoor backlighting makes a person's dark silhouette a poor global
+    exposure signal. Sampling the remaining background prevents a person
+    entering the frame from pulling the camera brighter.
+    """
+    x1, y1, x2, y2 = _scene_region(frame.shape)
+    crop = frame[y1:y2, x1:x2]
+    if crop.size == 0:
+        return None
+    stride_y = max(1, crop.shape[0] // 48)
+    stride_x = max(1, crop.shape[1] // 48)
+    sampled = crop[::stride_y, ::stride_x]
+    if sampled.ndim == 2:
+        luma = sampled.astype(np.float32)
+    else:
+        pixels = sampled.astype(np.float32)
+        luma = (
+            (pixels[..., 0] * 0.114)
+            + (pixels[..., 1] * 0.587)
+            + (pixels[..., 2] * 0.299)
+        )
+
+    keep = np.ones(luma.shape, dtype=bool)
+    if snapshots:
+        height, width = frame.shape[:2]
+        sample_x = np.arange(x1, x2, stride_x)[: luma.shape[1]]
+        sample_y = np.arange(y1, y2, stride_y)[: luma.shape[0]]
+        for snapshot in snapshots:
+            bbox = _clip_bbox(snapshot.bbox, width, height)
+            if bbox is None:
+                continue
+            bx1, by1, bx2, by2 = bbox
+            pad_x = round((bx2 - bx1) * 0.05)
+            pad_y = round((by2 - by1) * 0.05)
+            inside_x = (sample_x >= bx1 - pad_x) & (sample_x < bx2 + pad_x)
+            inside_y = (sample_y >= by1 - pad_y) & (sample_y < by2 + pad_y)
+            keep &= ~(inside_y[:, None] & inside_x[None, :])
+
+    values = luma[keep]
+    # A person extremely close to the camera can cover nearly the entire
+    # metering area. Holding is safer than estimating from a tiny edge sliver.
+    if values.size < max(16, round(luma.size * 0.10)):
+        return None
+    measured = float(np.percentile(values, max(0.0, min(100.0, percentile))))
+    highlight = float(np.percentile(values, 90.0))
+    clipped = float(np.mean(values >= 250.0))
+    return _RegionSample(measured, max(1.0, float(np.sqrt(values.size))), clipped, highlight)
 
 
 def _region_sample(
