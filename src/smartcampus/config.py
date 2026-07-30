@@ -57,6 +57,7 @@ class FaceConfig:
     min_track_face_hits: int = 3
     max_face_checks_per_track: int | None = None
     face_check_interval: int = 3
+    pose_face_pre_gate_enabled: bool = True
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
 
@@ -337,6 +338,12 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
         ),
         face_check_interval=int(
             payload.get("face_check_interval", default.face_check_interval)
+        ),
+        pose_face_pre_gate_enabled=bool(
+            payload.get(
+                "pose_face_pre_gate_enabled",
+                default.pose_face_pre_gate_enabled,
+            )
         ),
         enrollment_pose=pose,
     )

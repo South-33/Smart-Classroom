@@ -74,6 +74,7 @@ class UltralyticsBatchedByteTracker:
         self.detector_max_side = detector_max_side
         self.detector_iou = detector_iou
         self.last_predict_ms = 0.0
+        self.last_pose_decode_ms = 0.0
         self.last_tracking_ms = 0.0
 
     def set_frame_rates(
@@ -132,23 +133,33 @@ class UltralyticsBatchedByteTracker:
         predict_started = time.perf_counter()
         results = self.model.predict(frames, **predict_kwargs)
         self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
-        tracking_started = time.perf_counter()
+        output_decode_ms = 0.0
+        tracking_ms = 0.0
         output: list[BatchedTrackResult] = []
         for stream_index, frame, result, detector_imgsz in zip(stream_indices, frames, results, detector_imgszs, strict=True):
             tracker = self.trackers[min(int(stream_index), len(self.trackers) - 1)]
-            if len(result.boxes) == 0 and not self._tracker_has_live_state(tracker):
+            empty_scene = len(result.boxes) == 0
+            if empty_scene and not self._tracker_has_live_state(tracker):
                 # An empty update is useful only while ByteTrack has a tracked or
                 # lost object to age. Avoid the CPU transfer and tracker machinery
                 # for the common empty-scene case.
                 tracked = np.empty((0, 7), dtype=np.float32)
+                pose_data = None
             else:
-                tracked = tracker.update(result.boxes.cpu(), img=frame)
+                decode_started = time.perf_counter()
+                boxes = result.boxes.cpu()
+                pose_data = self._pose_data(result)
+                output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
+                tracking_started = time.perf_counter()
+                # ByteTrack has neither GMC nor ReID enabled. Passing the full
+                # BGR frame only invites needless work in tracker extensions.
+                tracked = tracker.update(boxes, img=None)
+                tracking_ms += (time.perf_counter() - tracking_started) * 1000.0
             active_track_ids = {
                 int(t.track_id)
                 for t in getattr(tracker, "tracked_stracks", [])
                 if getattr(t, "is_activated", True)
             }
-            pose_data = self._pose_data(result)
             person_tracks: list[PersonTrack] = []
             for row in tracked:
                 x1, y1, x2, y2, track_id, score, class_id = row[:7]
@@ -186,7 +197,8 @@ class UltralyticsBatchedByteTracker:
                     detector_imgsz=detector_imgsz,
                 )
             )
-        self.last_tracking_ms = (time.perf_counter() - tracking_started) * 1000.0
+        self.last_pose_decode_ms = output_decode_ms
+        self.last_tracking_ms = tracking_ms
         return output
 
     def _pose_data(self, result: object) -> np.ndarray | None:

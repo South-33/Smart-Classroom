@@ -302,6 +302,7 @@ class ProductionEngine:
             (
                 "yolo_ms",
                 "yolo_predict_ms",
+                "pose_decode_ms",
                 "tracking_ms",
                 "batch_wait_ms",
                 "preview_ms",
@@ -514,6 +515,7 @@ class ProductionEngine:
             yolo_ms = (time.perf_counter() - yolo_started) * 1000.0
             self.global_metrics.add("yolo_ms", yolo_ms)
             self.global_metrics.add("yolo_predict_ms", self.tracker.last_predict_ms)
+            self.global_metrics.add("pose_decode_ms", self.tracker.last_pose_decode_ms)
             self.global_metrics.add("tracking_ms", self.tracker.last_tracking_ms)
             self.global_metrics.add("batch_wait_ms", waited * 1000.0)
             self.global_metrics.add("batch_size", len(packets))

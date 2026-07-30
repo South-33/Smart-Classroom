@@ -9,7 +9,7 @@ import numpy as np
 from ..config import AppConfig
 from ..face_quality import FaceQualityGate
 from ..identity import EnrollmentStore
-from ..body_pose import PoseKeypoints
+from ..body_pose import PoseKeypoints, pose_allows_face_search
 from ..types import FaceObservation, PersonTrack
 from ..utils import clamp_box
 
@@ -317,6 +317,13 @@ class RecognitionPipeline:
             self.last_boxes[track.track_id] = track.bbox
             labels[track.track_id] = state.locked_label or state.unknown_label
             if not self._should_check(state):
+                continue
+            if (
+                self.config.model.yolo_task == "pose"
+                and self.config.face.pose_face_pre_gate_enabled
+                and pose_allows_face_search(track.pose_keypoints) is False
+            ):
+                state.last_face_rejection = "Pose pre-gate: no visible nose and eye"
                 continue
 
             detect_started = time.perf_counter()

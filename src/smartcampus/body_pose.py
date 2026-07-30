@@ -28,6 +28,36 @@ COCO_SKELETON = (
 )
 
 
+def pose_allows_face_search(
+    keypoints: Sequence[Sequence[float]] | None,
+    *,
+    minimum_confidence: float = 0.35,
+) -> bool | None:
+    """Return whether reliable body pose supports running SCRFD.
+
+    ``None`` means pose is unavailable or too weak to decide, so callers must
+    preserve the normal face-detector fallback. ``False`` is deliberately
+    stricter: a reliable body pose has no usable nose-and-eye evidence, making
+    a face search an avoidable GPU pass for that frame.
+    """
+    if keypoints is None or len(keypoints) < 13:
+        return None
+
+    def visible(index: int) -> bool:
+        point = keypoints[index]
+        return len(point) >= 3 and float(point[2]) >= minimum_confidence
+
+    nose_and_eye = visible(0) and (visible(1) or visible(2))
+    if nose_and_eye:
+        return True
+
+    # Only reject when the body pose itself is reliable. A tiny, clipped, or
+    # otherwise weak pose must still get SCRFD's independent chance to find a
+    # face; this avoids turning pose misses into recognition misses.
+    reliable_body = sum(visible(index) for index in (5, 6, 11, 12)) >= 2
+    return False if reliable_body else None
+
+
 def estimate_pose_direction(
     keypoints: Sequence[Sequence[float]],
     bbox: tuple[int, int, int, int],

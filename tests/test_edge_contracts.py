@@ -20,7 +20,7 @@ from smartcampus.edge.engine import CaptureWorker, ProductionEngine, _passage_ca
 from smartcampus.edge.metrics import RollingMetric
 from smartcampus.edge.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
 from smartcampus.edge.scheduler import FramePacket, LatestFrameScheduler
-from smartcampus.body_pose import estimate_pose_direction
+from smartcampus.body_pose import estimate_pose_direction, pose_allows_face_search
 from jetson.tools import soak_jetson_kiosk_stack
 
 
@@ -222,6 +222,28 @@ def test_pose_direction_is_conservative_and_camera_relative() -> None:
     assert estimate_pose_direction(keypoints, (20, 20, 180, 300)) == "FRONT"
     keypoints[0, 0] = 70
     assert estimate_pose_direction(keypoints, (20, 20, 180, 300)) == "CAMERA LEFT"
+
+
+def test_pose_face_pre_gate_requires_nose_and_one_eye_from_a_reliable_pose() -> None:
+    keypoints = np.zeros((17, 3), dtype=np.float32)
+    keypoints[5] = (70, 160, 0.9)
+    keypoints[6] = (130, 160, 0.9)
+    keypoints[11] = (80, 290, 0.9)
+    keypoints[12] = (120, 290, 0.9)
+
+    assert pose_allows_face_search(keypoints) is False
+
+    keypoints[0] = (100, 85, 0.9)
+    keypoints[1] = (88, 80, 0.9)
+    assert pose_allows_face_search(keypoints) is True
+
+
+def test_pose_face_pre_gate_preserves_scrfd_fallback_for_weak_pose() -> None:
+    keypoints = np.zeros((17, 3), dtype=np.float32)
+    keypoints[5] = (70, 160, 0.9)
+
+    assert pose_allows_face_search(keypoints) is None
+    assert pose_allows_face_search(None) is None
 
 
 def test_scheduler_never_emits_single_while_both_cameras_are_healthy() -> None:

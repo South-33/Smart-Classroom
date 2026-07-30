@@ -405,6 +405,7 @@ class OperatorWindow(QMainWindow):
                 ("throughput", "Combined AI"),
                 ("batching", "Paired batching"),
                 ("stage_yolo", "YOLO detector"),
+                ("stage_pose_decode", "Pose output decode"),
                 ("stage_tracking", "ByteTrack"),
                 ("stage_scrfd", "SCRFD face detector"),
                 ("stage_quality", "Face quality gate"),
@@ -1012,6 +1013,7 @@ class OperatorWindow(QMainWindow):
             yolo_detail += f" | predict p50 {_number(yolo_predict.get('p50_30s'))} ms"
         yolo_detail += f" | task {str(health.get('yolo_task') or 'detect')}"
         self._metric("stage_yolo", self.metrics["stage_yolo"][0].text(), yolo_detail)
+        self._stage_metric("stage_pose_decode", stages.get("pose_decode_ms"), "Pose output decode")
         self._stage_metric("stage_tracking", stages.get("tracking_ms"), "ByteTrack")
         self._stage_metric("stage_preview", stages.get("preview_ms"), "Preview")
         self._stage_metric("stage_enrollment", stages.get("enrollment_ms"), "Enrollment")
