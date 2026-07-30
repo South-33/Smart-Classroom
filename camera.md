@@ -69,13 +69,15 @@ step are held rather than forced, which prevents two-point pumping.
 
 - Manual exposure; backlight compensation `0`
 - Minimum gain reported by the camera: `100`
-- Normal shutter range: `5..15`
-- Emergency shutter ceiling: `30`, unlocked only at maximum gain
-- Background p25 luma target: `210`, calibrated from the accepted
-  exposure-130/150 face frames
+- Motion-safe manual shutter range: `5..15`
+- Background p25 luma target: `225`, approximately 15% brighter than the
+  first live `193..196` result while preserving the accepted face-first look
 - Metering: central scene with tracked people excluded
 - Deliberate sky/background clipping is accepted; the clipping brake begins
   only beyond `68%` of the metered background
+- Firmware low-light fallback: after manual gain `16000` and shutter `15`
+  remain severely dark, enter camera auto mode with backlight compensation;
+  return to manual control when ambient p25 recovers to `170`
 
 Longer shutter increases brightness but increases motion blur. Gain preserves
 motion better but adds noise and does not recover already clipped highlights.

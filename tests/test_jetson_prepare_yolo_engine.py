@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from jetson.tools.jetson_prepare_yolo_engine import write_runtime_config
+
+
+def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
+    tmp_path: Path,
+) -> None:
+    root = Path(__file__).resolve().parents[1]
+    base_config = root / "config.json"
+    output = tmp_path / "jetson.json"
+    write_runtime_config(
+        base_config_path=base_config,
+        output_config_path=output,
+        engine_path=tmp_path / "yolo.engine",
+        yolo_task="pose",
+        face_det_size=320,
+    )
+
+    existing = json.loads(output.read_text(encoding="utf-8"))
+    outside = existing["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]
+    outside["uvc_controls"]["exposure_time_absolute"] = 25
+    outside["uvc_controls"]["gain"] = 20_000
+    output.write_text(json.dumps(existing), encoding="utf-8")
+
+    write_runtime_config(
+        base_config_path=base_config,
+        output_config_path=output,
+        engine_path=tmp_path / "yolo.engine",
+        yolo_task="pose",
+        face_det_size=320,
+    )
+
+    generated = json.loads(output.read_text(encoding="utf-8"))
+    controls = generated["camera"]["profiles"][
+        "jetson_arducam_b0497_1080p60_yuyv"
+    ]["uvc_controls"]
+    assert controls["exposure_time_absolute"] == 15
+    assert controls["gain"] == 16_000

@@ -164,7 +164,10 @@ JETSON_CAMERA_PROFILES = {
             "shutter_control_name": "exposure_time_absolute",
             "min_shutter_exposure": 5,
             "target_shutter_exposure": 15,
-            "max_shutter_exposure": 30,
+            # Keep the manual path motion-safe. If gain 16000 at shutter 15
+            # still cannot illuminate the scene, firmware low-light is the
+            # fallback rather than a longer software-selected shutter.
+            "max_shutter_exposure": 15,
             # A newly detected dark face must not jump directly from a short
             # daylight shutter to the ceiling and visibly flash overexposed.
             # Walk toward the comfortable 10..15 range while re-metering;
@@ -180,7 +183,10 @@ JETSON_CAMERA_PROFILES = {
             # background near that reference instead of protecting the sky.
             "face_target_luma": 70,
             "person_target_luma": 70,
-            "scene_target_luma": 210,
+            # The first live target settled around p25 195. Raising the
+            # objective to 225 makes the accepted face-first result about 15%
+            # brighter without pinning the darker-quarter statistic at white.
+            "scene_target_luma": 225,
             "deadband_luma": 8,
             "update_interval_seconds": 0.2,
             "subject_hold_seconds": 1.25,
@@ -201,7 +207,11 @@ JETSON_CAMERA_PROFILES = {
             # objective and force the camera darker.
             "clipped_fraction_limit": 0.68,
             "clipped_step_ratio": 0.90,
-            "firmware_low_light_available": False,
+            # Manual gain/shutter remains the normal path. At its physical
+            # ceiling, a persistently dark scene may hand control to the
+            # Arducam firmware's verified auto+BLC low-light mode; ambient
+            # recovery hands control back to this controller.
+            "firmware_low_light_available": True,
             "firmware_low_light_backlight_control": "backlight_compensation",
             "firmware_low_light_auto_control": "auto_exposure",
             "firmware_low_light_normal_backlight_value": 0,
@@ -348,6 +358,33 @@ def write_runtime_config(
             ):
                 if key in existing_adaptive:
                     adaptive[key] = existing_adaptive[key]
+            # Persisted physical calibration must not bypass current safety
+            # bounds. This is especially important for shutter: an older
+            # saved value of 25 otherwise survives after the production
+            # policy tightens the motion-safe ceiling to 15.
+            controls = generated_profile["uvc_controls"]
+            for control_key, minimum_key, maximum_key in (
+                (
+                    adaptive.get("control_name"),
+                    "min_exposure",
+                    "max_exposure",
+                ),
+                (
+                    adaptive.get("shutter_control_name"),
+                    "min_shutter_exposure",
+                    "max_shutter_exposure",
+                ),
+            ):
+                if (
+                    control_key
+                    and control_key in controls
+                    and adaptive.get(minimum_key) is not None
+                    and adaptive.get(maximum_key) is not None
+                ):
+                    controls[control_key] = max(
+                        int(adaptive[minimum_key]),
+                        min(int(adaptive[maximum_key]), int(controls[control_key])),
+                    )
             for key in ("flip_vertical", "flip_horizontal"):
                 if key in existing_profile:
                     generated_profile[key] = bool(existing_profile[key])
