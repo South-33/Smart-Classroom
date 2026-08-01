@@ -3,7 +3,7 @@
 OpenCV camera reads can include MJPEG decode and large color conversions.  On
 Jetson those operations contend with Ultralytics preprocessing when they run in
 Python threads.  This module keeps capture in a spawned process and publishes
-only the latest complete BGR frame through a reader-pinned three-slot shared
+only the latest complete BGR frame through a reader-pinned five-slot shared
 memory ring.
 
 The writer never touches the published slot or the slot pinned by the reader.
@@ -25,10 +25,11 @@ import zlib
 
 import numpy as np
 
+from .frame_lease import FrameLease
 
 logger = logging.getLogger(__name__)
 
-_FRAME_SLOT_COUNT = 3
+_FRAME_SLOT_COUNT = 5
 _NO_SLOT = -1
 _READ_FAILURES_BEFORE_RECONNECT = 3
 _STARTUP_ATTEMPTS = 20
@@ -336,6 +337,7 @@ def _camera_reader_child(
         freshness_meter = _CaptureFreshnessMeter(started_at=first_captured_at)
         timing_window = _CaptureTimingWindow()
         freshness_meter.update(first_frame, first_captured_at)
+        ring_no_free_slots = 0
 
         next_seq = 2
         failures = 0
@@ -429,7 +431,27 @@ def _camera_reader_child(
 
             with metadata_lock:
                 blocked = {int(published_slot.value), int(reader_slot.value)}
-                write_slot = next(slot for slot in range(_FRAME_SLOT_COUNT) if slot not in blocked)
+                write_slot = next(
+                    (slot for slot in range(_FRAME_SLOT_COUNT) if slot not in blocked),
+                    None,
+                )
+            if write_slot is None:
+                # Capture must never wait for a consumer. A slow inference or
+                # preview consumer already implies latest-frame dropping, so
+                # dropping this unpublished ring write preserves freshness and
+                # keeps the camera process alive under backpressure.
+                ring_no_free_slots += 1
+                freshness_metrics = freshness_meter.update(frame, captured_at)
+                if freshness_metrics is not None:
+                    _put_latest(
+                        metrics_queue,
+                        {
+                            "capture_freshness": freshness_metrics,
+                            "capture_timings": timing_window.take(),
+                            "ring_no_free_slots": ring_no_free_slots,
+                        },
+                    )
+                continue
             publish_started = time.perf_counter()
             slots[write_slot][:] = frame
             with metadata_lock:
@@ -451,6 +473,7 @@ def _camera_reader_child(
                     {
                         "capture_freshness": freshness_metrics,
                         "capture_timings": timing_window.take(),
+                        "ring_no_free_slots": ring_no_free_slots,
                     },
                 )
     except Exception as exc:
@@ -519,6 +542,8 @@ class CameraReaderProcess:
         self._started = False
         self._stopped = False
         self._stop_lock = threading.Lock()
+        self._lease_condition = threading.Condition()
+        self._active_leases = 0
         self._command_lock = threading.Lock()
         self._next_command_id = 1
         self.last_copy_ms = 0.0
@@ -556,25 +581,64 @@ class CameraReaderProcess:
         )
         return payload
 
-    def _copy_latest(self, last_seq: int) -> tuple[np.ndarray | None, int, float]:
+    def _reserve_latest(
+        self,
+        last_seq: int,
+    ) -> tuple[np.ndarray | None, int, float, int | None]:
         if self._slots is None:
-            return None, last_seq, 0.0
+            return None, last_seq, 0.0, None
         with self._metadata_lock:
             sequence = int(self._published_seq.value)
             slot = int(self._published_slot.value)
             if sequence <= last_seq or slot == _NO_SLOT:
-                return None, last_seq, 0.0
+                return None, last_seq, 0.0, None
             captured_at = float(self._published_at_ns.value) / 1_000_000_000.0
             self._reader_slot.value = slot
-        try:
-            copy_started = time.perf_counter()
-            frame = self._slots[slot].copy()
-            self.last_copy_ms = (time.perf_counter() - copy_started) * 1000.0
-        finally:
-            with self._metadata_lock:
-                if int(self._reader_slot.value) == slot:
-                    self._reader_slot.value = _NO_SLOT
-        return frame, sequence, captured_at
+            return self._slots[slot], sequence, captured_at, slot
+
+    def _clear_reserved_slot(self, slot: int) -> None:
+        with self._metadata_lock:
+            if int(self._reader_slot.value) == slot:
+                self._reader_slot.value = _NO_SLOT
+
+    def _release_reserved_slot(self, slot: int) -> None:
+        with self._lease_condition:
+            self._clear_reserved_slot(slot)
+            self._active_leases = max(0, self._active_leases - 1)
+            self._lease_condition.notify_all()
+
+    def _borrow_latest(self, last_seq: int) -> tuple[FrameLease | None, int, float]:
+        with self._lease_condition:
+            # There is one reader pin per camera. Do not make the capture
+            # process wait behind a consumer; wait_frame_lease will sleep on
+            # this condition and retry after the current packet is released.
+            if self._stopped or self._active_leases:
+                return None, last_seq, 0.0
+            frame, sequence, captured_at, slot = self._reserve_latest(last_seq)
+            if frame is None or slot is None:
+                return None, last_seq, 0.0
+            # Consumers receive a borrowed read-only view. A fresh subview is
+            # created on each borrow, so this does not change the writer's
+            # child-owned ndarray flags.
+            frame.flags.writeable = False
+            self._active_leases = 1
+        lease = FrameLease(frame, lambda: self._release_reserved_slot(slot))
+        return lease, sequence, captured_at
+
+    def _copy_latest(self, last_seq: int) -> tuple[np.ndarray | None, int, float]:
+        with self._lease_condition:
+            while self._active_leases:
+                self._lease_condition.wait(timeout=0.1)
+            frame, sequence, captured_at, slot = self._reserve_latest(last_seq)
+            if frame is None or slot is None:
+                return None, last_seq, 0.0
+            try:
+                copy_started = time.perf_counter()
+                copied = frame.copy()
+                self.last_copy_ms = (time.perf_counter() - copy_started) * 1000.0
+            finally:
+                self._clear_reserved_slot(slot)
+        return copied, sequence, captured_at
 
     def poll_frame(self, last_seq: int) -> tuple[np.ndarray | None, int, float]:
         return self._copy_latest(last_seq)
@@ -594,6 +658,40 @@ class CameraReaderProcess:
             return frame, sequence, captured_at
         self._frame_event.wait(max(0.0, timeout))
         return self._copy_latest(last_seq)
+
+    def wait_frame_lease(
+        self,
+        last_seq: int,
+        *,
+        timeout: float = 0.1,
+    ) -> tuple[FrameLease | None, int, float]:
+        deadline = time.monotonic() + max(0.0, timeout)
+        while True:
+            lease, sequence, captured_at = self._borrow_latest(last_seq)
+            if lease is not None:
+                return lease, sequence, captured_at
+            if self._stopped:
+                return None, last_seq, 0.0
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.0:
+                return None, last_seq, 0.0
+
+            self._frame_event.clear()
+            lease, sequence, captured_at = self._borrow_latest(last_seq)
+            if lease is not None:
+                return lease, sequence, captured_at
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.0:
+                return None, last_seq, 0.0
+
+            # A held lease is released by the inference/preview owners. Sleep
+            # on the local condition in that case; the child writer remains
+            # completely independent and can keep publishing into free slots.
+            with self._lease_condition:
+                if self._active_leases:
+                    self._lease_condition.wait(timeout=remaining)
+                    continue
+            self._frame_event.wait(remaining)
 
     def drain_metrics(self) -> list[dict[str, Any]]:
         payloads: list[dict[str, Any]] = []
@@ -674,7 +772,9 @@ class CameraReaderProcess:
         with self._stop_lock:
             if self._stopped:
                 return
-            self._stopped = True
+            with self._lease_condition:
+                self._stopped = True
+                self._lease_condition.notify_all()
             self._stop_event.set()
             self._frame_event.set()
             if self._started:
@@ -683,6 +783,9 @@ class CameraReaderProcess:
                     self._process.kill()
                     self._process.join(timeout=2.0)
             if self._region is not None:
+                with self._lease_condition:
+                    while self._active_leases:
+                        self._lease_condition.wait(timeout=0.1)
                 try:
                     self._region.close()
                 finally:

@@ -170,8 +170,11 @@ class CaptureWorker:
                 previous_captured_at: float | None = None
                 last_frame_received_at = time.monotonic()
                 while not self.stop_event.is_set() and reader.is_alive():
-                    frame, sequence, captured_at = reader.wait_frame(sequence, timeout=0.25)
-                    if frame is None:
+                    lease, sequence, captured_at = reader.wait_frame_lease(
+                        sequence,
+                        timeout=0.25,
+                    )
+                    if lease is None:
                         if time.monotonic() - last_frame_received_at >= self.stale_seconds:
                             self.scheduler.set_slot_state(self.slot_id, "down")
                         self._merge_child_metrics(reader)
@@ -179,6 +182,7 @@ class CaptureWorker:
                         if error:
                             raise RuntimeError(error)
                         continue
+                    frame = lease.frame
                     copied_at = time.monotonic()
                     last_frame_received_at = copied_at
                     self.scheduler.set_slot_state(self.slot_id, "healthy")
@@ -191,21 +195,26 @@ class CaptureWorker:
                     )
                     previous_captured_at = captured_at
                     frame_index = self._allocate_frame_index()
-                    self.scheduler.publish(
-                        FramePacket(
-                            slot_id=self.slot_id,
-                            # Child-local sequences restart at zero after a
-                            # capture-process recovery. Keep the engine-facing
-                            # index monotonic so scheduler and recognition
-                            # cadence cannot mistake recovered frames for old
-                            # ones.
-                            frame_index=frame_index,
-                            captured_at=captured_at,
-                            published_at=copied_at,
-                            observed_period=observed_period,
-                            frame=frame,
+                    try:
+                        self.scheduler.publish(
+                            FramePacket(
+                                slot_id=self.slot_id,
+                                # Child-local sequences restart at zero after a
+                                # capture-process recovery. Keep the engine-facing
+                                # index monotonic so scheduler and recognition
+                                # cadence cannot mistake recovered frames for old
+                                # ones.
+                                frame_index=frame_index,
+                                captured_at=captured_at,
+                                published_at=copied_at,
+                                observed_period=observed_period,
+                                frame=frame,
+                                lease=lease,
+                            )
                         )
-                    )
+                    except Exception:
+                        lease.release()
+                        raise
                     self._merge_child_metrics(reader)
                 if not self.stop_event.is_set():
                     error = reader.check_error()
@@ -243,7 +252,13 @@ class CaptureWorker:
                 for value in timings.get(name) or ():
                     self.capture_stage_metrics.add(name, float(value))
 
-    def snapshot(self, *, now: float) -> dict[str, Any]:
+    def snapshot(
+        self,
+        *,
+        now: float,
+        include_percentiles: bool = True,
+        metric_snapshot: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         latest = self.scheduler.latest(self.slot_id)
         with self._state_lock:
             state = {
@@ -255,8 +270,22 @@ class CaptureWorker:
             }
         return {
             "capture": self.capture_rate.snapshot(now=now),
-            "parent_copy_ms": self.parent_copy_ms.snapshot(now=now),
-            "capture_stages": self.capture_stage_metrics.snapshot(now=now),
+            "parent_copy_ms": (
+                self.parent_copy_ms.snapshot(
+                    now=now,
+                    include_percentiles=include_percentiles,
+                )
+                if metric_snapshot is None
+                else metric_snapshot["parent_copy_ms"]
+            ),
+            "capture_stages": (
+                self.capture_stage_metrics.snapshot(
+                    now=now,
+                    include_percentiles=include_percentiles,
+                )
+                if metric_snapshot is None
+                else metric_snapshot["capture_stages"]
+            ),
             "latest_frame_age_ms": (
                 None
                 if latest is None
@@ -318,6 +347,7 @@ class ProductionEngine:
                 "batch_size",
                 "enrollment_ms",
                 "passage_ms",
+                "status_ms",
             )
         )
         self.batch_count = 0
@@ -326,10 +356,22 @@ class ProductionEngine:
         self.last_error: str | None = None
         self._registry_lock = threading.RLock()
         self.gpu_queue = LowPriorityGpuQueue()
+        self._status_condition = threading.Condition()
+        self._status_pending: tuple[str, str | None] | None = None
+        self._status_stop = False
+        self._status_started = False
+        self._status_snapshot_count = 0
+        self._status_metric_cache: dict[str, Any] | None = None
+        self._status_thread = threading.Thread(
+            target=self._run_status_publisher,
+            name="status-publisher",
+            daemon=True,
+        )
         self.enrollment: EdgeEnrollmentService | None = None
         self.motion_classifier: OnnxMotionClassifier | None = None
         self.transition_detector: HandoffTransitionDetector | None = None
         self.passage: PassageReconciler | None = None
+        self._inflight_packets: list[FramePacket] = []
 
     def request_stop(self, *_args: Any) -> None:
         self.stop_event.set()
@@ -338,13 +380,14 @@ class ProductionEngine:
 
     def run(self) -> None:
         self._publish_status("starting")
-        self.performance.acquire()
+        self._start_status_publisher()
         try:
+            self.performance.acquire()
             self._initialize()
             self._run_inference()
         except Exception as exc:
             self.last_error = f"{type(exc).__name__}: {exc}"
-            self._publish_status("failed", error=self.last_error)
+            self._request_status("failed", error=self.last_error)
             raise
         finally:
             self._shutdown()
@@ -504,7 +547,57 @@ class ProductionEngine:
             stream.capture.start()
         if self.enrollment is not None:
             self.enrollment.start()
-        self._publish_status("starting")
+        self._request_status("starting")
+
+    def _start_status_publisher(self) -> None:
+        with self._status_condition:
+            if self._status_started:
+                return
+            self._status_started = True
+            self._status_thread.start()
+
+    def _request_status(self, state: str, *, error: str | None = None) -> None:
+        with self._status_condition:
+            if not self._status_started or self._status_stop:
+                self._publish_status(state, error=error)
+                return
+            # Status is telemetry, not a work queue. Keep only the newest
+            # requested snapshot so a slow JSON/status read cannot backlog the
+            # inference loop or make shutdown wait through stale updates.
+            self._status_pending = (str(state), error)
+            self._status_condition.notify()
+
+    def _run_status_publisher(self) -> None:
+        while True:
+            with self._status_condition:
+                self._status_condition.wait_for(
+                    lambda: self._status_stop or self._status_pending is not None,
+                )
+                pending = self._status_pending
+                self._status_pending = None
+                should_stop = self._status_stop and pending is None
+            if pending is not None:
+                state, error = pending
+                started = time.perf_counter()
+                try:
+                    self._publish_status(state, error=error)
+                except Exception:
+                    logger.exception("Status publication failed")
+                finally:
+                    self.global_metrics.add(
+                        "status_ms",
+                        (time.perf_counter() - started) * 1000.0,
+                    )
+            if should_stop:
+                return
+
+    def _stop_status_publisher(self) -> None:
+        with self._status_condition:
+            if not self._status_started:
+                return
+            self._status_stop = True
+            self._status_condition.notify()
+        self._status_thread.join(timeout=5.0)
 
     def _camera_config_payload(self, device: CameraDevice) -> dict[str, Any]:
         payload = deepcopy(self.raw_config)
@@ -525,9 +618,10 @@ class ProductionEngine:
                 self._service_enrollment_gpu()
                 now = time.monotonic()
                 if now - last_status_at >= STATUS_INTERVAL_SECONDS:
-                    self._publish_status("starting")
+                    self._publish_status_timed("starting")
                     last_status_at = now
                 continue
+            self._inflight_packets = packets
             batch_started = time.perf_counter()
             stream_indices = [SLOT_IDS.index(packet.slot_id) for packet in packets]
             tracked = self.tracker.track_frames(
@@ -631,6 +725,7 @@ class ProductionEngine:
                 stream.processed_rate.mark()
                 any_person = any_person or bool(snapshots)
                 assert self.preview is not None
+                preview_lease = packet.retain()
                 self.preview.submit(
                     PreviewItem(
                         slot_id=packet.slot_id,
@@ -638,6 +733,7 @@ class ProductionEngine:
                         captured_at=packet.captured_at,
                         frame=packet.frame,
                         snapshots=tuple(snapshots),
+                        lease=preview_lease,
                     )
                 )
             self._service_passage(prepared)
@@ -647,10 +743,11 @@ class ProductionEngine:
                 "batch_total_ms",
                 (time.perf_counter() - batch_started) * 1000.0,
             )
+            self._release_inflight_packets()
 
             now = time.monotonic()
             if now - last_status_at >= STATUS_INTERVAL_SECONDS:
-                self._publish_status("running")
+                self._publish_status_timed("running")
                 last_status_at = now
             if now - last_health_log_at >= HEALTH_LOG_INTERVAL_SECONDS:
                 combined_fps = sum(
@@ -678,6 +775,12 @@ class ProductionEngine:
                     ),
                 )
                 last_health_log_at = now
+
+    def _release_inflight_packets(self) -> None:
+        packets = self._inflight_packets
+        self._inflight_packets = []
+        for packet in packets:
+            packet.release()
 
     def _service_enrollment_gpu(self) -> None:
         if self.face_embedder is None:
@@ -807,16 +910,67 @@ class ProductionEngine:
     def _pairing_ratio(self) -> float:
         return 0.0 if not self.batch_count else self.paired_batch_count / self.batch_count
 
+    def _publish_status_timed(self, state: str) -> None:
+        self._request_status(state)
+
     def _publish_status(self, state: str, *, error: str | None = None) -> None:
         now = time.monotonic()
+        self._status_snapshot_count += 1
+        # Current/lifetime counters stay fresh on every snapshot. Percentiles
+        # are telemetry and need not sort up to 30 seconds of samples twice a
+        # second; the complete metric snapshots refresh every two seconds
+        # while frame/state fields continue updating in between.
+        include_percentiles = self._status_snapshot_count % 2 == 1
+        cached_streams = (
+            {}
+            if self._status_metric_cache is None
+            else self._status_metric_cache["streams"]
+        )
+        refresh_metrics = (
+            self._status_metric_cache is None
+            or self._status_snapshot_count % 4 == 1
+            or set(cached_streams) != set(self.streams)
+        )
+        if refresh_metrics:
+            self._status_metric_cache = {
+                "global_stages": self.global_metrics.snapshot(
+                    now=now,
+                    include_percentiles=include_percentiles,
+                ),
+                "streams": {
+                    slot_id: {
+                        "capture": {
+                            "parent_copy_ms": stream.capture.parent_copy_ms.snapshot(
+                                now=now,
+                                include_percentiles=include_percentiles,
+                            ),
+                            "capture_stages": stream.capture.capture_stage_metrics.snapshot(
+                                now=now,
+                                include_percentiles=include_percentiles,
+                            ),
+                        },
+                        "stages": stream.stage_metrics.snapshot(
+                            now=now,
+                            include_percentiles=include_percentiles,
+                        ),
+                    }
+                    for slot_id, stream in self.streams.items()
+                },
+            }
+        assert self._status_metric_cache is not None
         model_config = None if self.config is None else self.config.model
         streams: dict[str, Any] = {}
         for slot_id, stream in self.streams.items():
+            cached_stream = self._status_metric_cache["streams"][slot_id]
             streams[slot_id] = {
                 "camera": stream.device.payload(),
                 "processed": stream.processed_rate.snapshot(now=now),
-                "capture_health": stream.capture.snapshot(now=now),
-                "stages": stream.stage_metrics.snapshot(now=now),
+                "capture_health": stream.capture.snapshot(
+                    now=now,
+                    include_percentiles=include_percentiles,
+                    metric_snapshot=cached_stream["capture"],
+                ),
+                "stages": cached_stream["stages"],
                 "tracks": [snapshot.payload() for snapshot in stream.latest_snapshots],
                 "frame_index": stream.latest_frame_index,
                 "frame_size": stream.latest_frame_size,
@@ -837,7 +991,7 @@ class ProductionEngine:
             "target_pair_fps": (
                 None if self.scheduler is None else self.scheduler.target_pair_fps
             ),
-            "global_stages": self.global_metrics.snapshot(now=now),
+            "global_stages": self._status_metric_cache["global_stages"],
             **memory,
             **jetson_thermal_snapshot(),
             **jetson_clock_snapshot(),
@@ -1001,6 +1155,8 @@ class ProductionEngine:
         self.stop_event.set()
         if self.scheduler is not None:
             self.scheduler.close()
+        self._stop_status_publisher()
+        self._release_inflight_packets()
         self.gpu_queue.close()
         if self.enrollment is not None:
             self.enrollment.close()
@@ -1008,11 +1164,11 @@ class ProductionEngine:
             self.control.stop()
         for stream in self.streams.values():
             stream.exposure.close()
+        if self.preview is not None:
+            self.preview.close()
         for stream in self.streams.values():
             stream.capture.close()
             stream.recognition.close()
-        if self.preview is not None:
-            self.preview.close()
         if self.face_embedder is not None:
             self.face_embedder.close()
         self.performance.release()

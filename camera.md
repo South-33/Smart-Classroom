@@ -43,9 +43,9 @@ fault.
 
 The ELP's larger native MJPEG frame was previously the freeze source. The active
 capture child decodes before publication and writes to a reader-pinned
-three-slot buffer. The parent can copy a large frame while the child writes a
-different slot, so a sequence change cannot trap the reader in an endless
-torn-frame rejection loop.
+five-slot buffer. The engine borrows the latest slot through a reference-counted
+read lease; the child never overwrites a protected slot or waits for a slow
+consumer, and reports ring exhaustion instead of failing the camera process.
 
 NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream. The measured
 software `jpegdec` path is retained; do not label a decoder “GPU accelerated”

@@ -133,6 +133,7 @@ def run_soak(*, duration_seconds: float, interval_seconds: float, ipc_dir: Path)
     oc3_samples: list[int] = []
     batching_ratios: list[float] = []
     max_camera_restarts = {"A": 0, "B": 0}
+    max_ring_no_free_slots = {"A": 0, "B": 0}
     frame_indices = {"A": -1, "B": -1}
     unchanged_runs = {"A": 0, "B": 0}
     max_unchanged_runs = {"A": 0, "B": 0}
@@ -177,6 +178,13 @@ def run_soak(*, duration_seconds: float, interval_seconds: float, ipc_dir: Path)
                 frame_indices[slot_id] = current_index
                 restarts = int((stream.get("capture_health") or {}).get("reader_restarts") or 0)
                 max_camera_restarts[slot_id] = max(max_camera_restarts[slot_id], restarts)
+                ring_no_free_slots = int(
+                    (stream.get("capture_health") or {}).get("ring_no_free_slots") or 0
+                )
+                max_ring_no_free_slots[slot_id] = max(
+                    max_ring_no_free_slots[slot_id],
+                    ring_no_free_slots,
+                )
             health = status.get("health") or {}
             batching_ratio = health.get("batching_ratio")
             if isinstance(batching_ratio, (int, float)):
@@ -273,6 +281,7 @@ def run_soak(*, duration_seconds: float, interval_seconds: float, ipc_dir: Path)
             and all(value < 3 for value in max_unchanged_runs.values())
         ),
         "no_camera_reader_restart": not any(max_camera_restarts.values()),
+        "no_ring_exhaustion": not any(max_ring_no_free_slots.values()),
         "journal_query_succeeded": journal_error is None,
         "no_runtime_failure_log": journal_error is None and not failures,
         "no_oc3_increment": len(oc3_samples) >= 2 and oc3_samples[-1] == oc3_samples[0],
@@ -304,6 +313,7 @@ def run_soak(*, duration_seconds: float, interval_seconds: float, ipc_dir: Path)
         "non_running_status_samples": failed_status_samples,
         "service_pid_changes": pid_changes,
         "camera_reader_restarts": max_camera_restarts,
+        "ring_no_free_slots": max_ring_no_free_slots,
         "fps": {slot_id: _summary(values) for slot_id, values in fps_by_slot.items()},
         "combined_fps": _summary([value for _elapsed, value in combined_samples]),
         "max_unchanged_preview_samples": max_unchanged_runs,

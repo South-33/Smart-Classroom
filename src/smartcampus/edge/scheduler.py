@@ -7,6 +7,7 @@ from typing import Callable
 
 import numpy as np
 
+from ..frame_lease import FrameLease
 
 SLOT_STATES = frozenset({"starting", "healthy", "down"})
 
@@ -19,6 +20,16 @@ class FramePacket:
     published_at: float
     observed_period: float | None
     frame: np.ndarray
+    lease: FrameLease | None = None
+
+    def retain(self) -> FrameLease | None:
+        if self.lease is None:
+            return None
+        return self.lease.retain()
+
+    def release(self) -> None:
+        if self.lease is not None:
+            self.lease.release()
 
 
 class LatestFrameScheduler:
@@ -58,18 +69,25 @@ class LatestFrameScheduler:
         if packet.slot_id not in self._consumed_indices:
             raise KeyError(f"Unknown scheduler slot: {packet.slot_id}")
         with self._condition:
+            if self._closed:
+                packet.release()
+                return
             previous = self._latest.get(packet.slot_id)
             if (
                 previous is not None
                 and previous.frame_index > self._consumed_indices[packet.slot_id]
             ):
                 self.replaced_frames[packet.slot_id] += 1
+                previous.release()
             self._latest[packet.slot_id] = packet
             self._condition.notify_all()
 
     def close(self) -> None:
         with self._condition:
             self._closed = True
+            for slot_id, packet in self._latest.items():
+                if packet.frame_index > self._consumed_indices[slot_id]:
+                    packet.release()
             self._condition.notify_all()
 
     def latest(self, slot_id: str) -> FramePacket | None:
@@ -85,6 +103,18 @@ class LatestFrameScheduler:
             self._slot_states[slot_id] = state
             if state == "healthy":
                 self._ever_healthy.add(slot_id)
+            elif state == "down":
+                # A leased packet can be waiting for a pair while the other
+                # camera is starting. Once this slot is explicitly down, that
+                # packet is no longer dispatchable; release it so the camera
+                # reader is not pinned forever behind an obsolete frame.
+                pending = self._latest.get(slot_id)
+                if (
+                    pending is not None
+                    and pending.frame_index > self._consumed_indices[slot_id]
+                ):
+                    pending.release()
+                    self._latest.pop(slot_id, None)
             self._condition.notify_all()
 
     def slot_states(self) -> dict[str, str]:

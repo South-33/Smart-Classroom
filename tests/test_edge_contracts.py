@@ -19,8 +19,10 @@ from smartcampus.edge.control import ControlServer, send_control_request
 from smartcampus.edge.engine import CaptureWorker, ProductionEngine, _passage_camera_role
 from smartcampus.edge.metrics import RollingMetric
 from smartcampus.edge.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
+from smartcampus.edge.preview import PreviewItem, PreviewPublisher
 from smartcampus.edge.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.body_pose import estimate_pose_direction, pose_allows_face_search
+from smartcampus.frame_lease import FrameLease
 from jetson.tools import soak_jetson_kiosk_stack
 
 
@@ -129,6 +131,20 @@ def test_rolling_metric_is_bounded_but_retains_lifetime_summary() -> None:
     assert snapshot["lifetime_count"] == 3
 
 
+def test_rolling_metric_can_reuse_percentiles_between_telemetry_refreshes() -> None:
+    metric = RollingMetric(window_seconds=30.0)
+    metric.add(10.0, now=0.0)
+    assert metric.snapshot(now=0.0)["p50_30s"] == 10.0
+
+    metric.add(30.0, now=1.0)
+    cached = metric.snapshot(now=1.0, include_percentiles=False)
+    refreshed = metric.snapshot(now=1.0, include_percentiles=True)
+
+    assert cached["p50_30s"] == 10.0
+    assert refreshed["p50_30s"] == 10.0
+    assert refreshed["p95_30s"] == 30.0
+
+
 def _packet(slot_id: str, frame_index: int, published_at: float) -> FramePacket:
     return FramePacket(
         slot_id=slot_id,
@@ -159,6 +175,121 @@ def test_scheduler_pairs_a_due_frame_without_queuing_history() -> None:
     ]
     assert scheduler.replaced_frames["A"] == 1
     assert waited == 0.0
+
+
+def test_frame_lease_releases_only_after_last_consumer() -> None:
+    released: list[str] = []
+    lease = FrameLease(
+        np.zeros((2, 2, 3), dtype=np.uint8),
+        lambda: released.append("released"),
+    )
+
+    lease.retain()
+    lease.release()
+    assert released == []
+
+    lease.release()
+    lease.release()
+    assert released == ["released"]
+
+    with pytest.raises(RuntimeError, match="released frame lease"):
+        lease.retain()
+
+
+def test_scheduler_releases_replaced_borrowed_frame() -> None:
+    released: list[int] = []
+    scheduler = LatestFrameScheduler(("A",), {"A": 30.0})
+    first = FrameLease(
+        np.zeros((2, 2, 3), dtype=np.uint8),
+        lambda: released.append(1),
+    )
+    second = FrameLease(
+        np.zeros((2, 2, 3), dtype=np.uint8),
+        lambda: released.append(2),
+    )
+
+    scheduler.publish(
+        FramePacket(
+            slot_id="A",
+            frame_index=1,
+            captured_at=1.0,
+            published_at=1.0,
+            observed_period=1.0 / 30.0,
+            frame=first.frame,
+            lease=first,
+        )
+    )
+    scheduler.publish(
+        FramePacket(
+            slot_id="A",
+            frame_index=2,
+            captured_at=1.0,
+            published_at=1.0,
+            observed_period=1.0 / 30.0,
+            frame=second.frame,
+            lease=second,
+        )
+    )
+
+    assert released == [1]
+    scheduler.close()
+    assert released == [1, 2]
+
+
+def test_scheduler_releases_unconsumed_lease_when_slot_goes_down() -> None:
+    released: list[str] = []
+    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 30.0})
+    lease = FrameLease(
+        np.zeros((2, 2, 3), dtype=np.uint8),
+        lambda: released.append("released"),
+    )
+    scheduler.publish(
+        FramePacket(
+            slot_id="B",
+            frame_index=1,
+            captured_at=1.0,
+            published_at=1.0,
+            observed_period=1.0 / 30.0,
+            frame=lease.frame,
+            lease=lease,
+        )
+    )
+
+    scheduler.set_slot_state("B", "down")
+
+    assert released == ["released"]
+    assert scheduler.latest("B") is None
+
+
+def test_preview_copies_and_releases_borrowed_frame_before_queueing(tmp_path: Path) -> None:
+    released: list[str] = []
+    publisher = PreviewPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        fps=10.0,
+        max_width=8,
+        max_height=8,
+    )
+    lease = FrameLease(
+        np.zeros((4, 6, 3), dtype=np.uint8),
+        lambda: released.append("released"),
+    )
+    publisher.start()
+    try:
+        publisher.submit(
+            PreviewItem(
+                slot_id="A",
+                frame_index=1,
+                captured_at=1.0,
+                frame=lease.frame,
+                snapshots=(),
+                lease=lease,
+            )
+        )
+
+        assert released == ["released"]
+    finally:
+        publisher.close()
 
 
 def test_capture_worker_frame_index_survives_child_sequence_reset() -> None:

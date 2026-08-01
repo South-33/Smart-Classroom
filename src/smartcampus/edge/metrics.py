@@ -24,6 +24,8 @@ class RollingMetric:
     lifetime_sum: float = 0.0
     lifetime_min: float | None = None
     lifetime_max: float | None = None
+    _cached_p50: float | None = field(default=None, repr=False)
+    _cached_p95: float | None = field(default=None, repr=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def add(self, value: float, *, now: float | None = None) -> None:
@@ -42,20 +44,28 @@ class RollingMetric:
         while self.samples and self.samples[0][0] < cutoff:
             self.samples.popleft()
 
-    def snapshot(self, *, now: float | None = None) -> dict[str, float | int | None]:
+    def snapshot(
+        self,
+        *,
+        now: float | None = None,
+        include_percentiles: bool = True,
+    ) -> dict[str, float | int | None]:
         timestamp = time.monotonic() if now is None else float(now)
         with self._lock:
             self._prune(timestamp)
-            recent = [value for _sample_at, value in self.samples]
             recent_two_seconds = [
                 value
                 for sample_at, value in self.samples
                 if sample_at >= timestamp - 2.0
             ]
+            if include_percentiles or self._cached_p50 is None:
+                recent = [value for _sample_at, value in self.samples]
+                self._cached_p50 = _percentile(recent, 0.50)
+                self._cached_p95 = _percentile(recent, 0.95)
             return {
                 "current_2s": None if not recent_two_seconds else round(statistics.mean(recent_two_seconds), 3),
-                "p50_30s": _percentile(recent, 0.50),
-                "p95_30s": _percentile(recent, 0.95),
+                "p50_30s": self._cached_p50,
+                "p95_30s": self._cached_p95,
                 "lifetime_mean": (
                     None
                     if not self.lifetime_count
@@ -78,9 +88,14 @@ class MetricSet:
     def add(self, name: str, value: float, *, now: float | None = None) -> None:
         self._metrics[name].add(value, now=now)
 
-    def snapshot(self, *, now: float | None = None) -> dict[str, dict[str, float | int | None]]:
+    def snapshot(
+        self,
+        *,
+        now: float | None = None,
+        include_percentiles: bool = True,
+    ) -> dict[str, dict[str, float | int | None]]:
         return {
-            name: metric.snapshot(now=now)
+            name: metric.snapshot(now=now, include_percentiles=include_percentiles)
             for name, metric in self._metrics.items()
         }
 

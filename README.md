@@ -21,8 +21,10 @@ Arducam YUYV child ──────┘                              │
 ```
 
 - `smartcampus-engine` is the only process that owns cameras or models.
-- Each camera has one spawned, restartable capture process and a
-  reader-pinned three-slot shared-memory buffer.
+  - Each camera has one spawned, restartable capture process and a
+  reader-pinned five-slot shared-memory buffer. The engine borrows the latest
+  slot through a reference-counted lease instead of copying every frame in the
+  parent; the preview path copies only its own rate-limited frames.
 - The parent keeps at most one unconsumed frame per camera.
 - While both cameras are healthy, inference starts only with a two-frame batch.
   Startup waits for both first frames. A single-camera batch is allowed only
@@ -37,6 +39,12 @@ Arducam YUYV child ──────┘                              │
   entry experiments no longer spend CPU post-processing irrelevant classes.
 - Kiosk and operator processes read downscaled raw frames and atomic JSON
   status. They do not import PyTorch, ONNX Runtime, Ultralytics, or camera code.
+
+The camera writer never waits for inference or preview. If all ring slots are
+temporarily protected, it drops that unpublished write, reports
+`ring_no_free_slots`, and keeps the capture process alive. An unconsumed leased
+packet is released when its camera is explicitly marked down, so startup or
+recovery cannot pin a camera behind an obsolete pair.
 
 This makes the camera/UI lifetime independent from the GPU lifetime: either UI
 can restart without touching inference, and either camera child can recover
@@ -209,6 +217,20 @@ failures, stable engine RSS growth was 0 MiB, peak temperature was 57.9 C, and
 OC3 stayed unchanged. A preceding 10-minute run had one startup IPC sample
 before the stack settled; the follow-up warm run is the accepted stability
 result.
+
+The final 2026-08-02 resource-flow pass then moved status publication to a
+coalescing background publisher and cached the expensive rolling metric
+snapshots between refreshes. On the exact deployed version, a 120-second soak
+held **57 combined FPS median** (28.5 per camera), **100% paired batches**, zero
+ring exhaustion, zero reader restarts, -0.062 MiB stable engine RSS growth, a
+23.468 ms initial/final detector p50, 58.1 C peak temperature, and OC3 2 to 2.
+The parent-copy metric stayed at 0.0 ms for both cameras; status publication
+fell to roughly 9-13 ms median and no longer runs on the inference thread.
+
+The same pass benchmarked a fixed-shape host/device YOLO buffer path. It
+preserved detections exactly on the real doorway frames but was slower
+end-to-end on this Jetson, so it was deliberately not shipped. The current
+608/640 quality and model settings were not changed in that experiment.
 
 The real doorway pair has no capture-timestamp `sync.json`; the replay records
 that limitation and uses duration-normalized frame alignment. New recordings

@@ -35,7 +35,9 @@ operator client. It does not run an in-process camera/model pipeline.
 
 - `src/smartcampus/edge/engine.py` owns orchestration and recovery.
 - `edge/scheduler.py` owns latest-only paired cadence.
-- `camera_reader_process.py` and `linux_camera_capture.py` own physical capture.
+- `camera_reader_process.py` and `linux_camera_capture.py` own physical capture;
+  `frame_lease.py` transfers a read-only shared-memory slot without a parent
+  frame copy.
 - `backends/ultralytics_batched.py` owns shared detector inference.
 - `edge/recognition.py` owns per-stream identity state.
 - `edge/motion.py` owns the optional learned local pose-sequence challenger;
@@ -51,6 +53,15 @@ operator client. It does not run an in-process camera/model pipeline.
 Keep GPU calls on the engine's persistent owner. Do not introduce a second
 SCRFD/AdaFace stack for enrollment, a frame-history queue, JPEG preview
 round-trips, per-frame logs, or GUI imports in the engine.
+
+The capture ring is intentionally latest-only: the five-slot writer never
+waits for inference or preview, reports `ring_no_free_slots` if all slots are
+temporarily protected, and drops only an unpublished write. Scheduler teardown
+and explicit camera-down transitions must release any unconsumed leased packet
+so a startup race cannot pin a reader. Preview keeps a rate-limited copy rather
+than holding a camera lease until its worker deadline. Status publication is a
+coalescing background task; rolling metric snapshots are refreshed periodically
+because telemetry must not sit on the inference thread.
 
 ## Configuration
 
@@ -134,6 +145,15 @@ and long-soak validation. The accepted tuning target is the production 1920x1080
 landscape input; portrait liveness replay remains a quality check rather than a
 speed claim. The deployed setting also passed the warm 120-second live-stack
 soak with stable RSS, no restarts or runtime failures, and unchanged OC3.
+
+The 2026-08-02 resource-flow pass accepted the leased five-slot handoff and
+background status publisher after a final 120-second live soak: 57.0 combined
+median FPS, 100% paired batching, zero ring exhaustion, zero reader restarts,
+23.468 ms initial/final detector p50, -0.062 MiB stable engine RSS growth, and
+58.1 C peak temperature with OC3 unchanged. A direct fixed-shape YOLO
+host/device-buffer prototype preserved real-frame detections but was slower
+end-to-end, so it remains rejected rather than becoming an unverified fast
+path.
 
 Long runs keep a bounded deterministic timing reservoir (20,000 samples by
 default); lower or raise that limit with `--max-retained-samples` when the

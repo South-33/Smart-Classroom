@@ -60,6 +60,17 @@ reader restarted, no runtime failure was logged, stable engine RSS growth was
 10-minute observation included one startup IPC sample before the stack settled;
 the warm follow-up is the accepted soak result.
 
+The current capture handoff uses a five-slot shared-memory ring and a
+reference-counted read lease. It removes the parent-side full-frame copy from
+the inference path (the live `parent_copy_ms` metric is expected to remain
+0.0), while the preview publisher copies only its rate-limited accepted frames.
+The camera writer never waits for a consumer; `ring_no_free_slots` reports any
+temporary ring exhaustion, and an unconsumed packet is released when a camera
+is explicitly marked down so startup recovery cannot pin the other pipeline.
+Status JSON is coalesced on a background publisher; expensive rolling metric
+snapshots refresh periodically, while current frame/state fields continue to
+update with the status file.
+
 For a blank Jetson or an intentional checkpoint refresh, add
 `-WithRootModels -ForceLarge` to the sync command; this transfers the large
 AdaFace files and is intentionally not part of the normal deploy path.
@@ -142,10 +153,12 @@ frame loop.
 .\dev.ps1 jetson exec "cat /dev/shm/smartcampus/status.json"
 ```
 
-Health is emitted every ten seconds, not per frame. It reports capture and
-processed FPS, frame age/replacements, paired ratio, rolling stage p50/p95,
-RSS/available/swap/CUDA memory, temperatures/clocks/OC3, camera restarts,
-enrollment state, and uptime.
+The structured status file refreshes about twice per second; the concise
+service health log is emitted every ten seconds, not per frame. Status reports
+capture and processed FPS, frame age/replacements, paired ratio, rolling stage
+p50/p95, RSS/available/swap/CUDA memory, temperatures/clocks/OC3, camera
+restarts, enrollment state, and uptime. Expensive rolling metric snapshots are
+cached for a short interval so telemetry does not compete with inference.
 
 For deeper service checks, use the repeatable probes in `jetson/tools/` (for
 example `bash jetson/tools/probe_stack.sh` or `bash jetson/tools/soak_probe.sh`).
@@ -229,6 +242,13 @@ Post-soak checks completed the remaining gates:
 - operator and kiosk restarts left the engine at 54 FPS on the same PID;
 - a manual camera-control write returned matching applied readback and disabled
   face-priority exposure.
+
+The 2026-08-02 resource-flow acceptance run lasted 120 seconds on the exact
+deployed code: 57.0 combined median FPS (28.5 per camera), 100% paired
+batching, zero ring exhaustion, zero reader restarts, -0.062 MiB stable engine
+RSS growth, detector p50 23.468 ms in both initial and final windows, 58.1 C
+maximum temperature, and OC3 unchanged at 2. The fixed-shape YOLO buffer
+experiment preserved detections but was slower end-to-end and was not shipped.
 
 Capture-child frame sequences restart at zero. `CaptureWorker` therefore owns
 the monotonic engine frame index across reader lifetimes; using the child-local
