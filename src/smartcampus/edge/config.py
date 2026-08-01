@@ -58,6 +58,15 @@ class PassagePolicy:
     model_path: str | None = None
     sequence_seconds: float = 4.0
     sample_hz: float = 15.0
+    # Camera-plane endpoint zones used by the production, model-free handoff
+    # detector.  Each tuple is (min_x, max_x, min_foot_y, max_foot_y,
+    # min_box_height), all normalized to the camera image.
+    handoff_zones: dict[str, tuple[float, float, float, float, float]] = field(
+        default_factory=lambda: {
+            "inside": (0.0, 0.45, 0.80, 1.05, 0.55),
+            "outside": (0.62, 1.0, 0.80, 1.05, 0.50),
+        }
+    )
     doorway_lines: dict[str, tuple[float, float, float, float]] = field(
         default_factory=dict
     )
@@ -67,9 +76,9 @@ class PassagePolicy:
             raise ValueError("passage maximum_transition_ms must exceed minimum_transition_ms")
         if self.pending_ttl_ms < self.maximum_transition_ms:
             raise ValueError("passage pending_ttl_ms must cover maximum_transition_ms")
-        if self.enabled and set(self.doorway_lines) != {"inside", "outside"}:
+        if self.enabled and set(self.handoff_zones) != {"inside", "outside"}:
             raise ValueError(
-                "enabled passage requires image-plane doorway_lines for inside and outside"
+                "enabled passage requires handoff_zones for inside and outside"
             )
 
 
@@ -158,19 +167,23 @@ def production_payload_from_legacy(payload: Mapping[str, Any]) -> dict[str, Any]
             "poll_seconds": 2.0,
             "max_pending_sessions": 1,
         },
-        "passage": {
-            "enabled": False,
-            "shadow_only": True,
+            "passage": {
+                "enabled": False,
+                "shadow_only": True,
             "minimum_transition_ms": 100.0,
             "maximum_transition_ms": 8000.0,
             "maximum_lateral_delta": 0.35,
             "minimum_confidence": 0.70,
             "pending_ttl_ms": 12000.0,
-            "model_path": None,
-            "sequence_seconds": 4.0,
-            "sample_hz": 15.0,
-            "doorway_lines": {},
-        },
+                "model_path": None,
+                "sequence_seconds": 4.0,
+                "sample_hz": 15.0,
+                "handoff_zones": {
+                    "inside": [0.0, 0.45, 0.80, 1.05, 0.55],
+                    "outside": [0.62, 1.0, 0.80, 1.05, 0.50],
+                },
+                "doorway_lines": {},
+            },
         "resources": {
             "memory_warning_mib": 1024,
             "memory_critical_mib": 512,
@@ -310,6 +323,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
                 minimum=2.0,
                 maximum=30.0,
             ),
+            handoff_zones=_passage_handoff_zones(passage.get("handoff_zones")),
             doorway_lines=_passage_doorway_lines(passage.get("doorway_lines")),
         ),
         resources=ResourcePolicy(
@@ -358,3 +372,53 @@ def _passage_doorway_lines(
             raise ValueError(f"passage.doorway_lines.{role} points must differ")
         lines[normalized_role] = line  # type: ignore[assignment]
     return lines
+
+
+def _passage_handoff_zones(
+    value: object,
+) -> dict[str, tuple[float, float, float, float, float]]:
+    """Validate the normalized camera-plane endpoint zones.
+
+    The defaults are the zones measured by the first labelled doorway replay.
+    They are intentionally explicit in the production schema so a site can
+    calibrate them without changing engine code.
+    """
+    if value is None:
+        value = {
+            "inside": [0.0, 0.45, 0.80, 1.05, 0.55],
+            "outside": [0.62, 1.0, 0.80, 1.05, 0.50],
+        }
+    if not isinstance(value, Mapping):
+        raise ValueError("passage.handoff_zones must be an object")
+    zones: dict[str, tuple[float, float, float, float, float]] = {}
+    for role, values in value.items():
+        normalized_role = str(role).casefold()
+        if normalized_role not in {"inside", "outside"}:
+            raise ValueError("passage.handoff_zones supports inside and outside only")
+        if not isinstance(values, (list, tuple)) or len(values) != 5:
+            raise ValueError(
+                f"passage.handoff_zones.{role} must contain five values"
+            )
+        minimum_x, maximum_x, minimum_foot_y, maximum_foot_y, minimum_box_height = (
+            float(item) for item in values
+        )
+        if not 0.0 <= minimum_x < maximum_x <= 1.0:
+            raise ValueError(
+                f"passage.handoff_zones.{role} x range must be normalized and non-empty"
+            )
+        if not 0.0 <= minimum_foot_y < maximum_foot_y <= 1.05:
+            raise ValueError(
+                f"passage.handoff_zones.{role} foot range must be normalized and non-empty"
+            )
+        if not 0.0 < minimum_box_height <= 1.0:
+            raise ValueError(
+                f"passage.handoff_zones.{role} minimum_box_height must be 0..1"
+            )
+        zones[normalized_role] = (
+            minimum_x,
+            maximum_x,
+            minimum_foot_y,
+            maximum_foot_y,
+            minimum_box_height,
+        )
+    return zones

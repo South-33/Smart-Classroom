@@ -38,8 +38,9 @@ operator client. It does not run an in-process camera/model pipeline.
 - `camera_reader_process.py` and `linux_camera_capture.py` own physical capture.
 - `backends/ultralytics_batched.py` owns shared detector inference.
 - `edge/recognition.py` owns per-stream identity state.
-- `edge/motion.py` owns optional local pose-sequence features; `edge/passage.py`
-  owns timestamped two-camera reconciliation and conservative occupancy state.
+- `edge/motion.py` owns the optional learned local pose-sequence challenger;
+  `edge/passage.py` owns the active camera-plane endpoint detector, timestamped
+  two-camera reconciliation, and conservative occupancy state.
 - `hosted_enrollment.py` owns the Convex/R2 protocol; `edge/enrollment.py`
   supplies its narrow production adapter.
 - `preview_ipc.py` owns raw-frame and atomic-status IPC.
@@ -116,13 +117,16 @@ python tools/evaluate_raw_passage_recording.py <session> `
   --output output/passage/<take>
 ```
 
-The legacy synthetic Conv1D model failed the first real take and must not be
-deployed. `HandoffTransitionDetector` is the current candidate: it converts
-stable starts/ends in per-camera image-plane handoff zones into evidence, then
-`PassageReconciler` requires compatible evidence from the opposite camera.
-Synthetic generation remains augmentation only. Keep passage disabled until
-held-out real recordings establish event-level misses, false events, duplicates,
-and multi-person behavior.
+The legacy synthetic Conv1D model failed the first real take and is not part of
+the production path. `HandoffTransitionDetector` is the active candidate: it
+converts stable starts/ends in per-camera image-plane handoff zones into
+evidence, then `PassageReconciler` requires compatible evidence from the
+opposite camera. A known person recognized by the inside camera is also added
+to the roster as a presence fallback; that fallback does not invent a crossing
+event. Synthetic generation remains augmentation only. The current policy is
+enabled for the LCD attendance display, with the first real take measuring 4/4
+events and zero false events; collect held-out sessions before treating it as a
+formal attendance accuracy claim.
 
 ## Documentation ownership
 

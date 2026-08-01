@@ -21,6 +21,8 @@ from .gpu_queue import LowPriorityGpuQueue
 from .metrics import MetricSet, RollingMetric, RollingRate
 from .motion import OnnxMotionClassifier
 from .passage import (
+    HandoffTransitionDetector,
+    HandoffZone,
     PassagePolicy as RuntimePassagePolicy,
     PassageReconciler,
     TrackObservation,
@@ -326,6 +328,7 @@ class ProductionEngine:
         self.gpu_queue = LowPriorityGpuQueue()
         self.enrollment: EdgeEnrollmentService | None = None
         self.motion_classifier: OnnxMotionClassifier | None = None
+        self.transition_detector: HandoffTransitionDetector | None = None
         self.passage: PassageReconciler | None = None
 
     def request_stop(self, *_args: Any) -> None:
@@ -356,13 +359,26 @@ class ProductionEngine:
             raise ValueError("The production engine requires the AdaFace/SCRFD backend")
         passage_policy = self.production_config.passage
         if passage_policy.enabled:
-            if not passage_policy.model_path:
-                raise ValueError("passage.model_path is required when passage is enabled")
-            self.motion_classifier = OnnxMotionClassifier(
-                passage_policy.model_path,
-                sequence_seconds=passage_policy.sequence_seconds,
-                sample_hz=passage_policy.sample_hz,
+            self.transition_detector = HandoffTransitionDetector(
+                {
+                    role: HandoffZone(*values)
+                    for role, values in passage_policy.handoff_zones.items()
+                },
+                # A lost track must be absent for several capture frames, not
+                # just one transient detector miss, before it becomes a handoff.
+                missing_after_ms=220.0,
+                minimum_observations=3,
             )
+            # Keep the old learned motion model as an opt-in comparison path.
+            # The production candidate is model-free because the synthetic
+            # classifier failed the first real replay and allocates no second
+            # inference stack.
+            if passage_policy.model_path:
+                self.motion_classifier = OnnxMotionClassifier(
+                    passage_policy.model_path,
+                    sequence_seconds=passage_policy.sequence_seconds,
+                    sample_hz=passage_policy.sample_hz,
+                )
             self.passage = PassageReconciler(
                 RuntimePassagePolicy(
                     enabled=True,
@@ -684,13 +700,13 @@ class ProductionEngine:
         capture-timestamped, cross-camera decision; no bird's-eye transform or
         shared ByteTrack ID leaks into the learned model.
         """
-        if self.motion_classifier is None or self.passage is None:
+        if self.passage is None or self.production_config is None:
             return
         started = time.perf_counter()
         # A quiet scene still needs to retire temporal state.  Otherwise a
         # long-running kiosk retains every historical ByteTrack ID until a
         # person happens to be classified again.
-        if prepared:
+        if prepared and self.motion_classifier is not None:
             self.motion_classifier.buffer.prune(
                 max(packet.captured_at for packet, _item in prepared) * 1_000.0
             )
@@ -733,7 +749,20 @@ class ProductionEngine:
                 snapshots_by_track[(packet.slot_id, snapshot.track_id)] = snapshot
 
         emitted = []
-        for evidence in self.motion_classifier.classify(observations):
+        if self.transition_detector is not None:
+            timestamp_ms = (
+                max((packet.captured_at for packet, _item in prepared), default=time.monotonic())
+                * 1_000.0
+            )
+            evidences = self.transition_detector.observe(
+                observations,
+                timestamp_ms=timestamp_ms,
+            )
+        elif self.motion_classifier is not None:
+            evidences = self.motion_classifier.classify(observations)
+        else:
+            evidences = ()
+        for evidence in evidences:
             emitted.extend(self.passage.observe(evidence))
 
         # A confirmed anonymous entry is allowed to gain a name later, but
@@ -746,6 +775,18 @@ class ProductionEngine:
                 and snapshot.decision_label
             ):
                 self.passage.resolve_identity(slot_id, track_id, snapshot.decision_label)
+                camera_role = _passage_camera_role(self.streams[slot_id].device.role)
+                if camera_role == "inside":
+                    confidence = snapshot.decision_score
+                    if confidence is None:
+                        confidence = snapshot.confidence
+                    self.passage.ensure_inside_identity(
+                        snapshot.decision_label,
+                        timestamp_ms=snapshot.timestamp_ms,
+                        confidence=confidence,
+                        arrival_slot_id=slot_id,
+                        arrival_track_id=track_id,
+                    )
 
         self.global_metrics.add(
             "passage_ms",
@@ -826,9 +867,17 @@ class ProductionEngine:
                 {
                     "enabled": False,
                     "shadow_only": True,
+                    "mode": "disabled",
                     "pending": 0,
                     "events": [],
-                    "occupancy": {"total": 0, "named": [], "anonymous": 0, "uncertain": []},
+                    "last_event": None,
+                    "occupancy": {
+                        "total": 0,
+                        "named": [],
+                        "named_details": [],
+                        "anonymous": 0,
+                        "uncertain": [],
+                    },
                 }
                 if self.passage is None
                 else self.passage.snapshot()

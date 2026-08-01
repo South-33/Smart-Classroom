@@ -87,11 +87,14 @@ These are downscaled, annotated operator previews intended for doorway event
 and trajectory evaluation. They are not substitutes for raw camera recordings
 when benchmarking detector image accuracy.
 
-## Optional pose-aware passage shadow
+## Pose-aware passage and kiosk attendance
 
-Passage authority remains disabled. Camera-plane geometry is mandatory: neither
+The production engine now runs the conservative camera-plane handoff detector
+when `passage.enabled` is true. Camera-plane geometry is mandatory: neither
 pose direction nor a LiDAR bird's-eye floor plan can by itself distinguish a
-door crossing from a hallway pass-by.
+door crossing from a hallway pass-by. The physical kiosk renders the resulting
+occupancy roster below its two previews; the roster also accepts a known-person
+inside-camera presence when a cross-camera handoff was missed.
 
 The first raw paired replay, `doorway_session4_20260730_180318`, contains four
 crossings plus in-room disappearances, hallway pass-bys, circling, a backward
@@ -105,7 +108,10 @@ not a reliability estimate or permission to update occupancy.
 `HandoffTransitionDetector` implements the causal endpoint evidence and
 `PassageReconciler` performs timestamped cross-camera confirmation. Pose remains
 supporting evidence for later event semantics; inferred YOLO eye keypoints are
-not used as a crossing gate. Promotion requires held-out real sessions covering
+not used as a crossing gate. The current live policy is intentionally
+conservative and was measured at **4/4 labelled crossings with zero false
+events** on one real take. Treat that as a working kiosk attendance heuristic,
+not a site-wide accuracy guarantee: held-out sessions should still cover
 multiple people, tailgating, simultaneous opposite directions, bags, occlusion,
 day/night lighting, and camera restarts. The reproducible collection and replay
 workflow lives in `docs/development.md`.

@@ -138,6 +138,7 @@ def test_confirmed_anonymous_entry_can_be_resolved_by_later_identity() -> None:
     assert reconciler.snapshot()["occupancy"] == {
         "total": 1,
         "named": [],
+        "named_details": [],
         "anonymous": 1,
         "uncertain": [],
     }
@@ -145,9 +146,40 @@ def test_confirmed_anonymous_entry_can_be_resolved_by_later_identity() -> None:
     assert reconciler.snapshot()["occupancy"] == {
         "total": 1,
         "named": ["John"],
+        "named_details": [
+            {
+                "label": "John",
+                "confidence": 0.9,
+                "source": "handoff",
+                "last_seen_at_ms": 1600.0,
+            }
+        ],
         "anonymous": 0,
         "uncertain": [],
     }
+
+
+def test_inside_identity_fallback_adds_a_named_occupant_without_a_crossing() -> None:
+    reconciler = _reconciler(shadow_only=False)
+
+    assert reconciler.ensure_inside_identity(
+        "John",
+        timestamp_ms=2_000,
+        confidence=0.88,
+        arrival_slot_id="A",
+        arrival_track_id=7,
+    )
+    assert not reconciler.ensure_inside_identity(
+        "John",
+        timestamp_ms=2_100,
+        confidence=0.90,
+        arrival_slot_id="A",
+        arrival_track_id=7,
+    )
+    occupancy = reconciler.snapshot()["occupancy"]
+    assert occupancy["total"] == 1
+    assert occupancy["named"] == ["John"]
+    assert occupancy["named_details"][0]["confidence"] == 0.9
 
 
 def test_pending_handoff_expires_without_changing_occupancy() -> None:

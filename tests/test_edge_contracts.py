@@ -87,13 +87,16 @@ def test_production_config_validates_camera_perspective_doorway_lines(tmp_path: 
     assert config.passage.doorway_lines["inside"] == (0.2, 0.8, 0.8, 0.8)
 
 
-def test_enabled_passage_requires_both_camera_perspective_lines(tmp_path: Path) -> None:
+def test_enabled_passage_requires_both_camera_handoff_zones(tmp_path: Path) -> None:
     payload = production_payload_from_legacy({"model": {"face_backend": "adaface"}})
     payload["passage"]["enabled"] = True
+    payload["passage"]["handoff_zones"] = {
+        "inside": [0.0, 0.45, 0.8, 1.05, 0.55],
+    }
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
-    with pytest.raises(ValueError, match="doorway_lines"):
+    with pytest.raises(ValueError, match="handoff_zones"):
         load_production_config(path)
 
 

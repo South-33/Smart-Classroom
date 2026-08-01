@@ -6,6 +6,7 @@ import logging
 from pathlib import Path
 import sys
 import time
+from typing import Any
 
 import cv2
 import numpy as np
@@ -31,7 +32,10 @@ def _fit_on_canvas(frame: np.ndarray, width: int, height: int) -> np.ndarray:
     scale = min(width / max(1, source_width), height / max(1, source_height))
     target_width = max(1, round(source_width * scale))
     target_height = max(1, round(source_height * scale))
-    resized = cv2.resize(frame, (target_width, target_height), interpolation=cv2.INTER_LINEAR)
+    # The engine already publishes a downscaled preview.  Nearest-neighbour
+    # keeps this client cheap on the Jetson while preserving the complete view;
+    # the operator UI remains the place for high-quality inspection.
+    resized = cv2.resize(frame, (target_width, target_height), interpolation=cv2.INTER_NEAREST)
     x = (width - target_width) // 2
     y = (height - target_height) // 2
     canvas[y : y + target_height, x : x + target_width] = resized
@@ -66,6 +70,123 @@ def _rotate(canvas: np.ndarray, degrees: int) -> np.ndarray:
     return canvas
 
 
+def _attendance_signature(status: dict[str, Any] | None) -> tuple[Any, ...]:
+    """Return only the status fields that can change the kiosk attendance panel."""
+    passage = (status or {}).get("passage") or {}
+    occupancy = passage.get("occupancy") or {}
+    details = occupancy.get("named_details") or ()
+    named_details = tuple(
+        (
+            str(item.get("label") or ""),
+            round(float(item.get("confidence") or 0.0), 3),
+        )
+        for item in details
+        if isinstance(item, dict) and item.get("label")
+    )
+    if not named_details:
+        named_details = tuple(str(label) for label in (occupancy.get("named") or ()))
+    last_event = passage.get("last_event") or {}
+    return (
+        int(occupancy.get("total") or 0),
+        named_details,
+        int(occupancy.get("anonymous") or 0),
+        tuple(
+            str(last_event.get(name) or "")
+            for name in ("direction", "identity_label", "status")
+        ),
+    )
+
+
+def _attendance_canvas(
+    width: int,
+    height: int,
+    status: dict[str, Any] | None,
+) -> np.ndarray:
+    """Render a low-rate, read-only attendance panel for the physical LCD."""
+    canvas = np.full((height, width, 3), (12, 22, 28), dtype=np.uint8)
+    cv2.rectangle(canvas, (0, 0), (width - 1, height - 1), (40, 76, 88), 2)
+    passage = (status or {}).get("passage") or {}
+    occupancy = passage.get("occupancy") or {}
+    total = int(occupancy.get("total") or 0)
+    anonymous = int(occupancy.get("anonymous") or 0)
+    raw_details = occupancy.get("named_details") or ()
+    details = [
+        item
+        for item in raw_details
+        if isinstance(item, dict) and str(item.get("label") or "").strip()
+    ]
+    if not details:
+        details = [{"label": str(label), "confidence": None} for label in occupancy.get("named", ())]
+
+    scale = max(0.42, min(width, height) / 700.0)
+    thickness = 1 if width < 500 else 2
+
+    def put(text: str, x: int, y: int, color: tuple[int, int, int], size: float = scale) -> None:
+        cv2.putText(
+            canvas,
+            text,
+            (x, y),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            size,
+            color,
+            thickness,
+            cv2.LINE_AA,
+        )
+
+    put("INSIDE CLASSROOM", 18, max(30, round(34 * scale / 0.5)), (100, 220, 190), scale)
+    put(f"{total} INSIDE", 18, max(66, round(72 * scale / 0.5)), (238, 245, 245), scale * 1.15)
+    y = max(104, round(112 * scale / 0.5))
+    line_height = max(28, round(32 * scale / 0.5))
+    if details:
+        for detail in details[: max(1, (height - y - 36) // line_height)]:
+            label = str(detail.get("label") or "Unknown")[:24]
+            confidence = detail.get("confidence")
+            suffix = (
+                ""
+                if confidence is None
+                else f"  {min(1.0, max(0.0, float(confidence))) * 100:.0f}%"
+            )
+            put(f"• {label}{suffix}", 22, y, (215, 235, 235), scale * 0.9)
+            y += line_height
+        if len(details) > max(1, (height - y - 36) // line_height):
+            put(f"+ {len(details) - 1} more", 22, y, (160, 185, 190), scale * 0.82)
+            y += line_height
+    elif total == 0:
+        put("No identified occupants", 22, y, (155, 175, 180), scale * 0.88)
+        y += line_height
+    if anonymous:
+        put(f"+ {anonymous} unconfirmed", 22, y, (255, 190, 90), scale * 0.82)
+
+    last_event = passage.get("last_event") or {}
+    direction = str(last_event.get("direction") or "").upper()
+    identity = str(last_event.get("identity_label") or "").strip()
+    if direction:
+        event_text = f"LATEST: {direction}"
+        if identity:
+            event_text += f" · {identity[:18]}"
+        put(event_text, 18, height - 16, (130, 190, 255), scale * 0.76)
+    return canvas
+
+
+def _portrait_canvas(
+    latest_frames: dict[str, np.ndarray | None],
+    width: int,
+    height: int,
+    status: dict[str, Any] | None,
+) -> np.ndarray:
+    """Stack complete camera panes above the attendance panel."""
+    attendance_height = max(190, min(300, round(height * 0.27)))
+    video_height = max(2, height - attendance_height)
+    first_height = video_height // 2
+    panes = [
+        _status_canvas(width, first_height, f"CAMERA {slot_id} WAITING")
+        if latest_frames[slot_id] is None
+        else _fit_on_canvas(latest_frames[slot_id], width, first_height)
+        for slot_id in ("A", "B")
+    ]
+    return np.vstack((panes[0], panes[1], _attendance_canvas(width, height - 2 * first_height, status)))
+
+
 def run_kiosk(
     *,
     ipc_dir: Path,
@@ -91,7 +212,7 @@ def run_kiosk(
         rotation,
     )
     interval = 1.0 / max(1.0, min(60.0, refresh_fps))
-    previous_engine_state: str | None = None
+    previous_render_signature: tuple[Any, ...] | None = None
     last_status_check = 0.0
     status: dict[str, Any] | None = None
     try:
@@ -102,8 +223,6 @@ def run_kiosk(
                 last_status_check = started
             engine_running = status is not None and status.get("state") in {"starting", "running"}
             engine_state = str((status or {}).get("state") or "offline")
-            canvas_dirty = engine_state != previous_engine_state
-            previous_engine_state = engine_state
             if engine_running:
                 for slot_id, reader in readers.items():
                     payload = reader.read(after_sequence=latest_sequences[slot_id])
@@ -114,7 +233,14 @@ def run_kiosk(
                     ):
                         latest_frames[slot_id] = payload.frame
                         latest_sequences[slot_id] = payload.sequence
-                        canvas_dirty = True
+            render_signature = (
+                engine_state,
+                latest_sequences["A"],
+                latest_sequences["B"],
+                _attendance_signature(status),
+            )
+            canvas_dirty = render_signature != previous_render_signature
+            previous_render_signature = render_signature
 
             if canvas_dirty and not engine_running:
                 message = "PIPELINE STARTING" if status and status.get("state") == "starting" else "PIPELINE OFFLINE"
@@ -124,14 +250,7 @@ def run_kiosk(
             elif canvas_dirty:
                 portrait = height >= width
                 if portrait:
-                    first_height = height // 2
-                    panes = [
-                        _status_canvas(width, first_height, f"CAMERA {slot_id} WAITING")
-                        if latest_frames[slot_id] is None
-                        else _fit_on_canvas(latest_frames[slot_id], width, first_height)
-                        for slot_id in ("A", "B")
-                    ]
-                    canvas = np.vstack(panes)
+                    canvas = _portrait_canvas(latest_frames, width, height, status)
                 else:
                     first_width = width // 2
                     panes = [

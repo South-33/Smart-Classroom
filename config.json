@@ -490,16 +490,20 @@
     "max_pending_sessions": 1
   },
   "passage": {
-    "enabled": false,
-    "shadow_only": true,
-    "minimum_transition_ms": 100.0,
-    "maximum_transition_ms": 8000.0,
+    "enabled": true,
+    "shadow_only": false,
+    "minimum_transition_ms": 0.0,
+    "maximum_transition_ms": 2500.0,
     "maximum_lateral_delta": 0.35,
     "minimum_confidence": 0.7,
-    "pending_ttl_ms": 12000.0,
+    "pending_ttl_ms": 4000.0,
     "model_path": null,
     "sequence_seconds": 4.0,
     "sample_hz": 15.0,
+    "handoff_zones": {
+      "inside": [0.0, 0.45, 0.8, 1.05, 0.55],
+      "outside": [0.62, 1.0, 0.8, 1.05, 0.5]
+    },
     "doorway_lines": {}
   },
   "resources": {

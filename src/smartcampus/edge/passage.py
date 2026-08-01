@@ -336,6 +336,9 @@ class Occupant:
     identity_uncertain: bool = False
     arrival_slot_id: str | None = None
     arrival_track_id: int | None = None
+    confidence: float = 0.0
+    last_seen_at_ms: float | None = None
+    source: str = "handoff"
 
 
 @dataclass(slots=True)
@@ -355,13 +358,58 @@ class OccupancyLedger:
         if event.status != "confirmed":
             return
         if event.direction == "entry":
+            arrival_slot_id = None if event.arrival is None else event.arrival.slot_id
+            arrival_track_id = None if event.arrival is None else event.arrival.track_id
+            # A presence fallback may have created the named occupant before
+            # the opposite-camera endpoint arrives.  Reuse that record rather
+            # than double-counting the same person.
+            if event.identity_label:
+                existing = next(
+                    (
+                        occupant
+                        for occupant in self.occupants.values()
+                        if occupant.identity_label == event.identity_label
+                    ),
+                    None,
+                )
+                if existing is not None:
+                    existing.confidence = max(existing.confidence, event.confidence)
+                    existing.last_seen_at_ms = event.timestamp_ms
+                    existing.identity_uncertain = False
+                    return
+            linked_anonymous = next(
+                (
+                    occupant
+                    for occupant in self.occupants.values()
+                    if (
+                        event.identity_label
+                        and occupant.identity_label is None
+                        and occupant.arrival_slot_id == arrival_slot_id
+                        and occupant.arrival_track_id == arrival_track_id
+                    )
+                ),
+                None,
+            )
+            if linked_anonymous is not None:
+                linked_anonymous.identity_label = event.identity_label
+                linked_anonymous.identity_uncertain = False
+                linked_anonymous.confidence = max(
+                    linked_anonymous.confidence,
+                    event.confidence,
+                )
+                linked_anonymous.last_seen_at_ms = event.timestamp_ms
+                linked_anonymous.source = "handoff"
+                return
             occupant_id = f"occupant-{next(self._next_occupant)}"
             self.occupants[occupant_id] = Occupant(
                 occupant_id=occupant_id,
                 entered_at_ms=event.timestamp_ms,
                 identity_label=event.identity_label,
-                arrival_slot_id=None if event.arrival is None else event.arrival.slot_id,
-                arrival_track_id=None if event.arrival is None else event.arrival.track_id,
+                arrival_slot_id=arrival_slot_id,
+                arrival_track_id=arrival_track_id,
+                confidence=event.confidence,
+                last_seen_at_ms=event.timestamp_ms,
+                source="handoff",
             )
             self.total += 1
             return
@@ -371,8 +419,10 @@ class OccupancyLedger:
             for occupant in self.occupants.values()
             if event.identity_label and occupant.identity_label == event.identity_label
         ]
+        removed = False
         if len(matching) == 1:
             self.occupants.pop(matching[0].occupant_id, None)
+            removed = True
         else:
             anonymous = [
                 occupant
@@ -382,10 +432,12 @@ class OccupancyLedger:
             if anonymous:
                 oldest = min(anonymous, key=lambda occupant: occupant.entered_at_ms)
                 self.occupants.pop(oldest.occupant_id, None)
-            else:
+                removed = True
+            elif self.occupants:
                 for occupant in self.occupants.values():
                     occupant.identity_uncertain = True
-        self.total = max(0, self.total - 1)
+        if removed:
+            self.total = len(self.occupants)
 
     def resolve_identity(self, slot_id: str, track_id: int, label: str) -> bool:
         """Attach later face evidence to the specific inside arrival track."""
@@ -404,6 +456,75 @@ class OccupancyLedger:
             return False
         candidates[0].identity_label = label
         candidates[0].identity_uncertain = False
+        candidates[0].source = "handoff"
+        return True
+
+    def ensure_identity(
+        self,
+        label: str,
+        *,
+        timestamp_ms: float,
+        confidence: float,
+        arrival_slot_id: str | None = None,
+        arrival_track_id: int | None = None,
+    ) -> bool:
+        """Keep a recognized person on the roster when entry evidence was missed.
+
+        This is deliberately a presence fallback, not an implicit passage
+        event.  It makes a known person visible on the kiosk as soon as the
+        inside camera recognizes them, while cross-camera endpoint evidence
+        remains responsible for count changes and exits.
+        """
+        normalized = str(label).strip()
+        if not normalized:
+            return False
+        bounded_confidence = min(1.0, max(0.0, float(confidence)))
+        existing = next(
+            (
+                occupant
+                for occupant in self.occupants.values()
+                if occupant.identity_label == normalized
+            ),
+            None,
+        )
+        if existing is not None:
+            changed = existing.identity_uncertain
+            existing.identity_uncertain = False
+            existing.confidence = max(existing.confidence, bounded_confidence)
+            existing.last_seen_at_ms = timestamp_ms
+            return changed
+
+        linked_anonymous = next(
+            (
+                occupant
+                for occupant in self.occupants.values()
+                if (
+                    occupant.identity_label is None
+                    and arrival_slot_id is not None
+                    and occupant.arrival_slot_id == arrival_slot_id
+                    and occupant.arrival_track_id == arrival_track_id
+                )
+            ),
+            None,
+        )
+        if linked_anonymous is not None:
+            linked_anonymous.identity_label = normalized
+            linked_anonymous.identity_uncertain = False
+            linked_anonymous.confidence = bounded_confidence
+            linked_anonymous.last_seen_at_ms = timestamp_ms
+            linked_anonymous.source = "inside_presence"
+            return True
+
+        occupant_id = f"occupant-{next(self._next_occupant)}"
+        self.occupants[occupant_id] = Occupant(
+            occupant_id=occupant_id,
+            entered_at_ms=timestamp_ms,
+            identity_label=normalized,
+            confidence=bounded_confidence,
+            last_seen_at_ms=timestamp_ms,
+            source="inside_presence",
+        )
+        self.total = len(self.occupants)
         return True
 
     def payload(self) -> dict[str, object]:
@@ -417,9 +538,27 @@ class OccupancyLedger:
             for occupant in self.occupants.values()
             if occupant.identity_label and occupant.identity_uncertain
         )
+        named_details = sorted(
+            (
+                {
+                    "label": occupant.identity_label,
+                    "confidence": round(occupant.confidence, 4),
+                    "source": occupant.source,
+                    "last_seen_at_ms": (
+                        None
+                        if occupant.last_seen_at_ms is None
+                        else round(occupant.last_seen_at_ms, 3)
+                    ),
+                }
+                for occupant in self.occupants.values()
+                if occupant.identity_label and not occupant.identity_uncertain
+            ),
+            key=lambda item: str(item["label"]).casefold(),
+        )
         return {
             "total": self.total,
             "named": named,
+            "named_details": named_details,
             "anonymous": sum(
                 occupant.identity_label is None for occupant in self.occupants.values()
             ),
@@ -495,12 +634,35 @@ class PassageReconciler:
             return False
         return self.occupancy.resolve_identity(slot_id, track_id, label)
 
+    def ensure_inside_identity(
+        self,
+        label: str,
+        *,
+        timestamp_ms: float,
+        confidence: float,
+        arrival_slot_id: str | None = None,
+        arrival_track_id: int | None = None,
+    ) -> bool:
+        """Add/update a named in-room presence without inventing a crossing."""
+        if not self.policy.enabled or self.policy.shadow_only:
+            return False
+        return self.occupancy.ensure_identity(
+            label,
+            timestamp_ms=timestamp_ms,
+            confidence=confidence,
+            arrival_slot_id=arrival_slot_id,
+            arrival_track_id=arrival_track_id,
+        )
+
     def snapshot(self) -> dict[str, object]:
+        events = [event.payload() for event in self._events[-20:]]
         return {
             "enabled": self.policy.enabled,
             "shadow_only": self.policy.shadow_only,
+            "mode": "handoff_zones",
             "pending": len(self._pending),
-            "events": [event.payload() for event in self._events[-20:]],
+            "events": events,
+            "last_event": None if not events else events[-1],
             "occupancy": self.occupancy.payload(),
         }
 
