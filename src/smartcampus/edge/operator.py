@@ -50,6 +50,8 @@ from ..preview_ipc import PreviewFrame, PreviewStreamReader, default_ipc_dir, re
 
 ENGINE_SERVICE = "smartcampus-engine.service"
 ENGINE_STALE_SECONDS = 3.0
+LCD_MIRROR_WIDTH = 450
+LCD_MIRROR_HEIGHT = 768
 
 STYLESHEET = """
 QMainWindow, QWidget#root {
@@ -744,22 +746,15 @@ class OperatorWindow(QMainWindow):
             dialog = QDialog(self)
             dialog.setWindowTitle("SmartCampus LCD preview")
             dialog.setModal(False)
-            dialog.setMinimumSize(300, 512)
-            dialog.resize(420, 716)
             layout = QVBoxLayout(dialog)
-            layout.setContentsMargins(8, 8, 8, 8)
-            layout.setSpacing(6)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(0)
             label = QLabel("Waiting for kiosk preview", objectName="preview")
             label.setAlignment(Qt.AlignCenter)
-            label.setMinimumSize(260, 440)
-            layout.addWidget(label, 1)
-            hint = QLabel(
-                "Read-only mirror of the physical LCD; closing this window does not "
-                "stop the kiosk or engine.",
-                objectName="hint",
-            )
-            hint.setWordWrap(True)
-            layout.addWidget(hint)
+            label.setFixedSize(LCD_MIRROR_WIDTH, LCD_MIRROR_HEIGHT)
+            layout.addWidget(label)
+            dialog.adjustSize()
+            dialog.setFixedSize(dialog.sizeHint())
             self.lcd_dialog = dialog
             self.lcd_preview_label = label
         self.lcd_dialog.show()
