@@ -117,6 +117,17 @@ Verified 2026-08-01 while `smartcampus-engine.service` was running:
 - The ELP was at shutter `313` in its dark empty-scene hold; its subject target and scene fallback were unchanged.
 - The Arducam was at gain `16000`, manual shutter ceiling `180`, and firmware low-light auto was active. This is the intended handoff, not a failed shutter cap.
 
+An isolated control sweep then paused the engine, set manual mode and fixed gain,
+captured 90 frames per shutter, and restored the service and controls
+automatically. ELP values `1, 20, 100, 250, 313` all delivered `29.77-29.83 FPS`
+at gain `100`. Arducam values `5, 15, 50, 100, 150, 180, 292` all delivered
+`29.84-29.89 FPS` at gain `16000`; its mean image level rose from `13.95` at
+shutter `5` to `19.15` at `180` and `28.95` at `292`. The shutter readbacks
+matched every requested value. This cross-check confirms cadence and monotonic
+response, but FPS alone cannot prove an exposure unit; the `100 us` conversion
+remains the UVC/V4L2 contract, while the production limits remain the motion
+policy.
+
 These are operating observations, not new luma targets. Camera-specific luma
 policy remains separate: the ELP meters subjects when present, while the
 Arducam meters the background scene and intentionally tolerates sky clipping.
