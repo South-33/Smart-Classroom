@@ -307,6 +307,8 @@ class OperatorWindow(QMainWindow):
         self.lcd_dialog: QDialog | None = None
         self.lcd_preview_label: QLabel | None = None
         self.lcd_layout: Any | None = None
+        self._lcd_render_signature: tuple[Any, ...] | None = None
+        self._lcd_render_pixmap: QPixmap | None = None
         self.recordings_dir = default_recordings_dir()
         self.recorder = DualPreviewRecorder(self.recordings_dir)
         self.selected_recording: Path | None = None
@@ -770,6 +772,19 @@ class OperatorWindow(QMainWindow):
 
         status = self.last_status
         state = str((status or {}).get("state") or "offline")
+        signature = (
+            state,
+            tuple(
+                self.latest_previews[slot_id].sequence
+                if slot_id in self.latest_previews
+                else None
+                for slot_id in ("A", "B")
+            ),
+            self.lcd_layout.attendance_signature(status),
+        )
+        if signature == self._lcd_render_signature and self._lcd_render_pixmap is not None:
+            return
+
         engine_running = status is not None and state in {"starting", "running"}
         if not engine_running:
             message = "PIPELINE STARTING" if state == "starting" else "PIPELINE OFFLINE"
@@ -800,13 +815,13 @@ class OperatorWindow(QMainWindow):
                     self.lcd_layout.KIOSK_HEIGHT,
                     status,
                 )
-        self.lcd_preview_label.setPixmap(
-            self._pixmap(canvas).scaled(
-                label.size(),
-                Qt.KeepAspectRatio,
-                Qt.FastTransformation,
-            )
+        self._lcd_render_pixmap = self._pixmap(canvas).scaled(
+            label.size(),
+            Qt.KeepAspectRatio,
+            Qt.FastTransformation,
         )
+        self._lcd_render_signature = signature
+        label.setPixmap(self._lcd_render_pixmap)
 
     def _toggle_recording(self) -> None:
         if self.recorder.active:
