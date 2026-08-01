@@ -88,8 +88,8 @@ step are held rather than forced, which prevents two-point pumping.
 - Minimum gain reported by the camera: `100`
 - Driver shutter range: `5..10000`; production manual target/ceiling at 30 FPS:
   `150/180` (15/18 ms). Values beyond the ceiling are reserved for the
-  camera's firmware low-light mode because they add motion blur and can reduce
-  fresh-frame cadence.
+  camera's firmware low-light mode because they add motion blur; if the sensor
+  honors the full exposure they can also reduce fresh-frame cadence.
 - Background p25 luma target: `225`, approximately 15% brighter than the
   first live `193..196` result while preserving the accepted face-first look
 - Metering: central scene with tracked people excluded
@@ -117,16 +117,29 @@ Verified 2026-08-01 while `smartcampus-engine.service` was running:
 - The ELP was at shutter `313` in its dark empty-scene hold; its subject target and scene fallback were unchanged.
 - The Arducam was at gain `16000`, manual shutter ceiling `180`, and firmware low-light auto was active. This is the intended handoff, not a failed shutter cap.
 
-An isolated control sweep then paused the engine, set manual mode and fixed gain,
-captured 90 frames per shutter, and restored the service and controls
-automatically. ELP values `1, 20, 100, 250, 313` all delivered `29.77-29.83 FPS`
-at gain `100`. Arducam values `5, 15, 50, 100, 150, 180, 292` all delivered
-`29.84-29.89 FPS` at gain `16000`; its mean image level rose from `13.95` at
-shutter `5` to `19.15` at `180` and `28.95` at `292`. The shutter readbacks
-matched every requested value. This cross-check confirms cadence and monotonic
-response, but FPS alone cannot prove an exposure unit; the `100 us` conversion
-remains the UVC/V4L2 contract, while the production limits remain the motion
-policy.
+An isolated fresh-frame sweep then paused the engine, set manual mode and fixed
+gain, measured four seconds of actual `read()` arrivals per shutter, and
+restored the service and controls automatically. Freshness used the same
+downsampled frame-signature counter as the production camera reader, not the
+driver's negotiated FPS:
+
+| Camera | Shutter values tested | Measured fresh FPS |
+| --- | --- | --- |
+| ELP | `1, 20, 100, 250, 313` | `29.83-29.88` |
+| ELP | `500, 1000, 2000, 3130, 5000` | `19.84, 9.94, 4.98, 3.18, 1.99` |
+| Arducam | `5, 15, 50, 100, 150, 180, 292, 500, 1000, 2000, 5000, 10000` | `29.88-29.92` throughout |
+
+The ELP result gives the expected relationship above its frame-period limit:
+`500` is about 20 FPS, `1000` about 10 FPS, and `2000` about 5 FPS. That
+cross-validates the `100 us` shutter-count interpretation and is why `313` is
+the ELP production ceiling. The Arducam kept delivering fresh frames at about
+30 FPS even at larger reported values; its exposure response flattened after
+roughly `500`, indicating firmware/sensor clamping rather than permission to
+use those values for motion-sensitive recognition. The Arducam manual ceiling
+therefore remains `180` by policy. These measurements validate cadence and
+response; the ELP high-shutter median inter-arrivals were approximately
+`50.25, 100.18, 200.18, 313.21, and 500.29 ms`, respectively. Absolute
+exposure still follows the UVC/V4L2 contract.
 
 These are operating observations, not new luma targets. Camera-specific luma
 policy remains separate: the ELP meters subjects when present, while the
