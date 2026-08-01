@@ -1,0 +1,313 @@
+"""Measure the deployed detector + face-recognition pipeline on recorded clips.
+
+The live camera and enrollment services remain stopped while this runs. The
+test uses the production ``UltralyticsBatchedByteTracker``,
+``RecognitionPipeline``, and shared ``AdaFaceEmbedder`` in the same order as
+``ProductionEngine``; only the camera-reader and display stages are omitted.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import random
+import statistics
+import sys
+import time
+from collections.abc import Iterator
+
+import cv2
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from smartcampus.backends.adaface_embedder import AdaFaceEmbedder  # noqa: E402
+from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
+from smartcampus.config import load_config  # noqa: E402
+from smartcampus.edge.recognition import RecognitionPipeline  # noqa: E402
+from smartcampus.identity import EnrollmentStore  # noqa: E402
+
+
+class _ReservoirSamples:
+    """Bounded deterministic reservoir for long-running benchmark metrics."""
+
+    def __init__(self, capacity: int, *, seed: int) -> None:
+        self.capacity = max(1, capacity)
+        self.values: list[float] = []
+        self.seen = 0
+        self._random = random.Random(seed)
+
+    def append(self, value: float) -> None:
+        self.seen += 1
+        if len(self.values) < self.capacity:
+            self.values.append(value)
+            return
+        index = self._random.randrange(self.seen)
+        if index < self.capacity:
+            self.values[index] = value
+
+    def __iter__(self) -> Iterator[float]:
+        return iter(self.values)
+
+    def __len__(self) -> int:
+        return len(self.values)
+
+
+def _percentile(values: _ReservoirSamples, percentile: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = round((len(ordered) - 1) * percentile / 100.0)
+    return float(ordered[max(0, min(len(ordered) - 1, index))])
+
+
+def _summary(values: _ReservoirSamples) -> dict[str, float | None]:
+    return {
+        "p50_ms": _percentile(values, 50.0),
+        "p95_ms": _percentile(values, 95.0),
+        "mean_ms": statistics.fmean(values) if values else None,
+    }
+
+
+def _read_sampled(capture: cv2.VideoCapture, sample_every: int, *, loop: bool):
+    def advance() -> bool:
+        if capture.grab():
+            return True
+        if not loop or not capture.set(cv2.CAP_PROP_POS_FRAMES, 0):
+            return False
+        return capture.grab()
+
+    for _ in range(max(0, sample_every - 1)):
+        if not advance():
+            return False, None
+    ok, frame = capture.read()
+    if ok:
+        return True, frame
+    if not loop or not capture.set(cv2.CAP_PROP_POS_FRAMES, 0):
+        return False, None
+    return capture.read()
+
+
+def _arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Benchmark the deployed detector and face-recognition pipeline on two clips."
+    )
+    parser.add_argument("video_a", type=Path)
+    parser.add_argument("video_b", type=Path)
+    parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument("--registry", type=Path, required=True)
+    parser.add_argument("--sample-fps", type=float, default=30.0)
+    parser.add_argument("--warmup-pairs", type=int, default=15)
+    parser.add_argument("--max-pairs", type=int, default=180)
+    parser.add_argument(
+        "--max-retained-samples",
+        type=int,
+        default=20_000,
+        help="Bound each timing reservoir so long soaks do not grow with pair count.",
+    )
+    parser.add_argument("--loop", action="store_true", help="Loop each clip until --max-pairs is reached.")
+    parser.add_argument("--output", type=Path, default=ROOT / "output" / "active_full_pipeline_benchmark.json")
+    return parser.parse_args()
+
+
+def run(args: argparse.Namespace) -> dict[str, object]:
+    config = load_config(args.config)
+    captures = [cv2.VideoCapture(str(path)) for path in (args.video_a, args.video_b)]
+    if not all(capture.isOpened() for capture in captures):
+        for capture in captures:
+            capture.release()
+        raise RuntimeError(f"Unable to open both clips: {args.video_a}, {args.video_b}")
+
+    native_fps = [float(capture.get(cv2.CAP_PROP_FPS) or args.sample_fps) for capture in captures]
+    sample_every = [max(1, round(fps / max(1.0, args.sample_fps))) for fps in native_fps]
+    tracker = UltralyticsBatchedByteTracker(
+        model_name=config.model.yolo_model,
+        tracker_name=config.model.tracker,
+        confidence=config.model.person_confidence,
+        task=config.model.yolo_task,
+        detector_max_side=config.model.detector_max_side,
+        detector_iou=config.model.detector_iou,
+        stream_count=2,
+        frame_rate=round(args.sample_fps),
+    )
+    embedder = AdaFaceEmbedder(
+        det_size=config.model.face_det_size,
+        providers=config.model.face_providers,
+        model_path=config.model.adaface_model_path,
+        face_config=config.face,
+    )
+    store = EnrollmentStore.load(args.registry)
+    pipelines = [RecognitionPipeline(config, store, embedder) for _ in range(2)]
+
+    sample_capacity = max(1, args.max_retained_samples)
+    metric_seed = 0
+
+    def samples() -> _ReservoirSamples:
+        nonlocal metric_seed
+        metric_seed += 1
+        return _ReservoirSamples(sample_capacity, seed=metric_seed)
+
+    cycle_times = samples()
+    tracker_times = samples()
+    prepare_times = samples()
+    scrfd_times = samples()
+    quality_times = samples()
+    embed_times = samples()
+    match_times = samples()
+    predict_breakdowns = {name: samples() for name in ("preprocess", "inference", "postprocess")}
+    pose_decode_times = samples()
+    tracking_times = samples()
+    candidates_by_stream = [0, 0]
+    checks_by_stream = [0, 0]
+    active_streams = [0, 0]
+    track_observations = [0, 0]
+    unique_track_ids = [set(), set()]
+    timed_pairs = 0
+    warmup_pairs = 0
+    pair_index = 0
+
+    def reset_policies() -> None:
+        nonlocal pipelines
+        tracker.reset()
+        pipelines = [RecognitionPipeline(config, store, embedder) for _ in range(2)]
+
+    try:
+        while pair_index < max(1, args.max_pairs):
+            frames = []
+            for capture, every in zip(captures, sample_every, strict=True):
+                ok, frame = _read_sampled(capture, every, loop=args.loop)
+                if not ok:
+                    frames = []
+                    break
+                frames.append(frame)
+            if len(frames) != 2:
+                break
+            pair_index += 1
+
+            cycle_started = time.perf_counter()
+            tracked_started = time.perf_counter()
+            tracked = tracker.track_frames(frames, [0, 1])
+            tracker_ms = (time.perf_counter() - tracked_started) * 1000.0
+
+            prepared = []
+            all_candidates = []
+            prepare_started = time.perf_counter()
+            for index, (frame, result) in enumerate(zip(frames, tracked, strict=True)):
+                item = pipelines[index].prepare(
+                    frame,
+                    result.person_tracks,
+                    frame_index=pair_index,
+                    timestamp_ms=pair_index * 1000.0 / max(1.0, args.sample_fps),
+                )
+                prepared.append(item)
+                all_candidates.extend(candidate.detection for candidate in item.candidates)
+            prepare_ms = (time.perf_counter() - prepare_started) * 1000.0
+
+            embed_started = time.perf_counter()
+            observations = embedder.embed_detections_batch(all_candidates)
+            embed_ms = (time.perf_counter() - embed_started) * 1000.0
+            observation_offset = 0
+            resolve_match_ms = 0.0
+            for index, item in enumerate(prepared):
+                count = len(item.candidates)
+                started = time.perf_counter()
+                pipelines[index].resolve(
+                    item,
+                    observations[observation_offset:observation_offset + count],
+                )
+                resolve_match_ms += (time.perf_counter() - started) * 1000.0
+                observation_offset += count
+
+            if pair_index <= max(0, args.warmup_pairs):
+                warmup_pairs += 1
+                if pair_index == max(0, args.warmup_pairs):
+                    reset_policies()
+                continue
+
+            timed_pairs += 1
+            cycle_times.append((time.perf_counter() - cycle_started) * 1000.0)
+            tracker_times.append(tracker_ms)
+            prepare_times.append(prepare_ms)
+            scrfd_times.append(sum(item.scrfd_ms for item in prepared))
+            quality_times.append(sum(item.quality_ms for item in prepared))
+            embed_times.append(embed_ms)
+            match_times.append(resolve_match_ms)
+            for name, value in tracker.last_predict_breakdown_ms.items():
+                predict_breakdowns[name].append(float(value))
+            pose_decode_times.append(float(tracker.last_pose_decode_ms))
+            tracking_times.append(float(tracker.last_tracking_ms))
+            for index, result in enumerate(tracked):
+                if result.person_tracks:
+                    active_streams[index] += 1
+                track_observations[index] += len(result.person_tracks)
+                unique_track_ids[index].update(track.track_id for track in result.person_tracks)
+            for index, item in enumerate(prepared):
+                checks_by_stream[index] += sum(candidate.evidence.face_checks > 0 for candidate in item.candidates)
+                candidates_by_stream[index] += len(item.candidates)
+    finally:
+        for capture in captures:
+            capture.release()
+        embedder.close()
+        tracker.reset()
+
+    result = {
+        "config": str(args.config),
+        "registry": str(args.registry),
+        "videos": [str(args.video_a), str(args.video_b)],
+        "native_fps": native_fps,
+        "sample_every": sample_every,
+        "sample_fps": args.sample_fps,
+        "warmup_pairs": warmup_pairs,
+        "timed_pairs": timed_pairs,
+        "timing_sample_capacity": sample_capacity,
+        "timing_sample_counts": {
+            "cycle": len(cycle_times),
+            "tracker": len(tracker_times),
+            "prepare": len(prepare_times),
+            "scrfd": len(scrfd_times),
+            "quality": len(quality_times),
+            "adaface_embed": len(embed_times),
+            "matching": len(match_times),
+            "pose_decode": len(pose_decode_times),
+            "tracking": len(tracking_times),
+            **{name: len(values) for name, values in predict_breakdowns.items()},
+        },
+        "cycle_ms": _summary(cycle_times),
+        "tracker_call_ms": _summary(tracker_times),
+        "predict_breakdown_ms": {name: _summary(values) for name, values in predict_breakdowns.items()},
+        "pose_decode_ms": _summary(pose_decode_times),
+        "tracking_ms": _summary(tracking_times),
+        "recognition_prepare_ms": _summary(prepare_times),
+        "scrfd_ms": _summary(scrfd_times),
+        "quality_ms": _summary(quality_times),
+        "adaface_embed_ms": _summary(embed_times),
+        "matching_ms": _summary(match_times),
+        "pipeline_pairs_per_second": 1000.0 / statistics.fmean(cycle_times) if cycle_times else None,
+        "active_stream_ratio": [value / max(1, timed_pairs) for value in active_streams],
+        "track_observations": track_observations,
+        "unique_track_ids": [len(values) for values in unique_track_ids],
+        "face_candidates_by_stream": [value / max(1, timed_pairs) for value in candidates_by_stream],
+        "face_checks_by_stream": [value / max(1, timed_pairs) for value in checks_by_stream],
+        "enrollment_count": store.identity_count(),
+        "limitations": [
+            "Recorded decode, preview, exposure, passage, and status publication are omitted; their live metrics must be added for the final soak.",
+            "The paired clips exercise the shared AdaFace owner but do not provide face-identity ground truth.",
+        ],
+    }
+    return result
+
+
+def main() -> None:
+    args = _arguments()
+    result = run(args)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    print(json.dumps(result, indent=2))
+    print(f"\nSaved {args.output}")
+
+
+if __name__ == "__main__":
+    main()

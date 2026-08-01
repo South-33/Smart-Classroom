@@ -12,6 +12,7 @@ done
 echo '--- clock lease state ---'
 sudo -n /usr/local/sbin/smartcampus-jetson-performance status 2>&1 || true
 echo '--- tegrastats ---'
-timeout 4 tegrastats --interval 1000 --count 2 2>&1 || true
+# R36 tegrastats has no --count option; timeout bounds the sample instead.
+timeout 4 tegrastats --interval 1000 2>&1 || true
 echo '--- recent OC log lines ---'
 journalctl --user -u smartcampus-engine.service --since '-10 min' --no-pager 2>&1 | grep -Ei 'OC3|over-current|overcurrent|clock lease|GPU profile' | tail -30 || true

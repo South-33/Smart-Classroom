@@ -117,6 +117,17 @@ python tools/evaluate_raw_passage_recording.py <session> `
   --output output/passage/<take>
 ```
 
+For a Jetson performance replay that includes the production face path, use
+`tools/benchmark_active_full_pipeline.py` with two recorded clips. It measures
+the same YOLO pose/tracker, SCRFD/quality gates, shared AdaFace owner, and
+matcher order as the engine, but intentionally omits camera decode, preview,
+status publication, passage reconciliation, and identity ground truth; those
+must be reported separately in a live soak.
+
+Long runs keep a bounded deterministic timing reservoir (20,000 samples by
+default); lower or raise that limit with `--max-retained-samples` when the
+percentile sampling tradeoff is understood.
+
 The legacy synthetic Conv1D model failed the first real take and is not part of
 the production path. `HandoffTransitionDetector` is the active candidate: it
 converts stable starts/ends in per-camera image-plane handoff zones into

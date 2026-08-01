@@ -18,6 +18,8 @@ EMC_CAP = Path("/sys/kernel/nvpmodel_clk_cap/emc")
 EMC_RATE = Path("/sys/kernel/debug/bpmp/debug/clk/emc/rate")
 EMC_LOCK = Path("/sys/kernel/debug/bpmp/debug/clk/emc/mrq_rate_locked")
 BWMGR_HALT = Path("/sys/kernel/debug/bpmp/debug/bwmgr/bwmgr_halt")
+CPUFREQ_ROOT = Path("/sys/devices/system/cpu/cpufreq")
+CPU_GOVERNOR = "performance"
 DEFAULT_STATE = Path("/run/smartcampus/performance-profile.json")
 
 
@@ -38,24 +40,46 @@ class JetsonPerformanceProfile:
                     "owners": [],
                     "boost_owners": [],
                 }
-            elif isinstance(state.get("original"), dict):
+                self._save_state(state)
+                try:
+                    self._apply_profile(
+                        boosted=False,
+                        gpu_cap=self._profile_gpu_cap(state),
+                        cpu_governor_paths=self._snapshot_cpu_governor_paths(state["original"]),
+                    )
+                except Exception as exc:
+                    self._rollback_transaction(state, exc, phase="activation")
+                state["owners"] = [int(owner_pid)]
+                state["boost_owners"] = []
+                try:
+                    self._save_state(state)
+                except Exception as exc:
+                    self._rollback_transaction(state, exc, phase="activation state commit")
+                return self.status(state=state)
+
+            if isinstance(state.get("original"), dict):
                 state["original"].setdefault("gpu_max", self._read(GPU_MAX))
             owners = self._live_owners(state)
+            # A state file with no live owners is a recoverable profile left by
+            # a process that exited without running its cleanup hook. Reapply
+            # the saved profile transactionally before claiming it again.
+            if not owners:
+                state["owners"] = []
+                state["boost_owners"] = []
+                self._save_state(state)
+                try:
+                    self._apply_profile(
+                        boosted=False,
+                        gpu_cap=self._profile_gpu_cap(state),
+                        cpu_governor_paths=self._snapshot_cpu_governor_paths(state["original"]),
+                    )
+                except Exception as exc:
+                    self._rollback_transaction(state, exc, phase="stale-profile activation")
             if owner_pid not in owners:
                 owners.append(owner_pid)
             state["owners"] = sorted(owners)
             state["boost_owners"] = self._live_boost_owners(state, owners)
             self._save_state(state)
-            try:
-                self._apply_profile(
-                    boosted=bool(state["boost_owners"]),
-                    gpu_cap=self._profile_gpu_cap(state),
-                )
-            except Exception:
-                if len(owners) == 1:
-                    self._restore_snapshot(state["original"])
-                    self.state_path.unlink(missing_ok=True)
-                raise
             return self.status(state=state)
 
     def restore(self, owner_pid: int | None = None, *, all_owners: bool = False) -> dict[str, object]:
@@ -71,15 +95,24 @@ class JetsonPerformanceProfile:
             if owner_pid is not None and owner_pid in boost_owners:
                 boost_owners.remove(owner_pid)
             if owners:
-                state["owners"] = sorted(owners)
-                state["boost_owners"] = sorted(boost_owners)
-                self._save_state(state)
-                self._apply_profile(
-                    boosted=bool(boost_owners),
-                    gpu_cap=self._profile_gpu_cap(state),
-                )
-                return self.status(state=state)
-            self._restore_snapshot(state["original"])
+                next_state = dict(state)
+                next_state["owners"] = sorted(owners)
+                next_state["boost_owners"] = sorted(boost_owners)
+                try:
+                    self._apply_profile(
+                        boosted=bool(boost_owners),
+                        gpu_cap=self._profile_gpu_cap(state),
+                        set_cpu_governors=False,
+                    )
+                    self._save_state(next_state)
+                except Exception as exc:
+                    self._rollback_active_transaction(state, exc, phase="owner release")
+                return self.status(state=next_state)
+            try:
+                self._restore_snapshot(state["original"])
+            except Exception as exc:
+                self._preserve_recovery_state(state, "restore_error", exc)
+                raise
             self.state_path.unlink(missing_ok=True)
             return self.status()
 
@@ -99,21 +132,31 @@ class JetsonPerformanceProfile:
                 boost_owners.append(owner_pid)
             elif not enabled and owner_pid in boost_owners:
                 boost_owners.remove(owner_pid)
-            state["owners"] = sorted(owners)
-            state["boost_owners"] = sorted(boost_owners)
-            self._save_state(state)
-            self._apply_profile(
-                boosted=bool(boost_owners),
-                gpu_cap=self._profile_gpu_cap(state),
-            )
-            return self.status(state=state)
+            next_state = dict(state)
+            next_state["owners"] = sorted(owners)
+            next_state["boost_owners"] = sorted(boost_owners)
+            try:
+                self._apply_profile(
+                    boosted=bool(boost_owners),
+                    gpu_cap=self._profile_gpu_cap(state),
+                    set_cpu_governors=False,
+                )
+                self._save_state(next_state)
+            except Exception as exc:
+                self._rollback_active_transaction(state, exc, phase="boost transition")
+            return self.status(state=next_state)
 
     def status(self, *, state: dict[str, object] | None = None) -> dict[str, object]:
         if state is None:
             state = self._load_state()
-        values: dict[str, str | None] = {}
+        values: dict[str, object] = {}
         for name, path in self._managed_paths().items():
             values[name] = self._read(path) if path.exists() else None
+        values["cpu_governors"] = {
+            str(path): self._read(path)
+            for path in self._cpu_governor_paths()
+            if path.exists()
+        }
         return {
             "active": state is not None,
             "owners": [] if state is None else self._live_owners(state),
@@ -133,19 +176,40 @@ class JetsonPerformanceProfile:
             "bwmgr_halt": BWMGR_HALT,
         }
 
-    def _snapshot(self) -> dict[str, str]:
+    def _snapshot(self) -> dict[str, object]:
         snapshot = {
             "gpu_min": self._read(GPU_MIN),
             "gpu_max": self._read(GPU_MAX),
             "emc_lock": self._read(EMC_LOCK),
+            "cpu_governors": {
+                str(path): self._read(path)
+                for path in self._cpu_governor_paths()
+            },
         }
+        if EMC_RATE.exists():
+            snapshot["emc_rate"] = self._read(EMC_RATE)
         if BWMGR_HALT.exists():
             snapshot["bwmgr_halt"] = self._read(BWMGR_HALT)
         return snapshot
 
-    def _apply_profile(self, *, boosted: bool = False, gpu_cap: int | None = None) -> None:
+    def _apply_profile(
+        self,
+        *,
+        boosted: bool = False,
+        gpu_cap: int | None = None,
+        set_cpu_governors: bool = True,
+        cpu_governor_paths: tuple[Path, ...] | None = None,
+    ) -> None:
         gpu_max = int(gpu_cap if gpu_cap is not None else self._read(GPU_MAX))
         emc_cap = self._read(EMC_CAP)
+        paths: tuple[Path, ...] = ()
+        if set_cpu_governors:
+            paths = self._cpu_governor_paths() if cpu_governor_paths is None else cpu_governor_paths
+            discovered_paths = self._cpu_governor_paths()
+            if set(paths) != set(discovered_paths):
+                raise RuntimeError(
+                    "CPU policy topology changed during performance-profile activation"
+                )
         # The pilot's 918 MHz ceiling produced OC3 overcurrent events. Lock both
         # bounds to the selected advertised step so a sustained workload cannot
         # silently climb above the validated 612/816 MHz profiles.
@@ -159,6 +223,9 @@ class JetsonPerformanceProfile:
         if BWMGR_HALT.exists():
             self._write(BWMGR_HALT, "1")
         self._write(EMC_RATE, emc_cap)
+        if set_cpu_governors:
+            for path in paths:
+                self._write(path, CPU_GOVERNOR)
 
     @staticmethod
     def _balanced_gpu_floor(gpu_max: int) -> int:
@@ -194,12 +261,119 @@ class JetsonPerformanceProfile:
     def _restore_snapshot(self, snapshot: object) -> None:
         if not isinstance(snapshot, dict):
             raise RuntimeError("Invalid saved Jetson performance state")
+        errors: list[str] = []
+
+        cpu_governors = snapshot.get("cpu_governors", {})
+        if not isinstance(cpu_governors, dict):
+            raise RuntimeError("Invalid saved CPU governor snapshot")
+        for raw_path, value in reversed(sorted(cpu_governors.items())):
+            try:
+                self._write(Path(str(raw_path)), str(value))
+            except Exception as exc:
+                errors.append(f"CPU governor {raw_path}: {exc}")
+
+        if "emc_rate" in snapshot:
+            try:
+                self._write(EMC_RATE, str(snapshot["emc_rate"]))
+            except Exception as exc:
+                errors.append(f"EMC rate: {exc}")
+        if "bwmgr_halt" in snapshot:
+            try:
+                self._write(BWMGR_HALT, str(snapshot["bwmgr_halt"]))
+            except Exception as exc:
+                errors.append(f"BWMGR halt: {exc}")
+        try:
+            self._write(EMC_LOCK, str(snapshot["emc_lock"]))
+        except Exception as exc:
+            errors.append(f"EMC lock: {exc}")
         original_min = int(snapshot["gpu_min"])
         original_max = int(snapshot.get("gpu_max", self._read(GPU_MAX)))
-        self._set_gpu_bounds(original_min, original_max)
-        self._write(EMC_LOCK, str(snapshot["emc_lock"]))
-        if "bwmgr_halt" in snapshot and BWMGR_HALT.exists():
-            self._write(BWMGR_HALT, str(snapshot["bwmgr_halt"]))
+        try:
+            self._set_gpu_bounds(original_min, original_max)
+        except Exception as exc:
+            errors.append(f"GPU bounds: {exc}")
+        if errors:
+            raise RuntimeError("Jetson performance restoration failed: " + "; ".join(errors))
+
+    @staticmethod
+    def _cpu_governor_paths() -> tuple[Path, ...]:
+        policy_dirs = sorted(
+            path for path in CPUFREQ_ROOT.glob("policy*")
+            if path.is_dir()
+        )
+        return tuple(path / "scaling_governor" for path in policy_dirs)
+
+    @staticmethod
+    def _snapshot_cpu_governor_paths(snapshot: object) -> tuple[Path, ...]:
+        if not isinstance(snapshot, dict):
+            raise RuntimeError("Invalid saved Jetson performance snapshot")
+        values = snapshot.get("cpu_governors", {})
+        if not isinstance(values, dict):
+            raise RuntimeError("Invalid saved CPU governor snapshot")
+        return tuple(Path(str(path)) for path in sorted(values))
+
+    def _rollback_transaction(
+        self,
+        state: dict[str, object],
+        error: Exception,
+        *,
+        phase: str,
+    ) -> None:
+        try:
+            self._restore_snapshot(state["original"])
+        except Exception as rollback_error:
+            state["owners"] = []
+            state["boost_owners"] = []
+            state["recovery_error"] = f"{phase}: {error}; rollback: {rollback_error}"
+            self._save_state(state)
+            raise RuntimeError(
+                f"{phase} failed and rollback also failed; state preserved at {self.state_path}"
+            ) from rollback_error
+        self.state_path.unlink(missing_ok=True)
+        raise error
+
+    def _rollback_active_transaction(
+        self,
+        state: dict[str, object],
+        error: Exception,
+        *,
+        phase: str,
+    ) -> None:
+        """Restore the already-active profile after a non-final lease failure."""
+        try:
+            self._apply_profile(
+                boosted=bool(self._live_boost_owners(state)),
+                gpu_cap=self._profile_gpu_cap(state),
+                set_cpu_governors=False,
+            )
+        except Exception as rollback_error:
+            state["recovery_error"] = f"{phase}: {error}; rollback: {rollback_error}"
+            try:
+                self._save_state(state)
+            except Exception as save_error:
+                raise RuntimeError(
+                    f"{phase} failed and active-profile recovery state could not be saved: {save_error}"
+                ) from rollback_error
+            raise RuntimeError(
+                f"{phase} failed and active-profile rollback also failed; state preserved at {self.state_path}"
+            ) from rollback_error
+        raise error
+
+    def _preserve_recovery_state(
+        self,
+        state: dict[str, object],
+        key: str,
+        error: Exception,
+    ) -> None:
+        state["owners"] = []
+        state["boost_owners"] = []
+        state[key] = str(error)
+        try:
+            self._save_state(state)
+        except Exception as save_error:
+            raise RuntimeError(
+                f"{key} and preserving recovery state failed: {save_error}"
+            ) from error
 
     def _lock_gpu_frequency(self, frequency: int) -> None:
         self._set_gpu_bounds(frequency, frequency)
@@ -308,7 +482,7 @@ class JetsonPerformanceProfile:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Manage the reversible SmartCampus Jetson GPU+EMC profile.")
+    parser = argparse.ArgumentParser(description="Manage the reversible SmartCampus Jetson performance profile.")
     subparsers = parser.add_subparsers(dest="action", required=True)
     for action in ("activate", "restore", "boost", "balance"):
         command = subparsers.add_parser(action)

@@ -8,4 +8,4 @@ launcher="$desktop_dir/SmartCampus Face Calibration.desktop"
 ls -l "$launcher"
 sed -n '1,20p' "$launcher"
 gio info -a metadata::trusted "$launcher" 2>/dev/null || true
-systemctl --user show smartcampus-desktop.service -p ActiveState -p SubState -p MainPID
+systemctl --user show smartcampus-engine.service -p ActiveState -p SubState -p MainPID

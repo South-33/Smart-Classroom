@@ -174,6 +174,41 @@ Jetson Linux r36.4.7. The production stack now creates and warms the persistent
 AdaFace CUDA owner for batch sizes one and two before capture and enrollment
 start. The passing soak had no engine restart or matching allocation failure.
 
+### 2026-08-02 performance audit evidence
+
+The current deployed 640-pixel pose engine was replayed on the hash-verified
+real doorway pair `doorway_session4_20260730_180318` (1,125/1,141 frames). The
+model-free handoff detector confirmed **4/4 labelled crossings with zero false
+events** and ran at 23.35 paired replay cycles/s. A full production-order replay
+of the same pair (including SCRFD, quality gates, and shared AdaFace) ran at
+32.04 paired cycles/s because the take contains long empty intervals. A
+face-bearing stress replay remains the capacity test: repeated interleaved
+trials measured 20.35/20.48 paired cycles/s with `schedutil` and
+20.59/20.74 with the active lease's CPU `performance` governors. The latter is
+only about a 1% gain, so it is treated as a latency refinement rather than a
+face-throughput solution; asynchronous recognition is not enabled without an
+identity/queue quality harness.
+
+The real doorway pair has no capture-timestamp `sync.json`; the replay records
+that limitation and uses duration-normalized frame alignment. New recordings
+must use `tools/record_dual_camera.py`, which writes the timestamp mapping.
+
+A face-bearing diagnostic run held the deployed recognition path for 2.15 hours
+without a crash, restart, thermal limit, swap increase, or OC3 increment. The
+first harness retained every timing sample, so its roughly 57.5 MiB RSS rise
+was benchmark bookkeeping rather than production state; the harness now uses
+bounded deterministic reservoirs (`--max-retained-samples`, default 20,000) for
+long runs. The run was interrupted by the local command timeout before its
+final JSON write, so it is diagnostic evidence, not a replacement for the
+completed physical soak above.
+
+The final live-stack check restarted only the engine and observed its lease for
+125 seconds: all four services stayed active with zero restarts, both cameras
+held about 30 FPS with no repeated frames or reader restarts, the engine stayed
+within normal memory pressure with zero process swap, and the lease remained at
+performance CPU governors, 816 MHz GPU, and 3199 MHz EMC. A separate five-minute
+post-restart camera window had no UVC/kernel warnings.
+
 Post-soak acceptance also verified:
 
 - one seven-image browser enrollment completed on the shared live model stack

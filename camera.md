@@ -31,6 +31,16 @@ motion-safe software target.
 Selection is name/profile based, not `/dev/video*` based. The Arducam is kept in
 slot B. B0497 must enumerate at USB SuperSpeed (at least 5000 Mb/s).
 
+The current Jetson topology places B0497 on the USB 3 hub at 5000 Mb/s and the
+ELP on the USB 2 hub at 480 Mb/s; Bluetooth also shares the USB 2 hub. A single
+`uvcvideo` completion warning was observed on the B0497 USB 3 path during the
+2026-08-02 audit, but the following five-minute window had zero USB/UVC
+warnings, zero reader restarts, zero repeated frames, and both cameras stayed
+at about 30 FPS. If this warning becomes recurrent, test one physical change
+at a time (B0497 cable or direct SuperSpeed port first) and keep the negotiated
+profile at 5000 Mb/s; do not trade it for a lower-quality format to hide the
+fault.
+
 The ELP's larger native MJPEG frame was previously the freeze source. The active
 capture child decodes before publication and writes to a reader-pinned
 three-slot buffer. The parent can copy a large frame while the child writes a

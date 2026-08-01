@@ -104,6 +104,12 @@ Do not configure a gateway on either point-to-point profile.
 - `MALLOC_ARENA_MAX=2`;
 - `PYTORCH_CUDA_ALLOC_CONF=garbage_collection_threshold:0.80,max_split_size_mb:128`.
 
+While the opt-in SmartCampus performance lease is active, it also sets each
+discovered cpufreq policy governor to `performance` and snapshots/restores the
+exact prior governors. It does not change CPU min/max limits, nvpmodel, or the
+validated 816 MHz GPU / 3199 MHz EMC safety boundary. A policy-topology change
+causes activation to roll back rather than leaving one policy unmanaged.
+
 The performance lease falls back after a new OC3 event. OC3 is cumulative, so
 acceptance compares the count before and after a run rather than expecting zero.
 Do not use `torch.cuda.empty_cache()` or periodic full garbage collection in the
@@ -124,7 +130,10 @@ RSS/available/swap/CUDA memory, temperatures/clocks/OC3, camera restarts,
 enrollment state, and uptime.
 
 For deeper service checks, use the repeatable probes in `jetson/tools/` (for
-example `bash jetson/tools/probe_stack.sh`). `jetson health` is the normal
+example `bash jetson/tools/probe_stack.sh` or `bash jetson/tools/soak_probe.sh`).
+The probes target the current engine, kiosk, operator-display, and operator
+units; they do not inspect the retired `smartcampus-desktop.service`.
+`jetson health` is the normal
 single-command version: it distinguishes the engine, IPC, local VNC endpoint,
 OpenSSH, and optional Tailscale SSH so a missing Tailscale SSH badge is not
 mistaken for a pipeline failure. Keep only machine-specific
