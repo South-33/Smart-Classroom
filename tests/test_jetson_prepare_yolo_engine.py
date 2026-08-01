@@ -37,6 +37,7 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
     )
 
     generated = json.loads(output.read_text(encoding="utf-8"))
+    assert generated["model"]["detector_max_side"] == 608
     controls = generated["camera"]["profiles"][
         "jetson_arducam_b0497_1080p60_yuyv"
     ]["uvc_controls"]

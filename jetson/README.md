@@ -42,6 +42,24 @@ Deploy syncs source (while preserving the device-local model payload), refreshes
 restores the engine if it was running. The config generator reuses an existing
 TensorRT engine unless `--force` is explicitly requested.
 
+The generated Jetson runtime config uses a 608-pixel maximum detector side with
+the existing batch-2 pose engine. This is the conservative measured setting:
+the labelled doorway replay retained 4/4 handoff events and zero false events,
+while the full production replay's median cycle fell by about 5% versus 640.
+The setting is tuned for the production 1920x1080 landscape cameras; portrait
+liveness footage remains a quality workload and is not evidence of a universal
+speedup. Use `--detector-max-side 640` when deliberately reproducing the rollback
+comparator; do not lower it to 576 without repeating the face/track acceptance
+checks because that faster setting changed observed track and face-candidate
+opportunities.
+
+After deployment, a warm 120-second live-stack soak passed every gate: both
+camera readers held 27 FPS (54 combined), detector p50 stayed at 23.1 ms, no
+reader restarted, no runtime failure was logged, stable engine RSS growth was
+0 MiB, peak temperature was 57.9 C, and OC3 did not change. The initial
+10-minute observation included one startup IPC sample before the stack settled;
+the warm follow-up is the accepted soak result.
+
 For a blank Jetson or an intentional checkpoint refresh, add
 `-WithRootModels -ForceLarge` to the sync command; this transfers the large
 AdaFace files and is intentionally not part of the normal deploy path.

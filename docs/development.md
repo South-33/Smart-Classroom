@@ -124,6 +124,17 @@ matcher order as the engine, but intentionally omits camera decode, preview,
 status publication, passage reconciliation, and identity ground truth; those
 must be reported separately in a live soak.
 
+The Jetson config generator defaults the runtime detector side to 608. The
+validated 640 comparator remains available with
+`--detector-max-side 640`; 608 preserved the labelled 4/4 handoff replay while
+cutting the production-order median cycle by about 5%. Cross-camera SCRFD
+batching is not enabled because the deployed SCRFD ONNX input is fixed
+batch-1; changing that requires a new engine plus detection/landmark parity
+and long-soak validation. The accepted tuning target is the production 1920x1080
+landscape input; portrait liveness replay remains a quality check rather than a
+speed claim. The deployed setting also passed the warm 120-second live-stack
+soak with stable RSS, no restarts or runtime failures, and unchanged OC3.
+
 Long runs keep a bounded deterministic timing reservoir (20,000 samples by
 default); lower or raise that limit with `--max-retained-samples` when the
 percentile sampling tradeoff is understood.

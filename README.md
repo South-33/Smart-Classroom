@@ -176,7 +176,7 @@ start. The passing soak had no engine restart or matching allocation failure.
 
 ### 2026-08-02 performance audit evidence
 
-The current deployed 640-pixel pose engine was replayed on the hash-verified
+The pre-change deployed 640-pixel pose engine was replayed on the hash-verified
 real doorway pair `doorway_session4_20260730_180318` (1,125/1,141 frames). The
 model-free handoff detector confirmed **4/4 labelled crossings with zero false
 events** and ran at 23.35 paired replay cycles/s. A full production-order replay
@@ -188,6 +188,27 @@ trials measured 20.35/20.48 paired cycles/s with `schedutil` and
 only about a 1% gain, so it is treated as a latency refinement rather than a
 face-throughput solution; asynchronous recognition is not enabled without an
 identity/queue quality harness.
+
+A second-pass detector-size ablation then compared 640, 608, and 576 runtime
+pixels on the same labelled take and on the face-bearing clips. The validated
+608 setting preserved the 4/4 handoff result, zero false events, and the same
+track-ID counts as 640, while reducing the full production replay median cycle
+from 26.30 ms to 24.99 ms (about 5%). The 576 setting was faster, but changed a
+track-ID count and face-candidate opportunities, so it was rejected. SCRFD is
+already at the deployed 320x320 setting; 416/512 were slower without better
+yield. The SCRFD model's input is fixed batch-1, so cross-camera SCRFD batching
+would require a separately built and validated detector engine. Existing YOLO
+batch-2 and cross-camera AdaFace batching remain enabled. This tuning targets the
+Jetson's fixed 1920x1080 landscape camera inputs; portrait liveness footage
+remains an acceptance workload and was not used to claim a universal speedup.
+
+The deployed 608 configuration also completed a warm 120-second live-stack soak
+with all health gates passing: both camera readers held 27 FPS (54 combined),
+detector p50 stayed at 23.1 ms, there were no reader restarts or runtime
+failures, stable engine RSS growth was 0 MiB, peak temperature was 57.9 C, and
+OC3 stayed unchanged. A preceding 10-minute run had one startup IPC sample
+before the stack settled; the follow-up warm run is the accepted stability
+result.
 
 The real doorway pair has no capture-timestamp `sync.json`; the replay records
 that limitation and uses duration-normalized frame alignment. New recordings

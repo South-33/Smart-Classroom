@@ -20,6 +20,7 @@ warnings.filterwarnings(
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_LOCAL_CONFIG_PATH = ROOT_DIR / ".codex" / "jetson_production_config.json"
+JETSON_DETECTOR_MAX_SIDE = 608
 JETSON_CAMERA_DEVICE_PROFILES = {
     "16MP USB Camera": "jetson_16mp_usb_720p25_mjpg",
     "Arducam B0497": "jetson_arducam_b0497_1080p60_yuyv",
@@ -297,6 +298,7 @@ def write_runtime_config(
     engine_path: Path,
     yolo_task: str,
     face_det_size: int,
+    detector_max_side: int = JETSON_DETECTOR_MAX_SIDE,
     jetson_camera_profiles: bool = True,
 ) -> Path:
     payload = json.loads(base_config_path.read_text(encoding="utf-8"))
@@ -323,7 +325,7 @@ def write_runtime_config(
             model["adaface_model_path"] = str((base_dir / path).resolve())
     model["yolo_model"] = str(engine_path)
     model["yolo_task"] = yolo_task
-    model["detector_max_side"] = 640
+    model["detector_max_side"] = int(detector_max_side)
     model["face_det_size"] = [int(face_det_size), int(face_det_size)]
     model["face_providers"] = [
         "TensorrtExecutionProvider",
@@ -442,6 +444,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config-output", type=Path, default=DEFAULT_LOCAL_CONFIG_PATH)
     parser.add_argument("--face-det-size", type=_positive_int, default=320)
     parser.add_argument(
+        "--detector-max-side",
+        type=_positive_int,
+        default=JETSON_DETECTOR_MAX_SIDE,
+        help="Maximum runtime detector side length; 608 is the validated Jetson setting.",
+    )
+    parser.add_argument(
         "--no-jetson-camera-profiles",
         dest="jetson_camera_profiles",
         action="store_false",
@@ -463,6 +471,7 @@ def main() -> int:
                 engine_path=engine_path,
                 yolo_task=args.task,
                 face_det_size=args.face_det_size,
+                detector_max_side=args.detector_max_side,
                 jetson_camera_profiles=bool(args.jetson_camera_profiles),
             )
             print(f"production config ready: {config_path}")
