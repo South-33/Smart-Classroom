@@ -664,17 +664,34 @@ class AdaptiveExposureController:
         )
 
     def _leave_firmware_low_light_commands(self) -> tuple[tuple[str, int], ...]:
-        return (
+        # Firmware auto is allowed to lengthen the shutter while it is in
+        # low-light mode.  Always restore the production-safe manual shutter
+        # before handing control back to this controller; otherwise the next
+        # manual frame can retain a value such as 292 even though the
+        # controller's shadow state still says 15.
+        commands: list[tuple[str, int]] = [
             (
                 self.config.firmware_low_light_auto_control,
                 self.config.firmware_low_light_manual_exposure_value,
-            ),
-            (self.config.control_name, self._max_exposure),
-            (
-                self.config.firmware_low_light_backlight_control,
-                self.config.firmware_low_light_normal_backlight_value,
-            ),
+            )
+        ]
+        if (
+            self._shutter_control_name is not None
+            and self._shutter_control_name != self.config.control_name
+        ):
+            commands.append(
+                (self._shutter_control_name, self._target_shutter_exposure)
+            )
+        commands.extend(
+            [
+                (self.config.control_name, self._max_exposure),
+                (
+                    self.config.firmware_low_light_backlight_control,
+                    self.config.firmware_low_light_normal_backlight_value,
+                ),
+            ]
         )
+        return tuple(commands)
 
     def _next_exposure(
         self,
@@ -784,7 +801,25 @@ class AdaptiveExposureController:
             1,
             round(max(1, self._exposure) * self.config.min_change_ratio),
         )
-        if abs(requested - self._exposure) < minimum_change:
+        # Do not let the minimum-change hysteresis strand a severely dark
+        # camera just below its physical ceiling (or a clipped camera just
+        # above its floor).  The low-light fallback is intentionally gated on
+        # reaching the exact ceiling, so the endpoint correction must win over
+        # the normal noise filter when the error is clearly severe.
+        endpoint_correction = (
+            (
+                requested == self._max_exposure
+                and error >= 2.0 * self.config.deadband_luma
+            )
+            or (
+                requested == self._min_exposure
+                and error <= -2.0 * self.config.deadband_luma
+            )
+        )
+        if (
+            abs(requested - self._exposure) < minimum_change
+            and not endpoint_correction
+        ):
             return self._exposure
 
         direction = 1 if requested > self._exposure else -1

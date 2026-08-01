@@ -8,7 +8,7 @@ This is the project's AGENTS.md
 - ELP MJPEG uses bounded GStreamer software decode and a reader-pinned three-slot buffer; the physical stream did not negotiate with `nvjpegdec`.
 - AdaFace and browser enrollment share one SCRFD/AdaFace stack and one GPU owner; enrollment admits one job/image between live batches and atomically swaps the matcher after saving.
 - Jetson validation uses 25W, cool fan, 816 MHz GPU, and 3199 MHz EMC; never select 918 MHz, and compare cumulative OC3 before/after a run.
-- Exposure writes go through the camera owner and pre-write frames are rejected; ELP settle/reversal are 0.8/2.5 seconds, while B0497 manual shutter is hard-bounded to 5..15 and only firmware auto handles darker scenes after gain saturation.
+- Exposure writes go through the camera owner and pre-write frames are rejected; ELP settle/reversal are 0.8/2.5 seconds, while B0497 uses a 150/180 (15/18 ms) manual shutter target/ceiling at 30 FPS and firmware auto handles darker scenes after gain saturation.
 - Raw dual-camera passage takes use `record_dual_camera.py` capture timestamps and `sync.json`; equal media times drift because the two 30 FPS cameras do not produce equal frame counts.
 - Documentation owners are `README.md` (pipeline/performance), `camera.md` (cameras), `jetson/README.md` (Jetson operations), and `docs/development.md` (workflow).
 - Use `dev.ps1 jetson deploy` for the normal hardware loop; machine-specific SSH facts stay in ignored `.codex/jetson.env`.

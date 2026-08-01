@@ -84,8 +84,9 @@ def test_arducam_sweep_uses_minimum_gain_and_short_shutters() -> None:
         25,
         40,
         60,
-        80,
         100,
+        150,
+        180,
     ]
     assert {candidate.gain for candidate in candidates} == {100}
 

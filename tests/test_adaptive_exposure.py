@@ -433,6 +433,75 @@ def test_firmware_low_light_auto_mode_owns_exposure_until_ambient_recovers() -> 
     ]
 
 
+def test_firmware_low_light_exit_restores_separate_manual_shutter() -> None:
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=15_473,
+        min_exposure=100,
+        max_exposure=16_000,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=5,
+        target_shutter_exposure=15,
+        max_shutter_exposure=15,
+        firmware_low_light_available=True,
+    )
+    profile.uvc_controls.update(
+        {
+            "gain": 16_000,
+            "exposure_time_absolute": 15,
+            "auto_exposure": 0,
+            "backlight_compensation": 1,
+        }
+    )
+    controller = AdaptiveExposureController(0, profile)
+
+    assert controller._leave_firmware_low_light_commands() == (
+        ("auto_exposure", 1),
+        ("exposure_time_absolute", 15),
+        ("gain", 16_000),
+        ("backlight_compensation", 0),
+    )
+    controller.close()
+
+
+def test_dark_scene_can_reach_gain_ceiling_despite_minimum_change_hysteresis() -> None:
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=15_473,
+        min_exposure=100,
+        max_exposure=16_000,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=5,
+        target_shutter_exposure=15,
+        max_shutter_exposure=15,
+        scene_target_luma=225,
+        min_step_ratio=0.75,
+        max_step_ratio=1.25,
+        firmware_low_light_available=True,
+    )
+    profile.uvc_controls.update(
+        {
+            "gain": 15_473,
+            "exposure_time_absolute": 15,
+            "auto_exposure": 1,
+            "backlight_compensation": 0,
+        }
+    )
+    controller = AdaptiveExposureController(0, profile)
+
+    requested = controller._next_exposure(
+        measured=2.78,
+        target=225.0,
+        clipped_fraction=0.0,
+        scene_clipped_fraction=0.0,
+        source="scene",
+        now=1.0,
+    )
+    controller.close()
+
+    assert requested == 16_000
+
+
 def test_manual_exposure_above_controller_ceiling_is_corrected() -> None:
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(

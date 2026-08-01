@@ -22,8 +22,10 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
 
     existing = json.loads(output.read_text(encoding="utf-8"))
     outside = existing["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]
-    outside["uvc_controls"]["exposure_time_absolute"] = 25
+    outside["uvc_controls"]["exposure_time_absolute"] = 10_000
     outside["uvc_controls"]["gain"] = 20_000
+    outside["uvc_controls"]["auto_exposure"] = 0
+    outside["uvc_controls"]["backlight_compensation"] = 1
     output.write_text(json.dumps(existing), encoding="utf-8")
 
     write_runtime_config(
@@ -38,5 +40,7 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
     controls = generated["camera"]["profiles"][
         "jetson_arducam_b0497_1080p60_yuyv"
     ]["uvc_controls"]
-    assert controls["exposure_time_absolute"] == 15
+    assert controls["exposure_time_absolute"] == 180
     assert controls["gain"] == 16_000
+    assert controls["auto_exposure"] == 1
+    assert controls["backlight_compensation"] == 0

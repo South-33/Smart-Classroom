@@ -293,7 +293,10 @@ def generate_exposure_candidates(
         # The first daylight run clipped at minimum gain, so shutter—not more
         # gain—is the useful dimension for this camera in the current scene.
         return bounded(
-            [(shutter, minimum_gain) for shutter in (5, 10, 18, 25, 40, 60, 80, 100)]
+            [
+                (shutter, minimum_gain)
+                for shutter in (5, 10, 18, 25, 40, 60, 100, 150, 180)
+            ]
         )
     return [
         ExposureCandidate(target.shutter_value, gain)

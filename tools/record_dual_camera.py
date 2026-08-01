@@ -619,7 +619,8 @@ class RecorderWindow(QWidget):
         note = QLabel(
             "ℹ  Controls call v4l2-ctl directly. Auto Exposure = Manual Mode (1) is\n"
             "   applied at startup. ELP shutter: 1–5000 (100 is about 10 ms).\n"
-            "   Arducam exposes its full UVC range here; production is bounded to 5–15."
+            "   Arducam exposes its full UVC range here; production uses 150/180 "
+            "(15/18 ms) as the manual target/ceiling before firmware low-light."
         )
         note.setStyleSheet("font-size: 10px; color: #4a5068; line-height: 1.6;")
         note.setWordWrap(True)

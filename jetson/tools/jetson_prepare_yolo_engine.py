@@ -163,15 +163,16 @@ JETSON_CAMERA_PROFILES = {
             "max_exposure": 16000,
             "shutter_control_name": "exposure_time_absolute",
             "min_shutter_exposure": 5,
-            "target_shutter_exposure": 15,
-            # Keep the manual path motion-safe. If gain 16000 at shutter 15
-            # still cannot illuminate the scene, firmware low-light is the
-            # fallback rather than a longer software-selected shutter.
-            "max_shutter_exposure": 15,
-            # A newly detected dark face must not jump directly from a short
-            # daylight shutter to the ceiling and visibly flash overexposed.
-            # Walk toward the comfortable 10..15 range while re-metering;
-            # 30 remains an emergency ceiling for genuinely dark scenes.
+            # Use a cadence-safe manual shutter target before spending gain.
+            # At 30 FPS, 150 is a useful normal exposure and 180 is the
+            # longest manual value we allow before handing genuinely dark
+            # scenes to the camera's verified firmware low-light mode. The
+            # driver advertises 5..10000, but values far beyond one frame
+            # period add blur and can reduce fresh-frame cadence.
+            "target_shutter_exposure": 150,
+            "max_shutter_exposure": 180,
+            # A newly detected dark face walks toward the normal target while
+            # re-metering instead of flashing straight to the ceiling.
             "immediate_subject_shutter_restore": False,
             # Outside faces are backlit by the sky. Meter the background only
             # and exclude tracked people so a dark silhouette cannot brighten
@@ -344,9 +345,26 @@ def write_runtime_config(
             generated_profile = profiles[profile_id]
             # Device-local UVC calibration belongs to the Jetson. Preserve it
             # across source deploys while code-owned policy remains current.
+            generated_controls = dict(generated_profile.get("uvc_controls") or {})
+            existing_controls = dict(existing_profile.get("uvc_controls") or {})
+            generated_adaptive = dict(generated_profile.get("adaptive_exposure") or {})
+            # Exposure mode and BLC are policy controls, not calibration.  An
+            # older Jetson config may contain the values used while firmware
+            # low-light mode was active; carrying those values forward starts
+            # the controller with a contradictory shadow state.  Preserve
+            # physical tuning, but always regenerate these two mode controls
+            # from the current production profile.
+            policy_controls = {
+                str(generated_adaptive.get("firmware_low_light_auto_control") or ""),
+                str(generated_adaptive.get("firmware_low_light_backlight_control") or ""),
+            }
             generated_profile["uvc_controls"] = {
-                **dict(generated_profile.get("uvc_controls") or {}),
-                **dict(existing_profile.get("uvc_controls") or {}),
+                **generated_controls,
+                **{
+                    name: value
+                    for name, value in existing_controls.items()
+                    if name not in policy_controls
+                },
             }
             existing_adaptive = dict(existing_profile.get("adaptive_exposure") or {})
             adaptive = generated_profile["adaptive_exposure"]
