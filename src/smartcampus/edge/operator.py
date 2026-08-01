@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QDialog,
     QFormLayout,
     QFrame,
     QHBoxLayout,
@@ -301,6 +302,9 @@ class OperatorWindow(QMainWindow):
         self.controls_loading: set[str] = set()
         self.engine_state = "offline"
         self.latest_previews: dict[str, PreviewFrame] = {}
+        self.lcd_dialog: QDialog | None = None
+        self.lcd_preview_label: QLabel | None = None
+        self.lcd_layout: Any | None = None
         self.recordings_dir = default_recordings_dir()
         self.recorder = DualPreviewRecorder(self.recordings_dir)
         self.selected_recording: Path | None = None
@@ -380,6 +384,10 @@ class OperatorWindow(QMainWindow):
         restart = QPushButton("Restart")
         restart.setObjectName("primaryButton")
         restart.clicked.connect(lambda: self._run_service("restart"))
+        lcd_preview = QPushButton("LCD preview")
+        lcd_preview.setToolTip("Open a read-only mirror of the physical 600x1024 kiosk")
+        lcd_preview.clicked.connect(self._show_lcd_preview)
+        service_layout.addWidget(lcd_preview)
         service_layout.addWidget(start)
         service_layout.addWidget(stop)
         service_layout.addWidget(restart)
@@ -721,6 +729,89 @@ class OperatorWindow(QMainWindow):
             )
             if self.recorder.error:
                 self.recording_status.setText(f"Recording error: {self.recorder.error}")
+        self._refresh_lcd_preview()
+
+    def _show_lcd_preview(self) -> None:
+        """Open a read-only mirror of the physical portrait kiosk display."""
+        if self.lcd_layout is None:
+            # Keep the normal operator startup lightweight. OpenCV and the
+            # portrait renderer are loaded only when the optional mirror is
+            # actually requested.
+            from . import kiosk_layout
+
+            self.lcd_layout = kiosk_layout
+        if self.lcd_dialog is None:
+            dialog = QDialog(self)
+            dialog.setWindowTitle("SmartCampus LCD preview")
+            dialog.setModal(False)
+            dialog.setMinimumSize(300, 512)
+            dialog.resize(420, 716)
+            layout = QVBoxLayout(dialog)
+            layout.setContentsMargins(8, 8, 8, 8)
+            layout.setSpacing(6)
+            label = QLabel("Waiting for kiosk preview", objectName="preview")
+            label.setAlignment(Qt.AlignCenter)
+            label.setMinimumSize(260, 440)
+            layout.addWidget(label, 1)
+            hint = QLabel(
+                "Read-only mirror of the physical LCD; closing this window does not "
+                "stop the kiosk or engine.",
+                objectName="hint",
+            )
+            hint.setWordWrap(True)
+            layout.addWidget(hint)
+            self.lcd_dialog = dialog
+            self.lcd_preview_label = label
+        self.lcd_dialog.show()
+        self.lcd_dialog.raise_()
+        self.lcd_dialog.activateWindow()
+        self._refresh_lcd_preview()
+
+    def _refresh_lcd_preview(self) -> None:
+        dialog = self.lcd_dialog
+        label = self.lcd_preview_label
+        if dialog is None or label is None or not dialog.isVisible():
+            return
+
+        status = self.last_status
+        state = str((status or {}).get("state") or "offline")
+        engine_running = status is not None and state in {"starting", "running"}
+        if not engine_running:
+            message = "PIPELINE STARTING" if state == "starting" else "PIPELINE OFFLINE"
+            canvas = self.lcd_layout.status_canvas(
+                self.lcd_layout.KIOSK_WIDTH,
+                self.lcd_layout.KIOSK_HEIGHT,
+                message,
+            )
+        else:
+            frames = {
+                slot_id: (
+                    self.latest_previews[slot_id].frame
+                    if slot_id in self.latest_previews
+                    else None
+                )
+                for slot_id in ("A", "B")
+            }
+            if all(frame is None for frame in frames.values()):
+                canvas = self.lcd_layout.status_canvas(
+                    self.lcd_layout.KIOSK_WIDTH,
+                    self.lcd_layout.KIOSK_HEIGHT,
+                    "WAITING FOR CAMERA FRAMES",
+                )
+            else:
+                canvas = self.lcd_layout.portrait_canvas(
+                    frames,
+                    self.lcd_layout.KIOSK_WIDTH,
+                    self.lcd_layout.KIOSK_HEIGHT,
+                    status,
+                )
+        self.lcd_preview_label.setPixmap(
+            self._pixmap(canvas).scaled(
+                label.size(),
+                Qt.KeepAspectRatio,
+                Qt.FastTransformation,
+            )
+        )
 
     def _toggle_recording(self) -> None:
         if self.recorder.active:
@@ -936,6 +1027,7 @@ class OperatorWindow(QMainWindow):
             self._set_engine_state("offline")
             self.error_banner.hide()
             self._metric("throughput", "OFFLINE", "Engine status is unavailable")
+            self._refresh_lcd_preview()
             return
 
         pid = int(status["pid"]) if status.get("pid") is not None else None
@@ -974,6 +1066,7 @@ class OperatorWindow(QMainWindow):
         self._sync_exposure_checkbox()
         if not self.control_cache[self._selected_slot()]:
             self._request_controls()
+        self._refresh_lcd_preview()
 
     @staticmethod
     def _stream_resolution(capture_health: dict[str, Any]) -> str:

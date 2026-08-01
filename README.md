@@ -96,6 +96,11 @@ door crossing from a hallway pass-by. The physical kiosk renders the resulting
 occupancy roster below its two previews; the roster also accepts a known-person
 inside-camera presence when a cross-camera handoff was missed.
 
+The operator's **LCD preview** button opens a read-only portrait mirror of the
+physical 600x1024 kiosk. It reuses the operator's existing shared-memory frames
+and status snapshot, so opening or closing the mirror does not start cameras,
+models, or another renderer on the engine.
+
 The first raw paired replay, `doorway_session4_20260730_180318`, contains four
 crossings plus in-room disappearances, hallway pass-bys, circling, a backward
 exit, and a spinning/sideways entry. The prior synthetic Conv1D classifier
