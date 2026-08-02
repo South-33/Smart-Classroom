@@ -9,14 +9,24 @@ test uses the production ``UltralyticsBatchedByteTracker``,
 from __future__ import annotations
 
 import argparse
+from collections import deque
+from datetime import datetime, timezone
+import hashlib
+import importlib.metadata
 import json
+import os
+import platform
 from pathlib import Path
 import random
+import shutil
 import statistics
 import subprocess
 import sys
+import threading
 import time
+import traceback
 from collections.abc import Iterator
+from typing import Any
 
 import cv2
 
@@ -33,8 +43,457 @@ from smartcampus.backends.pose_face_crop import (  # noqa: E402
 )
 from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
+from smartcampus.edge.batch_processing import (  # noqa: E402
+    PRODUCTION_BATCH_EXECUTION_CONTRACT,
+    build_model_batch_contract,
+    build_model_batch_input_manifest,
+    process_model_batch,
+    sha256_file,
+    validate_model_batch_contract,
+)
+from smartcampus.edge.config import load_production_config  # noqa: E402
 from smartcampus.edge.recognition import RecognitionPipeline  # noqa: E402
 from smartcampus.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
+from smartcampus.jetson_performance import JetsonPerformanceLease, is_jetson  # noqa: E402
+from smartcampus.system_resources import (  # noqa: E402
+    jetson_clock_snapshot,
+    jetson_thermal_snapshot,
+    system_memory_snapshot,
+)
+
+
+_JOURNAL_FAILURE_MARKERS = (
+    "out of memory",
+    "nvmap",
+    "cuda error",
+    "cublas_status_alloc_failed",
+    "cudacachingallocator",
+    "nvmapmemalloc",
+    "fatal engine",
+    "segmentation fault",
+    "assertion",
+    "traceback",
+    "thermal thrott",
+    "over.current",
+    "usb.*reset",
+    "uvc",
+)
+
+
+def _read_cpu_counters() -> dict[str, tuple[int, ...]]:
+    """Read Linux per-CPU counters without adding a dependency on psutil."""
+    path = Path("/proc/stat")
+    if not path.exists():
+        return {}
+    counters: dict[str, tuple[int, ...]] = {}
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
+    for line in lines:
+        fields = line.split()
+        if not fields or fields[0] != "cpu":
+            continue
+        for field in fields[1:]:
+            if not field.isdigit():
+                break
+        else:
+            counters[fields[0]] = tuple(int(field) for field in fields[1:])
+            continue
+        break
+    for line in lines:
+        fields = line.split()
+        if not fields or not fields[0].startswith("cpu") or fields[0] == "cpu":
+            continue
+        if not fields[0][3:].isdigit() or not all(field.isdigit() for field in fields[1:]):
+            continue
+        counters[fields[0]] = tuple(int(field) for field in fields[1:])
+    return counters
+
+
+def _cpu_utilization(
+    previous: dict[str, tuple[int, ...]],
+    current: dict[str, tuple[int, ...]],
+) -> dict[str, float]:
+    utilization: dict[str, float] = {}
+    for name, values in current.items():
+        old = previous.get(name)
+        if old is None or len(values) < 5 or len(old) < 5:
+            continue
+        total_delta = sum(values) - sum(old)
+        idle_delta = (values[3] + values[4]) - (old[3] + old[4])
+        if total_delta <= 0:
+            continue
+        utilization[name] = round(
+            max(0.0, min(100.0, (total_delta - idle_delta) * 100.0 / total_delta)),
+            2,
+        )
+    return utilization
+
+
+def _read_cpu_frequencies() -> dict[str, int]:
+    frequencies: dict[str, int] = {}
+    root = Path("/sys/devices/system/cpu")
+    if not root.exists():
+        return frequencies
+    for path in root.glob("cpu[0-9]*/cpufreq/scaling_cur_freq"):
+        try:
+            frequencies[path.parents[1].name] = int(path.read_text(encoding="utf-8").strip()) * 1000
+        except (OSError, ValueError):
+            continue
+    return frequencies
+
+
+def _read_gpu_utilization() -> float | None:
+    for path in (
+        Path("/sys/devices/platform/17000000.gpu/devfreq/17000000.gpu/load"),
+        Path("/sys/class/devfreq/17000000.gpu/load"),
+    ):
+        try:
+            value = float(path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            continue
+        # Jetson devfreq load is commonly reported on a 0..1000 scale.
+        if value > 100.0:
+            value /= 10.0
+        return round(max(0.0, min(100.0, value)), 2)
+    return None
+
+
+def _read_process_io() -> dict[str, int] | None:
+    path = Path("/proc/self/io")
+    if not path.exists():
+        return None
+    values: dict[str, int] = {}
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            name, separator, raw = line.partition(":")
+            if separator and raw.strip().isdigit():
+                values[name.strip()] = int(raw.strip())
+    except OSError:
+        return None
+    return values or None
+
+
+def _read_process_cpu_ticks() -> int | None:
+    path = Path("/proc/self/stat")
+    if not path.exists():
+        return None
+    try:
+        fields = path.read_text(encoding="utf-8").split()
+        return int(fields[13]) + int(fields[14])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def _summary_values(values: list[float]) -> dict[str, float | None]:
+    if not values:
+        return {"min": None, "p50": None, "p95": None, "max": None, "mean": None}
+    ordered = sorted(values)
+
+    def percentile(fraction: float) -> float:
+        index = round((len(ordered) - 1) * fraction)
+        return round(ordered[max(0, min(len(ordered) - 1, index))], 3)
+
+    return {
+        "min": round(min(values), 3),
+        "p50": percentile(0.50),
+        "p95": percentile(0.95),
+        "max": round(max(values), 3),
+        "mean": round(statistics.fmean(values), 3),
+    }
+
+
+def _file_sha256(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    digest = hashlib.sha256()
+    try:
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
+def _command_text(command: list[str], *, timeout: float = 3.0) -> str | None:
+    try:
+        result = subprocess.run(
+            command,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    value = result.stdout.strip()
+    return value or None
+
+
+class _TegraStatsCapture:
+    """Keep optional raw tegrastats lines out of the inference loop."""
+
+    def __init__(self, *, enabled: bool, max_lines: int = 2_000) -> None:
+        self.enabled = enabled
+        self.lines: deque[dict[str, object]] = deque(maxlen=max_lines)
+        self._process: subprocess.Popen[str] | None = None
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        if not self.enabled or shutil.which("tegrastats") is None:
+            return
+        try:
+            self._process = subprocess.Popen(
+                ["tegrastats", "--interval", "1000"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                bufsize=1,
+            )
+        except OSError:
+            self._process = None
+            return
+        self._thread = threading.Thread(target=self._read, name="profiler-tegrastats", daemon=True)
+        self._thread.start()
+
+    def _read(self) -> None:
+        process = self._process
+        if process is None or process.stdout is None:
+            return
+        for line in process.stdout:
+            value = line.strip()
+            if value:
+                self.lines.append({"wall_time": time.time(), "line": value})
+
+    def stop(self) -> dict[str, object]:
+        process = self._process
+        if process is not None and process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=3.0)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=3.0)
+        if self._thread is not None:
+            self._thread.join(timeout=3.0)
+        return {
+            "requested": self.enabled,
+            "available": process is not None,
+            "line_count": len(self.lines),
+            "lines": list(self.lines),
+        }
+
+
+class _HostTelemetrySampler:
+    """Sample host state asynchronously so instrumentation is not synchronous work."""
+
+    def __init__(self, *, interval_seconds: float, max_samples: int = 10_000) -> None:
+        self.interval_seconds = max(0.0, float(interval_seconds))
+        self.samples: deque[dict[str, object]] = deque(maxlen=max_samples)
+        self.started_at = 0.0
+        self._stop_event = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._previous_cpu: dict[str, tuple[int, ...]] = {}
+        self._previous_process_ticks: int | None = None
+        self._previous_sample_at: float | None = None
+
+    def start(self) -> None:
+        if self.interval_seconds <= 0.0:
+            return
+        self.started_at = time.perf_counter()
+        self._sample()
+        self._thread = threading.Thread(target=self._run, name="pipeline-profiler-telemetry", daemon=True)
+        self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop_event.wait(self.interval_seconds):
+            self._sample()
+
+    def _sample(self) -> None:
+        now = time.perf_counter()
+        current_cpu = _read_cpu_counters()
+        process_ticks = _read_process_cpu_ticks()
+        process_cpu_pct = None
+        if (
+            process_ticks is not None
+            and self._previous_process_ticks is not None
+            and self._previous_sample_at is not None
+        ):
+            try:
+                hz = float(os.sysconf("SC_CLK_TCK"))
+            except (AttributeError, OSError, ValueError):
+                hz = 100.0
+            elapsed = max(0.001, now - self._previous_sample_at)
+            process_cpu_pct = round(
+                max(0.0, (process_ticks - self._previous_process_ticks) / hz / elapsed * 100.0),
+                2,
+            )
+        try:
+            load_average = os.getloadavg()
+        except (AttributeError, OSError):
+            load_average = None
+        sample = {
+            "elapsed_s": round(now - self.started_at, 6),
+            "memory": system_memory_snapshot(),
+            "thermal": jetson_thermal_snapshot(),
+            "clocks": jetson_clock_snapshot(),
+            "gpu_utilization_pct": _read_gpu_utilization(),
+            "cpu": {
+                "utilization_pct_by_core": _cpu_utilization(self._previous_cpu, current_cpu),
+                "frequency_hz_by_core": _read_cpu_frequencies(),
+                "load_average": None if load_average is None else [round(value, 3) for value in load_average],
+                "process_cpu_pct": process_cpu_pct,
+            },
+            "process_io": _read_process_io(),
+        }
+        self.samples.append(sample)
+        self._previous_cpu = current_cpu
+        self._previous_process_ticks = process_ticks
+        self._previous_sample_at = now
+
+    def stop(self) -> list[dict[str, object]]:
+        if self._thread is None:
+            return []
+        self._stop_event.set()
+        self._thread.join(timeout=max(3.0, self.interval_seconds + 1.0))
+        self._sample()
+        return list(self.samples)
+
+
+def _telemetry_summary(samples: list[dict[str, object]]) -> dict[str, object]:
+    def series(path: tuple[str, ...]) -> list[float]:
+        values: list[float] = []
+        for sample in samples:
+            value: object = sample
+            for key in path:
+                if not isinstance(value, dict):
+                    value = None
+                    break
+                value = value.get(key)
+            if isinstance(value, (int, float)):
+                values.append(float(value))
+        return values
+
+    result: dict[str, object] = {
+        "sample_count": len(samples),
+        "memory_available_mib": _summary_values([value / (1024**2) for value in series(("memory", "memory_available_bytes"))]),
+        "process_rss_mib": _summary_values([value / (1024**2) for value in series(("memory", "process_rss_bytes"))]),
+        "cuda_reserved_mib": _summary_values([value / (1024**2) for value in series(("memory", "pytorch_cuda_reserved_bytes"))]),
+        "cuda_peak_reserved_mib": _summary_values([value / (1024**2) for value in series(("memory", "pytorch_cuda_peak_reserved_bytes"))]),
+        "gpu_utilization_pct": _summary_values(series(("gpu_utilization_pct",))),
+        "gpu_temp_c": _summary_values(series(("thermal", "gpu_temp_c"))),
+        "cpu_temp_c": _summary_values(series(("thermal", "cpu_temp_c"))),
+        "gpu_clock_hz": _summary_values([value / 1_000_000 for value in series(("clocks", "gpu_clock_hz"))]),
+        "emc_clock_hz": _summary_values([value / 1_000_000 for value in series(("clocks", "emc_clock_hz"))]),
+        "process_cpu_pct": _summary_values(series(("cpu", "process_cpu_pct"))),
+    }
+    per_core: dict[str, list[float]] = {}
+    for sample in samples:
+        cpu = sample.get("cpu")
+        if not isinstance(cpu, dict):
+            continue
+        values = cpu.get("utilization_pct_by_core")
+        if not isinstance(values, dict):
+            continue
+        for name, value in values.items():
+            if isinstance(value, (int, float)):
+                per_core.setdefault(str(name), []).append(float(value))
+    result["cpu_utilization_pct_by_core"] = {
+        name: _summary_values(values) for name, values in sorted(per_core.items())
+    }
+    oc3_values = [
+        int(value)
+        for sample in samples
+        for value in [
+            (sample.get("thermal") or {}).get("oc3_count")
+            if isinstance(sample.get("thermal"), dict)
+            else None
+        ]
+        if isinstance(value, int)
+    ]
+    result["oc3_start"] = oc3_values[0] if oc3_values else None
+    result["oc3_end"] = oc3_values[-1] if oc3_values else None
+    return result
+
+
+def _journal_evidence(started_wall_time: float, ended_wall_time: float) -> dict[str, object]:
+    if shutil.which("journalctl") is None:
+        return {"available": False, "query_succeeded": False, "error": "journalctl unavailable"}
+    try:
+        result = subprocess.run(
+            [
+                "journalctl",
+                "--since",
+                f"@{started_wall_time:.3f}",
+                "--until",
+                f"@{ended_wall_time:.3f}",
+                "--no-pager",
+                "-o",
+                "short-iso",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=10.0,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"available": True, "query_succeeded": False, "error": f"{type(exc).__name__}: {exc}"}
+    lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    failures = [
+        line
+        for line in lines
+        if any(marker in line.casefold() for marker in _JOURNAL_FAILURE_MARKERS)
+    ][-100:]
+    return {
+        "available": True,
+        "query_succeeded": result.returncode == 0,
+        "line_count": len(lines),
+        "failure_lines": failures,
+        "stderr": result.stderr.strip() or None,
+    }
+
+
+def _runtime_metadata(args: argparse.Namespace, config: Any, source_embedder: Any) -> dict[str, object]:
+    model_path = Path(str(config.model.adaface_model_path))
+    shared_execution_module = ROOT / "src" / "smartcampus" / "edge" / "batch_processing.py"
+    package_versions = {}
+    for name in ("numpy", "opencv-python", "ultralytics", "torch", "onnxruntime-gpu"):
+        version = _package_version(name)
+        if version is not None:
+            package_versions[name] = version
+    return {
+        "started_at_utc": datetime.now(timezone.utc).isoformat(),
+        "pid": os.getpid(),
+        "python": sys.version,
+        "platform": platform.platform(),
+        "machine": platform.machine(),
+        "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "git_commit": _command_text(["git", "rev-parse", "HEAD"]),
+        "git_dirty": bool(_command_text(["git", "status", "--porcelain"])),
+        "arguments": {key: str(value) for key, value in vars(args).items()},
+        "config_sha256": _file_sha256(Path(args.config)),
+        "config_path": str(args.config),
+        "adaface_model_path": str(model_path),
+        "adaface_model_sha256": _file_sha256(model_path),
+        "benchmark_source_sha256": _file_sha256(Path(__file__).resolve()),
+        "production_adapter_source_sha256": _file_sha256(
+            ROOT / "src" / "smartcampus" / "edge" / "engine.py"
+        ),
+        "shared_execution_module_sha256": _file_sha256(shared_execution_module),
+        "embedding_backend": source_embedder.backend_id,
+        "package_versions": package_versions,
+    }
+
+
+def _package_version(name: str) -> str | None:
+    try:
+        return importlib.metadata.version(name)
+    except importlib.metadata.PackageNotFoundError:
+        return None
 
 
 class _ReservoirSamples:
@@ -70,10 +529,14 @@ def _percentile(values: _ReservoirSamples, percentile: float) -> float | None:
     return float(ordered[max(0, min(len(ordered) - 1, index))])
 
 
-def _summary(values: _ReservoirSamples) -> dict[str, float | None]:
+def _summary(values: _ReservoirSamples) -> dict[str, float | int | None]:
     return {
+        "count": values.seen,
         "p50_ms": _percentile(values, 50.0),
+        "p90_ms": _percentile(values, 90.0),
         "p95_ms": _percentile(values, 95.0),
+        "p99_ms": _percentile(values, 99.0),
+        "max_ms": max(values) if values else None,
         "mean_ms": statistics.fmean(values) if values else None,
     }
 
@@ -95,6 +558,27 @@ def _read_sampled(capture: cv2.VideoCapture, sample_every: int, *, loop: bool):
     if not loop or not capture.set(cv2.CAP_PROP_POS_FRAMES, 0):
         return False, None
     return capture.read()
+
+
+def _video_metadata(path: Path, capture: cv2.VideoCapture) -> dict[str, object]:
+    frame_count = capture.get(cv2.CAP_PROP_FRAME_COUNT)
+    fps = capture.get(cv2.CAP_PROP_FPS)
+    width = capture.get(cv2.CAP_PROP_FRAME_WIDTH)
+    height = capture.get(cv2.CAP_PROP_FRAME_HEIGHT)
+    return {
+        "path": str(path),
+        "sha256": _file_sha256(path),
+        "bytes": path.stat().st_size if path.is_file() else None,
+        "width": None if width <= 0 else int(round(width)),
+        "height": None if height <= 0 else int(round(height)),
+        "native_fps": None if fps <= 0 else round(float(fps), 3),
+        "native_frame_count": None if frame_count <= 0 else int(round(frame_count)),
+        "duration_seconds": (
+            None
+            if frame_count <= 0 or fps <= 0
+            else round(float(frame_count / fps), 3)
+        ),
+    }
 
 
 def _assert_engine_stopped() -> None:
@@ -146,10 +630,11 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--loop", action="store_true", help="Loop each clip until --max-pairs is reached.")
     parser.add_argument(
         "--face-path",
-        choices=("scrfd", "three-point-scrfd", "pose", "hybrid"),
-        default="scrfd",
+        choices=("production", "scrfd", "three-point-scrfd", "pose", "hybrid"),
+        default="production",
         help=(
-            "Face candidate path: production SCRFD; SCRFD with three-point "
+            "Face candidate path: production derives the deployed path from the "
+            "production config; otherwise choose SCRFD, three-point "
             "alignment control; pose-keypoint crop; or pose with SCRFD fallback."
         ),
     )
@@ -182,21 +667,170 @@ def _arguments() -> argparse.Namespace:
         type=Path,
         help="Optional held-out diagnostic pose-to-five-point calibration JSON.",
     )
+    parser.add_argument(
+        "--scene-name",
+        default="unlabelled",
+        help="Human-readable workload label stored in the report (for example easy-empty or hard-entry).",
+    )
+    parser.add_argument(
+        "--scene-class",
+        choices=("easy", "hard", "mixed", "unlabelled"),
+        default="unlabelled",
+        help="Workload class used when comparing reports; this does not change pipeline behavior.",
+    )
+    parser.add_argument(
+        "--profile",
+        action="store_true",
+        help="Enable the opt-in host telemetry sampler and write a bounded per-pair JSONL trace.",
+    )
+    parser.add_argument(
+        "--telemetry-interval",
+        type=float,
+        default=0.0,
+        help="Asynchronous host telemetry interval in seconds; zero disables telemetry.",
+    )
+    parser.add_argument(
+        "--max-telemetry-samples",
+        type=int,
+        default=10_000,
+        help="Bound retained host telemetry samples for long profile runs.",
+    )
+    parser.add_argument(
+        "--pair-log",
+        type=Path,
+        help="Optional JSONL path for bounded per-pair stage/resource records.",
+    )
+    parser.add_argument(
+        "--max-recorded-pairs",
+        type=int,
+        default=50_000,
+        help="Bound the number of per-pair records written to --pair-log.",
+    )
+    parser.add_argument(
+        "--pair-log-flush-every",
+        type=int,
+        default=32,
+        help="Flush the diagnostic pair log after this many records; the run-end record always flushes.",
+    )
+    parser.add_argument(
+        "--tegrastats",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Capture raw one-second tegrastats lines when the Jetson command is available.",
+    )
+    parser.add_argument(
+        "--performance-lease",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=(
+            "Use the reversible production Jetson clock lease during replay; "
+            "disable only for an intentional DVFS comparison."
+        ),
+    )
     parser.add_argument("--output", type=Path, default=ROOT / "output" / "active_full_pipeline_benchmark.json")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.profile:
+        if args.telemetry_interval <= 0.0:
+            args.telemetry_interval = 1.0
+        if args.pair_log is None:
+            args.pair_log = args.output.with_suffix(".pairs.jsonl")
+    if args.telemetry_interval < 0.0:
+        parser.error("--telemetry-interval cannot be negative")
+    if (
+        args.max_telemetry_samples <= 0
+        or args.max_recorded_pairs < 0
+        or args.pair_log_flush_every <= 0
+    ):
+        parser.error(
+            "telemetry and pair-log bounds must be positive, with max recorded pairs non-negative"
+        )
+    return args
 
 
 def run(args: argparse.Namespace) -> dict[str, object]:
+    """Run the replay under the same reversible clock lease as production."""
+
     _assert_engine_stopped()
+    performance_lease = JetsonPerformanceLease(enabled=bool(args.performance_lease))
+    hold_environment_name = "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"
+    previous_hold_environment = os.environ.get(hold_environment_name)
+    hold_requested = bool(args.performance_lease) and is_jetson()
+    if hold_requested:
+        # The production systemd unit keeps the activity boost held.  A direct
+        # replay process does not inherit that unit environment, so reproduce
+        # the same safe clock state explicitly and restore the process env on
+        # exit.
+        os.environ[hold_environment_name] = "1"
+    try:
+        performance_lease_acquired = performance_lease.acquire()
+        args.performance_lease_acquired = bool(performance_lease_acquired)
+        args.performance_lease_hold_requested = hold_requested
+        if bool(args.performance_lease) and is_jetson() and not performance_lease_acquired:
+            raise RuntimeError(
+                "production performance lease could not be acquired on Jetson; "
+                "use --no-performance-lease only for an intentional DVFS diagnostic"
+            )
+        try:
+            return _run_pipeline(args)
+        finally:
+            performance_lease.release()
+    finally:
+        if previous_hold_environment is None:
+            os.environ.pop(hold_environment_name, None)
+        else:
+            os.environ[hold_environment_name] = previous_hold_environment
+
+
+def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
+    _assert_engine_stopped()
+    started_wall_time = time.time()
     config = load_config(args.config)
+    args.requested_face_path = args.face_path
+    production_config = None
+    if args.face_path == "production":
+        production_config = load_production_config(args.config)
+        args.face_path = (
+            "scrfd"
+            if production_config.recognition.face_path_mode == "scrfd"
+            else "hybrid"
+        )
+        if args.face_path == "hybrid":
+            if (
+                args.calibration_json is None
+                and production_config.recognition.pose_calibration_path is not None
+            ):
+                args.calibration_json = Path(
+                    production_config.recognition.pose_calibration_path
+                )
+            args.pose_min_confidence = production_config.recognition.pose_min_keypoint_confidence
+            args.pose_min_eye_span_ratio = production_config.recognition.pose_min_eye_span_ratio
+            args.pose_max_nose_offset_ratio = production_config.recognition.pose_max_nose_offset_ratio
+            args.pose_max_calibration_disagreement_ratio = (
+                production_config.recognition.pose_max_calibration_disagreement_ratio
+            )
     captures = [cv2.VideoCapture(str(path)) for path in (args.video_a, args.video_b)]
     if not all(capture.isOpened() for capture in captures):
         for capture in captures:
             capture.release()
         raise RuntimeError(f"Unable to open both clips: {args.video_a}, {args.video_b}")
 
-    native_fps = [float(capture.get(cv2.CAP_PROP_FPS) or args.sample_fps) for capture in captures]
-    sample_every = [max(1, round(fps / max(1.0, args.sample_fps))) for fps in native_fps]
+    native_fps = [float(capture.get(cv2.CAP_PROP_FPS) or 30.0) for capture in captures]
+    if args.sample_fps <= 0.0:
+        # Zero means native-rate replay, never "one frame per second".
+        sample_every = [1, 1]
+        effective_sample_fps = min(native_fps) if native_fps else 30.0
+    else:
+        sample_every = [max(1, round(fps / args.sample_fps)) for fps in native_fps]
+        effective_sample_fps = args.sample_fps
+    input_video_metadata = [
+        _video_metadata(path, capture)
+        for path, capture in zip((args.video_a, args.video_b), captures, strict=True)
+    ]
+    tracker_frame_rates = (
+        native_fps
+        if args.sample_fps <= 0.0
+        else [effective_sample_fps, effective_sample_fps]
+    )
     tracker = UltralyticsBatchedByteTracker(
         model_name=config.model.yolo_model,
         tracker_name=config.model.tracker,
@@ -205,7 +839,8 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         detector_max_side=config.model.detector_max_side,
         detector_iou=config.model.detector_iou,
         stream_count=2,
-        frame_rate=round(args.sample_fps),
+        frame_rate=round(effective_sample_fps),
+        frame_rates=tracker_frame_rates,
     )
     source_embedder = AdaFaceEmbedder(
         det_size=config.model.face_det_size,
@@ -283,6 +918,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     checks_by_stream = [0, 0]
     active_streams = [0, 0]
     track_observations = [0, 0]
+    read_frames_by_stream = [0, 0]
     unique_track_ids = [set(), set()]
     target_candidate_frames = [0, 0]
     target_accepted_frames = [0, 0]
@@ -295,6 +931,74 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     timed_pairs = 0
     warmup_pairs = 0
     pair_index = 0
+    full_pair_times = samples()
+    read_times_by_stream = [samples(), samples()]
+    telemetry_sampler = _HostTelemetrySampler(
+        interval_seconds=float(args.telemetry_interval),
+        max_samples=max(1, int(args.max_telemetry_samples)),
+    )
+    tegrastats_capture = _TegraStatsCapture(enabled=bool(args.tegrastats))
+    pair_log_handle = None
+    recorded_pairs = 0
+    telemetry_samples: list[dict[str, object]] = []
+    tegrastats_report: dict[str, object] = {}
+    run_error: str | None = None
+    completed_normally = False
+    runtime_metadata = _runtime_metadata(args, config, source_embedder)
+    runtime_metadata["input_videos"] = input_video_metadata
+    runtime_metadata["performance_lease"] = {
+        "requested": bool(args.performance_lease),
+        "acquired": bool(getattr(args, "performance_lease_acquired", False)),
+        "hold_requested": bool(getattr(args, "performance_lease_hold_requested", False)),
+        "note": "Replay uses the same reversible Jetson clock lease as production when enabled.",
+    }
+    model_batch_contract = build_model_batch_contract(
+        adapter_name="offline-replay",
+        stream_order=("A", "B"),
+        stream_indices=(0, 1),
+        frame_rates=tracker_frame_rates,
+        face_path_mode=args.face_path,
+        config_sha256=runtime_metadata.get("config_sha256")
+        if isinstance(runtime_metadata.get("config_sha256"), str)
+        else sha256_file(args.config),
+        adapter_source_sha256=runtime_metadata.get("benchmark_source_sha256")
+        if isinstance(runtime_metadata.get("benchmark_source_sha256"), str)
+        else sha256_file(Path(__file__)),
+        shared_module_sha256=runtime_metadata.get("shared_execution_module_sha256")
+        if isinstance(runtime_metadata.get("shared_execution_module_sha256"), str)
+        else None,
+        warmup_policy=(
+            "discard the first warmup pairs, then reset tracker and recognition state once"
+        ),
+        reset_policy="fresh subprocess per run; one explicit reset after warmup",
+        synchronization_policy="decoded A+B pair calls process_model_batch synchronously",
+    )
+    validate_model_batch_contract(
+        model_batch_contract,
+        expected_adapter="offline-replay",
+        expected_stream_order=("A", "B"),
+    )
+    runtime_metadata["model_batch_contract"] = model_batch_contract
+    if args.pair_log is not None:
+        args.pair_log.parent.mkdir(parents=True, exist_ok=True)
+        pair_log_handle = args.pair_log.open("w", encoding="utf-8")
+        pair_log_handle.write(
+            json.dumps(
+                {
+                    "record_type": "metadata",
+                    "schema_version": 1,
+                    "scene_name": args.scene_name,
+                    "scene_class": args.scene_class,
+                    "face_path": args.face_path,
+                    "run_metadata": runtime_metadata,
+                },
+                sort_keys=True,
+            )
+            + "\n"
+        )
+        pair_log_handle.flush()
+    telemetry_sampler.start()
+    tegrastats_capture.start()
 
     def reset_policies() -> None:
         nonlocal pipelines
@@ -310,51 +1014,80 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     try:
         while pair_index < max(1, args.max_pairs):
             frames = []
+            read_ms: list[float] = []
+            capture_positions: list[dict[str, float | int | None]] = []
+            pair_started = time.perf_counter()
             for capture, every in zip(captures, sample_every, strict=True):
+                read_started = time.perf_counter()
                 ok, frame = _read_sampled(capture, every, loop=args.loop)
+                read_ms.append((time.perf_counter() - read_started) * 1000.0)
                 if not ok:
                     frames = []
                     break
                 frames.append(frame)
+                read_frames_by_stream[len(frames) - 1] += 1
+                capture_positions.append(
+                    {
+                        "frame": (
+                            None
+                            if capture.get(cv2.CAP_PROP_POS_FRAMES) < 0
+                            else int(capture.get(cv2.CAP_PROP_POS_FRAMES)) - 1
+                        ),
+                        "time_ms": (
+                            None
+                            if capture.get(cv2.CAP_PROP_POS_MSEC) < 0
+                            else round(float(capture.get(cv2.CAP_PROP_POS_MSEC)), 3)
+                        ),
+                    }
+                )
             if len(frames) != 2:
                 break
             pair_index += 1
 
+            batch_frame_indices = [
+                int(position["frame"])
+                if isinstance(position.get("frame"), (int, float))
+                and float(position["frame"]) >= 0.0
+                else pair_index
+                for position in capture_positions
+            ]
+            batch_timestamps_ms = [
+                float(position["time_ms"])
+                if isinstance(position.get("time_ms"), (int, float))
+                and float(position["time_ms"]) >= 0.0
+                else pair_index * 1000.0 / max(1.0, tracker_frame_rates[index])
+                for index, position in enumerate(capture_positions)
+            ]
+            batch_input_manifest = (
+                build_model_batch_input_manifest(
+                    frames=frames,
+                    stream_indices=[0, 1],
+                    stream_order=("A", "B"),
+                    frame_indices=batch_frame_indices,
+                    timestamps_ms=batch_timestamps_ms,
+                    frame_rates=tracker_frame_rates,
+                )
+                if pair_log_handle is not None
+                else None
+            )
+
             cycle_started = time.perf_counter()
-            tracked_started = time.perf_counter()
-            tracked = tracker.track_frames(frames, [0, 1])
-            tracker_ms = (time.perf_counter() - tracked_started) * 1000.0
-
-            prepared = []
-            all_candidates = []
-            prepare_started = time.perf_counter()
-            for index, (frame, result) in enumerate(zip(frames, tracked, strict=True)):
-                item = pipelines[index].prepare(
-                    frame,
-                    result.person_tracks,
-                    frame_index=pair_index,
-                    timestamp_ms=pair_index * 1000.0 / max(1.0, args.sample_fps),
-                )
-                prepared.append(item)
-                all_candidates.extend(candidate.detection for candidate in item.candidates)
-            prepare_ms = (time.perf_counter() - prepare_started) * 1000.0
-
-            embed_started = time.perf_counter()
-            observations = source_embedder.embed_detections_batch(all_candidates)
-            embed_ms = (time.perf_counter() - embed_started) * 1000.0
-            observation_offset = 0
-            resolve_match_ms = 0.0
-            snapshots_by_stream = []
-            for index, item in enumerate(prepared):
-                count = len(item.candidates)
-                started = time.perf_counter()
-                snapshots = pipelines[index].resolve(
-                    item,
-                    observations[observation_offset:observation_offset + count],
-                )
-                snapshots_by_stream.append(snapshots)
-                resolve_match_ms += (time.perf_counter() - started) * 1000.0
-                observation_offset += count
+            processed = process_model_batch(
+                tracker,
+                frames,
+                [0, 1],
+                pipelines,
+                source_embedder,
+                batch_frame_indices,
+                batch_timestamps_ms,
+            )
+            tracked = processed.tracked
+            prepared = processed.prepared
+            snapshots_by_stream = processed.snapshots
+            tracker_ms = processed.tracker_ms
+            prepare_ms = processed.prepare_ms
+            embed_ms = processed.adaface_ms
+            resolve_match_ms = processed.matching_ms
 
             if pair_index <= max(0, args.warmup_pairs):
                 warmup_pairs += 1
@@ -434,19 +1167,171 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             for index, item in enumerate(prepared):
                 checks_by_stream[index] += sum(candidate.evidence.face_checks > 0 for candidate in item.candidates)
                 candidates_by_stream[index] += len(item.candidates)
+            pipeline_ms = (time.perf_counter() - cycle_started) * 1000.0
+            full_pair_ms = (time.perf_counter() - pair_started) * 1000.0
+            if pair_index > max(0, args.warmup_pairs):
+                full_pair_times.append(full_pair_ms)
+                for index, value in enumerate(read_ms):
+                    read_times_by_stream[index].append(value)
+
+            def snapshot_counts(snapshots: list[Any]) -> dict[str, object]:
+                return {
+                    "count": len(snapshots),
+                    "accepted": sum(snapshot.decision_status == "accepted" for snapshot in snapshots),
+                    "known": sum(bool(snapshot.is_known) for snapshot in snapshots),
+                    "face_quality_scores": [
+                        snapshot.face_quality_score
+                        for snapshot in snapshots
+                        if snapshot.face_quality_score is not None
+                    ],
+                    "decision_scores": [
+                        snapshot.decision_score
+                        for snapshot in snapshots
+                        if snapshot.decision_score is not None
+                    ],
+                    "candidate_labels": {
+                        label: sum(snapshot.candidate_label == label for snapshot in snapshots)
+                        for label in sorted(
+                            {
+                                snapshot.candidate_label
+                                for snapshot in snapshots
+                                if snapshot.candidate_label is not None
+                            }
+                        )
+                    },
+                }
+
+            pair_record = {
+                "record_type": "pair",
+                "schema_version": 1,
+                "scene_name": args.scene_name,
+                "scene_class": args.scene_class,
+                "phase": "warmup" if pair_index <= max(0, args.warmup_pairs) else "timed",
+                "pair_index": pair_index,
+                "capture_positions": capture_positions,
+                "read_ms_by_stream": [round(value, 3) for value in read_ms],
+                "pipeline_ms": round(pipeline_ms, 3),
+                "full_pair_ms": round(full_pair_ms, 3),
+                "recognition_prepare_ms": round(prepare_ms, 3),
+                "stage_sum_ms": round(tracker_ms + prepare_ms + embed_ms + resolve_match_ms, 3),
+                "unattributed_pipeline_ms": round(
+                    max(0.0, pipeline_ms - tracker_ms - prepare_ms - embed_ms - resolve_match_ms),
+                    3,
+                ),
+                "batch_size": len(frames),
+                "tracker_call_ms": round(tracker_ms, 3),
+                "predict_breakdown_ms": {
+                    name: round(float(value), 3)
+                    for name, value in tracker.last_predict_breakdown_ms.items()
+                },
+                "pose_decode_ms": round(float(tracker.last_pose_decode_ms), 3),
+                "tracking_ms": round(float(tracker.last_tracking_ms), 3),
+                "tracking_ms_by_stream": [
+                    round(float(value), 3) for value in tracker.last_tracking_ms_by_stream
+                ],
+                "adaface_embed_ms": round(embed_ms, 3),
+                "matching_ms": round(resolve_match_ms, 3),
+                "face_batch_size": sum(len(item.candidates) for item in prepared),
+                "face_path": args.face_path,
+                "model_batch_input": batch_input_manifest,
+                "streams": [
+                    {
+                        "stream": index,
+                        "detection_count": (
+                            tracker.last_detection_counts[index]
+                            if index < len(tracker.last_detection_counts)
+                            else None
+                        ),
+                        "track_count": len(result.person_tracks),
+                        "tracker_state": (
+                            list(tracker.last_tracker_state_counts[index])
+                            if index < len(tracker.last_tracker_state_counts)
+                            else None
+                        ),
+                        "candidate_count": len(item.candidates),
+                        "track_count_without_candidate": max(0, len(item.tracks) - len(item.candidates)),
+                        "face_checks": sum(
+                            candidate.evidence.face_checks > 0 for candidate in item.candidates
+                        ),
+                        "scrfd_ms": round(float(item.scrfd_ms), 3),
+                        "quality_ms": round(float(item.quality_ms), 3),
+                        "matching_ms": round(float(item.match_ms), 3),
+                        "face_path_metrics": {
+                            name: round(float(value), 3)
+                            for name, value in item.face_path_metrics.items()
+                        },
+                        "face_path_counts": {
+                            "pose_candidates": int(item.face_path_metrics.get("pose_candidates", 0.0)),
+                            "scrfd_fallbacks": int(item.face_path_metrics.get("scrfd_fallbacks", 0.0)),
+                            "quality_pass_candidates": len(item.candidates),
+                        },
+                        "identity": snapshot_counts(snapshots_by_stream[index]),
+                    }
+                    for index, (result, item) in enumerate(zip(tracked, prepared, strict=True))
+                ],
+                "telemetry_sample_count": len(telemetry_sampler.samples),
+                "latest_telemetry_elapsed_s": (
+                    None
+                    if not telemetry_sampler.samples
+                    else telemetry_sampler.samples[-1].get("elapsed_s")
+                ),
+            }
+            if pair_log_handle is not None and recorded_pairs < max(0, args.max_recorded_pairs):
+                pair_log_handle.write(json.dumps(pair_record, sort_keys=True) + "\n")
+                recorded_pairs += 1
+                if recorded_pairs % args.pair_log_flush_every == 0:
+                    pair_log_handle.flush()
+        completed_normally = True
+    except Exception as exc:
+        run_error = f"{type(exc).__name__}: {exc}"
+        raise
     finally:
         for capture in captures:
             capture.release()
         source_embedder.close()
         tracker.reset()
+        telemetry_samples = telemetry_sampler.stop()
+        tegrastats_report = tegrastats_capture.stop()
+        if pair_log_handle is not None:
+            pair_log_handle.write(
+                json.dumps(
+                    {
+                        "record_type": "run_end",
+                        "schema_version": 1,
+                        "completed_normally": completed_normally,
+                        "error": run_error,
+                        "telemetry_samples": telemetry_samples,
+                        "tegrastats": tegrastats_report,
+                    },
+                    sort_keys=True,
+                )
+                + "\n"
+            )
+            pair_log_handle.flush()
+            pair_log_handle.close()
+    ended_wall_time = time.time()
+    journal_report = _journal_evidence(started_wall_time, ended_wall_time)
+    runtime_metadata["ended_at_utc"] = datetime.now(timezone.utc).isoformat()
 
     result = {
         "config": str(args.config),
         "registry": str(args.registry),
         "embedding_backend": source_embedder.backend_id,
+        "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "model_batch_contract": model_batch_contract,
         "target_label": args.target_label,
         "videos": [str(args.video_a), str(args.video_b)],
         "face_path": args.face_path,
+        "workload": {
+            "scene_name": args.scene_name,
+            "scene_class": args.scene_class,
+            "loop": bool(args.loop),
+            "requested_sample_fps": args.sample_fps,
+            "effective_sample_fps": effective_sample_fps,
+            "warmup_pairs_requested": args.warmup_pairs,
+            "max_pairs_requested": args.max_pairs,
+        },
+        "run_metadata": runtime_metadata,
         "pose_calibration": {
             "min_keypoint_confidence": float(args.pose_min_confidence),
             "min_eye_span_ratio": float(args.pose_min_eye_span_ratio),
@@ -458,12 +1343,30 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         },
         "native_fps": native_fps,
         "sample_every": sample_every,
-        "sample_fps": args.sample_fps,
+        "requested_sample_fps": args.sample_fps,
+        "effective_sample_fps": effective_sample_fps,
+        "tracker_frame_rates": tracker_frame_rates,
+        "input_videos": input_video_metadata,
+        "frame_accounting": {
+            "read_frames_by_stream": read_frames_by_stream,
+            "processed_pairs": warmup_pairs + timed_pairs,
+            "warmup_pairs": warmup_pairs,
+            "timed_pairs": timed_pairs,
+            "sample_every_by_stream": sample_every,
+            "source_frames_skipped_by_sampling": [
+                max(0, (read_frames_by_stream[index] * sample_every[index]) - read_frames_by_stream[index])
+                for index in range(2)
+            ],
+            "note": "For native-rate runs sample_every is one and no source frames are intentionally skipped; EOF asymmetry is reflected by per-stream read counts.",
+        },
         "warmup_pairs": warmup_pairs,
         "timed_pairs": timed_pairs,
         "timing_sample_capacity": sample_capacity,
         "timing_sample_counts": {
             "cycle": len(cycle_times),
+            "full_pair": len(full_pair_times),
+            "read_stream_a": len(read_times_by_stream[0]),
+            "read_stream_b": len(read_times_by_stream[1]),
             "tracker": len(tracker_times),
             "prepare": len(prepare_times),
             "scrfd": len(scrfd_times),
@@ -475,6 +1378,10 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             **{name: len(values) for name, values in predict_breakdowns.items()},
         },
         "cycle_ms": _summary(cycle_times),
+        "full_pair_ms_including_replay_read": _summary(full_pair_times),
+        "replay_read_ms_by_stream": [
+            _summary(read_times_by_stream[index]) for index in range(2)
+        ],
         "tracker_call_ms": _summary(tracker_times),
         "predict_breakdown_ms": {name: _summary(values) for name, values in predict_breakdowns.items()},
         "pose_decode_ms": _summary(pose_decode_times),
@@ -492,6 +1399,9 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "adaface_embed_ms": _summary(embed_times),
         "matching_ms": _summary(match_times),
         "pipeline_pairs_per_second": 1000.0 / statistics.fmean(cycle_times) if cycle_times else None,
+        "replay_pairs_per_second_including_read": (
+            1000.0 / statistics.fmean(full_pair_times) if full_pair_times else None
+        ),
         "active_stream_ratio": [value / max(1, timed_pairs) for value in active_streams],
         "track_observations": track_observations,
         "unique_track_ids": [len(values) for values in unique_track_ids],
@@ -514,8 +1424,32 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             "timeline_count": len(identity_timeline),
             "identity_timeline": identity_timeline,
         },
+        "profile": {
+            "enabled": bool(
+                args.telemetry_interval > 0.0
+                or args.pair_log is not None
+                or args.tegrastats
+            ),
+            "schema_version": 1,
+            "telemetry_interval_seconds": args.telemetry_interval,
+            "telemetry_sample_count": len(telemetry_samples),
+            "telemetry_summary": _telemetry_summary(telemetry_samples),
+            "telemetry_samples": telemetry_samples,
+            "tegrastats": tegrastats_report,
+            "pair_trace": {
+                "path": None if args.pair_log is None else str(args.pair_log),
+                "schema_version": 1,
+                "recorded_pairs": recorded_pairs,
+                "max_recorded_pairs": args.max_recorded_pairs,
+                "flush_every": args.pair_log_flush_every,
+                "includes_warmup": False,
+            },
+            "journal": journal_report,
+        },
         "limitations": [
-            "Recorded decode, preview, exposure, passage, and status publication are omitted; their live metrics must be added for the final soak.",
+            "Replay read timing is a file-decode signal, not physical camera DMA or capture-reader timing.",
+            "Offline replay has no live latest-frame queue, preview serialization, exposure controller, passage reconciliation, or status publication; those remain live-soak measurements.",
+            "Host telemetry is sampled asynchronously and is useful for correlation, not exact per-stage GPU utilization attribution.",
             "Target identity accounting assumes the requested label is the subject visible in the replay; it does not infer identity ground truth from the video.",
         ],
     }
@@ -525,11 +1459,16 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         if isinstance(embedder, PoseKeypointFaceEmbedder)
     ]
     if pose_embedders:
+        fallback_reasons: dict[str, int] = {}
+        for embedder in pose_embedders:
+            for reason, count in embedder.fallback_reasons.items():
+                fallback_reasons[reason] = fallback_reasons.get(reason, 0) + int(count)
         result["pose_path_counts"] = {
             "attempts": sum(embedder.pose_attempts for embedder in pose_embedders),
             "accepted": sum(embedder.pose_accepted for embedder in pose_embedders),
             "rejected": sum(embedder.pose_rejected for embedder in pose_embedders),
             "scrfd_fallbacks": sum(embedder.scrfd_fallbacks for embedder in pose_embedders),
+            "fallback_reasons": fallback_reasons,
         }
         result["pose_path_timing_ms"] = [
             {
@@ -552,7 +1491,25 @@ def run(args: argparse.Namespace) -> dict[str, object]:
 
 def main() -> None:
     args = _arguments()
-    result = run(args)
+    try:
+        result = run(args)
+    except Exception as exc:
+        failure = {
+            "schema_version": 1,
+            "run_state": "failed",
+            "error": f"{type(exc).__name__}: {exc}",
+            "traceback": traceback.format_exc(),
+            "output": str(args.output),
+            "pair_log": None if args.pair_log is None else str(args.pair_log),
+            "scene_name": args.scene_name,
+            "scene_class": args.scene_class,
+            "face_path": args.face_path,
+        }
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(failure, indent=2), encoding="utf-8")
+        print(json.dumps(failure, indent=2))
+        print(f"\nSaved failed run report {args.output}")
+        raise
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))

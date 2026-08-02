@@ -459,6 +459,7 @@ class PoseKeypointFaceEmbedder:
             raise ValueError("mode must be 'pose' or 'hybrid'")
         self.source = source
         self.mode = mode
+        self.allows_scrfd_fallback = mode == "hybrid"
         self.calibration = calibration or PoseFaceCalibration()
         self.stream_index = stream_index
         self.face_config = source.face_config

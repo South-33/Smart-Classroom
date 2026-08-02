@@ -397,7 +397,11 @@ class RecognitionPipeline:
             selected_path = str(
                 getattr(self.face_embedder, "last_selected_path", "scrfd")
             )
-            if not quality.usable_for_face_id and selected_path == "pose":
+            if (
+                not quality.usable_for_face_id
+                and selected_path == "pose"
+                and bool(getattr(self.face_embedder, "allows_scrfd_fallback", False))
+            ):
                 fallback_detector = getattr(
                     self.face_embedder,
                     "detect_scrfd_for_track",

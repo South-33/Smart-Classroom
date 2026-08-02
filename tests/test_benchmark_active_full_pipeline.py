@@ -34,3 +34,41 @@ def test_timing_reservoir_summary_uses_retained_samples() -> None:
     assert summary["mean_ms"] is not None
     assert 1.0 <= summary["p50_ms"] <= 5.0
     assert 1.0 <= summary["p95_ms"] <= 5.0
+
+
+def test_cpu_utilization_is_derived_from_counter_deltas() -> None:
+    previous = {"cpu0": (100, 0, 100, 700, 100)}
+    current = {"cpu0": (150, 0, 150, 750, 100)}
+
+    assert BENCHMARK._cpu_utilization(previous, current) == {"cpu0": 66.67}
+
+
+def test_telemetry_summary_keeps_unavailable_values_null() -> None:
+    summary = BENCHMARK._telemetry_summary(
+        [
+            {
+                "memory": {"memory_available_bytes": 2 * 1024**3, "process_rss_bytes": None},
+                "thermal": {"gpu_temp_c": None, "cpu_temp_c": 50.0, "oc3_count": 7},
+                "clocks": {"gpu_clock_hz": None, "emc_clock_hz": 1_600_000_000},
+                "gpu_utilization_pct": None,
+                "cpu": {
+                    "utilization_pct_by_core": {"cpu0": 25.0},
+                    "process_cpu_pct": None,
+                },
+            }
+        ]
+    )
+
+    assert summary["memory_available_mib"]["p50"] == 2048.0
+    assert summary["process_rss_mib"]["p50"] is None
+    assert summary["gpu_utilization_pct"]["p50"] is None
+    assert summary["cpu_utilization_pct_by_core"]["cpu0"]["p50"] == 25.0
+    assert summary["oc3_start"] == 7
+    assert summary["oc3_end"] == 7
+
+
+def test_pair_record_face_batch_size_uses_shared_prepared_candidates() -> None:
+    source = MODULE_PATH.read_text(encoding="utf-8")
+
+    assert '"face_batch_size": sum(len(item.candidates) for item in prepared)' in source
+    assert "len(all_candidates)" not in source

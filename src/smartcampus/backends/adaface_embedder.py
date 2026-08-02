@@ -122,6 +122,13 @@ class AdaFaceEmbedder:
                 )
                 self.detector.prepare(ctx_id=0, det_size=det_size)
             self._detector_lock = threading.RLock()
+            # SCRFD/TensorRT can defer its largest workspace allocation until
+            # the first real face arrives.  That makes a quiet production
+            # startup look healthy, then turns the first person after a long
+            # idle period into a late CUDA OOM.  Allocate the detector
+            # workspace while the engine is still initializing, before the
+            # live camera and preview buffers claim unified memory.
+            self._warm_up_face_detector(det_size)
             try:
                 active_providers = self.detector.models["detection"].session.get_providers()
                 if "TensorrtExecutionProvider" in providers and "TensorrtExecutionProvider" not in active_providers:
@@ -187,6 +194,15 @@ class AdaFaceEmbedder:
             "AdaFace CUDA owner warmed for batch sizes %s",
             ", ".join(str(value) for value in sorted(batch_sizes)),
         )
+
+    def _warm_up_face_detector(self, det_size: tuple[int, int]) -> None:
+        """Materialize SCRFD provider workspaces before capture starts."""
+
+        width, height = (max(32, int(value)) for value in det_size)
+        warmup_frame = np.zeros((height, width, 3), dtype=np.uint8)
+        with self._detector_lock:
+            self.detector.get(warmup_frame)
+        logger.info("SCRFD face detector warmed at %sx%s", width, height)
 
 
     def detect_best(

@@ -188,3 +188,35 @@ def test_hybrid_retries_scrfd_after_pose_quality_rejection(monkeypatch) -> None:
     assert embedder.fallback_quality_recovered == 1
     assert prepared.face_path_metrics["scrfd_fallbacks"] == 1.0
     assert prepared.face_path_metrics["scrfd_fallback_recovered"] == 1.0
+
+
+def test_pose_mode_does_not_retry_scrfd_after_pose_quality_rejection(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pose_detection = _detection(bbox=(260, 180, 380, 320))
+    monkeypatch.setattr(
+        pose_face_crop,
+        "pose_face_detection",
+        lambda *_args, **_kwargs: (pose_detection, None),
+    )
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="pose",
+        calibration=PoseFaceCalibration(),
+    )
+    config = default_app_config()
+    config.model.yolo_task = "pose"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(False, False, 0.2, ["blurry"])
+    )
+
+    prepared = pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        [_track()],
+        frame_index=1,
+        timestamp_ms=33.0,
+    )
+
+    assert prepared.candidates == []
+    assert source.detect_calls == 0
+    assert prepared.face_path_metrics["scrfd_fallbacks"] == 0.0

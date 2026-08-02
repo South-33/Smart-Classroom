@@ -244,6 +244,11 @@ python jetson/tools/soak_jetson_kiosk_stack.py \
   --output output/soak/production-18h.json
 ```
 
+The monitor allows 20 seconds of expected engine initialization by default;
+those startup samples are reported but excluded from health gates. Use
+`--startup-grace-seconds 0` only when intentionally testing cold-start
+behavior.
+
 Pass conditions:
 
 - no engine restart, OOM, NvMap failure, CPU inference fallback, or new OC3;

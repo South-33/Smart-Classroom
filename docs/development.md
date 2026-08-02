@@ -133,9 +133,73 @@ python tools/evaluate_raw_passage_recording.py <session> `
 For a Jetson performance replay that includes the production face path, use
 `tools/benchmark_active_full_pipeline.py` with two recorded clips. It measures
 the same YOLO pose/tracker, SCRFD/quality gates, shared AdaFace owner, and
-matcher order as the engine, but intentionally omits camera decode, preview,
-status publication, passage reconciliation, and identity ground truth; those
-must be reported separately in a live soak.
+matcher order as the engine. The tracker -> recognition preparation -> shared
+AdaFace batch -> matcher sequence is implemented once in
+`src/smartcampus/edge/batch_processing.py`; both the live engine and replay call
+that function. The replay intentionally omits camera decode, preview, status
+publication, passage reconciliation, and identity ground truth; those must be
+reported separately in a live soak.
+
+The live status and replay report also expose a model-batch contract: adapter
+name, A/B stream order, tracker rates, production-config digest, adapter and
+shared-seam source digests, lifecycle/reset policy, and the explicitly omitted
+live edges. Profile traces add a pixel-free input manifest (frame shape,
+format, source frame index, timestamp, and input digest). A missing contract,
+unexpected adapter, or incompatible stream mapping fails the replay instead of
+being treated as performance evidence. This keeps the benchmark as an overlay
+on production-owned execution rather than a second implementation.
+
+For a repeatable second-pass bottleneck audit, use
+`tools/profile_pipeline_workloads.py` with the workload manifest template in
+`tools/profile_workloads.example.json`:
+
+```powershell
+python tools/profile_pipeline_workloads.py `
+  --manifest tools/profile_workloads.example.json `
+  --config .codex/jetson_production_config.json `
+  --registry data/runtime/enrollment_registry.json `
+  --output-dir output/pipeline_profile `
+  --face-paths production `
+  --runs-per-workload 1 `
+  --warmup-pairs 30 --max-pairs 600
+```
+
+The orchestrator runs each workload in a fresh process through the active
+benchmark, stops and restores the engine service safely, and writes one
+comparison JSON plus per-run JSON, stdout/stderr, and bounded JSONL pair traces.
+`--sample-fps 0` means native-rate replay; it intentionally processes every
+decoded frame and does not silently turn zero into one frame per second. Each
+profile report records YOLO/ByteTrack, recognition, face-path, quality, AdaFace,
+matching, replay-read, batch/count, identity-state, CPU-per-core, RSS/swap,
+CUDA allocator, GPU/EMC clock, thermal, optional tegrastats, and bounded journal
+evidence. Missing platform telemetry is null/unsupported rather than zero.
+`production` is the safe default face-path selector: it reads the deployed
+production config and maps `scrfd` or `pose_first_hybrid` to the corresponding
+runtime path. Use explicit `pose` or `three-point-scrfd` only for an intentional
+offline experiment; those are not silently treated as production behavior.
+Raw `tegrastats` capture is opt-in with `--tegrastats`: it adds useful device
+utilization text but can contend with inference, so compare precise throughput
+using the standard profile without it and use the tegrastats run for resource
+correlation. The benchmark uses the reversible production performance lease by
+default and holds its activity boost to match the service unit; use
+`--no-performance-lease` only for an intentional DVFS comparison. AdaFace
+initialization also performs one blank SCRFD detector warm-up so a TensorRT
+workspace cannot be allocated for the first person after a long quiet period.
+
+The profiler is diagnostic evidence, not a live-stack replacement: replay has
+no camera-reader queues, exposure controller, preview serialization, passage
+reconciliation, or UI publication. Low-rate resource samples correlate with
+slow pairs but do not prove exact per-stage GPU utilization. Keep the replay
+trace bounded and compare the same input/config/model/registry hashes. Each
+successful report also records the shared `pipeline_execution_contract`, source
+hashes, git state, and model/config hashes; a comparison with a missing or
+different contract is not evidence for a production decision. Run at least one
+easy quiet workload and one hard face-bearing workload; repeat runs when
+deciding whether a change is real. A fixed FPS gain is not a minimum bar:
+small throughput changes can still be worth keeping when they reduce memory or
+tail latency, remove contention, improve determinism/diagnostics, or make the
+system safer and easier to maintain, provided quality and stability do not
+meaningfully regress and the total benefit outweighs added complexity.
 
 The Jetson config generator defaults the runtime detector side to 608. The
 validated 640 comparator remains available with

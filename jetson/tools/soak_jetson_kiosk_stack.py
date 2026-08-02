@@ -118,7 +118,13 @@ def _journal_failures(started_wall_time: float) -> tuple[list[str], str | None]:
     return failures, error
 
 
-def run_soak(*, duration_seconds: float, interval_seconds: float, ipc_dir: Path) -> dict[str, Any]:
+def run_soak(
+    *,
+    duration_seconds: float,
+    interval_seconds: float,
+    ipc_dir: Path,
+    startup_grace_seconds: float = 20.0,
+) -> dict[str, Any]:
     started = time.monotonic()
     started_wall_time = time.time()
     deadline = started + duration_seconds
@@ -139,6 +145,8 @@ def run_soak(*, duration_seconds: float, interval_seconds: float, ipc_dir: Path)
     max_unchanged_runs = {"A": 0, "B": 0}
     missing_or_stale_status_samples = 0
     failed_status_samples = 0
+    missing_or_stale_after_grace = 0
+    failed_status_after_grace = 0
     sample_count = 0
     next_progress = started
 
@@ -154,12 +162,18 @@ def run_soak(*, duration_seconds: float, interval_seconds: float, ipc_dir: Path)
         if available is not None:
             available_memory.append(float(available))
 
+        elapsed = time.monotonic() - started
+        within_startup_grace = elapsed < startup_grace_seconds
         status = read_status(ipc_dir=ipc_dir, max_age_seconds=3.0)
         if status is None:
             missing_or_stale_status_samples += 1
+            if not within_startup_grace:
+                missing_or_stale_after_grace += 1
         else:
             if status.get("state") != "running":
                 failed_status_samples += 1
+                if not within_startup_grace:
+                    failed_status_after_grace += 1
             streams = status.get("streams") or {}
             current_fps: dict[str, float] = {}
             for slot_id in ("A", "B"):
@@ -273,8 +287,8 @@ def run_soak(*, duration_seconds: float, interval_seconds: float, ipc_dir: Path)
             and all(pid > 0 for pid in service_pids["engine"])
         ),
         "status_healthy": (
-            missing_or_stale_status_samples <= allowed_missing_status
-            and failed_status_samples == 0
+            missing_or_stale_after_grace <= allowed_missing_status
+            and failed_status_after_grace == 0
         ),
         "both_cameras_progressing": (
             all(fps_by_slot.values())
@@ -308,9 +322,12 @@ def run_soak(*, duration_seconds: float, interval_seconds: float, ipc_dir: Path)
     }
     return {
         "duration_seconds": round(time.monotonic() - started, 3),
+        "startup_grace_seconds": round(startup_grace_seconds, 3),
         "sample_count": sample_count,
         "missing_or_stale_status_samples": missing_or_stale_status_samples,
         "non_running_status_samples": failed_status_samples,
+        "missing_or_stale_status_samples_after_grace": missing_or_stale_after_grace,
+        "non_running_status_samples_after_grace": failed_status_after_grace,
         "service_pid_changes": pid_changes,
         "camera_reader_restarts": max_camera_restarts,
         "ring_no_free_slots": max_ring_no_free_slots,
@@ -352,6 +369,12 @@ def main() -> None:
     duration.add_argument("--duration", type=float, help="Duration in seconds")
     duration.add_argument("--duration-hours", type=float, help="Duration in hours")
     parser.add_argument("--interval", "--interval-seconds", type=float, default=1.0)
+    parser.add_argument(
+        "--startup-grace-seconds",
+        type=float,
+        default=20.0,
+        help="Exclude expected engine initialization status from health gates.",
+    )
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -364,12 +387,15 @@ def main() -> None:
             else float(args.duration_hours) * 3600.0
         )
     )
-    if duration_seconds <= 0 or args.interval <= 0:
-        raise SystemExit("Duration and interval must be positive")
+    if duration_seconds <= 0 or args.interval <= 0 or args.startup_grace_seconds < 0:
+        raise SystemExit(
+            "Duration and interval must be positive; startup grace cannot be negative"
+        )
     result = run_soak(
         duration_seconds=duration_seconds,
         interval_seconds=args.interval,
         ipc_dir=args.ipc_dir,
+        startup_grace_seconds=args.startup_grace_seconds,
     )
     document = json.dumps(result, indent=2)
     print(document)

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "workloads": [
+    {
+      "name": "easy_session3_quiet",
+      "scene_class": "easy",
+      "description": "Quiet/empty doorway baseline from the raw dual-camera take.",
+      "tags": ["empty", "baseline", "session3"],
+      "video_a": "output/dataset_recordings/doorway_session3_20260730_175931/cam_A.avi",
+      "video_b": "output/dataset_recordings/doorway_session3_20260730_175931/cam_B.avi"
+    },
+    {
+      "name": "hard_session4_entry",
+      "scene_class": "hard",
+      "description": "Face-bearing doorway entry take with the production camera pair.",
+      "tags": ["entry", "face", "session4"],
+      "video_a": "output/dataset_recordings/doorway_session4_20260730_180318/cam_A.avi",
+      "video_b": "output/dataset_recordings/doorway_session4_20260730_180318/cam_B.avi"
+    },
+    {
+      "name": "hard_session2_sustained",
+      "scene_class": "hard",
+      "description": "Longer raw doorway take for sustained workload and resource drift.",
+      "tags": ["sustained", "doorway", "session2"],
+      "video_a": "output/dataset_recordings/doorway_session2_20260730_174838/cam_A.mp4",
+      "video_b": "output/dataset_recordings/doorway_session2_20260730_174838/cam_B.mp4"
+    }
+  ]
+}

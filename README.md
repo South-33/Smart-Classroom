@@ -338,7 +338,34 @@ completed physical soak above.
 The active replay harness refuses to start while `smartcampus-engine.service`
 is active. Stop the production engine first; otherwise a second TensorRT,
 SCRFD, and AdaFace owner can exhaust Jetson unified memory and produce a
-misleading benchmark failure.
+misleading benchmark failure. Replay and live inference share the production
+batch executor in `src/smartcampus/edge/batch_processing.py`; reports include
+its execution contract and source hashes, so a benchmark cannot silently
+become a separate pipeline. Live status and profile traces additionally record
+the adapter, A/B stream order, config/code digests, lifecycle policy, and a
+pixel-free input manifest with frame shapes, source indices, timestamps, and an
+input digest. A missing or mismatched contract is a harness failure, not a
+performance result.
+The replay also acquires the same reversible Jetson performance lease as the
+service and holds its activity boost by default; `--no-performance-lease` is an
+explicit DVFS experiment. SCRFD is warmed once during AdaFace initialization so
+its TensorRT workspace is allocated before the first person arrives.
+
+For the next optimization pass, use `tools/profile_pipeline_workloads.py` with
+`tools/profile_workloads.example.json`. It runs fixed easy and hard pairs in
+fresh benchmark processes, uses native-rate replay when `--sample-fps 0` is
+selected, and safely restores the engine service. Each run produces a summary,
+bounded per-pair JSONL trace, resource samples, and bounded failure/journal
+evidence; the comparison report groups throughput, tails, memory, thermals,
+and failures by workload and face path. This is still offline replay evidence:
+camera-reader, preview, exposure, passage, and UI behavior require the live
+soak. Do not use a fixed FPS target as the only decision rule—small gains in
+memory pressure, tail latency, determinism, diagnostics, or maintainability
+are worthwhile when quality and stability do not meaningfully regress and the
+total benefit outweighs added complexity. The profiler defaults to
+`--face-paths production`, which derives the active SCRFD or hybrid path from
+the production config; explicit pose variants are marked experiments rather
+than being confused with deployed behavior.
 
 The final live-stack check restarted only the engine and observed its lease for
 125 seconds: all four services stayed active with zero restarts, both cameras

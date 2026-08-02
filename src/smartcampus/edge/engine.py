@@ -13,6 +13,14 @@ from typing import Any
 import numpy as np
 
 from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
+from .batch_processing import (
+    PRODUCTION_BATCH_EXECUTION_CONTRACT,
+    build_model_batch_contract,
+    build_model_batch_input_manifest,
+    process_model_batch,
+    sha256_file,
+    validate_model_batch_contract,
+)
 from .config import ProductionConfig, load_production_config
 from .contracts import ControlRequest, status_document
 from .control import ControlServer
@@ -385,6 +393,9 @@ class ProductionEngine:
         self.transition_detector: HandoffTransitionDetector | None = None
         self.passage: PassageReconciler | None = None
         self._inflight_packets: list[FramePacket] = []
+        self.model_batch_contract: dict[str, object] = {}
+        self._last_model_batch_input: dict[str, object] | None = None
+        self._last_model_batch_input_signature: tuple[object, ...] | None = None
 
     def request_stop(self, *_args: Any) -> None:
         self.stop_event.set()
@@ -459,6 +470,30 @@ class ProductionEngine:
             )
             for slot_id, device in selected.items()
         }
+        recognition_policy = self.production_config.recognition
+        effective_face_path = (
+            "hybrid"
+            if recognition_policy.face_path_mode == "pose_first_hybrid"
+            else recognition_policy.face_path_mode
+        )
+        self.model_batch_contract = build_model_batch_contract(
+            adapter_name="live-engine",
+            stream_order=SLOT_IDS,
+            stream_indices=range(len(SLOT_IDS)),
+            frame_rates=[nominal_fps[slot_id] for slot_id in SLOT_IDS],
+            face_path_mode=effective_face_path,
+            config_sha256=sha256_file(self.config_path),
+            adapter_source_sha256=sha256_file(Path(__file__)),
+            shared_module_sha256=sha256_file(Path(__file__).with_name("batch_processing.py")),
+            warmup_policy="model wrappers warm during engine initialization; no replay warmup",
+            reset_policy="one tracker/recognition state per engine lifetime; enrollment revision resets matcher state",
+            synchronization_policy="LatestFrameScheduler dispatches a bounded A+B batch; process_model_batch is synchronous",
+        )
+        validate_model_batch_contract(
+            self.model_batch_contract,
+            expected_adapter="live-engine",
+            expected_stream_order=SLOT_IDS,
+        )
         self.scheduler = LatestFrameScheduler(
             SLOT_IDS,
             nominal_fps,
@@ -502,7 +537,6 @@ class ProductionEngine:
             memory_critical_mib=self.production_config.resources.memory_critical_mib,
         )
 
-        recognition_policy = self.production_config.recognition
         pose_calibration = None
         if recognition_policy.face_path_mode == "pose_first_hybrid":
             assert recognition_policy.pose_calibration_path is not None
@@ -661,9 +695,28 @@ class ProductionEngine:
             self._inflight_packets = packets
             batch_started = time.perf_counter()
             stream_indices = [SLOT_IDS.index(packet.slot_id) for packet in packets]
-            tracked = self.tracker.track_frames(
+            input_signature = (
+                tuple(stream_indices),
+                tuple(tuple(int(value) for value in packet.frame.shape) for packet in packets),
+            )
+            if input_signature != self._last_model_batch_input_signature:
+                self._last_model_batch_input = build_model_batch_input_manifest(
+                    frames=[packet.frame for packet in packets],
+                    stream_indices=stream_indices,
+                    stream_order=[packet.slot_id for packet in packets],
+                    frame_indices=[packet.frame_index for packet in packets],
+                    timestamps_ms=[packet.captured_at * 1000.0 for packet in packets],
+                    frame_rates=[self.scheduler.nominal_fps[packet.slot_id] for packet in packets],
+                )
+                self._last_model_batch_input_signature = input_signature
+            processed = process_model_batch(
+                self.tracker,
                 [packet.frame for packet in packets],
-                stream_indices=stream_indices,
+                stream_indices,
+                [self.streams[packet.slot_id].recognition for packet in packets],
+                self.face_embedder,
+                [packet.frame_index for packet in packets],
+                [packet.captured_at * 1000.0 for packet in packets],
             )
             # YOLO must describe model prediction only. track_frames also
             # performs pose transfer and ByteTrack; timing that entire call
@@ -695,54 +748,41 @@ class ProductionEngine:
             if len(packets) > 1:
                 self.paired_batch_count += 1
 
-            prepared: list[tuple[FramePacket, PreparedRecognition]] = []
-            all_candidates: list[Any] = []
-            candidate_counts: list[int] = []
-            for packet, result, tracking_ms in zip(
+            prepared: list[tuple[FramePacket, PreparedRecognition]] = list(
+                zip(packets, processed.prepared, strict=True)
+            )
+            for packet, item, tracking_ms in zip(
                 packets,
-                tracked,
+                processed.prepared,
                 self.tracker.last_tracking_ms_by_stream,
                 strict=True,
             ):
                 stream = self.streams[packet.slot_id]
                 stream.stage_metrics.add("tracking_ms", tracking_ms)
-                item = stream.recognition.prepare(
-                    packet.frame,
-                    result.person_tracks,
-                    frame_index=packet.frame_index,
-                    timestamp_ms=packet.captured_at * 1000.0,
-                )
                 stream.stage_metrics.add("scrfd_ms", item.scrfd_ms)
                 for metric_name, metric_value in item.face_path_metrics.items():
                     stream.stage_metrics.add(metric_name, metric_value)
                 stream.stage_metrics.add("quality_ms", item.quality_ms)
-                prepared.append((packet, item))
-                candidate_counts.append(len(item.candidates))
-                all_candidates.extend(candidate.detection for candidate in item.candidates)
 
-            embed_started = time.perf_counter()
-            observations = (
-                self.face_embedder.embed_detections_batch(all_candidates)
-                if all_candidates
-                else []
-            )
-            adaface_ms = (time.perf_counter() - embed_started) * 1000.0
-            observation_offset = 0
             any_person = False
-            for (packet, item), candidate_count in zip(
-                prepared,
-                candidate_counts,
+            total_candidate_count = sum(
+                len(item.candidates) for item in processed.prepared
+            )
+            for packet, item, snapshots in zip(
+                packets,
+                processed.prepared,
+                processed.snapshots,
                 strict=True,
             ):
+                candidate_count = len(item.candidates)
                 stream = self.streams[packet.slot_id]
-                stream_observations = observations[
-                    observation_offset : observation_offset + candidate_count
-                ]
-                observation_offset += candidate_count
-                snapshots = stream.recognition.resolve(item, stream_observations)
                 stream.stage_metrics.add(
                     "adaface_ms",
-                    0.0 if not all_candidates else adaface_ms * candidate_count / len(all_candidates),
+                    0.0
+                    if not candidate_count
+                    else processed.adaface_ms
+                    * candidate_count
+                    / total_candidate_count,
                 )
                 stream.stage_metrics.add("matching_ms", item.match_ms)
                 exposure_started = time.perf_counter()
@@ -1028,6 +1068,9 @@ class ProductionEngine:
         memory = self._memory_snapshot()
         health = {
             "uptime_seconds": round(max(0.0, now - self.started_at), 3),
+            "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
+            "model_batch_contract": self.model_batch_contract,
+            "last_model_batch_input": self._last_model_batch_input,
             "yolo_task": "detect" if model_config is None else model_config.yolo_task,
             "yolo_model": None if model_config is None else model_config.yolo_model,
             "face_path_mode": (
