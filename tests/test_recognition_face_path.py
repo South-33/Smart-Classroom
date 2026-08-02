@@ -1,0 +1,190 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import numpy as np
+
+import smartcampus.backends.pose_face_crop as pose_face_crop
+from smartcampus.backends.adaface_embedder import _FaceDetection
+from smartcampus.backends.pose_face_crop import PoseFaceCalibration, PoseKeypointFaceEmbedder
+from smartcampus.config import default_app_config
+from smartcampus.edge.recognition import RecognitionPipeline
+from smartcampus.face_quality import FaceQualityResult
+from smartcampus.identity import EnrollmentStore
+from smartcampus.types import PersonTrack
+
+
+def _pose_points(*, face: bool = True) -> tuple[tuple[float, float, float], ...]:
+    points = np.zeros((17, 3), dtype=np.float32)
+    points[5] = (235.0, 420.0, 0.95)
+    points[6] = (405.0, 420.0, 0.95)
+    points[11] = (270.0, 620.0, 0.95)
+    points[12] = (370.0, 620.0, 0.95)
+    if face:
+        points[0] = (320.0, 220.0, 0.95)
+        points[1] = (285.0, 205.0, 0.95)
+        points[2] = (355.0, 205.0, 0.95)
+    return tuple(tuple(float(value) for value in point) for point in points)
+
+
+def _detection(*, bbox: tuple[int, int, int, int]) -> _FaceDetection:
+    landmarks = np.asarray(
+        [
+            [bbox[0] + 25.0, bbox[1] + 28.0],
+            [bbox[0] + 75.0, bbox[1] + 28.0],
+            [bbox[0] + 50.0, bbox[1] + 52.0],
+            [bbox[0] + 32.0, bbox[1] + 82.0],
+            [bbox[0] + 68.0, bbox[1] + 82.0],
+        ],
+        dtype=np.float32,
+    )
+    return _FaceDetection(
+        bbox=bbox,
+        confidence=0.95,
+        blur_score=50.0,
+        brightness_score=120.0,
+        crop=np.full((120, 120, 3), 128, dtype=np.uint8),
+        aligned=np.full((112, 112, 3), 128, dtype=np.uint8),
+        pose=None,
+        landmarks=landmarks,
+    )
+
+
+class _SourceEmbedder:
+    face_config = default_app_config().face
+    backend_id = "test-adaface"
+
+    def __init__(self, detection: _FaceDetection) -> None:
+        self.detection = detection
+        self.detect_calls = 0
+
+    def detect_best(self, _crop):
+        self.detect_calls += 1
+        return self.detection, None
+
+
+def _track(*, face: bool = True) -> PersonTrack:
+    return PersonTrack(
+        track_id=7,
+        bbox=(190, 150, 450, 650),
+        confidence=0.9,
+        class_id=0,
+        class_name="person",
+        pose_keypoints=_pose_points(face=face),
+    )
+
+
+def test_hybrid_uses_pose_candidate_without_running_scrfd(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(260, 180, 380, 320)))
+    pose_detection = _detection(bbox=(260, 180, 380, 320))
+    monkeypatch.setattr(
+        pose_face_crop,
+        "pose_face_detection",
+        lambda *_args, **_kwargs: (pose_detection, None),
+    )
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="hybrid",
+        calibration=PoseFaceCalibration(),
+    )
+
+    detection, _offset, rejection = embedder.detect_best_for_track(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        _track(),
+    )
+
+    assert detection is pose_detection
+    assert rejection is None
+    assert source.detect_calls == 0
+    assert embedder.last_selected_path == "pose"
+    assert embedder.scrfd_fallbacks == 0
+
+
+def test_hybrid_falls_back_to_scrfd_when_pose_geometry_is_unavailable(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    monkeypatch.setattr(
+        pose_face_crop,
+        "pose_face_detection",
+        lambda *_args, **_kwargs: (None, "Pose calibration unavailable"),
+    )
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="hybrid",
+        calibration=PoseFaceCalibration(),
+    )
+
+    detection, offset, rejection = embedder.detect_best_for_track(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        _track(),
+    )
+
+    assert detection is source.detection
+    assert offset == (190, 150)
+    assert rejection is None
+    assert source.detect_calls == 1
+    assert embedder.scrfd_fallbacks == 1
+    assert embedder.last_selected_path == "scrfd"
+    assert embedder.last_fallback_reason == "Pose calibration unavailable"
+
+
+def test_hard_pose_pre_gate_still_skips_both_face_paths() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="hybrid",
+        calibration=PoseFaceCalibration(),
+    )
+    config = default_app_config()
+    config.model.yolo_task = "pose"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+
+    prepared = pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        [_track(face=False)],
+        frame_index=1,
+        timestamp_ms=33.0,
+    )
+
+    assert prepared.candidates == []
+    assert source.detect_calls == 0
+    assert embedder.pose_attempts == 0
+    assert pipeline.states[7].face_checks == 0
+
+
+def test_hybrid_retries_scrfd_after_pose_quality_rejection(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pose_detection = _detection(bbox=(260, 180, 380, 320))
+    monkeypatch.setattr(
+        pose_face_crop,
+        "pose_face_detection",
+        lambda *_args, **_kwargs: (pose_detection, None),
+    )
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="hybrid",
+        calibration=PoseFaceCalibration(),
+    )
+    config = default_app_config()
+    config.model.yolo_task = "pose"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    quality_results = iter(
+        [
+            FaceQualityResult(False, False, 0.2, ["blurry"]),
+            FaceQualityResult(True, True, 0.9, []),
+        ]
+    )
+    pipeline.quality_gate = SimpleNamespace(evaluate=lambda **_kwargs: next(quality_results))
+
+    prepared = pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        [_track()],
+        frame_index=1,
+        timestamp_ms=33.0,
+    )
+
+    assert len(prepared.candidates) == 1
+    assert prepared.candidates[0].detection is source.detection
+    assert source.detect_calls == 1
+    assert embedder.fallback_quality_recovered == 1
+    assert prepared.face_path_metrics["scrfd_fallbacks"] == 1.0
+    assert prepared.face_path_metrics["scrfd_fallback_recovered"] == 1.0

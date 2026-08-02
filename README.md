@@ -272,8 +272,11 @@ decision parity on 261 overlapping samples and raised the gated hybrid replay
 to about 11.38 paired cycles/s versus 10.42 for SCRFD-only. An unseen raw
 clip set still dropped pose-vs-SCRFD embedding cosine to a 0.941 median, and
 SCRFD is the calibration proxy rather than human landmark ground truth. The
-hybrid remains an explicit benchmark path with SCRFD fallback until a labeled
-multi-session identity/liveness evaluation passes.
+production-capable hybrid is implemented behind `recognition.face_path_mode`,
+but the deployed value remains `scrfd` until a labeled multi-session
+identity/liveness evaluation and Jetson qualification pass. The flag is not an
+identity-score retry: fallback is limited to pose geometry or face-quality
+failure.
 
 The follow-up 2026-08-02 Jetson identity A/B used the enrolled `Phanith`
 WebFace12M store, the calibrated pose path (`0.22` frontal nose gate and

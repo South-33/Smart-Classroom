@@ -61,6 +61,13 @@ comparator; do not lower it to 576 without repeating the face/track acceptance
 checks because that faster setting changed observed track and face-candidate
 opportunities.
 
+The generated Jetson runtime config also contains
+`recognition.face_path_mode`. Deploy keeps this at `scrfd`, the current
+production behavior. The reversible `pose_first_hybrid` value is qualification
+only until production-order A/B, independent identity/liveness evidence, and a
+Jetson face-bearing smoke/soak pass it; switching back is one config edit
+followed by an engine restart.
+
 After deployment, a warm 120-second live-stack soak passed every gate: both
 camera readers held 27 FPS (54 combined), detector p50 stayed at 23.1 ms, no
 reader restarted, no runtime failure was logged, stable engine RSS growth was

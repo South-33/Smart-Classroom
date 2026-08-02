@@ -16,6 +16,7 @@ PRODUCTION_SECTIONS = frozenset(
         "face",
         "face_quality",
         "camera",
+        "recognition",
         "engine",
         "preview",
         "enrollment",
@@ -31,6 +32,47 @@ class EnginePolicy:
     # headroom. 1.0 remains a diagnostic ceiling, not the production default.
     pair_rate_fraction: float = 0.98
     camera_stale_seconds: float = 0.25
+
+
+@dataclass(frozen=True, slots=True)
+class RecognitionPolicy:
+    """Production face-candidate policy.
+
+    ``scrfd`` is deliberately the default and the initial deployed value.
+    ``pose_first_hybrid`` is a reversible qualification path: it uses the
+    existing pose output for a candidate and falls back to the existing SCRFD
+    crop only when pose geometry or the external quality gate rejects it.
+    """
+
+    face_path_mode: str = "scrfd"
+    pose_calibration_path: str | None = None
+    pose_min_keypoint_confidence: float = 0.45
+    pose_min_eye_span_ratio: float = 0.025
+    pose_max_nose_offset_ratio: float | None = None
+    pose_max_calibration_disagreement_ratio: float | None = 0.30
+
+    def __post_init__(self) -> None:
+        if self.face_path_mode not in {"scrfd", "pose_first_hybrid"}:
+            raise ValueError(
+                "recognition.face_path_mode must be 'scrfd' or 'pose_first_hybrid'"
+            )
+        if self.face_path_mode == "pose_first_hybrid" and not self.pose_calibration_path:
+            raise ValueError(
+                "recognition.pose_calibration_path is required for pose_first_hybrid"
+            )
+        if not 0.0 < self.pose_min_keypoint_confidence <= 1.0:
+            raise ValueError("recognition pose keypoint confidence must be in (0, 1]")
+        if self.pose_min_eye_span_ratio < 0.0:
+            raise ValueError("recognition pose eye span ratio must be non-negative")
+        for name, value in (
+            ("pose_max_nose_offset_ratio", self.pose_max_nose_offset_ratio),
+            (
+                "pose_max_calibration_disagreement_ratio",
+                self.pose_max_calibration_disagreement_ratio,
+            ),
+        ):
+            if value is not None and value < 0.0:
+                raise ValueError(f"recognition {name} must be non-negative")
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +136,7 @@ class ResourcePolicy:
 class ProductionConfig:
     app: AppConfig
     raw: dict[str, Any]
+    recognition: RecognitionPolicy
     engine: EnginePolicy
     preview: PreviewPolicy
     enrollment: EnrollmentPolicy
@@ -140,6 +183,7 @@ def production_payload_from_legacy(payload: Mapping[str, Any]) -> dict[str, Any]
     """One-time projection from the experiment-era config into the live schema."""
     source = dict(payload)
     camera = _section(source, "camera")
+    recognition = _section(source, "recognition")
     profiles = _section(camera, "profiles")
     for value in profiles.values():
         if not isinstance(value, dict):
@@ -156,6 +200,24 @@ def production_payload_from_legacy(payload: Mapping[str, Any]) -> dict[str, Any]
         "face": asdict(app.face),
         "face_quality": asdict(app.face_quality),
         "camera": asdict(app.camera),
+        "recognition": {
+            "face_path_mode": str(
+                recognition.get("face_path_mode", "scrfd")
+            ).strip().lower(),
+            "pose_calibration_path": recognition.get("pose_calibration_path"),
+            "pose_min_keypoint_confidence": float(
+                recognition.get("pose_min_keypoint_confidence", 0.45)
+            ),
+            "pose_min_eye_span_ratio": float(
+                recognition.get("pose_min_eye_span_ratio", 0.025)
+            ),
+            "pose_max_nose_offset_ratio": recognition.get(
+                "pose_max_nose_offset_ratio"
+            ),
+            "pose_max_calibration_disagreement_ratio": recognition.get(
+                "pose_max_calibration_disagreement_ratio", 0.30
+            ),
+        },
         "engine": {
             "pair_rate_fraction": 0.98,
             "camera_stale_seconds": 0.25,
@@ -216,13 +278,50 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     app = load_config_payload(app_payload, base_dir=config_path.parent)
 
     engine = _section(payload, "engine")
+    recognition = _section(payload, "recognition")
     preview = _section(payload, "preview")
     enrollment = _section(payload, "enrollment")
     passage = _section(payload, "passage")
     resources = _section(payload, "resources")
+    recognition_policy = RecognitionPolicy(
+        face_path_mode=str(
+            recognition.get("face_path_mode", "scrfd")
+        ).strip().lower(),
+        pose_calibration_path=_optional_model_path(
+            config_path,
+            recognition.get("pose_calibration_path"),
+        ),
+        pose_min_keypoint_confidence=float(
+            recognition.get("pose_min_keypoint_confidence", 0.45)
+        ),
+        pose_min_eye_span_ratio=float(
+            recognition.get("pose_min_eye_span_ratio", 0.025)
+        ),
+        pose_max_nose_offset_ratio=(
+            None
+            if recognition.get("pose_max_nose_offset_ratio") is None
+            else float(recognition["pose_max_nose_offset_ratio"])
+        ),
+        pose_max_calibration_disagreement_ratio=(
+            None
+            if recognition.get("pose_max_calibration_disagreement_ratio") is None
+            else float(recognition["pose_max_calibration_disagreement_ratio"])
+        ),
+    )
+    if (
+        recognition_policy.face_path_mode == "pose_first_hybrid"
+        and recognition_policy.pose_calibration_path is not None
+        and not Path(recognition_policy.pose_calibration_path).is_file()
+    ):
+        raise ValueError(
+            "recognition.pose_calibration_path does not exist: "
+            f"{recognition_policy.pose_calibration_path}"
+        )
+
     return ProductionConfig(
         app=app,
         raw=payload,
+        recognition=recognition_policy,
         engine=EnginePolicy(
             pair_rate_fraction=_bounded_float(
                 engine,

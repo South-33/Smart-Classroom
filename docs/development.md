@@ -230,8 +230,14 @@ embeddings with batch-1 references. The pose comparison uses SCRFD as a
 diagnostic proxy, reports camera-specific calibration when present, and must
 be paired with human landmark labels plus genuine/impostor/liveness outcomes
 before the hybrid path can replace the production SCRFD default. The active
-replay's `--face-path hybrid` mode is the only path that measures its guarded
-SCRFD fallback and remains a benchmark/shadow option.
+replay's `--face-path hybrid` mode remains the offline qualification tool. The
+production-capable path is selected only by `recognition.face_path_mode` in the
+ignored Jetson production config; keep it at `scrfd` until production-order
+A/B, independent identity/liveness labels, and Jetson smoke/soak gates pass.
+In `pose_first_hybrid`, the existing pose pre-gate still rejects clearly
+unusable views, pose candidates go through the existing quality gate, and
+SCRFD fallback is allowed only for pose-crop or quality failure—not for an
+identity score or temporal-state retry.
 
 The 2026-08-02 Phanith doorway/liveness A/B found equal registry-accepted
 Phanith outcomes on the entry windows and on all ten supplemental positive

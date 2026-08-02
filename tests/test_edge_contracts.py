@@ -73,6 +73,28 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert not hasattr(config.app, "guest_memory")
     assert not hasattr(config.app, "liveness")
     assert config.engine.pair_rate_fraction == 0.98
+    assert config.recognition.face_path_mode == "scrfd"
+
+
+def test_production_config_validates_reversible_face_path_mode(tmp_path: Path) -> None:
+    payload = production_payload_from_legacy({"model": {"face_backend": "adaface"}})
+    payload["recognition"]["face_path_mode"] = "pose_first_hybrid"
+    payload["recognition"]["pose_calibration_path"] = "calibration.json"
+    path = tmp_path / "production.json"
+    (tmp_path / "calibration.json").write_text("{}", encoding="utf-8")
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_production_config(path)
+
+    assert config.recognition.face_path_mode == "pose_first_hybrid"
+    assert config.recognition.pose_calibration_path == str(
+        (tmp_path / "calibration.json").resolve()
+    )
+
+    payload["recognition"]["face_path_mode"] = "unknown"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="face_path_mode"):
+        load_production_config(path)
 
 
 def test_production_config_validates_camera_perspective_doorway_lines(tmp_path: Path) -> None:

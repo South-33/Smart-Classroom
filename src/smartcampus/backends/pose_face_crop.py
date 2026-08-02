@@ -1,14 +1,16 @@
-"""Experimental face crops derived from the production pose keypoints.
+"""Face candidates derived from production pose keypoints.
 
-This module deliberately stays behind an explicit benchmark path.  COCO pose
-provides eyes and nose, but not the five face landmarks used by SCRFD.  The
+COCO pose provides eyes and nose, but not the five face landmarks used by
+SCRFD.  The
 helpers below therefore produce a calibrated three-point alignment and expose
-the same detection shape consumed by :class:`AdaFaceEmbedder`; callers can
-compare it with SCRFD without changing the production default.
+the same detection shape consumed by :class:`AdaFaceEmbedder`.  Production
+uses it only behind the reversible ``pose_first_hybrid`` feature flag; the
+default remains the existing SCRFD path.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, replace
 import json
 from pathlib import Path
@@ -469,6 +471,15 @@ class PoseKeypointFaceEmbedder:
         self.pose_detection_samples = 0
         self.scrfd_fallback_ms = 0.0
         self.scrfd_fallback_samples = 0
+        self.fallback_detection_count = 0
+        self.fallback_quality_recovered = 0
+        self.fallback_quality_rejected = 0
+        self.fallback_reasons: Counter[str] = Counter()
+        self.last_selected_path = "scrfd"
+        self.last_pose_detection_ms = 0.0
+        self.last_scrfd_fallback_ms = 0.0
+        self.last_fallback_invoked = False
+        self.last_fallback_reason: str | None = None
 
     def reset_path_metrics(self) -> None:
         """Drop warm-up timing so replay reports represent timed pairs."""
@@ -480,12 +491,47 @@ class PoseKeypointFaceEmbedder:
         self.pose_detection_samples = 0
         self.scrfd_fallback_ms = 0.0
         self.scrfd_fallback_samples = 0
+        self.fallback_detection_count = 0
+        self.fallback_quality_recovered = 0
+        self.fallback_quality_rejected = 0
+        self.fallback_reasons.clear()
+        self._reset_last_call()
+
+    def _reset_last_call(self) -> None:
+        self.last_selected_path = "scrfd"
+        self.last_pose_detection_ms = 0.0
+        self.last_scrfd_fallback_ms = 0.0
+        self.last_fallback_invoked = False
+        self.last_fallback_reason = None
+
+    def mark_fallback_quality_recovered(self, recovered: bool) -> None:
+        """Record the quality-gate result for the most recent SCRFD fallback."""
+        if not self.last_fallback_invoked:
+            return
+        if recovered:
+            self.fallback_quality_recovered += 1
+        else:
+            self.fallback_quality_rejected += 1
+
+    def path_metrics_snapshot(self) -> dict[str, object]:
+        return {
+            "mode": self.mode,
+            "pose_attempts": self.pose_attempts,
+            "pose_accepted": self.pose_accepted,
+            "pose_rejected": self.pose_rejected,
+            "scrfd_fallbacks": self.scrfd_fallbacks,
+            "fallback_detections": self.fallback_detection_count,
+            "fallback_quality_recovered": self.fallback_quality_recovered,
+            "fallback_quality_rejected": self.fallback_quality_rejected,
+            "fallback_reasons": dict(self.fallback_reasons),
+        }
 
     def detect_best_for_track(
         self,
         frame: np.ndarray,
         track: PersonTrack,
     ) -> tuple[_FaceDetection | None, tuple[int, int], str | None]:
+        self._reset_last_call()
         self.pose_attempts += 1
         calibration = self.calibration.for_stream(self.stream_index)
         pose_started = time.perf_counter()
@@ -495,23 +541,58 @@ class PoseKeypointFaceEmbedder:
             self.face_config,
             calibration,
         )
-        self.pose_detection_ms += (time.perf_counter() - pose_started) * 1000.0
+        pose_elapsed_ms = (time.perf_counter() - pose_started) * 1000.0
+        self.last_pose_detection_ms = pose_elapsed_ms
+        self.pose_detection_ms += pose_elapsed_ms
         self.pose_detection_samples += 1
         if detection is not None:
+            self.last_selected_path = "pose"
             self.pose_accepted += 1
             return detection, (0, 0), None
         self.pose_rejected += 1
         if self.mode != "hybrid":
+            self.last_selected_path = "pose"
             return None, (0, 0), rejection
+        return self.detect_scrfd_for_track(
+            frame,
+            track,
+            trigger_reason=rejection or "Pose candidate unavailable",
+        )
+
+    def detect_scrfd_for_track(
+        self,
+        frame: np.ndarray,
+        track: PersonTrack,
+        *,
+        trigger_reason: str | None = None,
+    ) -> tuple[_FaceDetection | None, tuple[int, int], str | None]:
+        """Run the exact production SCRFD crop as a guarded fallback."""
+        self.last_selected_path = "scrfd"
+        if trigger_reason is not None:
+            self.last_fallback_invoked = True
+            self.last_fallback_reason = trigger_reason
+            self.fallback_reasons[trigger_reason] += 1
         crop, offset, crop_rejection = _track_crop(frame, track, self.face_config)
         if crop is None:
             return None, offset, crop_rejection
-        self.scrfd_fallbacks += 1
+        if trigger_reason is not None:
+            self.scrfd_fallbacks += 1
         scrfd_started = time.perf_counter()
         detection, scrfd_rejection = self.source.detect_best(crop)
-        self.scrfd_fallback_ms += (time.perf_counter() - scrfd_started) * 1000.0
-        self.scrfd_fallback_samples += 1
-        return detection, offset, scrfd_rejection or rejection
+        scrfd_elapsed_ms = (time.perf_counter() - scrfd_started) * 1000.0
+        self.last_scrfd_fallback_ms = scrfd_elapsed_ms
+        if trigger_reason is not None:
+            self.scrfd_fallback_ms += scrfd_elapsed_ms
+            self.scrfd_fallback_samples += 1
+            if detection is not None:
+                self.fallback_detection_count += 1
+        return (
+            detection,
+            offset,
+            None
+            if detection is not None
+            else scrfd_rejection or crop_rejection or trigger_reason,
+        )
 
     def embed_detections_batch(self, detections: list[_FaceDetection]):
         return self.source.embed_detections_batch(detections)

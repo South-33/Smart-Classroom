@@ -62,6 +62,14 @@
     "entropy_good_above": 5.0,
     "min_quality_score_for_face_id": 0.6
   },
+  "recognition": {
+    "face_path_mode": "scrfd",
+    "pose_calibration_path": null,
+    "pose_min_keypoint_confidence": 0.45,
+    "pose_min_eye_span_ratio": 0.025,
+    "pose_max_nose_offset_ratio": null,
+    "pose_max_calibration_disagreement_ratio": 0.3
+  },
   "camera": {
     "camera_role": "standalone",
     "camera_name": "",

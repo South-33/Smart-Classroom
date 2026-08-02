@@ -121,6 +121,7 @@ class PreparedRecognition:
     started_at: float
     scrfd_ms: float
     quality_ms: float
+    face_path_metrics: dict[str, float] = field(default_factory=dict)
     match_ms: float = 0.0
 
 
@@ -314,6 +315,57 @@ class RecognitionPipeline:
         candidates: list[FaceCandidate] = []
         scrfd_ms = 0.0
         quality_ms = 0.0
+        face_path_metrics = {
+            "pose_face_ms": 0.0,
+            "scrfd_fallback_ms": 0.0,
+            "pose_candidates": 0.0,
+            "scrfd_fallbacks": 0.0,
+            "scrfd_fallback_recovered": 0.0,
+        }
+
+        def record_face_path_call(*, include_pose: bool = True) -> None:
+            selected_path = str(
+                getattr(self.face_embedder, "last_selected_path", "scrfd")
+            )
+            if selected_path == "pose":
+                face_path_metrics["pose_candidates"] += 1.0
+            if include_pose:
+                face_path_metrics["pose_face_ms"] += float(
+                    getattr(self.face_embedder, "last_pose_detection_ms", 0.0)
+                )
+            face_path_metrics["scrfd_fallback_ms"] += float(
+                getattr(self.face_embedder, "last_scrfd_fallback_ms", 0.0)
+            )
+            if bool(getattr(self.face_embedder, "last_fallback_invoked", False)):
+                face_path_metrics["scrfd_fallbacks"] += 1.0
+
+        def evaluate_quality(
+            detection: Any,
+            offset: tuple[int, int],
+        ) -> tuple[Any, tuple[int, int, int, int], np.ndarray]:
+            nonlocal quality_ms
+            ox, oy = offset
+            face_bbox = tuple(
+                int(value)
+                for value in (
+                    ox + detection.bbox[0],
+                    oy + detection.bbox[1],
+                    ox + detection.bbox[2],
+                    oy + detection.bbox[3],
+                )
+            )
+            landmarks = np.asarray(detection.landmarks, dtype=np.float32) + np.float32(
+                [ox, oy]
+            )
+            quality_started = time.perf_counter()
+            quality = self.quality_gate.evaluate(
+                frame=frame,
+                face_bbox=face_bbox,
+                face_crop=detection.crop,
+                landmarks=landmarks,
+            )
+            quality_ms += (time.perf_counter() - quality_started) * 1000.0
+            return quality, face_bbox, landmarks
 
         for track in tracks:
             state = self._state_for(track)
@@ -334,31 +386,62 @@ class RecognitionPipeline:
             detect_started = time.perf_counter()
             detection, offset, rejection = self._detect_face(frame, track)
             scrfd_ms += (time.perf_counter() - detect_started) * 1000.0
+            record_face_path_call()
             state.face_checks += 1
             state.last_check_sequence = self._sequence
             state.last_face_rejection = rejection
             if detection is None:
                 continue
 
-            ox, oy = offset
-            face_bbox = tuple(
-                int(value)
-                for value in (
-                    ox + detection.bbox[0],
-                    oy + detection.bbox[1],
-                    ox + detection.bbox[2],
-                    oy + detection.bbox[3],
+            quality, face_bbox, landmarks = evaluate_quality(detection, offset)
+            selected_path = str(
+                getattr(self.face_embedder, "last_selected_path", "scrfd")
+            )
+            if not quality.usable_for_face_id and selected_path == "pose":
+                fallback_detector = getattr(
+                    self.face_embedder,
+                    "detect_scrfd_for_track",
+                    None,
                 )
-            )
-            landmarks = np.asarray(detection.landmarks, dtype=np.float32) + np.float32([ox, oy])
-            quality_started = time.perf_counter()
-            quality = self.quality_gate.evaluate(
-                frame=frame,
-                face_bbox=face_bbox,
-                face_crop=detection.crop,
-                landmarks=landmarks,
-            )
-            quality_ms += (time.perf_counter() - quality_started) * 1000.0
+                if fallback_detector is not None:
+                    fallback_reason = (
+                        "Pose quality: "
+                        + (", ".join(quality.reasons) or "low quality")
+                    )
+                    fallback_started = time.perf_counter()
+                    fallback_detection, fallback_offset, fallback_rejection = (
+                        fallback_detector(
+                            frame,
+                            track,
+                            trigger_reason=fallback_reason,
+                        )
+                    )
+                    scrfd_ms += (time.perf_counter() - fallback_started) * 1000.0
+                    record_face_path_call(include_pose=False)
+                    if fallback_detection is not None:
+                        (
+                            fallback_quality,
+                            fallback_bbox,
+                            fallback_landmarks,
+                        ) = evaluate_quality(fallback_detection, fallback_offset)
+                        detection = fallback_detection
+                        offset = fallback_offset
+                        quality = fallback_quality
+                        face_bbox = fallback_bbox
+                        landmarks = fallback_landmarks
+                    else:
+                        if fallback_rejection:
+                            rejection = fallback_rejection
+
+            if bool(getattr(self.face_embedder, "last_fallback_invoked", False)):
+                getattr(
+                    self.face_embedder,
+                    "mark_fallback_quality_recovered",
+                    lambda _recovered: None,
+                )(quality.usable_for_face_id)
+                if quality.usable_for_face_id:
+                    face_path_metrics["scrfd_fallback_recovered"] += 1.0
+
             state.last_face_quality = quality.quality_score
             state.last_face_confidence = detection.confidence
             state.last_face_blur = detection.blur_score
@@ -386,6 +469,7 @@ class RecognitionPipeline:
             started_at=started_at,
             scrfd_ms=scrfd_ms,
             quality_ms=quality_ms,
+            face_path_metrics=face_path_metrics,
         )
 
     def resolve(

@@ -58,6 +58,7 @@ class StreamRuntime:
     profile: Any
     capture: "CaptureWorker"
     recognition: RecognitionPipeline
+    recognition_face_embedder: Any
     exposure: AdaptiveExposureController
     processed_rate: RollingRate = field(default_factory=RollingRate)
     latest_snapshots: list[RecognitionSnapshot] = field(default_factory=list)
@@ -67,7 +68,19 @@ class StreamRuntime:
     latest_exposure: dict[str, Any] = field(default_factory=dict)
     stage_metrics: MetricSet = field(
         default_factory=lambda: MetricSet(
-            ("tracking_ms", "scrfd_ms", "quality_ms", "adaface_ms", "matching_ms", "exposure_ms")
+            (
+                "tracking_ms",
+                "scrfd_ms",
+                "pose_face_ms",
+                "scrfd_fallback_ms",
+                "pose_candidates",
+                "scrfd_fallbacks",
+                "scrfd_fallback_recovered",
+                "quality_ms",
+                "adaface_ms",
+                "matching_ms",
+                "exposure_ms",
+            )
         )
     )
 
@@ -455,6 +468,7 @@ class ProductionEngine:
 
         # Import native model wrappers only in the engine process.
         from ..backends.adaface_embedder import AdaFaceEmbedder
+        from ..backends.pose_face_crop import PoseFaceCalibration, PoseKeypointFaceEmbedder
         from ..backends.ultralytics_batched import UltralyticsBatchedByteTracker
 
         self.tracker = UltralyticsBatchedByteTracker(
@@ -488,6 +502,20 @@ class ProductionEngine:
             memory_critical_mib=self.production_config.resources.memory_critical_mib,
         )
 
+        recognition_policy = self.production_config.recognition
+        pose_calibration = None
+        if recognition_policy.face_path_mode == "pose_first_hybrid":
+            assert recognition_policy.pose_calibration_path is not None
+            pose_calibration = PoseFaceCalibration.from_json(
+                recognition_policy.pose_calibration_path,
+                min_keypoint_confidence=recognition_policy.pose_min_keypoint_confidence,
+                min_eye_span_ratio=recognition_policy.pose_min_eye_span_ratio,
+                max_nose_offset_ratio=recognition_policy.pose_max_nose_offset_ratio,
+                max_calibration_disagreement_ratio=(
+                    recognition_policy.pose_max_calibration_disagreement_ratio
+                ),
+            )
+
         for slot_id, device in selected.items():
             profile = self.config.camera.resolved_for_device(device.name).active_profile(device.name)
             capture = CaptureWorker(
@@ -498,10 +526,18 @@ class ProductionEngine:
                 self.stop_event,
                 self.production_config.engine.camera_stale_seconds,
             )
+            recognition_face_embedder = self.face_embedder
+            if pose_calibration is not None:
+                recognition_face_embedder = PoseKeypointFaceEmbedder(
+                    self.face_embedder,
+                    mode="hybrid",
+                    calibration=pose_calibration,
+                    stream_index=SLOT_IDS.index(slot_id),
+                )
             recognition = RecognitionPipeline(
                 self.config,
                 self.enrollment_store,
-                self.face_embedder,
+                recognition_face_embedder,
             )
             exposure = AdaptiveExposureController(
                 device.index,
@@ -522,6 +558,7 @@ class ProductionEngine:
                 profile=profile,
                 capture=capture,
                 recognition=recognition,
+                recognition_face_embedder=recognition_face_embedder,
                 exposure=exposure,
             )
 
@@ -676,6 +713,8 @@ class ProductionEngine:
                     timestamp_ms=packet.captured_at * 1000.0,
                 )
                 stream.stage_metrics.add("scrfd_ms", item.scrfd_ms)
+                for metric_name, metric_value in item.face_path_metrics.items():
+                    stream.stage_metrics.add(metric_name, metric_value)
                 stream.stage_metrics.add("quality_ms", item.quality_ms)
                 prepared.append((packet, item))
                 candidate_counts.append(len(item.candidates))
@@ -971,6 +1010,11 @@ class ProductionEngine:
                     metric_snapshot=cached_stream["capture"],
                 ),
                 "stages": cached_stream["stages"],
+                "face_path": (
+                    stream.recognition_face_embedder.path_metrics_snapshot()
+                    if hasattr(stream.recognition_face_embedder, "path_metrics_snapshot")
+                    else {"mode": "scrfd"}
+                ),
                 "tracks": [snapshot.payload() for snapshot in stream.latest_snapshots],
                 "frame_index": stream.latest_frame_index,
                 "frame_size": stream.latest_frame_size,
@@ -986,6 +1030,11 @@ class ProductionEngine:
             "uptime_seconds": round(max(0.0, now - self.started_at), 3),
             "yolo_task": "detect" if model_config is None else model_config.yolo_task,
             "yolo_model": None if model_config is None else model_config.yolo_model,
+            "face_path_mode": (
+                "scrfd"
+                if self.production_config is None
+                else self.production_config.recognition.face_path_mode
+            ),
             "batching_ratio": round(self._pairing_ratio(), 4),
             "batch_rate": self.batch_rate.snapshot(now=now),
             "target_pair_fps": (
