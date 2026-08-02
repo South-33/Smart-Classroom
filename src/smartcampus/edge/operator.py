@@ -1090,12 +1090,20 @@ class OperatorWindow(QMainWindow):
             rate = (stream.get("processed") or {}).get("current_2s")
             capture_health = stream.get("capture_health") or {}
             capture = capture_health.get("capture") or {}
+            freshness = capture_health.get("capture_freshness") or {}
+            camera_rate = freshness.get("current_delivered_fps")
+            if camera_rate is None:
+                camera_rate = freshness.get("delivered_fps")
+            if camera_rate is None:
+                camera_rate = capture.get("current_2s")
             role = str(camera.get("role") or "").replace("_cam", "").upper()
             resolution = self._stream_resolution(capture_health)
             self.preview_captions[slot_id].setText(
                 f"CAMERA {slot_id} | {role or 'UNASSIGNED'} | "
                 f"{camera.get('name', 'waiting')} | {resolution} | "
-                f"camera {_number(capture.get('current_2s'))} FPS | AI {_number(rate)} FPS"
+                f"camera {_number(camera_rate)} FPS | "
+                f"engine input {_number(capture.get('current_2s'))} FPS | "
+                f"AI {_number(rate)} FPS"
             )
             index = 0 if slot_id == "A" else 1
             self.camera_slot.setItemText(

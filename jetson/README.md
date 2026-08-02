@@ -173,8 +173,10 @@ display rate (10 FPS in the shipped Jetson settings) and checks the status file
 twice per second. It redraws only when a new preview sequence or attendance/state
 signature arrives. The operator client uses the same bounded preview streams at
 10 FPS and status snapshots at 2 Hz; camera controls are cached and requested
-only when the selected camera or engine process changes. Neither desktop client
-polls or owns the camera/model pipeline.
+only when the selected camera or engine process changes. Its preview caption
+separates raw camera delivery, engine-accepted input, and AI processing rates so
+a camera-side delivery issue is not confused with an inference-throughput limit.
+Neither desktop client polls or owns the camera/model pipeline.
 
 For deeper service checks, use the repeatable probes in `jetson/tools/` (for
 example `bash jetson/tools/probe_stack.sh` or `bash jetson/tools/soak_probe.sh`).
