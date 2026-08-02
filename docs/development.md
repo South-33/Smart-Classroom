@@ -190,8 +190,40 @@ For identity A/B replay, add `--registry <enrollment-registry.json>
 --target-label <label>`. The active benchmark selects the compatible registry
 store, records accepted/candidate label counts, and retains a bounded per-track
 identity timeline. Run SCRFD and pose-only as separate fresh processes against
-the same clips; a successful face means an accepted target identity, not merely
-a detector result.
+the same clips; an accepted target label is a registry decision, not independent
+identity ground truth.
+
+For a detector-only, frame-aligned comparison, use
+`tools/benchmark_detector_face_paths.py`. It runs YOLO pose once per native
+frame, creates one SCRFD candidate batch and one calibrated pose-crop batch
+from those exact detections, embeds both batches, and records every match even
+when the quality gate rejects the crop. It does not use ByteTrack, temporal
+memory, or cross-frame deduplication. The report separates crop availability,
+quality-pass coverage, registry-accepted-as-target matches, match/target-score
+and margin distributions, path-only detections, rejection reasons, and per-frame
+batch sizes. Registry acceptance is still not video ground truth; use separately
+annotated target/other material before treating the high-quality registry
+outcome as accuracy.
+
+```powershell
+python tools/benchmark_detector_face_paths.py <video>... `
+  --config .codex/jetson_production_config.json `
+  --registry <enrollment-registry.json> --target-label Phanith `
+  --sample-fps 0 --calibration-json <fitted-calibration.json> `
+  --pose-max-nose-offset-ratio 0.22 `
+  --pose-max-calibration-disagreement-ratio 0.30
+```
+
+When clips use different camera profiles, pass one calibration stream index per
+video with `--calibration-stream-indices 0 1 ...`. With a single enrolled label,
+the report's second-identity score and margin are unsupported and remain null;
+the report calls its headline `registry_accepted_as_target` outcome rather than
+correctness. Ultralytics boxes and pose keypoints are paired by their original
+result index before person filtering or batch compaction, and a box/keypoint
+count mismatch fails the run. Candidate records also carry a heuristic
+face-center containment diagnostic for overlapping-person attribution; it is
+not exhaustive, and absence of an ambiguity flag does not prove that the
+selected SCRFD face belongs to the source person.
 
 The AdaFace probe runs one batch size per fresh process and compares batched
 embeddings with batch-1 references. The pose comparison uses SCRFD as a
@@ -201,10 +233,11 @@ before the hybrid path can replace the production SCRFD default. The active
 replay's `--face-path hybrid` mode is the only path that measures its guarded
 SCRFD fallback and remains a benchmark/shadow option.
 
-The 2026-08-02 Phanith doorway/liveness A/B found equal target-track success on
-the labeled entry windows and on all ten supplemental positive clips where
-either path succeeded. Pose-only retained 94.8% of SCRFD's accepted-frame
-snapshots and improved median paired throughput by about 7% across the twelve
+The 2026-08-02 Phanith doorway/liveness A/B found equal registry-accepted
+Phanith outcomes on the entry windows and on all ten supplemental positive
+clips where either path succeeded. Pose-only retained 94.8% of SCRFD's
+registry-accepted frame snapshots and improved median paired throughput by
+about 7% across the twelve
 supplemental videos. This is sufficient evidence to prefer pose-first for a
 doorway entry candidate, but not to delete SCRFD: the calibration is still
 SCRFD-derived and the set lacks independent impostor/liveness ground truth.

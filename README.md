@@ -278,13 +278,13 @@ multi-session identity/liveness evaluation passes.
 The follow-up 2026-08-02 Jetson identity A/B used the enrolled `Phanith`
 WebFace12M store, the calibrated pose path (`0.22` frontal nose gate and
 `0.30` calibration-disagreement gate), and the same YOLO/ByteTrack/AdaFace
-owner for both variants. On the labeled session-4 outside-camera entry
-windows, pose-only and SCRFD both identified Phanith on both entry events with
-the same accepted-frame coverage. Across the other usable doorway takes,
-pose-only kept the accepted Phanith track on the same or more outside-camera
-fragments; session 3 had no usable person tracks and is excluded from quality
-scoring. Across all twelve supplemental liveness videos, both paths accepted
-the same Phanith track on every clip where either path succeeded (10/10
+owner for both variants. On the session-4 outside-camera entry windows, the
+registry accepted Phanith on both entry events for both paths with the same
+accepted-frame coverage. Across the other usable doorway takes, pose-only
+produced registry acceptance on the same or more outside-camera fragments;
+session 3 had no usable person tracks and is excluded from quality scoring.
+Across all twelve supplemental liveness videos, both paths registry-accepted
+Phanith on every clip where either path succeeded (10/10
 positive clips); pose retained 2,389 versus SCRFD's 2,521 accepted-frame
 snapshots (94.8%) while its median paired throughput was about 7.0% higher.
 No other enrolled label was accepted in these probes. The result supports a
@@ -294,6 +294,25 @@ the probe still used SCRFD-derived calibration, one enrolled identity, and no
 independent impostor/liveness ground truth. These results were run against the
 currently deployed WebFace12M registry; repeat the A/B after the RGB `-rgb-v1`
 enrollment rebuild before changing the production default.
+
+The detector-only follow-up on 2026-08-02 removed ByteTrack and temporal memory:
+each native frame got one YOLO pose result, and every YOLO person fed both the
+production SCRFD path and the calibrated pose crop into separate AdaFace
+batches. Across the twelve liveness videos, SCRFD produced 3,212 high-quality
+Phanith registry matches versus 2,583 for pose; on paired observations SCRFD
+had 652 high-quality matches where pose did not, while pose had 23 where SCRFD
+did not. Among quality-passing candidates, pose's registry-acceptance yield was
+84.6% versus SCRFD's 82.5%, but that is a selected-population diagnostic, not
+intrinsic crop-quality or accuracy evidence; keypoint/gate failures reduced
+candidate availability. On the raw doorway
+camera files, pose produced 854 high-quality registry matches versus SCRFD's
+835, with 190 pose-only versus 171 SCRFD-only high-quality matches. The
+registry contains only Phanith, so these are enrolled-match coverage—not
+independent identity or liveness accuracy. The evidence supports pose-first
+processing as a policy to investigate, with targeted SCRFD recovery when pose
+cannot produce a valid crop; the actual fallback has not yet been benchmarked.
+It does not justify deleting SCRFD or claiming that its cost can be avoided for
+every person in production.
 
 The same pass benchmarked a fixed-shape host/device YOLO buffer path. It
 preserved detections exactly on the real doorway frames but was slower
