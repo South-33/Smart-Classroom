@@ -267,6 +267,17 @@ def _number(value: Any, *, decimals: int = 1, suffix: str = "") -> str:
     return f"{float(value):.{decimals}f}{suffix}"
 
 
+def _short_camera_name(value: Any) -> str:
+    name = str(value or "waiting").strip()
+    if ":" in name:
+        name = name.split(":", 1)[0].strip()
+    if "(" in name:
+        name = name.split("(", 1)[0].strip()
+    if name.endswith(" Camera"):
+        name = name[: -len(" Camera")].strip()
+    return name or "waiting"
+
+
 def _mib(value: Any) -> float | None:
     return None if value is None else float(value) / (1024 * 1024)
 
@@ -1097,13 +1108,11 @@ class OperatorWindow(QMainWindow):
             if camera_rate is None:
                 camera_rate = capture.get("current_2s")
             role = str(camera.get("role") or "").replace("_cam", "").upper()
+            camera_name = _short_camera_name(camera.get("name"))
             resolution = self._stream_resolution(capture_health)
             self.preview_captions[slot_id].setText(
-                f"CAMERA {slot_id} | {role or 'UNASSIGNED'} | "
-                f"{camera.get('name', 'waiting')} | {resolution} | "
-                f"camera {_number(camera_rate)} FPS | "
-                f"engine input {_number(capture.get('current_2s'))} FPS | "
-                f"AI {_number(rate)} FPS"
+                f"{role or 'UNASSIGNED'} | {camera_name} | {resolution} | "
+                f"camera {_number(camera_rate)} FPS | AI {_number(rate)} FPS"
             )
             index = 0 if slot_id == "A" else 1
             self.camera_slot.setItemText(

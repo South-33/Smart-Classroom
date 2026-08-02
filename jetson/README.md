@@ -174,9 +174,10 @@ twice per second. It redraws only when a new preview sequence or attendance/stat
 signature arrives. The operator client uses the same bounded preview streams at
 10 FPS and status snapshots at 2 Hz; camera controls are cached and requested
 only when the selected camera or engine process changes. Its preview caption
-separates raw camera delivery, engine-accepted input, and AI processing rates so
-a camera-side delivery issue is not confused with an inference-throughput limit.
-Neither desktop client polls or owns the camera/model pipeline.
+shows the camera role, shortened camera name, raw camera delivery rate, and AI
+processing rate so a camera-side delivery issue is not confused with an
+inference-throughput limit. Neither desktop client polls or owns the
+camera/model pipeline.
 
 For deeper service checks, use the repeatable probes in `jetson/tools/` (for
 example `bash jetson/tools/probe_stack.sh` or `bash jetson/tools/soak_probe.sh`).
