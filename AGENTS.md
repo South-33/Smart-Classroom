@@ -9,6 +9,7 @@ This is the project's AGENTS.md
 - The capture writer never waits for inference/preview; `ring_no_free_slots` is the backpressure alarm, and scheduler down transitions release obsolete unconsumed leases. Status publication is coalesced off the inference thread with periodically refreshed rolling metrics.
 - AdaFace and browser enrollment share one SCRFD/AdaFace stack and one GPU owner; enrollment admits one job/image between live batches and atomically swaps the matcher after saving.
 - CVLFace IR101 checkpoints use RGB at the AdaFace boundary; persisted `-rgb-v1` namespaces are incompatible with old BGR vectors, so checkpoint changes require rebuilding from retained enrollment media rather than relabeling embeddings.
+- Calibrated pose-only matched both labeled session-4 outside entry windows and all 10 supplemental positive Phanith tracks, but retained 94.8% of SCRFD accepted snapshots; keep pose-first/fallback experimental until the RGB rebuild and independent impostor/liveness labels are tested.
 - Jetson validation uses 25W, cool fan, 816 MHz GPU, and 3199 MHz EMC; never select 918 MHz, and compare cumulative OC3 before/after a run.
 - The Jetson config generator uses a validated 608-pixel runtime detector side with the existing batch-2 pose engine; 640 remains the rollback/replay comparator.
 - Exposure writes go through the camera owner and pre-write frames are rejected; ELP settle/reversal are 0.8/2.5 seconds, while B0497 uses a 150/180 (15/18 ms) manual shutter target/ceiling at 30 FPS and firmware auto handles darker scenes after gain saturation.

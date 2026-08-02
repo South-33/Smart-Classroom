@@ -34,7 +34,7 @@ from smartcampus.backends.pose_face_crop import (  # noqa: E402
 from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
 from smartcampus.edge.recognition import RecognitionPipeline  # noqa: E402
-from smartcampus.identity import EnrollmentStore  # noqa: E402
+from smartcampus.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
 
 
 class _ReservoirSamples:
@@ -124,6 +124,16 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("video_b", type=Path)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--registry", type=Path, required=True)
+    parser.add_argument(
+        "--target-label",
+        help="Expected identity label for positive face-ID accounting (for example, Phanith).",
+    )
+    parser.add_argument(
+        "--max-identity-observations",
+        type=int,
+        default=100_000,
+        help="Bound the optional per-snapshot identity timeline retained in the report.",
+    )
     parser.add_argument("--sample-fps", type=float, default=30.0)
     parser.add_argument("--warmup-pairs", type=int, default=15)
     parser.add_argument("--max-pairs", type=int, default=180)
@@ -234,7 +244,18 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             )
             for stream_index in range(2)
         ]
-    store = EnrollmentStore.load(args.registry)
+    registry = EnrollmentRegistry.load(args.registry)
+    if not registry.stores:
+        legacy_store = EnrollmentStore.load(args.registry)
+        if legacy_store.embedding_backend is not None:
+            registry = EnrollmentRegistry({legacy_store.embedding_backend: legacy_store})
+    store = registry.get_store(source_embedder.backend_id)
+    if args.target_label is not None and not store.has_label(args.target_label):
+        available = ", ".join(store.labels()) or "none"
+        raise RuntimeError(
+            f"Target identity '{args.target_label}' is not present in the compatible "
+            f"enrollment backend '{source_embedder.backend_id}'. Available: {available}"
+        )
     pipelines = [
         RecognitionPipeline(config, store, pipeline_embedders[index])
         for index in range(2)
@@ -263,6 +284,14 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     active_streams = [0, 0]
     track_observations = [0, 0]
     unique_track_ids = [set(), set()]
+    target_candidate_frames = [0, 0]
+    target_accepted_frames = [0, 0]
+    target_candidate_track_ids = [set(), set()]
+    target_accepted_track_ids = [set(), set()]
+    target_first_acceptances: list[dict[str, object]] = []
+    accepted_label_frames: dict[str, int] = {}
+    candidate_label_frames: dict[str, int] = {}
+    identity_timeline: list[dict[str, object]] = []
     timed_pairs = 0
     warmup_pairs = 0
     pair_index = 0
@@ -315,13 +344,15 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             embed_ms = (time.perf_counter() - embed_started) * 1000.0
             observation_offset = 0
             resolve_match_ms = 0.0
+            snapshots_by_stream = []
             for index, item in enumerate(prepared):
                 count = len(item.candidates)
                 started = time.perf_counter()
-                pipelines[index].resolve(
+                snapshots = pipelines[index].resolve(
                     item,
                     observations[observation_offset:observation_offset + count],
                 )
+                snapshots_by_stream.append(snapshots)
                 resolve_match_ms += (time.perf_counter() - started) * 1000.0
                 observation_offset += count
 
@@ -348,6 +379,58 @@ def run(args: argparse.Namespace) -> dict[str, object]:
                     active_streams[index] += 1
                 track_observations[index] += len(result.person_tracks)
                 unique_track_ids[index].update(track.track_id for track in result.person_tracks)
+            for index, snapshots in enumerate(snapshots_by_stream):
+                for snapshot in snapshots:
+                    if (
+                        args.target_label is not None
+                        and len(identity_timeline) < max(0, args.max_identity_observations)
+                    ):
+                        identity_timeline.append(
+                            {
+                                "stream": index,
+                                "pair_index": pair_index,
+                                "track_id": int(snapshot.track_id),
+                                "candidate_label": snapshot.candidate_label,
+                                "candidate_score": snapshot.candidate_score,
+                                "decision_label": snapshot.decision_label,
+                                "decision_status": snapshot.decision_status,
+                                "decision_score": snapshot.decision_score,
+                                "is_known": snapshot.is_known,
+                                "face_checks": snapshot.face_checks,
+                                "face_quality_score": snapshot.face_quality_score,
+                                "face_rejection_reason": snapshot.face_rejection_reason,
+                            }
+                        )
+                    if snapshot.candidate_label is not None:
+                        candidate_label_frames[snapshot.candidate_label] = (
+                            candidate_label_frames.get(snapshot.candidate_label, 0) + 1
+                        )
+                    if snapshot.is_known and snapshot.decision_label is not None:
+                        accepted_label_frames[snapshot.decision_label] = (
+                            accepted_label_frames.get(snapshot.decision_label, 0) + 1
+                        )
+                    if args.target_label is None:
+                        continue
+                    if snapshot.candidate_label == args.target_label:
+                        target_candidate_frames[index] += 1
+                        target_candidate_track_ids[index].add(snapshot.track_id)
+                    if (
+                        snapshot.is_known
+                        and snapshot.decision_status == "accepted"
+                        and snapshot.decision_label == args.target_label
+                    ):
+                        target_accepted_frames[index] += 1
+                        if snapshot.track_id not in target_accepted_track_ids[index]:
+                            target_first_acceptances.append(
+                                {
+                                    "stream": index,
+                                    "track_id": int(snapshot.track_id),
+                                    "pair_index": pair_index,
+                                    "frame_index": int(snapshot.frame_index),
+                                    "score": snapshot.decision_score,
+                                }
+                            )
+                        target_accepted_track_ids[index].add(snapshot.track_id)
             for index, item in enumerate(prepared):
                 checks_by_stream[index] += sum(candidate.evidence.face_checks > 0 for candidate in item.candidates)
                 candidates_by_stream[index] += len(item.candidates)
@@ -360,6 +443,8 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     result = {
         "config": str(args.config),
         "registry": str(args.registry),
+        "embedding_backend": source_embedder.backend_id,
+        "target_label": args.target_label,
         "videos": [str(args.video_a), str(args.video_b)],
         "face_path": args.face_path,
         "pose_calibration": {
@@ -413,9 +498,25 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "face_candidates_by_stream": [value / max(1, timed_pairs) for value in candidates_by_stream],
         "face_checks_by_stream": [value / max(1, timed_pairs) for value in checks_by_stream],
         "enrollment_count": store.identity_count(),
+        "enrollment_labels": store.labels(),
+        "identity_outcomes": {
+            "candidate_label_frame_counts": dict(sorted(candidate_label_frames.items())),
+            "accepted_label_frame_counts": dict(sorted(accepted_label_frames.items())),
+            "target_candidate_frames_by_stream": target_candidate_frames,
+            "target_accepted_frames_by_stream": target_accepted_frames,
+            "target_candidate_track_counts_by_stream": [
+                len(track_ids) for track_ids in target_candidate_track_ids
+            ],
+            "target_accepted_track_counts_by_stream": [
+                len(track_ids) for track_ids in target_accepted_track_ids
+            ],
+            "target_first_acceptances": target_first_acceptances,
+            "timeline_count": len(identity_timeline),
+            "identity_timeline": identity_timeline,
+        },
         "limitations": [
             "Recorded decode, preview, exposure, passage, and status publication are omitted; their live metrics must be added for the final soak.",
-            "The paired clips exercise the shared AdaFace owner but do not provide face-identity ground truth.",
+            "Target identity accounting assumes the requested label is the subject visible in the replay; it does not infer identity ground truth from the video.",
         ],
     }
     pose_embedders = [

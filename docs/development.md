@@ -186,6 +186,13 @@ python tools/compare_pose_face_crop.py <camera-a-clip> <camera-b-clip> `
   --pose-max-calibration-disagreement-ratio 0.30
 ```
 
+For identity A/B replay, add `--registry <enrollment-registry.json>
+--target-label <label>`. The active benchmark selects the compatible registry
+store, records accepted/candidate label counts, and retains a bounded per-track
+identity timeline. Run SCRFD and pose-only as separate fresh processes against
+the same clips; a successful face means an accepted target identity, not merely
+a detector result.
+
 The AdaFace probe runs one batch size per fresh process and compares batched
 embeddings with batch-1 references. The pose comparison uses SCRFD as a
 diagnostic proxy, reports camera-specific calibration when present, and must
@@ -193,6 +200,16 @@ be paired with human landmark labels plus genuine/impostor/liveness outcomes
 before the hybrid path can replace the production SCRFD default. The active
 replay's `--face-path hybrid` mode is the only path that measures its guarded
 SCRFD fallback and remains a benchmark/shadow option.
+
+The 2026-08-02 Phanith doorway/liveness A/B found equal target-track success on
+the labeled entry windows and on all ten supplemental positive clips where
+either path succeeded. Pose-only retained 94.8% of SCRFD's accepted-frame
+snapshots and improved median paired throughput by about 7% across the twelve
+supplemental videos. This is sufficient evidence to prefer pose-first for a
+doorway entry candidate, but not to delete SCRFD: the calibration is still
+SCRFD-derived and the set lacks independent impostor/liveness ground truth.
+Keep any fallback narrowly scoped to plausible frontal recovery, and repeat
+the A/B after the RGB `-rgb-v1` enrollment rebuild.
 
 The Jetson front door reports each deploy phase duration and can reload the
 detached kiosk/operator clients with `jetson deploy -RestartClients`. The normal

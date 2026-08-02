@@ -264,7 +264,7 @@ about 102.6 ms and reserved 372 MiB, so it was rejected. The default Jetson
 cap is now four; `SMARTCAMPUS_ADAFACE_MAX_BATCH_SIZE=2` remains an explicit
 rollback/probe override.
 
-The pose-keypoint face-crop experiment is intentionally still shadow-only.
+The pose-keypoint face-crop experiment remains outside the production default.
 Ungated three-point crops were about 23% faster but changed quality decisions
 on low-light/profile material. Camera-profile calibration plus confidence,
 frontal, and calibration-disagreement gates produced exact SCRFD quality
@@ -274,6 +274,26 @@ clip set still dropped pose-vs-SCRFD embedding cosine to a 0.941 median, and
 SCRFD is the calibration proxy rather than human landmark ground truth. The
 hybrid remains an explicit benchmark path with SCRFD fallback until a labeled
 multi-session identity/liveness evaluation passes.
+
+The follow-up 2026-08-02 Jetson identity A/B used the enrolled `Phanith`
+WebFace12M store, the calibrated pose path (`0.22` frontal nose gate and
+`0.30` calibration-disagreement gate), and the same YOLO/ByteTrack/AdaFace
+owner for both variants. On the labeled session-4 outside-camera entry
+windows, pose-only and SCRFD both identified Phanith on both entry events with
+the same accepted-frame coverage. Across the other usable doorway takes,
+pose-only kept the accepted Phanith track on the same or more outside-camera
+fragments; session 3 had no usable person tracks and is excluded from quality
+scoring. Across all twelve supplemental liveness videos, both paths accepted
+the same Phanith track on every clip where either path succeeded (10/10
+positive clips); pose retained 2,389 versus SCRFD's 2,521 accepted-frame
+snapshots (94.8%) while its median paired throughput was about 7.0% higher.
+No other enrolled label was accepted in these probes. The result supports a
+pose-first doorway path rather than paying SCRFD for every person, but the
+SCRFD fallback remains useful for a narrow, plausible-frontal recovery case:
+the probe still used SCRFD-derived calibration, one enrolled identity, and no
+independent impostor/liveness ground truth. These results were run against the
+currently deployed WebFace12M registry; repeat the A/B after the RGB `-rgb-v1`
+enrollment rebuild before changing the production default.
 
 The same pass benchmarked a fixed-shape host/device YOLO buffer path. It
 preserved detections exactly on the real doorway frames but was slower
