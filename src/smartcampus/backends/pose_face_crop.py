@@ -1,0 +1,566 @@
+"""Experimental face crops derived from the production pose keypoints.
+
+This module deliberately stays behind an explicit benchmark path.  COCO pose
+provides eyes and nose, but not the five face landmarks used by SCRFD.  The
+helpers below therefore produce a calibrated three-point alignment and expose
+the same detection shape consumed by :class:`AdaFaceEmbedder`; callers can
+compare it with SCRFD without changing the production default.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+import json
+from pathlib import Path
+import time
+
+import cv2
+import numpy as np
+
+from ..config import FaceConfig
+from ..pose import estimate_face_pose
+from ..types import PersonTrack
+from ..utils import blur_score, brightness_score, clamp_box
+from .adaface_embedder import _FaceDetection, AdaFaceEmbedder
+
+
+POSE_NOSE = 0
+POSE_LEFT_EYE = 1
+POSE_RIGHT_EYE = 2
+
+# AdaFace uses the ArcFace 112x112 landmark convention.  The source landmarks
+# are intentionally kept to eyes+nose for the pose experiment; the two mouth
+# points are predicted only after the transform has been fitted.
+ADAFACE_LANDMARKS = np.asarray(
+    [
+        [38.2946, 51.6963],
+        [73.5318, 51.5014],
+        [56.0252, 71.7366],
+        [41.5493, 92.3655],
+        [70.7299, 92.2041],
+    ],
+    dtype=np.float32,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class PoseFaceCalibration:
+    """Geometry and confidence gates for a pose-derived face candidate."""
+
+    min_keypoint_confidence: float = 0.45
+    min_eye_span_ratio: float = 0.025
+    max_nose_offset_ratio: float | None = None
+    max_calibration_disagreement_ratio: float | None = None
+    target_eye_nose: tuple[tuple[float, float], ...] = (
+        (38.2946, 51.6963),
+        (73.5318, 51.5014),
+        (56.0252, 71.7366),
+    )
+    # Optional diagnostic model fitted from pose points to SCRFD's five-point
+    # landmarks.  It is deliberately not populated by the production config.
+    # The tuple form keeps this calibration immutable and JSON-friendly.
+    landmark_coefficients: tuple[tuple[float, ...], ...] | None = None
+    # Optional camera/stream-specific diagnostic models.  A production caller
+    # must bind the selected stream explicitly; the global model remains the
+    # safe fallback for experiments that do not have a camera profile.
+    stream_landmark_coefficients: tuple[
+        tuple[int, tuple[tuple[float, ...], ...]], ...
+    ] = ()
+
+    def target_points(self) -> np.ndarray:
+        points = np.asarray(self.target_eye_nose, dtype=np.float32)
+        if points.shape != (3, 2) or not np.isfinite(points).all():
+            raise ValueError("target_eye_nose must contain three finite 2D points")
+        return points
+
+    @classmethod
+    def from_json(
+        cls,
+        path: str | Path,
+        *,
+        min_keypoint_confidence: float = 0.45,
+        min_eye_span_ratio: float = 0.025,
+        max_nose_offset_ratio: float | None = None,
+        max_calibration_disagreement_ratio: float | None = None,
+    ) -> "PoseFaceCalibration":
+        """Load an explicitly fitted, experimental calibration model."""
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        model = payload.get("model")
+        if not isinstance(model, dict):
+            raise ValueError("calibration payload must contain a model object")
+
+        def parse_coefficients(raw: object, label: str) -> tuple[tuple[float, ...], ...]:
+            if not isinstance(raw, list) or len(raw) != 7:
+                raise ValueError(f"{label} must contain seven coefficient rows")
+            normalized: list[tuple[float, ...]] = []
+            for row in raw:
+                if not isinstance(row, list) or len(row) != 10:
+                    raise ValueError(
+                        f"{label} coefficient rows must contain ten values"
+                    )
+                values = tuple(float(value) for value in row)
+                if not np.isfinite(values).all():
+                    raise ValueError(f"{label} coefficients must be finite")
+                normalized.append(values)
+            return tuple(normalized)
+
+        global_coefficients = parse_coefficients(
+            model.get("global_coefficients"),
+            "global_coefficients",
+        )
+        stream_coefficients: list[tuple[int, tuple[tuple[float, ...], ...]]] = []
+        raw_stream_coefficients = model.get("stream_coefficients", {})
+        if raw_stream_coefficients is not None:
+            if not isinstance(raw_stream_coefficients, dict):
+                raise ValueError("stream_coefficients must be an object")
+            for raw_index, raw_coefficients in raw_stream_coefficients.items():
+                try:
+                    stream_index = int(raw_index)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("stream calibration keys must be integers") from exc
+                stream_coefficients.append(
+                    (
+                        stream_index,
+                        parse_coefficients(raw_coefficients, f"stream_{stream_index}"),
+                    )
+                )
+        return cls(
+            min_keypoint_confidence=float(min_keypoint_confidence),
+            min_eye_span_ratio=float(min_eye_span_ratio),
+            max_nose_offset_ratio=(
+                None
+                if max_nose_offset_ratio is None
+                else float(max_nose_offset_ratio)
+            ),
+            max_calibration_disagreement_ratio=(
+                None
+                if max_calibration_disagreement_ratio is None
+                else float(max_calibration_disagreement_ratio)
+            ),
+            landmark_coefficients=global_coefficients,
+            stream_landmark_coefficients=tuple(sorted(stream_coefficients)),
+        )
+
+    def for_stream(self, stream_index: int | None) -> "PoseFaceCalibration":
+        """Return the camera-specific model, or this calibration if absent."""
+        if stream_index is None or not self.stream_landmark_coefficients:
+            return self
+        for candidate_index, coefficients in self.stream_landmark_coefficients:
+            if candidate_index == int(stream_index):
+                return replace(
+                    self,
+                    landmark_coefficients=coefficients,
+                    stream_landmark_coefficients=(),
+                )
+        return self
+
+    def predict_landmarks(
+        self,
+        pose_eye_nose: np.ndarray,
+        person_bbox: tuple[int, int, int, int],
+    ) -> np.ndarray | None:
+        """Predict five full-frame landmarks from normalized pose points."""
+        if self.landmark_coefficients is None:
+            return None
+        try:
+            points = np.asarray(pose_eye_nose, dtype=np.float64).reshape(3, 2)
+            bbox = np.asarray(person_bbox, dtype=np.float64).reshape(4)
+        except (TypeError, ValueError):
+            return None
+        if not np.isfinite(points).all() or not np.isfinite(bbox).all():
+            return None
+        x1, y1, x2, y2 = bbox
+        width = max(1.0, x2 - x1)
+        height = max(1.0, y2 - y1)
+        normalized = points.copy()
+        normalized[:, 0] = (normalized[:, 0] - x1) / width
+        normalized[:, 1] = (normalized[:, 1] - y1) / height
+        features = np.concatenate([normalized.reshape(-1), [1.0]])
+        coefficients = np.asarray(self.landmark_coefficients, dtype=np.float64)
+        predicted = (features @ coefficients).reshape(5, 2)
+        predicted[:, 0] = predicted[:, 0] * width + x1
+        predicted[:, 1] = predicted[:, 1] * height + y1
+        if not np.isfinite(predicted).all():
+            return None
+        return predicted.astype(np.float32)
+
+
+def _normalize_eye_nose(points: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """Normalize already-selected [left eye, right eye, nose] points."""
+    if points.ndim != 2 or points.shape[0] < 3 or points.shape[1] < 2:
+        return None
+    selected = np.asarray([0, 1, 2], dtype=np.int64)
+    if points.shape[1] >= 3:
+        confidence = points[selected, 2].copy()
+    else:
+        confidence = np.ones(3, dtype=np.float32)
+    coordinates = points[selected, :2].copy()
+    if not np.isfinite(coordinates).all() or not np.isfinite(confidence).all():
+        return None
+    # Mirrored input or an occasional left/right pose swap should not make the
+    # alignment reflect the face.  The face model consumes image-left first.
+    if coordinates[0, 0] > coordinates[1, 0]:
+        coordinates[[0, 1]] = coordinates[[1, 0]]
+        confidence[[0, 1]] = confidence[[1, 0]]
+    return coordinates, confidence
+
+
+def _ordered_pose_eye_nose(keypoints: object) -> tuple[np.ndarray, np.ndarray] | None:
+    """Return COCO pose eye/nose coordinates and confidences in image order."""
+    try:
+        points = np.asarray(keypoints, dtype=np.float32)
+    except (TypeError, ValueError):
+        return None
+    if points.ndim != 2 or points.shape[0] <= POSE_RIGHT_EYE or points.shape[1] < 2:
+        return None
+    selected = np.asarray(
+        [POSE_LEFT_EYE, POSE_RIGHT_EYE, POSE_NOSE],
+        dtype=np.int64,
+    )
+    return _normalize_eye_nose(points[selected])
+
+
+def align_from_three_points(
+    frame: np.ndarray,
+    source_landmarks: np.ndarray,
+    calibration: PoseFaceCalibration | None = None,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Return an AdaFace crop and predicted five landmarks.
+
+    ``source_landmarks`` must contain image-space left eye, right eye, and
+    nose points.  A similarity transform maps them to the canonical AdaFace
+    eye/nose locations; the same transform predicts the mouth points used by
+    the existing quality gate.  ``None`` means the geometry cannot be solved.
+    """
+    calibration = calibration or PoseFaceCalibration()
+    solved = _solve_three_point_landmarks(source_landmarks, calibration)
+    if solved is None:
+        return None
+    transform, predicted = solved
+    aligned = cv2.warpAffine(
+        frame,
+        transform,
+        (112, 112),
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=0.0,
+    )
+    return aligned, predicted.astype(np.float32)
+
+
+def _solve_three_point_landmarks(
+    source_landmarks: np.ndarray,
+    calibration: PoseFaceCalibration,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    try:
+        points = np.asarray(source_landmarks, dtype=np.float32)
+    except (TypeError, ValueError):
+        return None
+    # SCRFD returns [left eye, right eye, nose, left mouth, right mouth].
+    # Callers of this helper therefore use the first three points directly.
+    ordered = _normalize_eye_nose(points)
+    if ordered is None:
+        return None
+    source, _confidence = ordered
+    transform, _inliers = cv2.estimateAffinePartial2D(
+        source,
+        calibration.target_points(),
+        method=cv2.LMEDS,
+    )
+    if transform is None or not np.isfinite(transform).all():
+        return None
+    inverse = cv2.invertAffineTransform(transform)
+    predicted = cv2.transform(ADAFACE_LANDMARKS[None, :, :], inverse)[0]
+    if not np.isfinite(predicted).all():
+        return None
+    return transform, predicted.astype(np.float32)
+
+
+def predict_three_point_landmarks(
+    source_landmarks: np.ndarray,
+    calibration: PoseFaceCalibration | None = None,
+) -> np.ndarray | None:
+    """Return the five landmarks implied by an uncalibrated similarity crop."""
+    solved = _solve_three_point_landmarks(
+        source_landmarks,
+        calibration or PoseFaceCalibration(),
+    )
+    return None if solved is None else solved[1]
+
+
+def align_from_calibrated_pose(
+    frame: np.ndarray,
+    source_landmarks: np.ndarray,
+    person_bbox: tuple[int, int, int, int],
+    calibration: PoseFaceCalibration,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Align with an optional pose-to-five-point calibration model."""
+    ordered = _normalize_eye_nose(np.asarray(source_landmarks, dtype=np.float32))
+    if ordered is None:
+        return None
+    source, _confidence = ordered
+    predicted = calibration.predict_landmarks(source, person_bbox)
+    if predicted is None:
+        return align_from_three_points(frame, source, calibration)
+    transform, _inliers = cv2.estimateAffinePartial2D(
+        predicted,
+        ADAFACE_LANDMARKS,
+        method=cv2.LMEDS,
+    )
+    if transform is None or not np.isfinite(transform).all():
+        return align_from_three_points(frame, source, calibration)
+    aligned = cv2.warpAffine(
+        frame,
+        transform,
+        (112, 112),
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=0.0,
+    )
+    return aligned, predicted
+
+
+def _predicted_face_bbox(
+    landmarks: np.ndarray,
+    eye_span: float,
+    frame_shape: tuple[int, ...],
+) -> tuple[int, int, int, int] | None:
+    """Build a conservative source-frame face box around predicted points."""
+    if eye_span <= 0.0 or landmarks.shape != (5, 2):
+        return None
+    x_min = float(landmarks[:, 0].min()) - eye_span * 0.34
+    x_max = float(landmarks[:, 0].max()) + eye_span * 0.34
+    y_min = float(landmarks[:, 1].min()) - eye_span * 0.62
+    y_max = float(landmarks[:, 1].max()) + eye_span * 0.44
+    height, width = frame_shape[:2]
+    box = clamp_box(
+        (round(x_min), round(y_min), round(x_max), round(y_max)),
+        int(width),
+        int(height),
+    )
+    return box if box[2] > box[0] and box[3] > box[1] else None
+
+
+def pose_face_detection(
+    frame: np.ndarray,
+    track: PersonTrack,
+    face_config: FaceConfig,
+    calibration: PoseFaceCalibration | None = None,
+) -> tuple[_FaceDetection | None, str | None]:
+    """Create an AdaFace-compatible candidate without invoking SCRFD."""
+    calibration = calibration or PoseFaceCalibration()
+    ordered = _ordered_pose_eye_nose(track.pose_keypoints)
+    if ordered is None:
+        return None, "Pose face keypoints unavailable"
+    source, confidence = ordered
+    if float(confidence.min()) < calibration.min_keypoint_confidence:
+        return None, "Pose face keypoints below confidence"
+    track_width = max(1.0, float(track.bbox[2] - track.bbox[0]))
+    eye_span = float(np.linalg.norm(source[0] - source[1]))
+    if eye_span < max(
+        float(face_config.min_face_size) * 0.4,
+        track_width * calibration.min_eye_span_ratio,
+    ):
+        return None, "Pose eyes too close"
+    if calibration.max_nose_offset_ratio is not None:
+        eye_mid_x = float((source[0, 0] + source[1, 0]) * 0.5)
+        nose_offset_ratio = abs(float(source[2, 0]) - eye_mid_x) / max(eye_span, 1e-6)
+        if nose_offset_ratio > calibration.max_nose_offset_ratio:
+            return None, "Pose nose offset exceeds frontal gate"
+    if (
+        calibration.max_calibration_disagreement_ratio is not None
+        and calibration.landmark_coefficients is not None
+    ):
+        direct_landmarks = predict_three_point_landmarks(source, calibration)
+        calibrated_landmarks = calibration.predict_landmarks(source, track.bbox)
+        if direct_landmarks is None or calibrated_landmarks is None:
+            return None, "Pose calibration unavailable"
+        calibrated_eye_span = float(
+            np.linalg.norm(calibrated_landmarks[0] - calibrated_landmarks[1])
+        )
+        disagreement = float(
+            np.linalg.norm(calibrated_landmarks - direct_landmarks, axis=1).mean()
+        ) / max(calibrated_eye_span, 1e-6)
+        if disagreement > calibration.max_calibration_disagreement_ratio:
+            return None, "Pose calibration disagreement exceeds gate"
+
+    aligned_result = align_from_calibrated_pose(
+        frame,
+        source,
+        track.bbox,
+        calibration,
+    )
+    if aligned_result is None:
+        return None, "Pose face alignment unavailable"
+    aligned, landmarks = aligned_result
+    bbox = _predicted_face_bbox(landmarks, eye_span, frame.shape)
+    if bbox is None:
+        return None, "Pose face box unavailable"
+    x1, y1, x2, y2 = bbox
+    crop = frame[y1:y2, x1:x2]
+    if crop.size == 0:
+        return None, "Pose face crop unavailable"
+    face_size = min(x2 - x1, y2 - y1)
+    pose = estimate_face_pose(
+        landmarks,
+        frame.shape[:2],
+        face_size,
+        face_config.enrollment_pose,
+    )
+    return (
+        _FaceDetection(
+            bbox=bbox,
+            confidence=float(confidence.min()),
+            blur_score=float(blur_score(crop)),
+            brightness_score=float(brightness_score(crop)),
+            crop=crop,
+            aligned=aligned,
+            pose=pose,
+            landmarks=landmarks,
+        ),
+        None,
+    )
+
+
+def _track_crop(
+    frame: np.ndarray,
+    track: PersonTrack,
+    face_config: FaceConfig,
+) -> tuple[np.ndarray | None, tuple[int, int], str | None]:
+    """Match RecognitionPipeline's existing SCRFD crop exactly."""
+    frame_height, frame_width = frame.shape[:2]
+    x1, y1, x2, y2 = clamp_box(track.bbox, frame_width, frame_height)
+    head_height = max(
+        face_config.min_face_size,
+        min(y2 - y1, round((y2 - y1) * 0.72)),
+    )
+    crop = frame[y1 : y1 + head_height, x1:x2]
+    if (
+        crop.size == 0
+        or crop.shape[0] < face_config.min_face_size
+        or crop.shape[1] < face_config.min_face_size
+    ):
+        return None, (x1, y1), "Track crop unavailable"
+    return crop, (x1, y1), None
+
+
+class PoseKeypointFaceEmbedder:
+    """Delegate AdaFace to an owner while selecting pose or SCRFD candidates."""
+
+    def __init__(
+        self,
+        source: AdaFaceEmbedder,
+        *,
+        mode: str = "pose",
+        calibration: PoseFaceCalibration | None = None,
+        stream_index: int | None = None,
+    ) -> None:
+        if mode not in {"pose", "hybrid"}:
+            raise ValueError("mode must be 'pose' or 'hybrid'")
+        self.source = source
+        self.mode = mode
+        self.calibration = calibration or PoseFaceCalibration()
+        self.stream_index = stream_index
+        self.face_config = source.face_config
+        self.backend_id = source.backend_id
+        self.pose_attempts = 0
+        self.pose_accepted = 0
+        self.pose_rejected = 0
+        self.scrfd_fallbacks = 0
+        self.pose_detection_ms = 0.0
+        self.pose_detection_samples = 0
+        self.scrfd_fallback_ms = 0.0
+        self.scrfd_fallback_samples = 0
+
+    def reset_path_metrics(self) -> None:
+        """Drop warm-up timing so replay reports represent timed pairs."""
+        self.pose_attempts = 0
+        self.pose_accepted = 0
+        self.pose_rejected = 0
+        self.scrfd_fallbacks = 0
+        self.pose_detection_ms = 0.0
+        self.pose_detection_samples = 0
+        self.scrfd_fallback_ms = 0.0
+        self.scrfd_fallback_samples = 0
+
+    def detect_best_for_track(
+        self,
+        frame: np.ndarray,
+        track: PersonTrack,
+    ) -> tuple[_FaceDetection | None, tuple[int, int], str | None]:
+        self.pose_attempts += 1
+        calibration = self.calibration.for_stream(self.stream_index)
+        pose_started = time.perf_counter()
+        detection, rejection = pose_face_detection(
+            frame,
+            track,
+            self.face_config,
+            calibration,
+        )
+        self.pose_detection_ms += (time.perf_counter() - pose_started) * 1000.0
+        self.pose_detection_samples += 1
+        if detection is not None:
+            self.pose_accepted += 1
+            return detection, (0, 0), None
+        self.pose_rejected += 1
+        if self.mode != "hybrid":
+            return None, (0, 0), rejection
+        crop, offset, crop_rejection = _track_crop(frame, track, self.face_config)
+        if crop is None:
+            return None, offset, crop_rejection
+        self.scrfd_fallbacks += 1
+        scrfd_started = time.perf_counter()
+        detection, scrfd_rejection = self.source.detect_best(crop)
+        self.scrfd_fallback_ms += (time.perf_counter() - scrfd_started) * 1000.0
+        self.scrfd_fallback_samples += 1
+        return detection, offset, scrfd_rejection or rejection
+
+    def embed_detections_batch(self, detections: list[_FaceDetection]):
+        return self.source.embed_detections_batch(detections)
+
+    def close(self) -> None:
+        self.source.close()
+
+
+class ThreePointScrfdFaceEmbedder:
+    """SCRFD detector with three-point alignment as a controlled experiment."""
+
+    def __init__(
+        self,
+        source: AdaFaceEmbedder,
+        calibration: PoseFaceCalibration | None = None,
+    ) -> None:
+        self.source = source
+        self.calibration = calibration or PoseFaceCalibration()
+        self.face_config = source.face_config
+        self.backend_id = source.backend_id
+
+    def detect_best(self, frame: np.ndarray):
+        detection, rejection = self.source.detect_best(frame)
+        if detection is None:
+            return None, rejection
+        aligned_result = align_from_three_points(
+            detection.crop,
+            detection.landmarks,
+            self.calibration,
+        )
+        if aligned_result is None:
+            return None, "SCRFD three-point alignment unavailable"
+        aligned, _predicted = aligned_result
+        return (
+            _FaceDetection(
+                bbox=detection.bbox,
+                confidence=detection.confidence,
+                blur_score=detection.blur_score,
+                brightness_score=detection.brightness_score,
+                crop=detection.crop,
+                aligned=aligned,
+                pose=detection.pose,
+                landmarks=detection.landmarks,
+            ),
+            None,
+        )
+
+    def embed_detections_batch(self, detections: list[_FaceDetection]):
+        return self.source.embed_detections_batch(detections)
+
+    def close(self) -> None:
+        self.source.close()

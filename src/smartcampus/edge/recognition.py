@@ -278,6 +278,9 @@ class RecognitionPipeline:
         frame: np.ndarray,
         track: PersonTrack,
     ) -> tuple[Any | None, tuple[int, int], str | None]:
+        track_detector = getattr(self.face_embedder, "detect_best_for_track", None)
+        if track_detector is not None:
+            return track_detector(frame, track)
         frame_height, frame_width = frame.shape[:2]
         x1, y1, x2, y2 = clamp_box(track.bbox, frame_width, frame_height)
         head_height = max(

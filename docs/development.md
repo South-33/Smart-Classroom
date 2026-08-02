@@ -163,12 +163,36 @@ combined median batches/s (29 per camera), 100% paired batches, zero ring or
 reader failures, stable RSS, sub-60 C temperatures, and unchanged OC3. A
 face-heavy 570-pair replay found no repeatable end-to-end gain from overlapping
 the two SCRFD calls, so that concurrency experiment was removed. AdaFace's
-warmed batch-1 and batch-2 CUDA input buffers are reused instead; direct output
-comparison was bit-identical.
+warmed batch-1 through batch-4 CUDA input buffers are reused instead; direct output
+comparison was bit-identical. The batch-4 cap was also validated on distinct
+face crops and under the live Jetson memory budget.
 
 The active replay harness refuses to run while `smartcampus-engine.service` is
 active. This prevents a second model owner from exhausting unified memory and
 keeps a failed benchmark from being confused with pipeline performance.
+
+For heavy-scene face-path work, keep the production engine stopped and use the
+experimental probes explicitly:
+
+```powershell
+python tools/benchmark_adaface_batch_sizes.py <clip> `
+  --config .codex/jetson_production_config.json --batch-size 4 `
+  --warmup 20 --iterations 300 --output output/adaface-batch-4.json
+
+python tools/compare_pose_face_crop.py <camera-a-clip> <camera-b-clip> `
+  --config .codex/jetson_production_config.json `
+  --calibration-json <fitted-calibration.json> `
+  --pose-max-nose-offset-ratio 0.22 `
+  --pose-max-calibration-disagreement-ratio 0.30
+```
+
+The AdaFace probe runs one batch size per fresh process and compares batched
+embeddings with batch-1 references. The pose comparison uses SCRFD as a
+diagnostic proxy, reports camera-specific calibration when present, and must
+be paired with human landmark labels plus genuine/impostor/liveness outcomes
+before the hybrid path can replace the production SCRFD default. The active
+replay's `--face-path hybrid` mode is the only path that measures its guarded
+SCRFD fallback and remains a benchmark/shadow option.
 
 The Jetson front door reports each deploy phase duration and can reload the
 detached kiosk/operator clients with `jetson deploy -RestartClients`. The normal

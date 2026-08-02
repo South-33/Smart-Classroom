@@ -1,0 +1,187 @@
+from __future__ import annotations
+
+import json
+
+import numpy as np
+
+from smartcampus.backends.pose_face_crop import (
+    PoseFaceCalibration,
+    align_from_three_points,
+    pose_face_detection,
+)
+from smartcampus.config import FaceConfig
+from smartcampus.types import PersonTrack
+
+
+def _pose_points(confidence: float = 0.95) -> tuple[tuple[float, float, float], ...]:
+    points = np.zeros((17, 3), dtype=np.float32)
+    points[0] = (320.0, 220.0, confidence)
+    points[1] = (285.0, 205.0, confidence)
+    points[2] = (355.0, 205.0, confidence)
+    points[5] = (235.0, 420.0, confidence)
+    points[6] = (405.0, 420.0, confidence)
+    return tuple(tuple(float(value) for value in point) for point in points)
+
+
+def test_three_point_alignment_maps_to_ad_face_canvas() -> None:
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+    source = np.asarray(
+        [
+            [285.0, 205.0],
+            [355.0, 205.0],
+            [320.0, 245.0],
+        ],
+        dtype=np.float32,
+    )
+
+    result = align_from_three_points(frame, source)
+
+    assert result is not None
+    aligned, landmarks = result
+    assert aligned.shape == (112, 112, 3)
+    assert landmarks.shape == (5, 2)
+    assert np.isfinite(landmarks).all()
+    np.testing.assert_allclose(landmarks[:3], source, atol=1.0)
+
+
+def test_three_point_alignment_uses_scrfd_landmark_order() -> None:
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+    scrfd_landmarks = np.asarray(
+        [
+            [285.0, 205.0],
+            [355.0, 205.0],
+            [320.0, 245.0],
+            [295.0, 285.0],
+            [345.0, 285.0],
+        ],
+        dtype=np.float32,
+    )
+
+    result = align_from_three_points(frame, scrfd_landmarks)
+
+    assert result is not None
+    _aligned, landmarks = result
+    np.testing.assert_allclose(landmarks[:3], scrfd_landmarks[:3], atol=1.0)
+
+
+def test_pose_face_detection_produces_quality_gate_compatible_candidate() -> None:
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+    track = PersonTrack(
+        track_id=7,
+        bbox=(190, 150, 450, 650),
+        confidence=0.9,
+        class_id=0,
+        class_name="person",
+        pose_keypoints=_pose_points(),
+    )
+
+    detection, rejection = pose_face_detection(frame, track, FaceConfig())
+
+    assert rejection is None
+    assert detection is not None
+    assert detection.aligned.shape == (112, 112, 3)
+    assert detection.crop.size > 0
+    assert detection.bbox[0] >= 0
+    assert detection.bbox[1] >= 0
+    assert detection.bbox[2] <= frame.shape[1]
+    assert detection.bbox[3] <= frame.shape[0]
+    assert detection.landmarks.shape == (5, 2)
+
+
+def test_pose_face_detection_rejects_weak_keypoints_before_alignment() -> None:
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+    track = PersonTrack(
+        track_id=7,
+        bbox=(190, 150, 450, 650),
+        confidence=0.9,
+        class_id=0,
+        class_name="person",
+        pose_keypoints=_pose_points(confidence=0.2),
+    )
+
+    detection, rejection = pose_face_detection(
+        frame,
+        track,
+        FaceConfig(),
+        PoseFaceCalibration(min_keypoint_confidence=0.45),
+    )
+
+    assert detection is None
+    assert rejection == "Pose face keypoints below confidence"
+
+
+def test_pose_face_detection_can_gate_profile_geometry() -> None:
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+    points = list(_pose_points())
+    points[0] = (390.0, 220.0, 0.95)
+    track = PersonTrack(
+        track_id=7,
+        bbox=(190, 150, 450, 650),
+        confidence=0.9,
+        class_id=0,
+        class_name="person",
+        pose_keypoints=tuple(points),
+    )
+
+    detection, rejection = pose_face_detection(
+        frame,
+        track,
+        FaceConfig(),
+        PoseFaceCalibration(max_nose_offset_ratio=0.22),
+    )
+
+    assert detection is None
+    assert rejection == "Pose nose offset exceeds frontal gate"
+
+
+def test_pose_calibration_loads_and_predicts_five_landmarks(tmp_path) -> None:
+    coefficients = np.zeros((7, 10), dtype=np.float64)
+    coefficients[0, 0] = 1.0
+    coefficients[1, 1] = 1.0
+    coefficients[2, 2] = 1.0
+    coefficients[3, 3] = 1.0
+    coefficients[4, 4] = 1.0
+    coefficients[5, 5] = 1.0
+    coefficients[6, 6:] = 0.5
+    path = tmp_path / "calibration.json"
+    path.write_text(
+        json.dumps({"model": {"global_coefficients": coefficients.tolist()}}),
+        encoding="utf-8",
+    )
+
+    calibration = PoseFaceCalibration.from_json(path)
+    predicted = calibration.predict_landmarks(
+        np.asarray([[285.0, 205.0], [355.0, 205.0], [320.0, 245.0]], dtype=np.float32),
+        (190, 150, 450, 650),
+    )
+
+    assert predicted is not None
+    assert predicted.shape == (5, 2)
+    assert np.isfinite(predicted).all()
+
+
+def test_pose_calibration_can_select_a_stream_specific_model(tmp_path) -> None:
+    global_coefficients = np.zeros((7, 10), dtype=np.float64).tolist()
+    stream_coefficients = np.zeros((7, 10), dtype=np.float64)
+    stream_coefficients[6, 6:] = 2.0
+    path = tmp_path / "calibration.json"
+    path.write_text(
+        json.dumps(
+            {
+                "model": {
+                    "global_coefficients": global_coefficients,
+                    "stream_coefficients": {"1": stream_coefficients.tolist()},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    calibration = PoseFaceCalibration.from_json(path)
+
+    assert calibration.for_stream(0) is calibration
+    stream_calibration = calibration.for_stream(1)
+    assert stream_calibration is not calibration
+    assert stream_calibration.landmark_coefficients == tuple(
+        tuple(float(value) for value in row) for row in stream_coefficients
+    )

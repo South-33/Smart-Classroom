@@ -249,10 +249,10 @@ and 6,418 samples:
 - no CUDA, NvMap, OOM, or production runtime failure was logged.
 
 An earlier run failed late in AdaFace when `cublasCreate` attempted its first
-workspace allocation under long-running memory pressure. AdaFace is now warmed
-on its permanent CUDA-owner thread for Jetson batch sizes one and two before
-capture and enrollment begin. Do not remove that startup warm-up or defer its
-first forward to a live face.
+workspace allocation under long-running memory pressure. The accepted soak
+warmed AdaFace on its permanent CUDA-owner thread for batch sizes one and two.
+The current default warms batch four as well; do not remove that startup
+warm-up or defer its first forward to a live face.
 
 Post-soak checks completed the remaining gates:
 
@@ -279,8 +279,17 @@ reader restarts, stable RSS, sub-60 C temperatures, and unchanged OC3. The
 1.00 result reached 59 combined median batches/s but is kept as a diagnostic
 ceiling because it leaves no delivery-jitter margin. A face-heavy replay did
 not show a repeatable end-to-end gain from concurrent SCRFD calls, so that
-experimental path was not shipped. AdaFace now reuses its warmed batch-1 and
-batch-2 CUDA input buffers with bit-identical output.
+experimental path was not shipped. AdaFace now reuses its warmed batch-1 through
+batch-4 CUDA input buffers with bit-identical output. A separate batch-scaling
+probe measured 57.49, 28.56, and 15.61 ms per face for batches 1, 2, and 4;
+batch 8 was rejected because its total call and reserved-memory costs rose.
+The pose-keypoint crop experiment remains shadow-only: the guarded,
+camera-profile-calibrated hybrid reached about 11.38 paired replay cycles/s
+versus 10.42 for SCRFD-only with exact quality-decision parity on 261 overlap
+samples, but an unseen raw clip set had a 0.941 median embedding cosine and
+the calibration reference is SCRFD rather than human labels. Keep the SCRFD
+fallback and do not make the bypass the production default until labeled
+identity/liveness validation is complete.
 
 `tools/benchmark_active_full_pipeline.py` now refuses to run while the
 production engine service is active. Stop `smartcampus-engine.service` first;

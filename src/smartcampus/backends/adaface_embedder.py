@@ -61,7 +61,10 @@ _ARCFACE_REFERENCE_POINTS = np.asarray(
     dtype=np.float32
 )
 _ALIGNMENT_OUTPUT_CENTER = np.asarray([56.0, 56.0], dtype=np.float32)
-JETSON_ADAFACE_MAX_BATCH_SIZE = 2
+# Four face crops fit comfortably in the validated Jetson unified-memory
+# budget and avoid serializing heavy multi-person scenes into serial batch-2 calls.
+# Keep the environment override for rollback and controlled hardware probes.
+JETSON_ADAFACE_MAX_BATCH_SIZE = 4
 ADAFACE_MAX_BATCH_ENV = "SMARTCAMPUS_ADAFACE_MAX_BATCH_SIZE"
 logger = logging.getLogger(__name__)
 
@@ -126,7 +129,7 @@ class AdaFaceEmbedder:
                 if self.device.type == "cuda"
                 else None
             )
-            # AdaFace is called with only batch 1 or 2 on the Jetson. Reuse
+            # AdaFace is called with only batch 1 or 4 on the Jetson. Reuse
             # one normalized CUDA input tensor per shape so the allocator does
             # not create and discard a copy for every face check.
             self._cuda_input_buffers: dict[tuple[int, ...], torch.Tensor] = {}
@@ -159,9 +162,11 @@ class AdaFaceEmbedder:
 
     def _warm_up_cuda_model(self) -> None:
         """Create CUDA library state before long-running capture claims memory."""
-        batch_sizes = {1}
-        if self.max_embedding_batch_size is not None:
-            batch_sizes.add(self.max_embedding_batch_size)
+        batch_sizes = (
+            set(range(1, self.max_embedding_batch_size + 1))
+            if self.max_embedding_batch_size is not None
+            else {1}
+        )
         for batch_size in sorted(batch_sizes):
             dummy = torch.zeros((batch_size, 3, 112, 112), dtype=torch.uint8)
             self._forward_model(dummy)

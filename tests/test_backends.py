@@ -13,7 +13,13 @@ from smartcampus.backends import (
     adaface_backend_id_for_model,
     backend_id_for_name,
 )
-from smartcampus.backends.adaface_embedder import AdaFaceEmbedder, _ALIGNMENT_OUTPUT_CENTER, _ARCFACE_REFERENCE_POINTS, _alignment_reference_points_with_padding
+from smartcampus.backends.adaface_embedder import (
+    AdaFaceEmbedder,
+    _ALIGNMENT_OUTPUT_CENTER,
+    _ARCFACE_REFERENCE_POINTS,
+    _alignment_reference_points_with_padding,
+    _embedding_batch_limit,
+)
 from smartcampus.backends import factory
 from smartcampus.backends import scrfd_runtime
 from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape, warmup_tensorrt_detector
@@ -43,6 +49,13 @@ def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None
         adaface_backend_id_for_model("models/face/adaface_ir101_webface12m.pt")
         == ADAFACE_WEBFACE12M_BACKEND_ID
     )
+
+
+def test_jetson_adaface_default_batch_limit_is_four(monkeypatch) -> None:
+    monkeypatch.delenv("SMARTCAMPUS_ADAFACE_MAX_BATCH_SIZE", raising=False)
+    monkeypatch.setattr("smartcampus.backends.adaface_embedder.is_jetson", lambda: True)
+
+    assert _embedding_batch_limit(torch.device("cuda")) == 4
 
 
 def test_create_face_embedder_selects_adaface(monkeypatch) -> None:
@@ -155,9 +168,9 @@ def test_standalone_adaface_close_shuts_down_its_executor() -> None:
     assert calls == [{"wait": True, "cancel_futures": True}]
 
 
-def test_adaface_cuda_warmup_reserves_single_and_paired_shapes(monkeypatch) -> None:
+def test_adaface_cuda_warmup_reserves_single_and_max_batch_shapes(monkeypatch) -> None:
     embedder = object.__new__(AdaFaceEmbedder)
-    embedder.max_embedding_batch_size = 2
+    embedder.max_embedding_batch_size = 4
     warmed_shapes: list[tuple[int, ...]] = []
 
     monkeypatch.setattr(
@@ -168,7 +181,12 @@ def test_adaface_cuda_warmup_reserves_single_and_paired_shapes(monkeypatch) -> N
 
     embedder._warm_up_cuda_model()
 
-    assert warmed_shapes == [(1, 3, 112, 112), (2, 3, 112, 112)]
+    assert warmed_shapes == [
+        (1, 3, 112, 112),
+        (2, 3, 112, 112),
+        (3, 3, 112, 112),
+        (4, 3, 112, 112),
+    ]
 
 
 def test_adaface_embedding_batch_limit_preserves_order(monkeypatch) -> None:

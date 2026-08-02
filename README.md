@@ -58,7 +58,7 @@ latest A+B frames
   -> ByteTrack state per camera
   -> SCRFD on scheduled face candidates
   -> deterministic face-quality gate
-  -> AdaFace IR101 batch (maximum two faces per Jetson forward)
+  -> AdaFace IR101 batch (maximum four faces per Jetson forward)
   -> immutable enrollment snapshot match
   -> raw shared-memory preview + structured health snapshot
 ```
@@ -178,9 +178,11 @@ normalized throughput of at least 90%, detector degradation below 15%, RSS
 growth below 256 MiB, and temperature below 70°C.
 
 The preceding run exposed a late AdaFace `cublasCreate` allocation failure on
-Jetson Linux r36.4.7. The production stack now creates and warms the persistent
-AdaFace CUDA owner for batch sizes one and two before capture and enrollment
-start. The passing soak had no engine restart or matching allocation failure.
+Jetson Linux r36.4.7. That accepted soak warmed the persistent AdaFace CUDA
+owner for batch sizes one and two before capture and enrollment start. The
+current revision additionally warms batch four; both revisions keep the
+permanent CUDA owner and startup warm-up so the first live face cannot trigger
+a late workspace allocation.
 
 ### 2026-08-02 performance audit evidence
 
@@ -206,7 +208,8 @@ track-ID count and face-candidate opportunities, so it was rejected. SCRFD is
 already at the deployed 320x320 setting; 416/512 were slower without better
 yield. The SCRFD model's input is fixed batch-1, so cross-camera SCRFD batching
 would require a separately built and validated detector engine. Existing YOLO
-batch-2 and cross-camera AdaFace batching remain enabled. This tuning targets the
+batch-2 and cross-camera AdaFace batching remain enabled; the Jetson AdaFace
+chunk cap is now four. This tuning targets the
 Jetson's fixed 1920x1080 landscape camera inputs; portrait liveness footage
 remains an acceptance workload and was not used to claim a universal speedup.
 
@@ -245,8 +248,28 @@ YOLO/ByteTrack call (about 48 ms mean), recognition preparation (about 21 ms),
 and occasional AdaFace forwards (about 81 ms p95). A controlled attempt to
 overlap the two SCRFD calls was not repeatable across 600-pair runs, so it was
 removed rather than adding an unverified queue or concurrency path. AdaFace now
-reuses its warmed batch-1 and batch-2 CUDA input buffers; a direct comparison
+reuses its warmed batch-1 through batch-4 CUDA input buffers; a direct comparison
 produced bit-identical embeddings and norms.
+
+A follow-up multi-face resource probe measured AdaFace at 57.49 ms per face for
+batch 1, 28.56 ms for batch 2, and 15.61 ms for batch 4 on four distinct
+replay detections. Batch-4 output had zero measured absolute difference from
+the batch-1 references and cosine 1.0, while reserved CUDA memory increased
+from 314 to 338 MiB in a fresh process. Batch 8 raised total call latency to
+about 102.6 ms and reserved 372 MiB, so it was rejected. The default Jetson
+cap is now four; `SMARTCAMPUS_ADAFACE_MAX_BATCH_SIZE=2` remains an explicit
+rollback/probe override.
+
+The pose-keypoint face-crop experiment is intentionally still shadow-only.
+Ungated three-point crops were about 23% faster but changed quality decisions
+on low-light/profile material. Camera-profile calibration plus confidence,
+frontal, and calibration-disagreement gates produced exact SCRFD quality
+decision parity on 261 overlapping samples and raised the gated hybrid replay
+to about 11.38 paired cycles/s versus 10.42 for SCRFD-only. An unseen raw
+clip set still dropped pose-vs-SCRFD embedding cosine to a 0.941 median, and
+SCRFD is the calibration proxy rather than human landmark ground truth. The
+hybrid remains an explicit benchmark path with SCRFD fallback until a labeled
+multi-session identity/liveness evaluation passes.
 
 The same pass benchmarked a fixed-shape host/device YOLO buffer path. It
 preserved detections exactly on the real doorway frames but was slower

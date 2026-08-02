@@ -26,6 +26,11 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from smartcampus.backends.adaface_embedder import AdaFaceEmbedder  # noqa: E402
+from smartcampus.backends.pose_face_crop import (  # noqa: E402
+    PoseFaceCalibration,
+    PoseKeypointFaceEmbedder,
+    ThreePointScrfdFaceEmbedder,
+)
 from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
 from smartcampus.edge.recognition import RecognitionPipeline  # noqa: E402
@@ -129,6 +134,44 @@ def _arguments() -> argparse.Namespace:
         help="Bound each timing reservoir so long soaks do not grow with pair count.",
     )
     parser.add_argument("--loop", action="store_true", help="Loop each clip until --max-pairs is reached.")
+    parser.add_argument(
+        "--face-path",
+        choices=("scrfd", "three-point-scrfd", "pose", "hybrid"),
+        default="scrfd",
+        help=(
+            "Face candidate path: production SCRFD; SCRFD with three-point "
+            "alignment control; pose-keypoint crop; or pose with SCRFD fallback."
+        ),
+    )
+    parser.add_argument(
+        "--pose-min-confidence",
+        type=float,
+        default=0.45,
+        help="Minimum confidence for pose nose and eye keypoints in pose/hybrid paths.",
+    )
+    parser.add_argument(
+        "--pose-min-eye-span-ratio",
+        type=float,
+        default=0.025,
+        help="Minimum inter-eye span as a fraction of the tracked person width.",
+    )
+    parser.add_argument(
+        "--pose-max-nose-offset-ratio",
+        type=float,
+        default=None,
+        help="Optional frontal gate; rejected pose candidates can fall back to SCRFD.",
+    )
+    parser.add_argument(
+        "--pose-max-calibration-disagreement-ratio",
+        type=float,
+        default=None,
+        help="Optional direct-vs-calibrated landmark disagreement gate.",
+    )
+    parser.add_argument(
+        "--calibration-json",
+        type=Path,
+        help="Optional held-out diagnostic pose-to-five-point calibration JSON.",
+    )
     parser.add_argument("--output", type=Path, default=ROOT / "output" / "active_full_pipeline_benchmark.json")
     return parser.parse_args()
 
@@ -154,14 +197,48 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         stream_count=2,
         frame_rate=round(args.sample_fps),
     )
-    embedder = AdaFaceEmbedder(
+    source_embedder = AdaFaceEmbedder(
         det_size=config.model.face_det_size,
         providers=config.model.face_providers,
         model_path=config.model.adaface_model_path,
         face_config=config.face,
     )
+    calibration = (
+        PoseFaceCalibration.from_json(
+            args.calibration_json,
+            min_keypoint_confidence=float(args.pose_min_confidence),
+            min_eye_span_ratio=float(args.pose_min_eye_span_ratio),
+            max_nose_offset_ratio=args.pose_max_nose_offset_ratio,
+            max_calibration_disagreement_ratio=args.pose_max_calibration_disagreement_ratio,
+        )
+        if args.calibration_json is not None
+        else PoseFaceCalibration(
+            min_keypoint_confidence=float(args.pose_min_confidence),
+            min_eye_span_ratio=float(args.pose_min_eye_span_ratio),
+            max_nose_offset_ratio=args.pose_max_nose_offset_ratio,
+            max_calibration_disagreement_ratio=args.pose_max_calibration_disagreement_ratio,
+        )
+    )
+    if args.face_path == "scrfd":
+        pipeline_embedders = [source_embedder, source_embedder]
+    elif args.face_path == "three-point-scrfd":
+        three_point_embedder = ThreePointScrfdFaceEmbedder(source_embedder, calibration)
+        pipeline_embedders = [three_point_embedder, three_point_embedder]
+    else:
+        pipeline_embedders = [
+            PoseKeypointFaceEmbedder(
+                source_embedder,
+                mode=args.face_path,
+                calibration=calibration,
+                stream_index=stream_index,
+            )
+            for stream_index in range(2)
+        ]
     store = EnrollmentStore.load(args.registry)
-    pipelines = [RecognitionPipeline(config, store, embedder) for _ in range(2)]
+    pipelines = [
+        RecognitionPipeline(config, store, pipeline_embedders[index])
+        for index in range(2)
+    ]
 
     sample_capacity = max(1, args.max_retained_samples)
     metric_seed = 0
@@ -193,7 +270,13 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     def reset_policies() -> None:
         nonlocal pipelines
         tracker.reset()
-        pipelines = [RecognitionPipeline(config, store, embedder) for _ in range(2)]
+        for pipeline_embedder in pipeline_embedders:
+            if isinstance(pipeline_embedder, PoseKeypointFaceEmbedder):
+                pipeline_embedder.reset_path_metrics()
+        pipelines = [
+            RecognitionPipeline(config, store, pipeline_embedders[index])
+            for index in range(2)
+        ]
 
     try:
         while pair_index < max(1, args.max_pairs):
@@ -228,7 +311,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             prepare_ms = (time.perf_counter() - prepare_started) * 1000.0
 
             embed_started = time.perf_counter()
-            observations = embedder.embed_detections_batch(all_candidates)
+            observations = source_embedder.embed_detections_batch(all_candidates)
             embed_ms = (time.perf_counter() - embed_started) * 1000.0
             observation_offset = 0
             resolve_match_ms = 0.0
@@ -271,13 +354,23 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     finally:
         for capture in captures:
             capture.release()
-        embedder.close()
+        source_embedder.close()
         tracker.reset()
 
     result = {
         "config": str(args.config),
         "registry": str(args.registry),
         "videos": [str(args.video_a), str(args.video_b)],
+        "face_path": args.face_path,
+        "pose_calibration": {
+            "min_keypoint_confidence": float(args.pose_min_confidence),
+            "min_eye_span_ratio": float(args.pose_min_eye_span_ratio),
+            "max_nose_offset_ratio": args.pose_max_nose_offset_ratio,
+            "max_calibration_disagreement_ratio": args.pose_max_calibration_disagreement_ratio,
+            "calibration_json": None
+            if args.calibration_json is None
+            else str(args.calibration_json),
+        },
         "native_fps": native_fps,
         "sample_every": sample_every,
         "sample_fps": args.sample_fps,
@@ -303,6 +396,13 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "tracking_ms": _summary(tracking_times),
         "recognition_prepare_ms": _summary(prepare_times),
         "scrfd_ms": _summary(scrfd_times),
+        "timing_semantics": {
+            "scrfd_ms": (
+                "SCRFD detection time for the production path; for pose and hybrid "
+                "paths this field is total face-candidate preparation time and "
+                "includes pose geometry plus any SCRFD fallback."
+            ),
+        },
         "quality_ms": _summary(quality_times),
         "adaface_embed_ms": _summary(embed_times),
         "matching_ms": _summary(match_times),
@@ -318,6 +418,34 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             "The paired clips exercise the shared AdaFace owner but do not provide face-identity ground truth.",
         ],
     }
+    pose_embedders = [
+        embedder
+        for embedder in pipeline_embedders
+        if isinstance(embedder, PoseKeypointFaceEmbedder)
+    ]
+    if pose_embedders:
+        result["pose_path_counts"] = {
+            "attempts": sum(embedder.pose_attempts for embedder in pose_embedders),
+            "accepted": sum(embedder.pose_accepted for embedder in pose_embedders),
+            "rejected": sum(embedder.pose_rejected for embedder in pose_embedders),
+            "scrfd_fallbacks": sum(embedder.scrfd_fallbacks for embedder in pose_embedders),
+        }
+        result["pose_path_timing_ms"] = [
+            {
+                "stream": embedder.stream_index,
+                "pose_candidate_mean": (
+                    embedder.pose_detection_ms / embedder.pose_detection_samples
+                    if embedder.pose_detection_samples
+                    else None
+                ),
+                "scrfd_fallback_mean": (
+                    embedder.scrfd_fallback_ms / embedder.scrfd_fallback_samples
+                    if embedder.scrfd_fallback_samples
+                    else None
+                ),
+            }
+            for embedder in pose_embedders
+        ]
     return result
 
 
