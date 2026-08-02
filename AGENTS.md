@@ -3,7 +3,7 @@ This is the project's AGENTS.md
 # Notes
 - `config.json` is the portable versioned production schema; ignored `.codex/jetson_production_config.json` owns Jetson TensorRT paths and physical camera calibration.
 - The production engine is the sole camera/model owner; operator and kiosk are shared-memory clients and must not import inference or capture stacks.
-- While both cameras are healthy, `LatestFrameScheduler` emits only latest A+B batches; single batches are valid only after one capture child is explicitly down.
+- While both cameras are healthy, `LatestFrameScheduler` emits only latest A+B batches; single batches are valid only after one capture child is explicitly down. Production `pair_rate_fraction` is 0.98; 1.0 is diagnostic-only because it removes delivery-jitter margin.
 - Keep BLAS/OMP at one thread in the engine entry point; ByteTrack's tiny Kalman matrices otherwise spin all six Orin cores and halve person-active throughput.
 - ELP MJPEG uses bounded GStreamer software decode and a reader-pinned five-slot lease buffer; the physical stream did not negotiate with `nvjpegdec`.
 - The capture writer never waits for inference/preview; `ring_no_free_slots` is the backpressure alarm, and scheduler down transitions release obsolete unconsumed leases. Status publication is coalesced off the inference thread with periodically refreshed rolling metrics.

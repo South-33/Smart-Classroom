@@ -126,6 +126,10 @@ class AdaFaceEmbedder:
                 if self.device.type == "cuda"
                 else None
             )
+            # AdaFace is called with only batch 1 or 2 on the Jetson. Reuse
+            # one normalized CUDA input tensor per shape so the allocator does
+            # not create and discard a copy for every face check.
+            self._cuda_input_buffers: dict[tuple[int, ...], torch.Tensor] = {}
             if self._model_executor is not None:
                 self._warm_up_cuda_model()
         else:
@@ -138,6 +142,11 @@ class AdaFaceEmbedder:
             self.model = shared_embedding_source.model
             self._model_lock = shared_embedding_source._model_lock
             self._model_executor = shared_embedding_source._model_executor
+            self._cuda_input_buffers = getattr(
+                shared_embedding_source,
+                "_cuda_input_buffers",
+                {},
+            )
 
     def close(self) -> None:
         """Release the host worker owned by a standalone embedder."""
@@ -146,6 +155,7 @@ class AdaFaceEmbedder:
             return
         self._model_executor = None
         executor.shutdown(wait=True, cancel_futures=True)
+        self._cuda_input_buffers = {}
 
     def _warm_up_cuda_model(self) -> None:
         """Create CUDA library state before long-running capture claims memory."""
@@ -326,8 +336,17 @@ class AdaFaceEmbedder:
     def _forward_model(self, cpu_batch: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Run a model forward on the embedder's single persistent CUDA thread."""
         def _run() -> tuple[torch.Tensor, torch.Tensor]:
-            batch = cpu_batch.to(device=self.device, dtype=torch.float32)
-            batch = (batch / 255.0 - 0.5) / 0.5
+            if self.device.type == "cuda":
+                shape = tuple(int(value) for value in cpu_batch.shape)
+                batch = self._cuda_input_buffers.get(shape)
+                if batch is None:
+                    batch = torch.empty(shape, device=self.device, dtype=torch.float32)
+                    self._cuda_input_buffers[shape] = batch
+                batch.copy_(cpu_batch)
+                batch.div_(255.0).sub_(0.5).div_(0.5)
+            else:
+                batch = cpu_batch.to(device=self.device, dtype=torch.float32)
+                batch = (batch / 255.0 - 0.5) / 0.5
             use_autocast = self.device.type == "cuda" and not is_jetson()
             with self._model_lock:
                 with torch.inference_mode():

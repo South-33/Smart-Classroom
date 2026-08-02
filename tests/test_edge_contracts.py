@@ -72,7 +72,7 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert "liveness" not in config.raw
     assert not hasattr(config.app, "guest_memory")
     assert not hasattr(config.app, "liveness")
-    assert config.engine.pair_rate_fraction == 0.95
+    assert config.engine.pair_rate_fraction == 0.98
 
 
 def test_production_config_validates_camera_perspective_doorway_lines(tmp_path: Path) -> None:

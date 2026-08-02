@@ -29,9 +29,9 @@ Arducam YUYV child ──────┘                              │
 - While both cameras are healthy, inference starts only with a two-frame batch.
   Startup waits for both first frames. A single-camera batch is allowed only
   after the other capture process is explicitly down.
-- Pair dispatch is paced to 95% of the slower configured camera rate. Camera
+- Pair dispatch is paced to 98% of the slower configured camera rate. Camera
   notifications replace pending frames; they do not wake inference early or
-  create a queue. With 30 and 29.9 FPS cameras, the target is about 28.4 paired
+  create a queue. With 30 and 29.9 FPS cameras, the target is about 29.3 paired
   batches/s, subject to actual inference capacity.
 - YOLO/ByteTrack, shared SCRFD, face quality, AdaFace, matching, and enrollment
   all use one persistent GPU execution owner.
@@ -230,6 +230,24 @@ The kiosk and operator clients also reuse unchanged attendance pixels and avoid
 an extra preview serialization allocation, with no preview stalls during the
 same soak.
 
+The scheduler margin was then measured at 1.00 and 0.98 on warm 120-second
+quiet-scene runs. The 0.98 setting delivered 58 combined median batches/s
+(29 per camera), 100% paired batches, zero ring exhaustion or reader restarts,
+stable RSS, temperatures below 60 C, and unchanged OC3. The 1.00 diagnostic
+ceiling reached 59 combined median batches/s but removes useful delivery-jitter
+margin, so 0.98 is the production setting; this does not claim extra capacity
+for a face-heavy scene.
+
+The face-heavy replay used the available front and low-light clips for 570
+timed pairs after warm-up. It exercised both active stream slots but is not a
+multi-person ground-truth take. The limiting stages were the batched
+YOLO/ByteTrack call (about 48 ms mean), recognition preparation (about 21 ms),
+and occasional AdaFace forwards (about 81 ms p95). A controlled attempt to
+overlap the two SCRFD calls was not repeatable across 600-pair runs, so it was
+removed rather than adding an unverified queue or concurrency path. AdaFace now
+reuses its warmed batch-1 and batch-2 CUDA input buffers; a direct comparison
+produced bit-identical embeddings and norms.
+
 The same pass benchmarked a fixed-shape host/device YOLO buffer path. It
 preserved detections exactly on the real doorway frames but was slower
 end-to-end on this Jetson, so it was deliberately not shipped. The current
@@ -247,6 +265,11 @@ bounded deterministic reservoirs (`--max-retained-samples`, default 20,000) for
 long runs. The run was interrupted by the local command timeout before its
 final JSON write, so it is diagnostic evidence, not a replacement for the
 completed physical soak above.
+
+The active replay harness refuses to start while `smartcampus-engine.service`
+is active. Stop the production engine first; otherwise a second TensorRT,
+SCRFD, and AdaFace owner can exhaust Jetson unified memory and produce a
+misleading benchmark failure.
 
 The final live-stack check restarted only the engine and observed its lease for
 125 seconds: all four services stayed active with zero restarts, both cameras

@@ -272,6 +272,21 @@ maximum temperature, and OC3 unchanged at 2. The final desktop clients also
 held steady without a preview stall. The fixed-shape YOLO buffer experiment
 preserved detections but was slower end-to-end and was not shipped.
 
+The scheduler margin was subsequently measured at 1.00 and 0.98 on warm
+120-second quiet-scene runs. The accepted 0.98 setting reached 58 combined
+median batches/s (29 per camera), 100% paired batching, zero ring exhaustion or
+reader restarts, stable RSS, sub-60 C temperatures, and unchanged OC3. The
+1.00 result reached 59 combined median batches/s but is kept as a diagnostic
+ceiling because it leaves no delivery-jitter margin. A face-heavy replay did
+not show a repeatable end-to-end gain from concurrent SCRFD calls, so that
+experimental path was not shipped. AdaFace now reuses its warmed batch-1 and
+batch-2 CUDA input buffers with bit-identical output.
+
+`tools/benchmark_active_full_pipeline.py` now refuses to run while the
+production engine service is active. Stop `smartcampus-engine.service` first;
+this prevents a second TensorRT/SCRFD/AdaFace owner from causing a unified
+memory failure that would invalidate the measurement.
+
 Capture-child frame sequences restart at zero. `CaptureWorker` therefore owns
 the monotonic engine frame index across reader lifetimes; using the child-local
 sequence directly stalls scheduling and face cadence after recovery.

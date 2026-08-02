@@ -41,7 +41,7 @@ class LatestFrameScheduler:
         nominal_fps: dict[str, float],
         *,
         clock: Callable[[], float] = time.monotonic,
-        pair_rate_fraction: float = 0.95,
+        pair_rate_fraction: float = 0.98,
     ) -> None:
         if not slot_ids or len(set(slot_ids)) != len(slot_ids):
             raise ValueError("slot_ids must be unique and non-empty")

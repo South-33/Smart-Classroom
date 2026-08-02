@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import random
 import statistics
+import subprocess
 import sys
 import time
 from collections.abc import Iterator
@@ -91,6 +92,25 @@ def _read_sampled(capture: cv2.VideoCapture, sample_every: int, *, loop: bool):
     return capture.read()
 
 
+def _assert_engine_stopped() -> None:
+    """Prevent a second CUDA/model owner from exhausting Jetson memory."""
+    if not Path("/run/systemd/system").exists():
+        return
+    try:
+        result = subprocess.run(
+            ["systemctl", "--user", "is-active", "--quiet", "smartcampus-engine.service"],
+            check=False,
+            timeout=3.0,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    if result.returncode == 0:
+        raise RuntimeError(
+            "smartcampus-engine.service is active. Stop it before running this "
+            "offline benchmark so two CUDA/model owners do not compete for Jetson memory."
+        )
+
+
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Benchmark the deployed detector and face-recognition pipeline on two clips."
@@ -114,6 +134,7 @@ def _arguments() -> argparse.Namespace:
 
 
 def run(args: argparse.Namespace) -> dict[str, object]:
+    _assert_engine_stopped()
     config = load_config(args.config)
     captures = [cv2.VideoCapture(str(path)) for path in (args.video_a, args.video_b)]
     if not all(capture.isOpened() for capture in captures):

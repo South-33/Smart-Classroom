@@ -27,7 +27,9 @@ PRODUCTION_SECTIONS = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class EnginePolicy:
-    pair_rate_fraction: float = 0.95
+    # Leave a small delivery-jitter margin while using the measured idle
+    # headroom. 1.0 remains a diagnostic ceiling, not the production default.
+    pair_rate_fraction: float = 0.98
     camera_stale_seconds: float = 0.25
 
 
@@ -155,7 +157,7 @@ def production_payload_from_legacy(payload: Mapping[str, Any]) -> dict[str, Any]
         "face_quality": asdict(app.face_quality),
         "camera": asdict(app.camera),
         "engine": {
-            "pair_rate_fraction": 0.95,
+            "pair_rate_fraction": 0.98,
             "camera_stale_seconds": 0.25,
         },
         "preview": {
@@ -225,7 +227,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             pair_rate_fraction=_bounded_float(
                 engine,
                 "pair_rate_fraction",
-                0.95,
+                0.98,
                 minimum=0.5,
                 maximum=1.0,
             ),

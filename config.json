@@ -477,7 +477,7 @@
     }
   },
   "engine": {
-    "pair_rate_fraction": 0.95,
+    "pair_rate_fraction": 0.98,
     "camera_stale_seconds": 0.25
   },
   "preview": {

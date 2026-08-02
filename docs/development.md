@@ -157,6 +157,19 @@ host/device-buffer prototype preserved real-frame detections but was slower
 end-to-end, so it remains rejected rather than becoming an unverified fast
 path.
 
+The follow-up scheduler A/B measured a 1.00 diagnostic ceiling and a 0.98
+production margin for 120 seconds each. The accepted 0.98 run reached 58
+combined median batches/s (29 per camera), 100% paired batches, zero ring or
+reader failures, stable RSS, sub-60 C temperatures, and unchanged OC3. A
+face-heavy 570-pair replay found no repeatable end-to-end gain from overlapping
+the two SCRFD calls, so that concurrency experiment was removed. AdaFace's
+warmed batch-1 and batch-2 CUDA input buffers are reused instead; direct output
+comparison was bit-identical.
+
+The active replay harness refuses to run while `smartcampus-engine.service` is
+active. This prevents a second model owner from exhausting unified memory and
+keeps a failed benchmark from being confused with pipeline performance.
+
 The Jetson front door reports each deploy phase duration and can reload the
 detached kiosk/operator clients with `jetson deploy -RestartClients`. The normal
 health command reports service PIDs, restart counts, resident memory, IPC, and
