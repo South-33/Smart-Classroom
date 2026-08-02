@@ -68,13 +68,13 @@ def run_kiosk(
     )
     interval = 1.0 / max(1.0, min(60.0, refresh_fps))
     previous_render_signature: tuple[Any, ...] | None = None
-    last_status_check = 0.0
+    last_status_check: float | None = None
     status: dict[str, Any] | None = None
     canvas = status_canvas(width, height, "PIPELINE OFFLINE")
     try:
         while True:
             started = time.monotonic()
-            if started - last_status_check >= 0.5 or status is None:
+            if last_status_check is None or started - last_status_check >= 0.5:
                 status = read_status(
                     ipc_dir=ipc_dir,
                     max_age_seconds=ENGINE_STALE_SECONDS,

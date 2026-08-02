@@ -33,6 +33,30 @@ def fit_on_canvas(frame: np.ndarray, width: int, height: int) -> np.ndarray:
     return canvas
 
 
+def _fit_into_canvas(
+    canvas: np.ndarray,
+    frame: np.ndarray,
+    *,
+    x: int,
+    y: int,
+    width: int,
+    height: int,
+) -> None:
+    """Fit a frame directly into a destination region without pane allocations."""
+    source_height, source_width = frame.shape[:2]
+    scale = min(width / max(1, source_width), height / max(1, source_height))
+    target_width = max(1, round(source_width * scale))
+    target_height = max(1, round(source_height * scale))
+    resized = cv2.resize(
+        frame,
+        (target_width, target_height),
+        interpolation=cv2.INTER_NEAREST,
+    )
+    left = x + (width - target_width) // 2
+    top = y + (height - target_height) // 2
+    canvas[top : top + target_height, left : left + target_width] = resized
+
+
 def status_canvas(width: int, height: int, message: str) -> np.ndarray:
     """Render the same simple status screen used before camera frames arrive."""
     canvas = np.zeros((height, width, 3), dtype=np.uint8)
@@ -189,15 +213,31 @@ def portrait_canvas(
     attendance_height = max(190, min(300, round(height * 0.27)))
     video_height = max(2, height - attendance_height)
     first_height = video_height // 2
-    panes = [
-        status_canvas(width, first_height, f"CAMERA {slot_id} WAITING")
-        if latest_frames[slot_id] is None
-        else fit_on_canvas(latest_frames[slot_id], width, first_height)
-        for slot_id in ("A", "B")
-    ]
-    return np.vstack(
-        (panes[0], panes[1], attendance_canvas(width, height - 2 * first_height, status))
+    canvas = np.zeros((height, width, 3), dtype=np.uint8)
+    for index, slot_id in enumerate(("A", "B")):
+        top = index * first_height
+        frame = latest_frames[slot_id]
+        if frame is None:
+            canvas[top : top + first_height] = status_canvas(
+                width,
+                first_height,
+                f"CAMERA {slot_id} WAITING",
+            )
+        else:
+            _fit_into_canvas(
+                canvas,
+                frame,
+                x=0,
+                y=top,
+                width=width,
+                height=first_height,
+            )
+    canvas[2 * first_height :] = attendance_canvas(
+        width,
+        height - 2 * first_height,
+        status,
     )
+    return canvas
 
 
 __all__ = [
