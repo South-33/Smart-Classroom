@@ -208,8 +208,14 @@ def portrait_canvas(
     width: int,
     height: int,
     status: dict[str, Any] | None,
+    *,
+    attendance_frame: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Stack complete camera panes above the attendance panel."""
+    """Stack complete camera panes above the attendance panel.
+
+    ``attendance_frame`` lets display clients reuse an unchanged attendance
+    panel while new camera previews continue arriving.
+    """
     attendance_height = max(190, min(300, round(height * 0.27)))
     video_height = max(2, height - attendance_height)
     first_height = video_height // 2
@@ -232,11 +238,14 @@ def portrait_canvas(
                 width=width,
                 height=first_height,
             )
-    canvas[2 * first_height :] = attendance_canvas(
-        width,
-        height - 2 * first_height,
-        status,
-    )
+    expected_attendance_shape = (height - 2 * first_height, width, 3)
+    if attendance_frame is None:
+        attendance_frame = attendance_canvas(width, height - 2 * first_height, status)
+    elif attendance_frame.shape != expected_attendance_shape:
+        raise ValueError(
+            "Cached attendance frame does not match the portrait canvas dimensions"
+        )
+    canvas[2 * first_height :] = attendance_frame
     return canvas
 
 

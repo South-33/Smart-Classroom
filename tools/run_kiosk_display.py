@@ -17,6 +17,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from smartcampus.edge.kiosk_layout import (  # noqa: E402
+    attendance_canvas,
     KIOSK_HEIGHT,
     KIOSK_WIDTH,
     attendance_signature,
@@ -68,6 +69,8 @@ def run_kiosk(
     )
     interval = 1.0 / max(1.0, min(60.0, refresh_fps))
     previous_render_signature: tuple[Any, ...] | None = None
+    attendance_cache_signature: tuple[Any, ...] | None = None
+    attendance_cache: np.ndarray | None = None
     last_status_check: float | None = None
     status: dict[str, Any] | None = None
     canvas = status_canvas(width, height, "PIPELINE OFFLINE")
@@ -116,7 +119,27 @@ def run_kiosk(
                 canvas = status_canvas(width, height, "WAITING FOR CAMERA FRAMES")
             elif canvas_dirty:
                 if height >= width:
-                    canvas = portrait_canvas(latest_frames, width, height, status)
+                    attendance_height = max(190, min(300, round(height * 0.27)))
+                    video_height = max(2, height - attendance_height)
+                    first_height = video_height // 2
+                    current_attendance_signature = attendance_signature(status)
+                    if (
+                        attendance_cache is None
+                        or attendance_cache_signature != current_attendance_signature
+                    ):
+                        attendance_cache = attendance_canvas(
+                            width,
+                            height - 2 * first_height,
+                            status,
+                        )
+                        attendance_cache_signature = current_attendance_signature
+                    canvas = portrait_canvas(
+                        latest_frames,
+                        width,
+                        height,
+                        status,
+                        attendance_frame=attendance_cache,
+                    )
                 else:
                     first_width = width // 2
                     panes = [

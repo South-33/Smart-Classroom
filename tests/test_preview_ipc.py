@@ -16,7 +16,8 @@ from smartcampus.preview_ipc import (
 def test_preview_stream_round_trip_and_replaces_latest_frame(tmp_path):
     reader = PreviewStreamReader("A", ipc_dir=tmp_path)
     with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=8, max_height=6) as writer:
-        first = np.full((3, 4, 3), 17, dtype=np.uint8)
+        first_source = np.full((3, 8, 3), 17, dtype=np.uint8)
+        first = first_source[:, ::2]
         second = np.full((5, 7, 3), 93, dtype=np.uint8)
         first_sequence = writer.publish(first, frame_index=11, captured_at_ns=123)
         first_read = reader.read()

@@ -4,6 +4,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 import subprocess
 import sys
+import time
 from typing import Any, Callable
 
 import numpy as np
@@ -302,6 +303,7 @@ class OperatorWindow(QMainWindow):
         self.control_cache: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
         self.control_editors: dict[str, QWidget] = {}
         self.controls_loading: set[str] = set()
+        self.control_retry_at: dict[str, float] = {"A": 0.0, "B": 0.0}
         self.engine_state = "offline"
         self.latest_previews: dict[str, PreviewFrame] = {}
         self.lcd_dialog: QDialog | None = None
@@ -309,6 +311,8 @@ class OperatorWindow(QMainWindow):
         self.lcd_layout: Any | None = None
         self._lcd_render_signature: tuple[Any, ...] | None = None
         self._lcd_render_pixmap: QPixmap | None = None
+        self._lcd_attendance_signature: tuple[Any, ...] | None = None
+        self._lcd_attendance_canvas: np.ndarray | None = None
         self.recordings_dir = default_recordings_dir()
         self.recorder = DualPreviewRecorder(self.recordings_dir)
         self.selected_recording: Path | None = None
@@ -772,6 +776,7 @@ class OperatorWindow(QMainWindow):
 
         status = self.last_status
         state = str((status or {}).get("state") or "offline")
+        attendance_signature = self.lcd_layout.attendance_signature(status)
         signature = (
             state,
             tuple(
@@ -780,7 +785,7 @@ class OperatorWindow(QMainWindow):
                 else None
                 for slot_id in ("A", "B")
             ),
-            self.lcd_layout.attendance_signature(status),
+            attendance_signature,
         )
         if signature == self._lcd_render_signature and self._lcd_render_pixmap is not None:
             return
@@ -814,6 +819,10 @@ class OperatorWindow(QMainWindow):
                     self.lcd_layout.KIOSK_WIDTH,
                     self.lcd_layout.KIOSK_HEIGHT,
                     status,
+                    attendance_frame=self._lcd_attendance_frame(
+                        status,
+                        attendance_signature,
+                    ),
                 )
         self._lcd_render_pixmap = self._pixmap(canvas).scaled(
             label.size(),
@@ -822,6 +831,29 @@ class OperatorWindow(QMainWindow):
         )
         self._lcd_render_signature = signature
         label.setPixmap(self._lcd_render_pixmap)
+
+    def _lcd_attendance_frame(
+        self,
+        status: dict[str, Any] | None,
+        signature: tuple[Any, ...],
+    ) -> np.ndarray:
+        if (
+            self._lcd_attendance_canvas is None
+            or self._lcd_attendance_signature != signature
+        ):
+            attendance_height = max(
+                190,
+                min(300, round(self.lcd_layout.KIOSK_HEIGHT * 0.27)),
+            )
+            video_height = max(2, self.lcd_layout.KIOSK_HEIGHT - attendance_height)
+            first_height = video_height // 2
+            self._lcd_attendance_canvas = self.lcd_layout.attendance_canvas(
+                self.lcd_layout.KIOSK_WIDTH,
+                self.lcd_layout.KIOSK_HEIGHT - 2 * first_height,
+                status,
+            )
+            self._lcd_attendance_signature = signature
+        return self._lcd_attendance_canvas
 
     def _toggle_recording(self) -> None:
         if self.recorder.active:
@@ -1044,6 +1076,7 @@ class OperatorWindow(QMainWindow):
         if pid != self.engine_pid:
             self.engine_pid = pid
             self.control_cache = {"A": [], "B": []}
+            self.control_retry_at = {"A": 0.0, "B": 0.0}
         state = str(status.get("state") or "unknown")
         self._set_engine_state(state, pid)
         error = status.get("error")
@@ -1338,6 +1371,8 @@ class OperatorWindow(QMainWindow):
         slot_id = self._selected_slot()
         if slot_id in self.controls_loading:
             return
+        if not force and time.monotonic() < self.control_retry_at[slot_id]:
+            return
         if self.control_cache[slot_id] and not force and self.tabs.currentIndex() != self.camera_tab_index:
             return
         self.controls_loading.add(slot_id)
@@ -1345,6 +1380,7 @@ class OperatorWindow(QMainWindow):
 
         def loaded(result: dict[str, Any]) -> None:
             self.controls_loading.discard(slot_id)
+            self.control_retry_at[slot_id] = 0.0
             controls = list(result.get("controls") or [])
             self.control_cache[slot_id] = controls
             if self._selected_slot() == slot_id:
@@ -1353,6 +1389,7 @@ class OperatorWindow(QMainWindow):
 
         def failed(_error: Exception) -> None:
             self.controls_loading.discard(slot_id)
+            self.control_retry_at[slot_id] = time.monotonic() + 1.0
             if self._selected_slot() == slot_id:
                 self.controls_status.setText("Camera is starting; controls will retryâ€¦")
                 QTimer.singleShot(1000, self._request_controls)

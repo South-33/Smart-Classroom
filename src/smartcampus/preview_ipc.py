@@ -146,7 +146,10 @@ class PreviewStreamWriter:
             byte_count=0,
         )
         offset = HEADER_SIZE + (next_slot * self.slot_bytes)
-        self._map[offset : offset + byte_count] = contiguous.reshape(-1).tobytes()
+        # mmap accepts a byte-oriented buffer directly. Avoid materializing a
+        # temporary bytes object before the shared-memory copy; preview frames
+        # are already C-contiguous after the normalization above.
+        self._map[offset : offset + byte_count] = memoryview(contiguous).cast("B")
         published_ns = time.monotonic_ns()
         self._sequence = writing_sequence + 1
         self._active_slot = next_slot
