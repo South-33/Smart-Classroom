@@ -12,6 +12,7 @@ import argparse
 from dataclasses import replace
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from typing import Any
@@ -27,6 +28,8 @@ if str(ROOT_DIR / "src") not in sys.path:
 from smartcampus.backends import (  # noqa: E402
     ADAFACE_MS1MV2_BACKEND_ID,
     ADAFACE_WEBFACE12M_BACKEND_ID,
+    LEGACY_ADAFACE_MS1MV2_BACKEND_ID,
+    LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID,
 )
 from smartcampus.backends.adaface_embedder import AdaFaceEmbedder  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
@@ -50,6 +53,11 @@ from smartcampus.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E4
 DEFAULT_CONFIG = ROOT_DIR / ".codex" / "jetson_production_config.json"
 DEFAULT_REGISTRY = ROOT_DIR / "data" / "runtime" / "enrollment_registry.json"
 DEFAULT_MODEL = ROOT_DIR / "models" / "face" / "adaface_ir101_webface12m.pt"
+SOURCE_BACKENDS = (
+    ADAFACE_MS1MV2_BACKEND_ID,
+    LEGACY_ADAFACE_MS1MV2_BACKEND_ID,
+    LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID,
+)
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -183,6 +191,34 @@ def _rebuild_identity(
     return curated, report
 
 
+def _source_store(registry: EnrollmentRegistry):
+    """Find a recoverable pre-switch store, including the old BGR namespaces."""
+    candidates = [
+        (backend, store)
+        for backend in SOURCE_BACKENDS
+        if (store := registry.stores.get(backend)) is not None and store.labels()
+    ]
+    if len(candidates) > 1:
+        raise RuntimeError(
+            "Ambiguous source stores; refusing to choose between: "
+            + ", ".join(backend for backend, _store in candidates)
+            + ". Keep one source namespace populated before migrating."
+        )
+    return candidates[0] if candidates else (None, None)
+
+
+def _engine_is_running() -> bool:
+    """Fail closed if the Jetson service state cannot be checked."""
+    try:
+        result = subprocess.run(
+            ["systemctl", "--user", "is-active", "--quiet", "smartcampus-engine.service"],
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError("Cannot verify smartcampus-engine.service state; systemctl is unavailable") from exc
+    return result.returncode == 0
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
@@ -200,6 +236,11 @@ def parse_args() -> argparse.Namespace:
         help="Verify retained Convex/R2 source media without loading a model or changing identities.",
     )
     parser.add_argument("--apply", action="store_true", help="Publish the rebuilt WebFace12M store and switch config.")
+    parser.add_argument(
+        "--replace-target",
+        action="store_true",
+        help="Clear an existing target namespace after rebuilding it; required for a deliberate migration rerun.",
+    )
     return parser.parse_args()
 
 
@@ -207,11 +248,18 @@ def main() -> int:
     args = parse_args()
     if args.audit_sources and args.apply:
         raise SystemExit("--audit-sources cannot be combined with --apply")
+    if args.replace_target and not args.apply:
+        raise SystemExit("--replace-target requires --apply")
+    if args.apply and _engine_is_running():
+        raise RuntimeError("Refusing migration while smartcampus-engine.service is active; stop the engine first")
     registry = EnrollmentRegistry.load(args.registry)
-    source = registry.stores.get(ADAFACE_MS1MV2_BACKEND_ID)
+    source_backend, source = _source_store(registry)
     labels = set() if source is None else set(source.labels())
     if not labels:
-        raise RuntimeError(f"No active identities in {ADAFACE_MS1MV2_BACKEND_ID}")
+        raise RuntimeError(
+            "No active identities in any supported source store: "
+            + ", ".join(SOURCE_BACKENDS)
+        )
     if not args.model.is_file():
         raise RuntimeError(f"WebFace12M checkpoint is missing: {args.model}")
 
@@ -223,16 +271,40 @@ def main() -> int:
     client = ConvexHttpClient(url)
     sessions = _completed_sessions_by_label(client, token, labels)
     missing = sorted(labels - set(sessions))
+    target_existing_labels: set[str] = set()
+    if args.apply:
+        local_target = registry.stores.get(ADAFACE_WEBFACE12M_BACKEND_ID)
+        if local_target is not None:
+            target_existing_labels.update(local_target.labels())
+        cloud_target = client.query(
+            "identitySync:listForWorker",
+            {"embeddingBackend": ADAFACE_WEBFACE12M_BACKEND_ID, "workerToken": token},
+        )
+        target_existing_labels.update(
+            str(record.get("label") or "").strip()
+            for record in cloud_target
+            if str(record.get("label") or "").strip()
+        )
     report: dict[str, Any] = {
-        "source_backend": ADAFACE_MS1MV2_BACKEND_ID,
+        "source_backend": source_backend,
         "target_backend": ADAFACE_WEBFACE12M_BACKEND_ID,
         "active_labels": sorted(labels),
         "sessions_found": {label: len(candidates) for label, candidates in sorted(sessions.items())},
         "missing_source_sessions": missing,
         "omitted_identities": missing if args.allow_missing else [],
+        "target_existing_labels": sorted(target_existing_labels),
+        "target_replacement_requested": args.replace_target,
+        "target_replaced": False,
         "identities": [],
         "applied": False,
     }
+    if args.apply and target_existing_labels and not args.replace_target:
+        _write_json(args.report, report)
+        print(json.dumps(report, indent=2))
+        raise RuntimeError(
+            "Refusing migration because the target namespace already contains identities; "
+            "re-run with --replace-target only after reviewing the rebuilt report."
+        )
     if missing and not args.allow_missing and not args.audit_sources:
         _write_json(args.report, report)
         print(json.dumps(report, indent=2))
@@ -333,24 +405,43 @@ def main() -> int:
                 return 3
 
         if args.apply:
-            for record in staged.records:
-                client.mutation(
-                    "identitySync:mergeForWorker",
-                    {
-                        "embeddingBackend": embedder.backend_id,
-                        **_identity_payload(record.label, list(record.embeddings)),
-                        "workerToken": token,
-                    },
-                )
-                client.mutation(
-                    "identitySync:reviveForWorker",
-                    {"embeddingBackend": embedder.backend_id, "label": record.label, "workerToken": token},
-                )
-            registry.save_with_store(args.registry, staged)
-            payload = json.loads(args.config.read_text(encoding="utf-8"))
-            payload["model"]["adaface_model_path"] = str(args.model.resolve())
-            _write_json(args.config, payload)
-            report["applied"] = True
+            try:
+                if args.replace_target:
+                    clear_result = client.mutation(
+                        "identitySync:clearBackendForWorker",
+                        {
+                            "embeddingBackend": embedder.backend_id,
+                            "labels": sorted(target_existing_labels),
+                            "workerToken": token,
+                        },
+                    )
+                    report["target_replaced"] = True
+                    report["target_clear_result"] = clear_result
+                for record in staged.records:
+                    # A previous clear or delete creates a tombstone.  Remove it
+                    # before merge; mergeForWorker deliberately refuses tombstoned
+                    # labels and would otherwise make a successful rebuild invisible.
+                    client.mutation(
+                        "identitySync:reviveForWorker",
+                        {"embeddingBackend": embedder.backend_id, "label": record.label, "workerToken": token},
+                    )
+                    client.mutation(
+                        "identitySync:mergeForWorker",
+                        {
+                            "embeddingBackend": embedder.backend_id,
+                            **_identity_payload(record.label, list(record.embeddings)),
+                            "workerToken": token,
+                        },
+                    )
+                registry.save_with_store(args.registry, staged)
+                payload = json.loads(args.config.read_text(encoding="utf-8"))
+                payload["model"]["adaface_model_path"] = str(args.model.resolve())
+                _write_json(args.config, payload)
+                report["applied"] = True
+            except Exception as exc:
+                report["publish_error"] = f"{type(exc).__name__}: {exc}"
+                _write_json(args.report, report)
+                raise
         _write_json(args.report, report)
         print(json.dumps(report, indent=2))
         return 0

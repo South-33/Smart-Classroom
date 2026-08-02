@@ -3,8 +3,14 @@ from pathlib import Path
 
 
 INSIGHTFACE_BACKEND_ID = "insightface-buffalo_l"
-ADAFACE_MS1MV2_BACKEND_ID = "adaface-scrfd-ir101-ms1mv2"
-ADAFACE_WEBFACE12M_BACKEND_ID = "adaface-scrfd-ir101-webface12m"
+# These are the CVLFace-exported checkpoints.  Their published model configs
+# declare RGB input, so the color convention is part of the persisted matcher
+# namespace.  The suffix prevents pre-correction BGR vectors from mixing with
+# the corrected vectors after a deployment update.
+ADAFACE_MS1MV2_BACKEND_ID = "adaface-scrfd-ir101-ms1mv2-rgb-v1"
+ADAFACE_WEBFACE12M_BACKEND_ID = "adaface-scrfd-ir101-webface12m-rgb-v1"
+LEGACY_ADAFACE_MS1MV2_BACKEND_ID = "adaface-scrfd-ir101-ms1mv2"
+LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID = "adaface-scrfd-ir101-webface12m"
 # Compatibility name for callers and registries that explicitly mean MS1MV2.
 ADAFACE_BACKEND_ID = ADAFACE_MS1MV2_BACKEND_ID
 

@@ -9,7 +9,10 @@ import torch
 
 from smartcampus.backends import (
     ADAFACE_BACKEND_ID,
+    ADAFACE_MS1MV2_BACKEND_ID,
     ADAFACE_WEBFACE12M_BACKEND_ID,
+    LEGACY_ADAFACE_MS1MV2_BACKEND_ID,
+    LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID,
     adaface_backend_id_for_model,
     backend_id_for_name,
 )
@@ -19,6 +22,7 @@ from smartcampus.backends.adaface_embedder import (
     _ARCFACE_REFERENCE_POINTS,
     _alignment_reference_points_with_padding,
     _embedding_batch_limit,
+    _prepare_adaface_input,
 )
 from smartcampus.backends import factory
 from smartcampus.backends import scrfd_runtime
@@ -49,6 +53,8 @@ def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None
         adaface_backend_id_for_model("models/face/adaface_ir101_webface12m.pt")
         == ADAFACE_WEBFACE12M_BACKEND_ID
     )
+    assert ADAFACE_MS1MV2_BACKEND_ID != LEGACY_ADAFACE_MS1MV2_BACKEND_ID
+    assert ADAFACE_WEBFACE12M_BACKEND_ID != LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID
 
 
 def test_jetson_adaface_default_batch_limit_is_four(monkeypatch) -> None:
@@ -149,6 +155,40 @@ def test_adaface_forward_uses_one_persistent_model_thread() -> None:
     assert len(results) == 2
     assert len(model_threads) == 1
     assert model_threads.isdisjoint(caller_threads)
+
+
+def test_adaface_input_converts_capture_bgr_to_cvlface_rgb() -> None:
+    captured: list[torch.Tensor] = []
+
+    class FakeModel:
+        def __call__(self, batch):
+            captured.append(batch.detach().clone())
+            count = batch.shape[0]
+            return torch.ones((count, 2)), torch.ones((count, 1))
+
+    embedder = object.__new__(AdaFaceEmbedder)
+    embedder.device = torch.device("cpu")
+    embedder.model = FakeModel()
+    embedder._model_lock = threading.RLock()
+    embedder._model_executor = None
+
+    capture_batch = torch.zeros((1, 3, 112, 112), dtype=torch.uint8)
+    capture_batch[:, 0] = 10
+    capture_batch[:, 1] = 20
+    capture_batch[:, 2] = 30
+    embedder._forward_model(capture_batch)
+
+    assert len(captured) == 1
+    expected = torch.tensor(
+        [((30 / 255.0) - 0.5) / 0.5, ((20 / 255.0) - 0.5) / 0.5, ((10 / 255.0) - 0.5) / 0.5]
+    )
+    assert torch.allclose(captured[0][0, :, 0, 0], expected)
+
+
+def test_adaface_input_is_contiguous_after_channel_reorder() -> None:
+    capture_batch = torch.zeros((2, 3, 112, 112), dtype=torch.uint8)
+    prepared = _prepare_adaface_input(capture_batch)
+    assert prepared.is_contiguous()
 
 
 def test_standalone_adaface_close_shuts_down_its_executor() -> None:

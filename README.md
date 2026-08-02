@@ -35,6 +35,10 @@ Arducam YUYV child ──────┘                              │
   batches/s, subject to actual inference capacity.
 - YOLO/ByteTrack, shared SCRFD, face quality, AdaFace, matching, and enrollment
   all use one persistent GPU execution owner.
+- The active CVLFace AdaFace IR101 checkpoint declares RGB input. Frames remain
+  BGR through capture, SCRFD, and quality code, then are reordered once at the
+  AdaFace boundary; the versioned `-rgb-v1` matcher namespace prevents older
+  BGR enrollment vectors from being reused accidentally.
 - YOLO filters NMS and tracking to the only production class, `person`; removed
   entry experiments no longer spend CPU post-processing irrelevant classes.
 - Kiosk and operator processes read downscaled raw frames and atomic JSON

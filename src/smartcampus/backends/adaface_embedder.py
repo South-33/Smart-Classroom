@@ -42,7 +42,7 @@ class _FaceDetection:
     blur_score: float
     brightness_score: float
     crop: np.ndarray       # raw BGR face crop
-    aligned: np.ndarray    # 112x112 aligned BGR crop (input for AdaFace)
+    aligned: np.ndarray    # 112x112 aligned BGR crop before model conversion
     pose: object           # FacePose | None
     landmarks: np.ndarray  # crop-relative 5-point landmarks
 
@@ -50,6 +50,10 @@ class _FaceDetection:
 ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_webface12m/resolve/main/pretrained_model/model.pt"
 DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / "models" / "face" / "adaface_ir101_webface12m.pt"
 ADAFACE_ALIGNMENT_PADDING_RATIO = 0.00
+# The active CVLFace IR101 checkpoints publish ``color_space: RGB``.  Capture,
+# SCRFD, and OpenCV quality code remain BGR; conversion happens once at this
+# model boundary so persisted embeddings follow the checkpoint contract.
+ADAFACE_INPUT_COLOR_SPACE = "RGB"
 _ARCFACE_REFERENCE_POINTS = np.asarray(
     [
         [38.2946, 51.6963],
@@ -77,6 +81,15 @@ def _embedding_batch_limit(device: torch.device) -> int | None:
     if device.type == "cuda" and is_jetson():
         return JETSON_ADAFACE_MAX_BATCH_SIZE
     return None
+
+
+def _prepare_adaface_input(cpu_batch: torch.Tensor) -> torch.Tensor:
+    """Convert a uint8 capture batch to the active checkpoint's color order."""
+    if ADAFACE_INPUT_COLOR_SPACE == "RGB":
+        return cpu_batch[:, [2, 1, 0], :, :].contiguous()
+    if ADAFACE_INPUT_COLOR_SPACE == "BGR":
+        return cpu_batch.contiguous()
+    raise RuntimeError(f"Unsupported AdaFace input color space: {ADAFACE_INPUT_COLOR_SPACE}")
 
 
 class AdaFaceEmbedder:
@@ -341,16 +354,17 @@ class AdaFaceEmbedder:
     def _forward_model(self, cpu_batch: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Run a model forward on the embedder's single persistent CUDA thread."""
         def _run() -> tuple[torch.Tensor, torch.Tensor]:
+            model_input = _prepare_adaface_input(cpu_batch)
             if self.device.type == "cuda":
-                shape = tuple(int(value) for value in cpu_batch.shape)
+                shape = tuple(int(value) for value in model_input.shape)
                 batch = self._cuda_input_buffers.get(shape)
                 if batch is None:
                     batch = torch.empty(shape, device=self.device, dtype=torch.float32)
                     self._cuda_input_buffers[shape] = batch
-                batch.copy_(cpu_batch)
+                batch.copy_(model_input)
                 batch.div_(255.0).sub_(0.5).div_(0.5)
             else:
-                batch = cpu_batch.to(device=self.device, dtype=torch.float32)
+                batch = model_input.to(device=self.device, dtype=torch.float32)
                 batch = (batch / 255.0 - 0.5) / 0.5
             use_autocast = self.device.type == "cuda" and not is_jetson()
             with self._model_lock:

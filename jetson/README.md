@@ -90,6 +90,11 @@ identity missing a completed Convex/R2 source session (or its retained R2 media)
 and makes no change until
 all are recoverable.
 
+The current CVLFace IR101 path also corrected the checkpoint color convention
+from the pre-switch BGR vectors to the published RGB contract. Its `-rgb-v1`
+backend namespace makes an old local store incompatible by design; rebuild it
+with the migration tool or re-enroll identities before relying on recognition.
+
 If an old identity can be re-enrolled later, use `--allow-missing` to omit it
 from the new matcher; it will remain unknown until a fresh WebFace enrollment.
 
@@ -121,6 +126,16 @@ systemctl --user stop smartcampus-engine.service
 python jetson/tools/migrate_adaface_webface12m.py --apply
 systemctl --user start smartcampus-engine.service
 ```
+
+The tool verifies that the engine is stopped before any `--apply` work. It also
+refuses to guess when multiple source namespaces are populated. A rerun with an
+already-populated target namespace must explicitly use `--replace-target`; that
+clears only the target after the new vectors have been rebuilt, while preserving
+the old source namespace for recovery. If a publish fails, the target may be
+partial but remains inactive until the local registry and model config switch;
+rerun with `--replace-target` after reviewing the report. Revalidate genuine,
+impostor, and liveness thresholds on replay data before treating the new matcher
+as production-ready.
 
 Offline links:
 
