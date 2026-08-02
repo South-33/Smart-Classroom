@@ -24,11 +24,23 @@ param(
     [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "health", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
     [string]$Action = "help",
 
+    [switch]$RestartClients,
+
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
     [string[]]$Args
 )
 
 $ErrorActionPreference = "Stop"
+
+# PowerShell 5.1 can route a named switch that follows a positional
+# ValueFromRemainingArguments parameter into that remaining array when the
+# script is invoked through dev.ps1. Normalize it here so the convenience flag
+# cannot accidentally become a sync argument.
+$remainingArgs = @($Args | Where-Object { $_ -notin @("-RestartClients", "--restart-clients") })
+if ($remainingArgs.Count -ne @($Args).Count) {
+    $RestartClients = $true
+    $Args = $remainingArgs
+}
 
 function Invoke-Helper {
     param(
@@ -48,11 +60,32 @@ function Invoke-HelperDirect {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
+function Invoke-TimedStep {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Name,
+        [Parameter(Mandatory = $true)]
+        [scriptblock]$Operation
+    )
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
+    $succeeded = $false
+    try {
+        & $Operation
+        $succeeded = $true
+    }
+    finally {
+        $timer.Stop()
+        $result = if ($succeeded) { "ok" } else { "failed" }
+        Write-Host ("{0}: {1} in {2:N1}s" -f $Name, $result, $timer.Elapsed.TotalSeconds)
+    }
+}
+
 function Show-Help {
     Write-Host "SmartCampus Jetson helper"
     Write-Host ""
     Write-Host "Everyday commands:"
     Write-Host "  .\dev.ps1 jetson deploy       Sync code, then verify the Jetson and attached cameras"
+    Write-Host "  .\dev.ps1 jetson deploy -RestartClients  Also reload kiosk and operator Python clients"
     Write-Host "  .\dev.ps1 jetson check        Verify the current remote code and hardware"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and checkout setup"
     Write-Host "  .\dev.ps1 jetson desktop      Restart the independent operator display/app"
@@ -84,7 +117,7 @@ restore_service() {
   fi
 }
 trap restore_service EXIT
-python jetson/tools/jetson_bringup_check.py --skip-benchmarks
+python jetson/tools/jetson_bringup_check.py
 '@
     Invoke-HelperDirect "jetson_exec.ps1" @{
         Command = $remote
@@ -129,23 +162,36 @@ cd '$($JetsonDefaults.RemotePath)'
 
 switch ($Action) {
     "deploy" {
-        Write-Host "[1/4] Checking the Jetson connection"
-        Invoke-Doctor
-        Write-Host "[2/4] Syncing the safe default code payload"
+        $phaseCount = if ($RestartClients) { 5 } else { 4 }
+        Write-Host "[1/$phaseCount] Checking the Jetson connection"
+        Invoke-TimedStep "Jetson connection" { Invoke-Doctor }
+        Write-Host "[2/$phaseCount] Syncing the safe default code payload"
         # Model weights are device-local and protected by the sync script. Keep
         # the normal deploy small; pass -WithRootModels explicitly when a new
         # Jetson needs the large checkpoint payload.
-        Invoke-Helper "jetson_sync.ps1" $Args
-        Write-Host "[3/4] Refreshing the ignored Jetson production config"
-        Invoke-HelperDirect "jetson_exec.ps1" @{
-            # Passage development and the production UI consume YOLO26 pose
-            # keypoints.  Keep deploy aligned with the shipped pose engine;
-            # the old detect default silently removed that signal on every
-            # config refresh.
-            Command = "python jetson/tools/jetson_prepare_yolo_engine.py --task pose --output yolo26n-pose.engine --write-config"
+        Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" $Args }
+        Write-Host "[3/$phaseCount] Refreshing the ignored Jetson production config"
+        Invoke-TimedStep "Production config" {
+            Invoke-HelperDirect "jetson_exec.ps1" @{
+                # Passage development and the production UI consume YOLO26 pose
+                # keypoints.  Keep deploy aligned with the shipped pose engine;
+                # the old detect default silently removed that signal on every
+                # config refresh.
+                Command = "python jetson/tools/jetson_prepare_yolo_engine.py --task pose --output yolo26n-pose.engine --write-config"
+            }
         }
-        Write-Host "[4/4] Verifying acceleration and attached cameras"
-        Invoke-Check
+        Write-Host "[4/$phaseCount] Verifying acceleration and attached cameras"
+        Invoke-TimedStep "Hardware verification" { Invoke-Check }
+        if ($RestartClients) {
+            Write-Host "[5/$phaseCount] Reloading detached kiosk and operator clients"
+            Invoke-TimedStep "Desktop client restart" {
+                Invoke-HelperDirect "jetson_exec.ps1" @{
+                    NoCd = $true
+                    NoVenv = $true
+                    Command = "systemctl --user restart smartcampus-kiosk.service smartcampus-operator.service; systemctl --user is-active --quiet smartcampus-kiosk.service; systemctl --user is-active --quiet smartcampus-operator.service"
+                }
+            }
+        }
         Write-Host "Jetson deploy passed."
     }
     "check" {

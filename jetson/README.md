@@ -32,6 +32,7 @@ Store connection settings in ignored `.codex/jetson.env` using
 .\dev.ps1 jetson doctor
 .\dev.ps1 jetson plan
 .\dev.ps1 jetson deploy
+.\dev.ps1 jetson deploy -RestartClients
 .\dev.ps1 jetson desktop install
 .\dev.ps1 jetson desktop status
 .\dev.ps1 jetson health
@@ -41,6 +42,13 @@ Deploy syncs source (while preserving the device-local model payload), refreshes
 `.codex/jetson_production_config.json`, checks acceleration and cameras, and
 restores the engine if it was running. The config generator reuses an existing
 TensorRT engine unless `--force` is explicitly requested.
+
+The safe default sync excludes hosted `web/public/` assets because the Jetson
+runs the Python engine and desktop clients, not the hosted frontend. Deploy
+prints the duration and result of each phase so a slow SSH, sync, config, or
+hardware check is visible. Add `-RestartClients` when a source change affects
+the kiosk or operator Python client; it reloads those two clients after the
+hardware check without adding another engine restart.
 
 The generated Jetson runtime config uses a 608-pixel maximum detector side with
 the existing batch-2 pose engine. This is the conservative measured setting:
@@ -172,10 +180,12 @@ For deeper service checks, use the repeatable probes in `jetson/tools/` (for
 example `bash jetson/tools/probe_stack.sh` or `bash jetson/tools/soak_probe.sh`).
 The probes target the current engine, kiosk, operator-display, and operator
 units; they do not inspect the retired `smartcampus-desktop.service`.
-`jetson health` is the normal
-single-command version: it distinguishes the engine, IPC, local VNC endpoint,
-OpenSSH, and optional Tailscale SSH so a missing Tailscale SSH badge is not
-mistaken for a pipeline failure. Keep only machine-specific
+`jetson health` is the normal single-command version: it reports every expected
+service with state, PID, restart count, and resident memory; includes the actual
+operator process in the process view; distinguishes the engine, IPC, local VNC
+endpoint, OpenSSH, and optional Tailscale SSH; and returns a failure status when
+an expected SmartCampus service is inactive. A missing Tailscale SSH badge is
+not mistaken for a pipeline failure. Keep only machine-specific
 connection settings and generated target configuration in ignored `.codex/`.
 
 The operator and kiosk may be restarted independently:
@@ -253,10 +263,11 @@ Post-soak checks completed the remaining gates:
 
 The 2026-08-02 resource-flow acceptance run lasted 120 seconds on the exact
 deployed code: 57.0 combined median FPS (28.5 per camera), 100% paired
-batching, zero ring exhaustion, zero reader restarts, -0.062 MiB stable engine
-RSS growth, detector p50 23.468 ms in both initial and final windows, 58.1 C
-maximum temperature, and OC3 unchanged at 2. The fixed-shape YOLO buffer
-experiment preserved detections but was slower end-to-end and was not shipped.
+batching, zero ring exhaustion, zero reader restarts, -0.746 MiB stable engine
+RSS growth, detector p50 23.408 ms in both initial and final windows, 58.2 C
+maximum temperature, and OC3 unchanged at 2. The final desktop clients also
+held steady without a preview stall. The fixed-shape YOLO buffer experiment
+preserved detections but was slower end-to-end and was not shipped.
 
 Capture-child frame sequences restart at zero. `CaptureWorker` therefore owns
 the monotonic engine frame index across reader lifetimes; using the child-local

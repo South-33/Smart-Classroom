@@ -5,9 +5,11 @@ Sync the SmartCampus checkout from this Windows laptop to the Jetson runner.
 .DESCRIPTION
 Creates a local tarball, copies it over SSH, and applies it on the Jetson with
 rsync --delete. Runtime-heavy and local-only folders are excluded by default.
-Use -PlanOnly before large syncs; use -WithDataModels or related switches when
-the Jetson needs generated data assets. Active detector and face weights live
-under models/ and are included by the normal deploy wrapper.
+Hosted web public assets are also excluded because the Jetson runs the Python
+engine and desktop clients, not the hosted frontend. Use -PlanOnly before large
+syncs; use -WithDataModels or related switches when the Jetson needs generated
+data assets. Active detector and face weights stay device-local and are
+preserved by the normal deploy wrapper.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File jetson\tools\jetson_sync.ps1 -PlanOnly
@@ -94,6 +96,7 @@ function Test-SyncExcluded {
         ".pytest_cache/",
         ".vercel/",
         ".venv/",
+        "web/public/",
         "web/convex/_generated/ai/",
         "web/dist/",
         "web/node_modules/",
@@ -242,6 +245,7 @@ try {
         "/data/trackers/",
         "/web/node_modules/",
         "/web/dist/",
+        "/web/public/",
         "/Arducam Noise/",
         "/data/scenes/classroom_doorway_lidar/",
         "/data/evaluation/liveness/"

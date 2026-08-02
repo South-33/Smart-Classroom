@@ -37,6 +37,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 link usb            Set Jetson USB/RNDIS to 192.168.55.100/24"
     Write-Host "  .\dev.ps1 link dhcp           Restore the Ethernet adapter to DHCP"
     Write-Host "  .\dev.ps1 jetson deploy       Sync and verify code, acceleration, and cameras"
+    Write-Host "  .\dev.ps1 jetson deploy -RestartClients  Reload kiosk and operator clients after deploy"
     Write-Host "  .\dev.ps1 jetson check        Verify the current Jetson and cameras"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and remote checkout setup"
     Write-Host "  .\dev.ps1 jetson desktop status  Inspect the detached Jetson services"

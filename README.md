@@ -222,10 +222,13 @@ The final 2026-08-02 resource-flow pass then moved status publication to a
 coalescing background publisher and cached the expensive rolling metric
 snapshots between refreshes. On the exact deployed version, a 120-second soak
 held **57 combined FPS median** (28.5 per camera), **100% paired batches**, zero
-ring exhaustion, zero reader restarts, -0.062 MiB stable engine RSS growth, a
-23.468 ms initial/final detector p50, 58.1 C peak temperature, and OC3 2 to 2.
+ring exhaustion, zero reader restarts, -0.746 MiB stable engine RSS growth, a
+23.408 ms initial/final detector p50, 58.2 C peak temperature, and OC3 2 to 2.
 The parent-copy metric stayed at 0.0 ms for both cameras; status publication
 fell to roughly 9-13 ms median and no longer runs on the inference thread.
+The kiosk and operator clients also reuse unchanged attendance pixels and avoid
+an extra preview serialization allocation, with no preview stalls during the
+same soak.
 
 The same pass benchmarked a fixed-shape host/device YOLO buffer path. It
 preserved detections exactly on the real doorway frames but was slower

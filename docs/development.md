@@ -24,8 +24,10 @@ the Jetson environment with the laptop install.
 .\dev.ps1 web-build
 .\dev.ps1 jetson plan
 .\dev.ps1 jetson deploy
+.\dev.ps1 jetson deploy -RestartClients
 .\dev.ps1 jetson check
 .\dev.ps1 jetson desktop logs
+.\dev.ps1 jetson health
 ```
 
 `smartcampus.desktop` is now a compatibility entry point for the lightweight
@@ -149,11 +151,16 @@ soak with stable RSS, no restarts or runtime failures, and unchanged OC3.
 The 2026-08-02 resource-flow pass accepted the leased five-slot handoff and
 background status publisher after a final 120-second live soak: 57.0 combined
 median FPS, 100% paired batching, zero ring exhaustion, zero reader restarts,
-23.468 ms initial/final detector p50, -0.062 MiB stable engine RSS growth, and
-58.1 C peak temperature with OC3 unchanged. A direct fixed-shape YOLO
+23.408 ms initial/final detector p50, -0.746 MiB stable engine RSS growth, and
+58.2 C peak temperature with OC3 unchanged. A direct fixed-shape YOLO
 host/device-buffer prototype preserved real-frame detections but was slower
 end-to-end, so it remains rejected rather than becoming an unverified fast
 path.
+
+The Jetson front door reports each deploy phase duration and can reload the
+detached kiosk/operator clients with `jetson deploy -RestartClients`. The normal
+health command reports service PIDs, restart counts, resident memory, IPC, and
+the operator process; it exits nonzero when an expected service is inactive.
 
 Long runs keep a bounded deterministic timing reservoir (20,000 samples by
 default); lower or raise that limit with `--max-retained-samples` when the

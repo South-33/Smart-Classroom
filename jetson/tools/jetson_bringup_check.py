@@ -250,11 +250,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--camera-frames", type=_positive_int, default=30)
     parser.add_argument("--camera-warmup-frames", type=int, default=5)
     parser.add_argument("--camera-log-every", type=int, default=15)
-    parser.add_argument(
-        "--skip-benchmarks",
-        action="store_true",
-        help=argparse.SUPPRESS,
-    )
     parser.add_argument("--keep-going", action="store_true", help="Continue after a failed step.")
     parser.add_argument("--dry-run", action="store_true", help="Print and summarize commands without running them.")
     return parser.parse_args()

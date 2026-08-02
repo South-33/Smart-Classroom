@@ -1,12 +1,36 @@
 #!/usr/bin/env bash
 set -u
+started_seconds=$SECONDS
+
+units=(
+  smartcampus-engine.service
+  smartcampus-kiosk.service
+  smartcampus-operator-display.service
+  smartcampus-operator.service
+)
+service_failures=0
+
 echo '--- units ---'
-for unit in smartcampus-engine.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service; do
-  printf '%-42s ' "$unit"
-  systemctl --user is-active "$unit" 2>/dev/null || true
+for unit in "${units[@]}"; do
+  state=$(systemctl --user is-active "$unit" 2>/dev/null || true)
+  pid=$(systemctl --user show "$unit" -p MainPID --value 2>/dev/null || true)
+  restarts=$(systemctl --user show "$unit" -p NRestarts --value 2>/dev/null || true)
+  exit_status=$(systemctl --user show "$unit" -p ExecMainStatus --value 2>/dev/null || true)
+  memory=$(systemctl --user show "$unit" -p MemoryCurrent --value 2>/dev/null || true)
+  [[ -n "$state" ]] || state=unknown
+  [[ -n "$pid" ]] || pid=0
+  [[ -n "$restarts" ]] || restarts=?
+  [[ -n "$exit_status" ]] || exit_status=?
+  memory_display=n/a
+  if [[ "$memory" =~ ^[0-9]+$ ]] && (( memory > 0 )); then
+    memory_display=$(awk -v bytes="$memory" 'BEGIN {printf "%.0fMiB", bytes / 1048576}')
+  fi
+  printf '%-42s state=%-9s pid=%-7s restarts=%-3s rss=%-8s exit=%s\n' \
+    "$unit" "$state" "$pid" "$restarts" "$memory_display" "$exit_status"
+  if [[ "$state" != active ]]; then
+    service_failures=$((service_failures + 1))
+  fi
 done
-systemctl --user show smartcampus-engine.service \
-  -p MainPID -p NRestarts -p ExecMainStatus -p MemoryCurrent --no-pager 2>/dev/null || true
 echo '--- remote access ---'
 if command -v tailscale >/dev/null 2>&1; then
   tailscale status --json 2>/dev/null | python -c '
@@ -50,12 +74,35 @@ else:
     }, indent=2))
 PY
 echo '--- processes ---'
-ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'run_pipeline|run_kiosk|smartcampus.desktop|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
+ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'run_pipeline|run_kiosk|run_operator|smartcampus.desktop|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
 echo '--- memory ---'
 free -h
+
+print_recent_logs() {
+  local unit="$1"
+  local lines="$2"
+  local logs
+  logs=$(journalctl --user -u "$unit" --no-pager -n "$lines" -o short-iso 2>/dev/null || true)
+  if [[ -n "$logs" ]]; then
+    printf '%s\n' "$logs"
+  else
+    echo '(no entries)'
+  fi
+}
+
 echo '--- recent engine log ---'
-journalctl --user -u smartcampus-engine.service --no-pager -n 35 -o short-iso
+print_recent_logs smartcampus-engine.service 35
 echo '--- recent kiosk log ---'
-journalctl --user -u smartcampus-kiosk.service --no-pager -n 15 -o short-iso
+print_recent_logs smartcampus-kiosk.service 15
+echo '--- recent operator-display log ---'
+print_recent_logs smartcampus-operator-display.service 15
 echo '--- recent operator log ---'
-journalctl --user -u smartcampus-operator.service --no-pager -n 20 -o short-iso
+print_recent_logs smartcampus-operator.service 20
+echo '--- summary ---'
+if (( service_failures == 0 )); then
+  echo 'health: PASS (all expected SmartCampus services are active)'
+else
+  echo "health: FAIL ($service_failures expected service(s) are not active)"
+fi
+echo "probe_duration_seconds=$((SECONDS - started_seconds))"
+exit "$([[ $service_failures -eq 0 ]] && echo 0 || echo 1)"
