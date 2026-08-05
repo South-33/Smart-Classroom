@@ -1,6 +1,6 @@
 {
-  "installCommand": "cd web && npm install",
-  "buildCommand": "cd web && npm run build",
+  "installCommand": "cd web && pnpm install --frozen-lockfile",
+  "buildCommand": "node web/node_modules/vite/bin/vite.js build",
   "outputDirectory": "web/dist",
   "redirects": [
     {
