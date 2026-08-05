@@ -84,8 +84,10 @@ worker reads the R2 objects back and marks a session `verified` before the
 engine can complete enrollment. Embeddings are derived stores: every backend
 namespace carries its checkpoint/preprocessing manifest, and samples retain
 source-session/object provenance without copying pixels into logs or the
-registry. The seven accepted samples plus one template centroid are therefore
-not two competing enrollments—the centroid is explicitly derived.
+registry. R2 retains every uploaded JPEG under its enrollment session. A full
+enrollment replaces that label's previous vector snapshot atomically after
+verification; it never mixes legacy vectors into the new seven accepted
+samples plus one explicitly derived template centroid.
 
 Do not delete the current legacy matcher merely because the RGB-v1 namespace
 exists. A model swap must build a new namespace from verified source media,

@@ -323,6 +323,29 @@ class EnrollmentStore:
             self._mark_changed_locked()
             return record
 
+    def replace_samples(
+        self,
+        label: str,
+        samples: list[EnrollmentSample],
+        embedding_backend: str,
+    ) -> EnrollmentRecord:
+        """Replace one full enrollment without carrying forward old vectors."""
+        with self._lock:
+            self._ensure_backend_locked(embedding_backend)
+            copied_samples = [_copy_sample(sample) for sample in samples]
+            replacement = EnrollmentRecord(
+                label=label,
+                embeddings=[np.asarray(sample.embedding, dtype=np.float32) for sample in copied_samples],
+                samples=copied_samples,
+            )
+            index = self._find_index(label)
+            if index is None:
+                self.records.append(replacement)
+            else:
+                self.records[index] = replacement
+            self._mark_changed_locked()
+            return replacement
+
     def rename(self, old_label: str, new_label: str) -> bool:
         with self._lock:
             old_label = old_label.strip()

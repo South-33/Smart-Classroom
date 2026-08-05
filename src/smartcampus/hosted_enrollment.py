@@ -15,7 +15,7 @@ import numpy as np
 
 from .config import load_config
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
-from .identity import build_embedding_model_manifest, source_media_manifest_hash_for_samples
+from .identity import EnrollmentSample, build_embedding_model_manifest, source_media_manifest_hash_for_samples
 from .jetson_performance import is_jetson
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -155,6 +155,61 @@ def _identity_payload(
     return payload
 
 
+def _is_source_backed_identity(payload: dict[str, Any] | None) -> bool:
+    """Whether a payload is safe to publish as a full enrollment replacement."""
+    if not payload:
+        return False
+    manifest = payload.get("modelManifest")
+    source_hash = manifest.get("sourceMediaManifestHash") if isinstance(manifest, dict) else None
+    keys = payload.get("embeddingKeys")
+    provenance = payload.get("embeddingProvenance")
+    if not isinstance(source_hash, str) or len(source_hash) != 64:
+        return False
+    if not isinstance(keys, list) or not isinstance(provenance, list) or len(keys) != len(provenance):
+        return False
+    for entry in provenance:
+        if not isinstance(entry, dict):
+            return False
+        if entry.get("sourceMediaManifestHash") != source_hash or not entry.get("sourceSessionId"):
+            return False
+        if entry.get("role") == "sample" and (
+            not entry.get("sourceObjectKey") or not isinstance(entry.get("sourceSha256"), str)
+            or len(entry["sourceSha256"]) != 64
+        ):
+            return False
+    return True
+
+
+def _samples_from_source_backed_identity(payload: dict[str, Any]) -> list[EnrollmentSample]:
+    """Rehydrate source metadata when cloud publish won a local-save race."""
+    embeddings = payload.get("embeddings")
+    keys = payload.get("embeddingKeys")
+    provenance = payload.get("embeddingProvenance")
+    if not isinstance(embeddings, list) or not isinstance(keys, list) or not isinstance(provenance, list):
+        raise ValueError("Source-backed cloud identity has incomplete vector metadata")
+    if len(embeddings) != len(keys) or len(provenance) != len(keys):
+        raise ValueError("Source-backed cloud identity has misaligned vector metadata")
+    provenance_by_key = {entry.get("embeddingKey"): entry for entry in provenance if isinstance(entry, dict)}
+    samples: list[EnrollmentSample] = []
+    for key, embedding in zip(keys, embeddings, strict=True):
+        if _embedding_key(embedding) != key:
+            raise ValueError("Source-backed cloud identity failed embedding integrity validation")
+        entry = provenance_by_key.get(key)
+        if entry is None:
+            raise ValueError("Source-backed cloud identity is missing vector provenance")
+        samples.append(
+            EnrollmentSample(
+                embedding=np.asarray(embedding, dtype=np.float32),
+                is_template=entry.get("role") == "derived_centroid",
+                source_session_id=entry.get("sourceSessionId"),
+                source_object_key=entry.get("sourceObjectKey"),
+                source_sha256=entry.get("sourceSha256"),
+                source_media_manifest_hash=entry.get("sourceMediaManifestHash"),
+            )
+        )
+    return samples
+
+
 def sync_enrollment_identities(
     client: ConvexHttpClient,
     runtime: EnrollmentRuntime,
@@ -220,7 +275,41 @@ def sync_enrollment_identities(
             local_keys = set(local["embeddingKeys"]) if local is not None else set()
             cloud_keys = set(cloud.get("embeddingKeys", [])) if cloud is not None else set()
 
-            if local is not None and not local_keys.issubset(cloud_keys):
+            source_backed = _is_source_backed_identity(local)
+            if source_backed and (
+                cloud is None
+                or local_keys != cloud_keys
+                or local.get("modelManifest") != cloud.get("modelManifest")
+                or local.get("embeddingProvenance") != cloud.get("embeddingProvenance")
+            ):
+                cloud = client.mutation(
+                    "identitySync:replaceForWorker",
+                    {
+                        "embeddingBackend": backend,
+                        **local,
+                        "workerToken": token,
+                    },
+                )
+                if cloud is None:
+                    continue
+                cloud_keys = set(cloud.get("embeddingKeys", []))
+                changed_identities += 1
+            elif not source_backed and cloud is not None and _is_source_backed_identity(cloud):
+                # Cloud replacement is committed before the local registry is
+                # saved.  If the Jetson dies in that small window, never
+                # merge its stale legacy vectors back into the new snapshot.
+                with runtime.enrollment_lock:
+                    store = runtime.enrollment_registry.get_store(backend)
+                    store.model_manifest = dict(cloud["modelManifest"])
+                    store.replace_samples(
+                        label,
+                        _samples_from_source_backed_identity(cloud),
+                        backend,
+                    )
+                registry_changed = True
+                changed_identities += 1
+                continue
+            elif local is not None and not local_keys.issubset(cloud_keys):
                 cloud = client.mutation(
                     "identitySync:mergeForWorker",
                     {
@@ -517,11 +606,22 @@ def process_uploaded_session(
                 store.model_manifest["sourceMediaManifestHash"] = source_manifest_hash
         if result.status == "completed":
             if token:
+                record = next((item for item in store.records if item.label == result.label), None)
+                if record is None:
+                    raise RuntimeError("Completed enrollment did not produce a local identity record")
+                identity = _identity_payload(
+                    record.label,
+                    list(record.embeddings),
+                    model_manifest=store.model_manifest,
+                    samples=record.samples,
+                )
+                if not _is_source_backed_identity(identity):
+                    raise RuntimeError("Completed enrollment is missing source-media provenance")
                 client.mutation(
-                    "identitySync:reviveForWorker",
+                    "identitySync:replaceForWorker",
                     {
                         "embeddingBackend": result.embedding_backend,
-                        "label": result.label,
+                        **identity,
                         "workerToken": token,
                     },
                 )

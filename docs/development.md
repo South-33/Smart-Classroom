@@ -115,6 +115,8 @@ not proof that an object still exists. The original R2 images are the source
 of truth for checkpoint swaps, while local/cloud embeddings are derived,
 backend-versioned stores. Each new store is built beside the active one and
 must carry its checkpoint/color/preprocessing manifest plus source provenance.
+Within one backend, a completed full enrollment replaces the label's previous
+vector snapshot; the worker never merges old vectors into a new verified session.
 Never mix namespaces, copy pixels into diagnostics, or use a missing-media
 audit as permission to delete the last working store.
 

@@ -198,6 +198,28 @@ function validateIdentity(
   }
 }
 
+function requireSourceBackedEnrollment(
+  modelManifest: any,
+  provenance: any[] | undefined,
+) {
+  const sourceManifestHash = modelManifest?.sourceMediaManifestHash;
+  if (!sourceManifestHash) {
+    throw new ConvexError("Enrollment replacement requires verified source-media provenance");
+  }
+  if (!provenance?.length) {
+    throw new ConvexError("Enrollment replacement requires embedding provenance");
+  }
+  for (const entry of provenance) {
+    if (entry.sourceMediaManifestHash !== sourceManifestHash || !entry.sourceSessionId?.trim()) {
+      throw new ConvexError("Enrollment provenance does not match its source-media manifest");
+    }
+    if (entry.role === "sample"
+      && (!entry.sourceObjectKey?.trim() || !/^[a-f0-9]{64}$/i.test(entry.sourceSha256 ?? ""))) {
+      throw new ConvexError("Enrollment samples must retain their source object and SHA-256");
+    }
+  }
+}
+
 export const listBackendsForWorker = query({
   args: { workerToken: v.string() },
   handler: async (ctx, args) => {
@@ -321,6 +343,82 @@ export const mergeForWorker = mutation({
       updatedAt: Date.now(),
       modelManifest: mergedModelManifest,
       embeddingProvenance: mergedProvenance,
+    });
+    return await ctx.db.get(existing._id);
+  },
+});
+
+/**
+ * Publish one verified full enrollment as the canonical identity snapshot.
+ * Unlike mergeForWorker, this intentionally never carries vectors forward
+ * from an earlier enrollment session or legacy record.
+ */
+export const replaceForWorker = mutation({
+  args: {
+    embeddingBackend: v.string(),
+    label: v.string(),
+    embeddings: v.array(v.array(v.number())),
+    embeddingKeys: v.array(v.string()),
+    contentHash: v.string(),
+    modelManifest: v.optional(embeddingModelManifest),
+    embeddingProvenance: v.optional(v.array(embeddingProvenance)),
+    workerToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
+    const embeddingBackend = args.embeddingBackend.trim();
+    const label = args.label.trim();
+    validateIdentity(
+      embeddingBackend,
+      label,
+      args.embeddings,
+      args.embeddingKeys,
+      args.modelManifest,
+      args.embeddingProvenance,
+    );
+    requireSourceBackedEnrollment(args.modelManifest, args.embeddingProvenance);
+
+    const deletion = await ctx.db
+      .query("enrollmentIdentityDeletions")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", label))
+      .unique();
+    if (deletion) await ctx.db.delete(deletion._id);
+
+    const existing = await ctx.db
+      .query("enrollmentIdentities")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", label))
+      .unique();
+    const unchanged = existing
+      && JSON.stringify(existing.embeddings) === JSON.stringify(args.embeddings)
+      && JSON.stringify(existing.embeddingKeys) === JSON.stringify(args.embeddingKeys)
+      && JSON.stringify(existing.modelManifest ?? null) === JSON.stringify(args.modelManifest ?? null)
+      && JSON.stringify(existing.embeddingProvenance ?? null) === JSON.stringify(args.embeddingProvenance ?? null);
+    if (unchanged) return existing;
+
+    const now = Date.now();
+    if (!existing) {
+      const id = await ctx.db.insert("enrollmentIdentities", {
+        embeddingBackend,
+        label,
+        embeddings: args.embeddings,
+        embeddingKeys: args.embeddingKeys,
+        contentHash: contentHash(args.embeddingKeys),
+        revision: 1,
+        updatedAt: now,
+        modelManifest: args.modelManifest,
+        embeddingProvenance: args.embeddingProvenance,
+      });
+      return await ctx.db.get(id);
+    }
+
+    await ctx.db.patch(existing._id, {
+      embeddings: args.embeddings,
+      embeddingKeys: args.embeddingKeys,
+      contentHash: contentHash(args.embeddingKeys),
+      revision: existing.revision + 1,
+      updatedAt: now,
+      modelManifest: args.modelManifest,
+      embeddingProvenance: args.embeddingProvenance,
     });
     return await ctx.db.get(existing._id);
   },

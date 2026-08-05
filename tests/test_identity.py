@@ -225,3 +225,25 @@ def test_store_persists_model_manifest_and_source_provenance(tmp_path) -> None:
     assert reloaded.model_manifest["sourceMediaManifestHash"] == "manifest-hash"
     assert reloaded.records[0].samples[0].source_session_id == "session-1"
     assert reloaded.records[0].samples[1].is_template is True
+
+
+def test_replace_samples_does_not_carry_forward_previous_enrollment() -> None:
+    store = EnrollmentStore([], embedding_backend="adaface-test-rgb-v1")
+    store.upsert_samples(
+        "alice",
+        [EnrollmentSample(embedding=np.array([1.0, 0.0], dtype=np.float32))],
+        "adaface-test-rgb-v1",
+    )
+
+    store.replace_samples(
+        "alice",
+        [
+            EnrollmentSample(embedding=np.array([0.0, 1.0], dtype=np.float32)),
+            EnrollmentSample(embedding=np.array([0.1, 0.9], dtype=np.float32), is_template=True),
+        ],
+        "adaface-test-rgb-v1",
+    )
+
+    assert len(store.records) == 1
+    assert np.allclose(store.records[0].embeddings, [[0.0, 1.0], [0.1, 0.9]])
+    assert [sample.is_template for sample in store.records[0].samples or []] == [False, True]

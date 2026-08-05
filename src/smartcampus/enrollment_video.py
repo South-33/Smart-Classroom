@@ -565,7 +565,11 @@ def _finalize_enrollment_result(
         result.latest_rejection_reason = "Accepted samples were pruned as unusable outliers"
         return result
 
-    store.upsert_samples(result.label, curated_samples, result.embedding_backend)
+    # A guided enrollment is a complete replacement for this label.  Keeping
+    # old vectors here would make a re-enrollment silently mix identities and
+    # would also leave cloud provenance pointing at more than one source
+    # session.
+    store.replace_samples(result.label, curated_samples, result.embedding_backend)
     result.status = "completed"
     result.saved_embedding_count = len(curated_samples)
     result.template_embedding_count = template_count
