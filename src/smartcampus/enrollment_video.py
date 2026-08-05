@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +50,10 @@ class VideoEnrollmentSample:
     pose_yaw_deg: float | None
     pose_pitch_deg: float | None
     pose_roll_deg: float | None
+    source_session_id: str | None = None
+    source_object_key: str | None = None
+    source_sha256: str | None = None
+    source_media_manifest_hash: str | None = None
 
 
 @dataclass(slots=True)
@@ -165,12 +170,15 @@ def enroll_from_frame_files(
     challenge_timeline: list[dict[str, Any]] | None = None,
     trust_challenge_pose: bool = False,
     shared_embedder=None,
+    frame_source_metadata: list[dict[str, Any]] | None = None,
 ) -> VideoEnrollmentResult:
     label = label.strip()
     if not label:
         raise ValueError("Enrollment label cannot be empty")
     if not frame_paths:
         raise ValueError("No enrollment frames were uploaded")
+    if frame_source_metadata is not None and len(frame_source_metadata) != len(frame_paths):
+        raise ValueError("Enrollment source metadata must align with frame files")
 
     embedder = shared_embedder if shared_embedder is not None else create_face_embedder(config)
     duration_seconds = max(1.0, len(frame_paths) * MIN_SAMPLE_GAP_SECONDS)
@@ -214,6 +222,7 @@ def enroll_from_frame_files(
             embedder=embedder,
             result=result,
             trust_target_pose=bool(timeline_item.get("trusted_pose")),
+            source_metadata=None if frame_source_metadata is None else frame_source_metadata[frame_index],
         )
         if sample is None:
             continue
@@ -359,6 +368,7 @@ def _evaluate_frame(
     embedder: Any,
     result: VideoEnrollmentResult,
     trust_target_pose: bool = False,
+    source_metadata: dict[str, Any] | None = None,
 ) -> VideoEnrollmentSample | None:
     det, rejection = embedder.detect_best(frame)
     if det is None:
@@ -407,6 +417,14 @@ def _evaluate_frame(
         pose_yaw_deg=None if pose is None else pose.yaw_deg,
         pose_pitch_deg=None if pose is None else pose.pitch_deg,
         pose_roll_deg=None if pose is None else pose.roll_deg,
+        source_session_id=None if source_metadata is None else _optional_source_string(source_metadata.get("sessionId")),
+        source_object_key=None if source_metadata is None else _optional_source_string(source_metadata.get("objectKey")),
+        source_sha256=None if source_metadata is None else _optional_source_string(source_metadata.get("sha256")),
+        source_media_manifest_hash=(
+            None
+            if source_metadata is None
+            else _optional_source_string(source_metadata.get("sourceMediaManifestHash"))
+        ),
     )
 
 
@@ -580,6 +598,10 @@ def _build_curated_samples(samples: list[VideoEnrollmentSample]) -> tuple[list[E
     template_count = 0
     if len(curated_samples) > 1:
         centroid = l2_normalize(np.average(np.stack([sample.embedding for sample in curated_samples]), axis=0, weights=weights))
+        source_session_ids = {sample.source_session_id for sample in selected_samples if sample.source_session_id}
+        source_manifest_hash = _aggregate_source_manifest_hash(
+            sample.source_media_manifest_hash for sample in selected_samples
+        )
         curated_samples.append(
             EnrollmentSample(
                 embedding=np.asarray(centroid, dtype=np.float32),
@@ -588,6 +610,8 @@ def _build_curated_samples(samples: list[VideoEnrollmentSample]) -> tuple[list[E
                 pose_bucket="template",
                 bucket="template",
                 is_template=True,
+                source_session_id=next(iter(source_session_ids)) if len(source_session_ids) == 1 else None,
+                source_media_manifest_hash=source_manifest_hash,
             )
         )
         template_count = 1
@@ -610,7 +634,25 @@ def _enrollment_sample_from_video_sample(sample: VideoEnrollmentSample, *, is_te
         blur_score=sample.blur_score,
         brightness_score=sample.brightness_score,
         is_template=is_template,
+        source_session_id=sample.source_session_id,
+        source_object_key=sample.source_object_key,
+        source_sha256=sample.source_sha256,
+        source_media_manifest_hash=sample.source_media_manifest_hash,
     )
+
+
+def _optional_source_string(value: object) -> str | None:
+    text = str(value or "").strip()
+    return text or None
+
+
+def _aggregate_source_manifest_hash(values: Any) -> str | None:
+    hashes = sorted({value for value in values if value})
+    if not hashes:
+        return None
+    if len(hashes) == 1:
+        return hashes[0]
+    return hashlib.sha256("\n".join(hashes).encode("ascii")).hexdigest()
 
 
 def _coverage_payload(

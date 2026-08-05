@@ -1,10 +1,11 @@
-"""Rebuild the active AdaFace registry from retained Convex/R2 enrollment media.
+"""Rebuild the active AdaFace registry from verified Convex/R2 enrollment media.
 
 This is a one-way, fail-closed checkpoint migration.  IR101 checkpoints have
 the same vector shape, but their embeddings must never share a matcher store.
-The tool first proves that every active MS1MV2 identity has retained source
-frames.  Only then does ``--apply`` publish a separate WebFace12M store and
-switch the production config atomically while the engine is stopped.
+The tool first proves that every active source identity has readable,
+hash-verified source frames.  Only then does ``--apply`` publish a separate
+WebFace12M store and switch the production config atomically while the engine
+is stopped.
 """
 from __future__ import annotations
 
@@ -47,7 +48,11 @@ from smartcampus.hosted_enrollment import (  # noqa: E402
     _identity_payload,
     download_frame,
 )
-from smartcampus.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
+from smartcampus.identity import (  # noqa: E402
+    EnrollmentRegistry,
+    EnrollmentStore,
+    build_embedding_model_manifest,
+)
 
 
 DEFAULT_CONFIG = ROOT_DIR / ".codex" / "jetson_production_config.json"
@@ -115,9 +120,39 @@ def _download_session_frames(
     output: list[tuple[Path, dict[str, Any]]] = []
     for index, (frame, download) in enumerate(zip(frames, downloads, strict=True)):
         target = destination / f"{index:03d}.jpg"
-        download_frame(str(download["url"]), target)
-        output.append((target, frame))
+        digest = download_frame(str(download["url"]), target)
+        expected_sha256 = str(frame.get("sha256") or "").strip().lower()
+        expected_size = frame.get("verifiedSizeBytes") or frame.get("sizeBytes")
+        if not expected_sha256 or expected_size is None:
+            raise RuntimeError(f"Enrollment source frame {frame['objectKey']} has no verified byte manifest")
+        if digest["sha256"] != expected_sha256 or digest["size_bytes"] != int(expected_size):
+            raise RuntimeError(f"Enrollment source frame {frame['objectKey']} changed during download")
+        source = dict(frame)
+        source["sourceSessionId"] = str(session["_id"])
+        source["sourceMediaManifestHash"] = session.get("sourceMediaManifestHash")
+        output.append((target, source))
     return output
+
+
+def _audit_source_session(
+    client: ConvexHttpClient,
+    token: str,
+    session: dict[str, Any],
+) -> dict[str, Any]:
+    """Persist and return the server-side R2 read-back audit for one session."""
+    result = client.action(
+        "r2:auditSourceMediaForWorker",
+        {"sessionId": session["_id"], "workerToken": token},
+    )
+    return {
+        "session_id": session["_id"],
+        "source_media_state": result.get("sourceMediaState"),
+        "expected_count": result.get("expectedCount", 0),
+        "verified_count": result.get("verifiedCount", 0),
+        "missing_count": result.get("missingCount", 0),
+        "corrupt_count": result.get("corruptCount", 0),
+        "source_media_manifest_hash": result.get("sourceMediaManifestHash"),
+    }
 
 
 def _rebuild_identity(
@@ -173,6 +208,10 @@ def _rebuild_identity(
             pose_yaw_deg=None if pose is None else pose.yaw_deg,
             pose_pitch_deg=None if pose is None else pose.pitch_deg,
             pose_roll_deg=None if pose is None else pose.roll_deg,
+            source_session_id=str(source.get("sourceSessionId") or "") or None,
+            source_object_key=str(source.get("objectKey") or "") or None,
+            source_sha256=str(source.get("sha256") or "") or None,
+            source_media_manifest_hash=str(source.get("sourceMediaManifestHash") or "") or None,
         )
         if _is_duplicate(sample, candidates):
             reject("near_duplicate")
@@ -228,12 +267,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--allow-missing",
         action="store_true",
-        help="Omit identities without retained source frames instead of refusing the checkpoint migration.",
+        help="Omit identities without verified source frames instead of refusing the checkpoint migration.",
     )
     parser.add_argument(
         "--audit-sources",
         action="store_true",
-        help="Verify retained Convex/R2 source media without loading a model or changing identities.",
+        help="Verify Convex/R2 source media without loading a model or changing identities.",
     )
     parser.add_argument("--apply", action="store_true", help="Publish the rebuilt WebFace12M store and switch config.")
     parser.add_argument(
@@ -260,7 +299,7 @@ def main() -> int:
             "No active identities in any supported source store: "
             + ", ".join(SOURCE_BACKENDS)
         )
-    if not args.model.is_file():
+    if not args.audit_sources and not args.model.is_file():
         raise RuntimeError(f"WebFace12M checkpoint is missing: {args.model}")
 
     env = _hosted_enrollment_env([ROOT_DIR / ".codex" / "jetson.env", ROOT_DIR / ".env.local", ROOT_DIR / "web" / ".env.local"])
@@ -271,6 +310,23 @@ def main() -> int:
     client = ConvexHttpClient(url)
     sessions = _completed_sessions_by_label(client, token, labels)
     missing = sorted(labels - set(sessions))
+    source_audits: dict[str, list[dict[str, Any]]] = {}
+    verified_sessions: dict[str, list[dict[str, Any]]] = {}
+    for label, candidates in sessions.items():
+        for candidate in candidates:
+            try:
+                audit = _audit_source_session(client, token, candidate)
+            except Exception as exc:
+                audit = {
+                    "session_id": candidate["_id"],
+                    "source_media_state": "audit_failed",
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+            source_audits.setdefault(label, []).append(audit)
+            candidate["sourceMediaManifestHash"] = audit.get("source_media_manifest_hash")
+            if audit.get("source_media_state") == "verified":
+                verified_sessions.setdefault(label, []).append(candidate)
+    missing = sorted(set(missing) | (labels - set(verified_sessions)))
     target_existing_labels: set[str] = set()
     if args.apply:
         local_target = registry.stores.get(ADAFACE_WEBFACE12M_BACKEND_ID)
@@ -291,6 +347,7 @@ def main() -> int:
         "active_labels": sorted(labels),
         "sessions_found": {label: len(candidates) for label, candidates in sorted(sessions.items())},
         "missing_source_sessions": missing,
+        "source_media_audits": source_audits,
         "omitted_identities": missing if args.allow_missing else [],
         "target_existing_labels": sorted(target_existing_labels),
         "target_replacement_requested": args.replace_target,
@@ -387,7 +444,15 @@ def main() -> int:
                     print(json.dumps(report, indent=2))
                     print(f"Refusing migration: {label!r} produced fewer than four usable WebFace embeddings.", file=sys.stderr)
                     return 3
+                staged.model_manifest = build_embedding_model_manifest(
+                    backend_namespace=embedder.backend_id,
+                    model_path=args.model,
+                    embedding_dimension=int(np.asarray(curated[0].embedding).size),
+                )
                 staged.upsert_samples(label, curated, embedder.backend_id)
+                source_manifest_hash = staged.source_media_manifest_hash()
+                if source_manifest_hash and staged.model_manifest is not None:
+                    staged.model_manifest["sourceMediaManifestHash"] = source_manifest_hash
                 recovered_labels.add(label)
 
             missing = sorted(set(missing))
@@ -429,7 +494,12 @@ def main() -> int:
                         "identitySync:mergeForWorker",
                         {
                             "embeddingBackend": embedder.backend_id,
-                            **_identity_payload(record.label, list(record.embeddings)),
+                            **_identity_payload(
+                                record.label,
+                                list(record.embeddings),
+                                model_manifest=staged.model_manifest,
+                                samples=record.samples,
+                            ),
                             "workerToken": token,
                         },
                     )

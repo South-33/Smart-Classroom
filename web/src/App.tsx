@@ -82,6 +82,14 @@ type UploadProgress = {
   total: number;
   detail?: string;
 };
+type EnrollmentUploadPlan = {
+  uploads: Array<{
+    objectKey: string;
+    url: string;
+    contentType: string;
+    expiresIn: number;
+  }>;
+};
 type CaptureUx = "standard" | "nose-match" | "sweep";
 
 function inferApiBase(): string {
@@ -330,6 +338,11 @@ function finiteMetric(value: number | undefined): number | undefined {
   return value !== undefined && Number.isFinite(value) ? Number(value.toFixed(3)) : undefined;
 }
 
+async function sha256Hex(blob: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
 function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMetadata | undefined {
   if (!guidance) return undefined;
   const metadata: FrameGuidanceMetadata = {
@@ -436,7 +449,7 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       }),
       20000,
       "Preparing photos..."
-    );
+    ) as EnrollmentUploadPlan;
     for (const [index, upload] of uploadPlan.uploads.entries()) {
       setUploadProgress({
         phase: "uploading",
@@ -459,13 +472,18 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
         detail: `${index + 1}/${uploadPlan.uploads.length}`,
       });
     }
+    const frameDigests: Array<{ sizeBytes: number; sha256: string }> = [];
+    for (const frame of frames) {
+      frameDigests.push({ sizeBytes: frame.blob.size, sha256: await sha256Hex(frame.blob) });
+    }
     setUploadProgress({ phase: "marking", message: "Saving photos...", current: frames.length, total: frames.length });
     await promiseWithTimeout(
       markFramesUploaded({
         sessionId: sessionId as Id<"enrollmentSessions">,
         frames: uploadPlan.uploads.map((upload, index) => ({
           objectKey: upload.objectKey,
-          sizeBytes: frames[index].blob.size,
+          sizeBytes: frameDigests[index].sizeBytes,
+          sha256: frameDigests[index].sha256,
         })),
       }),
       20000,

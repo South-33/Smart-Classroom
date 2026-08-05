@@ -108,6 +108,31 @@ Browser code uploads curated source images and metadata. Canonical SCRFD/AdaFace
 embeddings are computed on the Jetson with the same already-loaded stack used
 for live recognition.
 
+The upload manifest includes a SHA-256 and byte length for every JPEG. Convex
+R2 read-back verification must mark the session `verified` before the worker
+can publish a completed enrollment; `retained` metadata from older sessions is
+not proof that an object still exists. The original R2 images are the source
+of truth for checkpoint swaps, while local/cloud embeddings are derived,
+backend-versioned stores. Each new store is built beside the active one and
+must carry its checkpoint/color/preprocessing manifest plus source provenance.
+Never mix namespaces, copy pixels into diagnostics, or use a missing-media
+audit as permission to delete the last working store.
+
+Use the migration tool's source audit before a checkpoint change:
+
+```powershell
+python jetson/tools/migrate_adaface_webface12m.py --audit-sources
+```
+
+The guarded Convex retirement workflow is dry-run-first and refuses the
+configured active backend, unverified source media, incomplete label
+allowlists, and cleanup unless persisted release evidence proves that the
+replacement is active, cold-start smoke-tested, rollback-tested, and past its
+retention deadline. `IDENTITY_CLEANUP_ENABLED=true` is still required in the
+deployment environment. `purged` source media is not recoverable evidence for
+a model replacement; source-image purge is a separate policy and remains
+disabled unless explicitly enabled.
+
 ## Passage development
 
 For raw detector evaluation, stop the engine and run

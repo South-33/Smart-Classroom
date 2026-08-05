@@ -1,8 +1,10 @@
-"""Deliberately clear every enrollment embedding before a checkpoint cutover.
+"""Legacy emergency reset for an explicitly authorized identity cutover.
 
-This destructive operation removes vectors from Convex and the Jetson registry,
-then selects the supplied AdaFace checkpoint for the next engine start. Source
-photos are not touched: their retention is controlled independently by Convex.
+Normal checkpoint changes use ``migrate_adaface_webface12m.py``.  This tool is
+kept only for an intentional global reset and now performs a read-only
+retirement preflight for every backend before making any mutation.  The Convex
+guards refuse the active backend or identities without verified source media.
+Source photos are never touched here.
 """
 from __future__ import annotations
 
@@ -78,6 +80,24 @@ def main() -> int:
         "backends_to_clear": backends,
         "applied": False,
     }
+    cloud_labels: dict[str, list[str]] = {}
+    for backend in sorted(cloud_backends):
+        identities = client.query(
+            "identitySync:listForWorker",
+            {"embeddingBackend": backend, "workerToken": token},
+        )
+        cloud_labels[backend] = sorted({
+            str(identity.get("label") or "").strip()
+            for identity in identities
+            if str(identity.get("label") or "").strip()
+        })
+    report["cloud_labels"] = cloud_labels
+    local_only = {
+        backend: labels
+        for backend, labels in local_labels.items()
+        if labels and backend not in cloud_labels
+    }
+    report["local_only_backends"] = local_only
     if not args.apply:
         _write_json(args.report, report)
         print(json.dumps(report, indent=2))
@@ -87,12 +107,35 @@ def main() -> int:
     if _engine_is_running():
         raise RuntimeError("Refusing reset while smartcampus-engine.service is active; stop the engine first")
 
+    if local_only:
+        _write_json(args.report, report)
+        raise RuntimeError("Refusing reset: local-only stores have no cloud retirement inventory")
+
+    preflight: dict[str, Any] = {}
     for backend in backends:
+        labels = cloud_labels.get(backend, [])
+        if not labels:
+            continue
+        inventory = client.query(
+            "identitySync:previewBackendRetirementForWorker",
+            {"embeddingBackend": backend, "labels": labels, "workerToken": token},
+        )
+        preflight[backend] = inventory
+        if not inventory.get("eligible"):
+            report["retirement_preflight"] = preflight
+            _write_json(args.report, report)
+            raise RuntimeError(f"Refusing reset: backend {backend} is not eligible for retirement")
+    report["retirement_preflight"] = preflight
+
+    for backend in backends:
+        labels = cloud_labels.get(backend, [])
+        if not labels:
+            continue
         client.mutation(
             "identitySync:clearBackendForWorker",
             {
                 "embeddingBackend": backend,
-                "labels": local_labels.get(backend, []),
+                "labels": labels,
                 "workerToken": token,
             },
         )

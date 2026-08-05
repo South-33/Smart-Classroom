@@ -27,6 +27,42 @@ export const frameGuidanceMetadata = v.object({
   holdProgress: v.optional(v.number()),
 });
 
+export const sourceMediaState = v.union(
+  // The first three values are retained for backwards compatibility with
+  // sessions created before source read-back verification was added.
+  v.literal("pending"),
+  v.literal("retained"),
+  v.literal("purged"),
+  v.literal("pending_verification"),
+  v.literal("verified"),
+  v.literal("missing"),
+  v.literal("corrupt"),
+  v.literal("repair_pending"),
+  v.literal("unrecoverable"),
+);
+
+export const embeddingModelManifest = v.object({
+  backendNamespace: v.string(),
+  checkpointName: v.optional(v.string()),
+  checkpointSha256: v.optional(v.string()),
+  inputColorSpace: v.string(),
+  preprocessingVersion: v.string(),
+  alignmentVersion: v.string(),
+  embeddingDimension: v.number(),
+  enrollmentPipelineVersion: v.string(),
+  sourceMediaManifestHash: v.optional(v.string()),
+  buildId: v.optional(v.string()),
+});
+
+export const embeddingProvenance = v.object({
+  embeddingKey: v.string(),
+  role: v.union(v.literal("sample"), v.literal("derived_centroid")),
+  sourceSessionId: v.optional(v.string()),
+  sourceObjectKey: v.optional(v.string()),
+  sourceSha256: v.optional(v.string()),
+  sourceMediaManifestHash: v.optional(v.string()),
+});
+
 export default defineSchema({
   enrollmentSessions: defineTable({
     studentId: v.string(),
@@ -46,8 +82,13 @@ export default defineSchema({
     uploadedAt: v.optional(v.number()),
     processingStartedAt: v.optional(v.number()),
     completedAt: v.optional(v.number()),
-    sourceMediaState: v.optional(v.union(v.literal("pending"), v.literal("retained"), v.literal("purged"))),
+    sourceMediaState: v.optional(sourceMediaState),
     sourceMediaUpdatedAt: v.optional(v.number()),
+    sourceMediaExpectedCount: v.optional(v.number()),
+    sourceMediaVerifiedCount: v.optional(v.number()),
+    sourceMediaManifestHash: v.optional(v.string()),
+    sourceMediaLastAuditAt: v.optional(v.number()),
+    sourceMediaLastError: v.optional(v.string()),
   }).index("by_status", ["status"]).index("by_student", ["studentId"]),
 
   enrollmentFrames: defineTable({
@@ -55,6 +96,10 @@ export default defineSchema({
     objectKey: v.string(),
     contentType: v.string(),
     sizeBytes: v.optional(v.number()),
+    sha256: v.optional(v.string()),
+    verifiedSizeBytes: v.optional(v.number()),
+    verifiedAt: v.optional(v.number()),
+    verificationError: v.optional(v.string()),
     poseBucket: v.optional(v.string()),
     timestampMs: v.optional(v.number()),
     guidance: v.optional(frameGuidanceMetadata),
@@ -71,6 +116,8 @@ export default defineSchema({
     contentHash: v.string(),
     revision: v.number(),
     updatedAt: v.number(),
+    modelManifest: v.optional(embeddingModelManifest),
+    embeddingProvenance: v.optional(v.array(embeddingProvenance)),
   })
     .index("by_backend", ["embeddingBackend"])
     .index("by_backend_label", ["embeddingBackend", "label"]),
@@ -82,4 +129,33 @@ export default defineSchema({
   })
     .index("by_backend", ["embeddingBackend"])
     .index("by_backend_label", ["embeddingBackend", "label"]),
+
+  identityBackendReleaseEvidence: defineTable({
+    retiringBackend: v.string(),
+    replacementBackend: v.string(),
+    labels: v.array(v.string()),
+    sourceMediaManifestHashes: v.array(v.object({
+      label: v.string(),
+      hash: v.string(),
+    })),
+    replacementIdentities: v.array(v.object({
+      label: v.string(),
+      contentHash: v.string(),
+    })),
+    switchedAt: v.number(),
+    coldStartSmokeAt: v.number(),
+    rollbackVerifiedAt: v.number(),
+    retentionUntil: v.number(),
+    createdAt: v.number(),
+  }).index("by_retiring_backend", ["retiringBackend"]),
+
+  identityCleanupAudits: defineTable({
+    action: v.literal("retire_backend"),
+    embeddingBackend: v.string(),
+    labels: v.array(v.string()),
+    reason: v.string(),
+    deletedCount: v.number(),
+    releaseEvidenceId: v.optional(v.id("identityBackendReleaseEvidence")),
+    createdAt: v.number(),
+  }).index("by_backend", ["embeddingBackend"]),
 });

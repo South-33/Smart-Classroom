@@ -41,6 +41,31 @@ type DownloadPlan = {
   }>;
 };
 
+type SourceVerificationResult = {
+  objectKey: string;
+  status: "verified" | "missing" | "corrupt";
+  sha256?: string;
+  sizeBytes?: number;
+  error?: string;
+};
+
+type SourceVerificationSummary = {
+  sourceMediaState: "verified" | "missing" | "corrupt";
+  expectedCount: number;
+  verifiedCount: number;
+  missingCount: number;
+  corruptCount: number;
+  sourceMediaManifestHash?: string;
+};
+
+type SourceVerificationResponse = SourceVerificationSummary & {
+  results: SourceVerificationResult[];
+};
+
+const workerTokenArgs = {
+  workerToken: v.optional(v.string()),
+};
+
 function optionalFrameFields(frame: OptionalFrameFields): OptionalFrameFields {
   const fields: OptionalFrameFields = {};
   if (frame.poseBucket !== undefined) fields.poseBucket = frame.poseBucket;
@@ -62,7 +87,29 @@ export const reserveFrames = internalMutation({
   },
   handler: async (ctx, args): Promise<void> => {
     const now = Date.now();
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) throw new Error("Enrollment session not found");
+    if (session.status !== "created" && session.status !== "uploading") {
+      throw new Error(`Enrollment session cannot accept a new upload (status=${session.status})`);
+    }
     for (const frame of args.frames) {
+      const existing = await ctx.db
+        .query("enrollmentFrames")
+        .withIndex("by_object_key", (q) => q.eq("objectKey", frame.objectKey))
+        .unique();
+      if (existing) {
+        if (existing.sessionId !== args.sessionId) {
+          throw new Error("Enrollment object key is already owned by another session");
+        }
+        await ctx.db.patch(existing._id, {
+          contentType: frame.contentType,
+          ...optionalFrameFields(frame),
+          uploaded: false,
+          verifiedAt: undefined,
+          verificationError: undefined,
+        });
+        continue;
+      }
       await ctx.db.insert("enrollmentFrames", {
         sessionId: args.sessionId,
         objectKey: frame.objectKey,
@@ -75,6 +122,9 @@ export const reserveFrames = internalMutation({
     await ctx.db.patch(args.sessionId, {
       status: "uploading",
       frameCount: args.frames.length,
+      sourceMediaExpectedCount: args.frames.length,
+      sourceMediaVerifiedCount: 0,
+      sourceMediaState: "pending",
       updatedAt: now,
     });
   },
@@ -88,6 +138,119 @@ export const uploadedFrameKeys = internalQuery({
       .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
       .collect();
     return frames.filter((frame) => frame.uploaded).map((frame) => frame.objectKey);
+  },
+});
+
+export const frameManifestForVerification = internalQuery({
+  args: { sessionId: v.id("enrollmentSessions") },
+  handler: async (ctx, args) => {
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) throw new Error("Enrollment session not found");
+    const frames = await ctx.db
+      .query("enrollmentFrames")
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    return {
+      sourceMediaState: session.sourceMediaState,
+      frames: frames
+        .filter((frame) => frame.uploaded)
+        .map((frame) => ({
+          objectKey: frame.objectKey,
+          expectedSha256: frame.sha256,
+          expectedSizeBytes: frame.sizeBytes,
+        })),
+    };
+  },
+});
+
+export const sourceMediaStatus = internalQuery({
+  args: { sessionId: v.id("enrollmentSessions") },
+  handler: async (ctx, args) => {
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) throw new Error("Enrollment session not found");
+    return {
+      sourceMediaState: session.sourceMediaState,
+      sourceMediaManifestHash: session.sourceMediaManifestHash,
+    };
+  },
+});
+
+export const recordSourceMediaVerification = internalMutation({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    manifestHash: v.optional(v.string()),
+    results: v.array(v.object({
+      objectKey: v.string(),
+      status: v.union(v.literal("verified"), v.literal("missing"), v.literal("corrupt")),
+      sha256: v.optional(v.string()),
+      sizeBytes: v.optional(v.number()),
+      error: v.optional(v.string()),
+    })),
+  },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const frames = await ctx.db
+      .query("enrollmentFrames")
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    const byKey = new Map(args.results.map((result) => [result.objectKey, result]));
+    let verifiedCount = 0;
+    let missingCount = 0;
+    let corruptCount = 0;
+    for (const frame of frames) {
+      const result = byKey.get(frame.objectKey);
+      if (!result) {
+        missingCount += 1;
+        await ctx.db.patch(frame._id, {
+          verifiedAt: now,
+          verificationError: "verification_missing_result",
+        });
+        continue;
+      }
+      if (result.status === "verified") {
+        verifiedCount += 1;
+        await ctx.db.patch(frame._id, {
+          sha256: result.sha256 ?? frame.sha256,
+          verifiedSizeBytes: result.sizeBytes,
+          verifiedAt: now,
+          verificationError: undefined,
+        });
+      } else {
+        if (result.status === "missing") missingCount += 1;
+        else corruptCount += 1;
+        await ctx.db.patch(frame._id, {
+          verifiedSizeBytes: result.sizeBytes,
+          verifiedAt: now,
+          verificationError: result.error ?? result.status,
+        });
+      }
+    }
+    const expectedCount = frames.length;
+    const state = expectedCount > 0 && verifiedCount === expectedCount
+      ? "verified"
+      : missingCount > 0
+        ? "missing"
+        : "corrupt";
+    const lastError = missingCount || corruptCount
+      ? `missing=${missingCount}, corrupt=${corruptCount}`
+      : undefined;
+    await ctx.db.patch(args.sessionId, {
+      sourceMediaState: state,
+      sourceMediaExpectedCount: expectedCount,
+      sourceMediaVerifiedCount: verifiedCount,
+      sourceMediaManifestHash: state === "verified" ? args.manifestHash : undefined,
+      sourceMediaLastAuditAt: now,
+      sourceMediaLastError: lastError,
+      sourceMediaUpdatedAt: now,
+    });
+    return {
+      sourceMediaState: state,
+      expectedCount,
+      verifiedCount,
+      missingCount,
+      corruptCount,
+      sourceMediaManifestHash: state === "verified" ? args.manifestHash : undefined,
+    };
   },
 });
 
@@ -166,6 +329,49 @@ function sourceMediaRetention(): "retain" | "purge_after_embedding" {
   throw new Error("ENROLLMENT_SOURCE_RETENTION must be retain or purge_after_embedding");
 }
 
+async function verifySourceMediaForWorkerImpl(
+  ctx: any,
+  args: { sessionId: any; workerToken?: string },
+): Promise<SourceVerificationResponse> {
+  const expectedToken = process.env.MODEL_WORKER_TOKEN;
+  if (expectedToken && args.workerToken !== expectedToken) {
+    throw new Error("Invalid worker token");
+  }
+  const manifest: { frames: Array<{ objectKey: string; expectedSha256?: string; expectedSizeBytes?: number }> } = await ctx.runQuery(internal.r2.frameManifestForVerification, {
+    sessionId: args.sessionId,
+  });
+  if (!manifest.frames.length) throw new Error("Enrollment session has no uploaded source frames");
+  const verification: { results: SourceVerificationResult[] } = await ctx.runAction(internal.r2Node.verifyFrameObjects, {
+    frames: manifest.frames,
+  });
+  const sortedResults: SourceVerificationResult[] = [...verification.results].sort((a, b) => a.objectKey.localeCompare(b.objectKey));
+  const manifestHash: string | undefined = sortedResults.every((result: SourceVerificationResult) => result.status === "verified")
+    ? await ctx.runAction(internal.r2Node.hashVerificationManifest, { results: sortedResults })
+    : undefined;
+  const summary: SourceVerificationSummary = await ctx.runMutation(internal.r2.recordSourceMediaVerification, {
+    sessionId: args.sessionId,
+    manifestHash,
+    results: verification.results,
+  });
+  return { ...summary, results: verification.results };
+}
+
+export const verifySourceMediaForWorker = action({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    ...workerTokenArgs,
+  },
+  handler: async (ctx, args): Promise<SourceVerificationResponse> => verifySourceMediaForWorkerImpl(ctx, args),
+});
+
+export const auditSourceMediaForWorker = action({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    ...workerTokenArgs,
+  },
+  handler: async (ctx, args): Promise<SourceVerificationResponse> => verifySourceMediaForWorkerImpl(ctx, args),
+});
+
 export const finalizeSourceMediaForWorker = action({
   args: {
     sessionId: v.id("enrollmentSessions"),
@@ -176,7 +382,23 @@ export const finalizeSourceMediaForWorker = action({
     if (expectedToken && args.workerToken !== expectedToken) {
       throw new Error("Invalid worker token");
     }
-    if (sourceMediaRetention() === "retain") return { retained: true, deleted: 0 };
+    const status = await ctx.runQuery(internal.r2.sourceMediaStatus, { sessionId: args.sessionId });
+    if (sourceMediaRetention() === "retain") {
+      if (status.sourceMediaState !== "verified") {
+        throw new Error(
+          `Cannot retain enrollment media before verification (state=${status.sourceMediaState ?? "unknown"})`,
+        );
+      }
+      return { retained: true, deleted: 0 };
+    }
+    if (process.env.ENROLLMENT_ALLOW_SOURCE_PURGE !== "true") {
+      throw new Error("Source-media purge is disabled; set ENROLLMENT_ALLOW_SOURCE_PURGE=true for an explicit purge policy");
+    }
+    if (status.sourceMediaState !== "verified") {
+      throw new Error(
+        `Cannot purge unverified enrollment media (state=${status.sourceMediaState ?? "unknown"})`,
+      );
+    }
     const objectKeys: string[] = await ctx.runQuery(
       internal.r2.uploadedFrameKeys,
       { sessionId: args.sessionId },

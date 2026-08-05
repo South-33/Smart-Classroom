@@ -3,7 +3,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from smartcampus.identity import EnrollmentRegistry, EnrollmentSample, EnrollmentStore
+from smartcampus.identity import (
+    EnrollmentRegistry,
+    EnrollmentSample,
+    EnrollmentStore,
+    build_embedding_model_manifest,
+)
 
 
 def test_match_without_enrollment_returns_explicit_status() -> None:
@@ -182,3 +187,41 @@ def test_enrollment_store_persists_optional_sample_metadata(tmp_path) -> None:
     assert sample.pose_bucket == "frontal"
     assert sample.embedding_norm == 27.5
     assert sample.face_size == 96
+
+
+def test_store_persists_model_manifest_and_source_provenance(tmp_path) -> None:
+    path = tmp_path / "enrollment.json"
+    store = EnrollmentStore(
+        [],
+        embedding_backend="adaface-test-rgb-v1",
+        model_manifest=build_embedding_model_manifest(
+            backend_namespace="adaface-test-rgb-v1",
+            model_path=None,
+            embedding_dimension=2,
+            source_media_manifest_hash="manifest-hash",
+        ),
+    )
+    store.upsert_samples(
+        "alice",
+        [
+            EnrollmentSample(
+                embedding=np.array([1.0, 0.0], dtype=np.float32),
+                source_session_id="session-1",
+                source_object_key="enrollment/session-1/000.jpg",
+                source_sha256="a" * 64,
+            ),
+            EnrollmentSample(
+                embedding=np.array([0.9, 0.1], dtype=np.float32),
+                is_template=True,
+            ),
+        ],
+        "adaface-test-rgb-v1",
+    )
+
+    store.save(path)
+    reloaded = EnrollmentStore.load(path)
+
+    assert reloaded.model_manifest["inputColorSpace"] == "RGB"
+    assert reloaded.model_manifest["sourceMediaManifestHash"] == "manifest-hash"
+    assert reloaded.records[0].samples[0].source_session_id == "session-1"
+    assert reloaded.records[0].samples[1].is_template is True

@@ -91,11 +91,18 @@ For a blank Jetson or an intentional checkpoint refresh, add
 AdaFace files and is intentionally not part of the normal deploy path.
 
 To change AdaFace checkpoints, do not point the engine at new weights until the
-active identities have been rebuilt from retained enrollment frames. The
+active identities have been rebuilt from verified enrollment frames. The
 checkpoint migration tool is deliberately fail-closed: it reports every active
-identity missing a completed Convex/R2 source session (or its retained R2 media)
+identity missing a completed Convex/R2 source session (or its verified R2 media)
 and makes no change until
 all are recoverable.
+
+New enrollment sessions now carry an immutable JPEG manifest (object key,
+size, SHA-256, and capture metadata). The worker reads each R2 object back and
+records `verified`, `missing`, or `corrupt`; `sourceMediaState=retained` on an
+older session is only historical metadata. A missing-media audit blocks model
+migration and cleanup rather than allowing the last working matcher to be
+discarded.
 
 The current CVLFace IR101 path also corrected the checkpoint color convention
 from the pre-switch BGR vectors to the published RGB contract. Its `-rgb-v1`
@@ -115,9 +122,21 @@ python jetson/tools/migrate_adaface_webface12m.py --audit-sources
 The R2 bucket must retain completed enrollment media for as long as a checkpoint
 migration may be needed; Convex session metadata alone cannot recreate embeddings.
 
-To deliberately begin a new checkpoint with no existing identities, use the
-guarded reset only after stopping the engine. It clears Convex and local vectors,
-leaves retained source photos alone, and selects WebFace12M for the next start:
+The current seven per-image vectors plus one template centroid are one derived
+matcher store, not two enrollments. New stores are isolated by a complete
+backend namespace and model manifest. Retire an old namespace only after the
+replacement has been rebuilt from verified media, switched as the active
+backend, cold-loaded, smoke-tested, rolled back once, and passed the guarded
+retention period. Those facts are persisted as release evidence and checked by
+the cleanup mutation. `purged` source media cannot satisfy a future rebuild
+gate. Do not run the cleanup mutation against the active legacy store; with
+missing source media it must remain the recovery path.
+
+Do not use a global reset for an ordinary checkpoint change; use the migration
+tool above. The legacy reset is retained only for an intentional, explicitly
+authorized cutover. It now performs a read-only retirement preflight for every
+backend, refuses the active backend or missing source media, and leaves source
+photos alone:
 
 ```bash
 systemctl --user stop smartcampus-engine.service

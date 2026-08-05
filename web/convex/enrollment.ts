@@ -22,6 +22,8 @@ export const createSession = mutation({
       savedEmbeddingCount: 0,
       templateEmbeddingCount: 0,
       sourceMediaState: "pending",
+      sourceMediaExpectedCount: 0,
+      sourceMediaVerifiedCount: 0,
       sourceMediaUpdatedAt: now,
       createdAt: now,
       updatedAt: now,
@@ -100,30 +102,69 @@ export const markFramesUploaded = mutation({
     sessionId: v.id("enrollmentSessions"),
     frames: v.array(v.object({
       objectKey: v.string(),
-      sizeBytes: v.optional(v.number()),
+      sizeBytes: v.number(),
+      sha256: v.string(),
     })),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) throw new Error("Enrollment session not found");
+    if (session.status !== "created" && session.status !== "uploading") {
+      throw new Error(`Enrollment session cannot accept uploaded frames (status=${session.status})`);
+    }
+    const sessionPrefix = `enrollment/${args.sessionId}/`;
+    const reservedFrames = await ctx.db
+      .query("enrollmentFrames")
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    if (!reservedFrames.length || args.frames.length !== reservedFrames.length) {
+      throw new Error("Uploaded frame manifest does not match the reserved session");
+    }
+    const seen = new Set<string>();
     for (const frame of args.frames) {
+      if (!frame.objectKey.startsWith(sessionPrefix) || seen.has(frame.objectKey)) {
+        throw new Error("Uploaded frame manifest contains an invalid or duplicate object key");
+      }
+      if (!Number.isInteger(frame.sizeBytes) || frame.sizeBytes <= 0) {
+        throw new Error("Uploaded frame size must be a positive integer");
+      }
+      if (!/^[a-f0-9]{64}$/i.test(frame.sha256)) {
+        throw new Error("Uploaded frame SHA-256 is invalid");
+      }
+      seen.add(frame.objectKey);
       const existing = await ctx.db
         .query("enrollmentFrames")
         .withIndex("by_object_key", (q) => q.eq("objectKey", frame.objectKey))
         .unique();
-      if (existing) {
-        await ctx.db.patch(existing._id, {
-          uploaded: true,
-          uploadedAt: now,
-          sizeBytes: frame.sizeBytes,
-        });
+      if (!existing || existing.sessionId !== args.sessionId) {
+        throw new Error("Uploaded frame does not belong to the requested session");
       }
+      await ctx.db.patch(existing._id, {
+        uploaded: true,
+        uploadedAt: now,
+        sizeBytes: frame.sizeBytes,
+        sha256: frame.sha256.toLowerCase(),
+        verifiedAt: undefined,
+        verifiedSizeBytes: undefined,
+        verificationError: undefined,
+      });
+    }
+    const allKeys = new Set(reservedFrames.map((frame) => frame.objectKey));
+    if (allKeys.size !== seen.size || [...allKeys].some((key) => !seen.has(key))) {
+      throw new Error("Uploaded frame manifest is incomplete");
     }
     await ctx.db.patch(args.sessionId, {
       status: "uploaded",
       uploadedAt: now,
       updatedAt: now,
       frameCount: args.frames.length,
-      sourceMediaState: "retained",
+      sourceMediaState: "pending_verification",
+      sourceMediaExpectedCount: args.frames.length,
+      sourceMediaVerifiedCount: 0,
+      sourceMediaManifestHash: undefined,
+      sourceMediaLastAuditAt: undefined,
+      sourceMediaLastError: undefined,
       sourceMediaUpdatedAt: now,
     });
   },
@@ -145,6 +186,15 @@ export const updateProcessingStatus = mutation({
     const expectedToken = process.env.MODEL_WORKER_TOKEN;
     if (expectedToken && args.workerToken !== expectedToken) {
       throw new Error("Invalid worker token");
+    }
+    if (args.status === "completed") {
+      const session = await ctx.db.get(args.sessionId);
+      const sourceState = session?.sourceMediaState;
+      if (sourceState !== "verified" && sourceState !== "purged") {
+        throw new Error(
+          `Cannot complete enrollment before source media verification (state=${sourceState ?? "unknown"})`,
+        );
+      }
     }
     const now = Date.now();
     const patch: any = {

@@ -15,6 +15,7 @@ import numpy as np
 
 from .config import load_config
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
+from .identity import build_embedding_model_manifest, source_media_manifest_hash_for_samples
 from .jetson_performance import is_jetson
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -95,20 +96,63 @@ def _embedding_key(embedding: object) -> str:
     return hashlib.sha256(values.tobytes()).hexdigest()
 
 
-def _identity_payload(label: str, embeddings: list[object]) -> dict[str, Any]:
-    unique: dict[str, list[float]] = {}
+def _model_manifest_contract(manifest: object) -> object:
+    if not isinstance(manifest, dict):
+        return manifest
+    return {key: value for key, value in manifest.items() if key != "sourceMediaManifestHash"}
+
+
+def _identity_payload(
+    label: str,
+    embeddings: list[object],
+    *,
+    model_manifest: dict[str, Any] | None = None,
+    samples: list[Any] | None = None,
+) -> dict[str, Any]:
+    unique: dict[str, tuple[list[float], dict[str, Any] | None]] = {}
+    sample_by_embedding: dict[str, Any] = {}
+    if samples:
+        for sample in samples:
+            sample_by_embedding[_embedding_key(sample.embedding)] = sample
     for embedding in embeddings:
         values = np.asarray(embedding, dtype=np.float32).reshape(-1)
         key = _embedding_key(values)
-        unique[key] = values.tolist()
+        sample = sample_by_embedding.get(key)
+        provenance = None
+        if sample is not None:
+            provenance = {
+                "embeddingKey": key,
+                "role": "derived_centroid" if sample.is_template else "sample",
+                **({"sourceSessionId": sample.source_session_id} if sample.source_session_id else {}),
+                **({"sourceObjectKey": sample.source_object_key} if sample.source_object_key else {}),
+                **({"sourceSha256": sample.source_sha256} if sample.source_sha256 else {}),
+                **({"sourceMediaManifestHash": sample.source_media_manifest_hash}
+                   if sample.source_media_manifest_hash else {}),
+            }
+        unique[key] = (values.tolist(), provenance)
     entries = list(unique.items())[-_MAX_SYNC_EMBEDDINGS:]
     keys = [key for key, _embedding in entries]
-    return {
+    payload: dict[str, Any] = {
         "label": label,
-        "embeddings": [embedding for _key, embedding in entries],
+        "embeddings": [embedding for _key, (embedding, _provenance) in entries],
         "embeddingKeys": keys,
         "contentHash": hashlib.sha256("\n".join(keys).encode("ascii")).hexdigest(),
     }
+    provenance = [value[1] for _key, value in entries]
+    if any(item is not None for item in provenance):
+        payload["embeddingProvenance"] = [
+            item if item is not None else {"embeddingKey": key, "role": "sample"}
+            for key, item in zip(keys, provenance, strict=True)
+        ]
+    if model_manifest is not None:
+        identity_manifest = dict(model_manifest)
+        source_manifest_hash = source_media_manifest_hash_for_samples(samples)
+        if source_manifest_hash:
+            identity_manifest["sourceMediaManifestHash"] = source_manifest_hash
+        else:
+            identity_manifest.pop("sourceMediaManifestHash", None)
+        payload["modelManifest"] = identity_manifest
+    return payload
 
 
 def sync_enrollment_identities(
@@ -139,7 +183,12 @@ def sync_enrollment_identities(
                 changed_identities += 1
         local_payloads = {
             backend: {
-                record.label: _identity_payload(record.label, list(record.embeddings))
+                record.label: _identity_payload(
+                    record.label,
+                    list(record.embeddings),
+                    model_manifest=store.model_manifest,
+                    samples=record.samples,
+                )
                 for record in store.records
                 if record.embeddings and (backend, record.label) not in deleted_keys
             }
@@ -162,6 +211,12 @@ def sync_enrollment_identities(
                 continue
             local = local_payloads.get(backend, {}).get(label)
             cloud = cloud_by_label.get(label)
+            if local is not None and cloud is not None:
+                local_manifest = local.get("modelManifest")
+                cloud_manifest = cloud.get("modelManifest")
+                if (local_manifest is not None and cloud_manifest is not None
+                    and _model_manifest_contract(local_manifest) != _model_manifest_contract(cloud_manifest)):
+                    raise ValueError(f"Cloud identity '{label}' has incompatible model manifest metadata")
             local_keys = set(local["embeddingKeys"]) if local is not None else set()
             cloud_keys = set(cloud.get("embeddingKeys", [])) if cloud is not None else set()
 
@@ -192,10 +247,18 @@ def sync_enrollment_identities(
                 if key not in local_keys:
                     missing_embeddings.append(np.asarray(embedding, dtype=np.float32))
             if not missing_embeddings:
+                if cloud.get("modelManifest") is not None:
+                    with runtime.enrollment_lock:
+                        store = runtime.enrollment_registry.get_store(backend)
+                        if store.model_manifest is None:
+                            store.model_manifest = dict(cloud["modelManifest"])
+                            registry_changed = True
                 continue
             with runtime.enrollment_lock:
                 store = runtime.enrollment_registry.get_store(backend)
                 store.upsert_embeddings(label, missing_embeddings, backend)
+                if store.model_manifest is None and cloud.get("modelManifest") is not None:
+                    store.model_manifest = dict(cloud["modelManifest"])
             local_keys.update(_embedding_key(embedding) for embedding in missing_embeddings)
             registry_changed = True
             changed_identities += 1
@@ -231,21 +294,24 @@ def _hosted_enrollment_env(env_paths: list[Path] | None = None) -> dict[str, str
     return values
 
 
-def download_frame(url: str, target: Path) -> None:
+def download_frame(url: str, target: Path) -> dict[str, int | str]:
+    digest = hashlib.sha256()
+    written = 0
     try:
         with urlopen(url, timeout=30) as response:
             content_length = response.headers.get("Content-Length")
             if content_length is not None and int(content_length) > _MAX_ENROLLMENT_FRAME_BYTES:
                 raise ValueError("Enrollment frame exceeds the 16 MiB download limit")
-            written = 0
             with target.open("wb") as output:
                 while chunk := response.read(256 * 1024):
                     written += len(chunk)
                     if written > _MAX_ENROLLMENT_FRAME_BYTES:
                         raise ValueError("Enrollment frame exceeds the 16 MiB download limit")
+                    digest.update(chunk)
                     output.write(chunk)
     except (HTTPError, URLError, TimeoutError) as exc:
         raise HostedEnrollmentTransportError(f"Unable to download enrollment frame: {exc}") from exc
+    return {"sha256": digest.hexdigest(), "size_bytes": written}
 
 
 _GUIDANCE_NUMERIC_FIELDS = (
@@ -370,6 +436,25 @@ def process_uploaded_session(
     if not frames:
         raise RuntimeError("Uploaded session has no uploaded frame records")
 
+    # The Convex/R2 manifest is the source-of-truth boundary.  Do this before
+    # touching the active registry so a missing or altered object cannot turn
+    # into a seemingly successful enrollment.
+    source_verification = client.action(
+        "r2:verifySourceMediaForWorker",
+        {"sessionId": session_id, **worker_args(token)},
+    )
+    if source_verification.get("sourceMediaState") != "verified":
+        raise RuntimeError(
+            "Enrollment source media failed integrity verification: "
+            f"state={source_verification.get('sourceMediaState')}, "
+            f"missing={source_verification.get('missingCount', 0)}, "
+            f"corrupt={source_verification.get('corruptCount', 0)}"
+        )
+    verification_by_key = {
+        str(result["objectKey"]): result
+        for result in source_verification.get("results", [])
+    }
+
     # Claim the session immediately so no other worker (e.g. laptop fallback)
     # can race to process the same session.  Transport failures during download
     # will cause us to mark it `failed` below; the operator can retry manually.
@@ -387,10 +472,27 @@ def process_uploaded_session(
     with tempfile.TemporaryDirectory(prefix=f"smartcampus-enroll-{session_id}-") as temp_dir:
         temp_path = Path(temp_dir)
         frame_paths: list[Path] = []
-        for index, download in enumerate(downloads["downloads"]):
+        downloads_by_key = {str(download["objectKey"]): download for download in downloads["downloads"]}
+        source_metadata: list[dict[str, Any]] = []
+        for index, frame in enumerate(frames):
+            object_key = str(frame["objectKey"])
+            download = downloads_by_key.get(object_key)
+            if download is None:
+                raise RuntimeError("Enrollment source download plan is incomplete")
             frame_path = temp_path / f"frame_{index:03d}.jpg"
-            download_frame(download["url"], frame_path)
+            digest = download_frame(download["url"], frame_path)
+            expected = verification_by_key.get(object_key)
+            if expected is None or expected.get("status") != "verified":
+                raise RuntimeError("Enrollment source verification changed during download")
+            if digest["sha256"] != expected.get("sha256") or digest["size_bytes"] != expected.get("sizeBytes"):
+                raise RuntimeError("Enrollment source bytes changed after verification")
             frame_paths.append(frame_path)
+            source_metadata.append({
+                "sessionId": session_id,
+                "objectKey": object_key,
+                "sha256": str(expected["sha256"]),
+                "sourceMediaManifestHash": source_verification.get("sourceMediaManifestHash"),
+            })
 
         config = default_enrollment_config(runtime)
         store = runtime.store_for_config(config)
@@ -402,7 +504,17 @@ def process_uploaded_session(
             challenge_timeline=timeline_from_frames(frames),
             trust_challenge_pose=True,
             shared_embedder=shared_embedder,
+            frame_source_metadata=source_metadata,
         )
+        if result.status == "completed" and result.accepted_samples:
+            store.model_manifest = build_embedding_model_manifest(
+                backend_namespace=result.embedding_backend,
+                model_path=config.model.adaface_model_path,
+                embedding_dimension=int(np.asarray(result.accepted_samples[0].embedding).size),
+            )
+            source_manifest_hash = store.source_media_manifest_hash()
+            if source_manifest_hash:
+                store.model_manifest["sourceMediaManifestHash"] = source_manifest_hash
         if result.status == "completed":
             if token:
                 client.mutation(
@@ -681,7 +793,12 @@ class HostedEnrollmentPuller:
             record = next((item for item in store.records if item.label == old_label), None)
             if record is None:
                 raise KeyError("Identity not found")
-            identity = _identity_payload(record.label, list(record.embeddings))
+            identity = _identity_payload(
+                record.label,
+                list(record.embeddings),
+                model_manifest=store.model_manifest,
+                samples=record.samples,
+            )
         self.client.mutation(
             "identitySync:mergeForWorker",
             {"embeddingBackend": embedding_backend, **identity, "workerToken": self.worker_token},

@@ -78,6 +78,25 @@ locks. The engine accepts one pending enrollment session and one image at a
 time, uses the already-loaded SCRFD/AdaFace stack between live batches, and
 defers only under critical memory pressure.
 
+Enrollment images are the long-lived source of truth for future face-model
+changes. The browser records each JPEG's SHA-256 and byte length; the Convex
+worker reads the R2 objects back and marks a session `verified` before the
+engine can complete enrollment. Embeddings are derived stores: every backend
+namespace carries its checkpoint/preprocessing manifest, and samples retain
+source-session/object provenance without copying pixels into logs or the
+registry. The seven accepted samples plus one template centroid are therefore
+not two competing enrollments—the centroid is explicitly derived.
+
+Do not delete the current legacy matcher merely because the RGB-v1 namespace
+exists. A model swap must build a new namespace from verified source media,
+cold-load and smoke-test it, switch the active backend, exercise rollback, and
+only then wait through the declared rollback-retention period before making a
+retired store eligible for guarded cleanup. The cleanup gate records the
+replacement identity hashes, source-manifest hashes, switch, cold-start smoke,
+rollback, and retention evidence; inactive status alone is not enough. Missing
+or corrupt R2 media blocks both migration and destructive cleanup; it is
+reported as an integrity failure and requires recovery or re-enrollment.
+
 ## Recording doorway examples
 
 The operator's **Record dataset** tab captures both current preview streams as
