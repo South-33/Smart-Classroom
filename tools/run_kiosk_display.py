@@ -18,13 +18,19 @@ if str(SRC_DIR) not in sys.path:
 
 from smartcampus.edge.kiosk_layout import (  # noqa: E402
     attendance_canvas,
+    attendance_labels,
     KIOSK_HEIGHT,
     KIOSK_WIDTH,
     attendance_signature,
     fit_on_canvas,
+    portrait_attendance_height,
     portrait_canvas,
     rotate_canvas,
     status_canvas,
+)
+from smartcampus.edge.profile_images import (  # noqa: E402
+    load_profile_images,
+    profile_image_directory_signature,
 )
 from smartcampus.logging_config import configure_application_logging  # noqa: E402
 from smartcampus.preview_ipc import (  # noqa: E402
@@ -71,6 +77,8 @@ def run_kiosk(
     previous_render_signature: tuple[Any, ...] | None = None
     attendance_cache_signature: tuple[Any, ...] | None = None
     attendance_cache: np.ndarray | None = None
+    profile_images: dict[str, np.ndarray | None] = {}
+    profile_directory_signature = 0
     last_status_check: float | None = None
     status: dict[str, Any] | None = None
     canvas = status_canvas(width, height, "PIPELINE OFFLINE")
@@ -82,6 +90,7 @@ def run_kiosk(
                     ipc_dir=ipc_dir,
                     max_age_seconds=ENGINE_STALE_SECONDS,
                 )
+                profile_directory_signature = profile_image_directory_signature()
                 last_status_check = started
             engine_running = status is not None and status.get("state") in {
                 "starting",
@@ -103,6 +112,7 @@ def run_kiosk(
                 engine_state,
                 latest_sequences["A"],
                 latest_sequences["B"],
+                profile_directory_signature,
                 attendance_signature(status),
             )
             canvas_dirty = render_signature != previous_render_signature
@@ -119,26 +129,30 @@ def run_kiosk(
                 canvas = status_canvas(width, height, "WAITING FOR CAMERA FRAMES")
             elif canvas_dirty:
                 if height >= width:
-                    attendance_height = max(190, min(300, round(height * 0.27)))
-                    video_height = max(2, height - attendance_height)
-                    first_height = video_height // 2
                     current_attendance_signature = attendance_signature(status)
+                    current_attendance_cache_signature = (
+                        current_attendance_signature,
+                        profile_directory_signature,
+                    )
                     if (
                         attendance_cache is None
-                        or attendance_cache_signature != current_attendance_signature
+                        or attendance_cache_signature != current_attendance_cache_signature
                     ):
+                        profile_images = load_profile_images(attendance_labels(status))
                         attendance_cache = attendance_canvas(
                             width,
-                            height - 2 * first_height,
+                            portrait_attendance_height(height),
                             status,
+                            profile_images=profile_images,
                         )
-                        attendance_cache_signature = current_attendance_signature
+                        attendance_cache_signature = current_attendance_cache_signature
                     canvas = portrait_canvas(
                         latest_frames,
                         width,
                         height,
                         status,
                         attendance_frame=attendance_cache,
+                        profile_images=profile_images,
                     )
                 else:
                     first_width = width // 2

@@ -15,6 +15,7 @@ from ..hosted_enrollment import (
 )
 from ..identity import EnrollmentRegistry
 from ..system_resources import system_memory_snapshot
+from .profile_images import delete_profile_image, rename_profile_image
 
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,11 @@ class EdgeRuntimeAdapter:
         self.registry_path = registry_path
         self.enrollment_registry = registry
         self.enrollment_lock = registry_lock
-        self.inference_admission_lock = threading.Lock()
+        # The puller holds this across a staged enrollment transaction.  Control
+        # mutations take the same lock so they cannot be overwritten by a
+        # commit based on an older staged store.  RLock is required because the
+        # puller and the runtime helpers intentionally nest this boundary.
+        self.inference_admission_lock = threading.RLock()
         self._embedder_proxy = embedder_proxy
         self.memory_warning_mib = memory_warning_mib
         self.memory_critical_mib = memory_critical_mib
@@ -63,9 +68,11 @@ class EdgeRuntimeAdapter:
             config.model.face_backend,
             adaface_model_path=config.model.adaface_model_path,
         )
-        live = self.enrollment_registry.get_store(backend)
-        self._staged_store = type(live).from_payload(live.to_payload())
-        return self._staged_store
+        with self.inference_admission_lock:
+            with self.enrollment_lock:
+                live = self.enrollment_registry.get_store(backend)
+                self._staged_store = type(live).from_payload(live.to_payload())
+                return self._staged_store
 
     def _reload_enrollment_registry_if_changed_locked(self) -> bool:
         return False
@@ -79,12 +86,27 @@ class EdgeRuntimeAdapter:
             return
         self.enrollment_registry.save(self.registry_path)
 
+    def _remove_profile_image_if_unused(self, label: str) -> None:
+        still_registered = any(
+            record.label == label
+            for store in self.enrollment_registry.stores.values()
+            for record in store.records
+        )
+        if still_registered:
+            return
+        try:
+            delete_profile_image(label, registry_path=self.registry_path)
+        except OSError as exc:
+            logger.warning("Could not remove profile thumbnail for %s: %s", label, exc)
+
     def delete_active_enrollment(self, label: str, embedding_backend: str) -> bool:
-        with self.enrollment_lock:
-            changed = self.enrollment_registry.get_store(embedding_backend).delete(label)
-            if changed:
-                self._save_enrollment_registry_locked()
-            return changed
+        with self.inference_admission_lock:
+            with self.enrollment_lock:
+                changed = self.enrollment_registry.get_store(embedding_backend).delete(label)
+                if changed:
+                    self._save_enrollment_registry_locked()
+                    self._remove_profile_image_if_unused(label)
+                return changed
 
     def rename_active_enrollment(
         self,
@@ -92,19 +114,38 @@ class EdgeRuntimeAdapter:
         new_label: str,
         embedding_backend: str,
     ) -> bool:
-        with self.enrollment_lock:
-            changed = self.enrollment_registry.get_store(embedding_backend).rename(
-                old_label,
-                new_label,
-            )
-            if changed:
-                self._save_enrollment_registry_locked()
-            return changed
+        with self.inference_admission_lock:
+            with self.enrollment_lock:
+                changed = self.enrollment_registry.get_store(embedding_backend).rename(
+                    old_label,
+                    new_label,
+                )
+                if changed:
+                    self._save_enrollment_registry_locked()
+                    try:
+                        rename_profile_image(
+                            old_label,
+                            new_label,
+                            registry_path=self.registry_path,
+                        )
+                    except OSError as exc:
+                        logger.warning(
+                            "Could not rename profile thumbnail %s -> %s: %s",
+                            old_label,
+                            new_label,
+                            exc,
+                        )
+                return changed
 
     def clear_active_enrollment(self, embedding_backend: str) -> None:
-        with self.enrollment_lock:
-            self.enrollment_registry.get_store(embedding_backend).clear()
-            self._save_enrollment_registry_locked()
+        with self.inference_admission_lock:
+            with self.enrollment_lock:
+                store = self.enrollment_registry.get_store(embedding_backend)
+                labels = [record.label for record in store.records]
+                store.clear()
+                self._save_enrollment_registry_locked()
+                for label in labels:
+                    self._remove_profile_image_if_unused(label)
 
 
 class EdgeEnrollmentService:
@@ -171,7 +212,8 @@ class EdgeEnrollmentService:
         return self.puller.snapshot()
 
     def delete_identity(self, embedding_backend: str, label: str) -> None:
-        self.puller.delete_identity(embedding_backend, label)
+        with self.runtime.inference_admission_lock:
+            self.puller.delete_identity(embedding_backend, label)
 
     def rename_identity(
         self,
@@ -179,7 +221,8 @@ class EdgeEnrollmentService:
         old_label: str,
         new_label: str,
     ) -> None:
-        self.puller.rename_identity(embedding_backend, old_label, new_label)
+        with self.runtime.inference_admission_lock:
+            self.puller.rename_identity(embedding_backend, old_label, new_label)
 
     def retry(self, session_id: str) -> None:
         if not session_id.strip():

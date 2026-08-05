@@ -9,6 +9,7 @@ units=(
   smartcampus-operator.service
 )
 service_failures=0
+status_failures=0
 
 echo '--- units ---'
 for unit in "${units[@]}"; do
@@ -52,12 +53,15 @@ ls -lh /dev/shm/smartcampus 2>/dev/null || true
 python - <<'PY'
 from smartcampus.preview_ipc import read_status
 import json
+import sys
 status = read_status(max_age_seconds=5)
 if status is None:
     print('status: unavailable/stale')
+    raise SystemExit(1)
 else:
+    state = status.get('state')
     print(json.dumps({
-        'state': status.get('state'),
+        'state': state,
         'age_seconds': round(status.get('age_seconds', 0), 2),
         'error': status.get('error'),
         'streams': {
@@ -72,7 +76,13 @@ else:
             for slot, item in (status.get('streams') or {}).items()
         },
     }, indent=2))
+    if state != 'running':
+        print(f"status: not ready (state={state!r})")
+        raise SystemExit(1)
 PY
+if [[ "$?" -ne 0 ]]; then
+  status_failures=1
+fi
 echo '--- processes ---'
 ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'run_pipeline|run_kiosk|run_operator|smartcampus.desktop|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
 echo '--- memory ---'
@@ -99,10 +109,10 @@ print_recent_logs smartcampus-operator-display.service 15
 echo '--- recent operator log ---'
 print_recent_logs smartcampus-operator.service 20
 echo '--- summary ---'
-if (( service_failures == 0 )); then
-  echo 'health: PASS (all expected SmartCampus services are active)'
+if (( service_failures == 0 && status_failures == 0 )); then
+  echo 'health: PASS (services active and engine status running)'
 else
-  echo "health: FAIL ($service_failures expected service(s) are not active)"
+  echo "health: FAIL (inactive_services=$service_failures, status_not_ready=$status_failures)"
 fi
 echo "probe_duration_seconds=$((SECONDS - started_seconds))"
-exit "$([[ $service_failures -eq 0 ]] && echo 0 || echo 1)"
+exit "$([[ $service_failures -eq 0 && $status_failures -eq 0 ]] && echo 0 || echo 1)"

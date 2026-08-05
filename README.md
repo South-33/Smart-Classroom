@@ -89,6 +89,10 @@ enrollment replaces that label's previous vector snapshot atomically after
 verification; it never mixes legacy vectors into the new seven accepted
 samples plus one explicitly derived template centroid.
 
+The display clients additionally keep one small derived frontal thumbnail per
+enrolled label under the ignored runtime directory for the LCD roster; it is
+presentation-only and never replaces the retained R2 source images.
+
 Do not delete the current legacy matcher merely because the RGB-v1 namespace
 exists. A model swap must build a new namespace from verified source media,
 cold-load and smoke-test it, switch the active backend, exercise rollback, and

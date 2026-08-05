@@ -281,6 +281,16 @@ Also verify under load that one browser enrollment becomes matchable without an
 engine restart and throughput returns to baseline, and that unplug/replug of
 either camera recovers without restarting its peer.
 
+Enrollment acceptance must also confirm that the live engine remains the only
+GPU/model owner: the puller uses its persistent embedder and one bounded
+low-priority request between live batches. Check that capture stays at least
+29 FPS per camera over rolling 10-second windows, processed FPS stays at least
+90% of the quiet-scene baseline, no queue timeout or camera restart occurs, and
+the local registry remains unchanged when download, decode, or cloud publish
+fails. A successful session writes only a bounded local LCD thumbnail from an
+already accepted frontal crop; the original JPEGs remain in R2 for future
+embedding-model rebuilds.
+
 ### Accepted production soak
 
 `output/soak/production-18h-r2.json` passed on 2026-07-28 after 64,800 seconds

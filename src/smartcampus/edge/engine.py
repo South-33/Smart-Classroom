@@ -1088,8 +1088,29 @@ class ProductionEngine:
             **jetson_thermal_snapshot(),
             **jetson_clock_snapshot(),
         }
+        active_backend = (
+            None
+            if self.face_embedder is None
+            else str(getattr(self.face_embedder, "backend_id", ""))
+        )
+        stored_backends: list[str] = []
+        inactive_backends: list[dict[str, Any]] = []
+        if self.registry is not None:
+            with self._registry_lock:
+                stored_backends = sorted(str(backend) for backend in self.registry.stores)
+                inactive_backends = [
+                    {
+                        "backend": backend,
+                        "identity_count": store.identity_count(),
+                    }
+                    for backend, store in sorted(self.registry.stores.items())
+                    if backend != active_backend and store.identity_count() > 0
+                ]
         enrollment = {
             "state": "disabled" if self.enrollment is None else "running",
+            "active_backend": active_backend,
+            "stored_backends": stored_backends,
+            "inactive_backends": inactive_backends,
             "identity_count": (
                 0
                 if self.enrollment_store is None

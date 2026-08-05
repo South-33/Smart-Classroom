@@ -105,6 +105,7 @@ function Invoke-Check {
 set -eu
 service=smartcampus-engine.service
 was_active=0
+restart_before=$(systemctl --user show "$service" -p NRestarts --value 2>/dev/null || echo 0)
 if systemctl --user is-active --quiet "$service" 2>/dev/null; then
   was_active=1
   echo "Temporarily stopping $service so camera diagnostics can own the devices"
@@ -118,6 +119,38 @@ restore_service() {
 }
 trap restore_service EXIT
 python jetson/tools/jetson_bringup_check.py
+trap - EXIT
+restore_service
+if [ "$was_active" = 1 ]; then
+  deadline=$((SECONDS + 120))
+  ready_state=waiting
+  while (( SECONDS < deadline )); do
+    ready_state=$(python - <<'PY'
+from smartcampus.preview_ipc import read_status
+status = read_status(max_age_seconds=5) or {}
+print(status.get("state") or "missing")
+PY
+)
+    if [ "$ready_state" = running ]; then
+      echo "Engine readiness: running"
+      break
+    fi
+    if ! systemctl --user is-active --quiet "$service" 2>/dev/null; then
+      echo "Engine readiness: service is not active (state=$ready_state)" >&2
+      exit 1
+    fi
+    sleep 1
+  done
+  if [ "$ready_state" != running ]; then
+    echo "Engine readiness timed out (state=$ready_state)" >&2
+    exit 1
+  fi
+  restart_after=$(systemctl --user show "$service" -p NRestarts --value 2>/dev/null || echo 0)
+  if [[ "$restart_before" =~ ^[0-9]+$ && "$restart_after" =~ ^[0-9]+$ ]] && (( restart_after > restart_before )); then
+    echo "Engine auto-restarted during hardware verification ($restart_before -> $restart_after)" >&2
+    exit 1
+  fi
+fi
 '@
     Invoke-HelperDirect "jetson_exec.ps1" @{
         Command = $remote

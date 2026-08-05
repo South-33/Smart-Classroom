@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field, fields
 import hashlib
 from pathlib import Path
+import struct
 from typing import Any
 
 import cv2
@@ -32,6 +33,78 @@ MIN_SAMPLE_GAP_SECONDS = 0.35
 MIN_QUALITY_SCORE = 0.45
 DUPLICATE_SIMILARITY = 0.985
 OUTLIER_SIMILARITY = 0.85
+# Browser enrollment currently produces JPEG frames from a 1080p camera.  Keep
+# this generous enough for the existing 16MP camera while bounding a decoded
+# frame before OpenCV can allocate a decompressed pixel buffer.
+MAX_ENROLLMENT_IMAGE_SIDE = 8192
+MAX_ENROLLMENT_IMAGE_PIXELS = 20_000_000
+
+
+_JPEG_DIMENSION_MARKERS = {
+    *range(0xC0, 0xC4),
+    *range(0xC5, 0xC8),
+    *range(0xC9, 0xCC),
+    *range(0xCD, 0xD0),
+}
+
+
+def _read_image_dimensions(path: Path) -> tuple[int, int] | None:
+    """Read common image dimensions without decoding the pixel buffer."""
+    with path.open("rb") as stream:
+        header = stream.read(32)
+        if header.startswith(b"\x89PNG\r\n\x1a\n") and len(header) >= 24:
+            return struct.unpack(">II", header[16:24])
+
+        if not header.startswith(b"\xff\xd8"):
+            return None
+
+        stream.seek(2)
+        while True:
+            byte = stream.read(1)
+            if not byte:
+                return None
+            if byte != b"\xff":
+                continue
+            marker = stream.read(1)
+            while marker == b"\xff":
+                marker = stream.read(1)
+            if not marker:
+                return None
+            marker_value = marker[0]
+            if marker_value in {0xD8, 0xD9}:
+                continue
+            length_bytes = stream.read(2)
+            if len(length_bytes) != 2:
+                return None
+            segment_length = struct.unpack(">H", length_bytes)[0]
+            if segment_length < 2:
+                return None
+            if marker_value in _JPEG_DIMENSION_MARKERS:
+                dimensions = stream.read(5)
+                if len(dimensions) != 5:
+                    return None
+                _precision, height, width = struct.unpack(">BHH", dimensions)
+                return width, height
+            stream.seek(segment_length - 2, 1)
+
+
+def _validate_image_dimensions(path: Path) -> None:
+    dimensions = _read_image_dimensions(path)
+    if dimensions is None:
+        return
+    width, height = dimensions
+    if (
+        width <= 0
+        or height <= 0
+        or width > MAX_ENROLLMENT_IMAGE_SIDE
+        or height > MAX_ENROLLMENT_IMAGE_SIDE
+        or width * height > MAX_ENROLLMENT_IMAGE_PIXELS
+    ):
+        raise ValueError(
+            "Enrollment frame dimensions exceed the safe decode limit "
+            f"({MAX_ENROLLMENT_IMAGE_SIDE}px side, "
+            f"{MAX_ENROLLMENT_IMAGE_PIXELS} pixels)"
+        )
 
 
 @dataclass(slots=True)
@@ -54,6 +127,9 @@ class VideoEnrollmentSample:
     source_object_key: str | None = None
     source_sha256: str | None = None
     source_media_manifest_hash: str | None = None
+    # Transient frontal crop used for the kiosk avatar; never serialized or
+    # copied into the persisted embedding registry.
+    face_crop: np.ndarray | None = field(default=None, repr=False)
 
 
 @dataclass(slots=True)
@@ -196,10 +272,22 @@ def enroll_from_frame_files(
     last_accepted_at: dict[str, float] = {}
 
     for frame_index, frame_path in enumerate(frame_paths):
+        _validate_image_dimensions(Path(frame_path))
         frame = cv2.imread(str(frame_path))
         if frame is None or frame.size == 0:
             _reject(result, "Unable to decode uploaded frame")
             continue
+        decoded_height, decoded_width = frame.shape[:2]
+        if (
+            decoded_width > MAX_ENROLLMENT_IMAGE_SIDE
+            or decoded_height > MAX_ENROLLMENT_IMAGE_SIDE
+            or decoded_width * decoded_height > MAX_ENROLLMENT_IMAGE_PIXELS
+        ):
+            raise ValueError(
+                "Enrollment frame dimensions exceed the safe decode limit "
+                f"({MAX_ENROLLMENT_IMAGE_SIDE}px side, "
+                f"{MAX_ENROLLMENT_IMAGE_PIXELS} pixels)"
+            )
         timestamp_ms = (frame_index / max(len(frame_paths) - 1, 1)) * duration_seconds * 1000.0
         timeline_item = _timeline_item_for_timestamp(timestamp_ms, timeline, duration_seconds)
         if timeline_item is None:
@@ -424,6 +512,11 @@ def _evaluate_frame(
             None
             if source_metadata is None
             else _optional_source_string(source_metadata.get("sourceMediaManifestHash"))
+        ),
+        face_crop=(
+            None
+            if target_bucket != "frontal" or getattr(det, "crop", None) is None
+            else np.asarray(det.crop, dtype=np.uint8).copy()
         ),
     )
 
@@ -689,8 +782,14 @@ def _reject(result: VideoEnrollmentResult, reason: str) -> None:
 
 
 def _sample_payload(sample: VideoEnrollmentSample) -> dict[str, Any]:
-    payload = asdict(sample)
-    payload.pop("embedding", None)
+    # Avoid dataclasses.asdict here: it recursively copies the large NumPy
+    # arrays before they are discarded.  The payload is diagnostics/metadata,
+    # not an embedding transport, so a shallow field projection is sufficient.
+    payload = {
+        item.name: getattr(sample, item.name)
+        for item in fields(sample)
+        if item.name not in {"embedding", "face_crop"}
+    }
     for key in ("quality_score", "face_confidence", "blur_score", "brightness_score", "timestamp_ms"):
         payload[key] = round(float(payload[key]), 3)
     for key in ("pose_yaw_deg", "pose_pitch_deg", "pose_roll_deg"):

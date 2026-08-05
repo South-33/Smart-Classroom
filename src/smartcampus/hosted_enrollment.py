@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import tempfile
@@ -17,9 +18,11 @@ from .config import load_config
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
 from .identity import EnrollmentSample, build_embedding_model_manifest, source_media_manifest_hash_for_samples
 from .jetson_performance import is_jetson
+from .edge.profile_images import save_profile_image
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 EnrollmentRuntime = Any
+logger = logging.getLogger(__name__)
 
 
 class ConvexHttpClient:
@@ -627,6 +630,32 @@ def process_uploaded_session(
                 )
             with runtime.enrollment_lock:
                 runtime._save_enrollment_registry_locked()
+            frontal_sample = next(
+                (
+                    sample
+                    for sample in result.accepted_samples
+                    if sample.bucket == "frontal" and sample.face_crop is not None
+                ),
+                None,
+            )
+            if frontal_sample is not None:
+                try:
+                    saved_path = save_profile_image(
+                        result.label,
+                        frontal_sample.face_crop,
+                        registry_path=runtime.registry_path,
+                    )
+                    if saved_path is None:
+                        raise RuntimeError("frontal enrollment crop could not be encoded")
+                    logger.info("Saved local profile thumbnail for %s", result.label)
+                except Exception as exc:
+                    # The avatar is presentation-only. Never turn a successful,
+                    # source-backed enrollment into a recognition outage.
+                    logger.warning(
+                        "Enrollment %s completed without a local profile thumbnail: %s",
+                        result.label,
+                        exc,
+                    )
         payload = video_enrollment_result_payload(result, store)
 
     update_processing_status(

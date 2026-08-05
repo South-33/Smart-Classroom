@@ -324,6 +324,10 @@ class OperatorWindow(QMainWindow):
         self._lcd_render_pixmap: QPixmap | None = None
         self._lcd_attendance_signature: tuple[Any, ...] | None = None
         self._lcd_attendance_canvas: np.ndarray | None = None
+        self._lcd_profile_images: dict[str, np.ndarray | None] = {}
+        self._lcd_profile_loader: Callable[..., dict[str, np.ndarray | None]] | None = None
+        self._lcd_profile_signature: int = 0
+        self._lcd_profile_checked_at = 0.0
         self.recordings_dir = default_recordings_dir()
         self.recorder = DualPreviewRecorder(self.recordings_dir)
         self.selected_recording: Path | None = None
@@ -757,8 +761,11 @@ class OperatorWindow(QMainWindow):
             # portrait renderer are loaded only when the optional mirror is
             # actually requested.
             from . import kiosk_layout
+            from .profile_images import load_profile_images, profile_image_directory_signature
 
             self.lcd_layout = kiosk_layout
+            self._lcd_profile_loader = load_profile_images
+            self._lcd_profile_signature = profile_image_directory_signature()
         if self.lcd_dialog is None:
             dialog = QDialog(self)
             dialog.setWindowTitle("SmartCampus LCD preview")
@@ -787,6 +794,17 @@ class OperatorWindow(QMainWindow):
 
         status = self.last_status
         state = str((status or {}).get("state") or "offline")
+        now = time.monotonic()
+        if now - self._lcd_profile_checked_at >= 0.5:
+            self._lcd_profile_checked_at = now
+            from .profile_images import profile_image_directory_signature
+
+            profile_signature = profile_image_directory_signature()
+            if profile_signature != self._lcd_profile_signature:
+                self._lcd_profile_signature = profile_signature
+                self._lcd_profile_images = {}
+                self._lcd_attendance_signature = None
+                self._lcd_render_signature = None
         attendance_signature = self.lcd_layout.attendance_signature(status)
         signature = (
             state,
@@ -796,6 +814,7 @@ class OperatorWindow(QMainWindow):
                 else None
                 for slot_id in ("A", "B")
             ),
+            self._lcd_profile_signature,
             attendance_signature,
         )
         if signature == self._lcd_render_signature and self._lcd_render_pixmap is not None:
@@ -838,7 +857,7 @@ class OperatorWindow(QMainWindow):
         self._lcd_render_pixmap = self._pixmap(canvas).scaled(
             label.size(),
             Qt.KeepAspectRatio,
-            Qt.FastTransformation,
+            Qt.SmoothTransformation,
         )
         self._lcd_render_signature = signature
         label.setPixmap(self._lcd_render_pixmap)
@@ -852,16 +871,18 @@ class OperatorWindow(QMainWindow):
             self._lcd_attendance_canvas is None
             or self._lcd_attendance_signature != signature
         ):
-            attendance_height = max(
-                190,
-                min(300, round(self.lcd_layout.KIOSK_HEIGHT * 0.27)),
+            attendance_height = self.lcd_layout.portrait_attendance_height(
+                self.lcd_layout.KIOSK_HEIGHT
             )
-            video_height = max(2, self.lcd_layout.KIOSK_HEIGHT - attendance_height)
-            first_height = video_height // 2
+            if self._lcd_profile_loader is not None:
+                self._lcd_profile_images = self._lcd_profile_loader(
+                    self.lcd_layout.attendance_labels(status)
+                )
             self._lcd_attendance_canvas = self.lcd_layout.attendance_canvas(
                 self.lcd_layout.KIOSK_WIDTH,
-                self.lcd_layout.KIOSK_HEIGHT - 2 * first_height,
+                attendance_height,
                 status,
+                profile_images=self._lcd_profile_images,
             )
             self._lcd_attendance_signature = signature
         return self._lcd_attendance_canvas

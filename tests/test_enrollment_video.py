@@ -1,9 +1,21 @@
 from __future__ import annotations
 
+from pathlib import Path
+import struct
+
 import numpy as np
+import pytest
 
 from smartcampus.config import AppConfig, CameraConfig, FaceConfig, ModelConfig
-from smartcampus.enrollment_video import _evaluate_frame, _pose_matches_target
+from smartcampus.enrollment_video import (
+    MAX_ENROLLMENT_IMAGE_PIXELS,
+    VideoEnrollmentSample,
+    _evaluate_frame,
+    _pose_matches_target,
+    _read_image_dimensions,
+    _sample_payload,
+    _validate_image_dimensions,
+)
 from smartcampus.types import FaceObservation, FacePose
 
 
@@ -74,6 +86,32 @@ def _config() -> AppConfig:
     )
 
 
+def test_sample_payload_drops_transient_face_crop() -> None:
+    sample = VideoEnrollmentSample(
+        bucket="frontal",
+        frame_index=4,
+        timestamp_ms=1200.0,
+        quality_score=0.9,
+        face_confidence=0.95,
+        blur_score=120.0,
+        brightness_score=128.0,
+        face_size=96,
+        pose_bucket="frontal",
+        pose_yaw_deg=0.0,
+        pose_pitch_deg=0.0,
+        pose_roll_deg=0.0,
+        embedding=np.array([1.0, 0.0], dtype=np.float32),
+        embedding_norm=27.0,
+        face_crop=_crop(16),
+    )
+
+    payload = _sample_payload(sample)
+
+    assert "embedding" not in payload
+    assert "face_crop" not in payload
+    assert payload["bucket"] == "frontal"
+
+
 def test_trusted_side_prompt_allows_profile_geometry_quality_reason() -> None:
     result = type("Result", (), {"rejection_counts": {}, "latest_rejection_reason": None})()
 
@@ -119,3 +157,32 @@ def test_vertical_enrollment_prompts_distinguish_chin_up_and_down() -> None:
     assert _pose_matches_target(up, "down") is False
     assert _pose_matches_target(down, "vertical") is False
     assert _pose_matches_target(down, "down") is True
+
+
+def test_jpeg_dimensions_are_checked_before_decode(tmp_path: Path) -> None:
+    path = tmp_path / "frame.jpg"
+    # A minimal JPEG SOF segment is enough for the header probe; no pixel
+    # buffer is needed to exercise the pre-decode safety check.
+    path.write_bytes(
+        b"\xff\xd8"
+        + b"\xff\xc0"
+        + struct.pack(">H", 17)
+        + struct.pack(">BHH", 8, 1080, 1920)
+        + b"\x03\x01\x11\x00\x02\x11\x00\x03\x11\x00"
+    )
+
+    assert _read_image_dimensions(path) == (1920, 1080)
+    _validate_image_dimensions(path)
+
+
+def test_oversized_png_is_rejected_before_decode(tmp_path: Path) -> None:
+    path = tmp_path / "oversized.png"
+    path.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + b"\x00\x00\x00\x0dIHDR"
+        + struct.pack(">II", MAX_ENROLLMENT_IMAGE_PIXELS + 1, 1)
+        + b"\x08\x02\x00\x00\x00"
+    )
+
+    with pytest.raises(ValueError, match="safe decode limit"):
+        _validate_image_dimensions(path)

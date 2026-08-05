@@ -108,6 +108,21 @@ Browser code uploads curated source images and metadata. Canonical SCRFD/AdaFace
 embeddings are computed on the Jetson with the same already-loaded stack used
 for live recognition.
 
+The engine status exposes the active backend plus any non-empty inactive
+backends, so a retained legacy namespace cannot be mistaken for compatible
+live identities.
+
+On the Jetson, the hosted puller borrows that persistent embedder through the
+engine's one-slot low-priority queue. The engine services at most one
+enrollment detect/embed request between live batches, so enrollment does not
+create a second model stack, stop the camera owner, or skip live frames. The
+inference-admission lock spans the staged enrollment transaction and the
+rename/delete controls; a control action may wait for an enrollment commit, but
+it cannot be overwritten by an older staged registry. Uploaded JPEG dimensions
+are checked before OpenCV allocates a decoded frame (8,192-pixel maximum side
+and 20 MP maximum), while corrupt or failed sessions leave the previous local
+registry usable.
+
 The upload manifest includes a SHA-256 and byte length for every JPEG. Convex
 R2 read-back verification must mark the session `verified` before the worker
 can publish a completed enrollment; `retained` metadata from older sessions is
@@ -119,6 +134,11 @@ Within one backend, a completed full enrollment replaces the label's previous
 vector snapshot; the worker never merges old vectors into a new verified session.
 Never mix namespaces, copy pixels into diagnostics, or use a missing-media
 audit as permission to delete the last working store.
+
+For the physical LCD only, a successful enrollment also writes a bounded,
+derived frontal thumbnail beside the local registry. It is atomically replaced
+on re-enrollment and best-effort removed on identity deletion; the retained R2
+JPEGs remain the source media for future model rebuilds.
 
 Use the migration tool's source audit before a checkpoint change:
 
