@@ -1091,7 +1091,7 @@ function StudentCapture({
           blob,
           step: uploadBuckets[index],
           timestampMs: Date.now() - startedAtRef.current,
-          guidance: metadata,
+          guidance: { ...metadata, poseBucket: bucket as PoseBucket },
         });
       }
     });

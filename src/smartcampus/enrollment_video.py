@@ -13,7 +13,9 @@ import numpy as np
 from .backends.factory import create_face_embedder
 from .config import AppConfig
 from .enrollment_pose_targets import (
-    pitch_matches_vertical_target,
+    BACKEND_VERTICAL_ROLL_MAX_DEG,
+    BACKEND_VERTICAL_YAW_MAX_DEG,
+    pitch_matches_backend_vertical_target,
     yaw_matches_full_profile_target,
 )
 from .face_quality import FaceQualityGate
@@ -744,11 +746,16 @@ def _pose_matches_target(pose: Any, target_bucket: str) -> bool:
             and bool(pose.verified)
         )
     if target_bucket in {"vertical", "down"}:
+        yaw = getattr(pose, "yaw_deg", None)
         pitch = getattr(pose, "pitch_deg", None)
+        roll = getattr(pose, "roll_deg", None)
         return (
-            pitch is not None
-            and pitch_matches_vertical_target(float(pitch), target_bucket)
-            and bool(pose.verified)
+            yaw is not None
+            and pitch is not None
+            and roll is not None
+            and abs(float(yaw)) <= BACKEND_VERTICAL_YAW_MAX_DEG
+            and abs(float(roll)) <= BACKEND_VERTICAL_ROLL_MAX_DEG
+            and pitch_matches_backend_vertical_target(float(pitch), target_bucket)
         )
     return pose.bucket == target_bucket and bool(pose.verified)
 
