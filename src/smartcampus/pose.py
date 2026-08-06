@@ -39,6 +39,24 @@ def _normalize_landmarks(landmarks: np.ndarray) -> np.ndarray | None:
     )
 
 
+def _canonical_pitch_deg(pitch_deg: float) -> float:
+    """Fold equivalent solvePnP pitch representations into [-90, 90].
+
+    With the five-point canonical face model, OpenCV may express an ordinary
+    upright face as a rotation near +180 or -180 degrees around X. Those
+    representations are geometrically equivalent to a small natural pitch,
+    but using the raw angle makes frontal and yaw poses look vertical. Reflect
+    the outer hemispheres before enrollment classification while preserving
+    the established sign convention: chin up is positive, chin down negative.
+    """
+    pitch = float(pitch_deg)
+    if pitch > 90.0:
+        return 180.0 - pitch
+    if pitch < -90.0:
+        return -180.0 - pitch
+    return pitch
+
+
 def _solve_head_pose(
     points_2d: np.ndarray,
     frame_size: tuple[int, int],
@@ -91,7 +109,7 @@ def _solve_head_pose(
         yaw = degrees(atan2(-rotation_matrix[2, 0], sy))
         roll = 0.0
 
-    return yaw, pitch, roll
+    return yaw, _canonical_pitch_deg(pitch), roll
 
 
 def _classify_orientation_pose(

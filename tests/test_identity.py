@@ -227,6 +227,43 @@ def test_store_persists_model_manifest_and_source_provenance(tmp_path) -> None:
     assert reloaded.records[0].samples[1].is_template is True
 
 
+def test_snapshot_keeps_legacy_single_centroid_matcher_behavior() -> None:
+    store = EnrollmentStore([], embedding_backend="adaface-test-rgb-v1")
+    store.replace_samples(
+        "alice",
+        [
+            EnrollmentSample(embedding=np.array([1.0, 0.0], dtype=np.float32)),
+            EnrollmentSample(embedding=np.array([0.9, 0.1], dtype=np.float32), is_template=True),
+        ],
+        "adaface-test-rgb-v1",
+    )
+
+    snapshot = store.snapshot()
+
+    assert len(snapshot.identities[0][1]) == 2
+
+
+def test_snapshot_activates_only_multiple_derived_templates() -> None:
+    store = EnrollmentStore([], embedding_backend="adaface-test-rgb-v1")
+    store.replace_samples(
+        "alice",
+        [
+            EnrollmentSample(embedding=np.array([1.0, 0.0], dtype=np.float32)),
+            EnrollmentSample(embedding=np.array([0.0, 1.0], dtype=np.float32)),
+            EnrollmentSample(embedding=np.array([0.8, 0.2], dtype=np.float32), is_template=True),
+            EnrollmentSample(embedding=np.array([0.2, 0.8], dtype=np.float32), is_template=True),
+        ],
+        "adaface-test-rgb-v1",
+    )
+
+    snapshot = store.snapshot()
+    active = snapshot.identities[0][1]
+
+    assert len(active) == 2
+    assert np.allclose(active[0], [0.8, 0.2])
+    assert np.allclose(active[1], [0.2, 0.8])
+
+
 def test_replace_samples_does_not_carry_forward_previous_enrollment() -> None:
     store = EnrollmentStore([], embedding_backend="adaface-test-rgb-v1")
     store.upsert_samples(

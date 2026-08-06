@@ -184,8 +184,23 @@ class EnrollmentStore:
         with self._lock:
             identities: list[tuple[str, tuple[np.ndarray, ...]]] = []
             for record in self.records:
+                active_embeddings = record.embeddings
+                if record.samples is not None and len(record.samples) == len(record.embeddings):
+                    derived_templates = [
+                        embedding
+                        for embedding, sample in zip(record.embeddings, record.samples, strict=True)
+                        if sample.is_template
+                    ]
+                    # Legacy enrollments contain one global centroid alongside
+                    # their raw samples. Preserve their established matcher
+                    # behavior. New pose-cluster enrollments contain multiple
+                    # derived templates and intentionally match only those,
+                    # while retaining raw source-backed samples for audit and
+                    # future rebuilds.
+                    if len(derived_templates) >= 2:
+                        active_embeddings = derived_templates
                 embeddings: list[np.ndarray] = []
-                for embedding in record.embeddings:
+                for embedding in active_embeddings:
                     frozen = np.asarray(embedding, dtype=np.float32).copy()
                     frozen.setflags(write=False)
                     embeddings.append(frozen)

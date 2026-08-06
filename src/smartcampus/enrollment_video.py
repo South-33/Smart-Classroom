@@ -12,7 +12,10 @@ import numpy as np
 
 from .backends.factory import create_face_embedder
 from .config import AppConfig
-from .enrollment_pose_targets import pitch_matches_vertical_target
+from .enrollment_pose_targets import (
+    pitch_matches_vertical_target,
+    yaw_matches_full_profile_target,
+)
 from .face_quality import FaceQualityGate
 from .identity import EnrollmentSample, EnrollmentStore
 from .types import FaceObservation
@@ -733,10 +736,13 @@ def _pose_matches_target(pose: Any, target_bucket: str) -> bool:
         return _yaw_in_range(pose, -30.0, -14.0)
     if target_bucket == "right_34":
         return _yaw_in_range(pose, 14.0, 30.0)
-    if target_bucket == "left":
-        return _yaw_in_range(pose, -58.0, -38.0)
-    if target_bucket == "right":
-        return _yaw_in_range(pose, 38.0, 58.0)
+    if target_bucket in {"left", "right"}:
+        yaw = getattr(pose, "yaw_deg", None)
+        return (
+            yaw is not None
+            and yaw_matches_full_profile_target(float(yaw), target_bucket)
+            and bool(pose.verified)
+        )
     if target_bucket in {"vertical", "down"}:
         pitch = getattr(pose, "pitch_deg", None)
         return (
@@ -933,31 +939,73 @@ def _build_curated_samples(samples: list[VideoEnrollmentSample]) -> tuple[list[E
             for sample in selected_samples
             if cosine_similarity(sample.embedding, centroid) >= OUTLIER_SIMILARITY
         ]
-        if len(pruned_samples) >= max(4, len(selected_samples) - 1):
+        if (
+            len(pruned_samples) >= max(4, len(selected_samples) - 1)
+            and _has_required_coverage(pruned_samples)
+        ):
             selected_samples = pruned_samples
-    weights = np.asarray([max(sample.quality_score, 0.05) for sample in selected_samples], dtype=np.float32)
-    curated_samples = [_enrollment_sample_from_video_sample(sample, is_template=False) for sample in selected_samples]
-    template_count = 0
-    if len(curated_samples) > 1:
-        centroid = l2_normalize(np.average(np.stack([sample.embedding for sample in curated_samples]), axis=0, weights=weights))
-        source_session_ids = {sample.source_session_id for sample in selected_samples if sample.source_session_id}
-        source_manifest_hash = _aggregate_source_manifest_hash(
-            sample.source_media_manifest_hash for sample in selected_samples
-        )
-        curated_samples.append(
-            EnrollmentSample(
-                embedding=np.asarray(centroid, dtype=np.float32),
-                quality_score=float(np.mean([sample.quality_score or 0.0 for sample in curated_samples])),
-                usefulness=float(np.mean([sample.usefulness or sample.quality_score or 0.0 for sample in curated_samples])),
-                pose_bucket="template",
-                bucket="template",
-                is_template=True,
-                source_session_id=next(iter(source_session_ids)) if len(source_session_ids) == 1 else None,
-                source_media_manifest_hash=source_manifest_hash,
-            )
-        )
-        template_count = 1
-    return curated_samples, template_count
+
+    curated_samples = [
+        _enrollment_sample_from_video_sample(sample, is_template=False)
+        for sample in selected_samples
+    ]
+    if len(selected_samples) <= 1:
+        return curated_samples, 0
+
+    by_bucket: dict[str, list[VideoEnrollmentSample]] = {}
+    for sample in selected_samples:
+        by_bucket.setdefault(sample.bucket, []).append(sample)
+
+    template_groups: list[tuple[str, list[VideoEnrollmentSample], bool]] = []
+    if _has_required_coverage(selected_samples):
+        template_groups = [
+            (
+                "template_center",
+                by_bucket["frontal"] + by_bucket["vertical"] + by_bucket["down"],
+                False,
+            ),
+            ("template_left", by_bucket["left_34"] + by_bucket["left"], False),
+            ("template_right", by_bucket["right_34"] + by_bucket["right"], False),
+            ("template_global", selected_samples, True),
+        ]
+    else:
+        template_groups = [("template_global", selected_samples, True)]
+
+    templates = [
+        _derived_centroid_sample(group, bucket=template_bucket, quality_weighted=quality_weighted)
+        for template_bucket, group, quality_weighted in template_groups
+    ]
+    return [*curated_samples, *templates], len(templates)
+
+
+def _derived_centroid_sample(
+    samples: list[VideoEnrollmentSample],
+    *,
+    bucket: str,
+    quality_weighted: bool,
+) -> EnrollmentSample:
+    if not samples:
+        raise ValueError("Derived enrollment template requires at least one source sample")
+    embeddings = np.stack([sample.embedding for sample in samples])
+    if quality_weighted:
+        weights = np.asarray([max(sample.quality_score, 0.05) for sample in samples], dtype=np.float32)
+        centroid = l2_normalize(np.average(embeddings, axis=0, weights=weights))
+    else:
+        centroid = l2_normalize(np.mean(embeddings, axis=0))
+    source_session_ids = {sample.source_session_id for sample in samples if sample.source_session_id}
+    source_manifest_hash = _aggregate_source_manifest_hash(
+        sample.source_media_manifest_hash for sample in samples
+    )
+    return EnrollmentSample(
+        embedding=np.asarray(centroid, dtype=np.float32),
+        quality_score=float(np.mean([sample.quality_score for sample in samples])),
+        usefulness=float(np.mean([sample.quality_score for sample in samples])),
+        pose_bucket=bucket,
+        bucket=bucket,
+        is_template=True,
+        source_session_id=next(iter(source_session_ids)) if len(source_session_ids) == 1 else None,
+        source_media_manifest_hash=source_manifest_hash,
+    )
 
 
 def _enrollment_sample_from_video_sample(sample: VideoEnrollmentSample, *, is_template: bool) -> EnrollmentSample:

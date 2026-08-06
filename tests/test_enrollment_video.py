@@ -13,6 +13,7 @@ from smartcampus.enrollment_video import (
     CAPTURE_PLAN,
     MAX_ENROLLMENT_IMAGE_PIXELS,
     VideoEnrollmentSample,
+    _build_curated_samples,
     _evaluate_frame,
     enroll_from_frame_files,
     _pose_matches_target,
@@ -194,6 +195,56 @@ def test_vertical_enrollment_prompts_distinguish_chin_up_and_down() -> None:
     assert _pose_matches_target(down, "down") is True
 
 
+def test_curated_enrollment_builds_four_pose_cluster_templates() -> None:
+    vectors = {
+        "frontal": np.array([1.0, 0.0, 0.0], dtype=np.float32),
+        "left_34": np.array([0.8, 0.6, 0.0], dtype=np.float32),
+        "left": np.array([0.4, 0.9, 0.0], dtype=np.float32),
+        "right_34": np.array([0.8, -0.6, 0.0], dtype=np.float32),
+        "right": np.array([0.4, -0.9, 0.0], dtype=np.float32),
+        "vertical": np.array([0.9, 0.0, 0.3], dtype=np.float32),
+        "down": np.array([0.9, 0.0, -0.3], dtype=np.float32),
+    }
+    samples = [
+        VideoEnrollmentSample(
+            embedding=vector / np.linalg.norm(vector),
+            bucket=bucket,
+            quality_score=0.8 + index * 0.01,
+            face_confidence=0.95,
+            blur_score=80.0,
+            brightness_score=0.9,
+            face_size=96,
+            frame_index=index,
+            timestamp_ms=float(index * 100),
+            embedding_norm=22.0,
+            pose_bucket=bucket,
+            pose_yaw_deg=0.0,
+            pose_pitch_deg=0.0,
+            pose_roll_deg=0.0,
+            source_session_id="session-1",
+            source_object_key=f"enrollment/session-1/{index:03d}.jpg",
+            source_sha256=f"{index + 1:064x}",
+            source_media_manifest_hash="a" * 64,
+        )
+        for index, (bucket, vector) in enumerate(vectors.items())
+    ]
+
+    curated, template_count = _build_curated_samples(samples)
+
+    assert template_count == 4
+    assert len(curated) == 11
+    assert [sample.bucket for sample in curated if sample.is_template] == [
+        "template_center",
+        "template_left",
+        "template_right",
+        "template_global",
+    ]
+    assert all(sample.source_session_id == "session-1" for sample in curated)
+    assert all(sample.source_media_manifest_hash == "a" * 64 for sample in curated)
+    assert all(sample.source_object_key for sample in curated if not sample.is_template)
+    assert all(sample.source_object_key is None for sample in curated if sample.is_template)
+
+
 def test_jpeg_dimensions_are_checked_before_decode(tmp_path: Path) -> None:
     path = tmp_path / "frame.jpg"
     # A minimal JPEG SOF segment is enough for the header probe; no pixel
@@ -326,5 +377,7 @@ def test_uploaded_enrollment_batches_adaface_embeddings(
 
     assert result.status == "completed"
     assert result.accepted_count == 7
-    assert result.saved_embedding_count == 8
+    assert result.saved_embedding_count == 11
+    assert result.template_embedding_count == 4
+    assert len(store.snapshot().identities[0][1]) == 4
     assert embedder.batch_sizes == [4, 3]
