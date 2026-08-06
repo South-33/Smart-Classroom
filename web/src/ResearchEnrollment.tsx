@@ -12,7 +12,7 @@ import {
 } from "./faceGuidance";
 
 const JPEG_QUALITY = 0.96;
-const MAX_UPLOAD_FRAMES = 32;
+const MAX_UPLOAD_FRAMES = 35;
 const FRAMES_PER_STEP = 5;
 const RESERVED_PER_STEP = 4;
 const MIN_PER_STEP = 3;
@@ -658,7 +658,7 @@ export default function ResearchEnrollment() {
                 autoComplete="off"
                 autoFocus
               />
-              <p>Seven clear poses. The tracker captures five good frames at each pose, then uploads the best 28–32 frames for benchmark comparisons.</p>
+              <p>Seven clear poses. The tracker captures five good frames at each pose, then uploads all 35 frames for benchmark comparisons.</p>
               <button disabled={!participantLabel.trim() || !cameraReady || !trackerReady} onClick={startScan}>
                 {!cameraReady || !trackerReady ? "Loading camera and tracker…" : "Start guided research scan"}
               </button>
