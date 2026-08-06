@@ -17,10 +17,10 @@ from urllib.request import Request, urlopen
 import numpy as np
 
 from .config import load_config
+from .enrollment_pose_targets import pitch_matches_vertical_target
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
 from .identity import EnrollmentSample, build_embedding_model_manifest, source_media_manifest_hash_for_samples
 from .jetson_performance import is_jetson
-from .research_worker import poll_research_sessions
 from .edge.profile_images import save_profile_image
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -506,10 +506,8 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
         return 12.0 <= relative_yaw <= 36.0 and abs(relative_pitch) <= 22.0
     if bucket == "right":
         return relative_yaw >= 32.0 and abs(relative_pitch) <= 24.0
-    if bucket == "vertical":
-        return relative_pitch >= 14.0 and abs(relative_yaw) <= 24.0
-    if bucket == "down":
-        return relative_pitch <= -14.0 and abs(relative_yaw) <= 24.0
+    if bucket in {"vertical", "down"}:
+        return pitch_matches_vertical_target(relative_pitch, bucket) and abs(relative_yaw) <= 24.0
     return False
 
 
@@ -1114,18 +1112,6 @@ class HostedEnrollmentPuller:
                     self.runtime,
                     self.worker_token,
                     self.limit,
-                )
-
-            # Production enrollment always has priority. Research sessions use
-            # the same already-resident low-priority proxy and are processed
-            # only when no production session was handled in this poll.
-            if processed == 0 and live_embedder is not None:
-                processed = poll_research_sessions(
-                    self.client,
-                    self.runtime,
-                    self.worker_token,
-                    1 if live_run else self.limit,
-                    shared_embedder=live_embedder,
                 )
 
             synced = 0

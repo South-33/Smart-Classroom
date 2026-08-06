@@ -178,8 +178,8 @@ const POSE_TARGETS: PoseTarget[] = [
   { bucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn", yaw: [14, 30], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "left", title: "Turn left", instruction: "Use a deeper left turn", yaw: [-58, -38], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "right", title: "Turn right", instruction: "Use a deeper right turn", yaw: [38, 58], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [20, 36], roll: [-12, 12] },
-  { bucket: "down", title: "Lower chin", instruction: "Keep eyes visible while lowering slightly", yaw: [-16, 16], pitch: [-36, -20], roll: [-12, 12] },
+  { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [16, 28], roll: [-12, 12] },
+  { bucket: "down", title: "Lower chin", instruction: "Keep eyes visible with a modest chin drop", yaw: [-16, 16], pitch: [-28, -16], roll: [-12, 12] },
 ];
 
 const HOLD_MS = 700;
@@ -529,8 +529,12 @@ function guidancePrompt(input: {
       if (input.yaw > input.target.yaw[1]) return "Turn slightly back.";
     }
     if (input.target.bucket === "up") {
-      if (input.pitch < input.target.pitch[0]) return "Lift your chin.";
+      if (input.pitch < input.target.pitch[0]) return "Lift your chin slightly.";
       if (input.pitch > input.target.pitch[1]) return "Lower slightly.";
+    }
+    if (input.target.bucket === "down") {
+      if (input.pitch > input.target.pitch[1]) return "Lower your chin slightly.";
+      if (input.pitch < input.target.pitch[0]) return "Lift slightly.";
     }
     return "Look straight ahead.";
   }

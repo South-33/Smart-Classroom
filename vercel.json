@@ -2,36 +2,24 @@
   "installCommand": "npx --yes pnpm@10.26.2 --dir web install --frozen-lockfile",
   "buildCommand": "npx --yes pnpm@10.26.2 --dir web run build",
   "outputDirectory": "web/dist",
-  "headers": [
-    {
-      "source": "/research-enrollment",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-store, max-age=0" }
-      ]
-    },
-    {
-      "source": "/research-enrollment/",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-store, max-age=0" }
-      ]
-    }
-  ],
   "redirects": [
     {
       "source": "/student",
       "destination": "/",
       "permanent": true
-    }
-  ],
-  "rewrites": [
+    },
     {
       "source": "/research-enrollment",
-      "destination": "/research-enrollment.html"
+      "destination": "/",
+      "permanent": true
     },
     {
       "source": "/research-enrollment/",
-      "destination": "/research-enrollment.html"
-    },
+      "destination": "/",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
     {
       "source": "/(.*)",
       "destination": "/"

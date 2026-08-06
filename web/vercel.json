@@ -1,21 +1,9 @@
 {
-  "headers": [
-    {
-      "source": "/research-enrollment",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-store, max-age=0" }
-      ]
-    },
-    {
-      "source": "/research-enrollment/",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-store, max-age=0" }
-      ]
-    }
+  "redirects": [
+    { "source": "/research-enrollment", "destination": "/", "permanent": true },
+    { "source": "/research-enrollment/", "destination": "/", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/research-enrollment", "destination": "/research-enrollment.html" },
-    { "source": "/research-enrollment/", "destination": "/research-enrollment.html" },
     { "source": "/(.*)", "destination": "/" }
   ]
 }

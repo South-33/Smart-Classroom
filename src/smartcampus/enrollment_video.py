@@ -12,6 +12,7 @@ import numpy as np
 
 from .backends.factory import create_face_embedder
 from .config import AppConfig
+from .enrollment_pose_targets import pitch_matches_vertical_target
 from .face_quality import FaceQualityGate
 from .identity import EnrollmentSample, EnrollmentStore
 from .types import FaceObservation
@@ -736,12 +737,13 @@ def _pose_matches_target(pose: Any, target_bucket: str) -> bool:
         return _yaw_in_range(pose, -58.0, -38.0)
     if target_bucket == "right":
         return _yaw_in_range(pose, 38.0, 58.0)
-    if target_bucket == "vertical":
+    if target_bucket in {"vertical", "down"}:
         pitch = getattr(pose, "pitch_deg", None)
-        return pitch is not None and float(pitch) >= 12.0 and bool(pose.verified)
-    if target_bucket == "down":
-        pitch = getattr(pose, "pitch_deg", None)
-        return pitch is not None and float(pitch) <= -12.0 and bool(pose.verified)
+        return (
+            pitch is not None
+            and pitch_matches_vertical_target(float(pitch), target_bucket)
+            and bool(pose.verified)
+        )
     return pose.bucket == target_bucket and bool(pose.verified)
 
 

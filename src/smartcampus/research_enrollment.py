@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 
 from .config import AppConfig
+from .enrollment_pose_targets import pitch_matches_vertical_target
 from .enrollment_video import (
     ENROLLMENT_EMBED_BATCH_SIZE,
     MIN_QUALITY_SCORE,
@@ -111,10 +112,8 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
         return 12.0 <= relative_yaw <= 36.0 and abs(relative_pitch) <= 22.0
     if bucket == "right":
         return relative_yaw >= 32.0 and abs(relative_pitch) <= 24.0
-    if bucket == "vertical":
-        return relative_pitch >= 14.0 and abs(relative_yaw) <= 24.0
-    if bucket == "down":
-        return relative_pitch <= -14.0 and abs(relative_yaw) <= 24.0
+    if bucket in {"vertical", "down"}:
+        return pitch_matches_vertical_target(relative_pitch, bucket) and abs(relative_yaw) <= 24.0
     return False
 
 

@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
+from .enrollment_pose_targets import VERTICAL_PITCH_MIN_DEG
+
 
 DEFAULT_CAMERA_BACKEND_ORDER = ("MSMF", "DEFAULT", "DSHOW")
 DEFAULT_CAMERA_PREFERRED_RESOLUTIONS = (
@@ -40,7 +42,7 @@ class EnrollmentPoseConfig:
     side_yaw_min_deg: float = 18.0
     side_pitch_max_deg: float = 14.0
     side_roll_max_deg: float = 15.0
-    vertical_pitch_min_deg: float = 12.0
+    vertical_pitch_min_deg: float = VERTICAL_PITCH_MIN_DEG
     vertical_roll_max_deg: float = 16.0
     depth_face_size_delta_ratio: float = 0.12
     pose_stability_frames: int = 2

@@ -10,7 +10,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: `${projectRoot}index.html`,
-        researchEnrollment: `${projectRoot}research-enrollment.html`,
       },
     },
   },

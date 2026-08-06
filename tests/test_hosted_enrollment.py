@@ -80,6 +80,25 @@ def test_hosted_browser_pose_is_trusted_only_after_strict_relative_pose_gate() -
     assert hosted.timeline_from_frames(frames)[0]["trusted_pose"] is False
 
 
+def test_hosted_vertical_pose_gate_uses_moderate_bounded_pitch() -> None:
+    up = _trusted_browser_guidance("vertical")
+    down = _trusted_browser_guidance("down")
+
+    for pitch in (16.0, 22.0, 28.0):
+        up["relativePitch"] = pitch
+        assert hosted._browser_pose_metadata_trusted("vertical", up) is True
+    for pitch in (15.9, 28.1, 36.0):
+        up["relativePitch"] = pitch
+        assert hosted._browser_pose_metadata_trusted("vertical", up) is False
+
+    for pitch in (-28.0, -22.0, -16.0):
+        down["relativePitch"] = pitch
+        assert hosted._browser_pose_metadata_trusted("down", down) is True
+    for pitch in (-36.0, -28.1, -15.9):
+        down["relativePitch"] = pitch
+        assert hosted._browser_pose_metadata_trusted("down", down) is False
+
+
 def test_identity_payload_keeps_model_namespace_and_source_provenance() -> None:
     sample = EnrollmentSample(
         embedding=np.array([1.0, 0.0], dtype=np.float32),
@@ -403,16 +422,11 @@ def test_puller_checks_uploads_before_slow_identity_reconciliation(
         calls.append("poll")
         return next(processed_results)
 
-    def fake_research(*_args, **_kwargs):
-        calls.append("research")
-        return 0
-
     def fake_sync(*_args, **_kwargs):
         calls.append("sync")
         return 0
 
     monkeypatch.setattr(hosted, "poll_uploaded_sessions", fake_poll)
-    monkeypatch.setattr(hosted, "poll_research_sessions", fake_research)
     monkeypatch.setattr(hosted, "sync_enrollment_identities", fake_sync)
     runtime = SimpleNamespace(
         inference_admission_lock=threading.RLock(),
@@ -430,7 +444,7 @@ def test_puller_checks_uploads_before_slow_identity_reconciliation(
     assert puller.poll_once() == 1
     assert calls == ["poll", "sync"]
     assert puller.poll_once() == 0
-    assert calls == ["poll", "sync", "poll", "research"]
+    assert calls == ["poll", "sync", "poll"]
 
 
 def test_identity_convergence_defaults_to_ten_seconds() -> None:

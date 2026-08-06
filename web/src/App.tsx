@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ConvexProvider, ConvexReactClient, useAction, useMutation } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import ResearchEnrollment from "./ResearchEnrollment";
 import {
   analyzeFaceFrame,
   scaleRangeForPose,
@@ -255,6 +254,12 @@ function signedRangeError(value: number, range: [number, number]): number {
   return 0;
 }
 
+function centeredRangeScore(value: number, range: [number, number]): number {
+  const midpoint = (range[0] + range[1]) / 2;
+  const halfWidth = Math.max((range[1] - range[0]) / 2, 1);
+  return Math.max(0, Math.round(100 - (Math.abs(value - midpoint) / halfWidth) * 20));
+}
+
 function drawNoseMatchOverlay(
   ctx: CanvasRenderingContext2D,
   result: FaceGuidanceResult,
@@ -387,11 +392,10 @@ function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMe
 }
 
 export default function App() {
-  const researchRoute = /^\/research-enrollment\/?$/.test(window.location.pathname);
   if (convexClient && ENROLLMENT_STORAGE === "convex-r2") {
     return (
       <ConvexProvider client={convexClient}>
-        {researchRoute ? <ResearchEnrollment /> : <ConvexStudentCapture ux="sweep" />}
+        <ConvexStudentCapture ux="sweep" />
       </ConvexProvider>
     );
   }
@@ -932,13 +936,19 @@ function StudentCapture({
             },
             {
               bucket: "up",
-              match: pitch >= 20 && pitch <= 38 && yaw >= -16 && yaw <= 16,
-              score: Math.min(100, Math.round((pitch / 30) * 100)),
+              match: pitch >= POSE_TARGET_BY_BUCKET.up.pitch[0]
+                && pitch <= POSE_TARGET_BY_BUCKET.up.pitch[1]
+                && yaw >= POSE_TARGET_BY_BUCKET.up.yaw[0]
+                && yaw <= POSE_TARGET_BY_BUCKET.up.yaw[1],
+              score: centeredRangeScore(pitch, POSE_TARGET_BY_BUCKET.up.pitch),
             },
             {
               bucket: "down",
-              match: pitch >= -38 && pitch <= -20 && yaw >= -16 && yaw <= 16,
-              score: Math.min(100, Math.round((-pitch / 30) * 100)),
+              match: pitch >= POSE_TARGET_BY_BUCKET.down.pitch[0]
+                && pitch <= POSE_TARGET_BY_BUCKET.down.pitch[1]
+                && yaw >= POSE_TARGET_BY_BUCKET.down.yaw[0]
+                && yaw <= POSE_TARGET_BY_BUCKET.down.yaw[1],
+              score: centeredRangeScore(pitch, POSE_TARGET_BY_BUCKET.down.pitch),
             },
           ];
 
