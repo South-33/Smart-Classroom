@@ -1,5 +1,21 @@
 {
+  "headers": [
+    {
+      "source": "/research-enrollment",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, max-age=0" }
+      ]
+    },
+    {
+      "source": "/research-enrollment/",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, max-age=0" }
+      ]
+    }
+  ],
   "rewrites": [
+    { "source": "/research-enrollment", "destination": "/research-enrollment.html" },
+    { "source": "/research-enrollment/", "destination": "/research-enrollment.html" },
     { "source": "/(.*)", "destination": "/" }
   ]
 }

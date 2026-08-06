@@ -2,6 +2,8 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { sessionStatus } from "./schema";
 
+const PROCESSING_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
+
 export const createSession = mutation({
   args: {
     studentId: v.string(),
@@ -41,11 +43,23 @@ export const listUploadedSessionsForWorker = query({
     if (expectedToken && args.workerToken !== expectedToken) {
       throw new Error("Invalid worker token");
     }
-    return await ctx.db
+    const limit = Math.max(1, Math.min(args.limit ?? 5, 20));
+    const uploaded = await ctx.db
       .query("enrollmentSessions")
       .withIndex("by_status", (q) => q.eq("status", "uploaded"))
       .order("asc")
-      .take(Math.max(1, Math.min(args.limit ?? 5, 20)));
+      .take(limit);
+    if (uploaded.length >= limit) return uploaded;
+
+    const staleBefore = Date.now() - PROCESSING_CLAIM_TIMEOUT_MS;
+    const staleProcessing = await ctx.db
+      .query("enrollmentSessions")
+      .withIndex("by_status_processing_started_at", (q) =>
+        q.eq("status", "processing").lt("processingStartedAt", staleBefore),
+      )
+      .order("asc")
+      .take(limit - uploaded.length);
+    return [...uploaded, ...staleProcessing];
   },
 });
 
@@ -170,6 +184,72 @@ export const markFramesUploaded = mutation({
   },
 });
 
+export const claimUploadedSessionForWorker = mutation({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    claimId: v.string(),
+    workerToken: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const expectedToken = process.env.MODEL_WORKER_TOKEN;
+    if (expectedToken && args.workerToken !== expectedToken) {
+      throw new Error("Invalid worker token");
+    }
+    const claimId = args.claimId.trim();
+    if (claimId.length < 16 || claimId.length > 128) {
+      throw new Error("Invalid enrollment processing claim");
+    }
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) return { claimed: false, status: "missing" };
+    const now = Date.now();
+    const processingSince = session.processingStartedAt ?? session.updatedAt;
+    const reclaimed =
+      session.status === "processing"
+      && processingSince <= now - PROCESSING_CLAIM_TIMEOUT_MS;
+    if (session.status !== "uploaded" && !reclaimed) {
+      return { claimed: false, status: session.status };
+    }
+    await ctx.db.patch(args.sessionId, {
+      status: "processing",
+      processingStartedAt: now,
+      processingClaimId: claimId,
+      updatedAt: now,
+      error: undefined,
+      latestRejectionReason: undefined,
+    });
+    return { claimed: true, status: "processing", reclaimed };
+  },
+});
+
+export const renewProcessingClaimForWorker = mutation({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    claimId: v.string(),
+    workerToken: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const expectedToken = process.env.MODEL_WORKER_TOKEN;
+    if (expectedToken && args.workerToken !== expectedToken) {
+      throw new Error("Invalid worker token");
+    }
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) return { renewed: false, status: "missing" };
+    if (
+      session.status !== "processing"
+      || !session.processingClaimId
+      || args.claimId !== session.processingClaimId
+    ) {
+      return { renewed: false, status: session.status };
+    }
+    const now = Date.now();
+    await ctx.db.patch(args.sessionId, {
+      processingStartedAt: now,
+      updatedAt: now,
+    });
+    return { renewed: true, status: "processing" };
+  },
+});
+
 export const updateProcessingStatus = mutation({
   args: {
     sessionId: v.id("enrollmentSessions"),
@@ -180,6 +260,7 @@ export const updateProcessingStatus = mutation({
     qualityScore: v.optional(v.number()),
     latestRejectionReason: v.optional(v.string()),
     error: v.optional(v.string()),
+    processingClaimId: v.optional(v.string()),
     workerToken: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -187,9 +268,23 @@ export const updateProcessingStatus = mutation({
     if (expectedToken && args.workerToken !== expectedToken) {
       throw new Error("Invalid worker token");
     }
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) throw new Error("Enrollment session not found");
+    if (args.status === "processing") {
+      if (session.status !== "uploaded" || !args.processingClaimId?.trim()) {
+        throw new Error("Enrollment session could not be claimed for processing");
+      }
+    } else if (["completed", "failed"].includes(args.status)) {
+      if (
+        session.status !== "processing"
+        || !session.processingClaimId
+        || args.processingClaimId !== session.processingClaimId
+      ) {
+        throw new Error("Enrollment processing claim does not own this session");
+      }
+    }
     if (args.status === "completed") {
-      const session = await ctx.db.get(args.sessionId);
-      const sourceState = session?.sourceMediaState;
+      const sourceState = session.sourceMediaState;
       if (sourceState !== "verified" && sourceState !== "purged") {
         throw new Error(
           `Cannot complete enrollment before source media verification (state=${sourceState ?? "unknown"})`,
@@ -207,8 +302,14 @@ export const updateProcessingStatus = mutation({
     if (args.qualityScore !== undefined) patch.qualityScore = args.qualityScore;
     if (args.latestRejectionReason !== undefined) patch.latestRejectionReason = args.latestRejectionReason;
     if (args.error !== undefined) patch.error = args.error;
-    if (args.status === "processing") patch.processingStartedAt = now;
-    if (["completed", "failed", "canceled"].includes(args.status)) patch.completedAt = now;
+    if (args.status === "processing") {
+      patch.processingStartedAt = now;
+      patch.processingClaimId = args.processingClaimId;
+    }
+    if (["completed", "failed", "canceled"].includes(args.status)) {
+      patch.completedAt = now;
+      patch.processingClaimId = undefined;
+    }
     await ctx.db.patch(args.sessionId, patch);
   },
 });
@@ -216,6 +317,8 @@ export const updateProcessingStatus = mutation({
 export const retrySessionForWorker = mutation({
   args: {
     sessionId: v.id("enrollmentSessions"),
+    claimId: v.optional(v.string()),
+    force: v.optional(v.boolean()),
     workerToken: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -226,12 +329,20 @@ export const retrySessionForWorker = mutation({
     if (session.status !== "failed" && session.status !== "processing") {
       throw new Error(`Only failed or interrupted sessions can be retried (status=${session.status})`);
     }
+    if (
+      session.status === "processing"
+      && !args.force
+      && (!session.processingClaimId || args.claimId !== session.processingClaimId)
+    ) {
+      throw new Error("Enrollment processing claim does not own this retry");
+    }
     await ctx.db.patch(args.sessionId, {
       status: "uploaded",
       error: undefined,
       latestRejectionReason: undefined,
       completedAt: undefined,
       processingStartedAt: undefined,
+      processingClaimId: undefined,
       updatedAt: Date.now(),
     });
     return { retried: true };

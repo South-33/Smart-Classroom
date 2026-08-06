@@ -25,6 +25,15 @@ export const frameGuidanceMetadata = v.object({
   faceCount: v.optional(v.number()),
   guideOk: v.optional(v.boolean()),
   holdProgress: v.optional(v.number()),
+  relativeYaw: v.optional(v.number()),
+  relativePitch: v.optional(v.number()),
+  relativeRoll: v.optional(v.number()),
+  neutralCalibrated: v.optional(v.boolean()),
+  captureEligible: v.optional(v.boolean()),
+  poseTrusted: v.optional(v.boolean()),
+  phase: v.optional(v.string()),
+  sequenceProgress: v.optional(v.number()),
+  qualityScore: v.optional(v.number()),
 });
 
 export const sourceMediaState = v.union(
@@ -81,6 +90,7 @@ export default defineSchema({
     updatedAt: v.number(),
     uploadedAt: v.optional(v.number()),
     processingStartedAt: v.optional(v.number()),
+    processingClaimId: v.optional(v.string()),
     completedAt: v.optional(v.number()),
     sourceMediaState: v.optional(sourceMediaState),
     sourceMediaUpdatedAt: v.optional(v.number()),
@@ -89,7 +99,70 @@ export default defineSchema({
     sourceMediaManifestHash: v.optional(v.string()),
     sourceMediaLastAuditAt: v.optional(v.number()),
     sourceMediaLastError: v.optional(v.string()),
-  }).index("by_status", ["status"]).index("by_student", ["studentId"]),
+  })
+    .index("by_status", ["status"])
+    .index("by_status_processing_started_at", ["status", "processingStartedAt"])
+    .index("by_student", ["studentId"]),
+
+  researchEnrollmentSessions: defineTable({
+    participantLabel: v.string(),
+    status: sessionStatus,
+    sourceName: v.optional(v.string()),
+    deviceLabel: v.optional(v.string()),
+    frameCount: v.number(),
+    acceptedCount: v.number(),
+    targetCount: v.number(),
+    reportVersion: v.optional(v.string()),
+    reportStrategyCount: v.optional(v.number()),
+    embeddingBackend: v.optional(v.string()),
+    qualityScore: v.optional(v.number()),
+    latestRejectionReason: v.optional(v.string()),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    uploadedAt: v.optional(v.number()),
+    processingStartedAt: v.optional(v.number()),
+    processingClaimId: v.optional(v.string()),
+    completedAt: v.optional(v.number()),
+    sourceMediaState: v.optional(sourceMediaState),
+    sourceMediaUpdatedAt: v.optional(v.number()),
+    sourceMediaExpectedCount: v.optional(v.number()),
+    sourceMediaVerifiedCount: v.optional(v.number()),
+    sourceMediaManifestHash: v.optional(v.string()),
+    sourceMediaLastAuditAt: v.optional(v.number()),
+    sourceMediaLastError: v.optional(v.string()),
+  })
+    .index("by_status", ["status"])
+    .index("by_status_processing_started_at", ["status", "processingStartedAt"])
+    .index("by_participant", ["participantLabel"]),
+
+  researchEnrollmentFrames: defineTable({
+    sessionId: v.id("researchEnrollmentSessions"),
+    objectKey: v.string(),
+    contentType: v.string(),
+    sizeBytes: v.optional(v.number()),
+    sha256: v.optional(v.string()),
+    verifiedSizeBytes: v.optional(v.number()),
+    verifiedAt: v.optional(v.number()),
+    verificationError: v.optional(v.string()),
+    poseBucket: v.optional(v.string()),
+    timestampMs: v.optional(v.number()),
+    guidance: v.optional(frameGuidanceMetadata),
+    uploaded: v.boolean(),
+    createdAt: v.number(),
+    uploadedAt: v.optional(v.number()),
+  }).index("by_session", ["sessionId"]).index("by_object_key", ["objectKey"]),
+
+  researchEnrollmentBenchmarks: defineTable({
+    sessionId: v.id("researchEnrollmentSessions"),
+    reportVersion: v.string(),
+    embeddingBackend: v.string(),
+    reportJson: v.string(),
+    frameCount: v.number(),
+    strategyCount: v.number(),
+    processingMs: v.number(),
+    createdAt: v.number(),
+  }).index("by_session", ["sessionId"]),
 
   enrollmentFrames: defineTable({
     sessionId: v.id("enrollmentSessions"),

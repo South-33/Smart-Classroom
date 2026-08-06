@@ -1,9 +1,83 @@
 from __future__ import annotations
 
-import numpy as np
+from pathlib import Path
+from types import SimpleNamespace
+import threading
+import time
 
-from smartcampus.hosted_enrollment import _identity_payload, _is_source_backed_identity
+import numpy as np
+import pytest
+
+import smartcampus.hosted_enrollment as hosted
+from smartcampus.hosted_enrollment import (
+    HostedEnrollmentAlreadyClaimed,
+    HostedEnrollmentPuller,
+    _identity_payload,
+    _is_source_backed_identity,
+    process_uploaded_session,
+)
 from smartcampus.identity import EnrollmentSample
+
+
+def _trusted_browser_guidance(bucket: str) -> dict[str, object]:
+    relative = {
+        "frontal": (0.0, 0.0),
+        "left_34": (-22.0, 0.0),
+        "left": (-44.0, 0.0),
+        "right_34": (22.0, 0.0),
+        "right": (44.0, 0.0),
+        "vertical": (0.0, 22.0),
+        "down": (0.0, -22.0),
+    }[bucket]
+    return {
+        "poseBucket": bucket,
+        "yaw": relative[0],
+        "pitch": relative[1],
+        "roll": 0.0,
+        "relativeYaw": relative[0],
+        "relativePitch": relative[1],
+        "relativeRoll": 0.0,
+        "centerOffset": 0.04,
+        "scale": 0.42,
+        "brightnessMean": 135.0,
+        "brightnessStd": 42.0,
+        "blurScore": 95.0,
+        "stability": 0.004,
+        "faceCount": 1,
+        "guideOk": True,
+        "holdProgress": 1.0,
+        "neutralCalibrated": True,
+        "captureEligible": True,
+        "poseTrusted": True,
+        "phase": "left",
+        "sequenceProgress": 0.4,
+        "qualityScore": 0.9,
+    }
+
+
+def test_hosted_browser_pose_is_not_trusted_without_complete_capture_evidence() -> None:
+    frames = [{
+        "poseBucket": "left",
+        "timestampMs": 1000,
+        "guidance": {"poseBucket": "left", "guideOk": True},
+    }]
+
+    timeline = hosted.timeline_from_frames(frames)
+
+    assert timeline[0]["trusted_pose"] is False
+
+
+def test_hosted_browser_pose_is_trusted_only_after_strict_relative_pose_gate() -> None:
+    guidance = _trusted_browser_guidance("left")
+    frames = [{"poseBucket": "left", "timestampMs": 1000, "guidance": guidance}]
+
+    timeline = hosted.timeline_from_frames(frames)
+
+    assert timeline[0]["trusted_pose"] is True
+    assert timeline[0]["guidance"]["neutralCalibrated"] is True
+
+    guidance["faceCount"] = 2
+    assert hosted.timeline_from_frames(frames)[0]["trusted_pose"] is False
 
 
 def test_identity_payload_keeps_model_namespace_and_source_provenance() -> None:
@@ -62,3 +136,334 @@ def test_source_backed_identity_is_required_for_replacement() -> None:
     assert _is_source_backed_identity(payload) is True
     payload.pop("embeddingProvenance")
     assert _is_source_backed_identity(payload) is False
+
+
+def test_uploaded_session_claim_is_atomic_before_source_work() -> None:
+    class Client:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, str]] = []
+
+        def query(self, path, _args):
+            self.calls.append(("query", path))
+            return {
+                "studentId": "student-1",
+                "frames": [{"uploaded": True, "objectKey": "enrollment/session/0.jpg"}],
+            }
+
+        def mutation(self, path, args):
+            self.calls.append(("mutation", path))
+            assert path == "enrollment:claimUploadedSessionForWorker"
+            assert len(args["claimId"]) == 32
+            return {"claimed": False, "status": "processing"}
+
+        def action(self, path, _args):
+            raise AssertionError(f"source action should not run after a lost claim: {path}")
+
+    client = Client()
+    with pytest.raises(HostedEnrollmentAlreadyClaimed, match="already processing"):
+        process_uploaded_session(client, SimpleNamespace(), "session-1", "token")
+
+    assert client.calls == [
+        ("query", "enrollment:getSessionForWorker"),
+        ("mutation", "enrollment:claimUploadedSessionForWorker"),
+    ]
+
+
+def test_frame_downloads_are_bounded_and_parallel(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    frames = [
+        {"uploaded": True, "objectKey": f"enrollment/session-1/{index}.jpg"}
+        for index in range(3)
+    ]
+
+    class Client:
+        def __init__(self) -> None:
+            self.claim_id: str | None = None
+
+        def query(self, path, _args):
+            assert path == "enrollment:getSessionForWorker"
+            return {"studentId": "student-1", "frames": frames}
+
+        def mutation(self, path, args):
+            if path == "enrollment:claimUploadedSessionForWorker":
+                self.claim_id = args["claimId"]
+                return {"claimed": True, "status": "processing"}
+            assert path == "enrollment:updateProcessingStatus"
+            assert args["processingClaimId"] == self.claim_id
+            return None
+
+        def action(self, path, _args):
+            if path == "r2:verifySourceMediaForWorker":
+                return {
+                    "sourceMediaState": "verified",
+                    "sourceMediaManifestHash": "c" * 64,
+                    "results": [
+                        {
+                            "objectKey": frame["objectKey"],
+                            "status": "verified",
+                            "sha256": "a" * 64,
+                            "sizeBytes": 1,
+                        }
+                        for frame in frames
+                    ],
+                }
+            if path == "r2:createFrameDownloadUrls":
+                return {
+                    "downloads": [
+                        {"objectKey": frame["objectKey"], "url": f"https://example/{index}"}
+                        for index, frame in enumerate(frames)
+                    ]
+                }
+            raise AssertionError(path)
+
+    active = 0
+    max_active = 0
+    active_lock = threading.Lock()
+
+    def fake_download(_url: str, target: Path):
+        nonlocal active, max_active
+        with active_lock:
+            active += 1
+            max_active = max(max_active, active)
+        try:
+            time.sleep(0.05)
+            target.write_bytes(b"x")
+            return {"sha256": "a" * 64, "size_bytes": 1}
+        finally:
+            with active_lock:
+                active -= 1
+
+    monkeypatch.setattr(hosted, "download_frame", fake_download)
+    monkeypatch.setattr(hosted, "default_enrollment_config", lambda _runtime: object())
+    monkeypatch.setattr(
+        hosted,
+        "enroll_from_frame_files",
+        lambda **_kwargs: SimpleNamespace(
+            status="failed",
+            accepted_samples=[],
+            accepted_count=0,
+            saved_embedding_count=0,
+            template_embedding_count=0,
+            quality_score=None,
+            latest_rejection_reason="test rejection",
+            label="student-1",
+            embedding_backend="test",
+        ),
+    )
+    monkeypatch.setattr(
+        hosted,
+        "video_enrollment_result_payload",
+        lambda result, _store: {
+            "status": result.status,
+            "registered_label": result.label,
+            "accepted_count": result.accepted_count,
+            "target_count": 7,
+            "saved_embedding_count": result.saved_embedding_count,
+            "latest_rejection_reason": result.latest_rejection_reason,
+            "quality_score": None,
+        },
+    )
+    runtime = SimpleNamespace(
+        store_for_config=lambda _config: object(),
+        enrollment_lock=threading.RLock(),
+        registry_path=tmp_path / "registry.json",
+    )
+
+    client = Client()
+    payload = process_uploaded_session(client, runtime, "session-1", None)
+
+    assert max_active >= 2
+    assert payload["phase_seconds"]["download"] < 0.14
+    assert payload["processing_seconds"] >= payload["phase_seconds"]["download"]
+
+
+def test_completed_session_renews_claim_before_cloud_and_local_commit(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    frame = {"uploaded": True, "objectKey": "enrollment/session-1/0.jpg"}
+    accepted_sample = SimpleNamespace(
+        embedding=np.array([1.0, 0.0], dtype=np.float32),
+        bucket="frontal",
+        face_crop=None,
+    )
+    store = SimpleNamespace(
+        records=[SimpleNamespace(label="student-1", embeddings=[accepted_sample.embedding], samples=[])],
+        model_manifest=None,
+        source_media_manifest_hash=lambda: "c" * 64,
+    )
+
+    class Client:
+        def query(self, path, _args):
+            assert path == "enrollment:getSessionForWorker"
+            return {"studentId": "student-1", "frames": [frame]}
+
+        def mutation(self, path, args):
+            if path == "enrollment:claimUploadedSessionForWorker":
+                calls.append("claim")
+                return {"claimed": True, "status": "processing"}
+            if path == "enrollment:renewProcessingClaimForWorker":
+                calls.append("renew")
+                return {"renewed": True, "status": "processing"}
+            if path == "identitySync:replaceForWorker":
+                calls.append("replace")
+                assert args["workerToken"] == "token"
+                return None
+            if path == "enrollment:updateProcessingStatus":
+                calls.append("complete")
+                assert args["status"] == "completed"
+                assert args["processingClaimId"]
+                return None
+            raise AssertionError(path)
+
+        def action(self, path, _args):
+            if path == "r2:verifySourceMediaForWorker":
+                return {
+                    "sourceMediaState": "verified",
+                    "sourceMediaManifestHash": "c" * 64,
+                    "results": [{
+                        "objectKey": frame["objectKey"],
+                        "status": "verified",
+                        "sha256": "a" * 64,
+                        "sizeBytes": 1,
+                    }],
+                }
+            if path == "r2:createFrameDownloadUrls":
+                return {"downloads": [{"objectKey": frame["objectKey"], "url": "https://example/0"}]}
+            if path == "r2:finalizeSourceMediaForWorker":
+                calls.append("finalize")
+                return None
+            raise AssertionError(path)
+
+    def fake_download(_url: str, target: Path):
+        target.write_bytes(b"x")
+        return {"sha256": "a" * 64, "size_bytes": 1}
+
+    monkeypatch.setattr(hosted, "download_frame", fake_download)
+    monkeypatch.setattr(
+        hosted,
+        "default_enrollment_config",
+        lambda _runtime: SimpleNamespace(model=SimpleNamespace(adaface_model_path="model.onnx")),
+    )
+    monkeypatch.setattr(
+        hosted,
+        "enroll_from_frame_files",
+        lambda **_kwargs: SimpleNamespace(
+            status="completed",
+            accepted_samples=[accepted_sample],
+            accepted_count=1,
+            saved_embedding_count=1,
+            template_embedding_count=0,
+            quality_score=0.9,
+            latest_rejection_reason=None,
+            label="student-1",
+            embedding_backend="test",
+        ),
+    )
+    monkeypatch.setattr(hosted, "build_embedding_model_manifest", lambda **_kwargs: {})
+    monkeypatch.setattr(hosted, "_identity_payload", lambda *_args, **_kwargs: {"ok": True})
+    monkeypatch.setattr(hosted, "_is_source_backed_identity", lambda _payload: True)
+    monkeypatch.setattr(
+        hosted,
+        "video_enrollment_result_payload",
+        lambda result, _store: {
+            "status": result.status,
+            "registered_label": result.label,
+            "accepted_count": result.accepted_count,
+            "target_count": 7,
+            "saved_embedding_count": result.saved_embedding_count,
+            "latest_rejection_reason": None,
+            "quality_score": result.quality_score,
+        },
+    )
+    runtime = SimpleNamespace(
+        store_for_config=lambda _config: store,
+        enrollment_lock=threading.RLock(),
+        registry_path=tmp_path / "registry.json",
+        _save_enrollment_registry_locked=lambda: calls.append("local_save"),
+        discard_staged_enrollment_store=lambda: calls.append("discard"),
+    )
+
+    payload = process_uploaded_session(Client(), runtime, "session-1", "token")
+
+    assert payload["status"] == "completed"
+    assert calls == ["claim", "renew", "replace", "complete", "local_save", "finalize"]
+
+
+def test_puller_checks_uploads_before_slow_identity_reconciliation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    processed_results = iter([1, 0])
+
+    def fake_poll(*_args, **_kwargs):
+        calls.append("poll")
+        return next(processed_results)
+
+    def fake_research(*_args, **_kwargs):
+        calls.append("research")
+        return 0
+
+    def fake_sync(*_args, **_kwargs):
+        calls.append("sync")
+        return 0
+
+    monkeypatch.setattr(hosted, "poll_uploaded_sessions", fake_poll)
+    monkeypatch.setattr(hosted, "poll_research_sessions", fake_research)
+    monkeypatch.setattr(hosted, "sync_enrollment_identities", fake_sync)
+    runtime = SimpleNamespace(
+        inference_admission_lock=threading.RLock(),
+        system_resources=lambda: {"memory_pressure": "normal"},
+        has_active_inference_jobs=lambda: True,
+        active_face_embedder=lambda: object(),
+    )
+    puller = HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        poll_seconds=2.0,
+        identity_sync_seconds=30.0,
+    )
+
+    assert puller.poll_once() == 1
+    assert calls == ["poll", "sync"]
+    assert puller.poll_once() == 0
+    assert calls == ["poll", "sync", "poll", "research"]
+
+
+def test_identity_convergence_defaults_to_ten_seconds() -> None:
+    puller = HostedEnrollmentPuller(
+        runtime=SimpleNamespace(),
+        convex_url="https://example.convex.cloud",
+    )
+
+    assert puller.identity_sync_seconds == 10.0
+
+
+def test_manual_retry_forces_recovery_of_a_stuck_processing_session() -> None:
+    captured: dict[str, object] = {}
+
+    class Client:
+        def mutation(self, path, args):
+            captured["path"] = path
+            captured["args"] = args
+
+    puller = HostedEnrollmentPuller(
+        runtime=SimpleNamespace(),
+        convex_url="https://example.convex.cloud",
+        worker_token="token",
+    )
+    puller.client = Client()
+
+    puller.retry_session("session-1")
+
+    assert captured == {
+        "path": "enrollment:retrySessionForWorker",
+        "args": {
+            "sessionId": "session-1",
+            "force": True,
+            "workerToken": "token",
+        },
+    }

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import logging
@@ -9,6 +10,7 @@ import tempfile
 import threading
 import time
 from typing import Any, Callable
+import uuid
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -18,6 +20,7 @@ from .config import load_config
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
 from .identity import EnrollmentSample, build_embedding_model_manifest, source_media_manifest_hash_for_samples
 from .jetson_performance import is_jetson
+from .research_worker import poll_research_sessions
 from .edge.profile_images import save_profile_image
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -86,10 +89,16 @@ def worker_args(token: str | None) -> dict[str, str]:
 _MAX_SYNC_EMBEDDINGS = 64
 _MAX_ENROLLMENT_FRAME_BYTES = 16 * 1024 * 1024
 _MAX_POLL_BACKOFF_SECONDS = 60.0
+_MAX_PARALLEL_FRAME_DOWNLOADS = 3
+_DEFAULT_IDENTITY_SYNC_SECONDS = 10.0
 
 
 class HostedEnrollmentTransportError(RuntimeError):
     """A network/storage failure that can be retried without new capture data."""
+
+
+class HostedEnrollmentAlreadyClaimed(RuntimeError):
+    """Another worker atomically claimed the uploaded session first."""
 
 
 def _embedding_key(embedding: object) -> str:
@@ -418,6 +427,11 @@ _GUIDANCE_NUMERIC_FIELDS = (
     "stability",
     "faceCount",
     "holdProgress",
+    "relativeYaw",
+    "relativePitch",
+    "relativeRoll",
+    "sequenceProgress",
+    "qualityScore",
 )
 
 
@@ -437,9 +451,88 @@ def _compact_guidance_metadata(value: object) -> dict[str, Any] | None:
         except (TypeError, ValueError):
             continue
         guidance[field] = number
-    if isinstance(value.get("guideOk"), bool):
-        guidance["guideOk"] = value["guideOk"]
+    for field in ("guideOk", "neutralCalibrated", "captureEligible", "poseTrusted"):
+        if isinstance(value.get(field), bool):
+            guidance[field] = value[field]
+    phase = str(value.get("phase") or "").strip()
+    if phase:
+        guidance["phase"] = phase[:64]
     return guidance or None
+
+
+def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None) -> bool:
+    """Trust a browser pose label only when the capture evidence is complete.
+
+    The browser is a capture assistant, not the canonical pose authority.  This
+    gate requires one tracked face, neutral-relative pose, stable/high-quality
+    capture, and a pose label that matches the uploaded bucket.  The Jetson
+    still performs a separate loose plausibility check before accepting it.
+    """
+    if guidance is None:
+        return False
+    if guidance.get("poseTrusted") is not True or guidance.get("captureEligible") is not True:
+        return False
+    if guidance.get("neutralCalibrated") is not True or guidance.get("guideOk") is not True:
+        return False
+    if int(round(float(guidance.get("faceCount") or 0.0))) != 1:
+        return False
+    if str(guidance.get("poseBucket") or "").strip() != bucket:
+        return False
+    try:
+        brightness = float(guidance["brightnessMean"])
+        contrast = float(guidance["brightnessStd"])
+        blur = float(guidance["blurScore"])
+        stability = float(guidance["stability"])
+        center = float(guidance["centerOffset"])
+        scale = float(guidance["scale"])
+        relative_yaw = float(guidance["relativeYaw"])
+        relative_pitch = float(guidance["relativePitch"])
+        relative_roll = float(guidance["relativeRoll"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if not (65.0 <= brightness <= 215.0 and contrast >= 18.0 and blur >= 28.0):
+        return False
+    if stability > 0.012 or center > 0.22 or not (0.20 <= scale <= 0.68):
+        return False
+    if abs(relative_roll) > 20.0:
+        return False
+    if bucket == "frontal":
+        return abs(relative_yaw) <= 14.0 and abs(relative_pitch) <= 16.0
+    if bucket == "left_34":
+        return -36.0 <= relative_yaw <= -12.0 and abs(relative_pitch) <= 22.0
+    if bucket == "left":
+        return relative_yaw <= -32.0 and abs(relative_pitch) <= 24.0
+    if bucket == "right_34":
+        return 12.0 <= relative_yaw <= 36.0 and abs(relative_pitch) <= 22.0
+    if bucket == "right":
+        return relative_yaw >= 32.0 and abs(relative_pitch) <= 24.0
+    if bucket == "vertical":
+        return relative_pitch >= 14.0 and abs(relative_yaw) <= 24.0
+    if bucket == "down":
+        return relative_pitch <= -14.0 and abs(relative_yaw) <= 24.0
+    return False
+
+
+def _download_verified_frame(
+    *,
+    frame: dict[str, Any],
+    download: dict[str, Any],
+    expected: dict[str, Any],
+    frame_path: Path,
+    session_id: str,
+    source_manifest_hash: str | None,
+) -> tuple[Path, dict[str, Any]]:
+    digest = download_frame(str(download["url"]), frame_path)
+    if expected.get("status") != "verified":
+        raise RuntimeError("Enrollment source verification changed during download")
+    if digest["sha256"] != expected.get("sha256") or digest["size_bytes"] != expected.get("sizeBytes"):
+        raise RuntimeError("Enrollment source bytes changed after verification")
+    return frame_path, {
+        "sessionId": session_id,
+        "objectKey": str(frame["objectKey"]),
+        "sha256": str(expected["sha256"]),
+        "sourceMediaManifestHash": source_manifest_hash,
+    }
 
 
 def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -463,13 +556,13 @@ def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
         bucket = str(frame.get("poseBucket") or "").strip()
         if not bucket:
             continue
+        guidance = _compact_guidance_metadata(frame.get("guidance"))
         item = {
             "bucket": bucket,
             "start_ms": max(0.0, (previous_timestamp_ms + timestamp_ms) / 2.0),
             "end_ms": max(timestamp_ms + 1.0, (timestamp_ms + next_timestamp_ms) / 2.0),
-            "trusted_pose": True,
+            "trusted_pose": _browser_pose_metadata_trusted(bucket, guidance),
         }
-        guidance = _compact_guidance_metadata(frame.get("guidance"))
         if guidance is not None:
             item["guidance"] = guidance
         timeline.append(
@@ -490,6 +583,7 @@ def update_processing_status(
     quality_score: float | None = None,
     latest_rejection_reason: str | None = None,
     error: str | None = None,
+    processing_claim_id: str | None = None,
 ) -> None:
     payload: dict[str, Any] = {
         "sessionId": session_id,
@@ -508,7 +602,37 @@ def update_processing_status(
         payload["latestRejectionReason"] = latest_rejection_reason
     if error is not None:
         payload["error"] = error
+    if processing_claim_id is not None:
+        payload["processingClaimId"] = processing_claim_id
     client.mutation("enrollment:updateProcessingStatus", payload)
+
+
+def renew_processing_claim(
+    client: ConvexHttpClient,
+    *,
+    session_id: str,
+    token: str | None,
+    claim_id: str,
+) -> None:
+    renewed = client.mutation(
+        "enrollment:renewProcessingClaimForWorker",
+        {
+            "sessionId": session_id,
+            "claimId": claim_id,
+            **worker_args(token),
+        },
+    )
+    if not renewed or not renewed.get("renewed"):
+        status = "unknown" if not renewed else str(renewed.get("status") or "unknown")
+        raise HostedEnrollmentAlreadyClaimed(
+            f"Enrollment session {session_id} lost its processing claim (status={status})"
+        )
+
+
+def _discard_staged_enrollment_store(runtime: EnrollmentRuntime) -> None:
+    discard = getattr(runtime, "discard_staged_enrollment_store", None)
+    if callable(discard):
+        discard()
 
 
 def process_uploaded_session(
@@ -517,7 +641,10 @@ def process_uploaded_session(
     session_id: str,
     token: str | None,
     shared_embedder=None,
+    claim_id: str | None = None,
 ) -> dict[str, Any]:
+    processing_started = time.perf_counter()
+    claim_id = claim_id or uuid.uuid4().hex
     session = client.query(
         "enrollment:getSessionForWorker",
         {"sessionId": session_id, **worker_args(token)},
@@ -527,6 +654,17 @@ def process_uploaded_session(
     frames = [frame for frame in session.get("frames", []) if frame.get("uploaded")]
     if not frames:
         raise RuntimeError("Uploaded session has no uploaded frame records")
+
+    claim = client.mutation(
+        "enrollment:claimUploadedSessionForWorker",
+        {"sessionId": session_id, "claimId": claim_id, **worker_args(token)},
+    )
+    if not claim or not claim.get("claimed"):
+        status = "unknown" if not claim else str(claim.get("status") or "unknown")
+        raise HostedEnrollmentAlreadyClaimed(
+            f"Enrollment session {session_id} is already {status}"
+        )
+    claimed_at = time.perf_counter()
 
     # The Convex/R2 manifest is the source-of-truth boundary.  Do this before
     # touching the active registry so a missing or altered object cannot turn
@@ -546,11 +684,7 @@ def process_uploaded_session(
         str(result["objectKey"]): result
         for result in source_verification.get("results", [])
     }
-
-    # Claim the session immediately so no other worker (e.g. laptop fallback)
-    # can race to process the same session.  Transport failures during download
-    # will cause us to mark it `failed` below; the operator can retry manually.
-    update_processing_status(client, session_id=session_id, token=token, status="processing")
+    verified_at = time.perf_counter()
 
     downloads = client.action(
         "r2:createFrameDownloadUrls",
@@ -563,113 +697,172 @@ def process_uploaded_session(
 
     with tempfile.TemporaryDirectory(prefix=f"smartcampus-enroll-{session_id}-") as temp_dir:
         temp_path = Path(temp_dir)
-        frame_paths: list[Path] = []
         downloads_by_key = {str(download["objectKey"]): download for download in downloads["downloads"]}
-        source_metadata: list[dict[str, Any]] = []
+        plans: list[dict[str, Any]] = []
         for index, frame in enumerate(frames):
             object_key = str(frame["objectKey"])
             download = downloads_by_key.get(object_key)
-            if download is None:
-                raise RuntimeError("Enrollment source download plan is incomplete")
-            frame_path = temp_path / f"frame_{index:03d}.jpg"
-            digest = download_frame(download["url"], frame_path)
             expected = verification_by_key.get(object_key)
-            if expected is None or expected.get("status") != "verified":
-                raise RuntimeError("Enrollment source verification changed during download")
-            if digest["sha256"] != expected.get("sha256") or digest["size_bytes"] != expected.get("sizeBytes"):
-                raise RuntimeError("Enrollment source bytes changed after verification")
-            frame_paths.append(frame_path)
-            source_metadata.append({
-                "sessionId": session_id,
-                "objectKey": object_key,
-                "sha256": str(expected["sha256"]),
-                "sourceMediaManifestHash": source_verification.get("sourceMediaManifestHash"),
+            if download is None or expected is None:
+                raise RuntimeError("Enrollment source download plan is incomplete")
+            plans.append({
+                "frame": frame,
+                "download": download,
+                "expected": expected,
+                "frame_path": temp_path / f"frame_{index:03d}.jpg",
             })
+        worker_count = min(_MAX_PARALLEL_FRAME_DOWNLOADS, len(plans))
+        with ThreadPoolExecutor(
+            max_workers=worker_count,
+            thread_name_prefix="EnrollmentDownload",
+        ) as executor:
+            futures = [
+                executor.submit(
+                    _download_verified_frame,
+                    **plan,
+                    session_id=session_id,
+                    source_manifest_hash=source_verification.get("sourceMediaManifestHash"),
+                )
+                for plan in plans
+            ]
+            downloaded = [future.result() for future in futures]
+        frame_paths = [item[0] for item in downloaded]
+        source_metadata = [item[1] for item in downloaded]
+        downloaded_at = time.perf_counter()
 
         config = default_enrollment_config(runtime)
         store = runtime.store_for_config(config)
-        result = enroll_from_frame_files(
-            frame_paths=frame_paths,
-            label=str(session["studentId"]),
-            config=config,
-            store=store,
-            challenge_timeline=timeline_from_frames(frames),
-            trust_challenge_pose=True,
-            shared_embedder=shared_embedder,
-            frame_source_metadata=source_metadata,
-        )
-        if result.status == "completed" and result.accepted_samples:
-            store.model_manifest = build_embedding_model_manifest(
-                backend_namespace=result.embedding_backend,
-                model_path=config.model.adaface_model_path,
-                embedding_dimension=int(np.asarray(result.accepted_samples[0].embedding).size),
+        local_store_committed = False
+        try:
+            result = enroll_from_frame_files(
+                frame_paths=frame_paths,
+                label=str(session["studentId"]),
+                config=config,
+                store=store,
+                challenge_timeline=timeline_from_frames(frames),
+                trust_challenge_pose=True,
+                shared_embedder=shared_embedder,
+                frame_source_metadata=source_metadata,
             )
-            source_manifest_hash = store.source_media_manifest_hash()
-            if source_manifest_hash:
-                store.model_manifest["sourceMediaManifestHash"] = source_manifest_hash
-        if result.status == "completed":
-            if token:
-                record = next((item for item in store.records if item.label == result.label), None)
-                if record is None:
-                    raise RuntimeError("Completed enrollment did not produce a local identity record")
-                identity = _identity_payload(
-                    record.label,
-                    list(record.embeddings),
-                    model_manifest=store.model_manifest,
-                    samples=record.samples,
+            if result.status == "completed" and result.accepted_samples:
+                store.model_manifest = build_embedding_model_manifest(
+                    backend_namespace=result.embedding_backend,
+                    model_path=config.model.adaface_model_path,
+                    embedding_dimension=int(np.asarray(result.accepted_samples[0].embedding).size),
                 )
-                if not _is_source_backed_identity(identity):
-                    raise RuntimeError("Completed enrollment is missing source-media provenance")
-                client.mutation(
-                    "identitySync:replaceForWorker",
-                    {
-                        "embeddingBackend": result.embedding_backend,
-                        **identity,
-                        "workerToken": token,
-                    },
+                source_manifest_hash = store.source_media_manifest_hash()
+                if source_manifest_hash:
+                    store.model_manifest["sourceMediaManifestHash"] = source_manifest_hash
+
+            payload = video_enrollment_result_payload(result, store)
+            if result.status == "completed":
+                # Renew immediately before publication. A worker whose ten-minute
+                # lease was reclaimed must fail here before it can change either
+                # the canonical cloud identity or the active local matcher.
+                renew_processing_claim(
+                    client,
+                    session_id=session_id,
+                    token=token,
+                    claim_id=claim_id,
                 )
-            with runtime.enrollment_lock:
-                runtime._save_enrollment_registry_locked()
-            frontal_sample = next(
-                (
-                    sample
-                    for sample in result.accepted_samples
-                    if sample.bucket == "frontal" and sample.face_crop is not None
-                ),
-                None,
-            )
-            if frontal_sample is not None:
-                try:
-                    saved_path = save_profile_image(
-                        result.label,
-                        frontal_sample.face_crop,
-                        registry_path=runtime.registry_path,
+                if token:
+                    record = next((item for item in store.records if item.label == result.label), None)
+                    if record is None:
+                        raise RuntimeError("Completed enrollment did not produce a local identity record")
+                    identity = _identity_payload(
+                        record.label,
+                        list(record.embeddings),
+                        model_manifest=store.model_manifest,
+                        samples=record.samples,
                     )
-                    if saved_path is None:
-                        raise RuntimeError("frontal enrollment crop could not be encoded")
-                    logger.info("Saved local profile thumbnail for %s", result.label)
+                    if not _is_source_backed_identity(identity):
+                        raise RuntimeError("Completed enrollment is missing source-media provenance")
+                    client.mutation(
+                        "identitySync:replaceForWorker",
+                        {
+                            "embeddingBackend": result.embedding_backend,
+                            **identity,
+                            "workerToken": token,
+                        },
+                    )
+                # Mark the canonical session complete before committing the local
+                # staged store. If the local save fails, the immediate identity
+                # convergence pass can safely restore it from the cloud snapshot.
+                update_processing_status(
+                    client,
+                    session_id=session_id,
+                    token=token,
+                    status="completed",
+                    accepted_count=result.accepted_count,
+                    saved_embedding_count=result.saved_embedding_count,
+                    template_embedding_count=result.template_embedding_count,
+                    quality_score=payload.get("quality_score"),
+                    processing_claim_id=claim_id,
+                )
+                try:
+                    with runtime.enrollment_lock:
+                        runtime._save_enrollment_registry_locked()
+                    local_store_committed = True
                 except Exception as exc:
-                    # The avatar is presentation-only. Never turn a successful,
-                    # source-backed enrollment into a recognition outage.
                     logger.warning(
-                        "Enrollment %s completed without a local profile thumbnail: %s",
-                        result.label,
+                        "Enrollment %s completed in the cloud but local registry commit failed; "
+                        "identity convergence will retry it: %s",
+                        session_id,
                         exc,
                     )
-        payload = video_enrollment_result_payload(result, store)
+                frontal_sample = next(
+                    (
+                        sample
+                        for sample in result.accepted_samples
+                        if sample.bucket == "frontal" and sample.face_crop is not None
+                    ),
+                    None,
+                )
+                if frontal_sample is not None:
+                    try:
+                        saved_path = save_profile_image(
+                            result.label,
+                            frontal_sample.face_crop,
+                            registry_path=runtime.registry_path,
+                        )
+                        if saved_path is None:
+                            raise RuntimeError("frontal enrollment crop could not be encoded")
+                        logger.info("Saved local profile thumbnail for %s", result.label)
+                    except Exception as exc:
+                        # The avatar is presentation-only. Never turn a successful,
+                        # source-backed enrollment into a recognition outage.
+                        logger.warning(
+                            "Enrollment %s completed without a local profile thumbnail: %s",
+                            result.label,
+                            exc,
+                        )
+            else:
+                update_processing_status(
+                    client,
+                    session_id=session_id,
+                    token=token,
+                    status="failed",
+                    accepted_count=result.accepted_count,
+                    saved_embedding_count=result.saved_embedding_count,
+                    template_embedding_count=result.template_embedding_count,
+                    quality_score=payload.get("quality_score"),
+                    latest_rejection_reason=result.latest_rejection_reason,
+                    error=result.latest_rejection_reason,
+                    processing_claim_id=claim_id,
+                )
 
-    update_processing_status(
-        client,
-        session_id=session_id,
-        token=token,
-        status=result.status,
-        accepted_count=result.accepted_count,
-        saved_embedding_count=result.saved_embedding_count,
-        template_embedding_count=result.template_embedding_count,
-        quality_score=payload.get("quality_score"),
-        latest_rejection_reason=result.latest_rejection_reason,
-        error=None if result.status == "completed" else result.latest_rejection_reason,
-    )
+            embedded_at = time.perf_counter()
+            payload["phase_seconds"] = {
+                "claim": round(claimed_at - processing_started, 3),
+                "verify": round(verified_at - claimed_at, 3),
+                "download": round(downloaded_at - verified_at, 3),
+                "embed_and_commit": round(embedded_at - downloaded_at, 3),
+            }
+            payload["processing_seconds"] = round(embedded_at - processing_started, 3)
+        finally:
+            if not local_store_committed:
+                _discard_staged_enrollment_store(runtime)
+
     if result.status == "completed" and token:
         try:
             client.action(
@@ -678,6 +871,12 @@ def process_uploaded_session(
             )
         except Exception as exc:
             logger.warning("Enrollment %s completed, but source-media finalization failed: %s", session_id, exc)
+    logger.info(
+        "Enrollment %s processed in %.3fs phases=%s",
+        session_id,
+        float(payload["processing_seconds"]),
+        json.dumps(payload["phase_seconds"], separators=(",", ":")),
+    )
     return payload
 
 
@@ -711,12 +910,21 @@ def poll_uploaded_sessions(
     try:
         for session in sessions:
             session_id = session["_id"]
+            claim_id = uuid.uuid4().hex
             try:
-                payload = process_uploaded_session(client, runtime, session_id, token, shared_embedder=shared_embedder)
+                payload = process_uploaded_session(
+                    client,
+                    runtime,
+                    session_id,
+                    token,
+                    shared_embedder=shared_embedder,
+                    claim_id=claim_id,
+                )
                 print(
                     f"[convex-enrollment] {session_id} {payload['status']} "
                     f"label={payload['registered_label']} accepted={payload['accepted_count']}/{payload['target_count']} "
-                    f"saved={payload['saved_embedding_count']}"
+                    f"saved={payload['saved_embedding_count']} "
+                    f"elapsed={payload['processing_seconds']:.3f}s"
                     + (
                         f" reason={payload['latest_rejection_reason']}"
                         if payload.get("latest_rejection_reason")
@@ -724,11 +932,18 @@ def poll_uploaded_sessions(
                     )
                 )
                 processed += 1
+            except HostedEnrollmentAlreadyClaimed as exc:
+                print(f"[convex-enrollment] {session_id} skipped: {exc}")
+                continue
             except HostedEnrollmentTransportError as exc:
                 try:
                     client.mutation(
                         "enrollment:retrySessionForWorker",
-                        {"sessionId": session_id, **worker_args(token)},
+                        {
+                            "sessionId": session_id,
+                            "claimId": claim_id,
+                            **worker_args(token),
+                        },
                     )
                 except Exception as defer_exc:
                     # If the initial session query failed, it never left the
@@ -745,6 +960,7 @@ def poll_uploaded_sessions(
                     status="failed",
                     latest_rejection_reason=str(exc),
                     error=str(exc),
+                    processing_claim_id=claim_id,
                 )
                 print(f"[convex-enrollment] {session_id} failed: {exc}")
                 processed += 1
@@ -771,6 +987,7 @@ class HostedEnrollmentPuller:
         limit: int = 3,
         logger: Callable[[str], None] | None = None,
         max_backoff_seconds: float = _MAX_POLL_BACKOFF_SECONDS,
+        identity_sync_seconds: float = _DEFAULT_IDENTITY_SYNC_SECONDS,
     ) -> None:
         self.runtime = runtime
         self.convex_url = convex_url.rstrip("/")
@@ -779,6 +996,7 @@ class HostedEnrollmentPuller:
         self.limit = max(1, int(limit))
         self.logger = logger or print
         self.max_backoff_seconds = max(self.poll_seconds, float(max_backoff_seconds))
+        self.identity_sync_seconds = max(self.poll_seconds, float(identity_sync_seconds))
         self.client = ConvexHttpClient(self.convex_url)
         self._thread: threading.Thread | None = None
         self._stop_event = threading.Event()
@@ -790,6 +1008,7 @@ class HostedEnrollmentPuller:
         self._last_synced_identity_count = 0
         self._consecutive_failures = 0
         self._retry_seconds = self.poll_seconds
+        self._next_identity_sync_at = 0.0
 
     @property
     def enabled(self) -> bool:
@@ -805,6 +1024,7 @@ class HostedEnrollmentPuller:
                 "last_synced_identity_count": self._last_synced_identity_count,
                 "consecutive_failures": self._consecutive_failures,
                 "retry_seconds": self._retry_seconds,
+                "identity_sync_seconds": self.identity_sync_seconds,
                 "convex_url": self.convex_url,
             }
 
@@ -840,6 +1060,7 @@ class HostedEnrollmentPuller:
             self._last_synced_identity_count = 0
             self._consecutive_failures = 0
             self._retry_seconds = self.poll_seconds
+            self._next_identity_sync_at = 0.0
         self._thread = threading.Thread(target=self._run, name="HostedEnrollmentPuller", daemon=True)
         self._thread.start()
 
@@ -878,7 +1099,6 @@ class HostedEnrollmentPuller:
                     self._last_result = "waiting_for_live_run"
                 return 0
 
-            synced = sync_enrollment_identities(self.client, self.runtime, self.worker_token)
             if live_run:
                 processed = poll_uploaded_sessions(
                     self.client,
@@ -895,8 +1115,28 @@ class HostedEnrollmentPuller:
                     self.worker_token,
                     self.limit,
                 )
-            if processed:
-                synced += sync_enrollment_identities(self.client, self.runtime, self.worker_token)
+
+            # Production enrollment always has priority. Research sessions use
+            # the same already-resident low-priority proxy and are processed
+            # only when no production session was handled in this poll.
+            if processed == 0 and live_embedder is not None:
+                processed = poll_research_sessions(
+                    self.client,
+                    self.runtime,
+                    self.worker_token,
+                    1 if live_run else self.limit,
+                    shared_embedder=live_embedder,
+                )
+
+            synced = 0
+            now = time.monotonic()
+            if processed or now >= self._next_identity_sync_at:
+                synced = sync_enrollment_identities(
+                    self.client,
+                    self.runtime,
+                    self.worker_token,
+                )
+                self._next_identity_sync_at = now + self.identity_sync_seconds
         with self._state_lock:
             self._last_synced_identity_count = synced
         return processed
@@ -957,7 +1197,11 @@ class HostedEnrollmentPuller:
     def retry_session(self, session_id: str) -> None:
         self.client.mutation(
             "enrollment:retrySessionForWorker",
-            {"sessionId": session_id, **worker_args(self.worker_token)},
+            {
+                "sessionId": session_id,
+                "force": True,
+                **worker_args(self.worker_token),
+            },
         )
 
     def _run(self) -> None:

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ConvexProvider, ConvexReactClient, useAction, useMutation } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
+import ResearchEnrollment from "./ResearchEnrollment";
 import {
   analyzeFaceFrame,
   scaleRangeForPose,
@@ -178,6 +179,26 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 3000
   } finally {
     window.clearTimeout(timeout);
   }
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  task: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  async function worker() {
+    while (true) {
+      const index = nextIndex;
+      nextIndex += 1;
+      if (index >= items.length) return;
+      results[index] = await task(items[index], index);
+    }
+  }
+  const workerCount = Math.min(Math.max(1, limit), items.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  return results;
 }
 
 async function promiseWithTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
@@ -366,10 +387,11 @@ function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMe
 }
 
 export default function App() {
+  const researchRoute = /^\/research-enrollment\/?$/.test(window.location.pathname);
   if (convexClient && ENROLLMENT_STORAGE === "convex-r2") {
     return (
       <ConvexProvider client={convexClient}>
-        <ConvexStudentCapture ux="sweep" />
+        {researchRoute ? <ResearchEnrollment /> : <ConvexStudentCapture ux="sweep" />}
       </ConvexProvider>
     );
   }
@@ -450,32 +472,39 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       20000,
       "Preparing photos..."
     ) as EnrollmentUploadPlan;
-    for (const [index, upload] of uploadPlan.uploads.entries()) {
-      setUploadProgress({
-        phase: "uploading",
-        message: "Uploading photos...",
-        current: index,
-        total: uploadPlan.uploads.length,
-        detail: `${index + 1}/${uploadPlan.uploads.length}`,
-      });
-      const response = await fetchWithTimeout(upload.url, {
-        method: "PUT",
-        headers: { "Content-Type": upload.contentType },
-        body: frames[index].blob,
-      }, 30000);
-      if (!response.ok) throw new Error(`Upload failed for photo ${index + 1}`);
-      setUploadProgress({
-        phase: "uploading",
-        message: "Uploading photos...",
-        current: index + 1,
-        total: uploadPlan.uploads.length,
-        detail: `${index + 1}/${uploadPlan.uploads.length}`,
-      });
-    }
-    const frameDigests: Array<{ sizeBytes: number; sha256: string }> = [];
-    for (const frame of frames) {
-      frameDigests.push({ sizeBytes: frame.blob.size, sha256: await sha256Hex(frame.blob) });
-    }
+    let completedUploads = 0;
+    setUploadProgress({
+      phase: "uploading",
+      message: "Uploading photos...",
+      current: 0,
+      total: uploadPlan.uploads.length,
+      detail: `0/${uploadPlan.uploads.length}`,
+    });
+    const frameDigests = await mapWithConcurrency(
+      uploadPlan.uploads,
+      3,
+      async (upload, index) => {
+        const frame = frames[index];
+        const [response, sha256] = await Promise.all([
+          fetchWithTimeout(upload.url, {
+            method: "PUT",
+            headers: { "Content-Type": upload.contentType },
+            body: frame.blob,
+          }, 30000),
+          sha256Hex(frame.blob),
+        ]);
+        if (!response.ok) throw new Error(`Upload failed for photo ${index + 1}`);
+        completedUploads += 1;
+        setUploadProgress({
+          phase: "uploading",
+          message: "Uploading photos...",
+          current: completedUploads,
+          total: uploadPlan.uploads.length,
+          detail: `${completedUploads}/${uploadPlan.uploads.length}`,
+        });
+        return { sizeBytes: frame.blob.size, sha256 };
+      },
+    );
     setUploadProgress({ phase: "marking", message: "Saving photos...", current: frames.length, total: frames.length });
     await promiseWithTimeout(
       markFramesUploaded({

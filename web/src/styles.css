@@ -1545,3 +1545,278 @@ button:focus, input:focus {
   100% { transform: scale(1); opacity: 1; }
 }
 
+.research-shell {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 0%, #17231f 0, #080b0a 46%, #030404 100%);
+  color: #f7f5ef;
+}
+
+.research-card {
+  width: min(100%, 720px);
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 28px;
+  background: rgba(9, 13, 12, 0.92);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.42);
+}
+
+.research-card header h1 {
+  margin: 8px 0 6px;
+  font-size: clamp(27px, 6vw, 42px);
+  line-height: 1.02;
+}
+
+.research-card header p,
+.research-card footer {
+  margin: 0;
+  color: rgba(247, 245, 239, 0.66);
+  line-height: 1.5;
+}
+
+.research-badge {
+  display: inline-flex;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 191, 87, 0.13);
+  color: #ffd38b;
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.research-camera {
+  position: relative;
+  overflow: hidden;
+  min-height: min(68vh, 620px);
+  border-radius: 22px;
+  background: #050606;
+}
+
+.research-camera video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.research-camera::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.24), transparent 28%, transparent 62%, rgba(0, 0, 0, 0.72));
+}
+
+.research-reticle {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 48%;
+  width: min(64vw, 330px);
+  aspect-ratio: 0.76;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(163, 238, 192, 0.64);
+  border-radius: 48% 48% 44% 44%;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.08), inset 0 0 32px rgba(106, 239, 157, 0.08);
+}
+
+.research-prompt {
+  position: absolute;
+  z-index: 2;
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  display: grid;
+  gap: 5px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(5, 8, 7, 0.75);
+  backdrop-filter: blur(12px);
+}
+
+.research-prompt strong {
+  font-size: clamp(17px, 4vw, 22px);
+}
+
+.research-prompt span {
+  color: rgba(247, 245, 239, 0.7);
+  font-size: 13px;
+}
+
+.research-pose-chip {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  right: 16px;
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: rgba(5, 8, 7, 0.72);
+  color: #a3eec0;
+  font-size: 12px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.research-progress {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.research-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #74e9a5, #b8f7d1);
+  transition: width 120ms linear;
+}
+
+.research-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.research-controls label {
+  display: grid;
+  gap: 7px;
+  color: rgba(247, 245, 239, 0.75);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.research-controls input,
+.research-controls button {
+  min-height: 48px;
+  border-radius: 13px;
+  font: inherit;
+}
+
+.research-controls input {
+  width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  padding: 0 14px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.research-controls button {
+  border: 0;
+  padding: 0 18px;
+  color: #06100a;
+  background: #82efad;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.research-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.research-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.research-metrics span {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(247, 245, 239, 0.62);
+  font-size: 11px;
+  text-align: center;
+}
+
+.research-metrics b {
+  color: #f7f5ef;
+  font-size: 18px;
+}
+
+.research-status,
+.research-error {
+  display: grid;
+  gap: 4px;
+  padding: 13px 15px;
+  border-radius: 14px;
+}
+
+.research-status {
+  background: rgba(90, 199, 130, 0.1);
+  color: #bdf4d2;
+}
+
+.research-status span,
+.research-error {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.research-status button {
+  justify-self: start;
+  min-height: 38px;
+  border: 1px solid rgba(189, 244, 210, 0.28);
+  border-radius: 10px;
+  padding: 0 12px;
+  color: #d9fbe5;
+  background: rgba(189, 244, 210, 0.08);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+.research-status button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.research-error {
+  background: rgba(255, 94, 94, 0.12);
+  color: #ffc1c1;
+}
+
+.research-card footer {
+  padding-top: 2px;
+  font-size: 12px;
+}
+
+@media (max-width: 620px) {
+  .research-shell {
+    padding: 0;
+  }
+
+  .research-card {
+    min-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding: 16px;
+  }
+
+  .research-camera {
+    min-height: 56vh;
+  }
+
+  .research-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .research-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+

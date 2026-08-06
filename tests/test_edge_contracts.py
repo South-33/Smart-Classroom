@@ -484,3 +484,24 @@ def test_enrollment_gpu_proxy_runs_only_when_engine_services_the_queue() -> None
     worker.join(timeout=1.0)
 
     assert result == [(42, None)]
+
+
+def test_enrollment_gpu_proxy_batches_embeddings_on_the_engine_thread() -> None:
+    class Target:
+        def embed_detections_batch(self, values):
+            return [value * 2 for value in values]
+
+    gpu_queue = LowPriorityGpuQueue()
+    proxy = EnrollmentEmbedderProxy("test", gpu_queue)
+    result: list[object] = []
+    worker = threading.Thread(
+        target=lambda: result.append(proxy.embed_detections_batch([1, 2, 3, 4]))
+    )
+    worker.start()
+    worker.join(timeout=0.05)
+    assert worker.is_alive()
+
+    assert gpu_queue.process_one(Target())
+    worker.join(timeout=1.0)
+
+    assert result == [[2, 4, 6, 8]]

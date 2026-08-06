@@ -39,7 +39,11 @@ class LowPriorityGpuQueue:
         except queue.Empty:
             return False
         try:
-            if request.method not in {"detect_best", "embed_detection"}:
+            if request.method not in {
+                "detect_best",
+                "embed_detection",
+                "embed_detections_batch",
+            }:
                 raise ValueError(f"Unsupported enrollment GPU method: {request.method}")
             request.result = getattr(target, request.method)(*request.args)
         except BaseException as exc:
@@ -68,3 +72,6 @@ class EnrollmentEmbedderProxy:
 
     def embed_detection(self, detection: Any) -> Any:
         return self._gpu_queue.call("embed_detection", detection)
+
+    def embed_detections_batch(self, detections: list[Any]) -> list[Any]:
+        return self._gpu_queue.call("embed_detections_batch", detections)

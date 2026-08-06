@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field, fields
 import hashlib
 from pathlib import Path
@@ -38,6 +39,7 @@ OUTLIER_SIMILARITY = 0.85
 # frame before OpenCV can allocate a decompressed pixel buffer.
 MAX_ENROLLMENT_IMAGE_SIDE = 8192
 MAX_ENROLLMENT_IMAGE_PIXELS = 20_000_000
+ENROLLMENT_EMBED_BATCH_SIZE = 4
 
 
 _JPEG_DIMENSION_MARKERS = {
@@ -223,6 +225,7 @@ def enroll_from_video(
                 embedder=embedder,
                 result=result,
                 trust_target_pose=bool(timeline_item.get("trusted_pose")),
+                browser_guidance=timeline_item.get("guidance"),
             )
             if sample is None:
                 continue
@@ -271,28 +274,91 @@ def enroll_from_frame_files(
     }
     last_accepted_at: dict[str, float] = {}
 
+    if callable(getattr(embedder, "embed_detections_batch", None)):
+        _evaluate_frame_files_batched(
+            frame_paths=frame_paths,
+            frame_source_metadata=frame_source_metadata,
+            timeline=timeline,
+            duration_seconds=duration_seconds,
+            config=config,
+            embedder=embedder,
+            result=result,
+            bucket_candidates=bucket_candidates,
+            last_accepted_at=last_accepted_at,
+        )
+    else:
+        _evaluate_frame_files_serial(
+            frame_paths=frame_paths,
+            frame_source_metadata=frame_source_metadata,
+            timeline=timeline,
+            duration_seconds=duration_seconds,
+            config=config,
+            embedder=embedder,
+            result=result,
+            bucket_candidates=bucket_candidates,
+            last_accepted_at=last_accepted_at,
+        )
+
+    return _finalize_enrollment_result(result, bucket_candidates, store)
+
+
+def _load_uploaded_frame(
+    *,
+    frame_path: str | Path,
+    frame_index: int,
+    frame_count: int,
+    timeline: list[dict[str, Any]],
+    duration_seconds: float,
+    result: VideoEnrollmentResult,
+) -> tuple[np.ndarray, float, dict[str, Any]] | None:
+    _validate_image_dimensions(Path(frame_path))
+    frame = cv2.imread(str(frame_path))
+    if frame is None or frame.size == 0:
+        _reject(result, "Unable to decode uploaded frame")
+        return None
+    decoded_height, decoded_width = frame.shape[:2]
+    if (
+        decoded_width > MAX_ENROLLMENT_IMAGE_SIDE
+        or decoded_height > MAX_ENROLLMENT_IMAGE_SIDE
+        or decoded_width * decoded_height > MAX_ENROLLMENT_IMAGE_PIXELS
+    ):
+        raise ValueError(
+            "Enrollment frame dimensions exceed the safe decode limit "
+            f"({MAX_ENROLLMENT_IMAGE_SIDE}px side, "
+            f"{MAX_ENROLLMENT_IMAGE_PIXELS} pixels)"
+        )
+    timestamp_ms = (frame_index / max(frame_count - 1, 1)) * duration_seconds * 1000.0
+    timeline_item = _timeline_item_for_timestamp(timestamp_ms, timeline, duration_seconds)
+    if timeline_item is None:
+        _reject(result, "Frame outside capture prompts")
+        return None
+    return frame, timestamp_ms, timeline_item
+
+
+def _evaluate_frame_files_serial(
+    *,
+    frame_paths: list[str | Path],
+    frame_source_metadata: list[dict[str, Any]] | None,
+    timeline: list[dict[str, Any]],
+    duration_seconds: float,
+    config: AppConfig,
+    embedder: Any,
+    result: VideoEnrollmentResult,
+    bucket_candidates: dict[str, list[VideoEnrollmentSample]],
+    last_accepted_at: dict[str, float],
+) -> None:
     for frame_index, frame_path in enumerate(frame_paths):
-        _validate_image_dimensions(Path(frame_path))
-        frame = cv2.imread(str(frame_path))
-        if frame is None or frame.size == 0:
-            _reject(result, "Unable to decode uploaded frame")
+        loaded = _load_uploaded_frame(
+            frame_path=frame_path,
+            frame_index=frame_index,
+            frame_count=len(frame_paths),
+            timeline=timeline,
+            duration_seconds=duration_seconds,
+            result=result,
+        )
+        if loaded is None:
             continue
-        decoded_height, decoded_width = frame.shape[:2]
-        if (
-            decoded_width > MAX_ENROLLMENT_IMAGE_SIDE
-            or decoded_height > MAX_ENROLLMENT_IMAGE_SIDE
-            or decoded_width * decoded_height > MAX_ENROLLMENT_IMAGE_PIXELS
-        ):
-            raise ValueError(
-                "Enrollment frame dimensions exceed the safe decode limit "
-                f"({MAX_ENROLLMENT_IMAGE_SIDE}px side, "
-                f"{MAX_ENROLLMENT_IMAGE_PIXELS} pixels)"
-            )
-        timestamp_ms = (frame_index / max(len(frame_paths) - 1, 1)) * duration_seconds * 1000.0
-        timeline_item = _timeline_item_for_timestamp(timestamp_ms, timeline, duration_seconds)
-        if timeline_item is None:
-            _reject(result, "Frame outside capture prompts")
-            continue
+        frame, timestamp_ms, timeline_item = loaded
         bucket = str(timeline_item["bucket"])
         result.sampled_frame_count += 1
         if _bucket_is_full(bucket_candidates, bucket):
@@ -300,7 +366,6 @@ def enroll_from_frame_files(
         if timestamp_ms - last_accepted_at.get(bucket, -999_999.0) < MIN_SAMPLE_GAP_SECONDS * 1000.0:
             _reject(result, "Sample arrived too soon after previous candidate")
             continue
-
         sample = _evaluate_frame(
             frame=frame,
             frame_index=frame_index,
@@ -310,6 +375,7 @@ def enroll_from_frame_files(
             embedder=embedder,
             result=result,
             trust_target_pose=bool(timeline_item.get("trusted_pose")),
+            browser_guidance=timeline_item.get("guidance"),
             source_metadata=None if frame_source_metadata is None else frame_source_metadata[frame_index],
         )
         if sample is None:
@@ -320,7 +386,114 @@ def enroll_from_frame_files(
         bucket_candidates[bucket].append(sample)
         last_accepted_at[bucket] = timestamp_ms
 
-    return _finalize_enrollment_result(result, bucket_candidates, store)
+
+def _evaluate_frame_files_batched(
+    *,
+    frame_paths: list[str | Path],
+    frame_source_metadata: list[dict[str, Any]] | None,
+    timeline: list[dict[str, Any]],
+    duration_seconds: float,
+    config: AppConfig,
+    embedder: Any,
+    result: VideoEnrollmentResult,
+    bucket_candidates: dict[str, list[VideoEnrollmentSample]],
+    last_accepted_at: dict[str, float],
+) -> None:
+    pending: list[dict[str, Any]] = []
+
+    def flush_pending() -> None:
+        nonlocal pending
+        if not pending:
+            return
+        observations = embedder.embed_detections_batch(
+            [item["detection"] for item in pending]
+        )
+        if len(observations) != len(pending):
+            raise RuntimeError("Enrollment batch embedding returned the wrong result count")
+        for item, observation in zip(pending, observations, strict=True):
+            bucket = item["bucket"]
+            timestamp_ms = item["timestamp_ms"]
+            if _bucket_is_full(bucket_candidates, bucket):
+                continue
+            if timestamp_ms - last_accepted_at.get(bucket, -999_999.0) < MIN_SAMPLE_GAP_SECONDS * 1000.0:
+                _reject(result, "Sample arrived too soon after previous candidate")
+                continue
+            sample = _sample_from_observation(
+                observation=observation,
+                detection=item["detection"],
+                frame_index=item["frame_index"],
+                timestamp_ms=timestamp_ms,
+                target_bucket=bucket,
+                config=config,
+                result=result,
+                trust_target_pose=item["trust_target_pose"],
+                source_metadata=item["source_metadata"],
+            )
+            if sample is None:
+                continue
+            if _is_duplicate(sample, bucket_candidates):
+                _reject(result, "Near-duplicate enrollment sample")
+                continue
+            bucket_candidates[bucket].append(sample)
+            last_accepted_at[bucket] = timestamp_ms
+        pending = []
+
+    for frame_index, frame_path in enumerate(frame_paths):
+        loaded = _load_uploaded_frame(
+            frame_path=frame_path,
+            frame_index=frame_index,
+            frame_count=len(frame_paths),
+            timeline=timeline,
+            duration_seconds=duration_seconds,
+            result=result,
+        )
+        if loaded is None:
+            continue
+        frame, timestamp_ms, timeline_item = loaded
+        bucket = str(timeline_item["bucket"])
+        result.sampled_frame_count += 1
+        if _bucket_is_full(bucket_candidates, bucket):
+            continue
+        trust_target_pose = bool(timeline_item.get("trusted_pose"))
+        detection, rejection = embedder.detect_best(frame)
+        if detection is None:
+            _reject(result, rejection or "No usable face detected")
+            continue
+        browser_guidance = timeline_item.get("guidance")
+        pose_ok = (
+            _pose_plausible_for_target(detection.pose, bucket, browser_guidance)
+            if trust_target_pose
+            else _pose_matches_target(detection.pose, bucket)
+        )
+        if not pose_ok:
+            _reject(result, _pose_rejection(detection.pose, bucket))
+            continue
+        quality = FaceQualityGate(config.face_quality).evaluate(
+            frame=frame,
+            face_bbox=detection.bbox,
+            face_crop=detection.crop,
+            landmarks=getattr(detection, "landmarks", None),
+        )
+        if not quality.usable_for_face_id and not _trusted_pose_quality_is_usable(
+            quality.reasons,
+            bucket,
+            pose_ok,
+        ):
+            reason = ", ".join(quality.reasons) if quality.reasons else "low_quality_score"
+            _reject(result, f"Face quality deferred: {reason}")
+            continue
+        pending.append({
+            "detection": deepcopy(detection),
+            "frame_index": frame_index,
+            "timestamp_ms": timestamp_ms,
+            "bucket": bucket,
+            "trust_target_pose": trust_target_pose,
+            "browser_guidance": browser_guidance,
+            "source_metadata": None if frame_source_metadata is None else frame_source_metadata[frame_index],
+        })
+        if len(pending) >= ENROLLMENT_EMBED_BATCH_SIZE:
+            flush_pending()
+    flush_pending()
 
 
 def video_enrollment_result_payload(result: VideoEnrollmentResult, store: EnrollmentStore) -> dict[str, Any]:
@@ -417,6 +590,7 @@ def _normalized_timeline(
                         "start_ms": start_ms,
                         "end_ms": end_ms,
                         "trusted_pose": bool(trust_pose_metadata and item.get("trusted_pose")),
+                        "guidance": item.get("guidance") if isinstance(item.get("guidance"), dict) else None,
                     }
                 )
         if timeline:
@@ -456,6 +630,7 @@ def _evaluate_frame(
     embedder: Any,
     result: VideoEnrollmentResult,
     trust_target_pose: bool = False,
+    browser_guidance: dict[str, Any] | None = None,
     source_metadata: dict[str, Any] | None = None,
 ) -> VideoEnrollmentSample | None:
     det, rejection = embedder.detect_best(frame)
@@ -463,7 +638,12 @@ def _evaluate_frame(
         _reject(result, rejection or "No usable face detected")
         return None
 
-    if not trust_target_pose and not _pose_matches_target(det.pose, target_bucket):
+    pose_ok = (
+        _pose_plausible_for_target(det.pose, target_bucket, browser_guidance)
+        if trust_target_pose
+        else _pose_matches_target(det.pose, target_bucket)
+    )
+    if not pose_ok:
         _reject(result, _pose_rejection(det.pose, target_bucket))
         return None
 
@@ -474,13 +654,37 @@ def _evaluate_frame(
         face_crop=det.crop,
         landmarks=getattr(det, "landmarks", None),
     )
-    if not quality.usable_for_face_id and not _trusted_pose_quality_is_usable(quality.reasons, target_bucket, trust_target_pose):
+    if not quality.usable_for_face_id and not _trusted_pose_quality_is_usable(quality.reasons, target_bucket, pose_ok):
         reason = ", ".join(quality.reasons) if quality.reasons else "low_quality_score"
         _reject(result, f"Face quality deferred: {reason}")
         return None
 
     observation: FaceObservation = embedder.embed_detection(det)
+    return _sample_from_observation(
+        observation=observation,
+        detection=det,
+        frame_index=frame_index,
+        timestamp_ms=timestamp_ms,
+        target_bucket=target_bucket,
+        config=config,
+        result=result,
+        trust_target_pose=trust_target_pose,
+        source_metadata=source_metadata,
+    )
 
+
+def _sample_from_observation(
+    *,
+    observation: FaceObservation,
+    detection: Any,
+    frame_index: int,
+    timestamp_ms: float,
+    target_bucket: str,
+    config: AppConfig,
+    result: VideoEnrollmentResult,
+    trust_target_pose: bool,
+    source_metadata: dict[str, Any] | None,
+) -> VideoEnrollmentSample | None:
     quality_score, face_size = _quality_score(config, observation)
     if quality_score < MIN_QUALITY_SCORE:
         _reject(result, f"Quality score {quality_score:.2f} below enrollment floor")
@@ -515,8 +719,8 @@ def _evaluate_frame(
         ),
         face_crop=(
             None
-            if target_bucket != "frontal" or getattr(det, "crop", None) is None
-            else np.asarray(det.crop, dtype=np.uint8).copy()
+            if target_bucket != "frontal" or getattr(detection, "crop", None) is None
+            else np.asarray(detection.crop, dtype=np.uint8).copy()
         ),
     )
 
@@ -539,6 +743,45 @@ def _pose_matches_target(pose: Any, target_bucket: str) -> bool:
         pitch = getattr(pose, "pitch_deg", None)
         return pitch is not None and float(pitch) <= -12.0 and bool(pose.verified)
     return pose.bucket == target_bucket and bool(pose.verified)
+
+
+def _pose_plausible_for_target(
+    pose: Any,
+    target_bucket: str,
+    browser_guidance: dict[str, Any] | None = None,
+) -> bool:
+    """Reject only clear browser-label contradictions on the Jetson.
+
+    SCRFD pose is the canonical sanity check, but pitch is intentionally loose:
+    phone height and face geometry can shift its neutral estimate.  Strict
+    target matching remains mandatory for frames that did not earn browser
+    trust.
+    """
+    if pose is None:
+        return False
+    yaw = getattr(pose, "yaw_deg", None)
+    pitch = getattr(pose, "pitch_deg", None)
+    if yaw is not None:
+        yaw_value = float(yaw)
+        if target_bucket in {"left", "left_34"} and yaw_value > 12.0:
+            return False
+        if target_bucket in {"right", "right_34"} and yaw_value < -12.0:
+            return False
+        if target_bucket == "frontal" and abs(yaw_value) > 38.0:
+            return False
+        if target_bucket in {"vertical", "down"} and abs(yaw_value) > 38.0:
+            return False
+    if pitch is not None:
+        pitch_value = float(pitch)
+        if target_bucket == "vertical" and pitch_value < -10.0:
+            return False
+        if target_bucket == "down" and pitch_value > 10.0:
+            return False
+        if target_bucket == "frontal" and abs(pitch_value) > 35.0:
+            return False
+        if target_bucket in {"left", "left_34", "right", "right_34"} and abs(pitch_value) > 34.0:
+            return False
+    return True
 
 
 def _yaw_in_range(pose: Any, low: float, high: float) -> bool:

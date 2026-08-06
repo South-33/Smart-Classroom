@@ -16,6 +16,15 @@ const frameGuidanceMetadata = v.object({
   faceCount: v.optional(v.number()),
   guideOk: v.optional(v.boolean()),
   holdProgress: v.optional(v.number()),
+  relativeYaw: v.optional(v.number()),
+  relativePitch: v.optional(v.number()),
+  relativeRoll: v.optional(v.number()),
+  neutralCalibrated: v.optional(v.boolean()),
+  captureEligible: v.optional(v.boolean()),
+  poseTrusted: v.optional(v.boolean()),
+  phase: v.optional(v.string()),
+  sequenceProgress: v.optional(v.number()),
+  qualityScore: v.optional(v.number()),
 });
 
 type OptionalFrameFields = {

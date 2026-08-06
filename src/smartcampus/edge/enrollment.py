@@ -77,6 +77,11 @@ class EdgeRuntimeAdapter:
     def _reload_enrollment_registry_if_changed_locked(self) -> bool:
         return False
 
+    def discard_staged_enrollment_store(self) -> None:
+        with self.inference_admission_lock:
+            with self.enrollment_lock:
+                self._staged_store = None
+
     def _save_enrollment_registry_locked(self) -> None:
         if self._staged_store is not None:
             staged = self._staged_store
