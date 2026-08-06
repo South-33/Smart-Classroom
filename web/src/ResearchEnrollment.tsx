@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
@@ -6,31 +6,39 @@ import {
   analyzeFaceFrame,
   getPoseTargets,
   loadFaceLandmarker,
+  scaleRangeForPose,
   type FaceGuidanceResult,
+  type PoseTarget,
 } from "./faceGuidance";
 
 const JPEG_QUALITY = 0.96;
 const MAX_UPLOAD_FRAMES = 32;
-const MAX_CANDIDATE_POOL = 64;
-const MIN_UPLOAD_FRAMES = 16;
-const MIN_CAPTURE_GAP_MS = 260;
-const POSE_HOLD_MS = 350;
+const FRAMES_PER_STEP = 5;
+const RESERVED_PER_STEP = 4;
+const MIN_PER_STEP = 3;
+const MIN_CAPTURE_GAP_MS = 420;
+const NEUTRAL_SAMPLE_COUNT = 12;
 const EMA_ALPHA = 0.18;
 
-const PHASES = [
-  { id: "calibrate", seconds: 3.5, prompt: "Look forward and hold still for calibration" },
-  { id: "left", seconds: 5.0, prompt: "Slowly turn your head left" },
-  { id: "cross-right", seconds: 8.0, prompt: "Move smoothly through center to the right" },
-  { id: "center", seconds: 2.5, prompt: "Return to center" },
-  { id: "vertical", seconds: 6.0, prompt: "Look slightly up, then slightly down" },
-  { id: "circle", seconds: 7.0, prompt: "Make slow circular head movements" },
-  { id: "finish", seconds: 3.0, prompt: "Finish facing forward and hold still" },
-] as const;
-
-const TOTAL_SEQUENCE_MS = PHASES.reduce((sum, phase) => sum + phase.seconds * 1000, 0);
-const FRONTAL_TARGET = getPoseTargets().find((target) => target.bucket === "frontal") ?? getPoseTargets()[0];
-
 type ResearchBucket = "frontal" | "left_34" | "left" | "right_34" | "right" | "vertical" | "down";
+
+type ResearchStep = PoseTarget & {
+  id: string;
+  uploadBucket: ResearchBucket;
+  shortLabel: string;
+  symbol: string;
+};
+
+const POSE_TARGETS = Object.fromEntries(getPoseTargets().map((target) => [target.bucket, target])) as Record<string, PoseTarget>;
+const RESEARCH_STEPS: ResearchStep[] = [
+  { ...POSE_TARGETS.frontal, id: "frontal", uploadBucket: "frontal", shortLabel: "Straight", symbol: "◎", title: "Look straight", instruction: "Face the camera and hold still" },
+  { ...POSE_TARGETS.left_34, id: "left-34", uploadBucket: "left_34", shortLabel: "Partial left", symbol: "↙", title: "Turn partly left", instruction: "Turn halfway toward your left shoulder" },
+  { ...POSE_TARGETS.left, id: "left", uploadBucket: "left", shortLabel: "Full left", symbol: "←", title: "Turn fully left", instruction: "Show a deeper left profile while keeping both eyes visible if possible" },
+  { ...POSE_TARGETS.right_34, id: "right-34", uploadBucket: "right_34", shortLabel: "Partial right", symbol: "↘", title: "Turn partly right", instruction: "Turn halfway toward your right shoulder" },
+  { ...POSE_TARGETS.right, id: "right", uploadBucket: "right", shortLabel: "Full right", symbol: "→", title: "Turn fully right", instruction: "Show a deeper right profile while keeping both eyes visible if possible" },
+  { ...POSE_TARGETS.up, id: "up", uploadBucket: "vertical", shortLabel: "Chin up", symbol: "↑", title: "Lift your chin", instruction: "Look slightly upward without leaning away" },
+  { ...POSE_TARGETS.down, id: "down", uploadBucket: "down", shortLabel: "Chin down", symbol: "↓", title: "Lower your chin", instruction: "Look slightly downward while keeping your face in the frame" },
+];
 
 type ResearchGuidance = {
   poseBucket: ResearchBucket;
@@ -59,8 +67,8 @@ type ResearchGuidance = {
 
 type Candidate = {
   blob: Blob;
+  stepId: string;
   bucket: ResearchBucket;
-  cell: string;
   timestampMs: number;
   score: number;
   guidance: ResearchGuidance;
@@ -81,36 +89,13 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function phaseAt(elapsedMs: number) {
-  let cursor = 0;
-  for (const phase of PHASES) {
-    const end = cursor + phase.seconds * 1000;
-    if (elapsedMs < end) return { ...phase, startMs: cursor, endMs: end };
-    cursor = end;
-  }
-  return { ...PHASES[PHASES.length - 1], startMs: TOTAL_SEQUENCE_MS - 3000, endMs: TOTAL_SEQUENCE_MS };
-}
-
-function classifyPose(yaw: number, pitch: number, previous: ResearchBucket | null): ResearchBucket {
-  const verticalEnter = previous === "vertical" ? 10 : 14;
-  const downEnter = previous === "down" ? -10 : -14;
-  if (Math.abs(yaw) <= 26 && pitch >= verticalEnter) return "vertical";
-  if (Math.abs(yaw) <= 26 && pitch <= downEnter) return "down";
-  if (previous === "left" && yaw <= -30) return "left";
-  if (previous === "right" && yaw >= 30) return "right";
-  if (previous === "left_34" && yaw <= -10 && yaw > -38) return "left_34";
-  if (previous === "right_34" && yaw >= 10 && yaw < 38) return "right_34";
-  if (yaw <= -36) return "left";
-  if (yaw <= -12) return "left_34";
-  if (yaw >= 36) return "right";
-  if (yaw >= 12) return "right_34";
-  return "frontal";
-}
-
-function poseCell(bucket: ResearchBucket, yaw: number, pitch: number): string {
-  const yawCell = Math.round(yaw / 10);
-  const pitchCell = Math.round(pitch / 10);
-  return `${bucket}:${yawCell}:${pitchCell}`;
+function qualityScore(result: FaceGuidanceResult): number {
+  const light = 1 - Math.min(1, Math.abs(result.brightnessMean - 135) / 100);
+  const contrast = clamp((result.brightnessStd - 18) / 35, 0, 1);
+  const sharpness = clamp((result.blurScore - 28) / 140, 0, 1);
+  const stability = clamp(1 - result.stability / 0.018, 0, 1);
+  const center = clamp(1 - result.centerOffset / 0.25, 0, 1);
+  return light * 0.2 + contrast * 0.12 + sharpness * 0.28 + stability * 0.25 + center * 0.15;
 }
 
 function poseMatchesBucket(bucket: ResearchBucket, yaw: number, pitch: number, roll: number): boolean {
@@ -124,65 +109,24 @@ function poseMatchesBucket(bucket: ResearchBucket, yaw: number, pitch: number, r
   return pitch <= -14 && Math.abs(yaw) <= 24;
 }
 
-function qualityScore(result: FaceGuidanceResult): number {
-  const light = 1 - Math.min(1, Math.abs(result.brightnessMean - 135) / 100);
-  const contrast = clamp((result.brightnessStd - 18) / 35, 0, 1);
-  const sharpness = clamp((result.blurScore - 28) / 140, 0, 1);
-  const stability = clamp(1 - result.stability / 0.018, 0, 1);
-  const center = clamp(1 - result.centerOffset / 0.25, 0, 1);
-  return light * 0.2 + contrast * 0.12 + sharpness * 0.28 + stability * 0.25 + center * 0.15;
+function countForStep(candidates: Candidate[], stepId: string): number {
+  return candidates.filter((candidate) => candidate.stepId === stepId).length;
 }
 
-async function sha256Hex(blob: Blob): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
-  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
-}
-
-function coverageOf(candidates: Candidate[]) {
-  const counts = new Map<ResearchBucket, number>();
-  for (const candidate of candidates) counts.set(candidate.bucket, (counts.get(candidate.bucket) ?? 0) + 1);
-  return counts;
-}
-
-function hasMinimumCoverage(candidates: Candidate[]) {
-  const coverage = coverageOf(candidates);
-  return (
-    candidates.length >= MIN_UPLOAD_FRAMES
-    && (coverage.get("frontal") ?? 0) >= 2
-    && ((coverage.get("left") ?? 0) + (coverage.get("left_34") ?? 0)) >= 2
-    && ((coverage.get("right") ?? 0) + (coverage.get("right_34") ?? 0)) >= 2
-    && (coverage.get("vertical") ?? 0) >= 1
-    && (coverage.get("down") ?? 0) >= 1
-  );
+function hasMinimumCoverage(candidates: Candidate[]): boolean {
+  return RESEARCH_STEPS.every((step) => countForStep(candidates, step.id) >= MIN_PER_STEP);
 }
 
 function selectUploadCandidates(candidates: Candidate[]): Candidate[] {
-  const byCell = new Map<string, Candidate[]>();
-  for (const candidate of candidates) {
-    const cell = byCell.get(candidate.cell) ?? [];
-    cell.push(candidate);
-    cell.sort((a, b) => b.score - a.score);
-    byCell.set(candidate.cell, cell.slice(0, 2));
-  }
-  const diverse = [...byCell.values()].flat();
-  const reservedTargets: Record<ResearchBucket, number> = {
-    frontal: 3,
-    left_34: 2,
-    left: 2,
-    right_34: 2,
-    right: 2,
-    vertical: 2,
-    down: 2,
-  };
   const selected = new Set<Candidate>();
-  for (const bucket of Object.keys(reservedTargets) as ResearchBucket[]) {
-    const strongest = diverse
-      .filter((candidate) => candidate.bucket === bucket)
+  for (const step of RESEARCH_STEPS) {
+    candidates
+      .filter((candidate) => candidate.stepId === step.id)
       .sort((a, b) => b.score - a.score)
-      .slice(0, reservedTargets[bucket]);
-    strongest.forEach((candidate) => selected.add(candidate));
+      .slice(0, RESERVED_PER_STEP)
+      .forEach((candidate) => selected.add(candidate));
   }
-  for (const candidate of [...diverse].sort((a, b) => b.score - a.score)) {
+  for (const candidate of [...candidates].sort((a, b) => b.score - a.score)) {
     if (selected.size >= MAX_UPLOAD_FRAMES) break;
     selected.add(candidate);
   }
@@ -191,21 +135,103 @@ function selectUploadCandidates(candidates: Candidate[]): Candidate[] {
     .sort((a, b) => a.timestampMs - b.timestampMs);
 }
 
-function trimCandidatePool(candidates: Candidate[]): Candidate[] {
-  if (candidates.length <= MAX_CANDIDATE_POOL) return candidates;
-  const protectedCandidates = new Set<Candidate>();
-  for (const bucket of ["frontal", "left_34", "left", "right_34", "right", "vertical", "down"] as ResearchBucket[]) {
-    candidates
-      .filter((candidate) => candidate.bucket === bucket)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 2)
-      .forEach((candidate) => protectedCandidates.add(candidate));
+async function sha256Hex(blob: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+function mapCoverPoint(
+  point: { x: number; y: number },
+  video: HTMLVideoElement | null,
+  container: HTMLElement | null,
+): { x: number; y: number } {
+  if (!video || !container || !video.videoWidth || !video.videoHeight || !container.clientWidth || !container.clientHeight) {
+    return point;
   }
-  for (const candidate of [...candidates].sort((a, b) => b.score - a.score)) {
-    if (protectedCandidates.size >= MAX_CANDIDATE_POOL) break;
-    protectedCandidates.add(candidate);
+  const videoAspect = video.videoWidth / video.videoHeight;
+  const containerAspect = container.clientWidth / container.clientHeight;
+  if (videoAspect > containerAspect) {
+    const renderedWidth = container.clientHeight * videoAspect;
+    const cropX = (renderedWidth - container.clientWidth) / 2;
+    return { x: (point.x * renderedWidth - cropX) / container.clientWidth, y: point.y };
   }
-  return [...protectedCandidates].sort((a, b) => a.timestampMs - b.timestampMs);
+  const renderedHeight = container.clientWidth / videoAspect;
+  const cropY = (renderedHeight - container.clientHeight) / 2;
+  return { x: point.x, y: (point.y * renderedHeight - cropY) / container.clientHeight };
+}
+
+function drawTrackerOverlay(
+  canvas: HTMLCanvasElement,
+  result: FaceGuidanceResult,
+  video: HTMLVideoElement,
+  container: HTMLElement,
+  captured: boolean,
+) {
+  const width = Math.max(1, canvas.clientWidth);
+  const height = Math.max(1, canvas.clientHeight);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  context.clearRect(0, 0, width, height);
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  context.setLineDash([2, 4]);
+  context.lineWidth = captured ? 0.6 : 0.42;
+  context.strokeStyle = captured ? "rgba(100,242,140,.42)" : "rgba(120,199,255,.28)";
+  context.beginPath();
+  for (const path of result.meshPaths) {
+    if (!path.points.length) continue;
+    const first = mapCoverPoint(path.points[0], video, container);
+    context.moveTo(first.x * width, first.y * height);
+    for (let index = 1; index < path.points.length; index += 1) {
+      const point = mapCoverPoint(path.points[index], video, container);
+      context.lineTo(point.x * width, point.y * height);
+    }
+  }
+  context.stroke();
+  context.setLineDash([]);
+  for (const point of result.livePoints) {
+    const mapped = mapCoverPoint(point, video, container);
+    context.beginPath();
+    context.arc(mapped.x * width, mapped.y * height, point.emphasis === "anchor" ? 1.7 : 0.85, 0, Math.PI * 2);
+    context.fillStyle = point.emphasis === "anchor"
+      ? (captured ? "#dfffe6" : "#fff")
+      : (captured ? "rgba(100,242,140,.68)" : "rgba(120,199,255,.5)");
+    context.fill();
+    if (point.emphasis === "anchor") {
+      context.lineWidth = 0.9;
+      context.strokeStyle = captured ? "rgba(100,242,140,.95)" : "rgba(120,199,255,.85)";
+      context.stroke();
+    }
+  }
+}
+
+function guidanceCopy(
+  capturing: boolean,
+  guidance: FaceGuidanceResult | null,
+  step: ResearchStep,
+  neutralSamples: number,
+  neutralReady: boolean,
+  advancing: boolean,
+): { primary: string; secondary: string } {
+  if (!capturing) return { primary: "Research tracker ready", secondary: "Seven guided poses · multiple frames per pose" };
+  if (!neutralReady) {
+    return {
+      primary: neutralSamples ? "Hold straight for calibration" : "Look straight at the camera",
+      secondary: `Step 1 of ${RESEARCH_STEPS.length} · calibration ${neutralSamples}/${NEUTRAL_SAMPLE_COUNT}`,
+    };
+  }
+  if (advancing) return { primary: `${step.title} captured`, secondary: "Moving to the next pose" };
+  if (!guidance) return { primary: "Loading face tracker", secondary: step.instruction };
+  if (!guidance.guideOk) {
+    const scaleRange = scaleRangeForPose(guidance.yaw, guidance.pitch);
+    if (guidance.scale > 0 && guidance.scale < scaleRange[0]) return { primary: "Move closer", secondary: step.instruction };
+    if (guidance.scale > scaleRange[1]) return { primary: "Move back", secondary: step.instruction };
+  }
+  return { primary: guidance.prompt.replace(/\.$/, ""), secondary: step.instruction };
 }
 
 export default function ResearchEnrollment() {
@@ -214,6 +240,8 @@ export default function ResearchEnrollment() {
   const markFramesUploaded = useMutation(api.researchEnrollment.markFramesUploaded);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const cameraRef = useRef<HTMLElement | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const landmarkerRef = useRef<Awaited<ReturnType<typeof loadFaceLandmarker>> | null>(null);
   const previousLandmarksRef = useRef<any[] | null>(null);
@@ -223,34 +251,41 @@ export default function ResearchEnrollment() {
   const neutralSamplesRef = useRef<Array<{ yaw: number; pitch: number; roll: number }>>([]);
   const neutralRef = useRef<{ yaw: number; pitch: number; roll: number } | null>(null);
   const smoothedRef = useRef<{ yaw: number; pitch: number; roll: number } | null>(null);
-  const bucketRef = useRef<ResearchBucket | null>(null);
-  const bucketSinceRef = useRef<number | null>(null);
   const lastCaptureAtRef = useRef(-999999);
   const captureBusyRef = useRef(false);
-  const extendingRef = useRef(false);
+  const capturingRef = useRef(false);
+  const uploadingRef = useRef(false);
+  const currentStepIndexRef = useRef(0);
+  const advancingRef = useRef(false);
+  const advanceTimeoutRef = useRef<number | null>(null);
+  const captureFlashTimeoutRef = useRef<number | null>(null);
 
   const [participantLabel, setParticipantLabel] = useState("");
   const [cameraReady, setCameraReady] = useState(false);
   const [trackerReady, setTrackerReady] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [prompt, setPrompt] = useState("Enter a research label to begin");
-  const [detail, setDetail] = useState("This scan is isolated from active enrollment.");
-  const [elapsedMs, setElapsedMs] = useState(0);
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [stepFrameCount, setStepFrameCount] = useState(0);
   const [candidateCount, setCandidateCount] = useState(0);
-  const [currentBucket, setCurrentBucket] = useState<ResearchBucket>("frontal");
+  const [neutralSampleCount, setNeutralSampleCount] = useState(0);
+  const [guidance, setGuidance] = useState<FaceGuidanceResult | null>(null);
+  const [advancing, setAdvancing] = useState(false);
+  const [captureFlash, setCaptureFlash] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<Id<"researchEnrollmentSessions"> | null>(null);
-  const session = useQuery(
-    api.researchEnrollment.getSession,
-    sessionId ? { sessionId } : "skip",
-  );
-  const benchmark = useQuery(
-    api.researchEnrollment.getBenchmark,
-    sessionId ? { sessionId } : "skip",
-  );
 
-  const coverage = useMemo(() => coverageOf(candidatesRef.current), [candidateCount]);
+  const session = useQuery(api.researchEnrollment.getSession, sessionId ? { sessionId } : "skip");
+  const benchmark = useQuery(api.researchEnrollment.getBenchmark, sessionId ? { sessionId } : "skip");
+  const currentStep = RESEARCH_STEPS[Math.min(currentStepIndex, RESEARCH_STEPS.length - 1)];
+  const copy = guidanceCopy(capturing, guidance, currentStep, neutralSampleCount, Boolean(neutralRef.current), advancing);
+  const captureTone = uploading
+    ? "busy"
+    : capturing && guidance
+      ? (guidance.ok ? "ready" : "adjust")
+      : trackerReady
+        ? "ready"
+        : "idle";
 
   useEffect(() => {
     let canceled = false;
@@ -281,7 +316,10 @@ export default function ResearchEnrollment() {
     void initialize();
     return () => {
       canceled = true;
+      capturingRef.current = false;
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (advanceTimeoutRef.current !== null) window.clearTimeout(advanceTimeoutRef.current);
+      if (captureFlashTimeoutRef.current !== null) window.clearTimeout(captureFlashTimeoutRef.current);
       const stream = videoRef.current?.srcObject as MediaStream | null;
       stream?.getTracks().forEach((track) => track.stop());
     };
@@ -292,40 +330,80 @@ export default function ResearchEnrollment() {
     neutralSamplesRef.current = [];
     neutralRef.current = null;
     smoothedRef.current = null;
-    bucketRef.current = null;
-    bucketSinceRef.current = null;
     previousLandmarksRef.current = null;
     stableSinceRef.current = null;
     lastCaptureAtRef.current = -999999;
-    extendingRef.current = false;
+    currentStepIndexRef.current = 0;
+    advancingRef.current = false;
+    if (advanceTimeoutRef.current !== null) window.clearTimeout(advanceTimeoutRef.current);
+    advanceTimeoutRef.current = null;
+    if (captureFlashTimeoutRef.current !== null) window.clearTimeout(captureFlashTimeoutRef.current);
+    captureFlashTimeoutRef.current = null;
+    setCurrentStepIndex(0);
+    setStepFrameCount(0);
     setCandidateCount(0);
-    setElapsedMs(0);
-    setCurrentBucket("frontal");
+    setNeutralSampleCount(0);
+    setGuidance(null);
+    setAdvancing(false);
+    setCaptureFlash(false);
     setSessionId(null);
     setError(null);
   }
 
   function startScan() {
-    if (!cameraReady || !trackerReady || capturing || uploading || !participantLabel.trim()) return;
+    if (!cameraReady || !trackerReady || capturingRef.current || uploadingRef.current || !participantLabel.trim()) return;
     resetCaptureState();
     startedAtRef.current = performance.now();
+    capturingRef.current = true;
     setCapturing(true);
-    setPrompt(PHASES[0].prompt);
-    setDetail("Hold a neutral pose while the phone calibrates relative head movement.");
     rafRef.current = requestAnimationFrame(scanLoop);
+  }
+
+  function stopScanLoop() {
+    capturingRef.current = false;
+    setCapturing(false);
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+  }
+
+  function scheduleNextStep(stepIndex: number) {
+    if (advancingRef.current) return;
+    advancingRef.current = true;
+    setAdvancing(true);
+    advanceTimeoutRef.current = window.setTimeout(() => {
+      const nextIndex = stepIndex + 1;
+      if (nextIndex >= RESEARCH_STEPS.length) {
+        stopScanLoop();
+        const selected = selectUploadCandidates(candidatesRef.current);
+        if (!hasMinimumCoverage(selected)) {
+          setAdvancing(false);
+          setError("Not enough usable frames were captured for every pose. Improve lighting and repeat the guided scan.");
+          return;
+        }
+        void uploadResearchScan(selected);
+        return;
+      }
+      currentStepIndexRef.current = nextIndex;
+      previousLandmarksRef.current = null;
+      stableSinceRef.current = null;
+      smoothedRef.current = null;
+      lastCaptureAtRef.current = -999999;
+      setCurrentStepIndex(nextIndex);
+      setStepFrameCount(countForStep(candidatesRef.current, RESEARCH_STEPS[nextIndex].id));
+      advancingRef.current = false;
+      setAdvancing(false);
+    }, 650);
   }
 
   async function captureCandidate(
     result: FaceGuidanceResult,
-    bucket: ResearchBucket,
-    smoothed: { yaw: number; pitch: number; roll: number },
+    step: ResearchStep,
+    stepIndex: number,
+    relative: { yaw: number; pitch: number; roll: number },
     elapsed: number,
-    phase: ReturnType<typeof phaseAt>,
-    holdProgress: number,
     score: number,
-    poseTrusted: boolean,
   ) {
-    if (captureBusyRef.current) return;
+    if (captureBusyRef.current || advancingRef.current) return;
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight) return;
     captureBusyRef.current = true;
@@ -337,17 +415,18 @@ export default function ResearchEnrollment() {
       if (!context) return;
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY));
-      if (!blob) return;
-      const neutral = neutralRef.current;
-      if (!neutral) return;
-      const guidance: ResearchGuidance = {
-        poseBucket: bucket,
+      if (!blob || currentStepIndexRef.current !== stepIndex || advancingRef.current) return;
+      const poseTrusted = poseMatchesBucket(step.uploadBucket, relative.yaw, relative.pitch, relative.roll);
+      if (!poseTrusted) return;
+      const existingStepCount = countForStep(candidatesRef.current, step.id);
+      const guidanceMetadata: ResearchGuidance = {
+        poseBucket: step.uploadBucket,
         yaw: result.yaw,
         pitch: result.pitch,
         roll: result.roll,
-        relativeYaw: smoothed.yaw,
-        relativePitch: smoothed.pitch,
-        relativeRoll: smoothed.roll,
+        relativeYaw: relative.yaw,
+        relativePitch: relative.pitch,
+        relativeRoll: relative.roll,
         centerOffset: result.centerOffset,
         scale: result.scale,
         brightnessMean: result.brightnessMean,
@@ -356,52 +435,52 @@ export default function ResearchEnrollment() {
         stability: result.stability,
         faceCount: result.faceCount,
         guideOk: result.guideOk,
-        holdProgress,
+        holdProgress: result.holdProgress,
         neutralCalibrated: true,
         captureEligible: true,
-        poseTrusted,
-        phase: phase.id,
-        sequenceProgress: clamp(elapsed / TOTAL_SEQUENCE_MS, 0, 1),
+        poseTrusted: true,
+        phase: step.id,
+        sequenceProgress: clamp((stepIndex + (existingStepCount + 1) / FRAMES_PER_STEP) / RESEARCH_STEPS.length, 0, 1),
         qualityScore: score,
       };
-      const candidate: Candidate = {
+      candidatesRef.current.push({
         blob,
-        bucket,
-        cell: poseCell(bucket, smoothed.yaw, smoothed.pitch),
+        stepId: step.id,
+        bucket: step.uploadBucket,
         timestampMs: Math.round(elapsed),
         score,
-        guidance,
-      };
-      const cellCandidates = candidatesRef.current.filter((item) => item.cell === candidate.cell);
-      const shouldKeep = cellCandidates.length < 2 || score > Math.min(...cellCandidates.map((item) => item.score)) + 0.015;
-      if (!shouldKeep) return;
-      let next = [...candidatesRef.current, candidate];
-      const sameCell = next.filter((item) => item.cell === candidate.cell).sort((a, b) => b.score - a.score);
-      if (sameCell.length > 2) {
-        const remove = new Set(sameCell.slice(2));
-        next = next.filter((item) => !remove.has(item));
-      }
-      candidatesRef.current = trimCandidatePool(next);
+        guidance: guidanceMetadata,
+      });
       lastCaptureAtRef.current = elapsed;
+      const nextStepCount = countForStep(candidatesRef.current, step.id);
+      setStepFrameCount(nextStepCount);
       setCandidateCount(candidatesRef.current.length);
+      setCaptureFlash(true);
+      if (captureFlashTimeoutRef.current !== null) window.clearTimeout(captureFlashTimeoutRef.current);
+      captureFlashTimeoutRef.current = window.setTimeout(() => setCaptureFlash(false), 280);
+      if (nextStepCount >= FRAMES_PER_STEP) scheduleNextStep(stepIndex);
     } finally {
       captureBusyRef.current = false;
     }
   }
 
   function scanLoop(now: number) {
+    if (!capturingRef.current) return;
     const video = videoRef.current;
+    const camera = cameraRef.current;
+    const overlay = overlayCanvasRef.current;
     const landmarker = landmarkerRef.current;
-    if (!video || !landmarker || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+    const stepIndex = currentStepIndexRef.current;
+    const step = RESEARCH_STEPS[stepIndex];
+    if (!video || !camera || !overlay || !landmarker || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
       rafRef.current = requestAnimationFrame(scanLoop);
       return;
     }
     const elapsed = now - startedAtRef.current;
-    const phase = phaseAt(elapsed);
     const analysis = analyzeFaceFrame(
       landmarker,
       video,
-      FRONTAL_TARGET,
+      step,
       previousLandmarksRef.current,
       stableSinceRef.current,
       now,
@@ -409,8 +488,8 @@ export default function ResearchEnrollment() {
     previousLandmarksRef.current = analysis.landmarks;
     stableSinceRef.current = analysis.stableSince;
     const result = analysis.result;
-    setElapsedMs(elapsed);
-    setPrompt(phase.prompt);
+    setGuidance(result);
+    drawTrackerOverlay(overlay, result, video, camera, captureFlash);
 
     const baseQuality = (
       result.faceCount === 1
@@ -422,105 +501,58 @@ export default function ResearchEnrollment() {
     );
 
     if (!neutralRef.current) {
-      if (baseQuality && result.stability <= 0.012 && Math.abs(result.yaw) <= 24 && Math.abs(result.pitch) <= 24) {
+      if (stepIndex === 0 && baseQuality && result.stability <= 0.012 && Math.abs(result.yaw) <= 24 && Math.abs(result.pitch) <= 24) {
         neutralSamplesRef.current.push({ yaw: result.yaw, pitch: result.pitch, roll: result.roll });
-        if (neutralSamplesRef.current.length >= 12) {
+        setNeutralSampleCount(neutralSamplesRef.current.length);
+        if (neutralSamplesRef.current.length >= NEUTRAL_SAMPLE_COUNT) {
           neutralRef.current = {
             yaw: median(neutralSamplesRef.current.map((sample) => sample.yaw)),
             pitch: median(neutralSamplesRef.current.map((sample) => sample.pitch)),
             roll: median(neutralSamplesRef.current.map((sample) => sample.roll)),
           };
-          startedAtRef.current = now;
-          setElapsedMs(0);
-          setPrompt(PHASES[0].prompt);
-          setDetail("Calibration locked. Move slowly; the sharpest diverse frames are kept automatically.");
-        } else {
-          setDetail(`Calibrating neutral pose ${neutralSamplesRef.current.length}/12`);
+          previousLandmarksRef.current = null;
+          stableSinceRef.current = null;
+          smoothedRef.current = null;
         }
-      } else {
-        setDetail("Keep one face centered, well lit, and still for calibration.");
       }
       rafRef.current = requestAnimationFrame(scanLoop);
       return;
     }
 
     const neutral = neutralRef.current;
-    const relative = {
+    const rawRelative = {
       yaw: result.yaw - neutral.yaw,
       pitch: result.pitch - neutral.pitch,
       roll: result.roll - neutral.roll,
     };
-    const previousSmooth = smoothedRef.current ?? relative;
-    const smoothed = {
-      yaw: previousSmooth.yaw + (relative.yaw - previousSmooth.yaw) * EMA_ALPHA,
-      pitch: previousSmooth.pitch + (relative.pitch - previousSmooth.pitch) * EMA_ALPHA,
-      roll: previousSmooth.roll + (relative.roll - previousSmooth.roll) * EMA_ALPHA,
+    const previousSmooth = smoothedRef.current ?? rawRelative;
+    const relative = {
+      yaw: previousSmooth.yaw + (rawRelative.yaw - previousSmooth.yaw) * EMA_ALPHA,
+      pitch: previousSmooth.pitch + (rawRelative.pitch - previousSmooth.pitch) * EMA_ALPHA,
+      roll: previousSmooth.roll + (rawRelative.roll - previousSmooth.roll) * EMA_ALPHA,
     };
-    smoothedRef.current = smoothed;
-    const bucket = classifyPose(smoothed.yaw, smoothed.pitch, bucketRef.current);
-    if (bucket !== bucketRef.current) {
-      bucketRef.current = bucket;
-      bucketSinceRef.current = now;
-    }
-    const heldMs = now - (bucketSinceRef.current ?? now);
-    const holdProgress = clamp(heldMs / POSE_HOLD_MS, 0, 1);
-    setCurrentBucket(bucket);
-
+    smoothedRef.current = relative;
     const score = qualityScore(result);
     const captureEligible = (
-      baseQuality
-      && result.stability <= 0.016
-      && holdProgress >= 1
-      && Math.abs(smoothed.roll) <= 22
-      && elapsed - lastCaptureAtRef.current >= MIN_CAPTURE_GAP_MS
-    );
-    const poseTrusted = (
-      captureEligible
+      result.ok
+      && baseQuality
       && result.stability <= 0.012
-      && holdProgress >= 1
-      && poseMatchesBucket(bucket, smoothed.yaw, smoothed.pitch, smoothed.roll)
+      && poseMatchesBucket(step.uploadBucket, relative.yaw, relative.pitch, relative.roll)
+      && elapsed - lastCaptureAtRef.current >= MIN_CAPTURE_GAP_MS
+      && score >= 0.46
     );
-    if (captureEligible && score >= 0.46) {
-      void captureCandidate(result, bucket, smoothed, elapsed, phase, holdProgress, score, poseTrusted);
-    }
-
-    const coverageNow = coverageOf(candidatesRef.current);
-    setDetail(
-      `Kept ${candidatesRef.current.length} frames · `
-      + `F ${coverageNow.get("frontal") ?? 0} · `
-      + `L ${(coverageNow.get("left") ?? 0) + (coverageNow.get("left_34") ?? 0)} · `
-      + `R ${(coverageNow.get("right") ?? 0) + (coverageNow.get("right_34") ?? 0)} · `
-      + `U ${coverageNow.get("vertical") ?? 0} · D ${coverageNow.get("down") ?? 0}`
-    );
-
-    if (elapsed >= TOTAL_SEQUENCE_MS) {
-      const selected = selectUploadCandidates(candidatesRef.current);
-      if (hasMinimumCoverage(selected)) {
-        setCapturing(false);
-        rafRef.current = null;
-        void uploadResearchScan(selected);
-        return;
-      }
-      extendingRef.current = true;
-      setPrompt("Fill the missing angles slowly, then finish facing forward");
-      if (elapsed >= TOTAL_SEQUENCE_MS + 15000) {
-        setCapturing(false);
-        rafRef.current = null;
-        setError("The scan did not capture enough diverse, usable poses. Improve lighting and repeat the full sequence.");
-        return;
-      }
-    }
+    if (captureEligible) void captureCandidate(result, step, stepIndex, relative, elapsed, score);
     rafRef.current = requestAnimationFrame(scanLoop);
   }
 
   async function uploadResearchScan(candidates: Candidate[]) {
+    uploadingRef.current = true;
     setUploading(true);
-    setPrompt("Uploading isolated research frames");
-    setDetail("No production biometric template is being changed.");
+    setAdvancing(false);
     try {
       const created = await createSession({
         participantLabel: participantLabel.trim(),
-        sourceName: "Research phone scan",
+        sourceName: "Research phone guided multi-frame scan",
         deviceLabel: navigator.userAgent.slice(0, 120),
         targetCount: candidates.length,
       });
@@ -548,13 +580,17 @@ export default function ResearchEnrollment() {
         return { objectKey: upload.objectKey, sizeBytes: candidate.blob.size, sha256 };
       }));
       await markFramesUploaded({ sessionId: created, frames: manifests });
-      setPrompt("Research scan uploaded");
-      setDetail("The Jetson will generate the enrollment-side benchmark between live camera batches.");
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : "Research scan upload failed");
     } finally {
+      uploadingRef.current = false;
       setUploading(false);
     }
+  }
+
+  function restart() {
+    stopScanLoop();
+    resetCaptureState();
   }
 
   function downloadBenchmark() {
@@ -570,77 +606,104 @@ export default function ResearchEnrollment() {
     URL.revokeObjectURL(url);
   }
 
-  const progress = clamp(elapsedMs / TOTAL_SEQUENCE_MS, 0, 1);
   const status = session?.status ?? null;
 
   return (
-    <main className="research-shell">
-      <section className="research-card">
-        <header>
-          <span className="research-badge">Temporary research mode</span>
-          <h1>Continuous face-enrollment scan</h1>
-          <p>Captures a pose-diverse research dataset without replacing active production enrollment.</p>
-        </header>
+    <main className="student-shell research-guided-shell">
+      <section className={`phone-camera ${captureTone}`} ref={cameraRef}>
+        <video ref={videoRef} className="student-video" muted playsInline />
+        <div className="camera-scrim" />
+        <div className="phone-topbar">
+          <span>SmartCampus</span>
+          <strong>{participantLabel.trim() || "Research benchmark"}</strong>
+        </div>
+        <div className="research-mode-label">Research only · does not replace enrollment</div>
+        <div className={`capture-frame ${captureFlash ? "captured" : ""}`} aria-hidden="true">
+          <span /><span /><span /><span />
+        </div>
+        {captureFlash ? <div className="capture-flash" /> : null}
+        <canvas className="tracker-overlay" aria-hidden="true" ref={overlayCanvasRef} />
 
-        <div className="research-camera">
-          <video ref={videoRef} muted playsInline />
-          <div className="research-reticle" aria-hidden="true" />
-          <div className="research-prompt">
-            <strong>{prompt}</strong>
-            <span>{detail}</span>
-          </div>
-          {capturing ? <div className="research-pose-chip">{currentBucket.replace("_", " ")}</div> : null}
+        <div className={capturing ? "student-guidance active research-guidance" : "student-guidance idle research-guidance"}>
+          {capturing ? (
+            <>
+              <div className="research-step-dots" aria-hidden="true">
+                {RESEARCH_STEPS.map((step, index) => (
+                  <i key={step.id} className={index < currentStepIndex ? "done" : index === currentStepIndex ? "active" : ""} />
+                ))}
+              </div>
+              <div className="pose-cue research-pose-cue"><i>{currentStep.symbol}</i></div>
+              <div className="research-step-title">
+                <b>Step {currentStepIndex + 1} of {RESEARCH_STEPS.length}</b>
+                <span>{currentStep.title}</span>
+              </div>
+              <div className="research-frame-dots" aria-label={`${stepFrameCount} of ${FRAMES_PER_STEP} frames captured for this pose`}>
+                {Array.from({ length: FRAMES_PER_STEP }, (_, index) => <i key={index} className={index < stepFrameCount ? "done" : ""} />)}
+              </div>
+            </>
+          ) : null}
+          <span className={guidance?.ok ? "ready" : "adjust"}>{copy.primary}</span>
+          <small className="guidance-secondary">{copy.secondary}</small>
+          {capturing && neutralRef.current ? <small className="research-total-count">{candidateCount} total research frames kept</small> : null}
         </div>
 
-        <div className="research-progress" aria-hidden="true">
-          <span style={{ width: `${progress * 100}%` }} />
-        </div>
-
-        {!capturing && !sessionId ? (
-          <div className="research-controls">
-            <label>
-              Research label
+        {!capturing && !sessionId && !uploading ? (
+          <div className="name-gate research-name-gate">
+            <div>
+              <span>Research label</span>
               <input
                 value={participantLabel}
                 onChange={(event) => setParticipantLabel(event.target.value)}
                 placeholder="Participant or student ID"
-                disabled={uploading}
+                autoComplete="off"
+                autoFocus
               />
-            </label>
-            <button onClick={startScan} disabled={!participantLabel.trim() || !cameraReady || !trackerReady || uploading}>
-              {!cameraReady || !trackerReady ? "Loading camera and tracker…" : "Start continuous scan"}
-            </button>
+              <p>Seven clear poses. The tracker captures five good frames at each pose, then uploads the best 28–32 frames for benchmark comparisons.</p>
+              <button disabled={!participantLabel.trim() || !cameraReady || !trackerReady} onClick={startScan}>
+                {!cameraReady || !trackerReady ? "Loading camera and tracker…" : "Start guided research scan"}
+              </button>
+            </div>
           </div>
         ) : null}
 
-        <div className="research-metrics">
-          <span><b>{candidateCount}</b> curated frames</span>
-          <span><b>{coverage.get("frontal") ?? 0}</b> frontal</span>
-          <span><b>{(coverage.get("left") ?? 0) + (coverage.get("left_34") ?? 0)}</b> left</span>
-          <span><b>{(coverage.get("right") ?? 0) + (coverage.get("right_34") ?? 0)}</b> right</span>
-        </div>
-
-        {status ? (
-          <div className={`research-status ${status}`}>
-            <strong>{status.replaceAll("_", " ")}</strong>
-            {status === "completed" && session?.benchmark
-              ? (
-                <>
-                  <span>{session.benchmark.strategyCount} benchmark strategies generated from {session.benchmark.frameCount} accepted frames.</span>
-                  <button type="button" onClick={downloadBenchmark} disabled={!benchmark?.reportJson}>
-                    Download benchmark JSON
-                  </button>
-                </>
-              )
-              : <span>{session?.error ?? session?.latestRejectionReason ?? "Waiting for the shared Jetson face pipeline."}</span>}
+        {uploading ? (
+          <div className="sweep-upload-overlay">
+            <div className="upload-card research-upload-card">
+              <strong>Uploading research frames</strong>
+              <span>{Math.min(candidateCount, MAX_UPLOAD_FRAMES)} high-quality frames selected</span>
+              <div className="research-upload-pulse" />
+            </div>
           </div>
         ) : null}
 
-        {error ? <div className="research-error">{error}</div> : null}
+        {error ? (
+          <div className="sweep-error-overlay">
+            <div className="error-card">
+              <div className="error-icon">✕</div>
+              <h2>Research scan failed</h2>
+              <p>{error}</p>
+              <button onClick={restart} className="error-btn">Try again</button>
+            </div>
+          </div>
+        ) : null}
 
-        <footer>
-          Enrollment-side comparison only. Recognition improvement must be validated later against real doorway footage before any candidate is promoted.
-        </footer>
+        {sessionId && status && !uploading ? (
+          <div className="research-result-overlay">
+            <div className={`research-result-card ${status}`}>
+              <div className="research-result-icon">{status === "failed" ? "✕" : status === "completed" ? "✓" : "…"}</div>
+              <h2>{status === "completed" ? "Benchmark ready" : status === "failed" ? "Benchmark failed" : "Research scan uploaded"}</h2>
+              <p>
+                {status === "completed" && session?.benchmark
+                  ? `${session.benchmark.strategyCount} enrollment strategies generated from ${session.benchmark.frameCount} accepted frames.`
+                  : session?.error ?? session?.latestRejectionReason ?? "The shared Jetson face pipeline is processing the isolated research dataset."}
+              </p>
+              {status === "completed" ? (
+                <button type="button" onClick={downloadBenchmark} disabled={!benchmark?.reportJson}>Download benchmark JSON</button>
+              ) : null}
+              {status === "failed" ? <button type="button" onClick={restart}>Try again</button> : null}
+            </div>
+          </div>
+        ) : null}
       </section>
     </main>
   );

@@ -1820,3 +1820,250 @@ button:focus, input:focus {
   }
 }
 
+/* Guided multi-frame research enrollment uses the proven phone-camera layout. */
+.research-guided-shell .phone-camera {
+  min-height: 100dvh;
+}
+
+.research-mode-label {
+  position: absolute;
+  z-index: 5;
+  top: 42px;
+  left: 50%;
+  max-width: calc(100% - 28px);
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 211, 139, .24);
+  border-radius: 999px;
+  color: #ffd38b;
+  background: rgba(9, 13, 12, .64);
+  backdrop-filter: blur(10px);
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: .05em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.research-guidance {
+  top: clamp(72px, 10svh, 96px);
+  gap: 6px;
+}
+
+.research-guidance.idle {
+  bottom: 18px;
+}
+
+.research-step-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: rgba(4, 7, 6, .56);
+  backdrop-filter: blur(10px);
+}
+
+.research-step-dots i {
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgba(255, 255, 255, .44);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  transition: width .2s ease, background .2s ease, border-color .2s ease;
+}
+
+.research-step-dots i.active {
+  width: 24px;
+  border-color: #78c7ff;
+  background: #78c7ff;
+  box-shadow: 0 0 14px rgba(120, 199, 255, .45);
+}
+
+.research-step-dots i.done {
+  border-color: #64f28c;
+  background: #64f28c;
+}
+
+.research-pose-cue {
+  width: clamp(52px, 14vw, 70px);
+}
+
+.research-pose-cue i {
+  font-size: clamp(30px, 8vw, 44px);
+}
+
+.research-step-title {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 7px 12px;
+  border-radius: 13px;
+  color: #fff;
+  background: rgba(4, 7, 6, .62);
+  backdrop-filter: blur(10px);
+}
+
+.research-step-title b {
+  color: rgba(255, 255, 255, .64);
+  font-size: 10px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.research-step-title span {
+  font-size: clamp(17px, 4.5vw, 22px);
+  font-weight: 900;
+}
+
+.research-frame-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.research-frame-dots i {
+  width: 20px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+}
+
+.research-frame-dots i.done {
+  background: #64f28c;
+  box-shadow: 0 0 10px rgba(100, 242, 140, .38);
+}
+
+.research-total-count {
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, .68);
+  background: rgba(4, 7, 6, .48);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.research-name-gate > div {
+  max-width: 390px;
+}
+
+.research-name-gate p {
+  margin: 4px 0 8px;
+  color: rgba(255, 255, 255, .66);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.research-upload-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.research-upload-card strong {
+  font-size: 20px;
+}
+
+.research-upload-card span {
+  color: rgba(255, 255, 255, .65);
+  font-size: 13px;
+}
+
+.research-upload-pulse {
+  width: 44px;
+  height: 44px;
+  border: 4px solid rgba(120, 199, 255, .22);
+  border-top-color: #78c7ff;
+  border-radius: 999px;
+  animation: research-upload-spin .9s linear infinite;
+}
+
+@keyframes research-upload-spin {
+  to { transform: rotate(360deg); }
+}
+
+.research-result-overlay {
+  position: absolute;
+  z-index: 14;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(0, 0, 0, .78);
+  backdrop-filter: blur(14px);
+}
+
+.research-result-card {
+  width: min(100%, 420px);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 26px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 24px;
+  color: #fff;
+  background: rgba(12, 17, 15, .94);
+  text-align: center;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, .45);
+}
+
+.research-result-icon {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: #07120b;
+  background: #78c7ff;
+  font-size: 28px;
+  font-weight: 950;
+}
+
+.research-result-card.completed .research-result-icon {
+  background: #64f28c;
+}
+
+.research-result-card.failed .research-result-icon {
+  color: #fff;
+  background: #ff5a4e;
+}
+
+.research-result-card h2,
+.research-result-card p {
+  margin: 0;
+}
+
+.research-result-card p {
+  color: rgba(255, 255, 255, .68);
+  line-height: 1.5;
+}
+
+.research-result-card button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 16px;
+  color: #07120b;
+  background: #78c7ff;
+  font: inherit;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+@media (max-height: 720px) {
+  .research-guidance {
+    top: 60px;
+    transform: scale(.9);
+    transform-origin: top center;
+  }
+  .research-mode-label {
+    display: none;
+  }
+}
+
