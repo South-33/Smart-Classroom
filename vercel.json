@@ -1,7 +1,21 @@
 {
-  "installCommand": "cd web && pnpm install --frozen-lockfile",
-  "buildCommand": "node web/node_modules/vite/bin/vite.js build",
+  "installCommand": "npx --yes pnpm@10.26.2 --dir web install --frozen-lockfile",
+  "buildCommand": "npx --yes pnpm@10.26.2 --dir web run build",
   "outputDirectory": "web/dist",
+  "headers": [
+    {
+      "source": "/research-enrollment",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, max-age=0" }
+      ]
+    },
+    {
+      "source": "/research-enrollment/",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store, max-age=0" }
+      ]
+    }
+  ],
   "redirects": [
     {
       "source": "/student",
@@ -10,6 +24,14 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/research-enrollment",
+      "destination": "/research-enrollment.html"
+    },
+    {
+      "source": "/research-enrollment/",
+      "destination": "/research-enrollment.html"
+    },
     {
       "source": "/(.*)",
       "destination": "/"
