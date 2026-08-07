@@ -2,10 +2,11 @@
 
 ## Services and displays
 
-The Jetson runs four user services:
+The Jetson runs five user services:
 
 | Service | Responsibility |
 |---|---|
+| `smartcampus-telemetry.service` | low-priority, bounded operational health history |
 | `smartcampus-engine.service` | cameras, models, identity, enrollment, IPC |
 | `smartcampus-kiosk.service` | read-only physical 1024×600 LCD client on `DISPLAY=:0` |
 | `smartcampus-operator-display.service` | independent Xvfb/XFCE 1920×1080 desktop on `DISPLAY=:1` |
@@ -49,6 +50,15 @@ prints the duration and result of each phase so a slow SSH, sync, config, or
 hardware check is visible. Add `-RestartClients` when a source change affects
 the kiosk or operator Python client; it reloads those two clients after the
 hardware check without adding another engine restart.
+
+Research enrollment uses the engine's existing hosted-enrollment poller and the
+same one-slot low-priority GPU queue as normal enrollment. Production uploaded
+sessions are always checked first; a research session is considered only when
+that poll does no work and the live SCRFD/AdaFace owner is available. Research
+processing stores a benchmark report in Convex and must not stage, save, merge,
+or replace the active enrollment registry. After deploying research-worker
+changes, run `jetson check` and `jetson health` to confirm both camera readers,
+the engine PID, enrollment sync state, and the single CUDA owner remain healthy.
 
 The generated Jetson runtime config uses a 608-pixel maximum detector side with
 the existing batch-2 pose engine. This is the conservative measured setting:
@@ -209,6 +219,17 @@ p50/p95, RSS/available/swap/CUDA memory, temperatures/clocks/OC3, camera
 restarts, enrollment state, and uptime. Expensive rolling metric snapshots are
 cached for a short interval so telemetry does not compete with inference.
 
+`smartcampus-telemetry.service` starts before the engine and samples that status
+every ten seconds into
+`~/.local/state/smartcampus/telemetry/engine-health.jsonl`. It persists only an
+allowlisted operational summary: PID/uptime/state, throughput and latency,
+memory/CUDA/swap, thermals/clocks/OC3, and camera health counters. It never
+copies tracks, identity labels, enrollment records, passage events, frames, or
+images. The base file and eight backups are each capped at 8 MiB (72 MiB total),
+created with user-only permissions, and written by a low-priority sidecar so a
+collector problem cannot block inference. `jetson health` fails when this file
+is missing or older than 30 seconds.
+
 The physical kiosk reads the two latest-only preview streams at its configured
 display rate (10 FPS in the shipped Jetson settings) and checks the status file
 twice per second. It redraws only when a new preview sequence or attendance/state
@@ -222,8 +243,8 @@ camera/model pipeline.
 
 For deeper service checks, use the repeatable probes in `jetson/tools/` (for
 example `bash jetson/tools/probe_stack.sh` or `bash jetson/tools/soak_probe.sh`).
-The probes target the current engine, kiosk, operator-display, and operator
-units; they do not inspect the retired `smartcampus-desktop.service`.
+The probes target the current telemetry, engine, kiosk, operator-display, and
+operator units; they do not inspect the retired `smartcampus-desktop.service`.
 `jetson health` is the normal single-command version: it reports every expected
 service with state, PID, restart count, and resident memory; includes the actual
 operator process in the process view; distinguishes the engine, IPC, local VNC
@@ -282,14 +303,19 @@ engine restart and throughput returns to baseline, and that unplug/replug of
 either camera recovers without restarting its peer.
 
 Enrollment acceptance must also confirm that the live engine remains the only
-GPU/model owner: the puller uses its persistent embedder and one bounded
-low-priority request between live batches. Check that capture stays at least
-29 FPS per camera over rolling 10-second windows, processed FPS stays at least
-90% of the quiet-scene baseline, no queue timeout or camera restart occurs, and
-the local registry remains unchanged when download, decode, or cloud publish
-fails. A successful session writes only a bounded local LCD thumbnail from an
-already accepted frontal crop; the original JPEGs remain in R2 for future
-embedding-model rebuilds.
+GPU/model owner: the puller atomically claims one session, uses its persistent
+embedder, and admits one bounded low-priority GPU request between live batches.
+SCRFD remains per frame; accepted AdaFace crops use warmed batches of at most
+four. Browser uploads and Jetson R2 downloads are each bounded to three
+concurrent network tasks, while CUDA remains serialized. Check that capture
+stays at least 29 FPS per camera over rolling 10-second windows, processed FPS
+stays at least 90% of the quiet-scene baseline, no queue timeout or camera
+restart occurs, stale claim owners cannot complete or retry a session, and the
+local registry remains unchanged when download, decode, or cloud publish fails.
+A successful session writes only a bounded local LCD thumbnail from an already
+accepted frontal crop; the original JPEGs remain in R2 for future
+embedding-model rebuilds. Processing logs include claim, verification,
+download, and embed/commit durations for each session.
 
 ### Accepted production soak
 

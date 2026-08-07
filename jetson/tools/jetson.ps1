@@ -268,7 +268,7 @@ switch ($Action) {
     }
     "desktop" {
         $desktopAction = if ($Args.Count) { $Args[0].ToLowerInvariant() } else { "operator" }
-        $allUnits = "smartcampus-engine.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service"
+        $allUnits = "smartcampus-telemetry.service smartcampus-engine.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service"
         switch ($desktopAction) {
             "operator" {
                 Invoke-HelperDirect "jetson_exec.ps1" @{
@@ -298,14 +298,14 @@ switch ($Action) {
                 Invoke-HelperDirect "jetson_exec.ps1" @{
                     NoCd = $true
                     NoVenv = $true
-                    Command = "journalctl --user --no-pager -n 200 -u smartcampus-engine.service -u smartcampus-kiosk.service -u smartcampus-operator-display.service -u smartcampus-operator.service"
+                    Command = "journalctl --user --no-pager -n 200 -u smartcampus-telemetry.service -u smartcampus-engine.service -u smartcampus-kiosk.service -u smartcampus-operator-display.service -u smartcampus-operator.service"
                 }
             }
             "uninstall" {
                 Invoke-HelperDirect "jetson_exec.ps1" @{
                     NoCd = $true
                     NoVenv = $true
-                    Command = "systemctl --user disable --now $allUnits 2>/dev/null || true; rm -f ~/.config/systemd/user/smartcampus-{engine,kiosk,operator-display,operator}.service ~/.local/bin/smartcampus-{engine,kiosk,operator-display,operator}; systemctl --user daemon-reload"
+                    Command = "systemctl --user disable --now $allUnits 2>/dev/null || true; rm -f ~/.config/systemd/user/smartcampus-{telemetry,engine,kiosk,operator-display,operator}.service ~/.local/bin/smartcampus-{telemetry,engine,kiosk,operator-display,operator}; systemctl --user daemon-reload"
                 }
             }
             default {

@@ -3,6 +3,7 @@ set -u
 started_seconds=$SECONDS
 
 units=(
+  smartcampus-telemetry.service
   smartcampus-engine.service
   smartcampus-kiosk.service
   smartcampus-operator-display.service
@@ -10,6 +11,7 @@ units=(
 )
 service_failures=0
 status_failures=0
+telemetry_failures=0
 
 echo '--- units ---'
 for unit in "${units[@]}"; do
@@ -88,6 +90,42 @@ ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'run_pipeline|run_kiosk|run_operat
 echo '--- memory ---'
 free -h
 
+echo '--- telemetry ---'
+python - <<'PY'
+from pathlib import Path
+import json
+import time
+
+path = Path.home() / ".local/state/smartcampus/telemetry/engine-health.jsonl"
+try:
+    stat = path.stat()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    payload = json.loads(lines[-1])
+except (FileNotFoundError, OSError, ValueError, IndexError, TypeError) as exc:
+    print(f"telemetry: unavailable ({type(exc).__name__})")
+    raise SystemExit(1)
+age_seconds = max(0.0, time.time() - stat.st_mtime)
+print(json.dumps({
+    "path": str(path),
+    "size_bytes": stat.st_size,
+    "age_seconds": round(age_seconds, 1),
+    "recorded_at_utc": payload.get("recorded_at_utc"),
+    "availability": (payload.get("status") or {}).get("availability"),
+    "engine_pid": (payload.get("engine") or {}).get("pid"),
+    "engine_state": (payload.get("engine") or {}).get("state"),
+}, indent=2))
+if (
+    payload.get("record_type") != "engine_health"
+    or age_seconds > 30.0
+    or (payload.get("status") or {}).get("availability") != "fresh"
+    or (payload.get("engine") or {}).get("state") != "running"
+):
+    raise SystemExit(1)
+PY
+if [[ "$?" -ne 0 ]]; then
+  telemetry_failures=1
+fi
+
 print_recent_logs() {
   local unit="$1"
   local lines="$2"
@@ -100,6 +138,8 @@ print_recent_logs() {
   fi
 }
 
+echo '--- recent telemetry log ---'
+print_recent_logs smartcampus-telemetry.service 15
 echo '--- recent engine log ---'
 print_recent_logs smartcampus-engine.service 35
 echo '--- recent kiosk log ---'
@@ -109,10 +149,10 @@ print_recent_logs smartcampus-operator-display.service 15
 echo '--- recent operator log ---'
 print_recent_logs smartcampus-operator.service 20
 echo '--- summary ---'
-if (( service_failures == 0 && status_failures == 0 )); then
-  echo 'health: PASS (services active and engine status running)'
+if (( service_failures == 0 && status_failures == 0 && telemetry_failures == 0 )); then
+  echo 'health: PASS (services active, engine running, telemetry current)'
 else
-  echo "health: FAIL (inactive_services=$service_failures, status_not_ready=$status_failures)"
+  echo "health: FAIL (inactive_services=$service_failures, status_not_ready=$status_failures, telemetry_not_ready=$telemetry_failures)"
 fi
 echo "probe_duration_seconds=$((SECONDS - started_seconds))"
-exit "$([[ $service_failures -eq 0 && $status_failures -eq 0 ]] && echo 0 || echo 1)"
+exit "$([[ $service_failures -eq 0 && $status_failures -eq 0 && $telemetry_failures -eq 0 ]] && echo 0 || echo 1)"

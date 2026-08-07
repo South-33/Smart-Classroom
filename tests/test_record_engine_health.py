@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+
+from jetson.tools.record_engine_health import (
+    RotatingJsonlWriter,
+    build_health_record,
+    read_status_document,
+)
+
+
+def _status(*, published_at_ns: int) -> dict[str, object]:
+    return {
+        "schema_version": 1,
+        "published_at_monotonic_ns": published_at_ns,
+        "state": "running",
+        "pid": 4321,
+        "error": None,
+        "health": {
+            "uptime_seconds": 3600.0,
+            "batching_ratio": 1.0,
+            "batch_rate": {"current_2s": 28.5},
+            "global_stages": {
+                "yolo_ms": {"p50_30s": 23.5, "p95_30s": 31.0},
+                "batch_total_ms": {"p50_30s": 26.0, "p95_30s": 36.0},
+                "batch_wait_ms": {"p50_30s": 8.0},
+            },
+            "memory_available_bytes": 1_500_000_000,
+            "memory_pressure": "normal",
+            "process_rss_bytes": 3_800_000_000,
+            "process_rss_anon_bytes": 3_200_000_000,
+            "process_vm_swap_bytes": 300_000_000,
+            "swap_used_bytes": 2_000_000_000,
+            "pytorch_cuda_allocated_bytes": 365_000_000,
+            "pytorch_cuda_reserved_bytes": 463_000_000,
+            "cpu_temp_c": 60.0,
+            "gpu_temp_c": 58.5,
+            "gpu_clock_hz": 816_000_000,
+            "emc_clock_hz": 3_199_000_000,
+            "oc3_count": 18,
+        },
+        "streams": {
+            "A": {
+                "processed": {"current_2s": 28.5, "current_30s": 28.4},
+                "capture_health": {
+                    "capture": {"current_2s": 29.9, "current_30s": 29.8},
+                    "capture_freshness": {
+                        "current_delivered_fps": 29.9,
+                        "current_unique_fps": 29.9,
+                        "repeat_ratio": 0.0,
+                        "max_repeat_run": 0,
+                    },
+                    "latest_frame_age_ms": 20.0,
+                    "reader_restarts": 0,
+                    "camera_reconnects": 0,
+                    "ring_no_free_slots": 0,
+                    "scheduler_state": "healthy",
+                },
+                "tracks": [{"decision_label": "Private Person"}],
+            },
+            "B": {
+                "processed": {"current_2s": 28.5, "current_30s": 28.4},
+                "capture_health": {
+                    "capture": {"current_2s": 30.0, "current_30s": 30.0},
+                    "capture_freshness": {
+                        "current_delivered_fps": 30.0,
+                        "current_unique_fps": 30.0,
+                        "repeat_ratio": 0.0,
+                        "max_repeat_run": 0,
+                    },
+                    "latest_frame_age_ms": 19.0,
+                    "reader_restarts": 0,
+                    "camera_reconnects": 0,
+                    "ring_no_free_slots": 0,
+                    "scheduler_state": "healthy",
+                },
+            },
+        },
+        "enrollment": {"identities": ["Private Person"]},
+        "passage": {"occupancy": {"named": ["Private Person"]}},
+    }
+
+
+def test_health_record_is_useful_and_excludes_identity_data() -> None:
+    status = _status(published_at_ns=9_500_000_000)
+
+    record = build_health_record(
+        status,
+        wall_time=datetime(2026, 8, 6, 5, 0, tzinfo=timezone.utc),
+        monotonic_ns=10_000_000_000,
+        collector_pid=99,
+    )
+
+    serialized = json.dumps(record)
+    assert "Private Person" not in serialized
+    assert record["status"] == {
+        "availability": "fresh",
+        "source_error": None,
+        "age_seconds": 0.5,
+    }
+    assert record["engine"]["pid"] == 4321
+    assert record["pipeline"]["combined_processed_fps_2s"] == 57.0
+    assert record["resources"]["oc3_count"] == 18
+    assert record["streams"]["A"]["ring_no_free_slots"] == 0
+    assert set(record) == {
+        "schema_version",
+        "record_type",
+        "recorded_at_utc",
+        "collector_pid",
+        "status",
+        "engine",
+        "pipeline",
+        "resources",
+        "streams",
+    }
+
+
+def test_health_record_marks_stale_and_unavailable_status() -> None:
+    stale = build_health_record(
+        _status(published_at_ns=1_000_000_000),
+        monotonic_ns=10_000_000_000,
+        collector_pid=1,
+    )
+    unavailable = build_health_record(
+        None,
+        source_error="missing",
+        collector_pid=1,
+    )
+
+    assert stale["status"]["availability"] == "stale"
+    assert stale["status"]["age_seconds"] == 9.0
+    assert unavailable["status"] == {
+        "availability": "unavailable",
+        "source_error": "missing",
+        "age_seconds": None,
+    }
+    assert "engine" not in unavailable
+
+
+def test_read_status_document_classifies_failures(tmp_path: Path) -> None:
+    path = tmp_path / "status.json"
+    assert read_status_document(path) == (None, "missing")
+
+    path.write_text("not json", encoding="utf-8")
+    assert read_status_document(path) == (None, "invalid_json")
+
+    path.write_text(json.dumps({"schema_version": 999}), encoding="utf-8")
+    assert read_status_document(path) == (None, "unsupported_schema")
+
+
+def test_rotating_writer_keeps_bounded_parseable_jsonl(tmp_path: Path) -> None:
+    path = tmp_path / "engine-health.jsonl"
+    writer = RotatingJsonlWriter(path, max_bytes=180, backup_count=2)
+
+    for index in range(20):
+        writer.write({"index": index, "payload": "x" * 25})
+
+    files = sorted(tmp_path.glob("engine-health.jsonl*"))
+    assert {item.name for item in files} == {
+        "engine-health.jsonl",
+        "engine-health.jsonl.1",
+        "engine-health.jsonl.2",
+    }
+    assert all(item.stat().st_size <= 180 for item in files)
+    records = [
+        json.loads(line)
+        for item in files
+        for line in item.read_text(encoding="utf-8").splitlines()
+    ]
+    assert records
+    assert max(record["index"] for record in records) == 19

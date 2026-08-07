@@ -25,6 +25,13 @@ if [[ ! -f "$repo_root/.codex/jetson_production_config.json" ]]; then
   exit 4
 fi
 
+cat >"$bin_dir/smartcampus-telemetry" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+cd $(printf '%q' "$repo_root")
+exec $(printf '%q' "$python") jetson/tools/record_engine_health.py
+EOF
+
 cat >"$bin_dir/smartcampus-engine" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -100,6 +107,7 @@ exit 4
 EOF
 
 chmod 0755 \
+  "$bin_dir/smartcampus-telemetry" \
   "$bin_dir/smartcampus-engine" \
   "$bin_dir/smartcampus-kiosk" \
   "$bin_dir/smartcampus-operator-display" \
@@ -119,11 +127,36 @@ SMARTCAMPUS_KIOSK_APP_ROTATION=0
 EOF
 fi
 
+cat >"$unit_dir/smartcampus-telemetry.service" <<EOF
+[Unit]
+Description=SmartCampus bounded engine health telemetry
+Before=smartcampus-engine.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=$bin_dir/smartcampus-telemetry
+Restart=always
+RestartSec=5
+TimeoutStopSec=5
+MemoryHigh=64M
+MemoryMax=96M
+Nice=15
+CPUWeight=1
+IOWeight=1
+UMask=0077
+NoNewPrivileges=true
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
+EOF
+
 cat >"$unit_dir/smartcampus-engine.service" <<EOF
 [Unit]
 Description=SmartCampus standalone camera and AI engine
-After=default.target network-online.target
-Wants=network-online.target
+After=default.target network-online.target smartcampus-telemetry.service
+Wants=network-online.target smartcampus-telemetry.service
 StartLimitIntervalSec=0
 
 [Service]
@@ -222,16 +255,19 @@ EOF
 systemctl --user disable --now smartcampus-desktop.service 2>/dev/null || true
 systemctl --user daemon-reload
 systemctl --user enable \
+  smartcampus-telemetry.service \
   smartcampus-engine.service \
   smartcampus-kiosk.service \
   smartcampus-operator-display.service \
   smartcampus-operator.service
+systemctl --user restart smartcampus-telemetry.service
 systemctl --user restart smartcampus-operator-display.service
 systemctl --user restart smartcampus-engine.service
 systemctl --user restart smartcampus-kiosk.service smartcampus-operator.service
 
 echo "Installed the detached SmartCampus stack."
-echo "Engine:   systemctl --user status smartcampus-engine.service"
-echo "Kiosk:    systemctl --user status smartcampus-kiosk.service"
-echo "Operator: systemctl --user status smartcampus-operator.service"
-echo "VNC:      SSH-forward localhost to Jetson localhost:5901"
+echo "Telemetry: systemctl --user status smartcampus-telemetry.service"
+echo "Engine:    systemctl --user status smartcampus-engine.service"
+echo "Kiosk:     systemctl --user status smartcampus-kiosk.service"
+echo "Operator:  systemctl --user status smartcampus-operator.service"
+echo "VNC:       SSH-forward localhost to Jetson localhost:5901"

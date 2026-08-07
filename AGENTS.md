@@ -3,12 +3,13 @@ This is the project's AGENTS.md
 # Notes
 - `config.json` is the portable versioned production schema; ignored `.codex/jetson_production_config.json` owns Jetson TensorRT paths and physical camera calibration.
 - The production engine is the sole camera/model owner; operator and kiosk are shared-memory clients and must not import inference or capture stacks.
+- `smartcampus-telemetry.service` owns durable health history; keep it read-only, allowlisted, bounded, lower-priority than inference, and free of tracks, identities, passage data, frames, and images.
 - While both cameras are healthy, `LatestFrameScheduler` emits only latest A+B batches; single batches are valid only after one capture child is explicitly down. Production `pair_rate_fraction` is 0.98; 1.0 is diagnostic-only because it removes delivery-jitter margin.
 - Keep BLAS/OMP at one thread in the engine entry point; ByteTrack's tiny Kalman matrices otherwise spin all six Orin cores and halve person-active throughput.
 - ELP MJPEG uses bounded GStreamer software decode and a reader-pinned five-slot lease buffer; the physical stream did not negotiate with `nvjpegdec`.
 - The capture writer never waits for inference/preview; `ring_no_free_slots` is the backpressure alarm, and scheduler down transitions release obsolete unconsumed leases. Status publication is coalesced off the inference thread with periodically refreshed rolling metrics.
-- AdaFace and browser enrollment share one SCRFD/AdaFace stack and one GPU owner; enrollment admits one job/image between live batches and atomically swaps the matcher after saving.
-- Hosted enrollment holds the inference-admission transaction lock through staged cloud/local commit, and identity rename/delete uses the same admission-first lock order so controls cannot be lost to an older staged store.
+- AdaFace and browser enrollment share one SCRFD/AdaFace stack and one GPU owner; enrollment admits one bounded GPU job between live batches, batches at most four warmed AdaFace crops, and atomically swaps the matcher after saving.
+- Hosted enrollment atomically claims each uploaded session with an owner token, then holds the inference-admission transaction lock through staged cloud/local commit; identity rename/delete uses the same admission-first lock order so stale workers or controls cannot overwrite a newer store.
 - Verified full hosted enrollment is a label-level replacement: it publishes exactly the new source-backed samples plus derived centroid and retains every uploaded JPEG in R2; `mergeForWorker` remains for legacy/manual convergence only.
 - Backend cleanup is disabled by default and requires persisted replacement/source-manifest, active-switch, cold-smoke, rollback, and expired-retention evidence; `purged` source media is not recoverable for migration.
 - AdaFace warms SCRFD once during startup so TensorRT allocates its deferred workspace before the first live face; the replay profiler holds the same performance lease by default so cold-start allocation and DVFS differences do not masquerade as pipeline results.

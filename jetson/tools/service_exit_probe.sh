@@ -1,5 +1,6 @@
 set -eu
 units=(
+  smartcampus-telemetry.service
   smartcampus-engine.service
   smartcampus-kiosk.service
   smartcampus-operator-display.service
@@ -14,6 +15,7 @@ for unit in "${units[@]}"; do
 done
 echo '=== recent service logs ==='
 journalctl --user \
+  -u smartcampus-telemetry.service \
   -u smartcampus-engine.service \
   -u smartcampus-kiosk.service \
   -u smartcampus-operator-display.service \

@@ -609,6 +609,16 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--registry", type=Path, required=True)
     parser.add_argument(
+        "--detector-model",
+        type=Path,
+        help="Optional detector override for an intentional replay comparison.",
+    )
+    parser.add_argument(
+        "--detector-task",
+        choices=("detect", "pose"),
+        help="Optional detector task override paired with --detector-model.",
+    )
+    parser.add_argument(
         "--target-label",
         help="Expected identity label for positive face-ID accounting (for example, Phanith).",
     )
@@ -785,6 +795,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     _assert_engine_stopped()
     started_wall_time = time.time()
     config = load_config(args.config)
+    if args.detector_model is not None:
+        config.model.yolo_model = str(args.detector_model.expanduser().resolve())
+    if args.detector_task is not None:
+        config.model.yolo_task = args.detector_task
     args.requested_face_path = args.face_path
     production_config = None
     if args.face_path == "production":
@@ -1243,6 +1257,16 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                             else None
                         ),
                         "track_count": len(result.person_tracks),
+                        "tracks": [
+                            {
+                                "track_id": int(track.track_id),
+                                "bbox": [int(value) for value in track.bbox],
+                                "confidence": round(float(track.confidence), 5),
+                                "pose_direction": getattr(track, "pose_direction", None),
+                                "pose_keypoints": getattr(track, "pose_keypoints", None),
+                            }
+                            for track in result.person_tracks
+                        ],
                         "tracker_state": (
                             list(tracker.last_tracker_state_counts[index])
                             if index < len(tracker.last_tracker_state_counts)
@@ -1317,6 +1341,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "config": str(args.config),
         "registry": str(args.registry),
         "embedding_backend": source_embedder.backend_id,
+        "detector_model": str(config.model.yolo_model),
+        "detector_task": str(config.model.yolo_task),
         "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
         "model_batch_contract": model_batch_contract,
         "target_label": args.target_label,

@@ -108,6 +108,47 @@ Browser code uploads curated source images and metadata. Canonical SCRFD/AdaFace
 embeddings are computed on the Jetson with the same already-loaded stack used
 for live recognition.
 
+### Research enrollment scan
+
+The temporary continuous-scan experiment is hosted at
+`/research-enrollment`. It is intentionally separate from normal enrollment:
+Convex uses `researchEnrollmentSessions`, `researchEnrollmentFrames`, and
+`researchEnrollmentBenchmarks`; R2 objects use the
+`research-enrollment/<session>/` prefix; and the Jetson worker publishes only a
+benchmark report. It must never call the production identity replacement or
+local registry commit paths.
+
+The browser calibrates a neutral pose, smooths relative yaw/pitch/roll, requires
+a short stable hold with hysteresis, and retains only strong pose-diverse frames.
+A browser pose label is trusted only when one-face tracking, calibration,
+framing, lighting, sharpness, stability, hold, and relative-pose checks all
+pass. The Jetson still runs SCRFD and rejects clear pose contradictions, using
+a deliberately loose pitch opposition check because phone height and individual
+face geometry can bias absolute pitch.
+
+Research processing runs only after a production enrollment poll has no work
+and borrows the same persistent low-priority SCRFD/AdaFace owner. Reports record
+R2 frame references and embedding digests rather than raw pixels or vectors.
+They compare current-seven-plus-centroid, frontal-heavy, even-pose,
+highest-quality, moderate-pose, wide-pose, global-centroid, and pose-cluster
+centroid candidates. These are enrollment-side diagnostics only; no candidate
+may be promoted until it is reviewed and tested against separately captured
+real doorway footage.
+
+Deployment and verification remain the standard sequence: deploy Convex only when its production functions/schema changed, build locally, commit and push `main` so the connected GitHub integration performs the Vercel production deployment, then update and verify the Jetson when edge code changed.
+
+```powershell
+pnpm --dir web run convex:deploy
+pnpm --dir web build
+git push origin main
+.\dev.ps1 jetson deploy
+.\dev.ps1 jetson check
+.\dev.ps1 jetson health
+```
+
+After a real scan completes, download its benchmark JSON from the research
+route. Do not create a synthetic completed session to stand in for user capture.
+
 The engine status exposes the active backend plus any non-empty inactive
 backends, so a retained legacy namespace cannot be mistaken for compatible
 live identities.

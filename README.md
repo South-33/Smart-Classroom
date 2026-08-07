@@ -74,9 +74,14 @@ generation, so adding, renaming, or deleting an identity cannot shift an index
 under a live match.
 
 Browser enrollment lives in `web/`. Convex/R2 network work runs outside model
-locks. The engine accepts one pending enrollment session and one image at a
-time, uses the already-loaded SCRFD/AdaFace stack between live batches, and
-defers only under critical memory pressure.
+locks. The browser uploads and hashes at most three JPEGs concurrently. The
+Jetson atomically claims one pending session, verifies and downloads at most
+three R2 objects concurrently, then uses the already-loaded SCRFD/AdaFace stack
+between live batches. SCRFD remains one bounded request per frame; accepted
+AdaFace crops use warmed batches of at most four without adding another GPU
+owner or concurrent CUDA work. The worker checks uploads every two seconds,
+runs idle identity convergence every 30 seconds, and defers only under critical
+memory pressure.
 
 Enrollment images are the long-lived source of truth for future face-model
 changes. The browser records each JPEG's SHA-256 and byte length; the Convex

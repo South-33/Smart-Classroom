@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -u
-for unit in smartcampus-engine.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service; do
+for unit in smartcampus-telemetry.service smartcampus-engine.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service; do
   echo "--- $unit ---"
   systemctl --user --no-pager --full status "$unit" 2>&1 | head -45 || true
 done

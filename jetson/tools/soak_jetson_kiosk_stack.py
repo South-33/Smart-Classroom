@@ -18,6 +18,7 @@ from smartcampus.preview_ipc import default_ipc_dir, read_status  # noqa: E402
 
 
 SERVICES = {
+    "telemetry": "smartcampus-telemetry.service",
     "engine": "smartcampus-engine.service",
     "kiosk": "smartcampus-kiosk.service",
     "operator_display": "smartcampus-operator-display.service",

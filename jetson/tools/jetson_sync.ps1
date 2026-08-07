@@ -86,6 +86,9 @@ function Test-SyncExcluded {
     $dirPath = if ($IsDirectory -and -not $path.EndsWith("/")) { "$path/" } else { $path }
     if ($path -eq "" -or $path -eq ".") { return $false }
     if ($path -match '(^|/)(__pycache__|node_modules|[^/]+\.egg-info)(/|$)') { return $true }
+    # Environment files are device-local credentials. Never package a laptop
+    # copy and never let rsync --delete remove the Jetson copy.
+    if ($path -match '(^|/)\.env($|\.)') { return $true }
     if ($path -like "*.pyc") { return $true }
     if (-not $path.Contains("/") -and $path -like "*.ps1") { return $true }
 
@@ -225,14 +228,17 @@ try {
 
     Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", "mkdir -p '$RemotePath'") "Could not create the Jetson checkout directory"
 
-    $plan.Files | ForEach-Object { $_.Path } | Set-Content -LiteralPath $fileList -Encoding ascii
-    Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList) "Could not create the Jetson sync archive"
+    $fileListText = (($plan.Files | ForEach-Object { $_.Path }) -join "`n") + "`n"
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($fileList, $fileListText, $utf8NoBom)
+    Invoke-JetsonNative "tar" @("--force-local", "-czf", $archive, "-T", $fileList) "Could not create the Jetson sync archive"
     $archiveSize = (Get-Item -LiteralPath $archive).Length
     Write-Host ("Archive size       : {0}" -f (Format-Bytes $archiveSize))
 
     Invoke-JetsonNative "scp" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", $archive, "$User@$HostName`:$remoteArchive") "Could not copy the sync archive to the Jetson"
 
     $deleteProtect = @(
+        ".env*",
         "/.codex/",
         "/.venv/",
         "/output/",
