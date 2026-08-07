@@ -151,7 +151,13 @@ const CAPTURE_STEPS: CaptureStep[] = [
 const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
 const SWEEP_BUCKET_ORDER: PoseBucket[] = ["left", "left_34", "frontal", "right_34", "right", "up", "down"];
 const SWEEP_MIN_BLUR_SCORE = 55;
+const SWEEP_FINAL_SELECTION_GRACE_MS = 500;
 type SweepPoseMatch = { bucket: PoseBucket; poseScore: number };
+type VideoFrameMetadataLike = { mediaTime?: number };
+type VideoFrameElement = HTMLVideoElement & {
+  requestVideoFrameCallback?: (callback: (now: number, metadata: VideoFrameMetadataLike) => void) => number;
+  cancelVideoFrameCallback?: (handle: number) => void;
+};
 
 function uploadPoseBucket(bucket: PoseBucket): string {
   return bucket === "up" ? "vertical" : bucket;
@@ -264,10 +270,18 @@ function signedRangeError(value: number, range: [number, number]): number {
   return 0;
 }
 
-function centeredRangeScore(value: number, range: [number, number]): number {
+function centeredRangeCloseness(value: number, range: [number, number]): number {
   const midpoint = (range[0] + range[1]) / 2;
   const halfWidth = Math.max((range[1] - range[0]) / 2, 1);
-  return Math.max(0, Math.round(100 - (Math.abs(value - midpoint) / halfWidth) * 20));
+  return Math.max(0, 1 - Math.abs(value - midpoint) / halfWidth);
+}
+
+function neutralAxisCloseness(value: number, maxAbs: number): number {
+  return Math.max(0, 1 - Math.abs(value) / Math.max(maxAbs, 1));
+}
+
+function weightedPoseScore(...parts: Array<[number, number]>): number {
+  return Math.max(0, Math.min(100, Math.round(parts.reduce((total, [closeness, weight]) => total + closeness * weight, 0) * 100)));
 }
 
 function sweepFrameQualityOk(result: FaceGuidanceResult): boolean {
@@ -297,27 +311,47 @@ function sweepPoseMatches(result: FaceGuidanceResult): SweepPoseMatch[] {
     {
       bucket: "frontal" as const,
       match: yaw >= -12 && yaw <= 12 && pitch >= -14 && pitch <= 14 && roll >= -10 && roll <= 10,
-      poseScore: Math.max(0, Math.round(100 - (Math.abs(yaw) + Math.abs(pitch)))),
+      poseScore: weightedPoseScore(
+        [neutralAxisCloseness(yaw, 12), 0.45],
+        [neutralAxisCloseness(pitch, 14), 0.35],
+        [neutralAxisCloseness(roll, 10), 0.2],
+      ),
     },
     {
       bucket: "left_34" as const,
       match: yaw >= -30 && yaw <= -14 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
-      poseScore: Math.max(0, Math.round(100 - Math.abs(yaw + 22))),
+      poseScore: weightedPoseScore(
+        [centeredRangeCloseness(yaw, [-30, -14]), 0.65],
+        [neutralAxisCloseness(pitch, 16), 0.25],
+        [neutralAxisCloseness(roll, 12), 0.1],
+      ),
     },
     {
       bucket: "left" as const,
       match: yaw >= -65 && yaw <= -38 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
-      poseScore: centeredRangeScore(yaw, [-65, -38]),
+      poseScore: weightedPoseScore(
+        [centeredRangeCloseness(yaw, [-65, -38]), 0.65],
+        [neutralAxisCloseness(pitch, 16), 0.25],
+        [neutralAxisCloseness(roll, 12), 0.1],
+      ),
     },
     {
       bucket: "right_34" as const,
       match: yaw >= 14 && yaw <= 30 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
-      poseScore: Math.max(0, Math.round(100 - Math.abs(yaw - 22))),
+      poseScore: weightedPoseScore(
+        [centeredRangeCloseness(yaw, [14, 30]), 0.65],
+        [neutralAxisCloseness(pitch, 16), 0.25],
+        [neutralAxisCloseness(roll, 12), 0.1],
+      ),
     },
     {
       bucket: "right" as const,
       match: yaw >= 38 && yaw <= 65 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
-      poseScore: centeredRangeScore(yaw, [38, 65]),
+      poseScore: weightedPoseScore(
+        [centeredRangeCloseness(yaw, [38, 65]), 0.65],
+        [neutralAxisCloseness(pitch, 16), 0.25],
+        [neutralAxisCloseness(roll, 12), 0.1],
+      ),
     },
     {
       bucket: "up" as const,
@@ -327,7 +361,11 @@ function sweepPoseMatches(result: FaceGuidanceResult): SweepPoseMatch[] {
         && yaw <= POSE_TARGET_BY_BUCKET.up.yaw[1]
         && roll >= POSE_TARGET_BY_BUCKET.up.roll[0]
         && roll <= POSE_TARGET_BY_BUCKET.up.roll[1],
-      poseScore: centeredRangeScore(pitch, POSE_TARGET_BY_BUCKET.up.pitch),
+      poseScore: weightedPoseScore(
+        [centeredRangeCloseness(pitch, POSE_TARGET_BY_BUCKET.up.pitch), 0.65],
+        [neutralAxisCloseness(yaw, 16), 0.25],
+        [neutralAxisCloseness(roll, 12), 0.1],
+      ),
     },
     {
       bucket: "down" as const,
@@ -337,7 +375,11 @@ function sweepPoseMatches(result: FaceGuidanceResult): SweepPoseMatch[] {
         && yaw <= POSE_TARGET_BY_BUCKET.down.yaw[1]
         && roll >= POSE_TARGET_BY_BUCKET.down.roll[0]
         && roll <= POSE_TARGET_BY_BUCKET.down.roll[1],
-      poseScore: centeredRangeScore(pitch, POSE_TARGET_BY_BUCKET.down.pitch),
+      poseScore: weightedPoseScore(
+        [centeredRangeCloseness(pitch, POSE_TARGET_BY_BUCKET.down.pitch), 0.65],
+        [neutralAxisCloseness(yaw, 16), 0.25],
+        [neutralAxisCloseness(roll, 12), 0.1],
+      ),
     },
   ].filter((item) => item.match).map(({ bucket, poseScore }) => ({ bucket, poseScore }));
 }
@@ -350,13 +392,13 @@ function sweepFrameScore(match: SweepPoseMatch, result: FaceGuidanceResult): num
   const lightScore = Math.max(0, 100 - Math.abs(result.brightnessMean - 140) * 0.8);
   const sharpnessScore = Math.min(100, Math.max(0, (result.blurScore - 28) * 2.4 + 55));
   const centerScore = Math.max(0, 100 - result.centerOffset * 260);
-  const stabilityScore = Math.max(0, 100 - result.stability * 2500);
-  return match.poseScore * 0.5
-    + sharpnessScore * 0.2
-    + scaleScore * 0.12
-    + centerScore * 0.1
-    + lightScore * 0.05
-    + stabilityScore * 0.03;
+  // Quality is already a hard gate. Once a frame is usable, prefer the most
+  // representative pose first and use framing/image quality only as tie-breakers.
+  return match.poseScore * 1_000_000
+    + centerScore * 1_000
+    + scaleScore * 10
+    + sharpnessScore
+    + lightScore * 0.01;
 }
 
 function drawNoseMatchOverlay(
@@ -731,6 +773,7 @@ function StudentCapture({
   const cameraRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const videoFrameCallbackRef = useRef<number | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const captureFlashTimeoutRef = useRef<number | null>(null);
   const captureFlashRef = useRef<string | null>(null);
@@ -746,6 +789,7 @@ function StudentCapture({
   const sweepBestScoresRef = useRef<Record<string, number>>({});
   const sweepMetadataRef = useRef<Record<string, FaceGuidanceResult>>({});
   const sweepTimestampMsRef = useRef<Record<string, number>>({});
+  const sweepAllCapturedSinceRef = useRef<number | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const onboardingVideoRef = useRef<HTMLVideoElement | null>(null);
   const [onboardingVideoEnded, setOnboardingVideoEnded] = useState(false);
@@ -780,6 +824,7 @@ function StudentCapture({
     };
     sweepMetadataRef.current = {};
     sweepTimestampMsRef.current = {};
+    sweepAllCapturedSinceRef.current = null;
     setSweepCapturedBuckets([]);
     setSweepLiveBucket(null);
 
@@ -895,10 +940,31 @@ function StudentCapture({
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
+    const video = videoRef.current as VideoFrameElement | null;
+    if (videoFrameCallbackRef.current !== null && video?.cancelVideoFrameCallback) {
+      video.cancelVideoFrameCallback(videoFrameCallbackRef.current);
+      videoFrameCallbackRef.current = null;
+    }
     if (overlayCanvasRef.current) {
       const cvs = overlayCanvasRef.current;
       cvs.getContext("2d")?.clearRect(0, 0, cvs.width, cvs.height);
     }
+  }
+
+  function scheduleGuidanceLoop() {
+    const video = videoRef.current as VideoFrameElement | null;
+    if (video?.requestVideoFrameCallback) {
+      videoFrameCallbackRef.current = video.requestVideoFrameCallback((displayNow, metadata) => {
+        videoFrameCallbackRef.current = null;
+        const mediaNow = Number(metadata.mediaTime);
+        void guidanceLoop(Number.isFinite(mediaNow) ? mediaNow * 1000 : displayNow);
+      });
+      return;
+    }
+    rafRef.current = window.requestAnimationFrame((displayNow) => {
+      rafRef.current = null;
+      void guidanceLoop(displayNow);
+    });
   }
 
   function clearCaptureFlash() {
@@ -955,6 +1021,7 @@ function StudentCapture({
     previousLandmarksRef.current = null;
     stableSinceRef.current = null;
     setSweepLiveBucket(null);
+    sweepAllCapturedSinceRef.current = null;
     startedAtRef.current = Date.now();
     setActiveStepIndex(0);
     clearCaptureFlash();
@@ -989,7 +1056,7 @@ function StudentCapture({
       }
     }
 
-    rafRef.current = window.requestAnimationFrame(guidanceLoop);
+    scheduleGuidanceLoop();
   }
 
   useEffect(() => {
@@ -1010,7 +1077,7 @@ function StudentCapture({
     const landmarker = landmarkerRef.current;
     const target = CAPTURE_STEPS[activeStepIndexRef.current] || CAPTURE_STEPS[0];
     if (!videoElement || !landmarker || !target || videoElement.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !videoElement.videoWidth || !videoElement.videoHeight) {
-      rafRef.current = window.requestAnimationFrame(guidanceLoop);
+      scheduleGuidanceLoop();
       return;
     }
     const analysis = analyzeFaceFrame(
@@ -1137,21 +1204,28 @@ function StudentCapture({
               captureFlashTimeoutRef.current = null;
             }, 480);
 
-            if (capturedList.length === TARGET_FRAME_COUNT) {
-              void finishSweep();
-              return;
-            }
           }
         }
+
+        const hasFullCoverage = SWEEP_BUCKET_ORDER.every((bucket) => Boolean(sweepMetadataRef.current[bucket]));
+        if (hasFullCoverage) {
+          sweepAllCapturedSinceRef.current ??= now;
+          if (now - sweepAllCapturedSinceRef.current >= SWEEP_FINAL_SELECTION_GRACE_MS) {
+            void finishSweep();
+            return;
+          }
+        } else {
+          sweepAllCapturedSinceRef.current = null;
+        }
       }
-      rafRef.current = window.requestAnimationFrame(guidanceLoop);
+      scheduleGuidanceLoop();
       return;
     }
 
     if (analysis.result.ok && !uploadingRef.current) {
       const captured = await captureAcceptedFrame(target, analysis.result);
       if (!captured) {
-        rafRef.current = window.requestAnimationFrame(guidanceLoop);
+        scheduleGuidanceLoop();
         return;
       }
       const nextIndex = activeStepIndexRef.current + 1;
@@ -1164,7 +1238,7 @@ function StudentCapture({
         return;
       }
     }
-    rafRef.current = window.requestAnimationFrame(guidanceLoop);
+    scheduleGuidanceLoop();
   }
 
   async function captureAcceptedFrame(step: CaptureStep, result: FaceGuidanceResult): Promise<boolean> {
