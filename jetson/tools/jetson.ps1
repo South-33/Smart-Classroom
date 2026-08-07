@@ -182,14 +182,11 @@ fi
 printf 'Remote venv : OK - '
 '$($JetsonDefaults.RemotePath)/.venv/bin/python' --version
 cd '$($JetsonDefaults.RemotePath)'
-if [ -d '$($JetsonDefaults.RemotePath)/pipeline/src' ]; then
-  export PYTHONPATH='$($JetsonDefaults.RemotePath)/pipeline/src'
-elif [ -d '$($JetsonDefaults.RemotePath)/src' ]; then
-  export PYTHONPATH='$($JetsonDefaults.RemotePath)/src'
-else
-  echo 'Package     : MISSING - no pipeline/src or legacy src directory' >&2
+if [ ! -d '$($JetsonDefaults.RemotePath)/pipeline/src' ]; then
+  echo 'Package     : MISSING - $($JetsonDefaults.RemotePath)/pipeline/src' >&2
   exit 22
 fi
+export PYTHONPATH='$($JetsonDefaults.RemotePath)/pipeline/src'
 .venv/bin/python -c "import smartcampus; print('Package     : OK - ' + smartcampus.__file__)"
 "@
     # Reuse the script transport so Windows CRLF and PowerShell's native-pipe
@@ -203,21 +200,15 @@ fi
 
 switch ($Action) {
     "deploy" {
-        $phaseCount = if ($RestartClients) { 7 } else { 6 }
+        $phaseCount = if ($RestartClients) { 6 } else { 5 }
         Write-Host "[1/$phaseCount] Checking the Jetson connection"
         Invoke-TimedStep "Jetson connection" { Invoke-Doctor }
-        Write-Host "[2/$phaseCount] Migrating any legacy device-local model drawer"
-        Invoke-TimedStep "Model path migration" {
-            Invoke-HelperDirect "jetson_exec.ps1" @{
-                Command = "mkdir -p pipeline/models/person pipeline/models/face; if [ -d models/person ]; then cp -an models/person/*.pt pipeline/models/person/ 2>/dev/null || true; fi; if [ -d models/face ]; then cp -an models/face/*.pt pipeline/models/face/ 2>/dev/null || true; fi"
-            }
-        }
-        Write-Host "[3/$phaseCount] Syncing the safe default code payload"
+        Write-Host "[2/$phaseCount] Syncing the safe default code payload"
         # Model weights are device-local and protected by the sync script. Keep
         # the normal deploy small; pass -WithPipelineModels explicitly when a new
         # Jetson needs the large checkpoint payload.
         Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" $Args }
-        Write-Host "[4/$phaseCount] Refreshing the ignored Jetson production config"
+        Write-Host "[3/$phaseCount] Refreshing the ignored Jetson production config"
         Invoke-TimedStep "Production config" {
             Invoke-HelperDirect "jetson_exec.ps1" @{
                 # Passage development and the production UI consume YOLO26 pose
@@ -225,14 +216,14 @@ switch ($Action) {
                 Command = "test -f pipeline/models/person/yolo26n-pose.pt || { echo 'Missing pipeline/models/person/yolo26n-pose.pt; deploy once with -WithPipelineModels.' >&2; exit 31; }; test -f pipeline/models/face/adaface_ir101_webface12m.pt || { echo 'Missing pipeline/models/face/adaface_ir101_webface12m.pt; deploy once with -WithPipelineModels.' >&2; exit 32; }; python jetson/tools/jetson_prepare_yolo_engine.py --task pose --output yolo26n-pose.engine --write-config"
             }
         }
-        Write-Host "[5/$phaseCount] Refreshing systemd service launchers"
+        Write-Host "[4/$phaseCount] Refreshing systemd service launchers"
         Invoke-TimedStep "Service launcher refresh" {
             Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/tools/install_jetson_kiosk_services.sh --engine-only" }
         }
-        Write-Host "[6/$phaseCount] Verifying acceleration and attached cameras"
+        Write-Host "[5/$phaseCount] Verifying acceleration and attached cameras"
         Invoke-TimedStep "Hardware verification" { Invoke-Check }
         if ($RestartClients) {
-            Write-Host "[7/$phaseCount] Reloading detached kiosk and operator clients"
+            Write-Host "[6/$phaseCount] Reloading detached kiosk and operator clients"
             Invoke-TimedStep "Desktop client restart" {
                 Invoke-HelperDirect "jetson_exec.ps1" @{
                     NoCd = $true

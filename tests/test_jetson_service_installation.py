@@ -57,19 +57,25 @@ def test_windows_sync_never_copies_or_deletes_environment_files() -> None:
     assert '$deleteProtect += "/models/"' not in sync_script
 
 
-def test_deploy_migrates_models_before_sync_and_refreshes_service_launchers() -> None:
+def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardware() -> None:
     deploy = (ROOT / "jetson/tools/jetson.ps1").read_text(encoding="utf-8")
 
-    migration = deploy.index("Migrating any legacy device-local model drawer")
     sync = deploy.index("Syncing the safe default code payload")
     service_refresh = deploy.index("Refreshing systemd service launchers")
     hardware = deploy.index("Verifying acceleration and attached cameras")
-    assert migration < sync < service_refresh < hardware
-    assert "models/person/*.pt pipeline/models/person/" in deploy
-    assert "models/face/*.pt pipeline/models/face/" in deploy
-    assert "models/. pipeline/models/" not in deploy
+    assert sync < service_refresh < hardware
     assert "install_jetson_kiosk_services.sh --engine-only" in deploy
     assert "pipeline/models/person/yolo26n-pose.pt" in deploy
     assert "pipeline/models/face/adaface_ir101_webface12m.pt" in deploy
     assert "pipeline/src" in deploy
-    assert "/src'" in deploy  # one-deploy fallback for the pre-migration checkout
+    assert "Migrating any legacy device-local model drawer" not in deploy
+    assert "models/person/*.pt pipeline/models/person/" not in deploy
+    assert "models/face/*.pt pipeline/models/face/" not in deploy
+    assert "elif [ -d '$($JetsonDefaults.RemotePath)/src'" not in deploy
+
+
+def test_smoke_test_checks_canonical_face_model_location() -> None:
+    smoke = (ROOT / "jetson/tools/jetson_smoke_test.py").read_text(encoding="utf-8")
+
+    assert 'ROOT_DIR / "pipeline" / "models" / "face" / "adaface_ir101_webface12m.pt"' in smoke
+    assert 'ROOT_DIR / "models" / "face"' not in smoke

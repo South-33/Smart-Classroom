@@ -107,7 +107,7 @@ def _jetson_release_info() -> dict[str, Any]:
 def _model_file_info() -> dict[str, Any]:
     paths = {
         "canonical_yolo_pose": ROOT_DIR / CANONICAL_DETECTOR_SOURCE,
-        "adaface_ir101_webface12m": ROOT_DIR / "models" / "face" / "adaface_ir101_webface12m.pt",
+        "adaface_ir101_webface12m": ROOT_DIR / "pipeline" / "models" / "face" / "adaface_ir101_webface12m.pt",
     }
     return {
         name: {
