@@ -122,6 +122,14 @@ def _model_file_info() -> dict[str, Any]:
     }
 
 
+def _missing_model_files(models: dict[str, Any]) -> list[str]:
+    return [
+        name
+        for name, status in models.items()
+        if not status.get("exists")
+    ]
+
+
 def _project_import_info() -> dict[str, Any]:
     modules = [
         "smartcampus.config",
@@ -210,11 +218,7 @@ def main() -> int:
         for name in ("numpy", "cv2", "ultralytics")
         if not report["packages"][name].get("ok")
     ]
-    model_failures = [
-        name
-        for name, status in report["model_files"].items()
-        if not status.get("exists")
-    ]
+    model_failures = _missing_model_files(report["models"])
     exit_code = 1 if required_import_failures or package_failures or model_failures else 0
     report["summary"] = {
         "ok": exit_code == 0,

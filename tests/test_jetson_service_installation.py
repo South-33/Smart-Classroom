@@ -80,5 +80,5 @@ def test_smoke_test_checks_required_canonical_models() -> None:
     assert "CANONICAL_ADAFACE_MODEL_SOURCE" in smoke
     assert 'ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE' in smoke
     assert 'ROOT_DIR / "models" / "face"' not in smoke
-    assert 'report["model_files"].items()' in smoke
+    assert '_missing_model_files(report["models"])' in smoke
     assert '"model_failures": model_failures' in smoke
