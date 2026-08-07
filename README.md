@@ -8,15 +8,16 @@ Instead of treating a doorway like a single face-recognition camera, SmartCampus
 
 ```mermaid
 flowchart LR
-    A[Inside camera] --> P[Jetson production pipeline]
-    B[Outside camera] --> P
+    A[Inside camera] --> Y[YOLO26n-Pose<br/>person detection]
+    B[Outside camera] --> Y
 
-    P --> Y[YOLO26n-Pose\nperson detection]
-    Y --> T[ByteTrack\ntracking]
-    T --> D[Doorway / passage\nreasoning]
+    Y --> T[ByteTrack<br/>person tracks]
 
-    P --> F[SCRFD\nface detection]
-    F --> E[AdaFace IR101\nidentity embedding]
+    T --> D[Doorway / passage<br/>reasoning]
+    T --> H[Tracked-person<br/>head crop]
+
+    H --> F[SCRFD<br/>face detection + alignment]
+    F --> E[AdaFace IR101<br/>identity embedding]
     E --> I[Identity matcher]
 
     D --> R[Entry / exit event]
@@ -25,8 +26,10 @@ flowchart LR
     R --> O[Operator UI]
     R --> K[Local kiosk]
 
-    W[Phone / browser enrollment] --> C[Hosted enrollment service]
-    C --> P
+    W[Phone / browser enrollment] --> C[Hosted source images]
+    C --> F
+    E --> V[Verified identity templates]
+    V --> I
 ```
 
 The key idea is that **identity** and **movement through the doorway** are separate signals. A face match says who a person probably is; the dual-camera passage pipeline determines whether they actually crossed from outside to inside or the reverse.
