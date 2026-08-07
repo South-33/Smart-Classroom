@@ -70,6 +70,8 @@ type FrameGuidanceMetadata = {
   faceCount?: number;
   guideOk?: boolean;
   holdProgress?: number;
+  captureEligible?: boolean;
+  poseTrusted?: boolean;
 };
 type CaptureStep = PoseTarget & {
   id: string;
@@ -148,9 +150,12 @@ const CAPTURE_STEPS: CaptureStep[] = [
 ];
 const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
 const SWEEP_BUCKET_ORDER: PoseBucket[] = ["left", "left_34", "frontal", "right_34", "right", "up", "down"];
-const SWEEP_CAPTURE_HOLD_MS = 220;
-const SWEEP_STABILITY_MAX = 0.02;
+const SWEEP_MIN_BLUR_SCORE = 55;
 type SweepPoseMatch = { bucket: PoseBucket; poseScore: number };
+
+function uploadPoseBucket(bucket: PoseBucket): string {
+  return bucket === "up" ? "vertical" : bucket;
+}
 
 function formatBucket(bucket: string): string {
   if (bucket === "frontal") return "Frontal";
@@ -271,10 +276,19 @@ function sweepFrameQualityOk(result: FaceGuidanceResult): boolean {
     && result.brightnessMean >= 65
     && result.brightnessMean <= 215
     && result.brightnessStd >= 18
-    && result.blurScore >= 28
+    && result.blurScore >= SWEEP_MIN_BLUR_SCORE
     && result.scale >= scaleRange[0]
     && result.scale <= scaleRange[1]
     && result.centerOffset < 0.22;
+}
+
+function sweepFrameGuideClass(result: FaceGuidanceResult | null): string {
+  if (!result || result.faceCount !== 1) return "";
+  const scaleRange = scaleRangeForPose(result.yaw, result.pitch);
+  if (result.scale < scaleRange[0]) return "face-too-far";
+  if (result.scale > scaleRange[1]) return "face-too-close";
+  if (result.centerOffset >= 0.22) return "face-off-center";
+  return "face-framed";
 }
 
 function sweepPoseMatches(result: FaceGuidanceResult): SweepPoseMatch[] {
@@ -456,8 +470,11 @@ async function sha256Hex(blob: Blob): Promise<string> {
 
 function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMetadata | undefined {
   if (!guidance) return undefined;
+  const normalizedBucket = uploadPoseBucket(guidance.poseBucket);
+  const qualityOk = sweepFrameQualityOk(guidance);
+  const poseTrusted = sweepPoseMatches(guidance).some((match) => uploadPoseBucket(match.bucket) === normalizedBucket);
   const metadata: FrameGuidanceMetadata = {
-    poseBucket: guidance.poseBucket,
+    poseBucket: normalizedBucket,
     yaw: finiteMetric(guidance.yaw),
     pitch: finiteMetric(guidance.pitch),
     roll: finiteMetric(guidance.roll),
@@ -470,6 +487,8 @@ function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMe
     faceCount: Number.isFinite(guidance.faceCount) ? guidance.faceCount : undefined,
     guideOk: guidance.guideOk,
     holdProgress: finiteMetric(guidance.holdProgress),
+    captureEligible: qualityOk,
+    poseTrusted: qualityOk && poseTrusted,
   };
   return Object.fromEntries(
     Object.entries(metadata).filter(([, value]) => value !== undefined)
@@ -726,7 +745,8 @@ function StudentCapture({
   const sweepCanvasesRef = useRef<Record<string, HTMLCanvasElement>>({});
   const sweepBestScoresRef = useRef<Record<string, number>>({});
   const sweepMetadataRef = useRef<Record<string, FaceGuidanceResult>>({});
-  const sweepCandidateRef = useRef<{ bucket: PoseBucket; since: number } | null>(null);
+  const sweepTimestampMsRef = useRef<Record<string, number>>({});
+  const audioContextRef = useRef<AudioContext | null>(null);
   const onboardingVideoRef = useRef<HTMLVideoElement | null>(null);
   const [onboardingVideoEnded, setOnboardingVideoEnded] = useState(false);
   const [sweepCapturedBuckets, setSweepCapturedBuckets] = useState<PoseBucket[]>([]);
@@ -759,7 +779,7 @@ function StudentCapture({
       down: -999999,
     };
     sweepMetadataRef.current = {};
-    sweepCandidateRef.current = null;
+    sweepTimestampMsRef.current = {};
     setSweepCapturedBuckets([]);
     setSweepLiveBucket(null);
 
@@ -807,18 +827,11 @@ function StudentCapture({
     } else if (guidance.faceCount !== 1) {
       guidanceLabel = { primary: guidance.faceCount > 1 ? "One face only" : "Center your face", secondary: "" };
     } else {
-      const scaleRange = scaleRangeForPose(guidance.yaw, guidance.pitch);
-      if (guidance.scale < scaleRange[0]) {
-        guidanceLabel = { primary: "Move closer", secondary: "" };
-      } else if (guidance.scale > scaleRange[1]) {
-        guidanceLabel = { primary: "Step back", secondary: "" };
-      } else if (guidance.centerOffset >= 0.22) {
-        guidanceLabel = { primary: "Stay centered", secondary: "" };
-      } else if (guidance.brightnessMean < 65 || guidance.brightnessStd < 18) {
+      if (guidance.brightnessMean < 65 || guidance.brightnessStd < 18) {
         guidanceLabel = { primary: "More light", secondary: "" };
       } else if (guidance.brightnessMean > 215) {
         guidanceLabel = { primary: "Less glare", secondary: "" };
-      } else if (guidance.blurScore < 28 || guidance.stability > SWEEP_STABILITY_MAX) {
+      } else if (guidance.blurScore < SWEEP_MIN_BLUR_SCORE) {
         guidanceLabel = { primary: "Move a little slower", secondary: "" };
       } else {
         guidanceLabel = { primary: "", secondary: "" };
@@ -852,6 +865,8 @@ function StudentCapture({
     return () => {
       stopGuidanceLoop();
       clearCaptureFlash();
+      void audioContextRef.current?.close();
+      audioContextRef.current = null;
       const stream = videoRef.current?.srcObject as MediaStream | null;
       stream?.getTracks().forEach((track) => track.stop());
     };
@@ -894,6 +909,42 @@ function StudentCapture({
     captureFlashRef.current = null;
   }
 
+  function armCaptureFeedback() {
+    if (!audioContextRef.current) {
+      const AudioContextCtor = window.AudioContext
+        || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (AudioContextCtor) {
+        try {
+          audioContextRef.current = new AudioContextCtor();
+        } catch {
+          audioContextRef.current = null;
+        }
+      }
+    }
+    if (audioContextRef.current?.state === "suspended") {
+      void audioContextRef.current.resume().catch(() => {});
+    }
+  }
+
+  function emitCaptureFeedback() {
+    if (typeof navigator.vibrate === "function") navigator.vibrate(45);
+    const audioContext = audioContextRef.current;
+    if (!audioContext || audioContext.state !== "running") return;
+    const now = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(620, now);
+    oscillator.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.09, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.12);
+  }
+
   function startCapture(keepExisting = false) {
     if (!cameraReady || !modelReady || capturing || uploading) return;
     if (!keepExisting) {
@@ -903,7 +954,6 @@ function StudentCapture({
     activeStepIndexRef.current = 0;
     previousLandmarksRef.current = null;
     stableSinceRef.current = null;
-    sweepCandidateRef.current = null;
     setSweepLiveBucket(null);
     startedAtRef.current = Date.now();
     setActiveStepIndex(0);
@@ -931,6 +981,7 @@ function StudentCapture({
           down: -999999,
         };
         sweepMetadataRef.current = {};
+        sweepTimestampMsRef.current = {};
         setSweepCapturedBuckets([]);
         setSweepLiveBucket(null);
       } else {
@@ -1050,58 +1101,47 @@ function StudentCapture({
         const match = matches[0] ?? null;
         setSweepLiveBucket(match?.bucket ?? null);
 
-        if (match && res.stability <= SWEEP_STABILITY_MAX) {
-          const candidate = sweepCandidateRef.current;
-          if (!candidate || candidate.bucket !== match.bucket) {
-            sweepCandidateRef.current = { bucket: match.bucket, since: now };
-          }
-
-          const activeCandidate = sweepCandidateRef.current;
+        if (match) {
           const alreadyCaptured = Boolean(sweepMetadataRef.current[match.bucket]);
-          const heldLongEnough = alreadyCaptured
-            || Boolean(activeCandidate && now - activeCandidate.since >= SWEEP_CAPTURE_HOLD_MS);
-
-          if (heldLongEnough) {
-            const frameScore = sweepFrameScore(match, res);
-            const currentBestScore = sweepBestScoresRef.current[match.bucket] ?? -999999;
-            if (frameScore > currentBestScore) {
-              let canvas = sweepCanvasesRef.current[match.bucket];
-              if (!canvas) {
-                canvas = document.createElement("canvas");
-                sweepCanvasesRef.current[match.bucket] = canvas;
-              }
-              canvas.width = videoElement.videoWidth;
-              canvas.height = videoElement.videoHeight;
-              const ctx = canvas.getContext("2d");
-              if (ctx) {
-                ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
-                sweepBestScoresRef.current[match.bucket] = frameScore;
-                sweepMetadataRef.current[match.bucket] = res;
-              }
+          const frameScore = sweepFrameScore(match, res);
+          const currentBestScore = sweepBestScoresRef.current[match.bucket] ?? -999999;
+          if (frameScore > currentBestScore) {
+            let canvas = sweepCanvasesRef.current[match.bucket];
+            if (!canvas) {
+              canvas = document.createElement("canvas");
+              sweepCanvasesRef.current[match.bucket] = canvas;
             }
-
-            if (!alreadyCaptured && sweepMetadataRef.current[match.bucket]) {
-              const capturedList = SWEEP_BUCKET_ORDER.filter((bucket) => Boolean(sweepMetadataRef.current[bucket]));
-              setSweepCapturedBuckets(capturedList);
-              setAcceptedFrameCount(capturedList.length);
-
-              clearCaptureFlash();
-              captureFlashRef.current = match.bucket;
-              setCaptureFlash(match.bucket);
-              captureFlashTimeoutRef.current = window.setTimeout(() => {
-                captureFlashRef.current = null;
-                setCaptureFlash(null);
-                captureFlashTimeoutRef.current = null;
-              }, 360);
-
-              if (capturedList.length === TARGET_FRAME_COUNT) {
-                void finishSweep();
-                return;
-              }
+            canvas.width = videoElement.videoWidth;
+            canvas.height = videoElement.videoHeight;
+            const ctx = canvas.getContext("2d");
+            if (ctx) {
+              ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+              sweepBestScoresRef.current[match.bucket] = frameScore;
+              sweepMetadataRef.current[match.bucket] = res;
+              sweepTimestampMsRef.current[match.bucket] = Math.max(0, Date.now() - startedAtRef.current);
             }
           }
-        } else {
-          sweepCandidateRef.current = null;
+
+          if (!alreadyCaptured && sweepMetadataRef.current[match.bucket]) {
+            const capturedList = SWEEP_BUCKET_ORDER.filter((bucket) => Boolean(sweepMetadataRef.current[bucket]));
+            setSweepCapturedBuckets(capturedList);
+            setAcceptedFrameCount(capturedList.length);
+
+            emitCaptureFeedback();
+            clearCaptureFlash();
+            captureFlashRef.current = match.bucket;
+            setCaptureFlash(match.bucket);
+            captureFlashTimeoutRef.current = window.setTimeout(() => {
+              captureFlashRef.current = null;
+              setCaptureFlash(null);
+              captureFlashTimeoutRef.current = null;
+            }, 480);
+
+            if (capturedList.length === TARGET_FRAME_COUNT) {
+              void finishSweep();
+              return;
+            }
+          }
         }
       }
       rafRef.current = window.requestAnimationFrame(guidanceLoop);
@@ -1188,7 +1228,7 @@ function StudentCapture({
       return {
         blob,
         step: uploadBucketByPose[bucket],
-        timestampMs: Date.now() - startedAtRef.current,
+        timestampMs: sweepTimestampMsRef.current[bucket] ?? Math.max(0, Date.now() - startedAtRef.current),
         guidance: { ...metadata, poseBucket: bucket },
       };
     }))).filter((frame): frame is CapturedFrame => frame !== null);
@@ -1371,7 +1411,7 @@ function StudentCapture({
           <span>SmartCampus</span>
           <strong>{nameConfirmed ? studentId.trim() || "Student" : "SmartCampus ID"}</strong>
         </div>
-        <div className={`capture-frame ${captureFlash ? "captured" : ""}`} aria-hidden="true">
+        <div className={`capture-frame ${captureFlash ? "captured" : ""} ${ux === "sweep" ? sweepFrameGuideClass(guidance) : ""}`.trim()} aria-hidden="true">
           <span />
           <span />
           <span />
@@ -1446,6 +1486,7 @@ function StudentCapture({
               className="sweep-ready-btn"
               disabled={!cameraReady || !modelReady}
               onClick={() => {
+                armCaptureFeedback();
                 setSweepOnboardingStarted(true);
               }}
             >

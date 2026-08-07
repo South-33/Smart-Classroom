@@ -55,6 +55,32 @@ def _trusted_browser_guidance(bucket: str) -> dict[str, object]:
     }
 
 
+def _direct_browser_guidance(bucket: str) -> dict[str, object]:
+    yaw_pitch = {
+        "frontal": (0.0, 0.0),
+        "left_34": (-22.0, 0.0),
+        "left": (-48.0, 0.0),
+        "right_34": (22.0, 0.0),
+        "right": (39.7, 3.1),
+        "vertical": (0.0, 22.6),
+        "down": (-6.2, -19.2),
+    }[bucket]
+    return {
+        "poseBucket": "up" if bucket == "vertical" else bucket,
+        "yaw": yaw_pitch[0],
+        "pitch": yaw_pitch[1],
+        "roll": 0.0,
+        "centerOffset": 0.08,
+        "scale": 0.31,
+        "brightnessMean": 105.0,
+        "brightnessStd": 62.0,
+        "blurScore": 1500.0,
+        "stability": 0.019,
+        "faceCount": 1,
+        "guideOk": True,
+    }
+
+
 def test_hosted_browser_pose_is_not_trusted_without_complete_capture_evidence() -> None:
     frames = [{
         "poseBucket": "left",
@@ -78,6 +104,28 @@ def test_hosted_browser_pose_is_trusted_only_after_strict_relative_pose_gate() -
 
     guidance["faceCount"] = 2
     assert hosted.timeline_from_frames(frames)[0]["trusted_pose"] is False
+
+
+def test_hosted_direct_sweep_pose_trusts_sharp_motion_without_hold() -> None:
+    guidance = _direct_browser_guidance("right")
+    frames = [{"poseBucket": "right", "timestampMs": 1000, "guidance": guidance}]
+
+    timeline = hosted.timeline_from_frames(frames)
+
+    assert timeline[0]["trusted_pose"] is True
+
+    guidance["stability"] = 0.06
+    assert hosted.timeline_from_frames(frames)[0]["trusted_pose"] is False
+
+
+def test_hosted_direct_sweep_normalizes_up_bucket() -> None:
+    guidance = _direct_browser_guidance("vertical")
+    frames = [{"poseBucket": "vertical", "timestampMs": 1000, "guidance": guidance}]
+
+    timeline = hosted.timeline_from_frames(frames)
+
+    assert timeline[0]["trusted_pose"] is True
+    assert timeline[0]["guidance"]["poseBucket"] == "up"
 
 
 def test_hosted_vertical_pose_gate_uses_moderate_bounded_pitch() -> None:

@@ -347,7 +347,7 @@ button:focus, input:focus {
   }
 }
 .capture-frame {
-  --frame-w: min(88vw, 50svh, 560px);
+  --frame-w: min(74vw, 42svh, 470px);
   position: absolute;
   z-index: 3;
   left: 50%;
@@ -356,6 +356,34 @@ button:focus, input:focus {
   height: calc(var(--frame-w) * 1.28);
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+.capture-frame::before {
+  content: "";
+  position: absolute;
+  inset: 8% 17%;
+  border: 1px solid rgba(255, 250, 240, .10);
+  border-radius: 48% 48% 44% 44%;
+  opacity: .72;
+  transition: border-color .18s ease, box-shadow .18s ease, opacity .18s ease;
+}
+.capture-frame.face-framed::before {
+  border-color: rgba(100, 242, 140, .24);
+  box-shadow: 0 0 24px rgba(100, 242, 140, .08);
+}
+.capture-frame.face-too-far::before,
+.capture-frame.face-too-close::before,
+.capture-frame.face-off-center::before {
+  border-color: rgba(245, 165, 36, .34);
+  box-shadow: 0 0 24px rgba(245, 165, 36, .10);
+}
+.capture-frame.face-too-far span,
+.capture-frame.face-too-close span,
+.capture-frame.face-off-center span {
+  animation: framing-attention 1.15s ease-in-out infinite;
+}
+@keyframes framing-attention {
+  0%, 100% { opacity: .58; filter: drop-shadow(0 0 8px var(--capture-glow)); }
+  50% { opacity: 1; filter: drop-shadow(0 0 20px var(--capture-glow)); }
 }
 .capture-frame span {
   position: absolute;
@@ -466,12 +494,12 @@ button:focus, input:focus {
 }
 @media (orientation: landscape) {
   .capture-frame {
-    --frame-w: min(46vw, 62vh, 500px);
+    --frame-w: min(42vw, 56vh, 440px);
   }
 }
 @media (min-width: 430px) and (orientation: portrait) {
   .capture-frame {
-    --frame-w: min(78vw, 54vh, 560px);
+    --frame-w: min(70vw, 44vh, 480px);
   }
 }
 .target-overlay,
@@ -842,18 +870,20 @@ button:focus, input:focus {
 .capture-flash {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 5;
   background:
-    radial-gradient(ellipse at 50% 48%, rgba(187, 255, 203, .30) 0%, rgba(134, 249, 165, .16) 26%, rgba(103, 242, 143, .07) 48%, rgba(103, 242, 143, 0) 70%),
-    radial-gradient(ellipse at 50% 52%, rgba(230, 255, 235, .18) 0%, rgba(230, 255, 235, 0) 36%);
+    linear-gradient(180deg, rgba(100, 242, 140, .18), rgba(100, 242, 140, .08)),
+    radial-gradient(ellipse at 50% 48%, rgba(210, 255, 220, .62) 0%, rgba(134, 249, 165, .34) 28%, rgba(103, 242, 143, .14) 52%, rgba(103, 242, 143, .02) 76%),
+    radial-gradient(ellipse at 50% 52%, rgba(236, 255, 240, .28) 0%, rgba(236, 255, 240, 0) 46%);
+  box-shadow: inset 0 0 0 3px rgba(135, 255, 168, .72), inset 0 0 70px rgba(100, 242, 140, .28);
   mix-blend-mode: screen;
   pointer-events: none;
-  animation: capture-breath .72s cubic-bezier(0.18, 0.84, 0.32, 1) both;
+  animation: capture-breath .48s cubic-bezier(0.18, 0.84, 0.32, 1) both;
 }
 @keyframes capture-breath {
-  0% { opacity: 0; transform: scale(.92); }
-  24% { opacity: .58; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1.08); }
+  0% { opacity: 0; transform: scale(.97); }
+  18% { opacity: .88; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.035); }
 }
 .student-sheet {
   display: grid;
@@ -1098,7 +1128,7 @@ button:focus, input:focus {
     min-height: 70svh;
   }
   .capture-frame {
-    --frame-w: min(88vw, 48svh, 500px);
+    --frame-w: min(74vw, 40svh, 440px);
   }
   .student-sheet {
     gap: 8px;

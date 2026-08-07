@@ -461,22 +461,25 @@ def _compact_guidance_metadata(value: object) -> dict[str, Any] | None:
 
 
 def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None) -> bool:
-    """Trust a browser pose label only when the capture evidence is complete.
+    """Trust a curated browser pose when its capture evidence is self-consistent.
 
-    The browser is a capture assistant, not the canonical pose authority.  This
-    gate requires one tracked face, neutral-relative pose, stable/high-quality
-    capture, and a pose label that matches the uploaded bucket.  The Jetson
-    still performs a separate loose plausibility check before accepting it.
+    Neutral-calibrated research captures keep their strict relative-pose and
+    stability requirements.  The production sweep uses direct MediaPipe pose
+    values instead: a sharp frame may be captured while the head is moving, so
+    landmark motion is only bounded against tracker jumps rather than used as a
+    hold-still requirement.  Jetson SCRFD still performs an independent loose
+    plausibility check before accepting any browser-trusted pose.
     """
-    if guidance is None:
-        return False
-    if guidance.get("poseTrusted") is not True or guidance.get("captureEligible") is not True:
-        return False
-    if guidance.get("neutralCalibrated") is not True or guidance.get("guideOk") is not True:
+    if guidance is None or guidance.get("guideOk") is not True:
         return False
     if int(round(float(guidance.get("faceCount") or 0.0))) != 1:
         return False
-    if str(guidance.get("poseBucket") or "").strip() != bucket:
+    guidance_bucket = str(guidance.get("poseBucket") or "").strip()
+    if guidance_bucket == "up":
+        guidance_bucket = "vertical"
+    if guidance_bucket != bucket:
+        return False
+    if guidance.get("poseTrusted") is False or guidance.get("captureEligible") is False:
         return False
     try:
         brightness = float(guidance["brightnessMean"])
@@ -485,29 +488,49 @@ def _browser_pose_metadata_trusted(bucket: str, guidance: dict[str, Any] | None)
         stability = float(guidance["stability"])
         center = float(guidance["centerOffset"])
         scale = float(guidance["scale"])
-        relative_yaw = float(guidance["relativeYaw"])
-        relative_pitch = float(guidance["relativePitch"])
-        relative_roll = float(guidance["relativeRoll"])
     except (KeyError, TypeError, ValueError):
         return False
     if not (65.0 <= brightness <= 215.0 and contrast >= 18.0 and blur >= 28.0):
         return False
-    if stability > 0.012 or center > 0.22 or not (0.20 <= scale <= 0.68):
+    if center > 0.22 or not (0.20 <= scale <= 0.68):
         return False
-    if abs(relative_roll) > 20.0:
+
+    neutral_calibrated = guidance.get("neutralCalibrated") is True
+    if neutral_calibrated:
+        if guidance.get("poseTrusted") is not True or guidance.get("captureEligible") is not True:
+            return False
+        if stability > 0.012:
+            return False
+        try:
+            pose_yaw = float(guidance["relativeYaw"])
+            pose_pitch = float(guidance["relativePitch"])
+            pose_roll = float(guidance["relativeRoll"])
+        except (KeyError, TypeError, ValueError):
+            return False
+    else:
+        if stability > 0.05:
+            return False
+        try:
+            pose_yaw = float(guidance["yaw"])
+            pose_pitch = float(guidance["pitch"])
+            pose_roll = float(guidance["roll"])
+        except (KeyError, TypeError, ValueError):
+            return False
+
+    if abs(pose_roll) > 20.0:
         return False
     if bucket == "frontal":
-        return abs(relative_yaw) <= 14.0 and abs(relative_pitch) <= 16.0
+        return abs(pose_yaw) <= 14.0 and abs(pose_pitch) <= 16.0
     if bucket == "left_34":
-        return -36.0 <= relative_yaw <= -12.0 and abs(relative_pitch) <= 22.0
+        return -36.0 <= pose_yaw <= -12.0 and abs(pose_pitch) <= 22.0
     if bucket == "left":
-        return relative_yaw <= -32.0 and abs(relative_pitch) <= 24.0
+        return pose_yaw <= -32.0 and abs(pose_pitch) <= 24.0
     if bucket == "right_34":
-        return 12.0 <= relative_yaw <= 36.0 and abs(relative_pitch) <= 22.0
+        return 12.0 <= pose_yaw <= 36.0 and abs(pose_pitch) <= 22.0
     if bucket == "right":
-        return relative_yaw >= 32.0 and abs(relative_pitch) <= 24.0
+        return pose_yaw >= 32.0 and abs(pose_pitch) <= 24.0
     if bucket in {"vertical", "down"}:
-        return pitch_matches_vertical_target(relative_pitch, bucket) and abs(relative_yaw) <= 24.0
+        return pitch_matches_vertical_target(pose_pitch, bucket) and abs(pose_yaw) <= 24.0
     return False
 
 
