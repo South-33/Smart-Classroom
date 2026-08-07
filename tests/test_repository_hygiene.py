@@ -11,7 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DOCUMENTS = [
     PROJECT_ROOT / "README.md",
     PROJECT_ROOT / "AGENTS.md",
-    PROJECT_ROOT / "camera.md",
+    PROJECT_ROOT / "jetson" / "README.md",
     *sorted((PROJECT_ROOT / "docs").glob("*.md")),
 ]
 LOCAL_LINK = re.compile(r"\[[^\]]+\]\((?!https?://|mailto:|#)([^)#]+)(?:#[^)]+)?\)")
@@ -58,9 +58,9 @@ def test_runtime_and_private_workspaces_are_not_tracked() -> None:
 
 def test_operator_and_kiosk_do_not_import_the_ai_runtime() -> None:
     client_files = (
-        PROJECT_ROOT / "src" / "smartcampus" / "edge" / "operator.py",
-        PROJECT_ROOT / "tools" / "run_operator.py",
-        PROJECT_ROOT / "tools" / "run_kiosk_display.py",
+        PROJECT_ROOT / "pipeline" / "src" / "smartcampus" / "edge" / "operator.py",
+        PROJECT_ROOT / "desktop" / "operator.py",
+        PROJECT_ROOT / "desktop" / "kiosk.py",
     )
     forbidden = ("torch", "onnxruntime", "ultralytics", "SmartCampusRuntime")
     violations = [
@@ -70,3 +70,27 @@ def test_operator_and_kiosk_do_not_import_the_ai_runtime() -> None:
         if re.search(rf"^\s*(?:from|import)\s+{re.escape(token)}\b", path.read_text(encoding="utf-8"), re.MULTILINE)
     ]
     assert violations == []
+
+
+def test_tracked_repository_uses_domain_first_top_level_layout() -> None:
+    tracked = subprocess.run(
+        ["git", "ls-files"],
+        cwd=PROJECT_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    forbidden_prefixes = ("src/", "tools/", "models/", "configs/")
+    leaked = [path for path in tracked if path.startswith(forbidden_prefixes)]
+    assert leaked == []
+
+
+def test_only_root_agents_file_is_tracked() -> None:
+    tracked_agents = subprocess.run(
+        ["git", "ls-files", "*AGENTS.md"],
+        cwd=PROJECT_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    assert tracked_agents == ["AGENTS.md"]

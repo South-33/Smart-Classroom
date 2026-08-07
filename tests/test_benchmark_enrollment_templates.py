@@ -7,7 +7,7 @@ import sys
 import numpy as np
 
 
-MODULE_PATH = Path(__file__).resolve().parents[1] / "tools" / "benchmark_enrollment_templates.py"
+MODULE_PATH = Path(__file__).resolve().parents[1] / "pipeline" / "evaluation" / "enrollment_templates.py"
 SPEC = importlib.util.spec_from_file_location("benchmark_enrollment_templates_test_module", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 benchmark = importlib.util.module_from_spec(SPEC)

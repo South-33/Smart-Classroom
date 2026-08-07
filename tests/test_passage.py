@@ -1,6 +1,6 @@
 import pytest
 
-from tools.evaluate_passage_recordings import expected_direction, score_take
+from entry.evaluate import expected_direction, score_take
 
 from smartcampus.edge.passage import (
     HandoffTransitionDetector,

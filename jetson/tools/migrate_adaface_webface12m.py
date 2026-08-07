@@ -23,8 +23,9 @@ import numpy as np
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR / "src") not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR / "src"))
+SRC_DIR = ROOT_DIR / "pipeline" / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 from smartcampus.backends import (  # noqa: E402
     ADAFACE_MS1MV2_BACKEND_ID,

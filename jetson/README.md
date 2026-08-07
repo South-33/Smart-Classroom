@@ -97,7 +97,7 @@ snapshots refresh periodically, while current frame/state fields continue to
 update with the status file.
 
 For a blank Jetson or an intentional checkpoint refresh, add
-`-WithRootModels -ForceLarge` to the sync command; this transfers the large
+`-WithPipelineModels -ForceLarge` to the sync command; this transfers the large
 AdaFace files and is intentionally not part of the normal deploy path.
 
 To change AdaFace checkpoints, do not point the engine at new weights until the
@@ -373,7 +373,7 @@ the calibration reference is SCRFD rather than human labels. Keep the SCRFD
 fallback and do not make the bypass the production default until labeled
 identity/liveness validation is complete.
 
-`tools/benchmark_active_full_pipeline.py` now refuses to run while the
+`pipeline/evaluation/replay.py` refuses to run while the
 production engine service is active. Stop `smartcampus-engine.service` first;
 this prevents a second TensorRT/SCRFD/AdaFace owner from causing a unified
 memory failure that would invalidate the measurement.

@@ -30,15 +30,15 @@ test = [
   "pytest>=8.3"
 ]
 [tool.setuptools]
-package-dir = {"" = "src"}
+package-dir = {"" = "pipeline/src"}
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["pipeline/src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--basetemp=tmp"
-pythonpath = [".", "src"]
+pythonpath = [".", "pipeline/src"]
 filterwarnings = [
   "ignore:Setting the shape on a NumPy array has been deprecated.*:DeprecationWarning:joblib.numpy_pickle",
 ]

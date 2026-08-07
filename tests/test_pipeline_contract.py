@@ -14,10 +14,10 @@ from smartcampus.pipeline_contract import (
 
 
 def test_contract_accepts_portable_and_jetson_artifacts() -> None:
-    assert detector_model_matches_contract("models/person/yolo26n-pose.pt")
+    assert detector_model_matches_contract("pipeline/models/person/yolo26n-pose.pt")
     assert detector_model_matches_contract("/home/jetson/SmartCampus2/yolo26n-pose.engine")
-    assert not detector_model_matches_contract("models/person/yolo26n.pt")
-    assert not detector_model_matches_contract("models/person/yolo26s.pt")
+    assert not detector_model_matches_contract("pipeline/models/person/yolo26n.pt")
+    assert not detector_model_matches_contract("pipeline/models/person/yolo26s.pt")
 
 
 def test_repo_portable_config_matches_canonical_pipeline() -> None:
@@ -30,7 +30,7 @@ def test_repo_portable_config_matches_canonical_pipeline() -> None:
 
 def test_detect_only_pipeline_is_reported_as_noncanonical() -> None:
     issues = canonical_pipeline_issues(
-        yolo_model="models/person/yolo26n.pt",
+        yolo_model="pipeline/models/person/yolo26n.pt",
         yolo_task="detect",
         detector_max_side=800,
         face_det_size=(640, 640),

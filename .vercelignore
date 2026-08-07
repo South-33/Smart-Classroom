@@ -1,26 +1,19 @@
-# Vercel builds the browser app from web/. Keep the deployment small even when
-# the local Jetson workspace contains multi-gigabyte models and diagnostics.
-/\.codex/
+# Vercel builds only the browser app under web/.
+/.codex/
 /.venv/
 /.pytest_cache/
 /.git/
 /.agents/
 /.agent/
-/archive/
-/configs/
 /data/
+/desktop/
 /docs/
+/entry/
 /jetson/
-/models/
 /output/
-/scratch/
-/src/
+/pipeline/
 /tests/
 /tmp/
-/tools/
-/Classroom + Doorway + Hall Lidar scan/
-/Liveness test/
-/student-app/
 *.pt
 *.onnx
 *.engine

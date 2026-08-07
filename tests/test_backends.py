@@ -37,7 +37,7 @@ from smartcampus.utils import motion_anisotropy_score
 
 def make_config(face_backend: str) -> AppConfig:
     return AppConfig(
-        model=ModelConfig(face_backend=face_backend, adaface_model_path="models/face/adaface_ir101_ms1mv2.pt"),
+        model=ModelConfig(face_backend=face_backend, adaface_model_path="pipeline/models/face/adaface_ir101_ms1mv2.pt"),
         face=FaceConfig(),
         camera=CameraConfig()
     )
@@ -48,9 +48,9 @@ def test_backend_id_for_name_supports_production_backend() -> None:
 
 
 def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None:
-    assert adaface_backend_id_for_model("models/face/adaface_ir101_ms1mv2.pt") == ADAFACE_BACKEND_ID
+    assert adaface_backend_id_for_model("pipeline/models/face/adaface_ir101_ms1mv2.pt") == ADAFACE_BACKEND_ID
     assert (
-        adaface_backend_id_for_model("models/face/adaface_ir101_webface12m.pt")
+        adaface_backend_id_for_model("pipeline/models/face/adaface_ir101_webface12m.pt")
         == ADAFACE_WEBFACE12M_BACKEND_ID
     )
     assert ADAFACE_MS1MV2_BACKEND_ID != LEGACY_ADAFACE_MS1MV2_BACKEND_ID
@@ -76,7 +76,7 @@ def test_create_face_embedder_selects_adaface(monkeypatch) -> None:
     embedder = factory.create_face_embedder(make_config("adaface"))
 
     assert isinstance(embedder, DummyAdaFace)
-    assert captured["model_path"] == "models/face/adaface_ir101_ms1mv2.pt"
+    assert captured["model_path"] == "pipeline/models/face/adaface_ir101_ms1mv2.pt"
 
 
 def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypatch) -> None:

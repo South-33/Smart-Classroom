@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+restart_clients=1
+case "${1:-}" in
+  "") ;;
+  --engine-only) restart_clients=0 ;;
+  *) echo "Usage: $0 [--engine-only]" >&2; exit 2 ;;
+esac
+
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 python="$repo_root/.venv/bin/python"
 bin_dir="$HOME/.local/bin"
@@ -36,13 +43,15 @@ cat >"$bin_dir/smartcampus-engine" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-exec $(printf '%q' "$python") tools/run_production_engine.py --config .codex/jetson_production_config.json
+export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src")
+exec $(printf '%q' "$python") pipeline/run.py --config .codex/jetson_production_config.json
 EOF
 
 cat >"$bin_dir/smartcampus-kiosk" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
+export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src")
 settings="\$HOME/.config/smartcampus/kiosk.env"
 [[ ! -f "\$settings" ]] || source "\$settings"
 output="\${SMARTCAMPUS_KIOSK_OUTPUT:-}"
@@ -50,7 +59,7 @@ output_rotation="\${SMARTCAMPUS_KIOSK_OUTPUT_ROTATION:-normal}"
 if [[ -n "\$output" ]]; then
   /usr/bin/xrandr --output "\$output" --rotate "\$output_rotation"
 fi
-exec $(printf '%q' "$python") tools/run_kiosk_display.py \\
+exec $(printf '%q' "$python") desktop/kiosk.py \\
   --width "\${SMARTCAMPUS_KIOSK_WIDTH:-600}" \\
   --height "\${SMARTCAMPUS_KIOSK_HEIGHT:-1024}" \\
   --rotate "\${SMARTCAMPUS_KIOSK_APP_ROTATION:-0}" \\
@@ -96,9 +105,10 @@ cat >"$bin_dir/smartcampus-operator" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
+export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src")
 for _attempt in \$(seq 1 50); do
   if DISPLAY=:1 /usr/bin/xdpyinfo >/dev/null 2>&1; then
-    exec $(printf '%q' "$python") tools/run_operator.py
+    exec $(printf '%q' "$python") desktop/operator.py
   fi
   sleep 0.1
 done
@@ -261,9 +271,11 @@ systemctl --user enable \
   smartcampus-operator-display.service \
   smartcampus-operator.service
 systemctl --user restart smartcampus-telemetry.service
-systemctl --user restart smartcampus-operator-display.service
 systemctl --user restart smartcampus-engine.service
-systemctl --user restart smartcampus-kiosk.service smartcampus-operator.service
+if [[ "$restart_clients" -eq 1 ]]; then
+  systemctl --user restart smartcampus-operator-display.service
+  systemctl --user restart smartcampus-kiosk.service smartcampus-operator.service
+fi
 
 echo "Installed the detached SmartCampus stack."
 echo "Telemetry: systemctl --user status smartcampus-telemetry.service"

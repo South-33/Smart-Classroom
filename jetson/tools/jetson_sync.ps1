@@ -26,7 +26,7 @@ param(
     [switch]$WithDataModels,
     [switch]$WithDataBenchmarks,
     [switch]$WithDataJobs,
-    [switch]$WithRootModels,
+    [switch]$WithPipelineModels,
     [switch]$All,
     [string[]]$Exclude = @(),
     [int]$LargeThresholdMB = 1024,
@@ -48,7 +48,7 @@ if ($All) {
     $WithDataModels = $true
     $WithDataBenchmarks = $true
     $WithDataJobs = $true
-    $WithRootModels = $true
+    $WithPipelineModels = $true
 }
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
@@ -123,8 +123,8 @@ function Test-SyncExcluded {
     }
 
     if (-not $WithGit -and $dirPath.StartsWith(".git/")) { return $true }
-    if (-not $WithRootModels) {
-        if ($dirPath.StartsWith("models/")) { return $true }
+    if (-not $WithPipelineModels) {
+        if ($dirPath.StartsWith("pipeline/models/")) { return $true }
         if (-not $path.Contains("/") -and $path -match '\.(engine|onnx|pt)$') { return $true }
     }
 
@@ -268,7 +268,7 @@ try {
         $deleteProtect += $extra
     }
     if (-not $WithGit) { $deleteProtect += "/.git/" }
-    if (-not $WithRootModels) { $deleteProtect += "/models/" }
+    if (-not $WithPipelineModels) { $deleteProtect += "/pipeline/models/" }
     if (-not ($WithDataModels -or $WithDataBenchmarks -or $WithDataJobs)) {
         $deleteProtect += "/data/"
     }

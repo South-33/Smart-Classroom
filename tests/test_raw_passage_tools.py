@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from tools.evaluate_raw_passage_recording import (
+from entry.evaluate_raw import (
     _aligned_pairs,
     duration_normalized_pairs,
 )

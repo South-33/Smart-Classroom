@@ -1,25 +1,19 @@
 This is the project's AGENTS.md
 
-# Notes
-- `config.json` is the portable versioned production schema; ignored `.codex/jetson_production_config.json` owns Jetson TensorRT paths and physical camera calibration.
-- The production engine is the sole camera/model owner; operator and kiosk are shared-memory clients and must not import inference or capture stacks.
-- `smartcampus-telemetry.service` owns durable health history; keep it read-only, allowlisted, bounded, lower-priority than inference, and free of tracks, identities, passage data, frames, and images.
-- While both cameras are healthy, `LatestFrameScheduler` emits only latest A+B batches; single batches are valid only after one capture child is explicitly down. Production `pair_rate_fraction` is 0.98; 1.0 is diagnostic-only because it removes delivery-jitter margin.
-- Keep BLAS/OMP at one thread in the engine entry point; ByteTrack's tiny Kalman matrices otherwise spin all six Orin cores and halve person-active throughput.
-- ELP MJPEG uses bounded GStreamer software decode and a reader-pinned five-slot lease buffer; the physical stream did not negotiate with `nvjpegdec`.
-- The capture writer never waits for inference/preview; `ring_no_free_slots` is the backpressure alarm, and scheduler down transitions release obsolete unconsumed leases. Status publication is coalesced off the inference thread with periodically refreshed rolling metrics.
-- AdaFace and browser enrollment share one SCRFD/AdaFace stack and one GPU owner; enrollment admits one bounded GPU job between live batches, batches at most four warmed AdaFace crops, and atomically swaps the matcher after saving.
-- Hosted enrollment atomically claims each uploaded session with an owner token, then holds the inference-admission transaction lock through staged cloud/local commit; identity rename/delete uses the same admission-first lock order so stale workers or controls cannot overwrite a newer store.
-- Verified full hosted enrollment is a label-level replacement: it publishes exactly the new source-backed samples plus derived centroid and retains every uploaded JPEG in R2; `mergeForWorker` remains for legacy/manual convergence only.
-- Backend cleanup is disabled by default and requires persisted replacement/source-manifest, active-switch, cold-smoke, rollback, and expired-retention evidence; `purged` source media is not recoverable for migration.
-- AdaFace warms SCRFD once during startup so TensorRT allocates its deferred workspace before the first live face; the replay profiler holds the same performance lease by default so cold-start allocation and DVFS differences do not masquerade as pipeline results.
-- `tools/profile_pipeline_workloads.py` is an overlay over the shared model-batch executor; its contract/hash guard must fail on stream, config, adapter, or shared-seam drift instead of producing incomparable benchmark numbers.
-- CVLFace IR101 checkpoints use RGB at the AdaFace boundary; persisted `-rgb-v1` namespaces are incompatible with old BGR vectors, so checkpoint changes require rebuilding from verified R2 enrollment media rather than relabeling embeddings. Missing-media audits keep the active legacy store in place.
-- Calibrated pose-only matched both labeled session-4 outside entry windows and all 10 supplemental positive Phanith tracks, but retained 94.8% of SCRFD accepted snapshots; `pose_first_hybrid` is production-capable but must remain flag-off (`scrfd`) until RGB rebuild, independent impostor/liveness labels, and Jetson qualification pass.
-- Jetson validation uses 25W, cool fan, 816 MHz GPU, and 3199 MHz EMC; never select 918 MHz, and compare cumulative OC3 before/after a run.
-- The Jetson config generator uses a validated 608-pixel runtime detector side with the existing batch-2 pose engine; 640 remains the rollback/replay comparator.
-- Exposure writes go through the camera owner and pre-write frames are rejected; ELP settle/reversal are 0.8/2.5 seconds, while B0497 uses a 150/180 (15/18 ms) manual shutter target/ceiling at 30 FPS and firmware auto handles darker scenes after gain saturation.
-- Raw dual-camera passage takes use `record_dual_camera.py` capture timestamps and `sync.json`; equal media times drift because the two 30 FPS cameras do not produce equal frame counts.
-- Documentation owners are `README.md` (pipeline/performance), `camera.md` (cameras), `jetson/README.md` (Jetson operations), and `docs/development.md` (workflow).
-- Use `dev.ps1 jetson deploy` for the normal hardware loop; machine-specific SSH facts stay in ignored `.codex/jetson.env`.
-- For Vercel web deployment, the normal and preferred path is GitHub automation: inspect and test the intended changes, create a properly scoped commit using the repository's configured Git identity, and push it to the connected GitHub branch; Vercel will auto-deploy from that push. Do not use `vercel deploy`, manual promotion, Git-author overrides, or history rewriting unless the user explicitly requests a manual fallback or the GitHub integration is confirmed unavailable. After pushing, verify both the production root and any changed routes on the public Vercel domain.
+# Working memory
+- The repository is domain-first: `pipeline/` owns the single production inference/runtime implementation, `entry/` owns doorway/entry evaluation and tooling, `desktop/` owns operator/kiosk launchers, `web/` owns the hosted app, and `jetson/` owns hardware/deployment glue. Do not recreate a generic root `tools/`, `models/`, `configs/`, or `src/` drawer.
+- Keep exactly one tracked project `AGENTS.md`, at repository root. Put durable explanations in the small documentation set rather than nested agent files.
+- `config.json` is the portable production schema. Ignored `.codex/jetson_production_config.json` owns Jetson TensorRT paths and physical camera calibration.
+- The canonical pipeline contract is `yolo26n-pose` + Ultralytics `pose` at detector side 608, SCRFD 320x320 for face detection/cropping, and AdaFace IR101 WebFace12M RGB-v1 for recognition. Normal local and Jetson tools must consume this shared implementation rather than construct a second inference stack.
+- The production engine is the sole camera/model owner. Operator and kiosk processes are shared-memory/status clients and must not import or instantiate inference/capture stacks.
+- While both cameras are healthy, `LatestFrameScheduler` emits latest A+B batches; single batches are valid only after one capture child is explicitly down. Production `pair_rate_fraction` is 0.98; 1.0 is diagnostic-only.
+- Keep BLAS/OMP at one thread in the production engine. ByteTrack's small Kalman operations otherwise oversubscribe the Orin CPU and materially reduce throughput.
+- ELP MJPEG uses bounded GStreamer software decode and the reader-pinned lease buffer; the physical stream did not negotiate reliably with `nvjpegdec`.
+- Capture writers never wait for inference/preview. Treat `ring_no_free_slots` as a backpressure alarm.
+- AdaFace and hosted enrollment share the one SCRFD/AdaFace GPU owner. Enrollment work is low-priority between live batches; verified full enrollment replaces the label with source-backed samples plus derived templates and retains source JPEGs in R2.
+- CVLFace/AdaFace IR101 production embeddings are RGB-v1. Do not mix old BGR namespaces; checkpoint/color changes require rebuilding from verified source media.
+- `smartcampus-telemetry.service` owns bounded, privacy-safe Jetson health history only; it must never persist identities, tracks, passage events, frames, or images.
+- Jetson validation uses the established 25W/cool-fan/816 MHz GPU/3199 MHz EMC profile. Never select the 918 MHz GPU profile, and compare OC3 before/after performance runs.
+- Use `dev.ps1` as the supported laptop entry point and `dev.ps1 jetson ...` for hardware operations. Machine-specific SSH facts stay in ignored `.codex/jetson.env`.
+- Normal Vercel deployment is GitHub-driven: test, commit, and push `main`; do not use manual `vercel deploy` unless the GitHub integration is unavailable or the user explicitly requests it.
+- Keep archives local to their domain (`pipeline/archive/`, `jetson/archive/`, etc.). Archived code is for reproducibility, not a canonical starting point.

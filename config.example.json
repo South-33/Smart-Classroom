@@ -1,9 +1,9 @@
 {
   "version": 1,
   "model": {
-    "yolo_model": "models/person/yolo26n-pose.pt",
+    "yolo_model": "pipeline/models/person/yolo26n-pose.pt",
     "yolo_task": "pose",
-    "tracker": "configs/bytetrack_live.yaml",
+    "tracker": "pipeline/config/bytetrack_live.yaml",
     "person_confidence": 0.25,
     "detector_iou": 0.7,
     "detector_max_side": 608,
@@ -17,7 +17,7 @@
       "CUDAExecutionProvider",
       "CPUExecutionProvider"
     ],
-    "adaface_model_path": "models/face/adaface_ir101_webface12m.pt"
+    "adaface_model_path": "pipeline/models/face/adaface_ir101_webface12m.pt"
   },
   "face": {
     "min_face_size": 50,

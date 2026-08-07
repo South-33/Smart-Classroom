@@ -17,8 +17,9 @@ from typing import Any
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR / "src") not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR / "src"))
+SRC_DIR = ROOT_DIR / "pipeline" / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 from smartcampus.hosted_enrollment import ConvexHttpClient, _hosted_enrollment_env  # noqa: E402
 from smartcampus.identity import EnrollmentRegistry  # noqa: E402
@@ -26,7 +27,7 @@ from smartcampus.identity import EnrollmentRegistry  # noqa: E402
 
 DEFAULT_CONFIG = ROOT_DIR / ".codex" / "jetson_production_config.json"
 DEFAULT_REGISTRY = ROOT_DIR / "data" / "runtime" / "enrollment_registry.json"
-DEFAULT_MODEL = ROOT_DIR / "models" / "face" / "adaface_ir101_webface12m.pt"
+DEFAULT_MODEL = ROOT_DIR / "pipeline" / "models" / "face" / "adaface_ir101_webface12m.pt"
 CONFIRMATION = "DELETE_ALL_IDENTITIES"
 
 

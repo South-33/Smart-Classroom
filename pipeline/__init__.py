@@ -1,0 +1,1 @@
+"""SmartCampus production pipeline domain."""

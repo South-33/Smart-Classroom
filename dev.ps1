@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "doctor", "desktop", "test", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "doctor", "pipeline", "entry", "desktop", "test", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -23,11 +23,19 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = $PSScriptRoot
 $venvPython = Join-Path $repoRoot ".venv\Scripts\python.exe"
+$pipelineSrc = Join-Path $repoRoot "pipeline\src"
+$env:PYTHONPATH = if ($env:PYTHONPATH) { "$pipelineSrc;$($env:PYTHONPATH)" } else { $pipelineSrc }
 
 function Show-Help {
     Write-Host "SmartCampus developer helper"
     Write-Host ""
     Write-Host "  .\dev.ps1 doctor              Check the local development environment"
+    Write-Host "  .\dev.ps1 pipeline check      Validate the canonical production pipeline"
+    Write-Host "  .\dev.ps1 pipeline replay ... Run the canonical recorded-video replay"
+    Write-Host "  .\dev.ps1 pipeline profile ... Run the canonical replay profiler"
+    Write-Host "  .\dev.ps1 entry record ...    Record synchronized doorway cameras"
+    Write-Host "  .\dev.ps1 entry evaluate ...  Evaluate saved doorway passage data"
+    Write-Host "  .\dev.ps1 entry raw ...       Run raw doorway replay/evaluation"
     Write-Host "  .\dev.ps1 desktop             Launch the repo-pinned desktop app"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
@@ -142,6 +150,15 @@ function Remove-DisposableCaches {
         Write-Host "Removing $resolved"
         Remove-Item -LiteralPath $resolved -Recurse -Force
     }
+
+    $legacyTools = Join-Path $repoRoot "tools"
+    if (Test-Path -LiteralPath $legacyTools -PathType Container) {
+        $remainingFiles = @(Get-ChildItem -LiteralPath $legacyTools -Recurse -File -Force -ErrorAction SilentlyContinue)
+        if (-not $remainingFiles.Count) {
+            Write-Host "Removing empty legacy tools directory"
+            Remove-Item -LiteralPath $legacyTools -Recurse -Force
+        }
+    }
 }
 
 function Test-IsAdministrator {
@@ -234,6 +251,32 @@ try {
     switch ($Action) {
         "help" { Show-Help }
         "doctor" { Invoke-Doctor }
+        "pipeline" {
+            Require-VenvPython
+            $pipelineAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "check" }
+            $pipelineArgs = if ($ActionArgs.Count -gt 1) { @($ActionArgs[1..($ActionArgs.Count - 1)]) } else { @() }
+            switch ($pipelineAction) {
+                "check" { Invoke-NativeChecked $venvPython @("-m", "smartcampus.pipeline_contract", "--config", "config.json") "Pipeline contract check failed" }
+                "replay" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/replay.py") + $pipelineArgs) "Pipeline replay failed" }
+                "profile" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/profile.py") + $pipelineArgs) "Pipeline profile failed" }
+                "enrollment" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/enrollment_templates.py") + $pipelineArgs) "Enrollment template evaluation failed" }
+                default { throw "Usage: .\dev.ps1 pipeline check|replay|profile|enrollment [args]" }
+            }
+        }
+        "entry" {
+            Require-VenvPython
+            $entryAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "record" }
+            $entryArgs = if ($ActionArgs.Count -gt 1) { @($ActionArgs[1..($ActionArgs.Count - 1)]) } else { @() }
+            $entryScript = switch ($entryAction) {
+                "record" { "entry/record.py" }
+                "evaluate" { "entry/evaluate.py" }
+                "raw" { "entry/evaluate_raw.py" }
+                "calibrate" { "entry/calibrate.py" }
+                "inspect" { "entry/inspect.py" }
+                default { throw "Usage: .\dev.ps1 entry record|evaluate|raw|calibrate|inspect [args]" }
+            }
+            Invoke-NativeChecked $venvPython (@($entryScript) + $entryArgs) "Entry command failed"
+        }
         "desktop" {
             Require-VenvPython
             Invoke-NativeChecked $venvPython (@("-m", "smartcampus.desktop") + $ActionArgs) "Desktop app failed"

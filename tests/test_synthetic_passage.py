@@ -1,5 +1,5 @@
-from tools.synthetic_passage import SyntheticEpisodeFactory
-from tools.train_passage_motion import load_episode_samples, load_samples, split_episodes
+from entry.synthetic import SyntheticEpisodeFactory
+from entry.train_motion import load_episode_samples, load_samples, split_episodes
 
 
 def _states(episode: dict, slot_id: str, actor_id: str) -> set[str]:

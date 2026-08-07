@@ -19,7 +19,7 @@ warnings.filterwarnings(
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-SRC_DIR = ROOT_DIR / "src"
+SRC_DIR = ROOT_DIR / "pipeline" / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
@@ -263,7 +263,7 @@ def _export_engine(args: argparse.Namespace) -> Path:
     default_model = (
         CANONICAL_DETECTOR_SOURCE
         if args.task == CANONICAL_YOLO_TASK
-        else "models/person/yolo26n.pt"
+        else "pipeline/models/person/yolo26n.pt"
     )
     model_path = Path(args.model or default_model)
     output_path = Path(args.output) if args.output else model_path.with_suffix(".engine")
@@ -316,7 +316,7 @@ def write_runtime_config(
     if int(payload.get("version") or 0) != 1:
         raise ValueError(
             f"{base_config_path} is not a production config; "
-            "run tools/migrate_production_config.py once"
+            "run pipeline/migrate_config.py once"
         )
     existing_payload: dict[str, Any] = {}
     if output_config_path.exists():

@@ -2,7 +2,7 @@ import numpy as np
 
 from smartcampus.edge.motion import FEATURE_SIZE, TrackFeatureBuffer
 from smartcampus.edge.passage import TrackObservation
-from tools.train_passage_motion import evaluation_report, fit_temperature
+from entry.train_motion import evaluation_report, fit_temperature
 
 
 def _observation(timestamp_ms: float, *, track_id: int = 1) -> TrackObservation:

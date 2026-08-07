@@ -4,7 +4,7 @@ import importlib.util
 from pathlib import Path
 
 
-MODULE_PATH = Path(__file__).parents[1] / "tools" / "benchmark_active_full_pipeline.py"
+MODULE_PATH = Path(__file__).parents[1] / "pipeline" / "evaluation" / "replay.py"
 SPEC = importlib.util.spec_from_file_location("benchmark_active_full_pipeline", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 BENCHMARK = importlib.util.module_from_spec(SPEC)
