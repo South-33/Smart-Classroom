@@ -33,6 +33,24 @@ export const createSession = mutation({
   },
 });
 
+export const getSessionStatus = query({
+  args: { sessionId: v.id("enrollmentSessions") },
+  handler: async (ctx, args) => {
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) return null;
+    return {
+      status: session.status,
+      frameCount: session.frameCount,
+      acceptedCount: session.acceptedCount,
+      targetCount: session.targetCount,
+      savedEmbeddingCount: session.savedEmbeddingCount,
+      templateEmbeddingCount: session.templateEmbeddingCount,
+      qualityScore: session.qualityScore,
+      updatedAt: session.updatedAt,
+    };
+  },
+});
+
 export const listUploadedSessionsForWorker = query({
   args: {
     workerToken: v.optional(v.string()),
