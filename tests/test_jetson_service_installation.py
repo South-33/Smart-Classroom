@@ -74,8 +74,11 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert "elif [ -d '$($JetsonDefaults.RemotePath)/src'" not in deploy
 
 
-def test_smoke_test_checks_canonical_face_model_location() -> None:
+def test_smoke_test_checks_required_canonical_models() -> None:
     smoke = (ROOT / "jetson/tools/jetson_smoke_test.py").read_text(encoding="utf-8")
 
-    assert 'ROOT_DIR / "pipeline" / "models" / "face" / "adaface_ir101_webface12m.pt"' in smoke
+    assert "CANONICAL_ADAFACE_MODEL_SOURCE" in smoke
+    assert 'ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE' in smoke
     assert 'ROOT_DIR / "models" / "face"' not in smoke
+    assert 'report["model_files"].items()' in smoke
+    assert '"model_failures": model_failures' in smoke

@@ -15,7 +15,10 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from smartcampus.logging_config import preload_onnxruntime  # noqa: E402
-from smartcampus.pipeline_contract import CANONICAL_DETECTOR_SOURCE  # noqa: E402
+from smartcampus.pipeline_contract import (  # noqa: E402
+    CANONICAL_ADAFACE_MODEL_SOURCE,
+    CANONICAL_DETECTOR_SOURCE,
+)
 
 
 def _read_text(path: Path) -> str | None:
@@ -107,7 +110,7 @@ def _jetson_release_info() -> dict[str, Any]:
 def _model_file_info() -> dict[str, Any]:
     paths = {
         "canonical_yolo_pose": ROOT_DIR / CANONICAL_DETECTOR_SOURCE,
-        "adaface_ir101_webface12m": ROOT_DIR / "pipeline" / "models" / "face" / "adaface_ir101_webface12m.pt",
+        "adaface_ir101_webface12m": ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE,
     }
     return {
         name: {
@@ -207,14 +210,19 @@ def main() -> int:
         for name in ("numpy", "cv2", "ultralytics")
         if not report["packages"][name].get("ok")
     ]
-    exit_code = 1 if required_import_failures or package_failures else 0
+    model_failures = [
+        name
+        for name, status in report["model_files"].items()
+        if not status.get("exists")
+    ]
+    exit_code = 1 if required_import_failures or package_failures or model_failures else 0
     report["summary"] = {
         "ok": exit_code == 0,
         "required_import_failures": required_import_failures,
         "package_failures": package_failures,
+        "model_failures": model_failures,
         "notes": [
             "CUDA/TensorRT availability is reported here but not enforced; run jetson/tools/check_runtime_acceleration.py to enforce it.",
-            "Missing AdaFace model files may be normal before the first run/download.",
         ],
     }
 

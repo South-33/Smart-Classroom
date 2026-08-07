@@ -23,11 +23,12 @@ if str(SRC_DIR) not in sys.path:
 
 from smartcampus.hosted_enrollment import ConvexHttpClient, _hosted_enrollment_env  # noqa: E402
 from smartcampus.identity import EnrollmentRegistry  # noqa: E402
+from smartcampus.pipeline_contract import CANONICAL_ADAFACE_MODEL_SOURCE  # noqa: E402
 
 
 DEFAULT_CONFIG = ROOT_DIR / ".codex" / "jetson_production_config.json"
 DEFAULT_REGISTRY = ROOT_DIR / "data" / "runtime" / "enrollment_registry.json"
-DEFAULT_MODEL = ROOT_DIR / "pipeline" / "models" / "face" / "adaface_ir101_webface12m.pt"
+DEFAULT_MODEL = ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE
 CONFIRMATION = "DELETE_ALL_IDENTITIES"
 
 

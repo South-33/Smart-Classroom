@@ -54,11 +54,12 @@ from smartcampus.identity import (  # noqa: E402
     EnrollmentStore,
     build_embedding_model_manifest,
 )
+from smartcampus.pipeline_contract import CANONICAL_ADAFACE_MODEL_SOURCE  # noqa: E402
 
 
 DEFAULT_CONFIG = ROOT_DIR / ".codex" / "jetson_production_config.json"
 DEFAULT_REGISTRY = ROOT_DIR / "data" / "runtime" / "enrollment_registry.json"
-DEFAULT_MODEL = ROOT_DIR / "models" / "face" / "adaface_ir101_webface12m.pt"
+DEFAULT_MODEL = ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE
 SOURCE_BACKENDS = (
     ADAFACE_MS1MV2_BACKEND_ID,
     LEGACY_ADAFACE_MS1MV2_BACKEND_ID,

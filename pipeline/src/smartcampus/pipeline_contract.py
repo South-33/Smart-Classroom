@@ -8,6 +8,8 @@ from typing import Any, Mapping
 
 CANONICAL_DETECTOR_MODEL_STEM = "yolo26n-pose"
 CANONICAL_DETECTOR_SOURCE = "pipeline/models/person/yolo26n-pose.pt"
+CANONICAL_ADAFACE_MODEL_NAME = "adaface_ir101_webface12m.pt"
+CANONICAL_ADAFACE_MODEL_SOURCE = f"pipeline/models/face/{CANONICAL_ADAFACE_MODEL_NAME}"
 CANONICAL_YOLO_TASK = "pose"
 CANONICAL_DETECTOR_MAX_SIDE = 608
 CANONICAL_FACE_DET_SIZE = (320, 320)
@@ -21,11 +23,18 @@ def detector_model_matches_contract(model_path: str | Path | None) -> bool:
     return Path(str(model_path)).stem.lower() == CANONICAL_DETECTOR_MODEL_STEM
 
 
+def adaface_model_matches_contract(model_path: str | Path | None) -> bool:
+    if model_path is None:
+        return False
+    return Path(str(model_path)).name.lower() == CANONICAL_ADAFACE_MODEL_NAME
+
+
 def canonical_pipeline_issues(
     *,
     yolo_model: str | Path | None,
     yolo_task: str | None,
     detector_max_side: int | None,
+    adaface_model_path: str | Path | None,
     face_det_size: tuple[int, int] | list[int] | None = None,
     face_path_mode: str | None = None,
 ) -> list[str]:
@@ -39,6 +48,8 @@ def canonical_pipeline_issues(
         issues.append(f"yolo task must be {CANONICAL_YOLO_TASK!r}")
     if int(detector_max_side or 0) != CANONICAL_DETECTOR_MAX_SIDE:
         issues.append(f"detector_max_side must be {CANONICAL_DETECTOR_MAX_SIDE}")
+    if not adaface_model_matches_contract(adaface_model_path):
+        issues.append(f"AdaFace model must be {CANONICAL_ADAFACE_MODEL_NAME!r}")
     if face_det_size is not None and tuple(int(value) for value in face_det_size) != CANONICAL_FACE_DET_SIZE:
         issues.append(f"face_det_size must be {list(CANONICAL_FACE_DET_SIZE)}")
     if face_path_mode is not None and str(face_path_mode).strip().lower() != CANONICAL_FACE_PATH_MODE:
@@ -51,6 +62,7 @@ def assert_canonical_pipeline(
     yolo_model: str | Path | None,
     yolo_task: str | None,
     detector_max_side: int | None,
+    adaface_model_path: str | Path | None,
     face_det_size: tuple[int, int] | list[int] | None = None,
     face_path_mode: str | None = None,
 ) -> None:
@@ -58,6 +70,7 @@ def assert_canonical_pipeline(
         yolo_model=yolo_model,
         yolo_task=yolo_task,
         detector_max_side=detector_max_side,
+        adaface_model_path=adaface_model_path,
         face_det_size=face_det_size,
         face_path_mode=face_path_mode,
     )
@@ -77,6 +90,7 @@ def contract_payload() -> dict[str, Any]:
             "det_size": list(CANONICAL_FACE_DET_SIZE),
         },
         "recognition": {
+            "embedding_model": CANONICAL_ADAFACE_MODEL_SOURCE,
             "face_path_mode": CANONICAL_FACE_PATH_MODE,
             "note": "SCRFD remains the face-recognition crop path; YOLO pose is the person detector/tracker input.",
         },
@@ -98,6 +112,7 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         yolo_model=model.get("yolo_model"),
         yolo_task=model.get("yolo_task"),
         detector_max_side=model.get("detector_max_side"),
+        adaface_model_path=model.get("adaface_model_path"),
         face_det_size=model.get("face_det_size"),
         face_path_mode=face_path_mode,
     )
@@ -108,6 +123,7 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
             "yolo_model": model.get("yolo_model"),
             "yolo_task": model.get("yolo_task"),
             "detector_max_side": model.get("detector_max_side"),
+            "adaface_model_path": model.get("adaface_model_path"),
             "face_det_size": model.get("face_det_size"),
             "face_path_mode": face_path_mode,
         },

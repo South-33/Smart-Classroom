@@ -19,6 +19,7 @@ from .scrfd_runtime import resolve_face_providers
 from ..config import FaceConfig
 from ..jetson_performance import is_jetson
 from ..logging_config import concise_insightface_startup
+from ..pipeline_contract import CANONICAL_ADAFACE_MODEL_SOURCE
 from ..pose import estimate_face_pose
 from ..types import FaceObservation, FaceSearchResult
 from ..utils import blur_score, brightness_score, clamp_box
@@ -48,7 +49,7 @@ class _FaceDetection:
 
 
 ADAFACE_MODEL_URL = "https://huggingface.co/minchul/cvlface_adaface_ir101_webface12m/resolve/main/pretrained_model/model.pt"
-DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[3] / "models" / "face" / "adaface_ir101_webface12m.pt"
+DEFAULT_ADAFACE_MODEL_PATH = Path(__file__).resolve().parents[4] / CANONICAL_ADAFACE_MODEL_SOURCE
 ADAFACE_ALIGNMENT_PADDING_RATIO = 0.00
 # The active CVLFace IR101 checkpoints publish ``color_space: RGB``.  Capture,
 # SCRFD, and OpenCV quality code remain BGR; conversion happens once at this
