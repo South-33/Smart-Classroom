@@ -7,20 +7,27 @@ Instead of treating a doorway like a single face-recognition camera, SmartCampus
 ## System at a glance
 
 ```mermaid
-flowchart LR
-    A[Inside camera] --> T[Detect + track people]
-    B[Outside camera] --> T
+flowchart TB
+    A[Inside camera<br/>1920×1080] --> P[Latest frame pair]
+    B[Outside camera<br/>1920×1080] --> P
 
-    T --> M[Understand doorway movement]
-    T --> F[Recognize face when visible]
+    P --> Y[1. YOLO26n-Pose / TensorRT<br/>Both camera frames in one batch<br/>Detect people + body keypoints]
+    Y --> T[2. ByteTrack<br/>One tracker per camera<br/>Maintain stable person tracks]
 
-    M --> E[Entry / exit event]
-    F --> E
+    T --> D[3A. Passage reasoning<br/>Track side, direction + camera handoff]
+    T --> H[3B. Tracked-person head crops]
 
-    E --> U[Operator + kiosk]
+    H --> S[4. SCRFD 320×320<br/>Detect + align usable faces]
+    S --> F[5. AdaFace IR101 WebFace12M<br/>Batch face embeddings across candidates]
+    F --> I[6. Identity matcher<br/>Known identity or unknown]
+
+    D --> E[7. Fuse movement + identity<br/>Produce ENTRY / EXIT event]
+    I --> E
+
+    E --> U[Operator UI + local kiosk]
 ```
 
-The key idea is that **identity** and **movement through the doorway** are separate signals. A face match says who a person probably is; the dual-camera passage pipeline determines whether they actually crossed from outside to inside or the reverse.
+While both cameras are healthy, the scheduler sends their latest frames to YOLO together as a **batch of two**. ByteTrack then keeps independent track state for each camera. From there the pipeline has one deliberate split: the **movement branch** determines how a track crossed the doorway, while the **identity branch** uses that tracked person's head region for SCRFD + AdaFace recognition. The two signals meet again only when SmartCampus creates the final entry or exit event.
 
 ## Production vision stack
 
