@@ -15,6 +15,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from smartcampus.logging_config import preload_onnxruntime  # noqa: E402
+from smartcampus.pipeline_contract import CANONICAL_DETECTOR_SOURCE  # noqa: E402
 
 
 def _read_text(path: Path) -> str | None:
@@ -105,8 +106,7 @@ def _jetson_release_info() -> dict[str, Any]:
 
 def _model_file_info() -> dict[str, Any]:
     paths = {
-        "yolo26n": ROOT_DIR / "models/person/yolo26n.pt",
-        "yolo26s": ROOT_DIR / "models/person/yolo26s.pt",
+        "canonical_yolo_pose": ROOT_DIR / CANONICAL_DETECTOR_SOURCE,
         "adaface_ir101_webface12m": ROOT_DIR / "models" / "face" / "adaface_ir101_webface12m.pt",
     }
     return {

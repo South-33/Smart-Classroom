@@ -9,6 +9,7 @@ import statistics
 import cv2
 
 from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker
+from smartcampus.pipeline_contract import CANONICAL_DETECTOR_MAX_SIDE, CANONICAL_DETECTOR_SOURCE
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,10 +20,10 @@ def _arguments() -> argparse.Namespace:
         description="Measure YOLO pose, ByteTrack, and body-direction stability on recorded videos."
     )
     parser.add_argument("videos", nargs="+", type=Path)
-    parser.add_argument("--model", default=str(ROOT / "models/person/yolo26n-pose.pt"))
+    parser.add_argument("--model", default=str(ROOT / CANONICAL_DETECTOR_SOURCE))
     parser.add_argument("--tracker", default=str(ROOT / "configs/bytetrack_live.yaml"))
     parser.add_argument("--confidence", type=float, default=0.25)
-    parser.add_argument("--max-side", type=int, default=800)
+    parser.add_argument("--max-side", type=int, default=CANONICAL_DETECTOR_MAX_SIDE)
     parser.add_argument("--sample-fps", type=float, default=30.0)
     parser.add_argument("--output", type=Path, default=ROOT / "output/pose_video_evaluation.json")
     return parser.parse_args()

@@ -1,17 +1,17 @@
 {
   "version": 1,
   "model": {
-    "yolo_model": "models/person/yolo26s.pt",
-    "yolo_task": "detect",
+    "yolo_model": "models/person/yolo26n-pose.pt",
+    "yolo_task": "pose",
     "tracker": "configs/bytetrack_live.yaml",
     "person_confidence": 0.25,
     "detector_iou": 0.7,
-    "detector_max_side": 800,
+    "detector_max_side": 608,
     "track_bbox_smoothing_beta": 0.45,
     "face_backend": "adaface",
     "face_det_size": [
-      640,
-      640
+      320,
+      320
     ],
     "face_providers": [
       "CUDAExecutionProvider",

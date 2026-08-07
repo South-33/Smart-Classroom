@@ -1,6 +1,10 @@
-"""Measure the deployed batch-2 pose/tracking path on recorded camera clips.
+"""ARCHIVED detector/tracker-only replay benchmark.
 
-This is deliberately narrower than the production engine: it uses the same
+This is deliberately narrower than the production engine and must not be used
+as evidence for end-to-end SmartCampus pipeline behavior. Use
+``tools/benchmark_active_full_pipeline.py`` for canonical replay work.
+
+It uses the same
 ``UltralyticsBatchedByteTracker`` implementation and the deployed TensorRT
 engine, but replaces live camera readers with deterministic video readers.
 That makes model, output-decode, and ByteTrack timing reproducible without

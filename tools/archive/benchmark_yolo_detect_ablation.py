@@ -1,3 +1,10 @@
+"""ARCHIVED detect-only YOLO ablation benchmark.
+
+This is not the SmartCampus production pipeline. Production uses the
+yolo26n-pose model family with the Ultralytics ``pose`` task. Keep this tool
+only for historical detector-only comparisons that explicitly need detect
+models.
+"""
 from __future__ import annotations
 
 import argparse

@@ -344,7 +344,7 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
 
     status = json.loads((tmp_path / "ipc" / "status.json").read_text())
     assert status["state"] == "starting"
-    assert status["health"]["yolo_task"] == "detect"
+    assert status["health"]["yolo_task"] == "pose"
     assert status["health"]["yolo_model"] is None
     assert status["passage"]["enabled"] is False
 

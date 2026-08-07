@@ -2,8 +2,17 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import sys
 
-from jetson.tools.jetson_prepare_yolo_engine import write_runtime_config
+from jetson.tools.jetson_prepare_yolo_engine import parse_args, write_runtime_config
+
+
+def test_engine_builder_defaults_to_canonical_pose_pipeline(monkeypatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["jetson_prepare_yolo_engine.py"])
+    args = parse_args()
+    assert args.task == "pose"
+    assert args.detector_max_side == 608
+    assert args.face_det_size == 320
 
 
 def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(

@@ -41,6 +41,10 @@ from smartcampus.backends.ultralytics_batched import (  # noqa: E402
     UltralyticsBatchedByteTracker,
 )
 from smartcampus.edge.motion import OnnxMotionClassifier  # noqa: E402
+from smartcampus.pipeline_contract import (  # noqa: E402
+    CANONICAL_DETECTOR_MAX_SIDE,
+    CANONICAL_DETECTOR_SOURCE,
+)
 from smartcampus.edge.passage import (  # noqa: E402
     HandoffTransitionDetector,
     HandoffZone,
@@ -441,7 +445,7 @@ def main() -> None:
     parser.add_argument(
         "--detector",
         type=Path,
-        default=Path("models/person/yolo26n-pose.pt"),
+        default=Path(CANONICAL_DETECTOR_SOURCE),
     )
     parser.add_argument(
         "--tracker-config",
@@ -451,7 +455,7 @@ def main() -> None:
     parser.add_argument("--motion-model", type=Path)
     parser.add_argument("--ground-truth", type=Path)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--detector-max-side", type=int, default=800)
+    parser.add_argument("--detector-max-side", type=int, default=CANONICAL_DETECTOR_MAX_SIDE)
     parser.add_argument("--confidence", type=float, default=0.25)
     args = parser.parse_args()
     ground_truth = (

@@ -19,8 +19,19 @@ warnings.filterwarnings(
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
+SRC_DIR = ROOT_DIR / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from smartcampus.pipeline_contract import (  # noqa: E402
+    CANONICAL_DETECTOR_MAX_SIDE,
+    CANONICAL_DETECTOR_SOURCE,
+    CANONICAL_FACE_DET_SIZE,
+    CANONICAL_YOLO_TASK,
+)
+
 DEFAULT_LOCAL_CONFIG_PATH = ROOT_DIR / ".codex" / "jetson_production_config.json"
-JETSON_DETECTOR_MAX_SIDE = 608
+JETSON_DETECTOR_MAX_SIDE = CANONICAL_DETECTOR_MAX_SIDE
 JETSON_CAMERA_DEVICE_PROFILES = {
     "16MP USB Camera": "jetson_16mp_usb_720p25_mjpg",
     "Arducam B0497": "jetson_arducam_b0497_1080p60_yuyv",
@@ -250,8 +261,8 @@ def _export_engine(args: argparse.Namespace) -> Path:
         raise RuntimeError("Ultralytics is not installed. Activate the SmartCampus Jetson venv first.") from exc
 
     default_model = (
-        "models/person/yolo26n-pose.pt"
-        if args.task == "pose"
+        CANONICAL_DETECTOR_SOURCE
+        if args.task == CANONICAL_YOLO_TASK
         else "models/person/yolo26n.pt"
     )
     model_path = Path(args.model or default_model)
@@ -425,8 +436,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--task",
         choices=("detect", "pose"),
-        default="detect",
-        help="Ultralytics task. Pose defaults to yolo26n-pose.pt.",
+        default=CANONICAL_YOLO_TASK,
+        help="Ultralytics task. Defaults to the canonical pose pipeline; use detect only for explicit ablations.",
     )
     parser.add_argument(
         "--model",
@@ -442,7 +453,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--write-config", action="store_true", help="Write the ignored Jetson production config.")
     parser.add_argument("--base-config", type=Path, default=ROOT_DIR / "config.json")
     parser.add_argument("--config-output", type=Path, default=DEFAULT_LOCAL_CONFIG_PATH)
-    parser.add_argument("--face-det-size", type=_positive_int, default=320)
+    parser.add_argument("--face-det-size", type=_positive_int, default=CANONICAL_FACE_DET_SIZE[0])
     parser.add_argument(
         "--detector-max-side",
         type=_positive_int,

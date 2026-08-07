@@ -1,4 +1,10 @@
-"""YOLO26s tracking stability benchmark on raw denoised Arducam frames.
+"""ARCHIVED legacy denoise/tracker stability benchmark.
+
+This depends on the removed experiment-era ``benchmark_raw_denoise`` helpers
+and the old single-stream tracker backend. It is retained only as historical
+reference and is not a runnable production-equivalent benchmark.
+
+YOLO26s tracking stability benchmark on raw denoised Arducam frames.
 
 This script evaluates how different low-light denoise strategies affect
 downstream YOLO tracking stability, specifically looking at:

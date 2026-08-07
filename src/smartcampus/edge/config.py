@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ..config import AppConfig, load_config_payload
+from ..pipeline_contract import CANONICAL_FACE_PATH_MODE
 
 
 PRODUCTION_CONFIG_VERSION = 1
@@ -44,7 +45,7 @@ class RecognitionPolicy:
     crop only when pose geometry or the external quality gate rejects it.
     """
 
-    face_path_mode: str = "scrfd"
+    face_path_mode: str = CANONICAL_FACE_PATH_MODE
     pose_calibration_path: str | None = None
     pose_min_keypoint_confidence: float = 0.45
     pose_min_eye_span_ratio: float = 0.025
@@ -202,7 +203,7 @@ def production_payload_from_legacy(payload: Mapping[str, Any]) -> dict[str, Any]
         "camera": asdict(app.camera),
         "recognition": {
             "face_path_mode": str(
-                recognition.get("face_path_mode", "scrfd")
+                recognition.get("face_path_mode", CANONICAL_FACE_PATH_MODE)
             ).strip().lower(),
             "pose_calibration_path": recognition.get("pose_calibration_path"),
             "pose_min_keypoint_confidence": float(
@@ -285,7 +286,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     resources = _section(payload, "resources")
     recognition_policy = RecognitionPolicy(
         face_path_mode=str(
-            recognition.get("face_path_mode", "scrfd")
+            recognition.get("face_path_mode", CANONICAL_FACE_PATH_MODE)
         ).strip().lower(),
         pose_calibration_path=_optional_model_path(
             config_path,

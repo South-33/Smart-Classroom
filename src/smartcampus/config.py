@@ -6,6 +6,12 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from .enrollment_pose_targets import BACKEND_VERTICAL_PITCH_MIN_DEG
+from .pipeline_contract import (
+    CANONICAL_DETECTOR_MAX_SIDE,
+    CANONICAL_DETECTOR_SOURCE,
+    CANONICAL_FACE_DET_SIZE,
+    CANONICAL_YOLO_TASK,
+)
 
 
 DEFAULT_CAMERA_BACKEND_ORDER = ("MSMF", "DEFAULT", "DSHOW")
@@ -20,15 +26,15 @@ DEFAULT_CAMERA_PREFERRED_FPS = (30.0, 25.0, 20.0, 15.0)
 
 @dataclass(slots=True)
 class ModelConfig:
-    yolo_model: str = "models/person/yolo26s.pt"
-    yolo_task: str = "detect"
+    yolo_model: str = CANONICAL_DETECTOR_SOURCE
+    yolo_task: str = CANONICAL_YOLO_TASK
     tracker: str = "configs/bytetrack_live.yaml"
     person_confidence: float = 0.25
     detector_iou: float = 0.7
-    detector_max_side: int = 800
+    detector_max_side: int = CANONICAL_DETECTOR_MAX_SIDE
     track_bbox_smoothing_beta: float = 0.45
     face_backend: str = "adaface"
-    face_det_size: tuple[int, int] = (640, 640)
+    face_det_size: tuple[int, int] = CANONICAL_FACE_DET_SIZE
     face_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
     adaface_model_path: str | None = None
 

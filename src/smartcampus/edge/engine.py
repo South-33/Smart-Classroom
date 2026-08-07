@@ -44,6 +44,7 @@ from ..camera_reader_process import CameraReaderProcess
 from ..config import AppConfig
 from ..identity import EnrollmentRegistry
 from ..jetson_performance import JetsonPerformanceLease
+from ..pipeline_contract import CANONICAL_FACE_PATH_MODE, CANONICAL_YOLO_TASK
 from ..preview_ipc import default_ipc_dir, remove_ipc_files, write_status
 from ..system_resources import (
     jetson_clock_snapshot,
@@ -1071,10 +1072,10 @@ class ProductionEngine:
             "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
             "model_batch_contract": self.model_batch_contract,
             "last_model_batch_input": self._last_model_batch_input,
-            "yolo_task": "detect" if model_config is None else model_config.yolo_task,
+            "yolo_task": CANONICAL_YOLO_TASK if model_config is None else model_config.yolo_task,
             "yolo_model": None if model_config is None else model_config.yolo_model,
             "face_path_mode": (
-                "scrfd"
+                CANONICAL_FACE_PATH_MODE
                 if self.production_config is None
                 else self.production_config.recognition.face_path_mode
             ),
