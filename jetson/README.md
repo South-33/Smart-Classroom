@@ -33,23 +33,21 @@ Store connection settings in ignored `.codex/jetson.env` using
 .\dev.ps1 jetson doctor
 .\dev.ps1 jetson plan
 .\dev.ps1 jetson deploy
-.\dev.ps1 jetson deploy -RestartClients
 .\dev.ps1 jetson desktop install
 .\dev.ps1 jetson desktop status
 .\dev.ps1 jetson health
 ```
 
 Deploy syncs source (while preserving the device-local model payload), refreshes ignored
-`.codex/jetson_production_config.json`, checks acceleration and cameras, and
-restores the engine if it was running. The config generator reuses an existing
-TensorRT engine unless `--force` is explicitly requested.
+`.codex/jetson_production_config.json`, refreshes service launchers, checks
+acceleration and cameras, restores the engine, and reloads the kiosk/operator
+clients. The config generator reuses an existing TensorRT engine unless
+`--force` is explicitly requested.
 
-The safe default sync excludes hosted `web/public/` assets because the Jetson
-runs the Python engine and desktop clients, not the hosted frontend. Deploy
-prints the duration and result of each phase so a slow SSH, sync, config, or
-hardware check is visible. Add `-RestartClients` when a source change affects
-the kiosk or operator Python client; it reloads those two clients after the
-hardware check without adding another engine restart.
+The safe default sync excludes hosted `web/public/` and generated `web/.vercel/`
+assets because the Jetson runs the Python engine and desktop clients, not the
+hosted frontend. Deploy prints the duration and result of each phase so a slow
+SSH, sync, config, or hardware check is visible.
 
 Research enrollment uses the engine's existing hosted-enrollment poller and the
 same one-slot low-priority GPU queue as normal enrollment. Production uploaded

@@ -24,23 +24,11 @@ param(
     [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "health", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
     [string]$Action = "help",
 
-    [switch]$RestartClients,
-
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
-    [string[]]$Args
+    [string[]]$ForwardArgs = @()
 )
 
 $ErrorActionPreference = "Stop"
-
-# PowerShell 5.1 can route a named switch that follows a positional
-# ValueFromRemainingArguments parameter into that remaining array when the
-# script is invoked through dev.ps1. Normalize it here so the convenience flag
-# cannot accidentally become a sync argument.
-$remainingArgs = @($Args | Where-Object { $_ -notin @("-RestartClients", "--restart-clients") })
-if ($remainingArgs.Count -ne @($Args).Count) {
-    $RestartClients = $true
-    $Args = $remainingArgs
-}
 
 function Invoke-Helper {
     param(
@@ -85,7 +73,7 @@ function Show-Help {
     Write-Host ""
     Write-Host "Everyday commands:"
     Write-Host "  .\dev.ps1 jetson deploy       Sync code, then verify the Jetson and attached cameras"
-    Write-Host "  .\dev.ps1 jetson deploy -RestartClients  Also reload kiosk and operator Python clients"
+    Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload the full service stack"
     Write-Host "  .\dev.ps1 jetson check        Verify the current remote code and hardware"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and checkout setup"
     Write-Host "  .\dev.ps1 jetson desktop      Restart the independent operator display/app"
@@ -200,14 +188,14 @@ export PYTHONPATH='$($JetsonDefaults.RemotePath)/pipeline/src'
 
 switch ($Action) {
     "deploy" {
-        $phaseCount = if ($RestartClients) { 6 } else { 5 }
+        $phaseCount = 6
         Write-Host "[1/$phaseCount] Checking the Jetson connection"
         Invoke-TimedStep "Jetson connection" { Invoke-Doctor }
         Write-Host "[2/$phaseCount] Syncing the safe default code payload"
         # Model weights are device-local and protected by the sync script. Keep
         # the normal deploy small; pass -WithPipelineModels explicitly when a new
         # Jetson needs the large checkpoint payload.
-        Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" $Args }
+        Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" $ForwardArgs }
         Write-Host "[3/$phaseCount] Refreshing the ignored Jetson production config"
         Invoke-TimedStep "Production config" {
             Invoke-HelperDirect "jetson_exec.ps1" @{
@@ -222,14 +210,12 @@ switch ($Action) {
         }
         Write-Host "[5/$phaseCount] Verifying acceleration and attached cameras"
         Invoke-TimedStep "Hardware verification" { Invoke-Check }
-        if ($RestartClients) {
-            Write-Host "[6/$phaseCount] Reloading detached kiosk and operator clients"
-            Invoke-TimedStep "Desktop client restart" {
-                Invoke-HelperDirect "jetson_exec.ps1" @{
-                    NoCd = $true
-                    NoVenv = $true
-                    Command = "systemctl --user restart smartcampus-kiosk.service smartcampus-operator.service; systemctl --user is-active --quiet smartcampus-kiosk.service; systemctl --user is-active --quiet smartcampus-operator.service"
-                }
+        Write-Host "[6/$phaseCount] Reloading detached kiosk and operator clients"
+        Invoke-TimedStep "Desktop client restart" {
+            Invoke-HelperDirect "jetson_exec.ps1" @{
+                NoCd = $true
+                NoVenv = $true
+                Command = "systemctl --user restart smartcampus-kiosk.service smartcampus-operator.service; systemctl --user is-active --quiet smartcampus-kiosk.service; systemctl --user is-active --quiet smartcampus-operator.service"
             }
         }
         Write-Host "Jetson deploy passed."
@@ -238,31 +224,31 @@ switch ($Action) {
         Invoke-Check
     }
     "exec" {
-        if (-not $Args -or -not ($Args -join " ").Trim()) {
+        if (-not $ForwardArgs -or -not ($ForwardArgs -join " ").Trim()) {
             throw "Usage: jetson\tools\jetson.ps1 exec `"bash command`""
         }
-        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = ($Args -join " ") }
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = ($ForwardArgs -join " ") }
     }
     "script" {
-        if ($Args.Count -ne 1) {
+        if ($ForwardArgs.Count -ne 1) {
             throw "Usage: jetson\tools\jetson.ps1 script .\path\to\script.sh"
         }
-        Invoke-HelperDirect "jetson_exec.ps1" @{ ScriptPath = $Args[0] }
+        Invoke-HelperDirect "jetson_exec.ps1" @{ ScriptPath = $ForwardArgs[0] }
     }
     "run" {
-        if (-not $Args -or -not ($Args -join " ").Trim()) {
+        if (-not $ForwardArgs -or -not ($ForwardArgs -join " ").Trim()) {
             throw "Usage: jetson\tools\jetson.ps1 run `"raw ssh command`""
         }
-        Invoke-HelperDirect "jetson_run.ps1" @{ Command = ($Args -join " ") }
+        Invoke-HelperDirect "jetson_run.ps1" @{ Command = ($ForwardArgs -join " ") }
     }
     "shell" {
-        Invoke-Helper "jetson_shell.ps1" $Args
+        Invoke-Helper "jetson_shell.ps1" $ForwardArgs
     }
     "sync" {
-        Invoke-Helper "jetson_sync.ps1" $Args
+        Invoke-Helper "jetson_sync.ps1" $ForwardArgs
     }
     "plan" {
-        Invoke-Helper "jetson_sync.ps1" (@("-PlanOnly") + $Args)
+        Invoke-Helper "jetson_sync.ps1" (@("-PlanOnly") + $ForwardArgs)
     }
     "smoke" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python jetson/tools/jetson_smoke_test.py" }
@@ -274,7 +260,7 @@ switch ($Action) {
         Invoke-Doctor
     }
     "desktop" {
-        $desktopAction = if ($Args.Count) { $Args[0].ToLowerInvariant() } else { "operator" }
+        $desktopAction = if ($ForwardArgs.Count) { $ForwardArgs[0].ToLowerInvariant() } else { "operator" }
         $allUnits = "smartcampus-telemetry.service smartcampus-engine.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service"
         switch ($desktopAction) {
             "operator" {
@@ -326,7 +312,7 @@ switch ($Action) {
         function Quote-BashArgument([string]$Value) {
             return "'" + $Value.Replace("'", "'\''") + "'"
         }
-        $remoteArgs = @($Args | ForEach-Object { Quote-BashArgument $_ }) -join " "
+        $remoteArgs = @($ForwardArgs | ForEach-Object { Quote-BashArgument $_ }) -join " "
         $remotePath = Quote-BashArgument $JetsonDefaults.RemotePath
         $command = "cd $remotePath && . .venv/bin/activate && python jetson/tools/calibrate_live_face_exposure.py"
         if ($remoteArgs) { $command += " $remoteArgs" }
@@ -339,7 +325,7 @@ switch ($Action) {
         ) "Jetson face-lighting calibration failed"
     }
     "vnc" {
-        Invoke-Helper "jetson_vnc.ps1" $Args
+        Invoke-Helper "jetson_vnc.ps1" $ForwardArgs
     }
     "help" {
         Show-Help

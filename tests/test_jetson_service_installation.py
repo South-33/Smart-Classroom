@@ -68,6 +68,11 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert "pipeline/models/person/yolo26n-pose.pt" in deploy
     assert "pipeline/models/face/adaface_ir101_webface12m.pt" in deploy
     assert "pipeline/src" in deploy
+    assert '[string[]]$ForwardArgs = @()' in deploy
+    assert '[string[]]$Args' not in deploy
+    assert "$RestartClients" not in deploy
+    assert "$phaseCount = 6" in deploy
+    assert 'Invoke-TimedStep "Desktop client restart"' in deploy
     assert "Migrating any legacy device-local model drawer" not in deploy
     assert "models/person/*.pt pipeline/models/person/" not in deploy
     assert "models/face/*.pt pipeline/models/face/" not in deploy
