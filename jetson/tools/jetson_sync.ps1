@@ -103,6 +103,7 @@ function Test-SyncExcluded {
         "web/convex/_generated/ai/",
         "web/dist/",
         "web/node_modules/",
+        "web/.vercel/",
         "output/",
         "tmp/",
         "Arducam Noise/",
@@ -231,7 +232,7 @@ try {
     $fileListText = (($plan.Files | ForEach-Object { $_.Path }) -join "`n") + "`n"
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($fileList, $fileListText, $utf8NoBom)
-    Invoke-JetsonNative "tar" @("--force-local", "-czf", $archive, "-T", $fileList) "Could not create the Jetson sync archive"
+    Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList) "Could not create the Jetson sync archive"
     $archiveSize = (Get-Item -LiteralPath $archive).Length
     Write-Host ("Archive size       : {0}" -f (Format-Bytes $archiveSize))
 

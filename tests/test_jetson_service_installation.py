@@ -42,8 +42,10 @@ def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:
 
     assert "[System.IO.File]::WriteAllText($fileList" in sync_script
     assert '-join "`n") + "`n"' in sync_script
-    assert '"--force-local", "-czf"' in sync_script
+    assert 'Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList)' in sync_script
+    assert "--force-local" not in sync_script
     assert "Set-Content -LiteralPath $fileList" not in sync_script
+    assert '        "web/.vercel/",' in sync_script
 
 
 def test_windows_sync_never_copies_or_deletes_environment_files() -> None:
