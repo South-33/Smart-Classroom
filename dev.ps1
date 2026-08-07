@@ -57,7 +57,7 @@ function Show-Help {
 
 function Require-VenvPython {
     if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
-        throw "Missing repo environment: $venvPython`nSee docs/development.md for setup."
+        throw "Missing repo environment: $venvPython`nSee docs/engineering.md for setup and repository workflow."
     }
 }
 

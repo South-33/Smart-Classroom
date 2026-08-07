@@ -11,7 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DOCUMENTS = [
     PROJECT_ROOT / "README.md",
     PROJECT_ROOT / "AGENTS.md",
-    PROJECT_ROOT / "jetson" / "README.md",
+    PROJECT_ROOT / "jetson" / "jetson.md",
     *sorted((PROJECT_ROOT / "docs").glob("*.md")),
 ]
 LOCAL_LINK = re.compile(r"\[[^\]]+\]\((?!https?://|mailto:|#)([^)#]+)(?:#[^)]+)?\)")
@@ -94,3 +94,22 @@ def test_only_root_agents_file_is_tracked() -> None:
         text=True,
     ).stdout.splitlines()
     assert tracked_agents == ["AGENTS.md"]
+
+
+def test_documentation_set_stays_intentionally_small() -> None:
+    tracked_markdown = subprocess.run(
+        ["git", "ls-files", "*.md"],
+        cwd=PROJECT_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    assert sorted(tracked_markdown) == sorted(
+        [
+            "AGENTS.md",
+            "README.md",
+            "docs/cameras.md",
+            "docs/engineering.md",
+            "jetson/jetson.md",
+        ]
+    )

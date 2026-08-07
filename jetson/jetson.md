@@ -1,0 +1,174 @@
+# Jetson operations
+
+This is the operator manual for the SmartCampus Jetson. General engineering rules live in [`../docs/engineering.md`](../docs/engineering.md); all camera hardware, exposure, calibration, and camera-specific troubleshooting live in [`../docs/cameras.md`](../docs/cameras.md).
+
+## Normal workflow
+
+Connection settings are machine-local and belong in ignored `.codex/jetson.env` using `jetson/env.example` as the template.
+
+```powershell
+.\dev.ps1 jetson doctor
+.\dev.ps1 jetson plan
+.\dev.ps1 jetson deploy
+.\dev.ps1 jetson health
+```
+
+`jetson deploy` intentionally follows one path every time:
+
+1. verify SSH, checkout, venv, and `pipeline/src` import;
+2. sync the safe source payload while preserving device-local models and credentials;
+3. regenerate ignored `.codex/jetson_production_config.json`;
+4. refresh SmartCampus user-service launchers;
+5. run smoke, acceleration, and physical-camera checks, then wait for the engine to become ready;
+6. reload kiosk and operator clients.
+
+The existing TensorRT engine is reused unless a rebuild is explicitly requested. A blank Jetson or intentional model refresh can transfer the large pipeline model payload with the sync helper's `-WithPipelineModels -ForceLarge` options; normal deploys do not resend those files.
+
+## Services and displays
+
+The Jetson runs five user services:
+
+| Service | Responsibility |
+|---|---|
+| `smartcampus-telemetry.service` | bounded operational health history |
+| `smartcampus-engine.service` | production cameras, inference, identity/enrollment, doorway state, IPC |
+| `smartcampus-kiosk.service` | physical 1024×600 kiosk client on `DISPLAY=:0` |
+| `smartcampus-operator-display.service` | independent Xvfb/XFCE desktop on `DISPLAY=:1` |
+| `smartcampus-operator.service` | operator client inside the independent desktop |
+
+The independent operator desktop prevents remote window management from disturbing the physical kiosk.
+
+```powershell
+.\dev.ps1 jetson vnc
+.\dev.ps1 jetson vnc screen
+.\dev.ps1 jetson desktop status
+.\dev.ps1 jetson desktop logs
+```
+
+`vnc` opens the independent operator session. `vnc screen` mirrors the physical display for visual verification.
+
+## Health and logs
+
+Use the single health command first:
+
+```powershell
+.\dev.ps1 jetson health
+```
+
+It checks expected services, engine/IPC state, current telemetry, remote-access endpoints, process memory, and recent service failures. A healthy deployment must report a running engine and fresh telemetry.
+
+For direct status inspection:
+
+```powershell
+.\dev.ps1 jetson exec "cat /dev/shm/smartcampus/status.json"
+```
+
+For deeper repeatable probes, use the scripts under `jetson/tools/`, especially `probe_stack.sh` and `soak_probe.sh`.
+
+`smartcampus-telemetry.service` stores only an allowlisted operational summary in `~/.local/state/smartcampus/telemetry/engine-health.jsonl`. It must never persist identities, tracks, passage events, frames, or images. Missing or stale telemetry is a health failure.
+
+## Acceleration and hardware checks
+
+Normal deploy performs these automatically. Run them directly only when diagnosing the device:
+
+```bash
+python jetson/tools/check_runtime_acceleration.py
+python jetson/tools/camera_diagnostics.py --config .codex/jetson_production_config.json
+```
+
+Do not trust a performance comparison until TensorRT/CUDA availability has been verified. Camera diagnostics require temporary exclusive ownership of the UVC devices; see [`../docs/cameras.md`](../docs/cameras.md) before changing camera behavior.
+
+## Power and memory safety
+
+Production qualification uses:
+
+- NVIDIA supported 25 W mode;
+- `nvfancontrol` cool profile;
+- GPU ceiling `816 MHz`;
+- EMC `3199 MHz`;
+- CPU DVFS/idle enabled;
+- engine systemd bounds of 6 GiB high / 6.5 GiB maximum;
+- `MALLOC_ARENA_MAX=2`;
+- `PYTORCH_CUDA_ALLOC_CONF=garbage_collection_threshold:0.80,max_split_size_mb:128`.
+
+Never select the 918 MHz GPU profile for SmartCampus validation. OC3 is cumulative, so compare its count before and after a performance run; a new OC3 event invalidates the run.
+
+The opt-in performance lease may set CPU governors to `performance`, but it must restore the exact previous governors and must not alter the validated GPU/EMC boundary. Do not add periodic `torch.cuda.empty_cache()` or full garbage collection to the frame loop as a memory workaround.
+
+## Model/checkpoint maintenance
+
+Face embeddings are tied to the checkpoint and preprocessing contract. Do not point the engine at a new AdaFace checkpoint while keeping embeddings produced by a different checkpoint/color contract.
+
+Before a WebFace12M rebuild, audit that active identity source media is still readable:
+
+```bash
+python jetson/tools/migrate_adaface_webface12m.py --audit-sources
+```
+
+The migration is fail-closed: missing or corrupt source media prevents the cutover. To apply an authorized rebuild, stop only the engine, run the migration, then restart it:
+
+```bash
+systemctl --user stop smartcampus-engine.service
+python jetson/tools/migrate_adaface_webface12m.py --apply
+systemctl --user start smartcampus-engine.service
+```
+
+The legacy global reset is not a normal checkpoint-change tool. Use it only for an explicitly authorized full identity reset:
+
+```bash
+systemctl --user stop smartcampus-engine.service
+python jetson/tools/reset_enrollment_identities.py --apply --confirm DELETE_ALL_IDENTITIES
+systemctl --user start smartcampus-engine.service
+```
+
+After any checkpoint change, revalidate genuine, impostor, and liveness behavior with independent replay data before treating the matcher as production-ready.
+
+## Soak qualification
+
+For long production qualification:
+
+```bash
+python jetson/tools/soak_jetson_kiosk_stack.py \
+  --duration-hours 18 \
+  --interval-seconds 10 \
+  --output output/soak/production-18h.json
+```
+
+A production soak should fail on any of these conditions:
+
+- engine restart, OOM/NvMap/CUDA failure, CPU inference fallback, or new OC3;
+- unbounded queue or memory growth;
+- stable engine RSS growth greater than 256 MiB;
+- final 30-minute detector p50 more than 15% worse than the first stable window;
+- final normalized combined FPS below 90% of the initial stable value;
+- sustained temperature at or above 70 °C;
+- camera-reader restart or unrecovered camera failure.
+
+When qualifying enrollment changes, also verify that enrollment becomes matchable without an engine restart, live throughput returns to baseline, and the live engine remains the only GPU/model owner.
+
+Historical benchmark/soak reports belong in generated `output/` or Git history; this manual keeps only the current acceptance criteria.
+
+## Recovery
+
+Capture children are expected to recover independently. Restart the complete engine only for an unrecoverable engine/GPU/model fault:
+
+```bash
+systemctl --user restart smartcampus-engine.service
+journalctl --user -u smartcampus-engine.service -n 200 --no-pager
+```
+
+If the engine reports offline while its systemd service is active, inspect the fatal error/status first. Do not launch a second camera/model process beside the production engine.
+
+The operator and kiosk can be restarted independently without changing the engine PID/model ownership:
+
+```bash
+systemctl --user restart smartcampus-operator.service
+systemctl --user restart smartcampus-kiosk.service
+```
+
+Offline point-to-point links:
+
+- direct Ethernet: Windows `192.168.77.1`, Jetson `192.168.77.2`;
+- NVIDIA USB/RNDIS: Windows `192.168.55.100`, Jetson `192.168.55.1`.
+
+Do not configure a gateway on either point-to-point profile.
