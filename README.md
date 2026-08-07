@@ -8,28 +8,16 @@ Instead of treating a doorway like a single face-recognition camera, SmartCampus
 
 ```mermaid
 flowchart LR
-    A[Inside camera] --> Y[YOLO26n-Pose<br/>person detection]
-    B[Outside camera] --> Y
+    A[Inside camera] --> T[Detect + track people]
+    B[Outside camera] --> T
 
-    Y --> T[ByteTrack<br/>person tracks]
+    T --> M[Understand doorway movement]
+    T --> F[Recognize face when visible]
 
-    T --> D[Doorway / passage<br/>reasoning]
-    T --> H[Tracked-person<br/>head crop]
+    M --> E[Entry / exit event]
+    F --> E
 
-    H --> F[SCRFD<br/>face detection + alignment]
-    F --> E[AdaFace IR101<br/>identity embedding]
-    E --> I[Identity matcher]
-
-    D --> R[Entry / exit event]
-    I --> R
-
-    R --> O[Operator UI]
-    R --> K[Local kiosk]
-
-    W[Phone / browser enrollment] --> C[Hosted source images]
-    C --> F
-    E --> V[Verified identity templates]
-    V --> I
+    E --> U[Operator + kiosk]
 ```
 
 The key idea is that **identity** and **movement through the doorway** are separate signals. A face match says who a person probably is; the dual-camera passage pipeline determines whether they actually crossed from outside to inside or the reverse.
@@ -81,20 +69,9 @@ These are **system measurements from the current deployed doorway hardware**, no
 ## How an entry event is produced
 
 ```mermaid
-sequenceDiagram
-    participant O as Outside camera
-    participant J as Jetson pipeline
-    participant I as Inside camera
-    participant M as Identity matcher
-    participant U as Operator / kiosk
-
-    O->>J: person approaches doorway
-    J->>J: detect + track person
-    J->>M: evaluate usable face frames
-    M-->>J: identity / unknown
-    I->>J: corresponding inside-side track
-    J->>J: reconcile direction + handoff
-    J-->>U: entry or exit event + identity state
+flowchart LR
+    A[Seen outside] --> B[Tracked through doorway] --> C[Seen inside] --> D[ENTRY]
+    E[Seen inside] --> F[Tracked through doorway] --> G[Seen outside] --> H[EXIT]
 ```
 
 This is why the project uses two cameras: it can reason about a **transition between sides of the doorway**, rather than guessing direction from a single frame.
@@ -105,12 +82,10 @@ Enrollment is designed to work from a phone or browser.
 
 ```mermaid
 flowchart LR
-    U[User opens enrollment page] --> S[Continuous head sweep]
-    S --> Q[Quality + pose selection]
-    Q --> H[Hosted source images]
-    H --> J[Jetson SCRFD + AdaFace]
-    J --> V[Verified identity templates]
-    V --> L[Live matcher]
+    U[Phone / browser] --> S[Move head through the guided sweep]
+    S --> P[Keep the best representative poses]
+    P --> J[Jetson verifies + embeds faces]
+    J --> R[Identity ready for live recognition]
 ```
 
 The browser captures multiple representative head poses while the user moves naturally. Source images are retained so identity embeddings can be rebuilt if the recognition model or preprocessing contract changes later.
