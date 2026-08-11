@@ -54,3 +54,15 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
     assert controls["gain"] == 16_000
     assert controls["auto_exposure"] == 1
     assert controls["backlight_compensation"] == 0
+
+    profiles = generated["camera"]["profiles"]
+    inside_adaptive = profiles["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]
+    assert inside_adaptive["target_shutter_exposure"] == 100
+    assert inside_adaptive["max_shutter_exposure"] == 200
+    assert inside_adaptive["min_exposure"] == 25
+    assert inside_adaptive["control_response_offset"] == 63.0
+
+    outside_adaptive = profiles["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]
+    assert outside_adaptive["target_shutter_exposure"] == 80
+    assert outside_adaptive["max_shutter_exposure"] == 180
+    assert outside_adaptive["exposure_response_power"] == 1.639372

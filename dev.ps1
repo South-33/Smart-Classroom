@@ -267,12 +267,15 @@ try {
             Require-VenvPython
             $entryAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "record" }
             $entryArgs = if ($ActionArgs.Count -gt 1) { @($ActionArgs[1..($ActionArgs.Count - 1)]) } else { @() }
+            if ($entryAction -eq "inspect") {
+                Invoke-NativeChecked $venvPython (@("-m", "entry.inspect") + $entryArgs) "Entry command failed"
+                break
+            }
             $entryScript = switch ($entryAction) {
                 "record" { "entry/record.py" }
                 "evaluate" { "entry/evaluate.py" }
                 "raw" { "entry/evaluate_raw.py" }
                 "calibrate" { "entry/calibrate.py" }
-                "inspect" { "entry/inspect.py" }
                 default { throw "Usage: .\dev.ps1 entry record|evaluate|raw|calibrate|inspect [args]" }
             }
             Invoke-NativeChecked $venvPython (@($entryScript) + $entryArgs) "Entry command failed"

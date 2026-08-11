@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import itertools
 from typing import Iterable, Literal, Sequence
 
@@ -582,6 +582,7 @@ class PassageReconciler:
         self._events: list[PassageEvent] = []
         self._next_event = itertools.count()
         self._recently_consumed: dict[tuple[str, int], tuple[float, MotionState]] = {}
+        self._track_identities: dict[tuple[str, int], tuple[str, float | None]] = {}
 
     @property
     def events(self) -> tuple[PassageEvent, ...]:
@@ -591,6 +592,17 @@ class PassageReconciler:
         """Ingest evidence and return events emitted by this observation."""
         if not self.policy.enabled or evidence.confidence < self.policy.minimum_confidence:
             return ()
+        self._prune_track_identities(evidence.timestamp_ms)
+        known_label = _known_label(evidence)
+        if known_label is not None:
+            self._remember_track_identity(
+                evidence.slot_id,
+                evidence.track_id,
+                known_label,
+                evidence.timestamp_ms,
+            )
+        else:
+            evidence = self._enrich_evidence(evidence)
         emitted = self._expire(evidence.timestamp_ms)
         direction = _direction_for(evidence)
         if direction is None:
@@ -629,10 +641,45 @@ class PassageReconciler:
         emitted.append(event)
         return tuple(emitted)
 
-    def resolve_identity(self, slot_id: str, track_id: int, label: str) -> bool:
-        if not self.policy.enabled or self.policy.shadow_only:
+    def resolve_identity(
+        self,
+        slot_id: str,
+        track_id: int,
+        label: str,
+        *,
+        timestamp_ms: float | None = None,
+    ) -> bool:
+        """Remember a track identity and backfill matching passage history.
+
+        Face evidence can become accepted before or after the precise frame on
+        which a handoff is confirmed.  Keeping the identity on the local track
+        lets later motion evidence inherit it, while replacing immutable saved
+        events makes the public passage history converge to the same answer.
+        """
+        if not self.policy.enabled:
             return False
-        return self.occupancy.resolve_identity(slot_id, track_id, label)
+        normalized = str(label).strip()
+        if not normalized:
+            return False
+        key = (slot_id, track_id)
+        existing = self._track_identities.get(key)
+        if existing is not None and existing[0] != normalized:
+            return False
+        remembered = self._remember_track_identity(
+            slot_id,
+            track_id,
+            normalized,
+            timestamp_ms,
+        )
+        pending = [self._enrich_event(event) for event in self._pending]
+        events = [self._enrich_event(event) for event in self._events]
+        history_changed = pending != self._pending or events != self._events
+        self._pending = pending
+        self._events = events
+        occupancy_changed = False
+        if not self.policy.shadow_only:
+            occupancy_changed = self.occupancy.resolve_identity(slot_id, track_id, normalized)
+        return remembered or history_changed or occupancy_changed
 
     def ensure_inside_identity(
         self,
@@ -664,6 +711,77 @@ class PassageReconciler:
             "events": events,
             "last_event": None if not events else events[-1],
             "occupancy": self.occupancy.payload(),
+        }
+
+    def _remember_track_identity(
+        self,
+        slot_id: str,
+        track_id: int,
+        label: str,
+        timestamp_ms: float | None,
+    ) -> bool:
+        key = (slot_id, track_id)
+        previous = self._track_identities.get(key)
+        if previous is not None and previous[0] != label:
+            return False
+        changed = previous is None
+        previous_seen = None if previous is None else previous[1]
+        if timestamp_ms is None:
+            last_seen = previous_seen
+        elif previous_seen is None:
+            last_seen = timestamp_ms
+        else:
+            last_seen = max(previous_seen, timestamp_ms)
+        self._track_identities[key] = (label, last_seen)
+        return changed
+
+    def _enrich_evidence(self, evidence: MotionEvidence) -> MotionEvidence:
+        if _known_label(evidence) is not None:
+            return evidence
+        identity = self._track_identities.get((evidence.slot_id, evidence.track_id))
+        if identity is None:
+            return evidence
+        label, last_seen = identity
+        self._track_identities[(evidence.slot_id, evidence.track_id)] = (
+            label,
+            evidence.timestamp_ms
+            if last_seen is None
+            else max(last_seen, evidence.timestamp_ms),
+        )
+        return replace(evidence, identity_label=label, identity_confident=True)
+
+    def _enrich_event(self, event: PassageEvent) -> PassageEvent:
+        source = self._enrich_evidence(event.source)
+        arrival = None if event.arrival is None else self._enrich_evidence(event.arrival)
+        labels = {
+            label
+            for label in (
+                event.identity_label,
+                _known_label(source),
+                None if arrival is None else _known_label(arrival),
+            )
+            if label is not None
+        }
+        identity_label = next(iter(labels)) if len(labels) == 1 else None
+        if (
+            source == event.source
+            and arrival == event.arrival
+            and identity_label == event.identity_label
+        ):
+            return event
+        return replace(
+            event,
+            source=source,
+            arrival=arrival,
+            identity_label=identity_label,
+        )
+
+    def _prune_track_identities(self, now_ms: float) -> None:
+        cutoff_ms = now_ms - max(60_000.0, self.policy.pending_ttl_ms * 2.0)
+        self._track_identities = {
+            key: identity
+            for key, identity in self._track_identities.items()
+            if identity[1] is None or identity[1] >= cutoff_ms
         }
 
     def _upsert_pending(self, direction: PassageDirection, evidence: MotionEvidence) -> None:

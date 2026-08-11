@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ConvexProvider, ConvexReactClient, useAction, useMutation } from "convex/react";
+import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
+import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import {
@@ -41,6 +41,21 @@ type StudentEnrollmentSession = {
   coverage: CoverageBucket[];
   result?: EnrollmentResult | null;
 };
+
+type HostedSessionStatus = {
+  status: "created" | "uploading" | "uploaded" | "processing" | "completed" | "failed" | "canceled";
+  frameCount: number;
+  acceptedCount: number;
+  targetCount: number;
+  savedEmbeddingCount: number;
+  templateEmbeddingCount: number;
+  qualityScore?: number;
+  latestRejectionReason?: string;
+  error?: string;
+  updatedAt: number;
+};
+
+type SessionStateSetter = Dispatch<SetStateAction<StudentEnrollmentSession | null>>;
 
 type EnrollmentResult = {
   ok: boolean;
@@ -571,72 +586,16 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
   const createUploadUrls = useAction(api.r2.createFrameUploadUrls);
   const markFramesUploaded = useMutation(api.enrollment.markFramesUploaded);
 
-  async function waitForHostedProcessing(
-    sessionId: Id<"enrollmentSessions">,
-    baseSession: StudentEnrollmentSession,
-    setSession: (session: StudentEnrollmentSession | null) => void,
-    setUploadProgress: (progress: UploadProgress) => void,
-  ) {
-    for (let attempt = 0; attempt < 180; attempt += 1) {
-      let liveSession;
-      try {
-        liveSession = await convexClient!.query(api.enrollment.getSessionStatus, { sessionId });
-      } catch {
-        if (attempt === 179) throw new Error("We couldn't confirm that the enrollment was saved. Please retry saving.");
-        await new Promise((resolve) => window.setTimeout(resolve, 1000));
-        continue;
-      }
-      if (!liveSession) throw new Error("We couldn't find the enrollment after upload. Please retry saving.");
-
-      const nextSession: StudentEnrollmentSession = {
-        ...baseSession,
-        status: liveSession.status,
-        updated_at: new Date(liveSession.updatedAt).toISOString(),
-        frame_count: liveSession.frameCount,
-        accepted_count: liveSession.acceptedCount,
-        target_count: liveSession.targetCount,
-        saved_embedding_count: liveSession.savedEmbeddingCount,
-        template_embedding_count: liveSession.templateEmbeddingCount,
-        quality_score: liveSession.qualityScore ?? null,
-        latest_rejection_reason: null,
-        error: null,
-      };
-      setSession(nextSession);
-
-      if (liveSession.status === "completed") {
-        setUploadProgress({
-          phase: "completed",
-          message: "Enrollment completed successfully!",
-          current: liveSession.savedEmbeddingCount,
-          total: liveSession.targetCount,
-        });
-        return;
-      }
-      if (liveSession.status === "failed") {
-        setUploadProgress({
-          phase: "failed",
-          message: "Couldn't finish saving",
-          current: liveSession.acceptedCount,
-          total: liveSession.targetCount,
-        });
-        throw new Error("We couldn't finish saving this enrollment. Please retry saving.");
-      }
-
-      setUploadProgress({
-        phase: "processing",
-        message: "Saving enrollment...",
-        current: liveSession.acceptedCount || liveSession.frameCount,
-        total: liveSession.targetCount,
-      });
-      await new Promise((resolve) => window.setTimeout(resolve, 1000));
-    }
-    throw new Error("Saving is taking longer than expected. Please retry saving.");
-  }
+  const [activeSessionId, setActiveSessionId] = useState<Id<"enrollmentSessions"> | null>(null);
+  const liveSession = useQuery(
+    api.enrollment.getSessionStatus,
+    activeSessionId ? { sessionId: activeSessionId } : "skip",
+  ) as HostedSessionStatus | null | undefined;
 
   async function uploadFrames(
     frames: CapturedFrame[],
     label: string,
-    setSession: (session: StudentEnrollmentSession | null) => void,
+    setSession: SessionStateSetter,
     setUploadProgress: (progress: UploadProgress) => void,
   ) {
     setUploadProgress({ phase: "creating", message: "Connecting to system...", current: 0, total: frames.length });
@@ -650,6 +609,7 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       20000,
       "Connecting to system..."
     );
+    setActiveSessionId(sessionId as Id<"enrollmentSessions">);
     const baseSession: StudentEnrollmentSession = {
       session_id: sessionId,
       label,
@@ -743,21 +703,26 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       current: frames.length,
       total: frames.length,
     });
-    await waitForHostedProcessing(sessionId as Id<"enrollmentSessions">, {
-      ...baseSession,
-      status: "uploaded",
-      video_bytes: frames.reduce((total, frame) => total + frame.blob.size, 0),
-      frame_count: frames.length,
-      updated_at: new Date().toISOString(),
-    }, setSession, setUploadProgress);
   }
 
-  return <StudentCapture storageMode="convex-r2" uploadFramesOverride={uploadFrames} ux={ux} />;
+  return (
+    <StudentCapture
+      storageMode="convex-r2"
+      uploadFramesOverride={uploadFrames}
+      hostedSessionId={activeSessionId}
+      hostedSessionStatus={liveSession}
+      onHostedSessionReset={() => setActiveSessionId(null)}
+      ux={ux}
+    />
+  );
 }
 
 function StudentCapture({
   storageMode,
   uploadFramesOverride,
+  hostedSessionId,
+  hostedSessionStatus,
+  onHostedSessionReset,
   ux = "standard",
 }: {
   storageMode: "fastapi" | "convex-r2";
@@ -765,9 +730,12 @@ function StudentCapture({
   uploadFramesOverride?: (
     frames: CapturedFrame[],
     label: string,
-    setSession: (session: StudentEnrollmentSession | null) => void,
+    setSession: SessionStateSetter,
     setUploadProgress: (progress: UploadProgress) => void,
   ) => Promise<void>;
+  hostedSessionId?: Id<"enrollmentSessions"> | null;
+  hostedSessionStatus?: HostedSessionStatus | null;
+  onHostedSessionReset?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraRef = useRef<HTMLElement | null>(null);
@@ -831,6 +799,7 @@ function StudentCapture({
     setNameConfirmed(false);
     setStudentId("");
     setSession(null);
+    onHostedSessionReset?.();
     setSweepOnboardingStarted(false);
     setError(null);
     setAcceptedFrameCount(0);
@@ -858,6 +827,68 @@ function StudentCapture({
     current: 0,
     total: TARGET_FRAME_COUNT,
   });
+
+  useEffect(() => {
+    if (!hostedSessionId || !hostedSessionStatus) return;
+    setSession((current) => {
+      if (!current || current.session_id !== hostedSessionId) return current;
+      return {
+        ...current,
+        status: hostedSessionStatus.status,
+        updated_at: new Date(hostedSessionStatus.updatedAt).toISOString(),
+        frame_count: hostedSessionStatus.frameCount,
+        accepted_count: hostedSessionStatus.acceptedCount,
+        target_count: hostedSessionStatus.targetCount,
+        saved_embedding_count: hostedSessionStatus.savedEmbeddingCount,
+        template_embedding_count: hostedSessionStatus.templateEmbeddingCount,
+        quality_score: hostedSessionStatus.qualityScore ?? null,
+        latest_rejection_reason: hostedSessionStatus.latestRejectionReason ?? null,
+        error: hostedSessionStatus.error ?? null,
+      };
+    });
+
+    if (hostedSessionStatus.status === "created" || hostedSessionStatus.status === "uploading") {
+      return;
+    }
+    if (hostedSessionStatus.status === "completed") {
+      setUploadProgress({
+        phase: "completed",
+        message: "Enrollment completed successfully!",
+        current: hostedSessionStatus.savedEmbeddingCount,
+        total: hostedSessionStatus.targetCount,
+      });
+    } else if (hostedSessionStatus.status === "failed") {
+      setUploadProgress({
+        phase: "failed",
+        message: "Couldn't finish saving",
+        current: hostedSessionStatus.acceptedCount,
+        total: hostedSessionStatus.targetCount,
+      });
+    } else {
+      setUploadProgress({
+        phase: "processing",
+        message: "Saving enrollment...",
+        current: hostedSessionStatus.acceptedCount || hostedSessionStatus.frameCount,
+        total: hostedSessionStatus.targetCount,
+      });
+    }
+  }, [hostedSessionId, hostedSessionStatus]);
+
+  useEffect(() => {
+    if (!hostedSessionId || hostedSessionStatus?.status === "completed" || hostedSessionStatus?.status === "failed") {
+      return;
+    }
+    const timeoutId = window.setTimeout(() => {
+      setUploadProgress({
+        phase: "failed",
+        message: "Saving is taking longer than expected",
+        current: uploadProgress.current,
+        total: uploadProgress.total || TARGET_FRAME_COUNT,
+      });
+      setError("Saving is taking longer than expected. Please retry saving.");
+    }, 180000);
+    return () => window.clearTimeout(timeoutId);
+  }, [hostedSessionId, hostedSessionStatus?.status]);
 
   const activeStep = CAPTURE_STEPS[Math.min(activeStepIndex, CAPTURE_STEPS.length - 1)];
   let guidanceLabel = captureGuidanceLabel(capturing, guidance, activeStep, modelReady, cameraReady);
@@ -1029,6 +1060,7 @@ function StudentCapture({
     setCaptureFlash(null);
     setGuidance(null);
     setSession(null);
+    onHostedSessionReset?.();
     setError(null);
     setUploadProgress({ phase: "idle", message: "Capturing guided frames", current: 0, total: TARGET_FRAME_COUNT });
     setCapturing(true);
@@ -1591,6 +1623,7 @@ function StudentCapture({
                   if (uploadProgress.phase === "failed" && acceptedFrameCount >= TARGET_FRAME_COUNT) {
                     setError(null);
                     setSession(null);
+                    onHostedSessionReset?.();
                     setUploadProgress({ phase: "idle", message: "", current: 0, total: TARGET_FRAME_COUNT });
                     if (ux === "sweep") void finishSweep();
                     else void finishCapture();

@@ -3,6 +3,23 @@ import { mutation, query } from "./_generated/server";
 import { sessionStatus } from "./schema";
 
 const PROCESSING_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
+const DEFAULT_TARGET_COUNT = 7;
+const MAX_TARGET_COUNT = 64;
+const MAX_LABEL_LENGTH = 128;
+const MAX_METADATA_LENGTH = 256;
+
+function requireWorkerToken(token: string | undefined) {
+  const expectedToken = process.env.MODEL_WORKER_TOKEN;
+  if (!expectedToken || token !== expectedToken) throw new Error("Invalid worker token");
+}
+
+function optionalMetadata(value: string | undefined, field: string): string | undefined {
+  const trimmed = value?.trim();
+  if (trimmed && trimmed.length > MAX_METADATA_LENGTH) {
+    throw new Error(`${field} is too long`);
+  }
+  return trimmed || undefined;
+}
 
 export const createSession = mutation({
   args: {
@@ -12,15 +29,23 @@ export const createSession = mutation({
     targetCount: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    const studentId = args.studentId.trim();
+    if (!studentId || studentId.length > MAX_LABEL_LENGTH) {
+      throw new Error(`Student ID must be 1-${MAX_LABEL_LENGTH} characters`);
+    }
+    const targetCount = args.targetCount ?? DEFAULT_TARGET_COUNT;
+    if (!Number.isInteger(targetCount) || targetCount < 1 || targetCount > MAX_TARGET_COUNT) {
+      throw new Error(`Target count must be an integer between 1 and ${MAX_TARGET_COUNT}`);
+    }
     const now = Date.now();
     return await ctx.db.insert("enrollmentSessions", {
-      studentId: args.studentId.trim(),
+      studentId,
       status: "created",
-      sourceName: args.sourceName,
-      deviceLabel: args.deviceLabel,
+      sourceName: optionalMetadata(args.sourceName, "Source name"),
+      deviceLabel: optionalMetadata(args.deviceLabel, "Device label"),
       frameCount: 0,
       acceptedCount: 0,
-      targetCount: args.targetCount ?? 7,
+      targetCount,
       savedEmbeddingCount: 0,
       templateEmbeddingCount: 0,
       sourceMediaState: "pending",
@@ -36,7 +61,7 @@ export const createSession = mutation({
 export const getSessionStatus = query({
   args: { sessionId: v.id("enrollmentSessions") },
   handler: async (ctx, args) => {
-    const session = await ctx.db.get(args.sessionId);
+    const session = await ctx.db.get("enrollmentSessions", args.sessionId);
     if (!session) return null;
     return {
       status: session.status,
@@ -46,6 +71,8 @@ export const getSessionStatus = query({
       savedEmbeddingCount: session.savedEmbeddingCount,
       templateEmbeddingCount: session.templateEmbeddingCount,
       qualityScore: session.qualityScore,
+      latestRejectionReason: session.latestRejectionReason,
+      error: session.error,
       updatedAt: session.updatedAt,
     };
   },
@@ -53,14 +80,12 @@ export const getSessionStatus = query({
 
 export const listUploadedSessionsForWorker = query({
   args: {
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
     limit: v.optional(v.number()),
+    now: v.number(),
   },
   handler: async (ctx, args) => {
-    const expectedToken = process.env.MODEL_WORKER_TOKEN;
-    if (expectedToken && args.workerToken !== expectedToken) {
-      throw new Error("Invalid worker token");
-    }
+    requireWorkerToken(args.workerToken);
     const limit = Math.max(1, Math.min(args.limit ?? 5, 20));
     const uploaded = await ctx.db
       .query("enrollmentSessions")
@@ -69,7 +94,7 @@ export const listUploadedSessionsForWorker = query({
       .take(limit);
     if (uploaded.length >= limit) return uploaded;
 
-    const staleBefore = Date.now() - PROCESSING_CLAIM_TIMEOUT_MS;
+    const staleBefore = args.now - PROCESSING_CLAIM_TIMEOUT_MS;
     const staleProcessing = await ctx.db
       .query("enrollmentSessions")
       .withIndex("by_status_processing_started_at", (q) =>
@@ -88,14 +113,11 @@ export const listUploadedSessionsForWorker = query({
  */
 export const listCompletedSessionsForWorker = query({
   args: {
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
     limit: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const expectedToken = process.env.MODEL_WORKER_TOKEN;
-    if (expectedToken && args.workerToken !== expectedToken) {
-      throw new Error("Invalid worker token");
-    }
+    requireWorkerToken(args.workerToken);
     return await ctx.db
       .query("enrollmentSessions")
       .withIndex("by_status", (q) => q.eq("status", "completed"))
@@ -107,13 +129,10 @@ export const listCompletedSessionsForWorker = query({
 export const getSessionForWorker = query({
   args: {
     sessionId: v.id("enrollmentSessions"),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const expectedToken = process.env.MODEL_WORKER_TOKEN;
-    if (expectedToken && args.workerToken !== expectedToken) {
-      throw new Error("Invalid worker token");
-    }
+    requireWorkerToken(args.workerToken);
     const session = await ctx.db.get(args.sessionId);
     if (!session) return null;
     const frames = await ctx.db
@@ -140,10 +159,13 @@ export const markFramesUploaded = mutation({
   },
   handler: async (ctx, args) => {
     const now = Date.now();
-    const session = await ctx.db.get(args.sessionId);
+    const session = await ctx.db.get("enrollmentSessions", args.sessionId);
     if (!session) throw new Error("Enrollment session not found");
     if (session.status !== "created" && session.status !== "uploading") {
       throw new Error(`Enrollment session cannot accept uploaded frames (status=${session.status})`);
+    }
+    if (!Number.isInteger(session.targetCount) || args.frames.length !== session.targetCount || args.frames.length > MAX_TARGET_COUNT) {
+      throw new Error("Uploaded frame count does not match the session target");
     }
     const sessionPrefix = `enrollment/${args.sessionId}/`;
     const reservedFrames = await ctx.db
@@ -206,13 +228,10 @@ export const claimUploadedSessionForWorker = mutation({
   args: {
     sessionId: v.id("enrollmentSessions"),
     claimId: v.string(),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const expectedToken = process.env.MODEL_WORKER_TOKEN;
-    if (expectedToken && args.workerToken !== expectedToken) {
-      throw new Error("Invalid worker token");
-    }
+    requireWorkerToken(args.workerToken);
     const claimId = args.claimId.trim();
     if (claimId.length < 16 || claimId.length > 128) {
       throw new Error("Invalid enrollment processing claim");
@@ -243,13 +262,10 @@ export const renewProcessingClaimForWorker = mutation({
   args: {
     sessionId: v.id("enrollmentSessions"),
     claimId: v.string(),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const expectedToken = process.env.MODEL_WORKER_TOKEN;
-    if (expectedToken && args.workerToken !== expectedToken) {
-      throw new Error("Invalid worker token");
-    }
+    requireWorkerToken(args.workerToken);
     const session = await ctx.db.get(args.sessionId);
     if (!session) return { renewed: false, status: "missing" };
     if (
@@ -279,13 +295,10 @@ export const updateProcessingStatus = mutation({
     latestRejectionReason: v.optional(v.string()),
     error: v.optional(v.string()),
     processingClaimId: v.optional(v.string()),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const expectedToken = process.env.MODEL_WORKER_TOKEN;
-    if (expectedToken && args.workerToken !== expectedToken) {
-      throw new Error("Invalid worker token");
-    }
+    requireWorkerToken(args.workerToken);
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Enrollment session not found");
     if (args.status === "processing") {
@@ -337,11 +350,10 @@ export const retrySessionForWorker = mutation({
     sessionId: v.id("enrollmentSessions"),
     claimId: v.optional(v.string()),
     force: v.optional(v.boolean()),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const expectedToken = process.env.MODEL_WORKER_TOKEN;
-    if (expectedToken && args.workerToken !== expectedToken) throw new Error("Invalid worker token");
+    requireWorkerToken(args.workerToken);
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Enrollment session not found");
     if (session.status !== "failed" && session.status !== "processing") {

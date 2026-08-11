@@ -14,6 +14,9 @@ import numpy as np
 
 KIOSK_WIDTH = 600
 KIOSK_HEIGHT = 1024
+# The physical LCD is a portrait display. Camera B is the outside Arducam;
+# keep it in the top pane so the doorway view is immediately visible.
+PORTRAIT_CAMERA_ORDER = ("B", "A")
 
 
 def attendance_panel_height(height: int) -> int:
@@ -327,7 +330,7 @@ def portrait_canvas(
     """
     first_height = portrait_pane_height(height)
     canvas = np.zeros((height, width, 3), dtype=np.uint8)
-    for index, slot_id in enumerate(("A", "B")):
+    for index, slot_id in enumerate(PORTRAIT_CAMERA_ORDER):
         top = index * first_height
         frame = latest_frames[slot_id]
         if frame is None:
@@ -370,6 +373,7 @@ __all__ = [
     "KIOSK_HEIGHT",
     "KIOSK_WIDTH",
     "portrait_attendance_height",
+    "PORTRAIT_CAMERA_ORDER",
     "portrait_canvas",
     "portrait_pane_height",
     "rotate_canvas",

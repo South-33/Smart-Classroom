@@ -60,35 +60,28 @@ def _target(name: str, profile_id: str, bounds: tuple[int, int]) -> CameraTarget
     return CameraTarget(0, name, camera, profile_id, profile, bounds, 313)
 
 
-def test_elp_sweep_matches_shorter_shutters_with_more_gain() -> None:
+def test_elp_sweep_matches_motion_safe_shutters_with_calibrated_gain() -> None:
     candidates = generate_exposure_candidates(
         _target("16MP USB Camera", "jetson_16mp_usb_720p25_mjpg", (0, 100))
     )
 
-    assert ExposureCandidate(313, 12) in candidates
-    assert ExposureCandidate(250, 25) in candidates
-    assert ExposureCandidate(200, 38) in candidates
-    assert ExposureCandidate(160, 50) in candidates
+    assert ExposureCandidate(100, 25) in candidates
+    assert ExposureCandidate(80, 43) in candidates
+    assert ExposureCandidate(60, 78) in candidates
+    assert max(candidate.shutter for candidate in candidates) == 100
     assert all(0 <= candidate.gain <= 100 for candidate in candidates)
 
 
-def test_arducam_sweep_uses_minimum_gain_and_short_shutters() -> None:
+def test_arducam_sweep_uses_calibrated_gain_and_short_shutters() -> None:
     candidates = generate_exposure_candidates(
         _target("Arducam B0497", "jetson_arducam_b0497_1080p60_yuyv", (100, 20_000))
     )
 
-    assert [candidate.shutter for candidate in candidates] == [
-        5,
-        10,
-        18,
-        25,
-        40,
-        60,
-        100,
-        150,
-        180,
-    ]
-    assert {candidate.gain for candidate in candidates} == {100}
+    assert ExposureCandidate(80, 300) in candidates
+    assert ExposureCandidate(100, 240) in candidates
+    assert ExposureCandidate(60, 400) in candidates
+    assert max(candidate.shutter for candidate in candidates) == 100
+    assert min(candidate.gain for candidate in candidates) >= 100
 
 
 def test_summary_uses_face_quality_and_identity_objective() -> None:

@@ -185,6 +185,11 @@ def test_identity_payload_keeps_model_namespace_and_source_provenance() -> None:
     }]
 
 
+def test_worker_calls_fail_closed_without_a_token() -> None:
+    with pytest.raises(RuntimeError, match="MODEL_WORKER_TOKEN"):
+        hosted.worker_args(None)
+
+
 def test_source_backed_identity_is_required_for_replacement() -> None:
     sample = EnrollmentSample(
         embedding=np.array([1.0, 0.0], dtype=np.float32),
@@ -339,7 +344,7 @@ def test_frame_downloads_are_bounded_and_parallel(
     )
 
     client = Client()
-    payload = process_uploaded_session(client, runtime, "session-1", None)
+    payload = process_uploaded_session(client, runtime, "session-1", "token")
 
     assert max_active >= 2
     assert payload["phase_seconds"]["download"] < 0.14
@@ -495,13 +500,13 @@ def test_puller_checks_uploads_before_slow_identity_reconciliation(
     assert calls == ["poll", "sync", "poll"]
 
 
-def test_identity_convergence_defaults_to_ten_seconds() -> None:
+def test_identity_convergence_defaults_to_thirty_seconds() -> None:
     puller = HostedEnrollmentPuller(
         runtime=SimpleNamespace(),
         convex_url="https://example.convex.cloud",
     )
 
-    assert puller.identity_sync_seconds == 10.0
+    assert puller.identity_sync_seconds == 30.0
 
 
 def test_manual_retry_forces_recovery_of_a_stuck_processing_session() -> None:

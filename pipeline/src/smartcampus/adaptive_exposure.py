@@ -668,7 +668,7 @@ class AdaptiveExposureController:
         # low-light mode.  Always restore the production-safe manual shutter
         # before handing control back to this controller; otherwise the next
         # manual frame can retain a value such as 292 even though the
-        # controller's shadow state still says 15.
+        # controller's shadow state still says the manual motion-safe target.
         commands: list[tuple[str, int]] = [
             (
                 self.config.firmware_low_light_auto_control,
@@ -771,9 +771,14 @@ class AdaptiveExposureController:
         if clipped_fraction >= self.config.clipped_fraction_limit and (source == "scene" or error <= 0):
             ratio = min(ratio, self.config.clipped_step_ratio)
 
-        # Gain ranges commonly include zero. Use a one-unit multiplicative
-        # seed so a dark frame can recover after the controller reaches zero.
-        raw_target = max(1.0, float(self._exposure)) * ratio
+        # Some gain controls are zero-based even though zero means the
+        # camera's 1x baseline, not zero physical sensitivity. Calibrating
+        # that baseline as an actuator offset lets a dark camera move directly
+        # from gain zero to the gain needed for the target instead of creeping
+        # upward from an arbitrary one-unit seed.
+        response_offset = max(0.0, float(self.config.control_response_offset))
+        response_value = max(1.0, float(self._exposure) + response_offset)
+        raw_target = (response_value * ratio) - response_offset
         # On the first face/person observation after a scene/idle period, skip
         # the EMA filter and jump straight to the computed target so the face
         # brightens instantly rather than ramping over several seconds.

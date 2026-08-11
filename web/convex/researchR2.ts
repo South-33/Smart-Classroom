@@ -2,6 +2,8 @@ import { v } from "convex/values";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 
+const MAX_RESEARCH_FRAMES = 64;
+
 const frameGuidanceMetadata = v.object({
   poseBucket: v.optional(v.string()),
   yaw: v.optional(v.number()),
@@ -71,7 +73,7 @@ type VerificationResponse = VerificationSummary & { results: VerificationResult[
 
 function requireWorkerToken(token: string | undefined) {
   const expectedToken = process.env.MODEL_WORKER_TOKEN;
-  if (expectedToken && token !== expectedToken) throw new Error("Invalid worker token");
+  if (!expectedToken || token !== expectedToken) throw new Error("Invalid worker token");
 }
 
 function optionalFrameFields(frame: OptionalFrameFields): OptionalFrameFields {
@@ -98,6 +100,13 @@ export const reserveFrames = internalMutation({
     if (!session) throw new Error("Research enrollment session not found");
     if (session.status !== "created" && session.status !== "uploading") {
       throw new Error(`Research session cannot accept uploads (status=${session.status})`);
+    }
+    if (
+      !Number.isInteger(session.targetCount)
+      || args.frames.length !== session.targetCount
+      || args.frames.length > MAX_RESEARCH_FRAMES
+    ) {
+      throw new Error("Research frame count does not match the session target");
     }
     const now = Date.now();
     for (const frame of args.frames) {
@@ -239,7 +248,9 @@ export const createFrameUploadUrls = action({
   },
   handler: async (ctx, args): Promise<UploadPlan> => {
     if (!args.frames.length) throw new Error("At least one research frame is required");
-    if (args.frames.length > 64) throw new Error("Research enrollment is limited to 64 curated frames");
+    if (args.frames.length > MAX_RESEARCH_FRAMES) {
+      throw new Error(`Research enrollment is limited to ${MAX_RESEARCH_FRAMES} curated frames`);
+    }
     const records = args.frames.map((frame, index) => ({
       objectKey: `research-enrollment/${args.sessionId}/${String(index).padStart(3, "0")}.jpg`,
       contentType: frame.contentType,
@@ -256,12 +267,16 @@ export const createFrameDownloadUrls = action({
   args: {
     sessionId: v.id("researchEnrollmentSessions"),
     objectKeys: v.array(v.string()),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args): Promise<DownloadPlan> => {
     requireWorkerToken(args.workerToken);
     const prefix = `research-enrollment/${args.sessionId}/`;
-    if (!args.objectKeys.length || args.objectKeys.some((key) => !key.startsWith(prefix))) {
+    if (
+      !args.objectKeys.length
+      || args.objectKeys.length > MAX_RESEARCH_FRAMES
+      || args.objectKeys.some((key) => !key.startsWith(prefix))
+    ) {
       throw new Error("Research frame object keys do not belong to the session");
     }
     return await ctx.runAction(internal.r2Node.createFrameDownloadUrls, { objectKeys: args.objectKeys }) as DownloadPlan;
@@ -269,7 +284,7 @@ export const createFrameDownloadUrls = action({
 });
 
 export const verifySourceMediaForWorker = action({
-  args: { sessionId: v.id("researchEnrollmentSessions"), workerToken: v.optional(v.string()) },
+  args: { sessionId: v.id("researchEnrollmentSessions"), workerToken: v.string() },
   handler: async (ctx, args): Promise<VerificationResponse> => {
     requireWorkerToken(args.workerToken);
     const manifest: { frames: Array<{ objectKey: string; expectedSha256?: string; expectedSizeBytes?: number }> } = await ctx.runQuery(

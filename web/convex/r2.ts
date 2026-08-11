@@ -72,8 +72,9 @@ type SourceVerificationResponse = SourceVerificationSummary & {
 };
 
 const workerTokenArgs = {
-  workerToken: v.optional(v.string()),
+  workerToken: v.string(),
 };
+const MAX_ENROLLMENT_FRAMES = 64;
 
 function optionalFrameFields(frame: OptionalFrameFields): OptionalFrameFields {
   const fields: OptionalFrameFields = {};
@@ -96,8 +97,11 @@ export const reserveFrames = internalMutation({
   },
   handler: async (ctx, args): Promise<void> => {
     const now = Date.now();
-    const session = await ctx.db.get(args.sessionId);
+    const session = await ctx.db.get("enrollmentSessions", args.sessionId);
     if (!session) throw new Error("Enrollment session not found");
+    if (!Number.isInteger(session.targetCount) || args.frames.length !== session.targetCount || args.frames.length > MAX_ENROLLMENT_FRAMES) {
+      throw new Error("Enrollment frame count does not match the session target");
+    }
     if (session.status !== "created" && session.status !== "uploading") {
       throw new Error(`Enrollment session cannot accept a new upload (status=${session.status})`);
     }
@@ -284,7 +288,9 @@ export const createFrameUploadUrls = action({
     })),
   },
   handler: async (ctx, args): Promise<UploadPlan> => {
-    if (!args.frames.length) throw new Error("At least one frame is required");
+    if (!args.frames.length || args.frames.length > MAX_ENROLLMENT_FRAMES) {
+      throw new Error(`Enrollment must contain 1-${MAX_ENROLLMENT_FRAMES} frames`);
+    }
     const frameRecords = args.frames.map((frame, index) => {
       const objectKey = `enrollment/${args.sessionId}/${String(index).padStart(3, "0")}.jpg`;
       return {
@@ -312,14 +318,16 @@ export const createFrameDownloadUrls = action({
   args: {
     sessionId: v.id("enrollmentSessions"),
     objectKeys: v.array(v.string()),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (_ctx, args): Promise<DownloadPlan> => {
     const expectedToken = process.env.MODEL_WORKER_TOKEN;
-    if (expectedToken && args.workerToken !== expectedToken) {
+    if (!expectedToken || args.workerToken !== expectedToken) {
       throw new Error("Invalid worker token");
     }
-    if (!args.objectKeys.length) throw new Error("At least one frame is required");
+    if (!args.objectKeys.length || args.objectKeys.length > MAX_ENROLLMENT_FRAMES) {
+      throw new Error(`At least one and at most ${MAX_ENROLLMENT_FRAMES} frames are required`);
+    }
     const prefix = `enrollment/${args.sessionId}/`;
     for (const objectKey of args.objectKeys) {
       if (!objectKey.startsWith(prefix)) {
@@ -340,10 +348,10 @@ function sourceMediaRetention(): "retain" | "purge_after_embedding" {
 
 async function verifySourceMediaForWorkerImpl(
   ctx: any,
-  args: { sessionId: any; workerToken?: string },
+  args: { sessionId: any; workerToken: string },
 ): Promise<SourceVerificationResponse> {
   const expectedToken = process.env.MODEL_WORKER_TOKEN;
-  if (expectedToken && args.workerToken !== expectedToken) {
+  if (!expectedToken || args.workerToken !== expectedToken) {
     throw new Error("Invalid worker token");
   }
   const manifest: { frames: Array<{ objectKey: string; expectedSha256?: string; expectedSizeBytes?: number }> } = await ctx.runQuery(internal.r2.frameManifestForVerification, {
@@ -384,11 +392,11 @@ export const auditSourceMediaForWorker = action({
 export const finalizeSourceMediaForWorker = action({
   args: {
     sessionId: v.id("enrollmentSessions"),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args): Promise<{ retained: boolean; deleted: number }> => {
     const expectedToken = process.env.MODEL_WORKER_TOKEN;
-    if (expectedToken && args.workerToken !== expectedToken) {
+    if (!expectedToken || args.workerToken !== expectedToken) {
       throw new Error("Invalid worker token");
     }
     const status = await ctx.runQuery(internal.r2.sourceMediaStatus, { sessionId: args.sessionId });

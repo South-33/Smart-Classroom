@@ -28,7 +28,9 @@ class ResearchTransportError(RuntimeError):
 
 
 def _worker_args(token: str | None) -> dict[str, str]:
-    return {} if not token else {"workerToken": token}
+    if not token:
+        raise RuntimeError("MODEL_WORKER_TOKEN is required for Convex research-worker calls")
+    return {"workerToken": token}
 
 
 def _active_config(runtime: Any):
@@ -221,7 +223,7 @@ def poll_research_sessions(
 ) -> int:
     sessions = client.query(
         "researchEnrollment:listUploadedSessionsForWorker",
-        {"limit": limit, **_worker_args(token)},
+        {"limit": limit, "now": int(time.time() * 1000), **_worker_args(token)},
     )
     processed = 0
     for session in sessions:

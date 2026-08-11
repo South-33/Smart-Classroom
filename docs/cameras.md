@@ -20,13 +20,14 @@ these UVC devices, `exposure_time_absolute` is reported in `100 µs` units
 | ELP (inside) | `/dev/video0` | MJPEG 1920×1080 @ 30.0 FPS | `1..5000` (`0.1..500 ms`) | `0.1 ms` |
 | Arducam B0497 (outside) | `/dev/video2` | YUYV 1920×1080 @ 30.0 FPS | `5..10000` (`0.5..1000 ms`) | `0.1 ms` |
 
-The production limits are deliberately different from those driver maxima:
-the ELP normally targets `250` (`25 ms`) and may extend to `313` (`31.3 ms`)
-in sustained darkness; the Arducam normally targets `150` (`15 ms`) and
-stops manual shutter at `180` (`18 ms`) before handing off to its firmware
-low-light mode. A value such as `292` therefore means about `29.2 ms`, not
-`292 ms`. It is a valid firmware-auto value on the Arducam, but is not a
-motion-safe software target.
+The production limits are deliberately different from those driver maxima.
+The ELP normally targets `100` (`10 ms`), then spends its calibrated gain
+range; only at maximum gain may darkness extend toward `200` (`20 ms`). The
+Arducam normally targets `80` (`8 ms`), then spends gain, and only at maximum
+gain may extend toward `180` (`18 ms`) before its explicit firmware low-light
+fallback. A value such as `292` means about `29.2 ms`, not `292 ms`.
+It is a valid firmware-auto value on the Arducam, but is not a motion-safe
+software target.
 
 Selection is name/profile based, not `/dev/video*` based. The Arducam is kept in
 slot B. B0497 must enumerate at USB SuperSpeed (at least 5000 Mb/s).
@@ -81,10 +82,17 @@ step are held rather than forced, which prevents two-point pumping.
 
 - Saturation: `100`
 - Manual exposure mode; dynamic frame rate disabled
-- Startup shutter/gain: `20 / 0`
-- Normal target shutter: `250`
-- Physical shutter range: `1..313`; extend toward 313 only after gain reaches 100
-- Gain range: `0..100`
+- Startup shutter/gain: `20 / 25`
+- Normal target: `100` (`10 ms`, about 1/100 s); emergency manual ceiling
+  `200` (`20 ms`) only after gain reaches `100`
+- Driver shutter range: `1..5000`; the shorter production ceiling protects
+  recognition detail rather than merely preserving 30 FPS cadence
+- Physical gain range: `0..100`; production floor `25` so brightness is spent
+  on gain before shutter is allowed to lengthen
+- Calibrated gain model: luma is proportional to `gain + 63`; an 8 ms static
+  sweep measured p45 luma `62..161` over gain `0..100` with linear fit
+  `R²=0.99996`. The controller uses offset `63` so gain zero can jump directly
+  to the useful value instead of walking upward one integer at a time.
 - Face/person/scene luma targets: `105 / 95 / 95`
 - Post-write settle: `0.8 s`
 - Direction-reversal hold: `2.5 s`
@@ -97,9 +105,14 @@ step are held rather than forced, which prevents two-point pumping.
 - Manual exposure; backlight compensation `0`
 - Minimum gain reported by the camera: `100`
 - Driver shutter range: `5..10000`; production manual target/ceiling at 30 FPS:
-  `150/180` (15/18 ms). Values beyond the ceiling are reserved for the
+  `80/180` (8/18 ms). The controller spends gain before moving beyond the
+  normal target. Values beyond the ceiling are reserved for the
   camera's firmware low-light mode because they add motion blur; if the sensor
   honors the full exposure they can also reduce fresh-frame cadence.
+- Calibrated gain response at 8 ms: gain `100, 130, 170, 220, 260, 300`
+  produced background p25 luma `119, 143, 172, 196, 213, 224`. The fitted
+  inverse response is `1.639372` (`R²=0.993683`), and gain `300` essentially
+  hits the unchanged production target `225` in the installed daylight view.
 - Background p25 luma target: `225`, approximately 15% brighter than the
   first live `193..196` result while preserving the accepted face-first look
 - Metering: central scene with tracked people excluded
@@ -109,9 +122,18 @@ step are held rather than forced, which prevents two-point pumping.
   remain severely dark, enter camera auto mode with backlight compensation;
   return to manual control when ambient p25 recovers to `170`
 
-The B0497 UVC exposure unit is approximately `100 µs`: `150` is about `15 ms`
-and `180` about `18 ms`. The production ceiling is therefore a motion/cadence
-policy, not a claim about the driver's `10000` maximum.
+The B0497 UVC exposure unit is approximately `100 µs`: `80` is about `8 ms`
+and `180` about `18 ms`. The normal target is motion-first while the higher
+emergency ceiling preserves the luma objective in darkness. These are policy,
+not a claim about the driver's `10000` maximum.
+
+At the B0497's 88-degree horizontal field of view, a person moving laterally
+at about 2 m/s and 2-3 m from the camera moves roughly 660-990 pixels/second
+in the 1920-pixel image. That is about 12-18 pixels of smear at 18 ms and
+21-31 pixels at 31.3 ms, versus about 5-8 pixels at 8 ms. A 31.3 ms shutter is
+cadence-safe on a 30 FPS stream, but it is not face-recognition-safe motion
+freezing. Raising capture to 60 FPS does not shorten a manually selected 8 ms
+exposure; it only supplies more frames and increases capture/USB work.
 
 Longer shutter increases brightness but increases motion blur. Gain preserves
 motion better but adds noise and does not recover already clipped highlights.
@@ -120,12 +142,30 @@ when needed, and treats the emergency shutter ceiling as a low-light fallback.
 
 ### Live Jetson verification
 
-Verified 2026-08-01 while `smartcampus-engine.service` was running:
+Verified 2026-08-08 before applying the shorter-shutter source policy:
+
+- The live ELP was manual at shutter `114` (11.4 ms), gain `0`.
+- The live B0497 was manual at shutter `147` (14.7 ms), gain `197`.
+- Static gain-response sweeps used the production capture formats, restored
+  all controls, and restarted the engine after exclusive camera access. Their
+  fitted results are recorded in the camera sections above.
+
+After activating the measured runtime policy, both cameras remained manual
+and healthy at about 30 fresh FPS:
+
+- ELP: shutter `58` (5.8 ms), gain `25`, measured scene luma `88.9` against
+  target `95` (inside the configured deadband).
+- B0497: shutter `80` (8 ms), gain `239`, measured background p25 luma `222.2`
+  against target `225`; backlight compensation remained off.
+
+The earlier 2026-08-01 cadence verification remains useful for separating
+frame-rate limits from motion blur:
 
 - Both capture children negotiated fresh `1920×1080` streams at about `29.8–30.0 FPS`; neither had a repeated-frame run or reader restart.
 - The pose engine processed `25.6 FPS` paired batches with a `100%` batch-2 ratio; YOLO p50 was `26.7 ms` over the recent 30-second window.
-- The ELP was at shutter `313` in its dark empty-scene hold; its subject target and scene fallback were unchanged.
-- The Arducam was at gain `16000`, manual shutter ceiling `180`, and firmware low-light auto was active. This is the intended handoff, not a failed shutter cap.
+- The ELP reached shutter `313` under the older long-shutter policy.
+- The Arducam reached gain `16000`, manual shutter `180`, and firmware
+  low-light auto under the older policy.
 
 An isolated fresh-frame sweep then paused the engine, set manual mode and fixed
 gain, measured four seconds of actual `read()` arrivals per shutter, and
@@ -141,12 +181,14 @@ driver's negotiated FPS:
 
 The ELP result gives the expected relationship above its frame-period limit:
 `500` is about 20 FPS, `1000` about 10 FPS, and `2000` about 5 FPS. That
-cross-validates the `100 us` shutter-count interpretation and is why `313` is
-the ELP production ceiling. The Arducam kept delivering fresh frames at about
+cross-validates the `100 us` shutter-count interpretation. `313` was the old
+cadence ceiling; the current recognition-oriented emergency ceiling is `200`.
+The
+Arducam kept delivering fresh frames at about
 30 FPS even at larger reported values; its exposure response flattened after
 roughly `500`, indicating firmware/sensor clamping rather than permission to
 use those values for motion-sensitive recognition. The Arducam manual ceiling
-therefore remains `180` by policy. These measurements validate cadence and
+is `180`, reached only after gain is exhausted. These measurements validate cadence and
 response; the ELP high-shutter median inter-arrivals were approximately
 `50.25, 100.18, 200.18, 313.21, and 500.29 ms`, respectively. Absolute
 exposure still follows the UVC/V4L2 contract.

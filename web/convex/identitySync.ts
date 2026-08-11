@@ -4,6 +4,9 @@ import { embeddingModelManifest, embeddingProvenance } from "./schema";
 
 const MAX_EMBEDDINGS_PER_IDENTITY = 64;
 const MAX_EMBEDDING_DIMENSION = 2048;
+const MAX_IDENTITY_LABEL_LENGTH = 128;
+const MAX_IDENTITY_LABELS_PER_OPERATION = 5_000;
+const MAX_EMBEDDING_KEY_LENGTH = 256;
 
 function requireWorkerToken(token: string | undefined) {
   const expectedToken = process.env.MODEL_WORKER_TOKEN;
@@ -36,7 +39,14 @@ function requireRetirableBackend(embeddingBackend: string): string {
 }
 
 function sortedLabels(labels: string[]): string[] {
-  return [...new Set(labels.map((label) => label.trim()).filter(Boolean))].sort();
+  const normalized = [...new Set(labels.map((label) => label.trim()).filter(Boolean))].sort();
+  if (normalized.length > MAX_IDENTITY_LABELS_PER_OPERATION) {
+    throw new ConvexError(`At most ${MAX_IDENTITY_LABELS_PER_OPERATION} identities may be handled at once`);
+  }
+  if (normalized.some((label) => label.length > MAX_IDENTITY_LABEL_LENGTH)) {
+    throw new ConvexError(`Identity labels must be at most ${MAX_IDENTITY_LABEL_LENGTH} characters`);
+  }
+  return normalized;
 }
 
 function sameLabels(left: string[], right: string[]): boolean {
@@ -70,6 +80,7 @@ async function backendReleaseBlockers(
   ctx: any,
   retiringBackend: string,
   labels: string[],
+  now: number,
 ): Promise<{ blockers: string[]; evidence: any | null }> {
   const blockers = await sourceMediaBlockers(ctx, labels);
   const evidenceRows = await ctx.db
@@ -85,7 +96,7 @@ async function backendReleaseBlockers(
   const activeBackend = process.env.ACTIVE_EMBEDDING_BACKEND?.trim();
   if (!activeBackend) blockers.push("ACTIVE_EMBEDDING_BACKEND is not configured");
   else if (activeBackend !== evidence.replacementBackend) blockers.push("release replacement is not the active backend");
-  if (Date.now() < evidence.retentionUntil) blockers.push("rollback retention period has not elapsed");
+  if (now < evidence.retentionUntil) blockers.push("rollback retention period has not elapsed");
   if (evidence.coldStartSmokeAt < evidence.switchedAt) blockers.push("cold-start smoke predates the production switch");
   if (evidence.rollbackVerifiedAt < evidence.coldStartSmokeAt) blockers.push("rollback verification predates the cold-start smoke");
 
@@ -155,10 +166,15 @@ function validateIdentity(
   }>,
 ) {
   if (!embeddingBackend.trim() || !label.trim()) throw new ConvexError("Backend and label are required");
+  if (embeddingBackend.length > MAX_IDENTITY_LABEL_LENGTH || label.length > MAX_IDENTITY_LABEL_LENGTH) {
+    throw new ConvexError(`Backend and labels must be at most ${MAX_IDENTITY_LABEL_LENGTH} characters`);
+  }
   if (embeddings.length < 1 || embeddings.length > MAX_EMBEDDINGS_PER_IDENTITY) {
     throw new ConvexError(`Identity must contain 1-${MAX_EMBEDDINGS_PER_IDENTITY} embeddings`);
   }
-  if (embeddingKeys.length !== embeddings.length || new Set(embeddingKeys).size !== embeddingKeys.length) {
+  if (embeddingKeys.length !== embeddings.length
+    || new Set(embeddingKeys).size !== embeddingKeys.length
+    || embeddingKeys.some((key) => key.length > MAX_EMBEDDING_KEY_LENGTH)) {
     throw new ConvexError("Embedding keys must be unique and aligned with embeddings");
   }
   const dimension = embeddings[0]?.length ?? 0;
@@ -248,6 +264,22 @@ export const listDeletionsForWorker = query({
   handler: async (ctx, args) => {
     requireWorkerToken(args.workerToken);
     return await ctx.db.query("enrollmentIdentityDeletions").collect();
+  },
+});
+
+/**
+ * The Jetson worker needs a consistent identity/deletion snapshot. Keeping
+ * these reads in one query avoids a separate Convex invocation for each
+ * backend and prevents the worker from comparing data from different points
+ * in time.
+ */
+export const snapshotForWorker = query({
+  args: { workerToken: v.string() },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
+    const identities = await ctx.db.query("enrollmentIdentities").collect();
+    const deletions = await ctx.db.query("enrollmentIdentityDeletions").collect();
+    return { identities, deletions };
   },
 });
 
@@ -524,7 +556,7 @@ export const clearBackendForWorker = mutation({
       throw new ConvexError("Backend clear requires an exact identity label allowlist");
     }
     if (!identities.length) return { deleted: 0, tombstoned: 0 };
-    const release = await backendReleaseBlockers(ctx, embeddingBackend, labels);
+    const release = await backendReleaseBlockers(ctx, embeddingBackend, labels, Date.now());
     if (release.blockers.length) throw new ConvexError(`Backend clear blocked: ${release.blockers.join("; ")}`);
     const now = Date.now();
     for (const identity of identities) {
@@ -635,6 +667,7 @@ export const previewBackendRetirementForWorker = query({
   args: {
     embeddingBackend: v.string(),
     labels: v.array(v.string()),
+    now: v.number(),
     workerToken: v.string(),
   },
   handler: async (ctx, args) => {
@@ -652,7 +685,7 @@ export const previewBackendRetirementForWorker = query({
     if (!activeBackend) blockers.push("ACTIVE_EMBEDDING_BACKEND is not configured");
     if (activeBackend === embeddingBackend) blockers.push("backend is active");
     if (selected.length !== labels.length) blockers.push("label allowlist does not match the backend inventory");
-    const release = await backendReleaseBlockers(ctx, embeddingBackend, labels);
+    const release = await backendReleaseBlockers(ctx, embeddingBackend, labels, args.now);
     blockers.push(...release.blockers);
     return {
       embeddingBackend,
@@ -698,7 +731,7 @@ export const retireBackendForWorker = mutation({
     if (!activeBackend) blockers.push("ACTIVE_EMBEDDING_BACKEND is not configured");
     if (activeBackend === embeddingBackend) blockers.push("backend is active");
     if (selected.length !== labels.length) blockers.push("label allowlist does not match the backend inventory");
-    const release = await backendReleaseBlockers(ctx, embeddingBackend, labels);
+    const release = await backendReleaseBlockers(ctx, embeddingBackend, labels, Date.now());
     blockers.push(...release.blockers);
     const inventory = {
       embeddingBackend,

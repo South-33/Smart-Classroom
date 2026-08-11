@@ -311,6 +311,10 @@ class OperatorWindow(QMainWindow):
         self.engine_pid: int | None = None
         self.pending_controls: dict[str, dict[str, Any]] = {"A": {}, "B": {}}
         self.auto_control_pending: dict[str, dict[str, Any]] = {"A": {}, "B": {}}
+        # Status polling can observe the old engine state while an exposure
+        # toggle is waiting in the debounce timer or in IPC. Keep the user's
+        # requested state authoritative until that request is acknowledged.
+        self.exposure_toggle_pending: dict[str, bool | None] = {"A": None, "B": None}
         self.control_cache: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
         self.control_editors: dict[str, QWidget] = {}
         self.controls_loading: set[str] = set()
@@ -1109,6 +1113,9 @@ class OperatorWindow(QMainWindow):
             self.engine_pid = pid
             self.control_cache = {"A": [], "B": []}
             self.control_retry_at = {"A": 0.0, "B": 0.0}
+            self.exposure_toggle_pending = {"A": None, "B": None}
+            self.exposure_apply_timer.stop()
+            self.exposure_enabled.setEnabled(True)
         state = str(status.get("state") or "unknown")
         self._set_engine_state(state, pid)
         error = status.get("error")
@@ -1559,10 +1566,14 @@ class OperatorWindow(QMainWindow):
 
             def applied(readbacks: dict[str, Any], slot_id=slot_id) -> None:
                 self.pending_controls[slot_id].update(readbacks)
+                self.exposure_toggle_pending[slot_id] = None
+                if self._selected_slot() == slot_id:
+                    self.exposure_apply_timer.stop()
                 if self._selected_slot() == slot_id:
                     self.exposure_enabled.blockSignals(True)
                     self.exposure_enabled.setChecked(False)
                     self.exposure_enabled.blockSignals(False)
+                    self.exposure_enabled.setEnabled(True)
                     self.controls_status.setText(
                         f"Applied {len(readbacks)} control(s); adaptive exposure disabled"
                     )
@@ -1610,30 +1621,66 @@ class OperatorWindow(QMainWindow):
     def _sync_exposure_checkbox(self) -> None:
         if self.last_status is None:
             return
-        stream = ((self.last_status.get("streams") or {}).get(self._selected_slot()) or {})
-        enabled = bool(
-            (stream.get("exposure") or {}).get("adaptive_exposure_enabled", False)
-        )
+        slot_id = self._selected_slot()
+        pending = self.exposure_toggle_pending.get(slot_id)
+        if pending is not None:
+            enabled = pending
+        else:
+            stream = ((self.last_status.get("streams") or {}).get(slot_id) or {})
+            enabled = bool(
+                (stream.get("exposure") or {}).get("adaptive_exposure_enabled", False)
+            )
         self.exposure_enabled.blockSignals(True)
         self.exposure_enabled.setChecked(enabled)
         self.exposure_enabled.blockSignals(False)
 
     def _exposure_changed(self, _state: int) -> None:
         if self.last_status is not None:
+            slot_id = self._selected_slot()
+            self.exposure_toggle_pending[slot_id] = self.exposure_enabled.isChecked()
             self.controls_status.setText("Pending exposure mode; applying shortly...")
             self.exposure_apply_timer.start(350)
 
     def _apply_exposure_mode(self) -> None:
         slot_id = self._selected_slot()
+        desired = self.exposure_toggle_pending.get(slot_id)
+        if desired is None:
+            desired = self.exposure_enabled.isChecked()
+        desired = bool(desired)
+        self.exposure_toggle_pending[slot_id] = desired
+        if self._selected_slot() == slot_id:
+            self.exposure_enabled.setEnabled(False)
 
-        def applied(_result: dict[str, Any]) -> None:
-            mode = "enabled" if self.exposure_enabled.isChecked() else "disabled"
-            self.controls_status.setText(f"Adaptive exposure {mode}")
+        def applied(result: dict[str, Any], slot_id=slot_id, desired=desired) -> None:
+            # A newer toggle cannot normally arrive while the checkbox is
+            # disabled, but do not discard it if a future caller changes the
+            # selection or queues another request during IPC.
+            if self.exposure_toggle_pending.get(slot_id) != desired:
+                return
+            self.exposure_toggle_pending[slot_id] = None
+            acknowledged = bool(result.get("enabled", desired))
+            if self._selected_slot() == slot_id:
+                self.exposure_enabled.blockSignals(True)
+                self.exposure_enabled.setChecked(acknowledged)
+                self.exposure_enabled.blockSignals(False)
+                self.exposure_enabled.setEnabled(True)
+                mode = "enabled" if acknowledged else "disabled"
+                self.controls_status.setText(f"Adaptive exposure {mode}")
+
+        def failed(error: Exception, slot_id=slot_id, desired=desired) -> None:
+            if self.exposure_toggle_pending.get(slot_id) != desired:
+                return
+            self.exposure_toggle_pending[slot_id] = None
+            if self._selected_slot() == slot_id:
+                self.exposure_enabled.setEnabled(True)
+                self._sync_exposure_checkbox()
+                self.controls_status.setText(f"Exposure mode failed: {error}")
 
         self._control(
             "camera.exposure.set_enabled",
-            {"slot_id": slot_id, "enabled": self.exposure_enabled.isChecked()},
+            {"slot_id": slot_id, "enabled": desired},
             applied,
+            error_callback=failed,
             label=f"Set camera {slot_id} exposure mode",
         )
 

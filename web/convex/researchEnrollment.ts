@@ -3,10 +3,19 @@ import { mutation, query } from "./_generated/server";
 import { sessionStatus } from "./schema";
 
 const PROCESSING_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
+const MAX_TARGET_COUNT = 64;
+const MAX_LABEL_LENGTH = 128;
+const MAX_METADATA_LENGTH = 256;
 
 function requireWorkerToken(token: string | undefined) {
   const expectedToken = process.env.MODEL_WORKER_TOKEN;
-  if (expectedToken && token !== expectedToken) throw new Error("Invalid worker token");
+  if (!expectedToken || token !== expectedToken) throw new Error("Invalid worker token");
+}
+
+function optionalMetadata(value: string | undefined, field: string): string | undefined {
+  const trimmed = value?.trim();
+  if (trimmed && trimmed.length > MAX_METADATA_LENGTH) throw new Error(`${field} is too long`);
+  return trimmed || undefined;
 }
 
 export const createSession = mutation({
@@ -18,16 +27,22 @@ export const createSession = mutation({
   },
   handler: async (ctx, args) => {
     const participantLabel = args.participantLabel.trim();
-    if (!participantLabel) throw new Error("Participant label is required");
+    if (!participantLabel || participantLabel.length > MAX_LABEL_LENGTH) {
+      throw new Error(`Participant label must be 1-${MAX_LABEL_LENGTH} characters`);
+    }
+    const targetCount = args.targetCount ?? 24;
+    if (!Number.isInteger(targetCount) || targetCount < 1 || targetCount > MAX_TARGET_COUNT) {
+      throw new Error(`Target count must be an integer between 1 and ${MAX_TARGET_COUNT}`);
+    }
     const now = Date.now();
     return await ctx.db.insert("researchEnrollmentSessions", {
       participantLabel,
       status: "created",
-      sourceName: args.sourceName,
-      deviceLabel: args.deviceLabel,
+      sourceName: optionalMetadata(args.sourceName, "Source name"),
+      deviceLabel: optionalMetadata(args.deviceLabel, "Device label"),
       frameCount: 0,
       acceptedCount: 0,
-      targetCount: Math.max(1, Math.min(args.targetCount ?? 24, 64)),
+      targetCount,
       sourceMediaState: "pending",
       sourceMediaExpectedCount: 0,
       sourceMediaVerifiedCount: 0,
@@ -88,7 +103,7 @@ export const getBenchmark = query({
 });
 
 export const listUploadedSessionsForWorker = query({
-  args: { workerToken: v.optional(v.string()), limit: v.optional(v.number()) },
+  args: { workerToken: v.string(), limit: v.optional(v.number()), now: v.number() },
   handler: async (ctx, args) => {
     requireWorkerToken(args.workerToken);
     const limit = Math.max(1, Math.min(args.limit ?? 2, 10));
@@ -98,7 +113,7 @@ export const listUploadedSessionsForWorker = query({
       .order("asc")
       .take(limit);
     if (uploaded.length >= limit) return uploaded;
-    const staleBefore = Date.now() - PROCESSING_CLAIM_TIMEOUT_MS;
+    const staleBefore = args.now - PROCESSING_CLAIM_TIMEOUT_MS;
     const stale = await ctx.db
       .query("researchEnrollmentSessions")
       .withIndex("by_status_processing_started_at", (q) =>
@@ -111,7 +126,7 @@ export const listUploadedSessionsForWorker = query({
 });
 
 export const getSessionForWorker = query({
-  args: { sessionId: v.id("researchEnrollmentSessions"), workerToken: v.optional(v.string()) },
+  args: { sessionId: v.id("researchEnrollmentSessions"), workerToken: v.string() },
   handler: async (ctx, args) => {
     requireWorkerToken(args.workerToken);
     const session = await ctx.db.get(args.sessionId);
@@ -148,7 +163,12 @@ export const markFramesUploaded = mutation({
       .query("researchEnrollmentFrames")
       .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
       .collect();
-    if (!reserved.length || reserved.length !== args.frames.length) {
+    if (
+      !reserved.length
+      || reserved.length !== args.frames.length
+      || args.frames.length !== session.targetCount
+      || args.frames.length > MAX_TARGET_COUNT
+    ) {
       throw new Error("Uploaded frame manifest does not match the reserved research session");
     }
     const prefix = `research-enrollment/${args.sessionId}/`;
@@ -198,7 +218,7 @@ export const claimUploadedSessionForWorker = mutation({
   args: {
     sessionId: v.id("researchEnrollmentSessions"),
     claimId: v.string(),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args) => {
     requireWorkerToken(args.workerToken);
@@ -226,7 +246,7 @@ export const renewProcessingClaimForWorker = mutation({
   args: {
     sessionId: v.id("researchEnrollmentSessions"),
     claimId: v.string(),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args) => {
     requireWorkerToken(args.workerToken);
@@ -253,7 +273,7 @@ export const updateProcessingStatus = mutation({
     embeddingBackend: v.optional(v.string()),
     latestRejectionReason: v.optional(v.string()),
     error: v.optional(v.string()),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args) => {
     requireWorkerToken(args.workerToken);
@@ -289,7 +309,7 @@ export const retrySessionForWorker = mutation({
     sessionId: v.id("researchEnrollmentSessions"),
     claimId: v.optional(v.string()),
     force: v.optional(v.boolean()),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args) => {
     requireWorkerToken(args.workerToken);
@@ -328,13 +348,26 @@ export const saveBenchmarkForWorker = mutation({
     frameCount: v.number(),
     strategyCount: v.number(),
     processingMs: v.number(),
-    workerToken: v.optional(v.string()),
+    workerToken: v.string(),
   },
   handler: async (ctx, args) => {
     requireWorkerToken(args.workerToken);
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.status !== "processing" || session.processingClaimId !== args.claimId) {
       throw new Error("Research processing claim does not own benchmark publication");
+    }
+    if (
+      !Number.isInteger(args.frameCount)
+      || args.frameCount < 1
+      || args.frameCount > MAX_TARGET_COUNT
+      || !Number.isInteger(args.strategyCount)
+      || args.strategyCount < 1
+      || args.strategyCount > MAX_TARGET_COUNT
+      || !Number.isFinite(args.processingMs)
+      || args.processingMs < 0
+      || args.reportJson.length > 2_000_000
+    ) {
+      throw new Error("Research benchmark payload is invalid or too large");
     }
     const existing = await ctx.db
       .query("researchEnrollmentBenchmarks")

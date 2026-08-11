@@ -276,26 +276,31 @@ def generate_exposure_candidates(
         # operator motion makes a whole shutter setting look artificially bad.
         return bounded(
             [
-                (313, 12),
-                (250, 25),
-                (200, 38),
-                (160, 50),
-                (313, 25),
-                (250, 12),
-                (250, 38),
-                (200, 25),
-                (200, 50),
-                (160, 38),
-                (160, 62),
+                (100, 25),
+                (80, 43),
+                (60, 78),
+                (100, 0),
+                (100, 50),
+                (80, 25),
+                (80, 63),
+                (60, 60),
+                (60, 100),
             ]
         )
     if target.profile_id == "jetson_arducam_b0497_1080p60_yuyv" or "Arducam" in target.name:
-        # The first daylight run clipped at minimum gain, so shutter—not more
-        # gain—is the useful dimension for this camera in the current scene.
+        # Compare short, motion-safe shutters around the installed camera's
+        # measured 8 ms / gain-300 daylight operating point.
         return bounded(
             [
-                (shutter, minimum_gain)
-                for shutter in (5, 10, 18, 25, 40, 60, 100, 150, 180)
+                (80, 300),
+                (100, 240),
+                (60, 400),
+                (50, 480),
+                (80, 220),
+                (80, 380),
+                (100, 180),
+                (60, 300),
+                (50, 600),
             ]
         )
     return [

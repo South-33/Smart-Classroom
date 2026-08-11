@@ -331,6 +331,39 @@ def test_calibrated_response_power_corrects_gamma_encoded_luma_in_one_command() 
     assert writes == [(0, "exposure_time_absolute", 200)]
 
 
+def test_calibrated_zero_based_gain_offset_reaches_target_in_one_command() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=1,
+        target_shutter_exposure=80,
+        max_shutter_exposure=80,
+        face_target_luma=105,
+        filter_speed=1.0,
+        min_step_ratio=0.05,
+        max_step_ratio=20.0,
+        control_response_offset=63.0,
+    )
+    profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 80}
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+    frame = np.full((200, 300, 3), 62, dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        bbox=(80, 25, 200, 195),
+        face_bbox=(110, 40, 170, 100),
+        sample_age_frames=0,
+    )
+
+    controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes == [(0, "gain", 44)]
+
+
 def test_post_write_settle_window_ignores_stale_frame() -> None:
     clock = [1.0]
     writes: list[tuple[int, str, int]] = []
@@ -381,6 +414,54 @@ def test_firmware_low_light_waits_for_manual_exposure_ceiling() -> None:
 
     assert writes == [
         (0, "exposure_time_absolute", 400),
+        (0, "backlight_compensation", 1),
+        (0, "auto_exposure", 0),
+    ]
+
+
+def test_arducam_reaches_emergency_shutter_before_firmware_auto() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=16000,
+        min_exposure=100,
+        max_exposure=16000,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=5,
+        target_shutter_exposure=80,
+        max_shutter_exposure=180,
+        metering_mode="scene",
+        scene_target_luma=225,
+        update_interval_seconds=0.0,
+        filter_speed=1.0,
+        min_step_ratio=0.75,
+        max_step_ratio=1.25,
+        firmware_low_light_available=True,
+        firmware_low_light_enable_scene_luma=45.0,
+        firmware_low_light_min_dwell_seconds=0.0,
+        firmware_low_light_entry_hold_seconds=0.0,
+        post_write_settle_seconds=0.0,
+    )
+    profile.uvc_controls = {
+        "gain": 16000,
+        "exposure_time_absolute": 80,
+        "auto_exposure": 1,
+        "backlight_compensation": 0,
+    }
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+    dark = np.full((180, 320, 3), 10, dtype=np.uint8)
+
+    controller.observe(dark, [], now=1.0)
+    _wait_for_write(writes)
+    assert writes == [(0, "exposure_time_absolute", 100)]
+
+    controller.set_current_control("exposure_time_absolute", 180)
+    controller.observe(dark, [], now=2.0)
+    _wait_for_write(writes, 3)
+    controller.close()
+
+    assert writes == [
+        (0, "exposure_time_absolute", 100),
         (0, "backlight_compensation", 1),
         (0, "auto_exposure", 0),
     ]

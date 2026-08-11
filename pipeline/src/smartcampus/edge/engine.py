@@ -948,16 +948,22 @@ class ProductionEngine:
         for evidence in evidences:
             emitted.extend(self.passage.observe(evidence))
 
-        # A confirmed anonymous entry is allowed to gain a name later, but
-        # only from the same inside-camera track.  This cannot relabel another
-        # person merely because an identity was recognized in the room.
+        # A confirmed anonymous passage is allowed to gain a name later, but
+        # only from one of its exact camera-local endpoint tracks. This also
+        # caches accepted identity for a crossing that happens after the best
+        # face view; it never relabels a nearby person's track.
         for (slot_id, track_id), snapshot in snapshots_by_track.items():
             if (
                 snapshot.is_known
                 and snapshot.decision_status == "accepted"
                 and snapshot.decision_label
             ):
-                self.passage.resolve_identity(slot_id, track_id, snapshot.decision_label)
+                self.passage.resolve_identity(
+                    slot_id,
+                    track_id,
+                    snapshot.decision_label,
+                    timestamp_ms=snapshot.timestamp_ms,
+                )
                 camera_role = _passage_camera_role(self.streams[slot_id].device.role)
                 if camera_role == "inside":
                     confidence = snapshot.decision_score

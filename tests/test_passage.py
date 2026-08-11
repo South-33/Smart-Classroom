@@ -142,7 +142,10 @@ def test_confirmed_anonymous_entry_can_be_resolved_by_later_identity() -> None:
         "anonymous": 1,
         "uncertain": [],
     }
-    assert reconciler.resolve_identity("A", 4, "John")
+    assert reconciler.resolve_identity("A", 4, "John", timestamp_ms=1_700)
+    assert reconciler.events[0].identity_label == "John"
+    assert reconciler.events[0].arrival is not None
+    assert reconciler.events[0].arrival.identity_label == "John"
     assert reconciler.snapshot()["occupancy"] == {
         "total": 1,
         "named": ["John"],
@@ -157,6 +160,32 @@ def test_confirmed_anonymous_entry_can_be_resolved_by_later_identity() -> None:
         "anonymous": 0,
         "uncertain": [],
     }
+
+
+def test_identity_seen_before_crossing_is_attached_to_later_event() -> None:
+    reconciler = _reconciler(shadow_only=False)
+
+    assert reconciler.resolve_identity("A", 7, "John", timestamp_ms=900)
+    reconciler.observe(_evidence("inside", "approach_handoff", 1_000, track_id=7))
+    events = reconciler.observe(
+        _evidence("outside", "emerge_handoff", 1_600, track_id=9)
+    )
+
+    assert len(events) == 1
+    assert events[0].direction == "exit"
+    assert events[0].identity_label == "John"
+    assert events[0].source.identity_label == "John"
+
+
+def test_shadow_passage_history_can_gain_identity_without_changing_occupancy() -> None:
+    reconciler = _reconciler(shadow_only=True)
+
+    reconciler.observe(_evidence("outside", "approach_handoff", 1_000, track_id=3))
+    reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=4))
+
+    assert reconciler.resolve_identity("A", 4, "John", timestamp_ms=1_700)
+    assert reconciler.events[0].identity_label == "John"
+    assert reconciler.snapshot()["occupancy"]["total"] == 0
 
 
 def test_inside_identity_fallback_adds_a_named_occupant_without_a_crossing() -> None:

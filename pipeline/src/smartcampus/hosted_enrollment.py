@@ -83,14 +83,17 @@ def default_enrollment_config(runtime: EnrollmentRuntime):
 
 
 def worker_args(token: str | None) -> dict[str, str]:
-    return {} if not token else {"workerToken": token}
+    if not token:
+        raise RuntimeError("MODEL_WORKER_TOKEN is required for Convex worker calls")
+    return {"workerToken": token}
 
 
 _MAX_SYNC_EMBEDDINGS = 64
 _MAX_ENROLLMENT_FRAME_BYTES = 16 * 1024 * 1024
 _MAX_POLL_BACKOFF_SECONDS = 60.0
+_MAX_IDLE_POLL_SECONDS = 10.0
 _MAX_PARALLEL_FRAME_DOWNLOADS = 3
-_DEFAULT_IDENTITY_SYNC_SECONDS = 10.0
+_DEFAULT_IDENTITY_SYNC_SECONDS = 30.0
 
 
 class HostedEnrollmentTransportError(RuntimeError):
@@ -231,10 +234,11 @@ def sync_enrollment_identities(
     if not token:
         return 0
 
-    cloud_deletions = client.query(
-        "identitySync:listDeletionsForWorker",
+    cloud_snapshot = client.query(
+        "identitySync:snapshotForWorker",
         {"workerToken": token},
     )
+    cloud_deletions = cloud_snapshot.get("deletions", [])
     deleted_keys = {
         (str(record["embeddingBackend"]), str(record["label"]))
         for record in cloud_deletions
@@ -262,16 +266,14 @@ def sync_enrollment_identities(
             for backend, store in runtime.enrollment_registry.stores.items()
         }
 
-    cloud_backends = client.query(
-        "identitySync:listBackendsForWorker",
-        {"workerToken": token},
-    )
-    for backend in sorted(set(local_payloads) | {str(value) for value in cloud_backends}):
-        cloud_records = client.query(
-            "identitySync:listForWorker",
-            {"embeddingBackend": backend, "workerToken": token},
-        )
-        cloud_by_label = {str(record["label"]): record for record in cloud_records}
+    cloud_records = cloud_snapshot.get("identities", [])
+    cloud_by_backend: dict[str, dict[str, dict[str, Any]]] = {}
+    for record in cloud_records:
+        backend = str(record["embeddingBackend"])
+        cloud_by_backend.setdefault(backend, {})[str(record["label"])] = record
+
+    for backend in sorted(set(local_payloads) | set(cloud_by_backend)):
+        cloud_by_label = cloud_by_backend.get(backend, {})
         labels = sorted(set(local_payloads.get(backend, {})) | set(cloud_by_label))
         for label in labels:
             if (backend, label) in deleted_keys:
@@ -912,7 +914,7 @@ def poll_uploaded_sessions(
 ) -> int:
     sessions = client.query(
         "enrollment:listUploadedSessionsForWorker",
-        {"limit": limit, **worker_args(token)},
+        {"limit": limit, "now": int(time.time() * 1000), **worker_args(token)},
     )
     processed = 0
     # Build the face embedder once for the whole batch to avoid reloading
@@ -1014,6 +1016,8 @@ class HostedEnrollmentPuller:
         self.convex_url = convex_url.rstrip("/")
         self.worker_token = worker_token
         self.poll_seconds = max(0.5, float(poll_seconds))
+        self._max_idle_poll_seconds = max(self.poll_seconds, _MAX_IDLE_POLL_SECONDS)
+        self._idle_poll_seconds = self.poll_seconds
         self.limit = max(1, int(limit))
         self.logger = logger or print
         self.max_backoff_seconds = max(self.poll_seconds, float(max_backoff_seconds))
@@ -1081,6 +1085,7 @@ class HostedEnrollmentPuller:
             self._last_synced_identity_count = 0
             self._consecutive_failures = 0
             self._retry_seconds = self.poll_seconds
+            self._idle_poll_seconds = self.poll_seconds
             self._next_identity_sync_at = 0.0
         self._thread = threading.Thread(target=self._run, name="HostedEnrollmentPuller", daemon=True)
         self._thread.start()
@@ -1254,7 +1259,14 @@ class HostedEnrollmentPuller:
                         f"[convex-enrollment] sync recovered after {recovered_failures} failed poll(s)"
                     )
                 if processed == 0:
-                    self._stop_event.wait(self.poll_seconds)
+                    wait_seconds = self._idle_poll_seconds
+                    self._idle_poll_seconds = min(
+                        self._max_idle_poll_seconds,
+                        max(self.poll_seconds, self._idle_poll_seconds * 2),
+                    )
+                    self._stop_event.wait(wait_seconds)
+                else:
+                    self._idle_poll_seconds = self.poll_seconds
         finally:
             with self._state_lock:
                 self._running = False

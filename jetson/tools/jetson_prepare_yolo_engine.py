@@ -65,7 +65,7 @@ JETSON_CAMERA_PROFILES = {
             # 250/12 passed the sweep but looked slightly blown out on the
             # installed display. Start lower and let face metering add only
             # the gain the current subject needs.
-            "gain": 0,
+            "gain": 25,
             "power_line_frequency": 1,
             "sharpness": 3,
             "backlight_compensation": 0,
@@ -77,16 +77,19 @@ JETSON_CAMERA_PROFILES = {
             "available": True,
             "enabled": True,
             "control_name": "gain",
-            "initial_exposure": 0,
-            "min_exposure": 0,
+            "initial_exposure": 25,
+            "min_exposure": 25,
             "max_exposure": 100,
             "shutter_control_name": "exposure_time_absolute",
             # This is the driver's physical minimum, not a preferred value.
             "min_shutter_exposure": 1,
-            "target_shutter_exposure": 250,
-            # 250 is the normal motion-safe shutter. Only after gain reaches
-            # its ceiling may sustained low light extend shutter to 313.
-            "max_shutter_exposure": 313,
+            # At 30 FPS, a 10 ms shutter is substantially sharper than the
+            # old 25/31.3 ms policy and aligns with the 50 Hz indoor lighting
+            # half-cycle. Spend the calibrated gain range after reaching it;
+            # only at maximum gain may darkness extend toward the 20 ms
+            # emergency ceiling, which also stays aligned to 50 Hz lighting.
+            "target_shutter_exposure": 100,
+            "max_shutter_exposure": 200,
             # The ELP applies shutter changes several frames late. Jumping a
             # newly seen person directly from a short empty-scene shutter to
             # 250 caused the observed dark/white pumping cycle.
@@ -133,6 +136,10 @@ JETSON_CAMERA_PROFILES = {
             "firmware_low_light_min_dwell_seconds": 2.0,
             "firmware_low_light_entry_hold_seconds": 0.75,
             "exposure_response_power": 1.0,
+            # Live 8 ms sweep: p45 luma = 0.9874 * gain + 62.075
+            # (R^2 0.99996). Gain zero is therefore the sensor's 1x baseline,
+            # equivalent to about 63 gain-control steps for ratio updates.
+            "control_response_offset": 63.0,
             # Physical traces show the ELP response arriving roughly 0.6-0.8s
             # after a UVC shutter write. Wait through that delayed feedback.
             "post_write_settle_seconds": 0.80,
@@ -175,13 +182,11 @@ JETSON_CAMERA_PROFILES = {
             "max_exposure": 16000,
             "shutter_control_name": "exposure_time_absolute",
             "min_shutter_exposure": 5,
-            # Use a cadence-safe manual shutter target before spending gain.
-            # At 30 FPS, 150 is a useful normal exposure and 180 is the
-            # longest manual value we allow before handing genuinely dark
-            # scenes to the camera's verified firmware low-light mode. The
-            # driver advertises 5..10000, but values far beyond one frame
-            # period add blur and can reduce fresh-frame cadence.
-            "target_shutter_exposure": 150,
+            # Freeze walking faces with an 8 ms normal shutter, then spend
+            # gain. Only after gain reaches its ceiling may darkness extend
+            # toward 18 ms; genuinely darker scenes may still use the
+            # explicitly degraded firmware low-light fallback below.
+            "target_shutter_exposure": 80,
             "max_shutter_exposure": 180,
             # A newly detected dark face walks toward the normal target while
             # re-metering instead of flashing straight to the ceiling.
@@ -237,7 +242,10 @@ JETSON_CAMERA_PROFILES = {
             "firmware_low_light_probe_interval_seconds": 0.5,
             "firmware_low_light_min_dwell_seconds": 2.0,
             "firmware_low_light_entry_hold_seconds": 0.75,
-            "exposure_response_power": 1.0,
+            # Live gain sweep at 8 ms: fitted gamma 0.610, inverse response
+            # 1.639372 with R^2 0.993683. Gain 300 produced p25 luma 224 for
+            # the unchanged production target of 225.
+            "exposure_response_power": 1.639372,
             "post_write_settle_seconds": 0.20,
             "face_meter_inset_ratio": 0.15,
         },

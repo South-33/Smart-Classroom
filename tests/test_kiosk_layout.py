@@ -38,6 +38,19 @@ def test_portrait_canvas_keeps_fixed_lcd_shape_with_waiting_camera() -> None:
     assert canvas.dtype == np.uint8
 
 
+def test_portrait_canvas_places_outside_arducam_on_top() -> None:
+    first_height = portrait_pane_height(1024)
+    frames = {
+        "A": np.full((first_height, 600, 3), 17, dtype=np.uint8),
+        "B": np.full((first_height, 600, 3), 231, dtype=np.uint8),
+    }
+
+    canvas = portrait_canvas(frames, 600, 1024, status=None)
+
+    assert np.all(canvas[:first_height] == 231)
+    assert np.all(canvas[first_height : 2 * first_height] == 17)
+
+
 def test_portrait_canvas_reuses_byte_identical_attendance_panel() -> None:
     status = {
         "passage": {

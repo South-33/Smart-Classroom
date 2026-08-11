@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import time
 from typing import Any
 
 
@@ -120,7 +121,12 @@ def main() -> int:
             continue
         inventory = client.query(
             "identitySync:previewBackendRetirementForWorker",
-            {"embeddingBackend": backend, "labels": labels, "workerToken": token},
+            {
+                "embeddingBackend": backend,
+                "labels": labels,
+                "now": int(time.time() * 1000),
+                "workerToken": token,
+            },
         )
         preflight[backend] = inventory
         if not inventory.get("eligible"):
