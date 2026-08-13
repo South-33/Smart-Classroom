@@ -1,5 +1,9 @@
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 
+const MEDIAPIPE_TASKS_VERSION = "1.0.1";
+const MEDIAPIPE_WASM_URL =
+  `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_TASKS_VERSION}/wasm`;
+
 export type PoseBucket = "frontal" | "left_34" | "right_34" | "left" | "right" | "up" | "down";
 
 export type PoseTarget = {
@@ -207,7 +211,7 @@ export async function loadFaceLandmarker(): Promise<FaceLandmarker> {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
       const vision = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm"
+        MEDIAPIPE_WASM_URL
       );
       return await FaceLandmarker.createFromOptions(vision, {
         baseOptions: {
