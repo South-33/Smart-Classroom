@@ -220,3 +220,27 @@ def test_pose_mode_does_not_retry_scrfd_after_pose_quality_rejection(monkeypatch
     assert prepared.candidates == []
     assert source.detect_calls == 0
     assert prepared.face_path_metrics["scrfd_fallbacks"] == 0.0
+
+
+def test_low_quality_face_retry_honors_configured_check_interval() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.face_check_interval = 3
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(False, False, 0.2, ["blurry"])
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    for frame_index in range(1, 5):
+        prepared = pipeline.prepare(
+            frame,
+            [_track()],
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.0,
+        )
+        assert prepared.candidates == []
+
+    assert source.detect_calls == 2
+    assert pipeline.states[7].face_checks == 0

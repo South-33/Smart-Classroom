@@ -455,7 +455,6 @@ class RecognitionPipeline:
             state.last_face_frame_index = frame_index
             if not quality.usable_for_face_id:
                 state.face_checks -= 1
-                state.last_check_sequence = -1
                 state.last_face_rejection = (
                     "Face quality deferred: "
                     + (", ".join(quality.reasons) or "low quality")
