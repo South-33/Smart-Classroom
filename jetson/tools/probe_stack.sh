@@ -91,7 +91,7 @@ if [[ "$?" -ne 0 ]]; then
   status_failures=1
 fi
 echo '--- processes ---'
-ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'run_pipeline|run_kiosk|run_operator|smartcampus.desktop|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
+ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'pipeline/run.py|desktop/kiosk.py|desktop/operator.py|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
 echo '--- memory ---'
 free -h
 

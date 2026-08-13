@@ -2,7 +2,7 @@
 
 This is deliberately narrower than the production engine and must not be used
 as evidence for end-to-end SmartCampus pipeline behavior. Use
-``tools/benchmark_active_full_pipeline.py`` for canonical replay work.
+``pipeline/evaluation/replay.py`` for canonical replay work.
 
 It uses the same
 ``UltralyticsBatchedByteTracker`` implementation and the deployed TensorRT

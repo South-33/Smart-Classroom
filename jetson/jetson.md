@@ -63,7 +63,17 @@ For direct status inspection:
 .\dev.ps1 jetson exec "cat /dev/shm/smartcampus/status.json"
 ```
 
-For deeper repeatable probes, use the scripts under `jetson/tools/`, especially `probe_stack.sh` and `soak_probe.sh`.
+For a deeper read-only resource, clock, cgroup, and kernel snapshot:
+
+```powershell
+.\dev.ps1 jetson diagnose
+```
+
+To verify that engine and client restarts remain isolated without remembering internal service commands:
+
+```powershell
+.\dev.ps1 jetson verify-restarts
+```
 
 `smartcampus-telemetry.service` stores only an allowlisted operational summary in `~/.local/state/smartcampus/telemetry/engine-health.jsonl`. It must never persist identities, tracks, passage events, frames, or images. Missing or stale telemetry is a health failure.
 
@@ -127,12 +137,17 @@ After any checkpoint change, revalidate genuine, impostor, and liveness behavior
 
 For long production qualification:
 
-```bash
-python jetson/tools/soak_jetson_kiosk_stack.py \
-  --duration-hours 18 \
-  --interval-seconds 10 \
+```powershell
+.\dev.ps1 jetson soak `
+  --duration-hours 18 `
+  --interval-seconds 10 `
   --output output/soak/production-18h.json
 ```
+
+The soak command exits nonzero when a gate fails. It measures paired throughput
+against the engine's configured target, requires both TensorRT runtimes, compares
+independent early/late windows, and counts only counter increments observed during
+the qualification run.
 
 A production soak should fail on any of these conditions:
 
@@ -142,11 +157,33 @@ A production soak should fail on any of these conditions:
 - final 30-minute detector p50 more than 15% worse than the first stable window;
 - final normalized combined FPS below 90% of the initial stable value;
 - sustained temperature at or above 70 °C;
-- camera-reader restart or unrecovered camera failure.
+- camera-reader restart, camera reconnect, or any non-connected camera sample;
+- service memory growth above its bounded role-specific allowance.
 
 When qualifying enrollment changes, also verify that enrollment becomes matchable without an engine restart, live throughput returns to baseline, and the live engine remains the only GPU/model owner.
 
 Historical benchmark/soak reports belong in generated `output/` or Git history; this manual keeps only the current acceptance criteria.
+
+## Recorded workload qualification
+
+Run fixed recorded workloads on the Jetson through the canonical production
+batch implementation:
+
+```powershell
+.\dev.ps1 jetson profile `
+  --manifest pipeline/evaluation/profile.example.json `
+  --config .codex/jetson_production_config.json `
+  --registry data/runtime/enrollment_registry.json `
+  --output-dir output/profile/current
+```
+
+Each workload may declare scene-coverage requirements (simultaneous tracks,
+overlapping boxes, and face-batch size) plus throughput, latency, temperature,
+and memory bounds. When `--target-label` is supplied, requirements can also
+protect candidate, accepted-frame, and accepted-track counts without storing
+the identity label in the tracked manifest. The command saves evidence before
+exiting nonzero on a missed gate, so a clip labelled as crowded cannot silently
+qualify an empty scene.
 
 ## Recovery
 

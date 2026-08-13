@@ -81,6 +81,35 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert "elif [ -d '$($JetsonDefaults.RemotePath)/src'" not in deploy
 
 
+def test_jetson_front_door_owns_qualification_and_diagnostic_harnesses() -> None:
+    front_door = (ROOT / "jetson/tools/jetson.ps1").read_text(encoding="utf-8")
+
+    assert '"diagnose"' in front_door
+    assert '"soak"' in front_door
+    assert '"profile"' in front_door
+    assert '"verify-restarts"' in front_door
+    assert "diagnose_stack_resources.sh" in front_door
+    assert "soak_jetson_kiosk_stack.py" in front_door
+    assert "pipeline/evaluation/profile.py" in front_door
+    assert "verify_restart_isolation.sh" in front_door
+
+
+def test_stale_duplicate_jetson_harnesses_are_not_tracked() -> None:
+    for relative in (
+        "jetson/tools/analyze_engine_health.sh",
+        "jetson/tools/probe_stack_details.sh",
+        "jetson/tools/soak_probe.sh",
+        "jetson/tools/test_engine_restart.sh",
+        "jetson/tools/test_restart_isolation.sh",
+        "jetson/tools/install_calibration_launcher_probe.sh",
+        "jetson/tools/install_jetson_desktop_service.sh",
+        "jetson/tools/probe_current_config.sh",
+        "jetson/tools/probe_vnc.sh",
+        "jetson/tools/service_exit_probe.sh",
+    ):
+        assert not (ROOT / relative).exists()
+
+
 def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() -> None:
     prepare = (ROOT / "jetson/tools/prepare_production_models.sh").read_text(
         encoding="utf-8"

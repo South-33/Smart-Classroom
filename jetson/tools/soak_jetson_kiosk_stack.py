@@ -26,31 +26,40 @@ SERVICES = {
 }
 
 
-def _service_pid(unit: str) -> int:
+def _service_snapshot(unit: str) -> tuple[int, int | None, int | None]:
     result = subprocess.run(
-        ["systemctl", "--user", "show", "--property=MainPID", "--value", unit],
+        [
+            "systemctl",
+            "--user",
+            "show",
+            "--property=MainPID",
+            "--property=NRestarts",
+            "--property=MemoryCurrent",
+            unit,
+        ],
         check=False,
         capture_output=True,
         text=True,
     )
-    try:
-        return int(result.stdout.strip())
-    except ValueError:
-        return 0
+    values = {
+        name: value
+        for line in result.stdout.splitlines()
+        if "=" in line
+        for name, value in [line.split("=", 1)]
+    }
 
+    def number(name: str, *, default: int | None) -> int | None:
+        try:
+            value = int(values.get(name, ""))
+        except ValueError:
+            return default
+        return value if value >= 0 else default
 
-def _service_memory_bytes(unit: str) -> int | None:
-    result = subprocess.run(
-        ["systemctl", "--user", "show", "--property=MemoryCurrent", "--value", unit],
-        check=False,
-        capture_output=True,
-        text=True,
+    return (
+        int(number("MainPID", default=0) or 0),
+        number("NRestarts", default=None),
+        number("MemoryCurrent", default=None),
     )
-    try:
-        value = int(result.stdout.strip())
-    except ValueError:
-        return None
-    return value if value >= 0 else None
 
 
 def _available_memory_bytes() -> int | None:
@@ -82,6 +91,36 @@ def _window_values(
     end: float,
 ) -> list[float]:
     return [value for elapsed, value in samples if start <= elapsed <= end]
+
+
+def _comparison_windows(
+    duration_seconds: float,
+    startup_grace_seconds: float,
+) -> tuple[tuple[float, float], tuple[float, float]]:
+    """Return independent early/late windows for both quick and long soaks."""
+
+    duration = max(0.001, float(duration_seconds))
+    stable_start = min(
+        1800.0,
+        max(float(startup_grace_seconds), duration * 0.10),
+        duration * 0.40,
+    )
+    remaining = max(0.001, duration - stable_start)
+    window = min(1800.0, max(1.0, duration * 0.20), remaining / 2.0)
+    return (
+        (stable_start, stable_start + window),
+        (duration - window, duration),
+    )
+
+
+def _counter_summary(values: list[int]) -> dict[str, int | bool | None]:
+    return {
+        "start": None if not values else values[0],
+        "end": None if not values else values[-1],
+        "minimum": None if not values else min(values),
+        "maximum": None if not values else max(values),
+        "changed": len(values) < 2 or min(values) != max(values),
+    }
 
 
 def _journal_failures(started_wall_time: float) -> tuple[list[str], str | None]:
@@ -130,17 +169,25 @@ def run_soak(
     started_wall_time = time.time()
     deadline = started + duration_seconds
     service_pids: dict[str, list[int]] = {name: [] for name in SERVICES}
+    service_restarts: dict[str, list[int]] = {name: [] for name in SERVICES}
     service_memory: dict[str, list[float]] = {name: [] for name in SERVICES}
     available_memory: list[float] = []
     fps_by_slot: dict[str, list[float]] = {"A": [], "B": []}
     combined_samples: list[tuple[float, float]] = []
+    pair_rate_samples: list[tuple[float, float]] = []
+    target_pair_rates: list[float] = []
     rss_samples: list[tuple[float, float]] = []
     detector_p50_samples: list[tuple[float, float]] = []
     temperatures: list[float] = []
     oc3_samples: list[int] = []
     batching_ratios: list[float] = []
-    max_camera_restarts = {"A": 0, "B": 0}
-    max_ring_no_free_slots = {"A": 0, "B": 0}
+    camera_restart_samples: dict[str, list[int]] = {"A": [], "B": []}
+    camera_reconnect_samples: dict[str, list[int]] = {"A": [], "B": []}
+    camera_connection_states: dict[str, list[str]] = {"A": [], "B": []}
+    ring_no_free_slot_samples: dict[str, list[int]] = {"A": [], "B": []}
+    adaface_runtimes: list[str] = []
+    yolo_models: list[str] = []
+    memory_pressure_states: list[str] = []
     frame_indices = {"A": -1, "B": -1}
     unchanged_runs = {"A": 0, "B": 0}
     max_unchanged_runs = {"A": 0, "B": 0}
@@ -154,11 +201,12 @@ def run_soak(
     while time.monotonic() < deadline:
         sample_count += 1
         for name, unit in SERVICES.items():
-            pid = _service_pid(unit)
+            pid, restart_count, memory_bytes = _service_snapshot(unit)
             service_pids[name].append(pid)
-            value = _service_memory_bytes(unit)
-            if value is not None:
-                service_memory[name].append(float(value))
+            if restart_count is not None:
+                service_restarts[name].append(restart_count)
+            if memory_bytes is not None:
+                service_memory[name].append(float(memory_bytes))
         available = _available_memory_bytes()
         if available is not None:
             available_memory.append(float(available))
@@ -192,19 +240,43 @@ def run_soak(
                 max_unchanged_runs[slot_id] = max(max_unchanged_runs[slot_id], unchanged_runs[slot_id])
                 frame_indices[slot_id] = current_index
                 restarts = int((stream.get("capture_health") or {}).get("reader_restarts") or 0)
-                max_camera_restarts[slot_id] = max(max_camera_restarts[slot_id], restarts)
+                camera_restart_samples[slot_id].append(restarts)
+                reconnects = int(
+                    (stream.get("capture_health") or {}).get("camera_reconnects") or 0
+                )
+                camera_reconnect_samples[slot_id].append(reconnects)
+                connection_state = (stream.get("capture_health") or {}).get(
+                    "camera_connection_state"
+                )
+                if isinstance(connection_state, str):
+                    camera_connection_states[slot_id].append(connection_state)
                 ring_no_free_slots = int(
                     (stream.get("capture_health") or {}).get("ring_no_free_slots") or 0
                 )
-                max_ring_no_free_slots[slot_id] = max(
-                    max_ring_no_free_slots[slot_id],
-                    ring_no_free_slots,
-                )
+                ring_no_free_slot_samples[slot_id].append(ring_no_free_slots)
             health = status.get("health") or {}
             batching_ratio = health.get("batching_ratio")
             if isinstance(batching_ratio, (int, float)):
                 batching_ratios.append(float(batching_ratio))
             elapsed = time.monotonic() - started
+            batch_rate = health.get("batch_rate") or {}
+            pair_rate = batch_rate.get("current_30s")
+            if not isinstance(pair_rate, (int, float)):
+                pair_rate = batch_rate.get("current_2s")
+            if isinstance(pair_rate, (int, float)):
+                pair_rate_samples.append((elapsed, float(pair_rate)))
+            target_pair_rate = health.get("target_pair_fps")
+            if isinstance(target_pair_rate, (int, float)):
+                target_pair_rates.append(float(target_pair_rate))
+            adaface_runtime = health.get("adaface_runtime")
+            if isinstance(adaface_runtime, str):
+                adaface_runtimes.append(adaface_runtime)
+            yolo_model = health.get("yolo_model")
+            if isinstance(yolo_model, str):
+                yolo_models.append(yolo_model)
+            memory_pressure = health.get("memory_pressure")
+            if isinstance(memory_pressure, str):
+                memory_pressure_states.append(memory_pressure)
             if len(current_fps) == 2:
                 combined_samples.append((elapsed, sum(current_fps.values())))
             rss = health.get("process_rss_bytes")
@@ -241,31 +313,38 @@ def run_soak(
         service_memory_summary[name] = summary
         if summary is not None:
             summary["growth_mib"] = round((values[-1] - values[0]) / (1024**2), 3)
-    stable_start = min(1800.0, max(60.0, duration_seconds * 0.10))
-    comparison_window = min(1800.0, max(60.0, duration_seconds * 0.20))
+    initial_window, final_window = _comparison_windows(
+        duration_seconds,
+        startup_grace_seconds,
+    )
     initial_fps = _window_values(
         combined_samples,
-        start=stable_start,
-        end=min(duration_seconds, stable_start + comparison_window),
+        start=initial_window[0],
+        end=initial_window[1],
     )
     final_fps = _window_values(
         combined_samples,
-        start=max(stable_start, duration_seconds - comparison_window),
-        end=duration_seconds,
+        start=final_window[0],
+        end=final_window[1],
     )
     initial_detector = _window_values(
         detector_p50_samples,
-        start=stable_start,
-        end=min(duration_seconds, stable_start + comparison_window),
+        start=initial_window[0],
+        end=initial_window[1],
     )
     final_detector = _window_values(
         detector_p50_samples,
-        start=max(stable_start, duration_seconds - comparison_window),
-        end=duration_seconds,
+        start=final_window[0],
+        end=final_window[1],
+    )
+    final_pair_rates = _window_values(
+        pair_rate_samples,
+        start=final_window[0],
+        end=final_window[1],
     )
     stable_rss = _window_values(
         rss_samples,
-        start=stable_start,
+        start=initial_window[0],
         end=duration_seconds,
     )
     initial_fps_median = statistics.median(initial_fps) if initial_fps else None
@@ -278,15 +357,52 @@ def run_soak(
         else (stable_rss[-1] - stable_rss[0]) / (1024**2)
     )
     failures, journal_error = _journal_failures(started_wall_time)
-    observed_engine_pids = {pid for pid in service_pids["engine"] if pid > 0}
+    stable_service_pids = {
+        name: len({pid for pid in values if pid > 0}) == 1 and all(pid > 0 for pid in values)
+        for name, values in service_pids.items()
+    }
+    unchanged_service_restarts = {
+        name: len(values) >= 2 and min(values) == max(values)
+        for name, values in service_restarts.items()
+    }
+    camera_restart_counters = {
+        slot_id: _counter_summary(values)
+        for slot_id, values in camera_restart_samples.items()
+    }
+    camera_reconnect_counters = {
+        slot_id: _counter_summary(values)
+        for slot_id, values in camera_reconnect_samples.items()
+    }
+    ring_counters = {
+        slot_id: _counter_summary(values)
+        for slot_id, values in ring_no_free_slot_samples.items()
+    }
     allowed_missing_status = max(1, round(sample_count * 0.01))
     initial_and_final_fps_available = bool(initial_fps and final_fps)
     initial_and_final_detector_available = bool(initial_detector and final_detector)
+    pair_rate_target = (
+        None if not target_pair_rates else statistics.median(target_pair_rates) * 0.95
+    )
+    pair_rate_values = [value for _elapsed, value in pair_rate_samples]
+    available_memory_mib = [value / (1024**2) for value in available_memory]
+    service_memory_growth_limits_mib = {
+        "telemetry": 32.0,
+        "engine": 256.0,
+        "kiosk": 128.0,
+        "operator_display": 128.0,
+        "operator": 128.0,
+    }
+    service_memory_growth_ok = all(
+        isinstance(service_memory_summary.get(name), dict)
+        and isinstance(service_memory_summary[name].get("growth_mib"), (int, float))
+        and float(service_memory_summary[name]["growth_mib"]) <= limit
+        for name, limit in service_memory_growth_limits_mib.items()
+    )
     gates = {
-        "engine_pid_stable": (
-            len(observed_engine_pids) == 1
-            and all(pid > 0 for pid in service_pids["engine"])
-        ),
+        "all_service_pids_stable": bool(stable_service_pids)
+        and all(stable_service_pids.values()),
+        "no_service_restart_increment": bool(unchanged_service_restarts)
+        and all(unchanged_service_restarts.values()),
         "status_healthy": (
             missing_or_stale_after_grace <= allowed_missing_status
             and failed_status_after_grace == 0
@@ -295,14 +411,26 @@ def run_soak(
             all(fps_by_slot.values())
             and all(value < 3 for value in max_unchanged_runs.values())
         ),
-        "no_camera_reader_restart": not any(max_camera_restarts.values()),
-        "no_ring_exhaustion": not any(max_ring_no_free_slots.values()),
+        "no_camera_reader_restart_increment": all(
+            item["changed"] is False for item in camera_restart_counters.values()
+        ),
+        "no_camera_reconnect_increment": all(
+            item["changed"] is False for item in camera_reconnect_counters.values()
+        ),
+        "both_cameras_remained_connected": all(
+            bool(values) and set(values) == {"connected"}
+            for values in camera_connection_states.values()
+        ),
+        "no_ring_exhaustion_increment": all(
+            item["changed"] is False for item in ring_counters.values()
+        ),
         "journal_query_succeeded": journal_error is None,
         "no_runtime_failure_log": journal_error is None and not failures,
         "no_oc3_increment": len(oc3_samples) >= 2 and oc3_samples[-1] == oc3_samples[0],
         "rss_growth_within_256_mib": (
             rss_growth_mib is not None and rss_growth_mib <= 256.0
         ),
+        "all_service_memory_growth_bounded": service_memory_growth_ok,
         "detector_p50_within_15_percent": (
             initial_and_final_detector_available
             and final_detector_median <= initial_detector_median * 1.15
@@ -311,15 +439,25 @@ def run_soak(
             initial_and_final_fps_available
             and final_fps_median >= initial_fps_median * 0.90
         ),
-        "combined_fps_at_least_40": (
-            initial_and_final_fps_available
-            and statistics.median([value for _elapsed, value in combined_samples]) >= 40.0
-            and final_fps_median >= 40.0
+        "pair_rate_at_least_95_percent_of_target": (
+            pair_rate_target is not None
+            and bool(pair_rate_values)
+            and bool(final_pair_rates)
+            and statistics.median(pair_rate_values) >= pair_rate_target
+            and statistics.median(final_pair_rates) >= pair_rate_target
         ),
         "paired_batching_at_least_99_percent": (
             bool(batching_ratios) and statistics.median(batching_ratios) >= 0.99
         ),
         "temperature_below_70c": bool(temperatures) and max(temperatures) < 70.0,
+        "available_memory_at_least_512_mib": bool(available_memory_mib)
+        and min(available_memory_mib) >= 512.0,
+        "memory_pressure_normal": bool(memory_pressure_states)
+        and set(memory_pressure_states) == {"normal"},
+        "adaface_tensorrt_active": bool(adaface_runtimes)
+        and all(value.startswith("tensorrt-fp16/") for value in adaface_runtimes),
+        "yolo_tensorrt_active": bool(yolo_models)
+        and all(value.endswith(".engine") for value in yolo_models),
     }
     return {
         "duration_seconds": round(time.monotonic() - started, 3),
@@ -330,19 +468,41 @@ def run_soak(
         "missing_or_stale_status_samples_after_grace": missing_or_stale_after_grace,
         "non_running_status_samples_after_grace": failed_status_after_grace,
         "service_pid_changes": pid_changes,
-        "camera_reader_restarts": max_camera_restarts,
-        "ring_no_free_slots": max_ring_no_free_slots,
+        "service_pid_stable": stable_service_pids,
+        "service_restart_counters": {
+            name: _counter_summary(values)
+            for name, values in service_restarts.items()
+        },
+        "camera_reader_restart_counters": camera_restart_counters,
+        "camera_reconnect_counters": camera_reconnect_counters,
+        "camera_connection_states": {
+            slot_id: sorted(set(values))
+            for slot_id, values in camera_connection_states.items()
+        },
+        "ring_no_free_slot_counters": ring_counters,
         "fps": {slot_id: _summary(values) for slot_id, values in fps_by_slot.items()},
         "combined_fps": _summary([value for _elapsed, value in combined_samples]),
+        "pair_rate": _summary(pair_rate_values),
+        "target_pair_fps": None
+        if not target_pair_rates
+        else round(statistics.median(target_pair_rates), 3),
         "max_unchanged_preview_samples": max_unchanged_runs,
         "service_memory_mib": service_memory_summary,
+        "service_memory_growth_limits_mib": service_memory_growth_limits_mib,
         "available_memory_mib": _summary([value / (1024**2) for value in available_memory]),
         "stable_comparison": {
+            "initial_window_seconds": [round(value, 3) for value in initial_window],
+            "final_window_seconds": [round(value, 3) for value in final_window],
             "initial_combined_fps_median": (
                 None if initial_fps_median is None else round(initial_fps_median, 3)
             ),
             "final_combined_fps_median": (
                 None if final_fps_median is None else round(final_fps_median, 3)
+            ),
+            "final_pair_rate_median": (
+                None
+                if not final_pair_rates
+                else round(statistics.median(final_pair_rates), 3)
             ),
             "initial_detector_p50_ms": (
                 None if initial_detector_median is None else round(initial_detector_median, 3)
@@ -403,6 +563,8 @@ def main() -> None:
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(document + "\n", encoding="utf-8")
+    if not result["passed"]:
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":

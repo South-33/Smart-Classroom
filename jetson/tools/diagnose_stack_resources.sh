@@ -9,6 +9,7 @@ units=(
   smartcampus-operator.service
 )
 
+echo '=== deep stack/resource diagnostic ==='
 echo '=== clock ==='
 date -Is
 uptime

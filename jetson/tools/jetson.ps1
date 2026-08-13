@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\tools\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "health", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
+    [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "health", "diagnose", "soak", "profile", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -68,17 +68,38 @@ function Invoke-TimedStep {
     }
 }
 
+function Quote-BashArgument {
+    param([string]$Value)
+    return "'" + $Value.Replace("'", "'\''") + "'"
+}
+
+function Invoke-RemotePython {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Script,
+        [string[]]$Arguments = @()
+    )
+    $quoted = @((Quote-BashArgument $Script))
+    $quoted += @($Arguments | ForEach-Object { Quote-BashArgument $_ })
+    Invoke-HelperDirect "jetson_exec.ps1" @{
+        Command = "python $($quoted -join ' ')"
+    }
+}
+
 function Show-Help {
     Write-Host "SmartCampus Jetson helper"
     Write-Host ""
     Write-Host "Everyday commands:"
-    Write-Host "  .\dev.ps1 jetson deploy       Sync code, then verify the Jetson and attached cameras"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload the full service stack"
     Write-Host "  .\dev.ps1 jetson check        Verify the current remote code and hardware"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and checkout setup"
     Write-Host "  .\dev.ps1 jetson desktop      Restart the independent operator display/app"
     Write-Host "  .\dev.ps1 jetson desktop install|status|restart|logs|uninstall"
     Write-Host "  .\dev.ps1 jetson health       Summarize engine, IPC, VNC, SSH, and Tailscale health"
+    Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
+    Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
+    Write-Host "  .\dev.ps1 jetson profile ...  Run canonical recorded workloads with regression gates"
+    Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/client restart isolation"
     Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
     Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 operator desktop"
     Write-Host "  .\dev.ps1 jetson vnc screen   Open the physical LCD mirror"
@@ -256,6 +277,18 @@ switch ($Action) {
     "health" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/tools/probe_stack.sh" }
     }
+    "diagnose" {
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/tools/diagnose_stack_resources.sh" }
+    }
+    "soak" {
+        Invoke-RemotePython "jetson/tools/soak_jetson_kiosk_stack.py" $ForwardArgs
+    }
+    "profile" {
+        Invoke-RemotePython "pipeline/evaluation/profile.py" $ForwardArgs
+    }
+    "verify-restarts" {
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/tools/verify_restart_isolation.sh" }
+    }
     "doctor" {
         Invoke-Doctor
     }
@@ -309,9 +342,6 @@ switch ($Action) {
     "calibrate" {
         . $PSScriptRoot\jetson_env.ps1
         Assert-JetsonClientTools
-        function Quote-BashArgument([string]$Value) {
-            return "'" + $Value.Replace("'", "'\''") + "'"
-        }
         $remoteArgs = @($ForwardArgs | ForEach-Object { Quote-BashArgument $_ }) -join " "
         $remotePath = Quote-BashArgument $JetsonDefaults.RemotePath
         $command = "cd $remotePath && . .venv/bin/activate && python jetson/tools/calibrate_live_face_exposure.py"

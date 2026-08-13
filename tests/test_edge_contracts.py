@@ -52,6 +52,58 @@ def test_soak_monitor_reads_user_unit_logs_from_the_system_journal(monkeypatch) 
     assert error is None
 
 
+def test_soak_samples_each_service_with_one_systemd_query(monkeypatch) -> None:
+    calls: list[list[str]] = []
+
+    def run(args, **_kwargs):
+        calls.append(args)
+        return SimpleNamespace(
+            returncode=0,
+            stdout="MainPID=42\nNRestarts=3\nMemoryCurrent=1048576\n",
+            stderr="",
+        )
+
+    monkeypatch.setattr(soak_jetson_kiosk_stack.subprocess, "run", run)
+
+    assert soak_jetson_kiosk_stack._service_snapshot("example.service") == (
+        42,
+        3,
+        1048576,
+    )
+    assert len(calls) == 1
+    assert "--property=MainPID" in calls[0]
+    assert "--property=NRestarts" in calls[0]
+    assert "--property=MemoryCurrent" in calls[0]
+
+
+def test_soak_comparison_windows_do_not_overlap() -> None:
+    quick_initial, quick_final = soak_jetson_kiosk_stack._comparison_windows(120.0, 20.0)
+    long_initial, long_final = soak_jetson_kiosk_stack._comparison_windows(
+        18 * 3600.0,
+        20.0,
+    )
+
+    assert quick_initial[1] <= quick_final[0]
+    assert quick_initial == (20.0, 44.0)
+    assert quick_final == (96.0, 120.0)
+    assert long_initial == (1800.0, 3600.0)
+    assert long_final == (63000.0, 64800.0)
+
+
+def test_soak_counter_gate_detects_only_changes_during_the_run() -> None:
+    unchanged = soak_jetson_kiosk_stack._counter_summary([7, 7, 7])
+    changed = soak_jetson_kiosk_stack._counter_summary([7, 8, 8])
+
+    assert unchanged == {
+        "start": 7,
+        "end": 7,
+        "minimum": 7,
+        "maximum": 7,
+        "changed": False,
+    }
+    assert changed["changed"] is True
+
+
 def test_production_config_projection_excludes_experiment_sections(tmp_path: Path) -> None:
     payload = production_payload_from_legacy(
         {
