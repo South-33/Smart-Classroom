@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
@@ -587,6 +587,7 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
   const markFramesUploaded = useMutation(api.enrollment.markFramesUploaded);
 
   const [activeSessionId, setActiveSessionId] = useState<Id<"enrollmentSessions"> | null>(null);
+  const resetHostedSession = useCallback(() => setActiveSessionId(null), []);
   const liveSession = useQuery(
     api.enrollment.getSessionStatus,
     activeSessionId ? { sessionId: activeSessionId } : "skip",
@@ -711,7 +712,7 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       uploadFramesOverride={uploadFrames}
       hostedSessionId={activeSessionId}
       hostedSessionStatus={liveSession}
-      onHostedSessionReset={() => setActiveSessionId(null)}
+      onHostedSessionReset={resetHostedSession}
       ux={ux}
     />
   );
@@ -829,7 +830,18 @@ function StudentCapture({
   });
 
   useEffect(() => {
-    if (!hostedSessionId || !hostedSessionStatus) return;
+    if (!hostedSessionId || hostedSessionStatus === undefined) return;
+    if (hostedSessionStatus === null) {
+      setUploadProgress((current) => ({
+        phase: "failed",
+        message: "Couldn't confirm enrollment",
+        current: current.current,
+        total: current.total || TARGET_FRAME_COUNT,
+      }));
+      setError("We couldn't find the enrollment after upload. Please retry saving.");
+      onHostedSessionReset?.();
+      return;
+    }
     setSession((current) => {
       if (!current || current.session_id !== hostedSessionId) return current;
       return {
@@ -857,13 +869,20 @@ function StudentCapture({
         current: hostedSessionStatus.savedEmbeddingCount,
         total: hostedSessionStatus.targetCount,
       });
-    } else if (hostedSessionStatus.status === "failed") {
+      onHostedSessionReset?.();
+    } else if (hostedSessionStatus.status === "failed" || hostedSessionStatus.status === "canceled") {
       setUploadProgress({
         phase: "failed",
-        message: "Couldn't finish saving",
+        message: hostedSessionStatus.status === "canceled" ? "Enrollment was canceled" : "Couldn't finish saving",
         current: hostedSessionStatus.acceptedCount,
         total: hostedSessionStatus.targetCount,
       });
+      setError(
+        hostedSessionStatus.status === "canceled"
+          ? "This enrollment was canceled. Please retry saving."
+          : "We couldn't finish saving this enrollment. Please retry saving.",
+      );
+      onHostedSessionReset?.();
     } else {
       setUploadProgress({
         phase: "processing",
@@ -872,23 +891,30 @@ function StudentCapture({
         total: hostedSessionStatus.targetCount,
       });
     }
-  }, [hostedSessionId, hostedSessionStatus]);
+  }, [hostedSessionId, hostedSessionStatus, onHostedSessionReset]);
 
   useEffect(() => {
-    if (!hostedSessionId || hostedSessionStatus?.status === "completed" || hostedSessionStatus?.status === "failed") {
+    if (
+      !hostedSessionId
+      || hostedSessionStatus === null
+      || hostedSessionStatus?.status === "completed"
+      || hostedSessionStatus?.status === "failed"
+      || hostedSessionStatus?.status === "canceled"
+    ) {
       return;
     }
     const timeoutId = window.setTimeout(() => {
-      setUploadProgress({
+      setUploadProgress((current) => ({
         phase: "failed",
         message: "Saving is taking longer than expected",
-        current: uploadProgress.current,
-        total: uploadProgress.total || TARGET_FRAME_COUNT,
-      });
+        current: current.current,
+        total: current.total || TARGET_FRAME_COUNT,
+      }));
       setError("Saving is taking longer than expected. Please retry saving.");
+      onHostedSessionReset?.();
     }, 180000);
     return () => window.clearTimeout(timeoutId);
-  }, [hostedSessionId, hostedSessionStatus?.status]);
+  }, [hostedSessionId, hostedSessionStatus, onHostedSessionReset]);
 
   const activeStep = CAPTURE_STEPS[Math.min(activeStepIndex, CAPTURE_STEPS.length - 1)];
   let guidanceLabel = captureGuidanceLabel(capturing, guidance, activeStep, modelReady, cameraReady);
