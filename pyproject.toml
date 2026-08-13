@@ -17,9 +17,9 @@ smartcampus-desktop = "smartcampus.desktop:main"
 prototype = [
   "numpy>=1.26",
   "opencv-python>=4.10",
-  "ultralytics>=8.4.24",
+  "ultralytics==8.4.87",
   "lap>=0.5.12",
-  "insightface>=0.7.3",
+  "insightface==1.0.1",
   "onnxruntime-gpu>=1.18"
 ]
 desktop = [
