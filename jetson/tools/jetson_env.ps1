@@ -115,3 +115,79 @@ function Invoke-JetsonNative {
         throw "$FailureMessage (exit $LASTEXITCODE)"
     }
 }
+
+function ConvertTo-WindowsProcessArgument {
+    param([AllowEmptyString()][string]$Value)
+
+    if ($Value.Length -eq 0) { return '""' }
+    if ($Value -notmatch '[\s"]') { return $Value }
+
+    $quoted = [System.Text.StringBuilder]::new()
+    [void]$quoted.Append('"')
+    $backslashes = 0
+    foreach ($character in $Value.ToCharArray()) {
+        if ($character -eq '\') {
+            $backslashes += 1
+            continue
+        }
+        if ($character -eq '"') {
+            [void]$quoted.Append('\' * (2 * $backslashes + 1))
+            [void]$quoted.Append('"')
+        }
+        else {
+            if ($backslashes) { [void]$quoted.Append('\' * $backslashes) }
+            [void]$quoted.Append($character)
+        }
+        $backslashes = 0
+    }
+    if ($backslashes) { [void]$quoted.Append('\' * (2 * $backslashes)) }
+    [void]$quoted.Append('"')
+    return $quoted.ToString()
+}
+
+function Invoke-JetsonSshScript {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ScriptText,
+        [string]$HostName = $JetsonDefaults.HostName,
+        [string]$User = $JetsonDefaults.User,
+        [string]$KeyPath = $JetsonDefaults.KeyPath,
+        [string]$FailureMessage = "Jetson command failed"
+    )
+
+    Assert-JetsonClientTools -KeyPath $KeyPath
+    $arguments = @(
+        "-T",
+        "-i", $KeyPath,
+        "-o", "ConnectTimeout=7",
+        "-o", "StrictHostKeyChecking=accept-new",
+        "$User@$HostName",
+        "bash -s"
+    )
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = "ssh"
+    $startInfo.Arguments = ($arguments | ForEach-Object {
+        ConvertTo-WindowsProcessArgument $_
+    }) -join " "
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardInput = $true
+    $startInfo.CreateNoWindow = $true
+
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $startInfo
+    try {
+        if (-not $process.Start()) {
+            throw "Could not start ssh."
+        }
+        $payload = [System.Text.UTF8Encoding]::new($false).GetBytes($ScriptText)
+        $process.StandardInput.BaseStream.Write($payload, 0, $payload.Length)
+        $process.StandardInput.BaseStream.Close()
+        $process.WaitForExit()
+        if ($process.ExitCode -ne 0) {
+            throw "$FailureMessage (exit $($process.ExitCode))"
+        }
+    }
+    finally {
+        $process.Dispose()
+    }
+}

@@ -203,6 +203,19 @@ systemctl --user restart smartcampus-operator.service
 systemctl --user restart smartcampus-kiosk.service
 ```
 
+For remote work, Tailscale should report a direct peer path:
+
+```powershell
+tailscale ping <jetson-tailscale-ip>
+```
+
+`via <public-ip>:41641` is direct peer-to-peer; `via DERP(...)` is a relay and
+may add substantial latency. Devices at home and school are not on one LAN even
+when they are in the same city, so their `192.168.*` addresses cannot normally
+reach each other. The Jetson helpers minimize WAN overhead by streaming each
+remote command through one SSH session and packaging normal source syncs as one
+small compressed archive.
+
 Offline point-to-point links:
 
 - direct Ethernet: Windows `192.168.77.1`, Jetson `192.168.77.2`;

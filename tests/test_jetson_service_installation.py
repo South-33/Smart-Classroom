@@ -50,6 +50,19 @@ def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:
     assert '        "web/.vercel/",' in sync_script
 
 
+def test_remote_commands_stream_over_one_ssh_session() -> None:
+    environment = (ROOT / "jetson/tools/jetson_env.ps1").read_text(encoding="utf-8")
+    executor = (ROOT / "jetson/tools/jetson_exec.ps1").read_text(encoding="utf-8")
+
+    assert "function Invoke-JetsonSshScript" in environment
+    assert "RedirectStandardInput = $true" in environment
+    assert "UTF8Encoding]::new($false)" in environment
+    assert "Invoke-JetsonSshScript" in executor
+    assert "$global:LASTEXITCODE = 0" in executor
+    assert 'Invoke-JetsonNative "scp"' not in executor
+    assert "smartcampus-jetson-exec-" not in executor
+
+
 def test_windows_sync_never_copies_or_deletes_environment_files() -> None:
     sync_script = (ROOT / "jetson/tools/jetson_sync.ps1").read_text(encoding="utf-8")
 
@@ -74,7 +87,8 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert '[string[]]$Args' not in deploy
     assert "$RestartClients" not in deploy
     assert "$phaseCount = 6" in deploy
-    assert 'Invoke-TimedStep "Desktop client restart"' in deploy
+    assert 'Invoke-TimedStep "Remote deployment"' in deploy
+    assert "$remoteDeploy" in deploy
     assert "Migrating any legacy device-local model drawer" not in deploy
     assert "models/person/*.pt pipeline/models/person/" not in deploy
     assert "models/face/*.pt pipeline/models/face/" not in deploy

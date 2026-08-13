@@ -227,8 +227,6 @@ try {
         return
     }
 
-    Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", "mkdir -p '$RemotePath'") "Could not create the Jetson checkout directory"
-
     $fileListText = (($plan.Files | ForEach-Object { $_.Path }) -join "`n") + "`n"
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($fileList, $fileListText, $utf8NoBom)
@@ -281,7 +279,7 @@ try {
     }
 
     $remoteRsyncExcludes = ($deleteProtect | ForEach-Object { "--exclude=" + (Quote-ForRemoteShell $_) }) -join " "
-    $remoteCommand = "set -e; rm -rf '$remoteStage'; mkdir -p '$remoteStage'; tar -xzf '$remoteArchive' -C '$remoteStage'; rsync -a --delete $remoteRsyncExcludes '$remoteStage'/ '$RemotePath'/; rm -rf '$remoteStage' '$remoteArchive'; find '$RemotePath' -maxdepth 1 -type f -name '*.ps1' -delete; echo synced '$RemotePath'"
+    $remoteCommand = "set -e; mkdir -p '$RemotePath'; rm -rf '$remoteStage'; mkdir -p '$remoteStage'; tar -xzf '$remoteArchive' -C '$remoteStage'; rsync -a --delete $remoteRsyncExcludes '$remoteStage'/ '$RemotePath'/; rm -rf '$remoteStage' '$remoteArchive'; find '$RemotePath' -maxdepth 1 -type f -name '*.ps1' -delete; echo synced '$RemotePath'"
     Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", $remoteCommand) "Jetson sync apply failed"
 }
 finally {

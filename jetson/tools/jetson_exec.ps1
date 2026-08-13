@@ -3,10 +3,9 @@
 Run a Bash script on the configured Jetson without PowerShell/SSH quote fights.
 
 .DESCRIPTION
-Writes the supplied command text or local script file to a temporary file, copies
-it to the Jetson over SSH, executes it with bash, and removes the remote temp
-file. Prefer this helper over jetson\tools\jetson_run.ps1 for multi-line commands,
-heredocs, regexes, or anything containing quotes/$ expansion.
+Streams the supplied command text or local script file to Bash over one SSH
+session. Prefer this helper over jetson\tools\jetson_run.ps1 for multi-line
+commands, heredocs, regexes, or anything containing quotes/$ expansion.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File jetson\tools\jetson_exec.ps1 -Command @'
@@ -39,7 +38,7 @@ $HostName = if ($HostName) { $HostName } else { $JetsonDefaults.HostName }
 $User = if ($User) { $User } else { $JetsonDefaults.User }
 $RemotePath = if ($RemotePath) { $RemotePath } else { $JetsonDefaults.RemotePath }
 $KeyPath = if ($KeyPath) { $KeyPath } else { $JetsonDefaults.KeyPath }
-Assert-JetsonClientTools -KeyPath $KeyPath -NeedsScp
+Assert-JetsonClientTools -KeyPath $KeyPath
 
 if ($Command -and $ScriptPath) {
     throw "Use either -Command or -ScriptPath, not both."
@@ -81,17 +80,13 @@ if (-not $NoVenv) {
 }
 
 $scriptText = ConvertTo-Lf (($preamble -join "`n") + "`n" + $body.TrimEnd() + "`n")
-$localScript = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus-jetson-exec-{0}.sh" -f ([System.Guid]::NewGuid().ToString("N")))
-$remoteScript = "/tmp/smartcampus-jetson-exec-$([System.Guid]::NewGuid().ToString("N")).sh"
+Invoke-JetsonSshScript `
+    -ScriptText $scriptText `
+    -HostName $HostName `
+    -User $User `
+    -KeyPath $KeyPath
 
-try {
-    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    [System.IO.File]::WriteAllText($localScript, $scriptText, $utf8NoBom)
-    Invoke-JetsonNative "scp" @("-q", "-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", $localScript, "$User@$HostName`:$remoteScript") "Could not copy the temporary command to the Jetson"
-    Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", "bash $(Quote-Remote $remoteScript); status=`$?; rm -f $(Quote-Remote $remoteScript); exit `$status") "Jetson command failed"
-}
-finally {
-    if (Test-Path $localScript) {
-        Remove-Item -LiteralPath $localScript -Force
-    }
-}
+# Callers historically inspect LASTEXITCODE because this helper used native
+# scp/ssh directly. ProcessStartInfo does not update it, so preserve the public
+# wrapper contract explicitly after a successful streamed command.
+$global:LASTEXITCODE = 0

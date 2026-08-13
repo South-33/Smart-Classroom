@@ -109,8 +109,8 @@ function Show-Help {
     Write-Host "  connection settings live in ignored .codex\jetson.env; see jetson\env.example."
 }
 
-function Invoke-Check {
-    $remote = @'
+function Get-CheckScript {
+    return @'
 set -eu
 service=smartcampus-engine.service
 was_active=0
@@ -161,6 +161,10 @@ PY
   fi
 fi
 '@
+}
+
+function Invoke-Check {
+    $remote = Get-CheckScript
     Invoke-HelperDirect "jetson_exec.ps1" @{
         Command = $remote
     }
@@ -217,26 +221,23 @@ switch ($Action) {
         # the normal deploy small; pass -WithPipelineModels explicitly when a new
         # Jetson needs the large checkpoint payload.
         Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" $ForwardArgs }
-        Write-Host "[3/$phaseCount] Refreshing the ignored Jetson production config"
-        Invoke-TimedStep "Production config" {
+        $checkScript = Get-CheckScript
+        $remoteDeploy = @"
+echo '[3/$phaseCount] Refreshing the ignored Jetson production config'
+# Passage development and the production UI consume YOLO26 pose keypoints.
+bash jetson/tools/prepare_production_models.sh
+echo '[4/$phaseCount] Refreshing systemd service launchers'
+bash jetson/tools/install_jetson_kiosk_services.sh --engine-only
+echo '[5/$phaseCount] Verifying acceleration and attached cameras'
+$checkScript
+echo '[6/$phaseCount] Reloading detached kiosk and operator clients'
+systemctl --user restart smartcampus-kiosk.service smartcampus-operator.service
+systemctl --user is-active --quiet smartcampus-kiosk.service
+systemctl --user is-active --quiet smartcampus-operator.service
+"@
+        Invoke-TimedStep "Remote deployment" {
             Invoke-HelperDirect "jetson_exec.ps1" @{
-                # Passage development and the production UI consume YOLO26 pose
-                # keypoints. Keep deploy aligned with the shipped pose engine.
-                Command = "bash jetson/tools/prepare_production_models.sh"
-            }
-        }
-        Write-Host "[4/$phaseCount] Refreshing systemd service launchers"
-        Invoke-TimedStep "Service launcher refresh" {
-            Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/tools/install_jetson_kiosk_services.sh --engine-only" }
-        }
-        Write-Host "[5/$phaseCount] Verifying acceleration and attached cameras"
-        Invoke-TimedStep "Hardware verification" { Invoke-Check }
-        Write-Host "[6/$phaseCount] Reloading detached kiosk and operator clients"
-        Invoke-TimedStep "Desktop client restart" {
-            Invoke-HelperDirect "jetson_exec.ps1" @{
-                NoCd = $true
-                NoVenv = $true
-                Command = "systemctl --user restart smartcampus-kiosk.service smartcampus-operator.service; systemctl --user is-active --quiet smartcampus-kiosk.service; systemctl --user is-active --quiet smartcampus-operator.service"
+                Command = $remoteDeploy
             }
         }
         Write-Host "Jetson deploy passed."
