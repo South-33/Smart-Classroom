@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "pnpm run typecheck && vite build",
     "typecheck": "tsc --noEmit --pretty false -p tsconfig.json && tsc --noEmit --pretty false -p tsconfig.node.json",
+    "test": "vitest run",
     "preview": "vite preview",
     "convex:dev": "convex dev",
     "convex:deploy": "convex deploy"
@@ -26,6 +27,7 @@
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^5.2.0",
     "typescript": "^5.9.3",
-    "vite": "^7.3.6"
+    "vite": "^7.3.6",
+    "vitest": "4.1.10"
   }
 }

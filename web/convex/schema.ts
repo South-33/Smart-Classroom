@@ -73,8 +73,26 @@ export const embeddingProvenance = v.object({
 });
 
 export default defineSchema({
+  pilotAccessGrants: defineTable({
+    tokenHash: v.string(),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+    consumedAt: v.optional(v.number()),
+    sessionId: v.optional(v.id("enrollmentSessions")),
+  })
+    .index("by_token_hash", ["tokenHash"])
+    .index("by_expires_at", ["expiresAt"]),
+
   enrollmentSessions: defineTable({
     studentId: v.string(),
+    // Optional for legacy sessions created before pilot access hardening. New
+    // hosted sessions always populate and validate these capability fields.
+    sessionTokenHash: v.optional(v.string()),
+    sessionTokenExpiresAt: v.optional(v.number()),
+    noticeVersion: v.optional(v.string()),
+    noticeAcknowledgedAt: v.optional(v.number()),
+    noticeAcknowledgedAtServer: v.optional(v.number()),
+    authorizationReference: v.optional(v.string()),
     status: sessionStatus,
     sourceName: v.optional(v.string()),
     deviceLabel: v.optional(v.string()),

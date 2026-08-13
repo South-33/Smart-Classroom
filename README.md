@@ -101,7 +101,9 @@ The browser captures multiple representative head poses while the user moves nat
 
 SmartCampus has three main user-facing surfaces:
 
-- **Hosted web app** — enrollment and browser-based testing.
+- **Hosted web app** — guarded enrollment and browser-based testing. Hosted
+  enrollment requires a Convex pilot access code and an explicit notice
+  acknowledgement before camera permission is requested.
 - **Operator desktop** — live system status, camera previews, attendance/identity state, and controls.
 - **Physical kiosk** — lightweight on-device display for the doorway installation.
 
@@ -138,6 +140,7 @@ Common commands:
 ```powershell
 .\dev.ps1 test
 .\dev.ps1 web-build
+pnpm --dir web test
 .\dev.ps1 pipeline check
 .\dev.ps1 desktop
 ```

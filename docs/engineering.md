@@ -78,6 +78,7 @@ Use the root harness rather than depending on remembered internal paths:
 .\dev.ps1 doctor
 .\dev.ps1 test
 pnpm --dir web exec tsc --noEmit
+pnpm --dir web test
 pnpm --dir web build
 ```
 
@@ -90,7 +91,7 @@ For Jetson-impacting work, verify the real device:
 
 `jetson deploy` intentionally has one deterministic path: sync source, regenerate production config, refresh service launchers, run smoke/acceleration/camera checks, wait for the engine to become ready, and reload the desktop clients. Device-local model artifacts and credentials are not part of the normal source payload.
 
-Vercel production deploys normally come from pushing tested `main` through the GitHub integration. Do not run a manual Vercel production deploy during the normal workflow. Deploy Convex separately only when Convex production functions or schema changed.
+Vercel production deploys normally come from pushing tested `main` through the GitHub integration. Do not run a manual Vercel production deploy during the normal workflow. Deploy Convex separately only when Convex production functions or schema changed. Hosted pilot enrollment also requires `PILOT_ACCESS_CODE` in the Convex environment; it must never be a `VITE_*` client variable.
 
 See [`../jetson/jetson.md`](../jetson/jetson.md) for device operations and recovery. See [`cameras.md`](cameras.md) for all physical camera, exposure, and calibration knowledge.
 

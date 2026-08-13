@@ -102,7 +102,9 @@ export const reserveFrames = internalMutation({
     if (!Number.isInteger(session.targetCount) || args.frames.length !== session.targetCount || args.frames.length > MAX_ENROLLMENT_FRAMES) {
       throw new Error("Enrollment frame count does not match the session target");
     }
-    if (session.status !== "created" && session.status !== "uploading") {
+    // An uploaded session may still be retried safely until the worker claims
+    // it. This closes the lost-response window after markFramesUploaded.
+    if (session.status !== "created" && session.status !== "uploading" && session.status !== "uploaded") {
       throw new Error(`Enrollment session cannot accept a new upload (status=${session.status})`);
     }
     for (const frame of args.frames) {
@@ -280,6 +282,7 @@ export const markSourceMediaPurged = internalMutation({
 export const createFrameUploadUrls = action({
   args: {
     sessionId: v.id("enrollmentSessions"),
+    sessionToken: v.string(),
     frames: v.array(v.object({
       contentType: v.string(),
       poseBucket: v.optional(v.string()),
@@ -291,6 +294,10 @@ export const createFrameUploadUrls = action({
     if (!args.frames.length || args.frames.length > MAX_ENROLLMENT_FRAMES) {
       throw new Error(`Enrollment must contain 1-${MAX_ENROLLMENT_FRAMES} frames`);
     }
+    await ctx.runQuery(internal.enrollment.authorizeSession, {
+      sessionId: args.sessionId,
+      sessionToken: args.sessionToken,
+    });
     const frameRecords = args.frames.map((frame, index) => {
       const objectKey = `enrollment/${args.sessionId}/${String(index).padStart(3, "0")}.jpg`;
       return {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
@@ -13,6 +13,12 @@ import {
   type PoseTarget,
   type GuidePath,
 } from "./faceGuidance";
+import {
+  isCapabilityUsable,
+  isEnrollmentTerminal,
+  isEnrollmentWaitingForWorker,
+  userFacingEnrollmentError,
+} from "./enrollment/domain";
 
 type CoverageBucket = {
   bucket: string;
@@ -108,6 +114,57 @@ type EnrollmentUploadPlan = {
   }>;
 };
 type CaptureUx = "standard" | "nose-match" | "sweep";
+type PilotAccess = {
+  token: string;
+  expiresAt: number;
+  noticeVersion: string;
+  noticeAcknowledgedAt: number;
+};
+
+const PILOT_NOTICE_VERSION = "school-pilot-v1";
+const PILOT_ACCESS_STORAGE_KEY = "smartcampus.pilot-access.v1";
+const PILOT_ACCESS_MIN_LIFETIME_MS = 60_000;
+const PILOT_NOTICE_MAX_AGE_MS = 15 * 60_000;
+
+function browserCapability(): string {
+  return `${crypto.randomUUID()}${crypto.randomUUID()}`;
+}
+
+function readPilotAccess(): PilotAccess | null {
+  try {
+    const raw = window.sessionStorage.getItem(PILOT_ACCESS_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PilotAccess>;
+    const now = Date.now();
+    if (
+      typeof parsed.token !== "string"
+      || parsed.token.length < 32
+      || typeof parsed.expiresAt !== "number"
+      || !isCapabilityUsable(parsed.expiresAt, now, PILOT_ACCESS_MIN_LIFETIME_MS)
+      || parsed.noticeVersion !== PILOT_NOTICE_VERSION
+      || typeof parsed.noticeAcknowledgedAt !== "number"
+      || !Number.isFinite(parsed.noticeAcknowledgedAt)
+      || parsed.noticeAcknowledgedAt > now + 60_000
+      || parsed.noticeAcknowledgedAt < now - PILOT_NOTICE_MAX_AGE_MS
+    ) {
+      window.sessionStorage.removeItem(PILOT_ACCESS_STORAGE_KEY);
+      return null;
+    }
+    return parsed as PilotAccess;
+  } catch {
+    return null;
+  }
+}
+
+function writePilotAccess(access: PilotAccess | null): void {
+  try {
+    if (access) window.sessionStorage.setItem(PILOT_ACCESS_STORAGE_KEY, JSON.stringify(access));
+    else window.sessionStorage.removeItem(PILOT_ACCESS_STORAGE_KEY);
+  } catch {
+    // Session storage can be unavailable in privacy-restricted browsers; the
+    // in-memory gate still protects the current page session.
+  }
+}
 
 function inferApiBase(): string {
   const configured = import.meta.env.VITE_API_BASE as string | undefined;
@@ -581,17 +638,148 @@ function HostedConfigError() {
   );
 }
 
+function PilotAccessGate({ onAuthorize }: { onAuthorize: (accessCode: string, noticeAcknowledgedAt: number) => Promise<void> }) {
+  const [accessCode, setAccessCode] = useState("");
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [noticeAcknowledgedAt, setNoticeAcknowledgedAt] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [declined, setDeclined] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!acknowledged || !noticeAcknowledgedAt || !accessCode.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onAuthorize(accessCode.trim(), noticeAcknowledgedAt);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "";
+      setError(
+        userFacingEnrollmentError(
+          message,
+          "We could not verify pilot access. Check your connection and try again.",
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (declined) {
+    return (
+      <main className="pilot-gate-shell">
+        <section className="pilot-gate" aria-labelledby="pilot-declined-title">
+          <p className="eyebrow">School pilot</p>
+          <h1 id="pilot-declined-title">No enrollment started</h1>
+          <p>You can close this page. No camera access or enrollment media was requested.</p>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="pilot-gate-shell">
+      <section className="pilot-gate" aria-labelledby="pilot-gate-title">
+        <p className="eyebrow">School pilot</p>
+        <h1 id="pilot-gate-title">Before you enroll</h1>
+        <p className="pilot-lede">
+          This pilot uses a short face-enrollment capture to create a biometric template for the school system.
+          Enrollment is optional and should only be completed when the school has authorized it for you.
+        </p>
+        <ul className="pilot-notice-list">
+          <li>Your camera is used only after you continue and grant permission.</li>
+          <li>The captured frames are uploaded for enrollment processing. The school pilot controls whether source media is retained or purged after processing.</li>
+          <li>Do not continue if you are unsure whether you are authorized to enroll.</li>
+        </ul>
+        <form onSubmit={submit} className="pilot-gate-form">
+          <label className="pilot-check">
+            <input
+              type="checkbox"
+              checked={acknowledged}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setAcknowledged(checked);
+                setNoticeAcknowledgedAt(checked ? Date.now() : null);
+              }}
+            />
+            <span>I have read this notice and am authorized to take part in this pilot.</span>
+          </label>
+          <label>
+            <span>Pilot access code</span>
+            <input
+              type="password"
+              value={accessCode}
+              onChange={(event) => setAccessCode(event.target.value)}
+              autoComplete="one-time-code"
+              inputMode="text"
+              spellCheck={false}
+              aria-describedby={error ? "pilot-gate-error" : undefined}
+              placeholder="Enter the code from your school"
+            />
+          </label>
+          {error ? <p id="pilot-gate-error" className="student-error" role="alert">{error}</p> : null}
+          <button className="student-primary" type="submit" disabled={!acknowledged || !noticeAcknowledgedAt || !accessCode.trim() || busy}>
+            {busy ? "Verifying access…" : "Continue to camera setup"}
+          </button>
+          <button className="pilot-decline" type="button" onClick={() => setDeclined(true)}>
+            Do not enroll
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
 function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
+  const redeemPilotAccessCode = useMutation(api.enrollment.redeemPilotAccessCode);
   const createSession = useMutation(api.enrollment.createSession);
   const createUploadUrls = useAction(api.r2.createFrameUploadUrls);
   const markFramesUploaded = useMutation(api.enrollment.markFramesUploaded);
 
+  const [pilotAccess, setPilotAccess] = useState<PilotAccess | null>(() => readPilotAccess());
   const [activeSessionId, setActiveSessionId] = useState<Id<"enrollmentSessions"> | null>(null);
-  const resetHostedSession = useCallback(() => setActiveSessionId(null), []);
+  const [activeSessionToken, setActiveSessionToken] = useState<string | null>(null);
+  const sessionTokenRef = useRef<string | null>(null);
+  const resetHostedSession = useCallback(() => {
+    setActiveSessionId(null);
+    setActiveSessionToken(null);
+    sessionTokenRef.current = null;
+  }, []);
+  const prepareHostedRetry = useCallback(() => {
+    setActiveSessionId(null);
+    setActiveSessionToken(null);
+    // Keep the capability so a transient upload failure can resume the same session.
+  }, []);
   const liveSession = useQuery(
     api.enrollment.getSessionStatus,
-    activeSessionId ? { sessionId: activeSessionId } : "skip",
+    activeSessionId && activeSessionToken
+      ? { sessionId: activeSessionId, sessionToken: activeSessionToken }
+      : "skip",
   ) as HostedSessionStatus | null | undefined;
+
+  useEffect(() => {
+    if (pilotAccess && pilotAccess.expiresAt <= Date.now()) {
+      writePilotAccess(null);
+      setPilotAccess(null);
+    }
+  }, [pilotAccess]);
+
+  const authorizePilot = useCallback(async (accessCode: string, noticeAcknowledgedAt: number): Promise<void> => {
+    const result = await promiseWithTimeout(
+      redeemPilotAccessCode({ accessCode }),
+      20_000,
+      "Checking pilot access...",
+    ) as { accessToken: string; expiresAt: number };
+    const access: PilotAccess = {
+      token: result.accessToken,
+      expiresAt: result.expiresAt,
+      noticeVersion: PILOT_NOTICE_VERSION,
+      noticeAcknowledgedAt,
+    };
+    writePilotAccess(access);
+    setPilotAccess(access);
+  }, [redeemPilotAccessCode]);
 
   async function uploadFrames(
     frames: CapturedFrame[],
@@ -600,19 +788,26 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
     setUploadProgress: (progress: UploadProgress) => void,
   ) {
     setUploadProgress({ phase: "creating", message: "Connecting to system...", current: 0, total: frames.length });
-    const sessionId = await promiseWithTimeout(
+    const sessionToken = sessionTokenRef.current ?? browserCapability();
+    sessionTokenRef.current = sessionToken;
+    const session = await promiseWithTimeout(
       createSession({
         studentId: label,
+        pilotAccessToken: pilotAccess?.token ?? "",
+        sessionToken,
+        noticeVersion: pilotAccess?.noticeVersion ?? PILOT_NOTICE_VERSION,
+        noticeAcknowledgedAt: pilotAccess?.noticeAcknowledgedAt ?? Date.now(),
         sourceName: "Student web app",
         deviceLabel: navigator.userAgent.slice(0, 120),
         targetCount: TARGET_FRAME_COUNT,
       }),
       20000,
       "Connecting to system..."
-    );
-    setActiveSessionId(sessionId as Id<"enrollmentSessions">);
+    ) as { sessionId: Id<"enrollmentSessions">; sessionToken: string; expiresAt: number };
+    setActiveSessionId(session.sessionId);
+    setActiveSessionToken(session.sessionToken);
     const baseSession: StudentEnrollmentSession = {
-      session_id: sessionId,
+      session_id: session.sessionId,
       label,
       status: "uploading",
       created_at: new Date().toISOString(),
@@ -634,7 +829,8 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
     setUploadProgress({ phase: "preparing", message: "Preparing photos...", current: 0, total: frames.length });
     const uploadPlan = await promiseWithTimeout(
       createUploadUrls({
-        sessionId: sessionId as Id<"enrollmentSessions">,
+        sessionId: session.sessionId,
+        sessionToken: session.sessionToken,
         frames: frames.map((frame) => ({
           contentType: frame.blob.type || "image/jpeg",
           poseBucket: frame.step,
@@ -681,7 +877,8 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
     setUploadProgress({ phase: "marking", message: "Saving photos...", current: frames.length, total: frames.length });
     await promiseWithTimeout(
       markFramesUploaded({
-        sessionId: sessionId as Id<"enrollmentSessions">,
+        sessionId: session.sessionId,
+        sessionToken: session.sessionToken,
         frames: uploadPlan.uploads.map((upload, index) => ({
           objectKey: upload.objectKey,
           sizeBytes: frameDigests[index].sizeBytes,
@@ -706,6 +903,10 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
     });
   }
 
+  if (!pilotAccess) {
+    return <PilotAccessGate onAuthorize={authorizePilot} />;
+  }
+
   return (
     <StudentCapture
       storageMode="convex-r2"
@@ -713,6 +914,7 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       hostedSessionId={activeSessionId}
       hostedSessionStatus={liveSession}
       onHostedSessionReset={resetHostedSession}
+      onHostedSessionRetry={prepareHostedRetry}
       ux={ux}
     />
   );
@@ -724,6 +926,7 @@ function StudentCapture({
   hostedSessionId,
   hostedSessionStatus,
   onHostedSessionReset,
+  onHostedSessionRetry,
   ux = "standard",
 }: {
   storageMode: "fastapi" | "convex-r2";
@@ -737,6 +940,7 @@ function StudentCapture({
   hostedSessionId?: Id<"enrollmentSessions"> | null;
   hostedSessionStatus?: HostedSessionStatus | null;
   onHostedSessionReset?: () => void;
+  onHostedSessionRetry?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraRef = useRef<HTMLElement | null>(null);
@@ -859,7 +1063,14 @@ function StudentCapture({
       };
     });
 
-    if (hostedSessionStatus.status === "created" || hostedSessionStatus.status === "uploading") {
+    if (isEnrollmentWaitingForWorker(hostedSessionStatus.status)) {
+      if (hostedSessionStatus.status === "created" || hostedSessionStatus.status === "uploading") return;
+      setUploadProgress({
+        phase: "processing",
+        message: "Saving enrollment...",
+        current: hostedSessionStatus.acceptedCount || hostedSessionStatus.frameCount,
+        total: hostedSessionStatus.targetCount,
+      });
       return;
     }
     if (hostedSessionStatus.status === "completed") {
@@ -883,13 +1094,6 @@ function StudentCapture({
           : "We couldn't finish saving this enrollment. Please retry saving.",
       );
       onHostedSessionReset?.();
-    } else {
-      setUploadProgress({
-        phase: "processing",
-        message: "Saving enrollment...",
-        current: hostedSessionStatus.acceptedCount || hostedSessionStatus.frameCount,
-        total: hostedSessionStatus.targetCount,
-      });
     }
   }, [hostedSessionId, hostedSessionStatus, onHostedSessionReset]);
 
@@ -897,9 +1101,7 @@ function StudentCapture({
     if (
       !hostedSessionId
       || hostedSessionStatus === null
-      || hostedSessionStatus?.status === "completed"
-      || hostedSessionStatus?.status === "failed"
-      || hostedSessionStatus?.status === "canceled"
+      || isEnrollmentTerminal(hostedSessionStatus?.status ?? "")
     ) {
       return;
     }
@@ -1649,7 +1851,7 @@ function StudentCapture({
                   if (uploadProgress.phase === "failed" && acceptedFrameCount >= TARGET_FRAME_COUNT) {
                     setError(null);
                     setSession(null);
-                    onHostedSessionReset?.();
+                    onHostedSessionRetry?.();
                     setUploadProgress({ phase: "idle", message: "", current: 0, total: TARGET_FRAME_COUNT });
                     if (ux === "sweep") void finishSweep();
                     else void finishCapture();
