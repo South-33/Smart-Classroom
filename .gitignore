@@ -11,9 +11,9 @@ htmlcov/
 .env
 .env.*
 !.env.example
-web/.env
-web/.env.*
-!web/.env.example
+
+.DS_Store
+Thumbs.db
 
 .venv/
 .codex/
