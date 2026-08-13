@@ -25,6 +25,7 @@ class IdentityEvidence:
     decision_reason: str = "Waiting for face evidence"
     scores_by_label: dict[str, list[float]] = field(default_factory=dict)
     face_checks: int = 0
+    failed_face_checks: int = 0
     last_check_sequence: int = -1
     last_face_frame_index: int = -1
     last_face_bbox: tuple[int, int, int, int] | None = None
@@ -268,11 +269,23 @@ class RecognitionPipeline:
         maximum = self.config.face.max_face_checks_per_track
         if maximum is not None and state.face_checks >= maximum:
             return False
-        interval = max(1, int(self.config.face.face_check_interval))
+        base_interval = max(1, int(self.config.face.face_check_interval))
+        interval = base_interval
+        backoff_after = max(1, int(self.config.face.face_check_backoff_after))
+        if state.failed_face_checks >= backoff_after:
+            shift = min(10, state.failed_face_checks - backoff_after + 1)
+            interval = min(
+                max(base_interval, int(self.config.face.face_check_max_interval)),
+                base_interval * (1 << shift),
+            )
         return (
             state.last_check_sequence < 0
             or self._sequence - state.last_check_sequence >= interval
         )
+
+    @staticmethod
+    def _record_failed_check(state: IdentityEvidence) -> None:
+        state.failed_face_checks += 1
 
     def _detect_face(
         self,
@@ -391,6 +404,7 @@ class RecognitionPipeline:
             state.last_check_sequence = self._sequence
             state.last_face_rejection = rejection
             if detection is None:
+                self._record_failed_check(state)
                 continue
 
             quality, face_bbox, landmarks = evaluate_quality(detection, offset)
@@ -455,6 +469,7 @@ class RecognitionPipeline:
             state.last_face_frame_index = frame_index
             if not quality.usable_for_face_id:
                 state.face_checks -= 1
+                self._record_failed_check(state)
                 state.last_face_rejection = (
                     "Face quality deferred: "
                     + (", ".join(quality.reasons) or "low quality")
@@ -496,7 +511,10 @@ class RecognitionPipeline:
             state.last_second_score = match.second_score
             state.last_match_margin = match.score_margin
             state.last_match_status = match.status
-            self._apply_match(state, match)
+            if self._apply_match(state, match):
+                state.failed_face_checks = 0
+            else:
+                self._record_failed_check(state)
             prepared.labels[candidate.track.track_id] = state.locked_label or state.unknown_label
         prepared.match_ms = (time.perf_counter() - match_started) * 1000.0
         return [
@@ -504,7 +522,7 @@ class RecognitionPipeline:
             for track in prepared.tracks
         ]
 
-    def _apply_match(self, state: IdentityEvidence, match: Any) -> None:
+    def _apply_match(self, state: IdentityEvidence, match: Any) -> bool:
         if match.best_label is None or match.best_score is None:
             state.decision_status = "unknown"
             state.decision_label = None
@@ -514,13 +532,13 @@ class RecognitionPipeline:
                 if match.status == "no_enrollment"
                 else "No usable face match"
             )
-            return
+            return False
         state.decision_score = match.best_score
         if match.best_score < self.config.face.hold_threshold:
             state.decision_status = "unknown"
             state.decision_label = None
             state.decision_reason = "Below identity hold threshold"
-            return
+            return False
         state.decision_label = match.best_label
         if (
             match.second_label is not None
@@ -529,24 +547,25 @@ class RecognitionPipeline:
         ):
             state.decision_status = "hold"
             state.decision_reason = f"Too close to {match.second_label}"
-            return
+            return False
         if match.best_score < self.config.face.match_threshold:
             state.decision_status = "hold"
             state.decision_reason = "Need a stronger face match"
-            return
+            return False
         scores = state.scores_by_label.setdefault(match.best_label, [])
         scores.append(match.best_score)
         required = max(1, int(self.config.face.min_track_face_hits))
         if len(scores) < required:
             state.decision_status = "hold"
             state.decision_reason = f"Need {required - len(scores)} more strong sample(s)"
-            return
+            return True
         state.locked_label = match.best_label
         state.locked_score = sum(scores) / len(scores)
         state.decision_status = "accepted"
         state.decision_label = state.locked_label
         state.decision_score = state.locked_score
         state.decision_reason = "Accepted after repeated strong face matches"
+        return True
 
     def _snapshot(
         self,

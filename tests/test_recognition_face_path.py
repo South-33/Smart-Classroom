@@ -11,7 +11,7 @@ from smartcampus.config import default_app_config
 from smartcampus.edge.recognition import RecognitionPipeline
 from smartcampus.face_quality import FaceQualityResult
 from smartcampus.identity import EnrollmentStore
-from smartcampus.types import PersonTrack
+from smartcampus.types import FaceObservation, MatchResult, PersonTrack
 
 
 def _pose_points(*, face: bool = True) -> tuple[tuple[float, float, float], ...]:
@@ -47,6 +47,17 @@ def _detection(*, bbox: tuple[int, int, int, int]) -> _FaceDetection:
         aligned=np.full((112, 112, 3), 128, dtype=np.uint8),
         pose=None,
         landmarks=landmarks,
+    )
+
+
+def _observation() -> FaceObservation:
+    return FaceObservation(
+        embedding=np.asarray([1.0], dtype=np.float32),
+        confidence=0.95,
+        bbox=(20, 20, 120, 120),
+        blur_score=50.0,
+        brightness_score=120.0,
+        crop=np.full((100, 100, 3), 128, dtype=np.uint8),
     )
 
 
@@ -222,7 +233,7 @@ def test_pose_mode_does_not_retry_scrfd_after_pose_quality_rejection(monkeypatch
     assert prepared.face_path_metrics["scrfd_fallbacks"] == 0.0
 
 
-def test_low_quality_face_retry_honors_configured_check_interval() -> None:
+def test_low_quality_face_retry_backs_off_after_initial_attempts() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
     config.model.yolo_task = "detect"
@@ -233,7 +244,7 @@ def test_low_quality_face_retry_honors_configured_check_interval() -> None:
     )
     frame = np.zeros((720, 1280, 3), dtype=np.uint8)
 
-    for frame_index in range(1, 5):
+    for frame_index in range(1, 31):
         prepared = pipeline.prepare(
             frame,
             [_track()],
@@ -242,5 +253,82 @@ def test_low_quality_face_retry_honors_configured_check_interval() -> None:
         )
         assert prepared.candidates == []
 
-    assert source.detect_calls == 2
+    assert source.detect_calls == 5
     assert pipeline.states[7].face_checks == 0
+
+
+def test_unmatched_face_retry_backs_off_adaface_work() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label=None,
+            best_score=None,
+            second_label=None,
+            second_score=None,
+            score_margin=None,
+            accepted_label=None,
+            is_known=False,
+            status="no_enrollment",
+        )
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    for frame_index in range(1, 31):
+        prepared = pipeline.prepare(
+            frame,
+            [_track()],
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.0,
+        )
+        if prepared.candidates:
+            pipeline.resolve(prepared, [_observation()])
+
+    assert source.detect_calls == 5
+    assert pipeline.states[7].face_checks == 5
+    assert pipeline.states[7].failed_face_checks == 5
+
+
+def test_strong_match_progress_keeps_fast_identity_cadence() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.min_track_face_hits = 3
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label="Known",
+            best_score=0.8,
+            second_label=None,
+            second_score=None,
+            score_margin=None,
+            accepted_label="Known",
+            is_known=True,
+            status="accepted",
+        )
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    candidate_frames: list[int] = []
+
+    for frame_index in range(1, 8):
+        prepared = pipeline.prepare(
+            frame,
+            [_track()],
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.0,
+        )
+        if prepared.candidates:
+            candidate_frames.append(frame_index)
+            pipeline.resolve(prepared, [_observation()])
+
+    assert candidate_frames == [1, 4, 7]
+    assert pipeline.states[7].locked_label == "Known"
+    assert pipeline.states[7].failed_face_checks == 0

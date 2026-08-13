@@ -65,6 +65,8 @@ class FaceConfig:
     min_track_face_hits: int = 3
     max_face_checks_per_track: int | None = None
     face_check_interval: int = 3
+    face_check_backoff_after: int = 3
+    face_check_max_interval: int = 24
     pose_face_pre_gate_enabled: bool = True
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
@@ -349,6 +351,18 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
         face_check_interval=int(
             payload.get("face_check_interval", default.face_check_interval)
         ),
+        face_check_backoff_after=int(
+            payload.get(
+                "face_check_backoff_after",
+                default.face_check_backoff_after,
+            )
+        ),
+        face_check_max_interval=int(
+            payload.get(
+                "face_check_max_interval",
+                default.face_check_max_interval,
+            )
+        ),
         pose_face_pre_gate_enabled=bool(
             payload.get(
                 "pose_face_pre_gate_enabled",
@@ -517,6 +531,12 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("face match policy is invalid")
     if face.face_check_interval < 1:
         raise ValueError("face.face_check_interval must be >= 1")
+    if face.face_check_backoff_after < 1:
+        raise ValueError("face.face_check_backoff_after must be >= 1")
+    if face.face_check_max_interval < face.face_check_interval:
+        raise ValueError(
+            "face.face_check_max_interval must be >= face.face_check_interval"
+        )
     if (
         face.max_face_checks_per_track is not None
         and face.max_face_checks_per_track < 1

@@ -29,6 +29,8 @@
     "min_track_face_hits": 2,
     "max_face_checks_per_track": null,
     "face_check_interval": 3,
+    "face_check_backoff_after": 3,
+    "face_check_max_interval": 24,
     "pose_face_pre_gate_enabled": true,
     "enrollment_pose": {
       "enabled": true,
