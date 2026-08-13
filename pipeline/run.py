@@ -8,27 +8,14 @@ from pathlib import Path
 import signal
 import sys
 
-os.environ.setdefault("MALLOC_ARENA_MAX", "2")
-# ByteTrack's Kalman filter works on tiny matrices. Letting BLAS fan those
-# operations across every Orin CPU core is much slower than one thread and
-# leaves TensorRT's launch/postprocess work starved after the first person.
-for variable in (
-    "OPENBLAS_NUM_THREADS",
-    "OMP_NUM_THREADS",
-    "MKL_NUM_THREADS",
-    "NUMEXPR_NUM_THREADS",
-    "BLIS_NUM_THREADS",
-):
-    os.environ[variable] = "1"
-os.environ.setdefault(
-    "PYTORCH_CUDA_ALLOC_CONF",
-    "garbage_collection_threshold:0.80,max_split_size_mb:128",
-)
-
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT_DIR / "pipeline" / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
+
+from smartcampus.runtime_env import configure_inference_process_environment  # noqa: E402
+
+configure_inference_process_environment()
 
 from smartcampus.edge.engine import ProductionEngine  # noqa: E402
 from smartcampus.logging_config import configure_application_logging  # noqa: E402

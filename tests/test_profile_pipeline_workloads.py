@@ -12,6 +12,11 @@ PROFILE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PROFILE)
 
 
+def test_profiler_invokes_the_canonical_replay_adapter() -> None:
+    assert PROFILE.BENCHMARK == MODULE_PATH.with_name("replay.py")
+    assert PROFILE.BENCHMARK.is_file()
+
+
 def test_manifest_resolves_repo_relative_inputs(tmp_path: Path) -> None:
     video_a = tmp_path / "a.mp4"
     video_b = tmp_path / "b.mp4"

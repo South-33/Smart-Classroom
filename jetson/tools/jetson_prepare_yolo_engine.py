@@ -31,6 +31,7 @@ from smartcampus.pipeline_contract import (  # noqa: E402
 )
 
 DEFAULT_LOCAL_CONFIG_PATH = ROOT_DIR / ".codex" / "jetson_production_config.json"
+DEFAULT_ADAFACE_ENGINE_PATH = ROOT_DIR / "adaface_ir101_webface12m_fp16.engine"
 JETSON_DETECTOR_MAX_SIDE = CANONICAL_DETECTOR_MAX_SIDE
 JETSON_CAMERA_DEVICE_PROFILES = {
     "16MP USB Camera": "jetson_16mp_usb_720p25_mjpg",
@@ -342,6 +343,14 @@ def write_runtime_config(
         path = Path(str(adaface_path)).expanduser()
         if not path.is_absolute():
             model["adaface_model_path"] = str((base_dir / path).resolve())
+    adaface_manifest = DEFAULT_ADAFACE_ENGINE_PATH.with_suffix(
+        DEFAULT_ADAFACE_ENGINE_PATH.suffix + ".json"
+    )
+    model["adaface_engine_path"] = (
+        str(DEFAULT_ADAFACE_ENGINE_PATH.resolve())
+        if DEFAULT_ADAFACE_ENGINE_PATH.is_file() and adaface_manifest.is_file()
+        else None
+    )
     model["yolo_model"] = str(engine_path)
     model["yolo_task"] = yolo_task
     model["detector_max_side"] = int(detector_max_side)

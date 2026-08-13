@@ -22,14 +22,18 @@ try:
 except ImportError:  # pragma: no cover - the probe normally runs on Linux Jetson
     resource = None
 
-import cv2
-import numpy as np
-import torch
-
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "pipeline" / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
+
+from smartcampus.runtime_env import configure_inference_process_environment  # noqa: E402
+
+configure_inference_process_environment()
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
 
 from smartcampus.backends.adaface_embedder import (  # noqa: E402
     ADAFACE_MAX_BATCH_ENV,
@@ -123,6 +127,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         det_size=config.model.face_det_size,
         providers=config.model.face_providers,
         model_path=config.model.adaface_model_path,
+        engine_path=config.model.adaface_engine_path,
         face_config=config.face,
     )
     try:
@@ -184,6 +189,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             "distinct_detection_count": len(distinct_detections),
             "candidate_frame_shape": list(frame_shape),
             "max_embedding_batch_size": embedder.max_embedding_batch_size,
+            "embedding_runtime": embedder.embedding_runtime,
             "batch_ms": _summary(timings),
             "per_face_ms": _summary([value / batch_size for value in timings]),
             "embedding_max_abs_diff": {

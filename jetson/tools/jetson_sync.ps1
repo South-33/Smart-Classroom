@@ -245,6 +245,7 @@ try {
         "/output/",
         "/tmp/",
         "/*.engine",
+        "/*.engine.json",
         "/*.onnx",
         "/*.pt",
         "/data/runtime/",

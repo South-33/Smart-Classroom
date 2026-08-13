@@ -1,14 +1,39 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
+from types import SimpleNamespace
 
 
 MODULE_PATH = Path(__file__).parents[1] / "pipeline" / "evaluation" / "replay.py"
+ADAFACE_BATCH_PATH = MODULE_PATH.with_name("adaface_batch_sizes.py")
 SPEC = importlib.util.spec_from_file_location("benchmark_active_full_pipeline", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 BENCHMARK = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BENCHMARK)
+
+
+def test_replay_applies_production_thread_limits_before_model_imports() -> None:
+    for variable in (
+        "OPENBLAS_NUM_THREADS",
+        "OMP_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+        "BLIS_NUM_THREADS",
+    ):
+        assert os.environ[variable] == "1"
+
+
+def test_runtime_metadata_hashes_the_canonical_production_modules() -> None:
+    metadata = BENCHMARK._runtime_metadata(
+        SimpleNamespace(config=MODULE_PATH),
+        SimpleNamespace(model=SimpleNamespace(adaface_model_path=MODULE_PATH)),
+        SimpleNamespace(backend_id="test-backend"),
+    )
+
+    assert metadata["production_adapter_source_sha256"] is not None
+    assert metadata["shared_execution_module_sha256"] is not None
 
 
 def test_timing_reservoir_is_bounded_and_reproducible() -> None:
@@ -72,3 +97,10 @@ def test_pair_record_face_batch_size_uses_shared_prepared_candidates() -> None:
 
     assert '"face_batch_size": sum(len(item.candidates) for item in prepared)' in source
     assert "len(all_candidates)" not in source
+
+
+def test_adaface_batch_probe_uses_the_configured_production_runtime() -> None:
+    source = ADAFACE_BATCH_PATH.read_text(encoding="utf-8")
+
+    assert "engine_path=config.model.adaface_engine_path" in source
+    assert '"embedding_runtime": embedder.embedding_runtime' in source

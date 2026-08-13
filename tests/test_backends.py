@@ -77,6 +77,7 @@ def test_create_face_embedder_selects_adaface(monkeypatch) -> None:
 
     assert isinstance(embedder, DummyAdaFace)
     assert captured["model_path"] == "pipeline/models/face/adaface_ir101_ms1mv2.pt"
+    assert captured["engine_path"] is None
 
 
 def test_create_face_embedder_forwards_shared_adaface_embedding_source(monkeypatch) -> None:

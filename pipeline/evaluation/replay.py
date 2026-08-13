@@ -28,12 +28,16 @@ import traceback
 from collections.abc import Iterator
 from typing import Any
 
-import cv2
-
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "pipeline" / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
+
+from smartcampus.runtime_env import configure_inference_process_environment  # noqa: E402
+
+configure_inference_process_environment()
+
+import cv2  # noqa: E402
 
 from smartcampus.backends.adaface_embedder import AdaFaceEmbedder  # noqa: E402
 from smartcampus.backends.pose_face_crop import (  # noqa: E402
@@ -459,7 +463,7 @@ def _journal_evidence(started_wall_time: float, ended_wall_time: float) -> dict[
 
 def _runtime_metadata(args: argparse.Namespace, config: Any, source_embedder: Any) -> dict[str, object]:
     model_path = Path(str(config.model.adaface_model_path))
-    shared_execution_module = ROOT / "src" / "smartcampus" / "edge" / "batch_processing.py"
+    shared_execution_module = SRC / "smartcampus" / "edge" / "batch_processing.py"
     package_versions = {}
     for name in ("numpy", "opencv-python", "ultralytics", "torch", "onnxruntime-gpu"):
         version = _package_version(name)
@@ -481,7 +485,7 @@ def _runtime_metadata(args: argparse.Namespace, config: Any, source_embedder: An
         "adaface_model_sha256": _file_sha256(model_path),
         "benchmark_source_sha256": _file_sha256(Path(__file__).resolve()),
         "production_adapter_source_sha256": _file_sha256(
-            ROOT / "src" / "smartcampus" / "edge" / "engine.py"
+            SRC / "smartcampus" / "edge" / "engine.py"
         ),
         "shared_execution_module_sha256": _file_sha256(shared_execution_module),
         "embedding_backend": source_embedder.backend_id,
@@ -860,6 +864,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         det_size=config.model.face_det_size,
         providers=config.model.face_providers,
         model_path=config.model.adaface_model_path,
+        engine_path=config.model.adaface_engine_path,
         face_config=config.face,
     )
     calibration = (

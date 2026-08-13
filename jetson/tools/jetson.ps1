@@ -201,7 +201,7 @@ switch ($Action) {
             Invoke-HelperDirect "jetson_exec.ps1" @{
                 # Passage development and the production UI consume YOLO26 pose
                 # keypoints. Keep deploy aligned with the shipped pose engine.
-                Command = "test -f pipeline/models/person/yolo26n-pose.pt || { echo 'Missing pipeline/models/person/yolo26n-pose.pt; deploy once with -WithPipelineModels.' >&2; exit 31; }; test -f pipeline/models/face/adaface_ir101_webface12m.pt || { echo 'Missing pipeline/models/face/adaface_ir101_webface12m.pt; deploy once with -WithPipelineModels.' >&2; exit 32; }; python jetson/tools/jetson_prepare_yolo_engine.py --task pose --output yolo26n-pose.engine --write-config"
+                Command = "bash jetson/tools/prepare_production_models.sh"
             }
         }
         Write-Host "[4/$phaseCount] Refreshing systemd service launchers"

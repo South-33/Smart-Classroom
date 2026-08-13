@@ -102,6 +102,7 @@ class AdaFaceEmbedder:
         providers: tuple[str, ...],
         model_path: str | None,
         face_config: FaceConfig,
+        engine_path: str | None = None,
         shared_embedding_source: "AdaFaceEmbedder | None" = None,
     ) -> None:
         self.face_config = face_config
@@ -139,7 +140,29 @@ class AdaFaceEmbedder:
                 pass
             self.model_path = self._ensure_model_file(model_path)
             self.backend_id = adaface_backend_id_for_model(self.model_path)
-            self.model = self._load_model(self.model_path)
+            self._tensorrt_runner = None
+            if engine_path:
+                try:
+                    from .adaface_tensorrt import TensorRTAdaFaceRunner
+
+                    self._tensorrt_runner = TensorRTAdaFaceRunner(
+                        engine_path,
+                        self.model_path,
+                    )
+                except Exception:
+                    logger.exception(
+                        "AdaFace TensorRT engine unavailable; falling back to PyTorch"
+                    )
+            self.model = (
+                None
+                if self._tensorrt_runner is not None
+                else self._load_model(self.model_path)
+            )
+            self.embedding_runtime = (
+                self._tensorrt_runner.runtime_name
+                if self._tensorrt_runner is not None
+                else f"pytorch/{torch.__version__}"
+            )
             self._model_lock = threading.RLock()
             # CUDA libraries keep handles/workspaces per host thread. Running
             # one shared model from either downstream camera worker can create
@@ -164,6 +187,16 @@ class AdaFaceEmbedder:
             if self.backend_id is None:
                 self.backend_id = adaface_backend_id_for_model(self.model_path)
             self.model = shared_embedding_source.model
+            self._tensorrt_runner = getattr(
+                shared_embedding_source,
+                "_tensorrt_runner",
+                None,
+            )
+            self.embedding_runtime = getattr(
+                shared_embedding_source,
+                "embedding_runtime",
+                f"pytorch/{torch.__version__}",
+            )
             self._model_lock = shared_embedding_source._model_lock
             self._model_executor = shared_embedding_source._model_executor
             self._cuda_input_buffers = getattr(
@@ -180,6 +213,10 @@ class AdaFaceEmbedder:
         self._model_executor = None
         executor.shutdown(wait=True, cancel_futures=True)
         self._cuda_input_buffers = {}
+        tensorrt_runner = getattr(self, "_tensorrt_runner", None)
+        if tensorrt_runner is not None:
+            tensorrt_runner.close()
+            self._tensorrt_runner = None
 
     def _warm_up_cuda_model(self) -> None:
         """Create CUDA library state before long-running capture claims memory."""
@@ -372,6 +409,10 @@ class AdaFaceEmbedder:
         """Run a model forward on the embedder's single persistent CUDA thread."""
         def _run() -> tuple[torch.Tensor, torch.Tensor]:
             model_input = _prepare_adaface_input(cpu_batch)
+            tensorrt_runner = getattr(self, "_tensorrt_runner", None)
+            if tensorrt_runner is not None:
+                with self._model_lock:
+                    return tensorrt_runner.forward(model_input)
             if self.device.type == "cuda":
                 shape = tuple(int(value) for value in model_input.shape)
                 batch = self._cuda_input_buffers.get(shape)
@@ -387,6 +428,7 @@ class AdaFaceEmbedder:
             with self._model_lock:
                 with torch.inference_mode():
                     with torch.autocast("cuda", enabled=use_autocast):
+                        assert self.model is not None
                         embeddings, norms = self.model(batch)
             # Complete the device-to-host transfer on the same CUDA owner
             # thread before returning to either camera worker.

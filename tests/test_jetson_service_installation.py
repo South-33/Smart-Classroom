@@ -35,6 +35,8 @@ def test_health_probe_requires_current_running_telemetry() -> None:
     assert 'get("availability") != "fresh"' in probe
     assert 'get("state") != "running"' in probe
     assert "age_seconds > 30.0" in probe
+    assert "AdaFace acceleration inactive" in probe
+    assert "tensorrt-fp16/" in probe
 
 
 def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:
@@ -54,6 +56,7 @@ def test_windows_sync_never_copies_or_deletes_environment_files() -> None:
     assert "if ($path -match '(^|/)\\.env($|\\.)') { return $true }" in sync_script
     assert '        ".env*",' in sync_script
     assert '$deleteProtect += "/pipeline/models/"' in sync_script
+    assert '        "/*.engine.json",' in sync_script
     assert '$deleteProtect += "/models/"' not in sync_script
 
 
@@ -65,8 +68,7 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     hardware = deploy.index("Verifying acceleration and attached cameras")
     assert sync < service_refresh < hardware
     assert "install_jetson_kiosk_services.sh --engine-only" in deploy
-    assert "pipeline/models/person/yolo26n-pose.pt" in deploy
-    assert "pipeline/models/face/adaface_ir101_webface12m.pt" in deploy
+    assert "prepare_production_models.sh" in deploy
     assert "pipeline/src" in deploy
     assert '[string[]]$ForwardArgs = @()' in deploy
     assert '[string[]]$Args' not in deploy
@@ -77,6 +79,20 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert "models/person/*.pt pipeline/models/person/" not in deploy
     assert "models/face/*.pt pipeline/models/face/" not in deploy
     assert "elif [ -d '$($JetsonDefaults.RemotePath)/src'" not in deploy
+
+
+def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() -> None:
+    prepare = (ROOT / "jetson/tools/prepare_production_models.sh").read_text(
+        encoding="utf-8"
+    )
+
+    assert "systemctl --user stop" in prepare
+    assert "trap restore_service EXIT" in prepare
+    assert "systemctl --user start" in prepare
+    assert "jetson_prepare_adaface_engine.py" in prepare
+    assert "jetson_prepare_yolo_engine.py" in prepare
+    assert "pipeline/models/person/yolo26n-pose.pt" in prepare
+    assert "pipeline/models/face/adaface_ir101_webface12m.pt" in prepare
 
 
 def test_smoke_test_checks_required_canonical_models() -> None:

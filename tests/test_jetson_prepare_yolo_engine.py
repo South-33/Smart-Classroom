@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sys
 
+from jetson.tools import jetson_prepare_yolo_engine
 from jetson.tools.jetson_prepare_yolo_engine import parse_args, write_runtime_config
 
 
@@ -66,3 +67,33 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
     assert outside_adaptive["target_shutter_exposure"] == 80
     assert outside_adaptive["max_shutter_exposure"] == 180
     assert outside_adaptive["exposure_response_power"] == 1.639372
+
+
+def test_runtime_config_enables_only_a_complete_adaface_engine(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    engine = tmp_path / "adaface.engine"
+    monkeypatch.setattr(
+        jetson_prepare_yolo_engine,
+        "DEFAULT_ADAFACE_ENGINE_PATH",
+        engine,
+    )
+    output = tmp_path / "jetson.json"
+    arguments = {
+        "base_config_path": Path(__file__).resolve().parents[1] / "config.json",
+        "output_config_path": output,
+        "engine_path": tmp_path / "yolo.engine",
+        "yolo_task": "pose",
+        "face_det_size": 320,
+    }
+
+    write_runtime_config(**arguments)
+    assert json.loads(output.read_text(encoding="utf-8"))["model"]["adaface_engine_path"] is None
+
+    engine.write_bytes(b"engine")
+    engine.with_suffix(".engine.json").write_text("{}", encoding="utf-8")
+    write_runtime_config(**arguments)
+    assert json.loads(output.read_text(encoding="utf-8"))["model"]["adaface_engine_path"] == str(
+        engine.resolve()
+    )

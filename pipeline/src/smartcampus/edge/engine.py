@@ -521,6 +521,7 @@ class ProductionEngine:
             det_size=self.config.model.face_det_size,
             providers=self.config.model.face_providers,
             model_path=self.config.model.adaface_model_path,
+            engine_path=self.config.model.adaface_engine_path,
             face_config=self.config.face,
         )
         self.registry = EnrollmentRegistry.load(self.registry_path)
@@ -1084,6 +1085,11 @@ class ProductionEngine:
                 CANONICAL_FACE_PATH_MODE
                 if self.production_config is None
                 else self.production_config.recognition.face_path_mode
+            ),
+            "adaface_runtime": (
+                None
+                if self.face_embedder is None
+                else getattr(self.face_embedder, "embedding_runtime", "pytorch")
             ),
             "batching_ratio": round(self._pairing_ratio(), 4),
             "batch_rate": self.batch_rate.snapshot(now=now),

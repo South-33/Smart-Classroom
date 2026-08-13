@@ -54,6 +54,7 @@ def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(
                     "yolo_model": "yolo26n.engine",
                     "tracker": "configs/tracker.yaml",
                     "adaface_model_path": "models/face/adaface.pt",
+                    "adaface_engine_path": "models/face/adaface.engine",
                 }
             }
         ),
@@ -66,6 +67,9 @@ def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(
     assert config.model.tracker == "configs/tracker.yaml"
     assert config.model.adaface_model_path == str(
         (tmp_path / "models" / "face" / "adaface.pt").resolve()
+    )
+    assert config.model.adaface_engine_path == str(
+        (tmp_path / "models" / "face" / "adaface.engine").resolve()
     )
 
 

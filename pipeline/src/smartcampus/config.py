@@ -37,6 +37,7 @@ class ModelConfig:
     face_det_size: tuple[int, int] = CANONICAL_FACE_DET_SIZE
     face_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
     adaface_model_path: str | None = None
+    adaface_engine_path: str | None = None
 
 
 @dataclass(slots=True)
@@ -324,6 +325,11 @@ def _parse_model(payload: Mapping[str, Any]) -> ModelConfig:
             if payload.get("adaface_model_path") is None
             else str(payload["adaface_model_path"])
         ),
+        adaface_engine_path=(
+            None
+            if payload.get("adaface_engine_path") is None
+            else str(payload["adaface_engine_path"])
+        ),
     )
 
 
@@ -501,6 +507,10 @@ def _resolve_paths(config: AppConfig, base_dir: Path) -> None:
     )
     config.model.adaface_model_path = _resolve_path(
         config.model.adaface_model_path,
+        base_dir,
+    )
+    config.model.adaface_engine_path = _resolve_path(
+        config.model.adaface_engine_path,
         base_dir,
     )
 

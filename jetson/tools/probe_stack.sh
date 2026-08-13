@@ -62,8 +62,10 @@ if status is None:
     raise SystemExit(1)
 else:
     state = status.get('state')
+    adaface_runtime = (status.get('health') or {}).get('adaface_runtime')
     print(json.dumps({
         'state': state,
+        'adaface_runtime': adaface_runtime,
         'age_seconds': round(status.get('age_seconds', 0), 2),
         'error': status.get('error'),
         'streams': {
@@ -80,6 +82,9 @@ else:
     }, indent=2))
     if state != 'running':
         print(f"status: not ready (state={state!r})")
+        raise SystemExit(1)
+    if not str(adaface_runtime or '').startswith('tensorrt-fp16/'):
+        print(f"status: AdaFace acceleration inactive (runtime={adaface_runtime!r})")
         raise SystemExit(1)
 PY
 if [[ "$?" -ne 0 ]]; then

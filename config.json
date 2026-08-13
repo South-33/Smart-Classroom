@@ -17,7 +17,8 @@
       "CUDAExecutionProvider",
       "CPUExecutionProvider"
     ],
-    "adaface_model_path": "pipeline/models/face/adaface_ir101_webface12m.pt"
+    "adaface_model_path": "pipeline/models/face/adaface_ir101_webface12m.pt",
+    "adaface_engine_path": null
   },
   "face": {
     "min_face_size": 50,

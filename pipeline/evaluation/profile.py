@@ -26,7 +26,11 @@ if str(SRC) not in sys.path:
 
 from smartcampus.edge.batch_processing import PRODUCTION_BATCH_EXECUTION_CONTRACT  # noqa: E402
 
-BENCHMARK = ROOT / "tools" / "benchmark_active_full_pipeline.py"
+# Keep the profiler pointed at the canonical replay adapter.  The production
+# model path lives in ``smartcampus.edge.batch_processing`` and replay.py owns
+# the recorded-video edges around it; there is intentionally no second
+# benchmark implementation under a legacy tools directory.
+BENCHMARK = ROOT / "pipeline" / "evaluation" / "replay.py"
 
 
 def _sha256(path: Path) -> str | None:

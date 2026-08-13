@@ -1,0 +1,133 @@
+"""TensorRT execution for the canonical AdaFace IR101 checkpoint."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import torch
+
+
+ADAFACE_TENSORRT_SCHEMA = 1
+ADAFACE_TENSORRT_MAX_BATCH = 4
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def engine_manifest_path(engine_path: str | Path) -> Path:
+    engine = Path(engine_path)
+    return engine.with_suffix(engine.suffix + ".json")
+
+
+def validate_engine_manifest(
+    manifest: dict[str, Any],
+    *,
+    checkpoint_path: str | Path,
+    tensorrt_version: str,
+) -> None:
+    checkpoint = Path(checkpoint_path)
+    expected = {
+        "schema_version": ADAFACE_TENSORRT_SCHEMA,
+        "architecture": "adaface-ir101",
+        "precision": "fp16",
+        "input_color_space": "RGB",
+        "input_shape": [3, 112, 112],
+        "maximum_batch_size": ADAFACE_TENSORRT_MAX_BATCH,
+    }
+    for name, value in expected.items():
+        if manifest.get(name) != value:
+            raise RuntimeError(f"AdaFace TensorRT manifest has invalid {name}")
+    if manifest.get("checkpoint_sha256") != _sha256(checkpoint):
+        raise RuntimeError("AdaFace TensorRT engine does not match the active checkpoint")
+    built_version = str(manifest.get("tensorrt_version") or "")
+    if built_version.split(".")[:2] != str(tensorrt_version).split(".")[:2]:
+        raise RuntimeError("AdaFace TensorRT engine was built by an incompatible TensorRT version")
+
+
+class TensorRTAdaFaceRunner:
+    """Run a validated dynamic-batch TensorRT engine on one CUDA stream."""
+
+    def __init__(self, engine_path: str | Path, checkpoint_path: str | Path) -> None:
+        if not torch.cuda.is_available():
+            raise RuntimeError("AdaFace TensorRT requires CUDA")
+        try:
+            import tensorrt as trt
+        except ImportError as exc:  # pragma: no cover - Jetson-only dependency
+            raise RuntimeError("TensorRT Python bindings are unavailable") from exc
+
+        self.engine_path = Path(engine_path).expanduser().resolve()
+        manifest_path = engine_manifest_path(self.engine_path)
+        if not self.engine_path.is_file() or not manifest_path.is_file():
+            raise FileNotFoundError("AdaFace TensorRT engine or manifest is missing")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        validate_engine_manifest(
+            manifest,
+            checkpoint_path=checkpoint_path,
+            tensorrt_version=trt.__version__,
+        )
+        logger = trt.Logger(trt.Logger.WARNING)
+        self._runtime = trt.Runtime(logger)
+        self._engine = self._runtime.deserialize_cuda_engine(self.engine_path.read_bytes())
+        if self._engine is None:
+            raise RuntimeError("AdaFace TensorRT engine could not be deserialized")
+        self._context = self._engine.create_execution_context()
+        if self._context is None:
+            raise RuntimeError("AdaFace TensorRT execution context could not be created")
+        tensor_names = {
+            self._engine.get_tensor_name(index)
+            for index in range(self._engine.num_io_tensors)
+        }
+        for name in ("input", "embedding", "norm"):
+            if name not in tensor_names:
+                raise RuntimeError(f"AdaFace TensorRT engine is missing tensor {name}")
+        self._stream = torch.cuda.Stream()
+        self._buffers: dict[
+            tuple[int, ...],
+            tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+        ] = {}
+        self.runtime_name = f"tensorrt-fp16/{trt.__version__}"
+
+    def forward(self, rgb_cpu_batch: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        shape = tuple(int(value) for value in rgb_cpu_batch.shape)
+        batch_size = shape[0] if shape else 0
+        if len(shape) != 4 or shape[1:] != (3, 112, 112):
+            raise ValueError(f"invalid AdaFace input shape: {shape}")
+        if not 1 <= batch_size <= ADAFACE_TENSORRT_MAX_BATCH:
+            raise ValueError(f"AdaFace TensorRT batch must be 1..{ADAFACE_TENSORRT_MAX_BATCH}")
+        buffers = self._buffers.get(shape)
+        if buffers is None:
+            buffers = (
+                torch.empty(shape, device="cuda", dtype=torch.float32),
+                torch.empty((batch_size, 512), device="cuda", dtype=torch.float32),
+                torch.empty((batch_size, 1), device="cuda", dtype=torch.float32),
+            )
+            self._buffers[shape] = buffers
+        model_input, embeddings, norms = buffers
+        with torch.cuda.stream(self._stream):
+            model_input.copy_(rgb_cpu_batch)
+            model_input.div_(255.0).sub_(0.5).div_(0.5)
+            if not self._context.set_input_shape("input", shape):
+                raise RuntimeError(f"TensorRT rejected AdaFace input shape {shape}")
+            self._context.set_tensor_address("input", model_input.data_ptr())
+            self._context.set_tensor_address("embedding", embeddings.data_ptr())
+            self._context.set_tensor_address("norm", norms.data_ptr())
+            if not self._context.execute_async_v3(self._stream.cuda_stream):
+                raise RuntimeError("AdaFace TensorRT execution failed")
+            cpu_embeddings = embeddings.cpu()
+            cpu_norms = norms.cpu()
+        self._stream.synchronize()
+        return cpu_embeddings, cpu_norms
+
+    def close(self) -> None:
+        self._buffers.clear()
+        self._context = None
+        self._engine = None
+        self._runtime = None

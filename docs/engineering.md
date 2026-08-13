@@ -12,7 +12,7 @@ The canonical production contract is:
 - ByteTrack config at `pipeline/config/bytetrack_live.yaml`;
 - SCRFD face detection/cropping at `320x320`;
 - AdaFace IR101 WebFace12M RGB-v1 embeddings;
-- TensorRT `.engine` on Jetson may replace the portable `.pt`, but the model family and behavior contract stay the same.
+- Checkpoint-bound TensorRT `.engine` artifacts accelerate YOLO and AdaFace on Jetson; portable `.pt` files remain the source of truth and the model, preprocessing, and identity namespace stay unchanged.
 
 `pipeline/src/smartcampus/pipeline_contract.py` is the machine-checkable source of truth:
 
