@@ -15,7 +15,18 @@
       "description": "Face-bearing doorway entry take with the production camera pair.",
       "tags": ["entry", "face", "session4"],
       "video_a": "output/dataset_recordings/doorway_session4_20260730_180318/cam_A.avi",
-      "video_b": "output/dataset_recordings/doorway_session4_20260730_180318/cam_B.avi"
+      "video_b": "output/dataset_recordings/doorway_session4_20260730_180318/cam_B.avi",
+      "requirements": {
+        "min_timed_pairs": 500,
+        "min_peak_tracks_per_stream": 1,
+        "min_peak_face_batch_size": 1,
+        "min_face_candidate_pairs": 3,
+        "min_pipeline_pairs_per_second": 29.4,
+        "max_cycle_p95_ms": 33.5,
+        "max_process_rss_mib": 3900,
+        "min_memory_available_mib": 1700,
+        "max_gpu_temp_c": 68
+      }
     },
     {
       "name": "hard_session2_sustained",
