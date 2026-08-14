@@ -734,13 +734,15 @@ class OperatorWindow(QMainWindow):
                 continue
             self.sequences[slot_id] = item.sequence
             self.latest_previews[slot_id] = item
-            self.preview_labels[slot_id].setPixmap(
-                self._pixmap(item.frame).scaled(
-                    self.preview_labels[slot_id].size(),
-                    Qt.KeepAspectRatio,
-                    Qt.FastTransformation,
+            label_size = self.preview_labels[slot_id].size()
+            if label_size.width() > 0 and label_size.height() > 0:
+                self.preview_labels[slot_id].setPixmap(
+                    self._pixmap(item.frame).scaled(
+                        label_size,
+                        Qt.KeepAspectRatio,
+                        Qt.FastTransformation,
+                    )
                 )
-            )
         if self.recorder.active and all(slot in self.latest_previews for slot in ("A", "B")):
             self.recorder.submit(
                 self.latest_previews["A"],
@@ -757,6 +759,15 @@ class OperatorWindow(QMainWindow):
             if self.recorder.error:
                 self.recording_status.setText(f"Recording error: {self.recorder.error}")
         self._refresh_lcd_preview()
+
+    def _reset_previews(self) -> None:
+        self.sequences = {"A": None, "B": None}
+        self.latest_previews = {}
+        for reader in self.readers.values():
+            reader.close()
+        for label in self.preview_labels.values():
+            label.clear()
+            label.setText("Waiting for preview")
 
     def _show_lcd_preview(self) -> None:
         """Open a read-only mirror of the physical portrait kiosk display."""
@@ -1102,6 +1113,7 @@ class OperatorWindow(QMainWindow):
         self.last_status = status
         if status is None:
             self.engine_pid = None
+            self._reset_previews()
             self._set_engine_state("offline")
             self.error_banner.hide()
             self._metric("throughput", "OFFLINE", "Engine status is unavailable")
@@ -1111,6 +1123,7 @@ class OperatorWindow(QMainWindow):
         pid = int(status["pid"]) if status.get("pid") is not None else None
         if pid != self.engine_pid:
             self.engine_pid = pid
+            self._reset_previews()
             self.control_cache = {"A": [], "B": []}
             self.control_retry_at = {"A": 0.0, "B": 0.0}
             self.exposure_toggle_pending = {"A": None, "B": None}

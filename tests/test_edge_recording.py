@@ -64,6 +64,28 @@ def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch
     assert json.loads(samples[0])["tracks"]["A"]["tracks"][0]["track_id"] == 7
 
 
+def test_recorder_recovers_when_sequence_resets(tmp_path, monkeypatch):
+    recorder = DualPreviewRecorder(tmp_path, queue_size=8)
+
+    def open_writer(item):
+        path = recorder.session_dir / f"camera_{item.slot_id.lower()}.mp4"
+        path.touch()
+        return _FakeWriter(), path
+
+    monkeypatch.setattr(recorder, "_open_writer", open_writer)
+    session_dir = recorder.start()
+    assert recorder.submit(_preview("A", 2, 1_000), _preview("B", 2, 1_100))
+    assert recorder.submit(_preview("A", 4, 2_000), _preview("B", 4, 2_300))
+    # Engine restart mid-recording causes sequence reset (e.g. 4 -> 2)
+    assert recorder.submit(_preview("A", 2, 3_000), _preview("B", 2, 3_100))
+    assert recorder.submit(_preview("A", 4, 4_000), _preview("B", 4, 4_100))
+    recorder.stop()
+
+    manifest = load_manifest(session_dir)
+    assert manifest["state"] == "complete"
+    assert manifest["paired_samples"] == 4
+
+
 def test_recording_library_labels_and_deletes_take(tmp_path):
     # Stopping without a frame still preserves an explicitly visible unlabeled take.
     recorder = DualPreviewRecorder(tmp_path)

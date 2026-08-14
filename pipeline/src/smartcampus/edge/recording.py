@@ -195,11 +195,17 @@ class DualPreviewRecorder:
         if not self.active or work_queue is None:
             return False
         sequences = (camera_a.sequence, camera_b.sequence)
-        if self._last_sequences is not None and (
-            sequences[0] <= self._last_sequences[0]
-            or sequences[1] <= self._last_sequences[1]
-        ):
-            return False
+        if self._last_sequences is not None:
+            if (
+                sequences[0] < self._last_sequences[0]
+                or sequences[1] < self._last_sequences[1]
+            ):
+                self._last_sequences = None
+            elif (
+                sequences[0] <= self._last_sequences[0]
+                or sequences[1] <= self._last_sequences[1]
+            ):
+                return False
         try:
             work_queue.put_nowait((camera_a, camera_b, dict(tracks or {})))
         except queue.Full:

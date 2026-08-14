@@ -784,17 +784,35 @@ class CameraReaderProcess:
                     self._process.join(timeout=2.0)
             if self._region is not None:
                 with self._lease_condition:
-                    while self._active_leases:
+                    drain_deadline = time.monotonic() + 2.0
+                    while self._active_leases and time.monotonic() < drain_deadline:
                         self._lease_condition.wait(timeout=0.1)
-                try:
-                    self._region.close()
-                finally:
+                    leases_drained = self._active_leases == 0
+                if leases_drained:
+                    try:
+                        self._region.close()
+                    finally:
+                        try:
+                            self._region.unlink()
+                        except FileNotFoundError:
+                            pass
+                    self._region = None
+                    self._slots = None
+                else:
+                    # Unmapping a borrowed NumPy view can invalidate memory in
+                    # another thread. Remove the shared-memory name so the OS
+                    # can reclaim it later, but keep this reader and mapping
+                    # alive for the outstanding lease's lifetime.
+                    logger.error(
+                        "Camera %d shutdown timed out with %d frame lease(s) still held; "
+                        "leaving the mapping open for safe deferred cleanup",
+                        self.camera_index,
+                        self._active_leases,
+                    )
                     try:
                         self._region.unlink()
                     except FileNotFoundError:
                         pass
-            self._region = None
-            self._slots = None
             for channel in (
                 self._ready_queue,
                 self._error_queue,

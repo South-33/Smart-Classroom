@@ -48,11 +48,12 @@ def annotate_preview(
     snapshots: Iterable[RecognitionSnapshot],
     *,
     scale: float,
+    copy: bool = True,
 ) -> np.ndarray:
     items = list(snapshots)
     if not items:
         return frame
-    rendered = frame.copy()
+    rendered = frame.copy() if copy else frame
     for snapshot in items:
         keypoints = snapshot.pose_keypoints
         if keypoints is not None:
@@ -228,7 +229,12 @@ class PreviewPublisher:
                             max_width=self.max_width,
                             max_height=self.max_height,
                         )
-                        preview = annotate_preview(preview, item.snapshots, scale=scale)
+                        preview = annotate_preview(
+                            preview,
+                            item.snapshots,
+                            scale=scale,
+                            copy=False,
+                        )
                         self.writers[item.slot_id].publish(
                             preview,
                             frame_index=item.frame_index,

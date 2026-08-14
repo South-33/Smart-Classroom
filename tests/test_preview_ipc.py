@@ -57,6 +57,30 @@ def test_preview_reader_rejects_in_progress_header(tmp_path):
         writer.close()
 
 
+def test_preview_reader_after_sequence_and_reopen_recovery(tmp_path):
+    reader = PreviewStreamReader("A", ipc_dir=tmp_path)
+    assert reader.read() is None
+
+    with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=4, max_height=4) as writer:
+        frame1 = np.full((4, 4, 3), 10, dtype=np.uint8)
+        seq1 = writer.publish(frame1, frame_index=1, captured_at_ns=100)
+        res1 = reader.read(after_sequence=None)
+        assert res1 is not None and res1.sequence == seq1
+        # Unchanged poll returns None immediately
+        assert reader.read(after_sequence=seq1) is None
+
+    reader.close()
+    # Recreate the writer with a different capacity after an engine restart.
+    with PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=8, max_height=8) as writer2:
+        frame2 = np.full((8, 8, 3), 20, dtype=np.uint8)
+        seq2 = writer2.publish(frame2, frame_index=2, captured_at_ns=200)
+        res2 = reader.read(after_sequence=None)
+        assert res2 is not None and res2.sequence == seq2
+        assert res2.frame.shape == (8, 8, 3)
+
+    reader.close()
+
+
 def test_status_is_atomic_versioned_and_age_checked(tmp_path):
     write_status({"state": "running", "pid": 42}, ipc_dir=tmp_path)
     status = read_status(ipc_dir=tmp_path, max_age_seconds=1.0)

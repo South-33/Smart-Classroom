@@ -19,7 +19,7 @@ from smartcampus.edge.control import ControlServer, send_control_request
 from smartcampus.edge.engine import CaptureWorker, ProductionEngine, _passage_camera_role
 from smartcampus.edge.metrics import RollingMetric
 from smartcampus.edge.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
-from smartcampus.edge.preview import PreviewItem, PreviewPublisher
+from smartcampus.edge.preview import PreviewItem, PreviewPublisher, annotate_preview
 from smartcampus.edge.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.body_pose import estimate_pose_direction, pose_allows_face_search
 from smartcampus.frame_lease import FrameLease
@@ -364,6 +364,23 @@ def test_preview_copies_and_releases_borrowed_frame_before_queueing(tmp_path: Pa
         assert released == ["released"]
     finally:
         publisher.close()
+
+
+def test_preview_annotation_can_reuse_its_owned_frame_buffer() -> None:
+    frame = np.zeros((24, 32, 3), dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        pose_keypoints=None,
+        bbox=(2, 3, 20, 21),
+        is_known=False,
+        label="unknown",
+        track_id=4,
+        pose_direction=None,
+    )
+
+    rendered = annotate_preview(frame, (snapshot,), scale=1.0, copy=False)
+
+    assert rendered is frame
+    assert np.any(frame)
 
 
 def test_capture_worker_frame_index_survives_child_sequence_reset() -> None:

@@ -81,6 +81,7 @@ def run_kiosk(
     profile_directory_signature = 0
     last_status_check: float | None = None
     status: dict[str, Any] | None = None
+    engine_pid: int | None = None
     canvas = status_canvas(width, height, "PIPELINE OFFLINE")
     try:
         while True:
@@ -92,6 +93,17 @@ def run_kiosk(
                 )
                 profile_directory_signature = profile_image_directory_signature()
                 last_status_check = started
+                current_pid = (
+                    int(status["pid"])
+                    if status is not None and status.get("pid") is not None
+                    else None
+                )
+                if current_pid != engine_pid:
+                    engine_pid = current_pid
+                    for reader in readers.values():
+                        reader.close()
+                    latest_frames = {"A": None, "B": None}
+                    latest_sequences = {"A": -1, "B": -1}
             engine_running = status is not None and status.get("state") in {
                 "starting",
                 "running",
@@ -107,6 +119,13 @@ def run_kiosk(
                     ):
                         latest_frames[slot_id] = payload.frame
                         latest_sequences[slot_id] = payload.sequence
+            else:
+                latest_frames["A"] = None
+                latest_frames["B"] = None
+                latest_sequences["A"] = -1
+                latest_sequences["B"] = -1
+                for reader in readers.values():
+                    reader.close()
 
             render_signature = (
                 engine_state,
@@ -171,6 +190,8 @@ def run_kiosk(
             if key in (27, ord("q")):
                 break
     finally:
+        for reader in readers.values():
+            reader.close()
         cv2.destroyAllWindows()
 
 

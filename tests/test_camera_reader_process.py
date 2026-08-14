@@ -2,7 +2,34 @@ from __future__ import annotations
 
 import numpy as np
 
-from smartcampus.camera_reader_process import _CaptureFreshnessMeter
+import smartcampus.camera_reader_process as camera_reader
+from smartcampus.camera_reader_process import CameraReaderProcess, _CaptureFreshnessMeter
+
+
+class _ImmediateTimeoutCondition:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return None
+
+    def notify_all(self) -> None:
+        return None
+
+    def wait(self, *, timeout: float) -> None:
+        raise AssertionError(f"deadline should expire before waiting ({timeout=})")
+
+
+class _FakeSharedMemory:
+    def __init__(self) -> None:
+        self.closed = False
+        self.unlinked = False
+
+    def close(self) -> None:
+        self.closed = True
+
+    def unlink(self) -> None:
+        self.unlinked = True
 
 
 def test_capture_freshness_meter_reports_wire_rate_and_repeats() -> None:
@@ -34,3 +61,20 @@ def test_capture_freshness_meter_uses_a_bounded_downsample() -> None:
 
     assert isinstance(first_signature, int)
     assert second_signature != first_signature
+
+
+def test_stop_does_not_unmap_a_frame_that_is_still_borrowed(monkeypatch) -> None:
+    reader = CameraReaderProcess(0, {})
+    region = _FakeSharedMemory()
+    reader._region = region
+    reader._slots = np.zeros((1, 1), dtype=np.uint8)
+    reader._active_leases = 1
+    reader._lease_condition = _ImmediateTimeoutCondition()
+    ticks = iter((10.0, 13.0))
+    monkeypatch.setattr(camera_reader.time, "monotonic", lambda: next(ticks))
+
+    reader.stop()
+
+    assert region.unlinked
+    assert not region.closed
+    assert reader._region is region
