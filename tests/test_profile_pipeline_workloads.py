@@ -363,6 +363,17 @@ def test_gpu_clock_sensitivity_reports_delta_for_aligned_full_runs() -> None:
     assert evidence["cycle_mean_delta_ms"] == -20.0
 
 
+def test_gpu_clock_sensitivity_accepts_matching_synced_trees_without_git_metadata() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    balanced["run_metadata"]["git_commit"] = None
+    boosted["run_metadata"]["git_commit"] = None
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "available"
+
+
 def test_gpu_profile_order_counterbalances_adjacent_pairs() -> None:
     assert PROFILE._gpu_profile_order(["balanced", "boosted"], 1) == [
         "balanced",

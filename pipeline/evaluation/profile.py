@@ -948,7 +948,6 @@ def _gpu_sensitivity_evidence(
     boosted_metadata = metadata(boosted_report)
     for field in (
         "config_sha256",
-        "git_commit",
         "benchmark_source_sha256",
         "production_adapter_source_sha256",
         "shared_execution_module_sha256",
@@ -957,6 +956,13 @@ def _gpu_sensitivity_evidence(
         right = boosted_metadata.get(field)
         if not isinstance(left, str) or not left or left != right:
             mismatches.append(f"{field} differs")
+    balanced_commit = balanced_metadata.get("git_commit")
+    boosted_commit = boosted_metadata.get("git_commit")
+    if balanced_commit != boosted_commit or (
+        balanced_commit is not None
+        and (not isinstance(balanced_commit, str) or not balanced_commit)
+    ):
+        mismatches.append("git_commit differs")
     for field in ("detector_model", "detector_task", "workload", "face_path"):
         if balanced_report.get(field) != boosted_report.get(field):
             mismatches.append(f"{field} differs")

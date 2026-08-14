@@ -185,6 +185,12 @@ the identity label in the tracked manifest. The command saves evidence before
 exiting nonzero on a missed gate, so a clip labelled as crowded cannot silently
 qualify an empty scene.
 
+For a controlled GPU-clock sensitivity check, add
+`--gpu-profiles balanced boosted --runs-per-workload 2`. The profiler pairs and
+counterbalances 612/816 MHz runs while holding CPU and EMC state constant; it
+rejects the comparison if any workload, clock, input hash, or resource invariant
+does not match.
+
 ## Recovery
 
 Capture children are expected to recover independently. Restart the complete engine only for an unrecoverable engine/GPU/model fault:

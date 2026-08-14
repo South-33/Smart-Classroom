@@ -58,7 +58,12 @@ from smartcampus.edge.batch_processing import (  # noqa: E402
 from smartcampus.edge.config import load_production_config  # noqa: E402
 from smartcampus.edge.recognition import RecognitionPipeline  # noqa: E402
 from smartcampus.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
-from smartcampus.jetson_performance import JetsonPerformanceLease, is_jetson  # noqa: E402
+from smartcampus.jetson_performance import (  # noqa: E402
+    DEFAULT_HELPER,
+    HELPER_ENV,
+    JetsonPerformanceLease,
+    is_jetson,
+)
 from smartcampus.system_resources import (  # noqa: E402
     jetson_clock_snapshot,
     jetson_thermal_snapshot,
@@ -498,10 +503,42 @@ _EMC_LOCK_PATH = Path("/sys/kernel/debug/bpmp/debug/clk/emc/mrq_rate_locked")
 _CPUFREQ_ROOT = Path("/sys/devices/system/cpu/cpufreq")
 
 
+def _performance_helper_values() -> dict[str, object]:
+    """Read the active privileged profile without weakening debugfs permissions."""
+    if not is_jetson():
+        return {}
+    configured = os.environ.get(HELPER_ENV, "").strip()
+    helper = Path(configured) if configured else DEFAULT_HELPER
+    try:
+        completed = subprocess.run(
+            ["sudo", "-n", str(helper), "status"],
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=4.0,
+        )
+        payload = json.loads(completed.stdout) if completed.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        return {}
+    values = payload.get("values") if isinstance(payload, dict) else None
+    return values if isinstance(values, dict) else {}
+
+
 def _read_gpu_profile_snapshot() -> dict[str, object]:
     clocks = jetson_clock_snapshot()
+    helper_values = _performance_helper_values()
     raw_gpu_hz = clocks.get("gpu_clock_hz")
     raw_emc_hz = clocks.get("emc_clock_hz")
+    if not isinstance(raw_gpu_hz, (int, float)):
+        try:
+            raw_gpu_hz = int(str(helper_values.get("gpu_min")))
+        except (TypeError, ValueError):
+            raw_gpu_hz = None
+    if not isinstance(raw_emc_hz, (int, float)):
+        try:
+            raw_emc_hz = int(str(helper_values.get("emc_rate")))
+        except (TypeError, ValueError):
+            raw_emc_hz = None
     gpu_clock_mhz = (
         round(float(raw_gpu_hz) / 1_000_000.0)
         if isinstance(raw_gpu_hz, (int, float))
@@ -518,10 +555,20 @@ def _read_gpu_profile_snapshot() -> dict[str, object]:
             cpu_governors[str(path)] = path.read_text(encoding="utf-8").strip()
         except OSError:
             continue
-    try:
-        emc_locked: bool | None = _EMC_LOCK_PATH.read_text(encoding="utf-8").strip() == "1"
-    except OSError:
-        emc_locked = None
+    helper_emc_lock = helper_values.get("emc_lock")
+    if helper_emc_lock is not None:
+        emc_locked: bool | None = str(helper_emc_lock).strip() == "1"
+    else:
+        try:
+            emc_locked = _EMC_LOCK_PATH.read_text(encoding="utf-8").strip() == "1"
+        except OSError:
+            emc_locked = None
+    helper_governors = helper_values.get("cpu_governors")
+    if not cpu_governors and isinstance(helper_governors, dict):
+        cpu_governors = {
+            str(path): str(governor)
+            for path, governor in helper_governors.items()
+        }
     return {
         "gpu_clock_mhz": gpu_clock_mhz,
         "emc_clock_mhz": emc_clock_mhz,
