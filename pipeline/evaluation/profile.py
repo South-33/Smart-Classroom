@@ -530,7 +530,10 @@ def _comparison(run_records: list[dict[str, object]]) -> dict[str, object]:
         effective_face_path = str(
             record.get("effective_face_path") or record["face_path"]
         )
+        gpu_profile = str(record.get("gpu_profile") or "boosted")
         key = f"{record['scene_class']}::{effective_face_path}"
+        if gpu_profile != "boosted":
+            key += f"::{gpu_profile}"
         groups.setdefault(key, []).append(record)
     summary: dict[str, object] = {}
     for key, records in sorted(groups.items()):
@@ -548,6 +551,7 @@ def _comparison(run_records: list[dict[str, object]]) -> dict[str, object]:
         summary[key] = {
             "scene_class": records[0]["scene_class"],
             "face_path": records[0].get("effective_face_path") or records[0]["face_path"],
+            "gpu_profile": str(records[0].get("gpu_profile") or "boosted"),
             "runs": len(records),
             "successful_processes": sum(record.get("exit_code") == 0 for record in records),
             "execution_contracts": execution_contracts,
@@ -641,6 +645,16 @@ def _arguments() -> argparse.Namespace:
         choices=("production", "scrfd", "three-point-scrfd", "pose", "hybrid"),
         default=["production"],
     )
+    parser.add_argument(
+        "--gpu-profiles",
+        nargs="+",
+        choices=("balanced", "boosted"),
+        default=["boosted"],
+        help=(
+            "Run the canonical full workload under the requested GPU clock profiles; "
+            "boosted is the production-equivalent default."
+        ),
+    )
     parser.add_argument("--runs-per-workload", type=int, default=1)
     parser.add_argument("--sample-fps", type=float, default=0.0)
     parser.add_argument("--warmup-pairs", type=int, default=15)
@@ -688,6 +702,471 @@ def _arguments() -> argparse.Namespace:
     return args
 
 
+def _replay_command(
+    *,
+    args: argparse.Namespace,
+    workload: dict[str, object],
+    gpu_profile: str,
+    face_path: str,
+    report_path: Path,
+    pair_log_path: Path,
+) -> list[str]:
+    command = [
+        sys.executable,
+        str(BENCHMARK),
+        str(workload["video_a"]),
+        str(workload["video_b"]),
+        "--config",
+        str(args.config),
+        "--registry",
+        str(args.registry),
+        "--face-path",
+        face_path,
+        "--gpu-profile",
+        gpu_profile,
+        "--scene-name",
+        str(workload["name"]),
+        "--scene-class",
+        str(workload["scene_class"]),
+        "--sample-fps",
+        str(args.sample_fps),
+        "--warmup-pairs",
+        str(args.warmup_pairs),
+        "--max-pairs",
+        str(args.max_pairs),
+        "--output",
+        str(report_path),
+    ]
+    if args.profile:
+        command.extend(
+            [
+                "--profile",
+                "--telemetry-interval",
+                str(args.telemetry_interval),
+                "--pair-log",
+                str(pair_log_path),
+            ]
+        )
+    if args.tegrastats:
+        command.append("--tegrastats")
+    if set(getattr(args, "gpu_profiles", [])) == {"balanced", "boosted"}:
+        command.append("--require-gpu-profile")
+    command.append(
+        "--performance-lease"
+        if args.performance_lease
+        else "--no-performance-lease"
+    )
+    if args.target_label:
+        command.extend(["--target-label", args.target_label])
+    if args.calibration_json:
+        command.extend(["--calibration-json", str(args.calibration_json)])
+    if args.pose_max_nose_offset_ratio is not None:
+        command.extend(
+            [
+                "--pose-max-nose-offset-ratio",
+                str(args.pose_max_nose_offset_ratio),
+            ]
+        )
+    if args.pose_max_calibration_disagreement_ratio is not None:
+        command.extend(
+            [
+                "--pose-max-calibration-disagreement-ratio",
+                str(args.pose_max_calibration_disagreement_ratio),
+            ]
+        )
+    return command
+
+
+def _run_variant(
+    *,
+    args: argparse.Namespace,
+    workload: dict[str, object],
+    gpu_profile: str,
+    face_path: str,
+    run_index: int,
+) -> dict[str, object]:
+    profile_stem = "" if gpu_profile == "boosted" else f"__{gpu_profile}"
+    stem = (
+        f"{workload['name']}__{face_path.replace('-', '_')}"
+        f"{profile_stem}__run{run_index:02d}"
+    )
+    report_path = args.output_dir / f"{stem}.json"
+    pair_log_path = args.output_dir / f"{stem}.pairs.jsonl"
+    stdout_path = args.output_dir / f"{stem}.stdout.log"
+    stderr_path = args.output_dir / f"{stem}.stderr.log"
+    command = _replay_command(
+        args=args,
+        workload=workload,
+        gpu_profile=gpu_profile,
+        face_path=face_path,
+        report_path=report_path,
+        pair_log_path=pair_log_path,
+    )
+    started = time.monotonic()
+    with stdout_path.open("w", encoding="utf-8") as stdout, stderr_path.open(
+        "w", encoding="utf-8"
+    ) as stderr:
+        completed = subprocess.run(
+            command,
+            cwd=ROOT,
+            stdout=stdout,
+            stderr=stderr,
+            check=False,
+        )
+    duration_seconds = round(time.monotonic() - started, 3)
+    report: dict[str, object] | None = None
+    if report_path.is_file():
+        try:
+            payload = json.loads(report_path.read_text(encoding="utf-8"))
+            if isinstance(payload, dict):
+                report = payload
+        except json.JSONDecodeError:
+            report = None
+    effective_face_path = (
+        str(report.get("face_path"))
+        if isinstance(report, dict) and report.get("face_path")
+        else face_path
+    )
+    actual_gpu_profile = gpu_profile
+    if isinstance(report, dict) and isinstance(report.get("gpu_profile"), dict):
+        actual_gpu_profile = str(
+            report["gpu_profile"].get("actual_profile")
+            or report["gpu_profile"].get("requested_profile")
+            or gpu_profile
+        )
+    trace = _trace_summary(pair_log_path if args.profile else None)
+    qualification = _qualification(
+        requirements=workload.get("requirements"),
+        exit_code=completed.returncode,
+        report=report,
+        trace=trace,
+    )
+    record = {
+        "workload": workload["name"],
+        "scene_class": workload["scene_class"],
+        "face_path": face_path,
+        "effective_face_path": effective_face_path,
+        "gpu_profile": gpu_profile,
+        "gpu_profile_actual": actual_gpu_profile,
+        "run_index": run_index,
+        "exit_code": completed.returncode,
+        "duration_seconds": duration_seconds,
+        "command": command,
+        "report_path": str(report_path),
+        "pair_log_path": str(pair_log_path) if args.profile else None,
+        "stdout_path": str(stdout_path),
+        "stderr_path": str(stderr_path),
+        "report": report,
+        "trace": trace,
+        "qualification": qualification,
+    }
+    print(
+        f"{workload['name']} {face_path} {gpu_profile} "
+        f"run {run_index}: exit={completed.returncode} "
+        f"qualified={qualification['passed']} "
+        f"duration={duration_seconds:.1f}s",
+        flush=True,
+    )
+    return record
+
+
+def _gpu_profile_order(profiles: list[str], run_index: int) -> list[str]:
+    requested = list(dict.fromkeys(profiles))
+    if set(requested) != {"balanced", "boosted"}:
+        return requested
+    return (
+        ["balanced", "boosted"]
+        if run_index % 2 == 1
+        else ["boosted", "balanced"]
+    )
+
+
+def _gpu_sensitivity_evidence(
+    balanced_report: dict[str, object],
+    boosted_report: dict[str, object],
+) -> dict[str, object]:
+    mismatches: list[str] = []
+
+    def metadata(report: dict[str, object]) -> dict[str, object]:
+        value = report.get("run_metadata")
+        return value if isinstance(value, dict) else {}
+
+    def state(report: dict[str, object]) -> dict[str, object]:
+        value = report.get("gpu_profile")
+        return value if isinstance(value, dict) else {}
+
+    def snapshot(report: dict[str, object], phase: str) -> dict[str, object]:
+        value = state(report).get(phase)
+        return value if isinstance(value, dict) else {}
+
+    for label, report, expected_profile, expected_clock in (
+        ("balanced", balanced_report, "balanced", 612),
+        ("boosted", boosted_report, "boosted", 816),
+    ):
+        profile_state = state(report)
+        expected_values = {
+            "requested_profile": expected_profile,
+            "actual_profile": expected_profile,
+            "requested_clock_mhz": expected_clock,
+            "actual_clock_mhz": expected_clock,
+            "clock_mhz_at_timed_start": expected_clock,
+            "clock_mhz_at_timed_end": expected_clock,
+            "reached_at_timed_end": True,
+            "timed_interval_verified": True,
+            "verification_required": True,
+            "emc_locked_at_timed_start": True,
+            "emc_locked_at_timed_end": True,
+        }
+        for field, expected in expected_values.items():
+            if profile_state.get(field) != expected:
+                mismatches.append(f"{label} GPU profile {field} differs")
+        if report.get("completed_normally") is not True:
+            mismatches.append(f"{label} run did not complete normally")
+        if profile_state.get("reached_before_timed") is not True:
+            mismatches.append(f"{label} GPU profile was not verified before timed inference")
+        if profile_state.get("emc_locked") is not True:
+            mismatches.append(f"{label} EMC lock was not verified")
+        if not profile_state.get("cpu_governors"):
+            mismatches.append(f"{label} CPU governor state was not captured")
+        timed_start = snapshot(report, "timed_start")
+        timed_end = snapshot(report, "timed_end")
+        for phase, timed_snapshot in (("start", timed_start), ("end", timed_end)):
+            if timed_snapshot.get("gpu_clock_mhz") != expected_clock:
+                mismatches.append(f"{label} timed {phase} GPU clock differs")
+            if timed_snapshot.get("emc_locked") is not True:
+                mismatches.append(f"{label} timed {phase} EMC lock was not verified")
+            if not isinstance(timed_snapshot.get("emc_clock_mhz"), (int, float)):
+                mismatches.append(f"{label} timed {phase} EMC clock was not captured")
+            if not timed_snapshot.get("cpu_governors"):
+                mismatches.append(f"{label} timed {phase} CPU state was not captured")
+        if timed_start.get("emc_clock_mhz") != timed_end.get("emc_clock_mhz"):
+            mismatches.append(f"{label} EMC clock changed during timed inference")
+        if timed_start.get("cpu_governors") != timed_end.get("cpu_governors"):
+            mismatches.append(f"{label} CPU governors changed during timed inference")
+
+    balanced_metadata = metadata(balanced_report)
+    boosted_metadata = metadata(boosted_report)
+    for field in (
+        "config_sha256",
+        "git_commit",
+        "benchmark_source_sha256",
+        "production_adapter_source_sha256",
+        "shared_execution_module_sha256",
+    ):
+        left = balanced_metadata.get(field)
+        right = boosted_metadata.get(field)
+        if not isinstance(left, str) or not left or left != right:
+            mismatches.append(f"{field} differs")
+    for field in ("detector_model", "detector_task", "workload", "face_path"):
+        if balanced_report.get(field) != boosted_report.get(field):
+            mismatches.append(f"{field} differs")
+
+    def video_digests(value: object) -> list[object]:
+        if not isinstance(value, list):
+            return []
+        return [item.get("sha256") if isinstance(item, dict) else None for item in value]
+
+    balanced_digests = video_digests(balanced_report.get("input_videos"))
+    boosted_digests = video_digests(boosted_report.get("input_videos"))
+    if (
+        not balanced_digests
+        or not all(isinstance(value, str) and value for value in balanced_digests)
+        or balanced_digests != boosted_digests
+    ):
+        mismatches.append("input video digests differ or are missing")
+
+    sampling_fields = (
+        "warmup_pairs",
+        "timed_pairs",
+        "sample_every",
+        "requested_sample_fps",
+        "effective_sample_fps",
+        "tracker_frame_rates",
+    )
+    for field in sampling_fields:
+        left = balanced_report.get(field)
+        right = boosted_report.get(field)
+        if left != right:
+            mismatches.append(f"sampling {field} differs")
+    for label, report in (("balanced", balanced_report), ("boosted", boosted_report)):
+        timed_pairs = report.get("timed_pairs")
+        cycle = report.get("cycle_ms")
+        accounting = report.get("frame_accounting")
+        if not isinstance(timed_pairs, int) or timed_pairs <= 0:
+            mismatches.append(f"{label} timed pair count is incomplete")
+        if not isinstance(cycle, dict) or cycle.get("count") != timed_pairs:
+            mismatches.append(f"{label} cycle timing count does not equal timed pairs")
+        expected_accounting = {
+            "processed_pairs": report.get("warmup_pairs", 0) + report.get("timed_pairs", 0),
+            "warmup_pairs": report.get("warmup_pairs"),
+            "timed_pairs": report.get("timed_pairs"),
+            "sample_every_by_stream": report.get("sample_every"),
+        }
+        if not isinstance(accounting, dict) or any(
+            accounting.get(field) != expected for field, expected in expected_accounting.items()
+        ):
+            mismatches.append(f"{label} frame accounting does not match sampling")
+    for phase in ("timed_start", "timed_end"):
+        for field in ("emc_clock_mhz", "cpu_governors"):
+            if snapshot(balanced_report, phase).get(field) != snapshot(
+                boosted_report, phase
+            ).get(field):
+                mismatches.append(f"{phase} {field} differs")
+
+    balanced_cycle = balanced_report.get("cycle_ms")
+    boosted_cycle = boosted_report.get("cycle_ms")
+    balanced_mean = balanced_cycle.get("mean_ms") if isinstance(balanced_cycle, dict) else None
+    boosted_mean = boosted_cycle.get("mean_ms") if isinstance(boosted_cycle, dict) else None
+    balanced_p95 = balanced_cycle.get("p95_ms") if isinstance(balanced_cycle, dict) else None
+    boosted_p95 = boosted_cycle.get("p95_ms") if isinstance(boosted_cycle, dict) else None
+    balanced_throughput = balanced_report.get("pipeline_pairs_per_second")
+    boosted_throughput = boosted_report.get("pipeline_pairs_per_second")
+    if not all(
+        isinstance(value, (int, float))
+        for value in (
+            balanced_mean,
+            boosted_mean,
+            balanced_p95,
+            boosted_p95,
+            balanced_throughput,
+            boosted_throughput,
+        )
+    ):
+        mismatches.append("throughput or latency metrics are incomplete")
+    if mismatches:
+        return {
+            "status": "unavailable",
+            "label": "gpu-clock-sensitivity",
+            "mismatches": mismatches,
+            "reason": (
+                "GPU-clock sensitivity requires verified 612/816 MHz states, "
+                "identical input/code/config, equal sampling counts, and matching "
+                "CPU/EMC invariants."
+            ),
+        }
+    return {
+        "status": "available",
+        "label": "gpu-clock-sensitivity",
+        "balanced_clock_mhz": 612,
+        "boosted_clock_mhz": 816,
+        "balanced_pipeline_pairs_per_second": float(balanced_throughput),
+        "boosted_pipeline_pairs_per_second": float(boosted_throughput),
+        "throughput_delta_pct": round(
+            (float(boosted_throughput) / float(balanced_throughput) - 1.0) * 100.0,
+            3,
+        )
+        if float(balanced_throughput) != 0.0
+        else None,
+        "balanced_cycle_mean_ms": float(balanced_mean),
+        "boosted_cycle_mean_ms": float(boosted_mean),
+        "cycle_mean_delta_ms": round(float(boosted_mean) - float(balanced_mean), 3),
+        "balanced_cycle_p95_ms": float(balanced_p95),
+        "boosted_cycle_p95_ms": float(boosted_p95),
+        "cycle_p95_delta_ms": round(float(boosted_p95) - float(balanced_p95), 3),
+    }
+
+
+def _gpu_clock_sensitivity(
+    run_records: list[dict[str, object]],
+    *,
+    requested_profiles: list[str] | tuple[str, ...] = ("balanced", "boosted"),
+    expected_pairs: list[tuple[object, object, object]] | None = None,
+) -> dict[str, object]:
+    requested = list(dict.fromkeys(str(profile) for profile in requested_profiles))
+    if set(requested) != {"balanced", "boosted"}:
+        return {
+            "status": "unavailable",
+            "label": "gpu-clock-sensitivity",
+            "requested_profiles": requested,
+            "pairs": [],
+            "expected_pair_count": 0,
+            "available_pair_count": 0,
+            "reason": "Both balanced and boosted profiles must be requested for A/B evidence.",
+        }
+
+    grouped: dict[tuple[object, object, object], dict[str, dict[str, object]]] = {}
+    for record in run_records:
+        profile = str(record.get("gpu_profile") or "boosted")
+        if profile not in requested:
+            continue
+        key = (
+            record.get("workload"),
+            record.get("run_index"),
+            record.get("face_path") or record.get("effective_face_path"),
+        )
+        grouped.setdefault(key, {})[profile] = record
+
+    pairs: list[dict[str, object]] = []
+    pair_keys = set(grouped)
+    if expected_pairs is not None:
+        pair_keys.update(expected_pairs)
+    for workload, run_index, face_path in sorted(
+        pair_keys, key=lambda item: tuple(str(value) for value in item)
+    ):
+        records = grouped.get((workload, run_index, face_path), {})
+        missing_profiles = [profile for profile in requested if profile not in records]
+        if missing_profiles:
+            evidence: dict[str, object] = {
+                "status": "unavailable",
+                "label": "gpu-clock-sensitivity",
+                "reason": "The A/B pair is missing a requested profile run.",
+                "missing_profiles": missing_profiles,
+            }
+        else:
+            reports = {
+                profile: records[profile].get("report") for profile in requested
+            }
+            missing_reports = [
+                profile for profile, report in reports.items() if not isinstance(report, dict)
+            ]
+            if missing_reports:
+                evidence = {
+                    "status": "unavailable",
+                    "label": "gpu-clock-sensitivity",
+                    "reason": "The A/B pair has a missing or unreadable replay report.",
+                    "missing_reports": missing_reports,
+                }
+            else:
+                evidence = _gpu_sensitivity_evidence(
+                    reports["balanced"],
+                    reports["boosted"],
+                )
+        pairs.append(
+            {
+                "workload": workload,
+                "face_path": face_path,
+                "run_index": run_index,
+                "profiles_present": sorted(records),
+                "evidence": evidence,
+            }
+        )
+
+    available_pair_count = sum(
+        pair["evidence"].get("status") == "available" for pair in pairs
+    )
+    return {
+        "status": (
+            "available"
+            if pairs and available_pair_count == len(pairs)
+            else "unavailable"
+        ),
+        "label": "gpu-clock-sensitivity",
+        "requested_profiles": requested,
+        "pairs": pairs,
+        "expected_pair_count": len(pairs),
+        "available_pair_count": available_pair_count,
+        "reason": (
+            None
+            if pairs and available_pair_count == len(pairs)
+            else "Every requested balanced/boosted A/B pair must have valid evidence."
+        ),
+        "limitations": [
+            "This is a GPU-clock sensitivity result, not a complete CPU/GPU/RAM/EMC ranking.",
+            "It does not establish recognition quality equivalence beyond the unchanged full pipeline workload.",
+        ],
+    }
+
+
 def run(args: argparse.Namespace) -> dict[str, object]:
     workloads = load_manifest(args.manifest)
     if args.workload_names:
@@ -705,124 +1184,29 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         for workload in workloads:
             for face_path in args.face_paths:
                 for run_index in range(1, args.runs_per_workload + 1):
-                    stem = f"{workload['name']}__{face_path.replace('-', '_')}__run{run_index:02d}"
-                    report_path = args.output_dir / f"{stem}.json"
-                    pair_log_path = args.output_dir / f"{stem}.pairs.jsonl"
-                    stdout_path = args.output_dir / f"{stem}.stdout.log"
-                    stderr_path = args.output_dir / f"{stem}.stderr.log"
-                    command = [
-                        sys.executable,
-                        str(BENCHMARK),
-                        str(workload["video_a"]),
-                        str(workload["video_b"]),
-                        "--config",
-                        str(args.config),
-                        "--registry",
-                        str(args.registry),
-                        "--face-path",
-                        face_path,
-                        "--scene-name",
-                        str(workload["name"]),
-                        "--scene-class",
-                        str(workload["scene_class"]),
-                        "--sample-fps",
-                        str(args.sample_fps),
-                        "--warmup-pairs",
-                        str(args.warmup_pairs),
-                        "--max-pairs",
-                        str(args.max_pairs),
-                        "--output",
-                        str(report_path),
-                    ]
-                    if args.profile:
-                        command.extend(
-                            [
-                                "--profile",
-                                "--telemetry-interval",
-                                str(args.telemetry_interval),
-                                "--pair-log",
-                                str(pair_log_path),
-                            ]
+                    for gpu_profile in _gpu_profile_order(args.gpu_profiles, run_index):
+                        run_records.append(
+                            _run_variant(
+                                args=args,
+                                workload=workload,
+                                gpu_profile=gpu_profile,
+                                face_path=face_path,
+                                run_index=run_index,
+                            )
                         )
-                    if args.tegrastats:
-                        command.append("--tegrastats")
-                    command.append(
-                        "--performance-lease"
-                        if args.performance_lease
-                        else "--no-performance-lease"
-                    )
-                    if args.target_label:
-                        command.extend(["--target-label", args.target_label])
-                    if args.calibration_json:
-                        command.extend(["--calibration-json", str(args.calibration_json)])
-                    if args.pose_max_nose_offset_ratio is not None:
-                        command.extend(["--pose-max-nose-offset-ratio", str(args.pose_max_nose_offset_ratio)])
-                    if args.pose_max_calibration_disagreement_ratio is not None:
-                        command.extend(
-                            [
-                                "--pose-max-calibration-disagreement-ratio",
-                                str(args.pose_max_calibration_disagreement_ratio),
-                            ]
-                        )
-                    started = time.monotonic()
-                    with stdout_path.open("w", encoding="utf-8") as stdout, stderr_path.open(
-                        "w", encoding="utf-8"
-                    ) as stderr:
-                        completed = subprocess.run(
-                            command,
-                            cwd=ROOT,
-                            stdout=stdout,
-                            stderr=stderr,
-                            check=False,
-                        )
-                    report: dict[str, object] | None = None
-                    if report_path.is_file():
-                        try:
-                            payload = json.loads(report_path.read_text(encoding="utf-8"))
-                            if isinstance(payload, dict):
-                                report = payload
-                        except json.JSONDecodeError:
-                            report = None
-                    effective_face_path = (
-                        str(report.get("face_path"))
-                        if isinstance(report, dict) and report.get("face_path")
-                        else face_path
-                    )
-                    trace = _trace_summary(pair_log_path if args.profile else None)
-                    qualification = _qualification(
-                        requirements=workload.get("requirements"),
-                        exit_code=completed.returncode,
-                        report=report,
-                        trace=trace,
-                    )
-                    run_records.append(
-                        {
-                            "workload": workload["name"],
-                            "scene_class": workload["scene_class"],
-                            "face_path": face_path,
-                            "effective_face_path": effective_face_path,
-                            "run_index": run_index,
-                            "exit_code": completed.returncode,
-                            "duration_seconds": round(time.monotonic() - started, 3),
-                            "command": command,
-                            "report_path": str(report_path),
-                            "pair_log_path": str(pair_log_path) if args.profile else None,
-                            "stdout_path": str(stdout_path),
-                            "stderr_path": str(stderr_path),
-                            "report": report,
-                            "trace": trace,
-                            "qualification": qualification,
-                        }
-                    )
-                    print(
-                        f"{workload['name']} {face_path} run {run_index}: exit={completed.returncode} "
-                        f"qualified={qualification['passed']} "
-                        f"duration={time.monotonic() - started:.1f}s",
-                        flush=True,
-                    )
     qualification_passed = bool(run_records) and all(
         bool((record.get("qualification") or {}).get("passed"))
         for record in run_records
+    )
+    gpu_sensitivity = _gpu_clock_sensitivity(
+        run_records,
+        requested_profiles=args.gpu_profiles,
+        expected_pairs=[
+            (workload["name"], run_index, face_path)
+            for workload in workloads
+            for face_path in args.face_paths
+            for run_index in range(1, args.runs_per_workload + 1)
+        ],
     )
     result = {
         "schema_version": 1,
@@ -836,6 +1220,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "output_dir": str(args.output_dir),
         "workload_count": len(workloads),
         "run_count": len(run_records),
+        "gpu_profiles": list(args.gpu_profiles),
         "profile_enabled": bool(args.profile),
         "gates_enforced": bool(args.enforce_gates),
         "qualification": {
@@ -860,11 +1245,23 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             for record in run_records
         ],
         "comparison": _comparison(run_records),
+        "gpu_clock_sensitivity": gpu_sensitivity,
         "limitations": [
-            "The orchestrator compares the exact replay benchmark; it does not add live camera, preview, exposure, passage, or UI coverage.",
-            "Unpaced native-rate replay processes every decoded pair but is a capacity measurement, not a live scheduler simulation.",
+            (
+                "The orchestrator compares the exact replay benchmark; it does not "
+                "add live camera, preview, exposure, passage, or UI coverage."
+            ),
+            (
+                "Unpaced native-rate replay processes every decoded pair but is a "
+                "capacity measurement, not a live scheduler simulation."
+            ),
             "Registry outcomes remain registry outcomes, not identity or liveness ground truth.",
-            "Configured gates are regression bounds, not an optimization decision rule: a change is worth keeping only when total benefit outweighs complexity and it introduces no meaningful quality, stability, memory, or maintenance drawback.",
+            (
+                "Configured gates are regression bounds, not an optimization decision "
+                "rule: a change is worth keeping only when total benefit outweighs "
+                "complexity and it introduces no meaningful quality, stability, memory, "
+                "or maintenance drawback."
+            ),
         ],
     }
     return result
@@ -891,6 +1288,7 @@ def _console_summary(result: dict[str, object], output: Path) -> dict[str, objec
             {
                 "workload": run.get("workload"),
                 "face_path": run.get("effective_face_path"),
+                "gpu_profile": run.get("gpu_profile"),
                 "run_index": run.get("run_index"),
                 "process_exit_code": run.get("exit_code"),
                 "qualified": qualification.get("passed"),
@@ -908,6 +1306,7 @@ def _console_summary(result: dict[str, object], output: Path) -> dict[str, objec
         "service": result.get("service"),
         "runs": run_summaries,
         "comparison": result.get("comparison"),
+        "gpu_clock_sensitivity": result.get("gpu_clock_sensitivity"),
         "full_report": str(output),
     }
 
@@ -921,8 +1320,12 @@ def main() -> None:
     terminal_result = result if args.print_full_report else _console_summary(result, output)
     print(json.dumps(terminal_result, indent=2))
     print(f"\nSaved {output}")
-    if args.enforce_gates and not bool(
-        (result.get("qualification") or {}).get("passed")
+    if args.enforce_gates and (
+        not bool((result.get("qualification") or {}).get("passed"))
+        or (
+            len(args.gpu_profiles) > 1
+            and (result.get("gpu_clock_sensitivity") or {}).get("status") != "available"
+        )
     ):
         raise SystemExit(2)
 

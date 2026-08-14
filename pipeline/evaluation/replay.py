@@ -493,6 +493,188 @@ def _runtime_metadata(args: argparse.Namespace, config: Any, source_embedder: An
     }
 
 
+_GPU_PROFILE_CLOCK_MHZ = {"balanced": 612, "boosted": 816}
+_EMC_LOCK_PATH = Path("/sys/kernel/debug/bpmp/debug/clk/emc/mrq_rate_locked")
+_CPUFREQ_ROOT = Path("/sys/devices/system/cpu/cpufreq")
+
+
+def _read_gpu_profile_snapshot() -> dict[str, object]:
+    clocks = jetson_clock_snapshot()
+    raw_gpu_hz = clocks.get("gpu_clock_hz")
+    raw_emc_hz = clocks.get("emc_clock_hz")
+    gpu_clock_mhz = (
+        round(float(raw_gpu_hz) / 1_000_000.0)
+        if isinstance(raw_gpu_hz, (int, float))
+        else None
+    )
+    emc_clock_mhz = (
+        round(float(raw_emc_hz) / 1_000_000.0)
+        if isinstance(raw_emc_hz, (int, float))
+        else None
+    )
+    cpu_governors: dict[str, str] = {}
+    for path in sorted(_CPUFREQ_ROOT.glob("policy*/scaling_governor")):
+        try:
+            cpu_governors[str(path)] = path.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+    try:
+        emc_locked: bool | None = _EMC_LOCK_PATH.read_text(encoding="utf-8").strip() == "1"
+    except OSError:
+        emc_locked = None
+    return {
+        "gpu_clock_mhz": gpu_clock_mhz,
+        "emc_clock_mhz": emc_clock_mhz,
+        "emc_locked": emc_locked,
+        "cpu_governors": cpu_governors,
+    }
+
+
+def _gpu_profile_reached(snapshot: dict[str, object], requested_clock_mhz: int) -> bool:
+    actual = snapshot.get("gpu_clock_mhz")
+    return isinstance(actual, (int, float)) and float(actual) == float(requested_clock_mhz)
+
+
+def _record_gpu_profile_snapshot(
+    state: dict[str, object],
+    *,
+    phase: str,
+    snapshot: dict[str, object],
+) -> bool:
+    recorded = {
+        "gpu_clock_mhz": snapshot.get("gpu_clock_mhz"),
+        "emc_clock_mhz": snapshot.get("emc_clock_mhz"),
+        "emc_locked": snapshot.get("emc_locked"),
+        "cpu_governors": snapshot.get("cpu_governors", {}),
+    }
+    state[phase] = recorded
+    reached = _gpu_profile_reached(
+        recorded,
+        int(state.get("requested_clock_mhz", 0)),
+    )
+    if phase == "timed_start":
+        state.update(
+            {
+                "actual_profile": (
+                    state.get("requested_profile") if reached else None
+                ),
+                "actual_clock_mhz": recorded["gpu_clock_mhz"],
+                "clock_mhz_at_timed_start": recorded["gpu_clock_mhz"],
+                "emc_clock_mhz": recorded["emc_clock_mhz"],
+                "emc_locked": recorded["emc_locked"],
+                "cpu_governors": recorded["cpu_governors"],
+                "reached_before_timed": reached,
+                "emc_clock_mhz_at_timed_start": recorded["emc_clock_mhz"],
+                "emc_locked_at_timed_start": recorded["emc_locked"],
+                "cpu_governors_at_timed_start": recorded["cpu_governors"],
+            }
+        )
+    elif phase == "timed_end":
+        state.update(
+            {
+                "clock_mhz_at_timed_end": recorded["gpu_clock_mhz"],
+                "emc_clock_mhz_at_timed_end": recorded["emc_clock_mhz"],
+                "emc_locked_at_timed_end": recorded["emc_locked"],
+                "cpu_governors_at_timed_end": recorded["cpu_governors"],
+                "reached_at_timed_end": reached,
+            }
+        )
+    return reached
+
+
+def _gpu_timed_interval_verified(state: dict[str, object]) -> bool:
+    start = state.get("timed_start")
+    end = state.get("timed_end")
+    if not isinstance(start, dict) or not isinstance(end, dict):
+        return False
+    requested_clock_mhz = state.get("requested_clock_mhz")
+    if not isinstance(requested_clock_mhz, (int, float)):
+        return False
+    if not _gpu_profile_reached(start, int(requested_clock_mhz)):
+        return False
+    if not _gpu_profile_reached(end, int(requested_clock_mhz)):
+        return False
+    if start.get("emc_locked") is not True or end.get("emc_locked") is not True:
+        return False
+    if not isinstance(start.get("emc_clock_mhz"), (int, float)):
+        return False
+    if not isinstance(end.get("emc_clock_mhz"), (int, float)):
+        return False
+    cpu_governors = start.get("cpu_governors")
+    if not isinstance(cpu_governors, dict) or not cpu_governors:
+        return False
+    return (
+        start.get("emc_clock_mhz") == end.get("emc_clock_mhz")
+        and cpu_governors == end.get("cpu_governors")
+    )
+
+
+def _wait_for_gpu_profile(
+    performance_lease: JetsonPerformanceLease,
+    *,
+    profile: str,
+    acquired: bool,
+) -> dict[str, object]:
+    requested_clock_mhz = _GPU_PROFILE_CLOCK_MHZ[profile]
+    state: dict[str, object] = {
+        "requested_profile": profile,
+        "requested_clock_mhz": requested_clock_mhz,
+        "actual_profile": None,
+        "actual_clock_mhz": None,
+        "clock_mhz_after_lease": None,
+        "clock_mhz_at_timed_start": None,
+        "clock_mhz_at_timed_end": None,
+        "reached_before_timed": False,
+        "reached_at_timed_end": False,
+        "timed_interval_verified": False,
+        "timed_start": None,
+        "timed_end": None,
+        "emc_clock_mhz": None,
+        "emc_locked": None,
+        "cpu_governors": {},
+        "verification": "unavailable",
+    }
+    if not is_jetson():
+        state["reason"] = "GPU profile verification requires a Jetson target"
+        return state
+    if not acquired:
+        state["reason"] = "Jetson performance lease was not acquired"
+        return state
+    if profile == "boosted":
+        performance_lease.notify_person_activity(True)
+    deadline = time.monotonic() + 5.0
+    last_snapshot: dict[str, object] = {}
+    while time.monotonic() < deadline:
+        last_snapshot = _read_gpu_profile_snapshot()
+        if _gpu_profile_reached(last_snapshot, requested_clock_mhz):
+            state.update(
+                {
+                    "actual_profile": profile,
+                    "actual_clock_mhz": last_snapshot.get("gpu_clock_mhz"),
+                    "clock_mhz_after_lease": last_snapshot.get("gpu_clock_mhz"),
+                    "emc_clock_mhz": last_snapshot.get("emc_clock_mhz"),
+                    "emc_locked": last_snapshot.get("emc_locked"),
+                    "cpu_governors": last_snapshot.get("cpu_governors", {}),
+                    "verification": "reached",
+                    "after_lease": last_snapshot,
+                }
+            )
+            return state
+        time.sleep(0.1)
+    state.update(
+        {
+            "actual_clock_mhz": last_snapshot.get("gpu_clock_mhz"),
+            "clock_mhz_after_lease": last_snapshot.get("gpu_clock_mhz"),
+            "emc_clock_mhz": last_snapshot.get("emc_clock_mhz"),
+            "emc_locked": last_snapshot.get("emc_locked"),
+            "cpu_governors": last_snapshot.get("cpu_governors", {}),
+            "after_lease": last_snapshot,
+            "reason": "requested GPU clock was not observed",
+        }
+    )
+    return state
+
+
 def _package_version(name: str) -> str | None:
     try:
         return importlib.metadata.version(name)
@@ -653,6 +835,16 @@ def _arguments() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--gpu-profile",
+        choices=("balanced", "boosted"),
+        default="boosted",
+        help=(
+            "Requested Jetson GPU clock sensitivity profile: balanced targets "
+            "612 MHz and boosted targets 816 MHz. The default boosted profile "
+            "matches production."
+        ),
+    )
+    parser.add_argument(
         "--pose-min-confidence",
         type=float,
         default=0.45,
@@ -741,6 +933,11 @@ def _arguments() -> argparse.Namespace:
             "disable only for an intentional DVFS comparison."
         ),
     )
+    parser.add_argument(
+        "--require-gpu-profile",
+        action="store_true",
+        help="Fail closed unless the requested GPU profile is verified for sensitivity evidence.",
+    )
     parser.add_argument("--output", type=Path, default=ROOT / "output" / "active_full_pipeline_benchmark.json")
     args = parser.parse_args()
     if args.profile:
@@ -768,21 +965,37 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     performance_lease = JetsonPerformanceLease(enabled=bool(args.performance_lease))
     hold_environment_name = "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"
     previous_hold_environment = os.environ.get(hold_environment_name)
-    hold_requested = bool(args.performance_lease) and is_jetson()
+    hold_requested = bool(args.performance_lease) and is_jetson() and args.gpu_profile == "boosted"
+    verification_required = bool(args.performance_lease) or bool(
+        getattr(args, "require_gpu_profile", False)
+    )
     if hold_requested:
         # The production systemd unit keeps the activity boost held.  A direct
         # replay process does not inherit that unit environment, so reproduce
         # the same safe clock state explicitly and restore the process env on
         # exit.
         os.environ[hold_environment_name] = "1"
+    else:
+        os.environ.pop(hold_environment_name, None)
     try:
         performance_lease_acquired = performance_lease.acquire()
         args.performance_lease_acquired = bool(performance_lease_acquired)
         args.performance_lease_hold_requested = hold_requested
-        if bool(args.performance_lease) and is_jetson() and not performance_lease_acquired:
+        args.gpu_profile_state = _wait_for_gpu_profile(
+            performance_lease,
+            profile=args.gpu_profile,
+            acquired=performance_lease_acquired,
+        )
+        args.gpu_profile_verification_required = verification_required
+        args.gpu_profile_state["verification_required"] = verification_required
+        if (
+            is_jetson()
+            and verification_required
+            and args.gpu_profile_state.get("verification") != "reached"
+        ):
             raise RuntimeError(
-                "production performance lease could not be acquired on Jetson; "
-                "use --no-performance-lease only for an intentional DVFS diagnostic"
+                "requested GPU profile was not reached before timed inference: "
+                f"{args.gpu_profile_state}"
             )
         try:
             return _run_pipeline(args)
@@ -1063,6 +1276,34 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 break
             pair_index += 1
 
+            if pair_index == max(0, args.warmup_pairs) + 1:
+                gpu_profile_state = getattr(args, "gpu_profile_state", {})
+                if isinstance(gpu_profile_state, dict):
+                    reached = _record_gpu_profile_snapshot(
+                        gpu_profile_state,
+                        phase="timed_start",
+                        snapshot=_read_gpu_profile_snapshot(),
+                    )
+                    gpu_profile_state["verification"] = (
+                        "reached"
+                        if reached
+                        and bool(
+                            getattr(args, "gpu_profile_verification_required", False)
+                        )
+                        else "diagnostic_observed"
+                        if reached
+                        else "not_reached"
+                    )
+                    if (
+                        is_jetson()
+                        and bool(getattr(args, "gpu_profile_verification_required", False))
+                        and not reached
+                    ):
+                        raise RuntimeError(
+                            "requested GPU profile was lost before timed inference: "
+                            f"{gpu_profile_state}"
+                        )
+
             batch_frame_indices = [
                 int(position["frame"])
                 if isinstance(position.get("frame"), (int, float))
@@ -1310,11 +1551,44 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 recorded_pairs += 1
                 if recorded_pairs % args.pair_log_flush_every == 0:
                     pair_log_handle.flush()
+        gpu_profile_state = getattr(args, "gpu_profile_state", {})
+        if isinstance(gpu_profile_state, dict):
+            _record_gpu_profile_snapshot(
+                gpu_profile_state,
+                phase="timed_end",
+                snapshot=_read_gpu_profile_snapshot(),
+            )
+            gpu_profile_state["timed_interval_verified"] = bool(
+                getattr(args, "gpu_profile_verification_required", False)
+            ) and _gpu_timed_interval_verified(gpu_profile_state)
+            if (
+                is_jetson()
+                and bool(getattr(args, "gpu_profile_verification_required", False))
+                and timed_pairs > 0
+                and not gpu_profile_state["timed_interval_verified"]
+            ):
+                raise RuntimeError(
+                    "requested GPU profile did not remain verified through timed inference: "
+                    f"{gpu_profile_state}"
+                )
         completed_normally = True
     except Exception as exc:
         run_error = f"{type(exc).__name__}: {exc}"
         raise
     finally:
+        gpu_profile_state = getattr(args, "gpu_profile_state", {})
+        if (
+            isinstance(gpu_profile_state, dict)
+            and gpu_profile_state.get("timed_end") is None
+        ):
+            _record_gpu_profile_snapshot(
+                gpu_profile_state,
+                phase="timed_end",
+                snapshot=_read_gpu_profile_snapshot(),
+            )
+            gpu_profile_state["timed_interval_verified"] = bool(
+                getattr(args, "gpu_profile_verification_required", False)
+            ) and _gpu_timed_interval_verified(gpu_profile_state)
         for capture in captures:
             capture.release()
         source_embedder.close()
@@ -1346,6 +1620,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "config": str(args.config),
         "registry": str(args.registry),
         "embedding_backend": source_embedder.backend_id,
+        "completed_normally": completed_normally,
+        "gpu_profile": getattr(args, "gpu_profile_state", {}),
         "detector_model": str(config.model.yolo_model),
         "detector_task": str(config.model.yolo_task),
         "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
@@ -1535,6 +1811,11 @@ def main() -> None:
             "scene_name": args.scene_name,
             "scene_class": args.scene_class,
             "face_path": args.face_path,
+            "gpu_profile": getattr(args, "gpu_profile_state", {
+                "requested_profile": args.gpu_profile,
+                "requested_clock_mhz": _GPU_PROFILE_CLOCK_MHZ[args.gpu_profile],
+                "verification": "not_started",
+            }),
         }
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(failure, indent=2), encoding="utf-8")

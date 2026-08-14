@@ -282,3 +282,233 @@ def test_console_summary_keeps_full_pair_evidence_out_of_terminal(tmp_path: Path
     assert summary["runs"][0]["coverage"] == {"peak_tracks_per_stream": 2}
     assert "slowest_pairs" not in summary["runs"][0]
     assert summary["full_report"].endswith("full.json")
+
+
+def _gpu_report(
+    profile: str,
+    *,
+    cycle_mean: float = 100.0,
+    cycle_p95: float = 120.0,
+    throughput: float = 10.0,
+    timed_pairs: int = 3,
+) -> dict[str, object]:
+    clock = 612 if profile == "balanced" else 816
+    timed_snapshot = {
+        "gpu_clock_mhz": clock,
+        "emc_clock_mhz": 3199,
+        "emc_locked": True,
+        "cpu_governors": {"policy0": "performance"},
+    }
+    return {
+        "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
+        "completed_normally": True,
+        "detector_model": "yolo.pt",
+        "detector_task": "pose",
+        "face_path": "scrfd",
+        "workload": {"scene_name": "crowd", "scene_class": "hard"},
+        "input_videos": [{"sha256": "a"}, {"sha256": "b"}],
+        "warmup_pairs": 1,
+        "timed_pairs": timed_pairs,
+        "sample_every": [1, 1],
+        "requested_sample_fps": 30.0,
+        "effective_sample_fps": 30.0,
+        "tracker_frame_rates": [30.0, 30.0],
+        "frame_accounting": {
+            "read_frames_by_stream": [timed_pairs + 1, timed_pairs + 1],
+            "processed_pairs": timed_pairs + 1,
+            "warmup_pairs": 1,
+            "timed_pairs": timed_pairs,
+            "sample_every_by_stream": [1, 1],
+        },
+        "cycle_ms": {"count": timed_pairs, "mean_ms": cycle_mean, "p95_ms": cycle_p95},
+        "pipeline_pairs_per_second": throughput,
+        "gpu_profile": {
+            "requested_profile": profile,
+            "requested_clock_mhz": clock,
+            "actual_profile": profile,
+            "actual_clock_mhz": clock,
+            "clock_mhz_at_timed_start": clock,
+            "clock_mhz_at_timed_end": clock,
+            "reached_before_timed": True,
+            "reached_at_timed_end": True,
+            "timed_interval_verified": True,
+            "verification_required": True,
+            "emc_clock_mhz": 3199,
+            "emc_locked": True,
+            "cpu_governors": {"policy0": "performance"},
+            "emc_locked_at_timed_start": True,
+            "emc_locked_at_timed_end": True,
+            "timed_start": timed_snapshot,
+            "timed_end": dict(timed_snapshot),
+        },
+        "run_metadata": {
+            "config_sha256": "config",
+            "git_commit": "commit",
+            "benchmark_source_sha256": "benchmark",
+            "production_adapter_source_sha256": "adapter",
+            "shared_execution_module_sha256": "shared",
+        },
+    }
+
+
+def test_gpu_clock_sensitivity_reports_delta_for_aligned_full_runs() -> None:
+    balanced = _gpu_report("balanced", cycle_mean=120.0, cycle_p95=150.0, throughput=8.0)
+    boosted = _gpu_report("boosted", cycle_mean=100.0, cycle_p95=125.0, throughput=10.0)
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "available"
+    assert evidence["label"] == "gpu-clock-sensitivity"
+    assert evidence["throughput_delta_pct"] == 25.0
+    assert evidence["cycle_mean_delta_ms"] == -20.0
+
+
+def test_gpu_profile_order_counterbalances_adjacent_pairs() -> None:
+    assert PROFILE._gpu_profile_order(["balanced", "boosted"], 1) == [
+        "balanced",
+        "boosted",
+    ]
+    assert PROFILE._gpu_profile_order(["balanced", "boosted"], 2) == [
+        "boosted",
+        "balanced",
+    ]
+    assert PROFILE._gpu_profile_order(["boosted"], 2) == ["boosted"]
+
+
+def test_gpu_clock_sensitivity_fails_closed_on_unequal_sampling_counts() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted", timed_pairs=2)
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "unavailable"
+    assert any("sampling timed_pairs" in item for item in evidence["mismatches"])
+
+
+def test_gpu_clock_sensitivity_fails_closed_when_profile_not_reached() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    boosted["gpu_profile"]["reached_before_timed"] = False
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "unavailable"
+    assert any("before timed inference" in item for item in evidence["mismatches"])
+
+
+def test_gpu_clock_sensitivity_fails_closed_when_terminal_clock_drops() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    boosted["gpu_profile"]["clock_mhz_at_timed_end"] = 612
+    boosted["gpu_profile"]["reached_at_timed_end"] = False
+    boosted["gpu_profile"]["timed_interval_verified"] = False
+    boosted["gpu_profile"]["timed_end"]["gpu_clock_mhz"] = 612
+
+    evidence = PROFILE._gpu_sensitivity_evidence(balanced, boosted)
+
+    assert evidence["status"] == "unavailable"
+    assert any("timed end" in item or "reached_at_timed_end" in item for item in evidence["mismatches"])
+
+
+def test_gpu_clock_sensitivity_aggregate_requires_every_pair() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    records = [
+        {
+            "workload": "crowd",
+            "effective_face_path": "scrfd",
+            "run_index": 1,
+            "gpu_profile": "balanced",
+            "report": balanced,
+        },
+        {
+            "workload": "crowd",
+            "effective_face_path": "scrfd",
+            "run_index": 1,
+            "gpu_profile": "boosted",
+            "report": boosted,
+        },
+        {
+            "workload": "crowd",
+            "effective_face_path": "scrfd",
+            "run_index": 2,
+            "gpu_profile": "balanced",
+            "report": balanced,
+        },
+    ]
+
+    result = PROFILE._gpu_clock_sensitivity(
+        records,
+        requested_profiles=["balanced", "boosted"],
+        expected_pairs=[
+            ("crowd", 1, "scrfd"),
+            ("crowd", 2, "scrfd"),
+            ("crowd", 3, "scrfd"),
+        ],
+    )
+
+    assert result["status"] == "unavailable"
+    assert result["available_pair_count"] == 1
+    assert result["expected_pair_count"] == 3
+    missing_pair = result["pairs"][1]
+    assert missing_pair["evidence"]["missing_profiles"] == ["boosted"]
+    assert result["pairs"][2]["evidence"]["missing_profiles"] == [
+        "balanced",
+        "boosted",
+    ]
+
+
+def test_gpu_clock_sensitivity_exposes_missing_replay_report() -> None:
+    result = PROFILE._gpu_clock_sensitivity(
+        [
+            {
+                "workload": "crowd",
+                "effective_face_path": "scrfd",
+                "run_index": 1,
+                "gpu_profile": "balanced",
+                "report": _gpu_report("balanced"),
+            },
+            {
+                "workload": "crowd",
+                "effective_face_path": "scrfd",
+                "run_index": 1,
+                "gpu_profile": "boosted",
+                "report": None,
+            },
+        ],
+        requested_profiles=["balanced", "boosted"],
+    )
+
+    assert result["status"] == "unavailable"
+    assert result["pairs"][0]["evidence"]["missing_reports"] == ["boosted"]
+
+
+def test_gpu_clock_sensitivity_aggregate_exposes_invalid_pair() -> None:
+    balanced = _gpu_report("balanced")
+    boosted = _gpu_report("boosted")
+    invalid_boosted = _gpu_report("boosted", timed_pairs=2)
+    records = [
+        {
+            "workload": "crowd",
+            "effective_face_path": "scrfd",
+            "run_index": run_index,
+            "gpu_profile": profile,
+            "report": report,
+        }
+        for run_index, profile, report in (
+            (1, "balanced", balanced),
+            (1, "boosted", boosted),
+            (2, "balanced", balanced),
+            (2, "boosted", invalid_boosted),
+        )
+    ]
+
+    result = PROFILE._gpu_clock_sensitivity(
+        records,
+        requested_profiles=["balanced", "boosted"],
+    )
+
+    assert result["status"] == "unavailable"
+    assert result["available_pair_count"] == 1
+    assert result["pairs"][1]["evidence"]["status"] == "unavailable"
+    assert any("sampling timed_pairs" in item for item in result["pairs"][1]["evidence"]["mismatches"])
