@@ -19,8 +19,20 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sys
 import time
 from typing import Any, Iterable
+
+# Running this file through ``python entry/evaluate_raw.py`` puts ``entry/``
+# ahead of the standard library on sys.path.  That makes entry/inspect.py
+# shadow the stdlib inspect module on Python 3.14, before NumPy/OpenCV load.
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if sys.path and Path(sys.path[0]).resolve() == _SCRIPT_DIR:
+    sys.path.pop(0)
+_PIPELINE_SRC = _REPO_ROOT / "pipeline" / "src"
+if str(_PIPELINE_SRC) not in sys.path:
+    sys.path.insert(0, str(_PIPELINE_SRC))
 
 def _limit_native_threads() -> None:
     """Prevent tiny ByteTrack matrices from spinning every CPU core."""

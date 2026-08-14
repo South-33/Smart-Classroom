@@ -70,6 +70,18 @@ Dual-camera recordings contain capture timing metadata. Use that mapping when al
 
 Performance or recognition claims require the relevant replay/physical benchmark. Unit tests alone do not establish throughput or recognition quality.
 
+## Evaluated alternatives
+
+### PersonViT-assisted occlusion recovery
+
+The August 14, 2026 SOMA-R investigation did not validate a production replacement for ByteTrack. No reproducible SOMA-R association implementation was public, so the controlled experiment used the released [PersonViT-S/16 S-ain-aug ONNX encoder](https://github.com/PINTO0309/PINTO_model_zoo/tree/main/502_PersonViT) inside BoT-SORT while keeping canonical YOLO detections and the SCRFD/AdaFace identity path unchanged. This is a reconstruction of the appearance-assisted idea, not SOMA-R.
+
+On the Jetson, forced detector gaps recovered the original track after `0.5 s` but not after `1`, `2`, or `5 s`, exactly like ByteTrack and the standard BoT-SORT control. In the full production replay, ByteTrack delivered `39.13` pairs/s with `35.11 ms` cycle p95; the PersonViT sidecar delivered `28.64` pairs/s with `48.14 ms` cycle p95 and used about `131 MiB` more RSS. Keep ByteTrack as production.
+
+The evidence is deliberately bounded: the recording had one visible person and forced empty detections are only an occlusion proxy. Do not rerun or propose this approach based on single-person continuity. Reconsider it only when either a reproducible SOMA-R tracker is published or a held-out, labeled multi-person doorway set can reject false merges, wrong-body AdaFace transfer, and duplicate/missed passage events. Any candidate must improve recovery beyond `0.5 s` while still satisfying the existing Jetson throughput and resource gates; one wrong-body identity transfer is a rejection.
+
+The reusable harness is `pipeline/evaluation/appearance_recovery.py`; exact benchmark tracker configurations live under `pipeline/config/experiments/appearance_recovery/`. Generated reports, recorded detections, and the `86.65 MB` PersonViT model remain ignored under `output/`. The tested model SHA256 is `2349528f4c97d519a80f99ff4d8950993de7f2e37801d4c3bc8a445448b37d23`. The surrounding repositories use Apache-2.0, but the downloaded model archive contains no separate license notice; confirm redistribution terms before shipping the model.
+
 ## Validation and deployment
 
 Use the root harness rather than depending on remembered internal paths:

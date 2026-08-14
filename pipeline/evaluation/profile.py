@@ -633,6 +633,19 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--registry", type=Path, required=True)
+    parser.add_argument(
+        "--tracker-config",
+        type=Path,
+        help=(
+            "Optional tracker YAML override forwarded to the canonical replay. "
+            "The detector, face path, and workload inputs remain unchanged."
+        ),
+    )
+    parser.add_argument(
+        "--appearance-model",
+        type=Path,
+        help="Optional benchmark-only PersonViT ONNX encoder forwarded to the canonical replay.",
+    )
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument(
         "--workload-names",
@@ -758,6 +771,10 @@ def _replay_command(
     )
     if args.target_label:
         command.extend(["--target-label", args.target_label])
+    if args.tracker_config is not None:
+        command.extend(["--tracker-config", str(args.tracker_config)])
+    if args.appearance_model is not None:
+        command.extend(["--appearance-model", str(args.appearance_model)])
     if args.calibration_json:
         command.extend(["--calibration-json", str(args.calibration_json)])
     if args.pose_max_nose_offset_ratio is not None:
@@ -1223,6 +1240,12 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "manifest_sha256": _sha256(args.manifest),
         "config": str(args.config),
         "registry": str(args.registry),
+        "tracker_config": (
+            None if args.tracker_config is None else str(args.tracker_config)
+        ),
+        "appearance_model": (
+            None if args.appearance_model is None else str(args.appearance_model)
+        ),
         "output_dir": str(args.output_dir),
         "workload_count": len(workloads),
         "run_count": len(run_records),

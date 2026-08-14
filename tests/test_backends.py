@@ -401,6 +401,65 @@ def test_active_bytetrack_receives_numpy_boxes_and_reports_per_stream_load() -> 
     assert backend.last_tracking_ms_by_stream[0] >= 0.0
 
 
+def test_botsort_receives_the_frame_and_dropout_withholds_boxes() -> None:
+    class OneBox:
+        def __len__(self):
+            return 1
+
+        def __getitem__(self, _item):
+            return self
+
+        def cpu(self):
+            return self
+
+        def numpy(self):
+            return self
+
+    class FakeModel:
+        def predict(self, _frames, **_kwargs):
+            return [
+                SimpleNamespace(
+                    boxes=OneBox(),
+                    keypoints=None,
+                    names={0: "person"},
+                    speed={"preprocess": 1.0, "inference": 2.0, "postprocess": 3.0},
+                )
+            ]
+
+    class FakeTracker:
+        tracked_stracks = [SimpleNamespace(track_id=1, is_activated=True)]
+        lost_stracks = []
+
+        def update(self, boxes, *, img):
+            assert isinstance(boxes, OneBox)
+            assert img is not None
+            return np.empty((0, 7), dtype=np.float32)
+
+    backend = object.__new__(UltralyticsBatchedByteTracker)
+    backend.task = "detect"
+    backend.tracker_type = "botsort"
+    backend.model = FakeModel()
+    backend.trackers = [FakeTracker()]
+    backend.confidence = 0.25
+    backend.detector_max_side = None
+    backend.detector_iou = None
+    backend.last_predict_ms = 0.0
+    backend.last_predict_breakdown_ms = {}
+    backend.last_pose_decode_ms = 0.0
+    backend.last_tracking_ms = 0.0
+    backend.last_tracking_ms_by_stream = ()
+    backend.last_detection_counts = ()
+    backend.last_tracker_state_counts = ()
+
+    results = backend.track_frames(
+        [np.zeros((32, 32, 3), dtype=np.uint8)],
+        suppress_detections=True,
+    )
+
+    assert results[0].person_tracks == []
+    assert backend.last_detection_counts == (0,)
+
+
 def test_tensorrt_detector_warmup_reserves_requested_batch_and_shape() -> None:
     calls: list[tuple[object, dict]] = []
 

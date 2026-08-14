@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from types import SimpleNamespace
 import time
 from typing import Any
 
 import numpy as np
+import torch
 
 from .ultralytics_tracker import PERSON_CLASS_NAME, detector_imgsz_for_shape, warmup_tensorrt_detector
 from ..body_pose import PoseKeypoints, estimate_pose_direction
@@ -43,9 +45,11 @@ class UltralyticsBatchedByteTracker:
         stream_count: int = 2,
         frame_rate: int = 30,
         frame_rates: list[float | int | None] | tuple[float | int | None, ...] | None = None,
+        appearance_encoder: Any | None = None,
     ) -> None:
         try:
             from ultralytics import YOLO
+            from ultralytics.trackers.bot_sort import BOTSORT
             from ultralytics.trackers.byte_tracker import BYTETracker
             from ultralytics.trackers.track import YAML, check_yaml
             from ultralytics.utils import IterableSimpleNamespace
@@ -63,10 +67,36 @@ class UltralyticsBatchedByteTracker:
             batch_size=max(1, int(stream_count)),
         )
         tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
-        self._byte_tracker_type = BYTETracker
+        # Ultralytics' normal ``model.track`` path fills this field from the
+        # predictor device. The direct batched adapter constructs trackers
+        # itself, so fill it explicitly; otherwise AutoBackend receives a
+        # CUDA device with ``index=None`` and Jetson ONNX Runtime can reject
+        # the provider options before falling back to CPU.
+        model_device = getattr(self.model, "device", None)
+        if isinstance(model_device, torch.device) and model_device.type == "cuda":
+            tracker_cfg.device = torch.device(
+                f"cuda:{model_device.index if model_device.index is not None else 0}"
+            )
+        elif isinstance(model_device, torch.device):
+            tracker_cfg.device = model_device
+        else:
+            tracker_cfg.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+        tracker_type = str(getattr(tracker_cfg, "tracker_type", "bytetrack")).strip().lower()
+        tracker_types = {
+            "bytetrack": BYTETracker,
+            "botsort": BOTSORT,
+        }
+        if tracker_type not in tracker_types:
+            raise ValueError(
+                f"Unsupported tracker_type '{tracker_type}' in {tracker_name!r}; "
+                f"supported types are {', '.join(sorted(tracker_types))}"
+            )
+        self.tracker_type = tracker_type
+        self._tracker_type = tracker_types[tracker_type]
         self._tracker_cfg = tracker_cfg
         self._tracker_count = max(1, int(stream_count))
         self._default_frame_rate = max(1, int(frame_rate))
+        self.appearance_encoder = appearance_encoder
         self.trackers = []
         self.frame_rates: tuple[int, ...] = ()
         self.set_frame_rates(frame_rates)
@@ -79,6 +109,7 @@ class UltralyticsBatchedByteTracker:
         self.last_tracking_ms = 0.0
         self.last_tracking_ms_by_stream: tuple[float, ...] = ()
         self.last_detection_counts: tuple[int, ...] = ()
+        self.last_detection_records: tuple[list[list[float]], ...] = ()
         self.last_tracker_state_counts: tuple[tuple[int, int], ...] = ()
 
     def set_frame_rates(
@@ -102,9 +133,17 @@ class UltralyticsBatchedByteTracker:
         self.trackers = []
         for rate in resolved_frame_rates:
             try:
-                tracker = self._byte_tracker_type(args=self._tracker_cfg)
+                tracker = self._tracker_type(args=self._tracker_cfg)
             except TypeError:
-                tracker = self._byte_tracker_type(args=self._tracker_cfg, frame_rate=max(1, rate))
+                tracker = self._tracker_type(args=self._tracker_cfg, frame_rate=max(1, rate))
+            if self.appearance_encoder is not None:
+                if self.tracker_type != "botsort":
+                    raise ValueError("appearance_encoder requires a BoT-SORT tracker configuration")
+                if not bool(getattr(self._tracker_cfg, "with_reid", False)):
+                    raise ValueError("appearance_encoder requires with_reid: true")
+                # The benchmark config uses model:auto to avoid constructing a
+                # second released encoder before injecting the requested one.
+                tracker.encoder = self.appearance_encoder
             self.trackers.append(tracker)
         self.frame_rates = tuple(max(1, rate) for rate in resolved_frame_rates)
 
@@ -112,13 +151,27 @@ class UltralyticsBatchedByteTracker:
         self,
         frames: list[np.ndarray],
         stream_indices: list[int] | None = None,
+        *,
+        suppress_detections: bool = False,
+        saved_detections: list[list[list[float]]] | None = None,
     ) -> list[BatchedTrackResult]:
+        """Run the canonical detector/tracker adapter on one batch.
+
+        ``suppress_detections`` is a benchmark-only dropout hook. The
+        detector still processes the decoded frame, but its detections are
+        withheld from the tracker for that call. ``saved_detections`` is the
+        paired benchmark hook: it feeds compact boxes captured from an earlier
+        canonical detector pass while keeping the decoded frame available to
+        appearance-aware association. Production callers leave both unset.
+        """
         if not frames:
             return []
         if stream_indices is None:
             stream_indices = list(range(len(frames)))
         if len(stream_indices) != len(frames):
             raise ValueError("stream_indices must match frames length")
+        if saved_detections is not None and len(saved_detections) != len(frames):
+            raise ValueError("saved_detections must match frames length")
         detector_imgszs = [detector_imgsz_for_shape(frame.shape, self.detector_max_side) for frame in frames]
         predict_kwargs: dict[str, Any] = {
             "conf": self.confidence,
@@ -134,28 +187,62 @@ class UltralyticsBatchedByteTracker:
             # A mixed 4:3 + 16:9 pair at max_side=800 needs only 608x800,
             # rather than falling back to an unnecessarily square 800x800.
             predict_kwargs["imgsz"] = batch_imgsz
-        predict_started = time.perf_counter()
-        results = self.model.predict(frames, **predict_kwargs)
-        self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
-        # Ultralytics reports each component per image and repeats the same
-        # speed dictionary on every result. Convert it back to batch time so
-        # it can be compared directly with the outer prediction measurement.
-        speed = getattr(results[0], "speed", None) if results else None
-        batch_size = len(results)
-        self.last_predict_breakdown_ms = {
-            name: float(speed.get(name, 0.0)) * batch_size
-            for name in ("preprocess", "inference", "postprocess")
-            if isinstance(speed, dict) and speed.get(name) is not None
-        }
+        if saved_detections is None:
+            predict_started = time.perf_counter()
+            results = self.model.predict(frames, **predict_kwargs)
+            self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
+            # Ultralytics reports each component per image and repeats the same
+            # speed dictionary on every result. Convert it back to batch time so
+            # it can be compared directly with the outer prediction measurement.
+            speed = getattr(results[0], "speed", None) if results else None
+            batch_size = len(results)
+            self.last_predict_breakdown_ms = {
+                name: float(speed.get(name, 0.0)) * batch_size
+                for name in ("preprocess", "inference", "postprocess")
+                if isinstance(speed, dict) and speed.get(name) is not None
+            }
+        else:
+            from ultralytics.engine.results import Boxes
+
+            results = [
+                SimpleNamespace(
+                    boxes=Boxes(
+                        torch.as_tensor(records, dtype=torch.float32).reshape(-1, 6),
+                        orig_shape=frame.shape[:2],
+                    ),
+                    keypoints=None,
+                    names={0: PERSON_CLASS_NAME},
+                    speed={},
+                )
+                for frame, records in zip(frames, saved_detections, strict=True)
+            ]
+            self.last_predict_ms = 0.0
+            self.last_predict_breakdown_ms = {}
         output_decode_ms = 0.0
         tracking_ms = 0.0
         tracking_ms_by_stream: list[float] = []
         detection_counts: list[int] = []
+        detection_records: list[list[list[float]]] = []
         tracker_state_counts: list[tuple[int, int]] = []
         output: list[BatchedTrackResult] = []
         for stream_index, frame, result, detector_imgsz in zip(stream_indices, frames, results, detector_imgszs, strict=True):
             tracker = self.trackers[min(int(stream_index), len(self.trackers) - 1)]
-            detection_count = len(result.boxes)
+            if len(result.boxes):
+                raw_boxes = result.boxes.cpu().numpy()
+                raw_data = getattr(raw_boxes, "data", raw_boxes)
+                if isinstance(raw_data, (np.ndarray, torch.Tensor)):
+                    detection_records.append(
+                        np.asarray(raw_data, dtype=np.float32).reshape(-1, 6).tolist()
+                    )
+                else:
+                    # Test doubles and alternate tracker wrappers may expose
+                    # only the object consumed by the tracker, not numeric box
+                    # storage. Saved-detection replay is unavailable for those
+                    # synthetic results, but normal tracking remains valid.
+                    detection_records.append([])
+            else:
+                detection_records.append([])
+            detection_count = 0 if suppress_detections else len(result.boxes)
             detection_counts.append(detection_count)
             empty_scene = detection_count == 0
             stream_tracking_ms = 0.0
@@ -166,17 +253,30 @@ class UltralyticsBatchedByteTracker:
                 tracked = np.empty((0, 7), dtype=np.float32)
                 pose_data = None
             else:
-                decode_started = time.perf_counter()
-                # ByteTrack performs many tiny masks and slices. Keeping those
-                # operations as PyTorch CPU tensors costs roughly twice as much
-                # as NumPy on the Orin Nano for the common one-person case.
-                boxes = result.boxes.cpu().numpy()
-                pose_data = self._pose_data(result)
-                output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
+                if suppress_detections:
+                    # Keep Ultralytics' ``Boxes`` wrapper: ByteTrack and
+                    # BoT-SORT read its ``conf``/``cls`` attributes even when
+                    # the underlying tensor has zero rows.
+                    boxes = result.boxes[:0].cpu().numpy()
+                    pose_data = None
+                else:
+                    decode_started = time.perf_counter()
+                    # ByteTrack performs many tiny masks and slices. Keeping
+                    # those operations as PyTorch CPU tensors costs roughly
+                    # twice as much as NumPy on the Orin Nano for the common
+                    # one-person case.
+                    boxes = result.boxes.cpu().numpy()
+                    pose_data = self._pose_data(result)
+                    output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
                 tracking_started = time.perf_counter()
                 # ByteTrack has neither GMC nor ReID enabled. Passing the full
-                # BGR frame only invites needless work in tracker extensions.
-                tracked = tracker.update(boxes, img=None)
+                # BGR frame only invites needless work. Appearance-aware
+                # trackers need the frame for their configured ReID encoder and
+                # optional GMC implementation.
+                tracked = tracker.update(
+                    boxes,
+                    img=frame if getattr(self, "tracker_type", "bytetrack") != "bytetrack" else None,
+                )
                 stream_tracking_ms = (time.perf_counter() - tracking_started) * 1000.0
                 tracking_ms += stream_tracking_ms
             tracking_ms_by_stream.append(stream_tracking_ms)
@@ -232,6 +332,7 @@ class UltralyticsBatchedByteTracker:
         self.last_tracking_ms = tracking_ms
         self.last_tracking_ms_by_stream = tuple(tracking_ms_by_stream)
         self.last_detection_counts = tuple(detection_counts)
+        self.last_detection_records = tuple(detection_records)
         self.last_tracker_state_counts = tuple(tracker_state_counts)
         return output
 

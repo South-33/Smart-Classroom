@@ -46,6 +46,7 @@ from smartcampus.backends.pose_face_crop import (  # noqa: E402
     ThreePointScrfdFaceEmbedder,
 )
 from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
+from smartcampus.backends.personvit_encoder import PersonViTEncoder  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
 from smartcampus.edge.batch_processing import (  # noqa: E402
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
@@ -852,6 +853,22 @@ def _arguments() -> argparse.Namespace:
         help="Optional detector task override paired with --detector-model.",
     )
     parser.add_argument(
+        "--tracker-config",
+        type=Path,
+        help=(
+            "Optional tracker YAML override for a controlled comparison. The "
+            "detector and recognition path remain unchanged."
+        ),
+    )
+    parser.add_argument(
+        "--appearance-model",
+        type=Path,
+        help=(
+            "Optional benchmark-only PersonViT ONNX encoder injected into BoT-SORT. "
+            "The detector and AdaFace recognition path remain unchanged."
+        ),
+    )
+    parser.add_argument(
         "--target-label",
         help="Expected identity label for positive face-ID accounting (for example, Phanith).",
     )
@@ -1063,6 +1080,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         config.model.yolo_model = str(args.detector_model.expanduser().resolve())
     if args.detector_task is not None:
         config.model.yolo_task = args.detector_task
+    if args.tracker_config is not None:
+        config.model.tracker = str(args.tracker_config.expanduser().resolve())
     args.requested_face_path = args.face_path
     production_config = None
     if args.face_path == "production":
@@ -1109,6 +1128,11 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         if args.sample_fps <= 0.0
         else [effective_sample_fps, effective_sample_fps]
     )
+    appearance_encoder = (
+        None
+        if args.appearance_model is None
+        else PersonViTEncoder(args.appearance_model.expanduser().resolve())
+    )
     tracker = UltralyticsBatchedByteTracker(
         model_name=config.model.yolo_model,
         tracker_name=config.model.tracker,
@@ -1119,6 +1143,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         stream_count=2,
         frame_rate=round(effective_sample_fps),
         frame_rates=tracker_frame_rates,
+        appearance_encoder=appearance_encoder,
     )
     source_embedder = AdaFaceEmbedder(
         det_size=config.model.face_det_size,
@@ -1671,6 +1696,15 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "gpu_profile": getattr(args, "gpu_profile_state", {}),
         "detector_model": str(config.model.yolo_model),
         "detector_task": str(config.model.yolo_task),
+        "tracker_config": str(config.model.tracker),
+        "appearance_model": (
+            None
+            if args.appearance_model is None
+            else str(args.appearance_model.expanduser().resolve())
+        ),
+        "appearance_encoder": (
+            None if appearance_encoder is None else appearance_encoder.metadata
+        ),
         "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
         "model_batch_contract": model_batch_contract,
         "target_label": args.target_label,
