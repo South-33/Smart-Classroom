@@ -82,6 +82,14 @@ The evidence is deliberately bounded: the recording had one visible person and f
 
 The reusable harness is `pipeline/evaluation/appearance_recovery.py`; exact benchmark tracker configurations live under `pipeline/config/experiments/appearance_recovery/`. Generated reports, recorded detections, and the `86.65 MB` PersonViT model remain ignored under `output/`. The tested model SHA256 is `2349528f4c97d519a80f99ff4d8950993de7f2e37801d4c3bc8a445448b37d23`. The surrounding repositories use Apache-2.0, but the downloaded model archive contains no separate license notice; confirm redistribution terms before shipping the model.
 
+### Jetson runtime baseline and improvement gates
+
+The 2026-08-15 Jetson qualification is the current performance baseline; reuse it before repeating an optimization experiment. The five-minute live soak passed with median `58` combined camera FPS, median paired rate `28.684/s` against the `29.4/s` target, minimum available memory `1,408.6 MiB`, engine RSS growth below `3 MiB`, maximum temperature `59.8 °C`, and zero service/camera/ring-buffer failures. Two identical controlled production replays processed `1,095` timed pairs at `39.312–39.816` pipeline pairs/s with cycle p50 about `25 ms`, p95 `34.54–34.90 ms`, and p99 up to `48.79 ms`; both narrowly miss the strict p95 gate of `33.5 ms` and are not multi-person identity benchmarks.
+
+The replay profile now exposes the slowest full-pair records and a separate `slowest_pipeline_pairs` list with read, detector, tracking, recognition, per-stream SCRFD/quality, and unattributed pipeline timings. Use the pipeline-sorted list for the p95 cycle gate; full-pair records also include file-decode/read time. In the repeated run, `56/1,095` pairs exceeded `33.5 ms`; the `15` face-candidate pairs reached about `50–57 ms`, while many of the remaining over-gate pairs spent `10–18 ms` in per-stream SCRFD/quality preparation and only about `0.1 ms` unattributed. Do not change model thresholds, tracker settings, model resolution, face cadence, or GPU clocks based on the p95 miss alone. The current nighttime readings (`13.8` inside luma versus target `95`; `40.8` outside versus target `225`, with exposure/low-light limits reached) require camera/lighting calibration before any ML change. The replay had only one visible person, peak face batch `1`, and no overlap; false merges, identity switches, and multi-person scaling remain unproven.
+
+Keep the Jetson reports with the device run: `output/jetson_investigation_20260815/comparison.json` and `output/jetson_investigation_20260815_soak.json`. Requalify after changes to camera/exposure configuration, detector/tracker/recognition code or models, Jetson power/clock policy, or when refreshing the baseline after an extended operational interval.
+
 ## Validation and deployment
 
 Use the root harness rather than depending on remembered internal paths:

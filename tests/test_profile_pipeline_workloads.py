@@ -211,6 +211,55 @@ def test_trace_summary_measures_crowd_and_overlap_coverage(tmp_path: Path) -> No
     assert summary["coverage"]["maximum_person_box_iou"] == 0.666667
 
 
+def test_trace_summary_preserves_tail_attribution_fields(tmp_path: Path) -> None:
+    trace_path = tmp_path / "tail.pairs.jsonl"
+    trace_path.write_text(
+        json.dumps(
+            {
+                "record_type": "pair",
+                "phase": "timed",
+                "pair_index": 17,
+                "full_pair_ms": 41.25,
+                "pipeline_ms": 36.5,
+                "read_ms_by_stream": [2.0, 3.0],
+                "stage_sum_ms": 31.0,
+                "unattributed_pipeline_ms": 5.5,
+                "recognition_prepare_ms": 1.5,
+                "tracker_call_ms": 28.0,
+                "predict_breakdown_ms": {
+                    "preprocess": 12.0,
+                    "inference": 8.0,
+                    "postprocess": 4.0,
+                },
+                "pose_decode_ms": 0.3,
+                "tracking_ms": 1.7,
+                "tracking_ms_by_stream": [0.8, 0.9],
+                "adaface_embed_ms": 0.4,
+                "matching_ms": 0.1,
+                "face_batch_size": 1,
+                "streams": [{"tracks": []}, {"tracks": []}],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    summary = PROFILE._trace_summary(trace_path)
+    slowest = summary["slowest_pairs"][0]
+
+    assert slowest["pair_index"] == 17
+    assert slowest["read_ms_by_stream"] == [2.0, 3.0]
+    assert slowest["stage_sum_ms"] == 31.0
+    assert slowest["unattributed_pipeline_ms"] == 5.5
+    assert slowest["predict_breakdown_ms"]["inference"] == 8.0
+    assert slowest["tracking_ms_by_stream"] == [0.8, 0.9]
+    assert slowest["scrfd_ms_by_stream"] == [None, None]
+    assert slowest["quality_ms_by_stream"] == [None, None]
+    assert slowest["face_checks_by_stream"] == [None, None]
+    assert slowest["candidate_count_by_stream"] == [None, None]
+    assert summary["slowest_pipeline_pairs"][0]["pair_index"] == 17
+
+
 def test_qualification_fails_when_scene_coverage_is_missing() -> None:
     report = {
         "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,

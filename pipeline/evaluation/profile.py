@@ -256,6 +256,11 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
         key=lambda record: float(record.get("full_pair_ms") or 0.0),
         reverse=True,
     )[:10]
+    slowest_pipeline = sorted(
+        records,
+        key=lambda record: float(record.get("pipeline_ms") or 0.0),
+        reverse=True,
+    )[:10]
     telemetry_samples = [] if terminal_record is None else terminal_record.get("telemetry_samples") or []
 
     def box_iou(first: object, second: object) -> float:
@@ -357,6 +362,36 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
             ),
         }
     )
+
+    def summarize_pair(record: dict[str, object]) -> dict[str, object]:
+        streams = record.get("streams") or []
+        streams = streams if isinstance(streams, list) else []
+        stream_dicts = [stream for stream in streams if isinstance(stream, dict)]
+        return {
+            "pair_index": record.get("pair_index"),
+            "full_pair_ms": record.get("full_pair_ms"),
+            "pipeline_ms": record.get("pipeline_ms"),
+            "read_ms_by_stream": record.get("read_ms_by_stream"),
+            "stage_sum_ms": record.get("stage_sum_ms"),
+            "unattributed_pipeline_ms": record.get("unattributed_pipeline_ms"),
+            "recognition_prepare_ms": record.get("recognition_prepare_ms"),
+            "tracker_call_ms": record.get("tracker_call_ms"),
+            "predict_breakdown_ms": record.get("predict_breakdown_ms"),
+            "pose_decode_ms": record.get("pose_decode_ms"),
+            "tracking_ms": record.get("tracking_ms"),
+            "tracking_ms_by_stream": record.get("tracking_ms_by_stream"),
+            "adaface_embed_ms": record.get("adaface_embed_ms"),
+            "matching_ms": record.get("matching_ms"),
+            "face_batch_size": record.get("face_batch_size"),
+            "scrfd_ms_by_stream": [stream.get("scrfd_ms") for stream in stream_dicts],
+            "quality_ms_by_stream": [stream.get("quality_ms") for stream in stream_dicts],
+            "face_checks_by_stream": [stream.get("face_checks") for stream in stream_dicts],
+            "candidate_count_by_stream": [
+                stream.get("candidate_count") for stream in stream_dicts
+            ],
+            "streams": streams,
+        }
+
     return {
         "available": True,
         "record_count": len(records),
@@ -384,16 +419,9 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
                 "telemetry": terminal_telemetry,
             }
         ),
-        "slowest_pairs": [
-            {
-                "pair_index": record.get("pair_index"),
-                "full_pair_ms": record.get("full_pair_ms"),
-                "pipeline_ms": record.get("pipeline_ms"),
-                "tracker_call_ms": record.get("tracker_call_ms"),
-                "face_batch_size": record.get("face_batch_size"),
-                "streams": record.get("streams"),
-            }
-            for record in slowest
+        "slowest_pairs": [summarize_pair(record) for record in slowest],
+        "slowest_pipeline_pairs": [
+            summarize_pair(record) for record in slowest_pipeline
         ],
     }
 
