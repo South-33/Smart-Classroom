@@ -5,6 +5,7 @@ started_seconds=$SECONDS
 units=(
   smartcampus-telemetry.service
   smartcampus-engine.service
+  smartcampus-recorder.service
   smartcampus-kiosk.service
   smartcampus-operator-display.service
   smartcampus-operator.service
@@ -12,6 +13,7 @@ units=(
 service_failures=0
 status_failures=0
 telemetry_failures=0
+recorder_failures=0
 
 echo '--- units ---'
 for unit in "${units[@]}"; do
@@ -91,7 +93,7 @@ if [[ "$?" -ne 0 ]]; then
   status_failures=1
 fi
 echo '--- processes ---'
-ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'pipeline/run.py|desktop/kiosk.py|desktop/operator.py|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
+ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'pipeline/run.py|automatic_recording|desktop/kiosk.py|desktop/operator.py|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
 echo '--- memory ---'
 free -h
 
@@ -147,6 +149,40 @@ echo '--- recent telemetry log ---'
 print_recent_logs smartcampus-telemetry.service 15
 echo '--- recent engine log ---'
 print_recent_logs smartcampus-engine.service 35
+echo '--- recent recorder log ---'
+print_recent_logs smartcampus-recorder.service 20
+echo '--- recorder state ---'
+python - <<'PY'
+from pathlib import Path
+import json
+import time
+
+path = Path.home() / ".local/state/smartcampus/recorder/status.json"
+try:
+    stat = path.stat()
+    payload = json.loads(path.read_text(encoding="utf-8"))
+except (FileNotFoundError, OSError, ValueError, TypeError) as exc:
+    print(f"recorder: unavailable ({type(exc).__name__})")
+    raise SystemExit(1)
+else:
+    age_seconds = max(0.0, time.time() - stat.st_mtime)
+    mode = str(payload.get("mode") or "")
+    print(json.dumps({
+        "mode": mode,
+        "effective_fps": payload.get("effective_fps"),
+        "health_allowed": payload.get("health_allowed"),
+        "health_reasons": payload.get("health_reasons"),
+        "writer_drops": payload.get("writer_drops"),
+        "last_error": payload.get("last_error"),
+        "root": payload.get("root"),
+        "age_seconds": round(age_seconds, 1),
+    }, indent=2))
+    if age_seconds > 10.0 or mode not in {"background", "event", "suspended", "disabled"}:
+        raise SystemExit(1)
+PY
+if [[ "$?" -ne 0 ]]; then
+  recorder_failures=1
+fi
 echo '--- recent kiosk log ---'
 print_recent_logs smartcampus-kiosk.service 15
 echo '--- recent operator-display log ---'
@@ -154,10 +190,10 @@ print_recent_logs smartcampus-operator-display.service 15
 echo '--- recent operator log ---'
 print_recent_logs smartcampus-operator.service 20
 echo '--- summary ---'
-if (( service_failures == 0 && status_failures == 0 && telemetry_failures == 0 )); then
-  echo 'health: PASS (services active, engine running, telemetry current)'
+if (( service_failures == 0 && status_failures == 0 && telemetry_failures == 0 && recorder_failures == 0 )); then
+  echo 'health: PASS (services active, engine running, telemetry and recorder current)'
 else
-  echo "health: FAIL (inactive_services=$service_failures, status_not_ready=$status_failures, telemetry_not_ready=$telemetry_failures)"
+  echo "health: FAIL (inactive_services=$service_failures, status_not_ready=$status_failures, telemetry_not_ready=$telemetry_failures, recorder_not_ready=$recorder_failures)"
 fi
 echo "probe_duration_seconds=$((SECONDS - started_seconds))"
-exit "$([[ $service_failures -eq 0 && $status_failures -eq 0 && $telemetry_failures -eq 0 ]] && echo 0 || echo 1)"
+exit "$([[ $service_failures -eq 0 && $status_failures -eq 0 && $telemetry_failures -eq 0 && $recorder_failures -eq 0 ]] && echo 0 || echo 1)"

@@ -295,7 +295,7 @@ systemctl --user is-active --quiet smartcampus-operator.service
     }
     "desktop" {
         $desktopAction = if ($ForwardArgs.Count) { $ForwardArgs[0].ToLowerInvariant() } else { "operator" }
-        $allUnits = "smartcampus-telemetry.service smartcampus-engine.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service"
+        $allUnits = "smartcampus-telemetry.service smartcampus-engine.service smartcampus-recorder.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service"
         switch ($desktopAction) {
             "operator" {
                 Invoke-HelperDirect "jetson_exec.ps1" @{
@@ -325,14 +325,14 @@ systemctl --user is-active --quiet smartcampus-operator.service
                 Invoke-HelperDirect "jetson_exec.ps1" @{
                     NoCd = $true
                     NoVenv = $true
-                    Command = "journalctl --user --no-pager -n 200 -u smartcampus-telemetry.service -u smartcampus-engine.service -u smartcampus-kiosk.service -u smartcampus-operator-display.service -u smartcampus-operator.service"
+                    Command = "journalctl --user --no-pager -n 200 -u smartcampus-telemetry.service -u smartcampus-engine.service -u smartcampus-recorder.service -u smartcampus-kiosk.service -u smartcampus-operator-display.service -u smartcampus-operator.service"
                 }
             }
             "uninstall" {
                 Invoke-HelperDirect "jetson_exec.ps1" @{
                     NoCd = $true
                     NoVenv = $true
-                    Command = "systemctl --user disable --now $allUnits 2>/dev/null || true; rm -f ~/.config/systemd/user/smartcampus-{telemetry,engine,kiosk,operator-display,operator}.service ~/.local/bin/smartcampus-{telemetry,engine,kiosk,operator-display,operator}; systemctl --user daemon-reload"
+                    Command = "systemctl --user disable --now $allUnits 2>/dev/null || true; rm -f ~/.config/systemd/user/smartcampus-{telemetry,engine,recorder,kiosk,operator-display,operator}.service ~/.local/bin/smartcampus-{telemetry,engine,recorder,kiosk,operator-display,operator}; systemctl --user daemon-reload"
                 }
             }
             default {

@@ -26,12 +26,13 @@ The existing TensorRT engine is reused unless a rebuild is explicitly requested.
 
 ## Services and displays
 
-The Jetson runs five user services:
+The Jetson runs six user services:
 
 | Service | Responsibility |
 |---|---|
 | `smartcampus-telemetry.service` | bounded operational health history |
 | `smartcampus-engine.service` | production cameras, inference, identity/enrollment, doorway state, IPC |
+| `smartcampus-recorder.service` | low-priority rolling context and event recordings from preview/status IPC |
 | `smartcampus-kiosk.service` | physical 1024×600 kiosk client on `DISPLAY=:0` |
 | `smartcampus-operator-display.service` | independent Xvfb/XFCE desktop on `DISPLAY=:1` |
 | `smartcampus-operator.service` | operator client inside the independent desktop |
@@ -76,6 +77,30 @@ To verify that engine and client restarts remain isolated without remembering in
 ```
 
 `smartcampus-telemetry.service` stores only an allowlisted operational summary in `~/.local/state/smartcampus/telemetry/engine-health.jsonl`. It must never persist identities, tracks, passage events, frames, or images. Missing or stale telemetry is a health failure.
+
+## Automatic recording
+
+`smartcampus-recorder.service` is an IPC client only. It must never open a camera, load an inference model, or make the engine wait. The service records the existing annotated 960×540 preview streams and matching status observations with a queue of two pairs. systemd additionally limits it to 50% of one CPU, low CPU/I/O weights, idle I/O scheduling, and a 320 MiB hard memory ceiling so recording loses resources before inference does.
+
+The default policy is:
+
+- 2 fps paired rolling context in 30-second chunks while the doorway is idle;
+- 10 fps paired event capture while a person is tracked or a passage is pending, confirmed, or expires, plus 10 seconds of post-roll;
+- the last two context chunks are promoted when an event begins, preserving roughly 30–60 seconds of low-rate pre-event context;
+- a warning state caps event recording at 5 fps; camera-ring backpressure, sustained low engine throughput, critical memory pressure, or 70 °C thermals suspend recording for a cooldown;
+- retention budgets are 16 GiB background, 16 GiB promoted context, and 48 GiB events, with a 48 GiB filesystem free-space floor. Cleanup removes background first, then context, then events.
+
+Device-local overrides live in `~/.config/smartcampus/recorder.env`. If `SMARTCAMPUS_RECORDING_ROOT` is unset, the recorder uses `/mnt/smartcampus-recordings/automatic` only when `/mnt/smartcampus-recordings` is a writable mounted filesystem; otherwise it falls back to `output/automatic_recordings` on the current filesystem. Mount a dedicated recording SSD at `/mnt/smartcampus-recordings` to move recording I/O off the system SSD without changing code.
+
+Inspect the recorder independently:
+
+```bash
+systemctl --user status smartcampus-recorder.service
+cat ~/.local/state/smartcampus/recorder/status.json
+journalctl --user -u smartcampus-recorder.service -n 100 --no-pager
+```
+
+The recorder state file is operational status for the recorder itself; it is not written by the telemetry service. `dev.ps1 jetson health` treats a stale recorder state as a health failure.
 
 ## Acceleration and hardware checks
 

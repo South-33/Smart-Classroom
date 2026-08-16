@@ -29,6 +29,25 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
     assert 'if [[ "$restart_clients" -eq 1 ]]' in installer
 
 
+def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
+    installer = (ROOT / "jetson/tools/install_jetson_kiosk_services.sh").read_text(
+        encoding="utf-8"
+    )
+
+    assert "smartcampus-recorder.service" in installer
+    assert "smartcampus.edge.automatic_recording" in installer
+    assert "source \"\\$settings\"" in installer
+    assert "set -a" in installer
+    assert "CPUQuota=50%" in installer
+    assert "CPUWeight=1" in installer
+    assert "IOWeight=1" in installer
+    assert "IOSchedulingClass=idle" in installer
+    assert "Nice=15" in installer
+    assert "OOMScoreAdjust=900" in installer
+    assert "MemoryHigh=256M" in installer
+    assert "MemoryMax=320M" in installer
+
+
 def test_health_probe_requires_current_running_telemetry() -> None:
     probe = (ROOT / "jetson/tools/probe_stack.sh").read_text(encoding="utf-8")
 
@@ -37,6 +56,8 @@ def test_health_probe_requires_current_running_telemetry() -> None:
     assert "age_seconds > 30.0" in probe
     assert "AdaFace acceleration inactive" in probe
     assert "tensorrt-fp16/" in probe
+    assert "smartcampus-recorder.service" in probe
+    assert "recorder_not_ready" in probe
 
 
 def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:

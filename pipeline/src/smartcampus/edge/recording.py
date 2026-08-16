@@ -69,6 +69,20 @@ def update_recording_label(
     return manifest
 
 
+def update_recording_metadata(
+    session_dir: Path,
+    metadata: dict[str, Any],
+) -> dict[str, Any]:
+    """Merge non-label recording metadata without rewriting captured samples."""
+    manifest = load_manifest(session_dir)
+    existing = manifest.get("metadata")
+    merged = dict(existing) if isinstance(existing, dict) else {}
+    merged.update(metadata)
+    manifest["metadata"] = merged
+    _write_json(Path(session_dir) / "manifest.json", manifest)
+    return manifest
+
+
 def delete_recording(root: Path, session_dir: Path) -> None:
     root = Path(root).resolve()
     session_dir = Path(session_dir).resolve()
@@ -132,7 +146,12 @@ class DualPreviewRecorder:
         with self._lock:
             return self._error
 
-    def start(self, *, camera_metadata: dict[str, Any] | None = None) -> Path:
+    def start(
+        self,
+        *,
+        camera_metadata: dict[str, Any] | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> Path:
         if self.active:
             raise RuntimeError("A recording is already active")
         self.root.mkdir(parents=True, exist_ok=True)
@@ -153,6 +172,7 @@ class DualPreviewRecorder:
             "paired_samples": 0,
             "dropped_pairs": 0,
             "cameras": camera_metadata or {},
+            "metadata": dict(metadata or {}),
             "videos": {},
             "samples_file": "samples.jsonl",
             "label": {

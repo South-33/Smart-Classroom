@@ -4,6 +4,7 @@ set -eu
 units=(
   smartcampus-telemetry.service
   smartcampus-engine.service
+  smartcampus-recorder.service
   smartcampus-kiosk.service
   smartcampus-operator-display.service
   smartcampus-operator.service
@@ -91,6 +92,7 @@ echo '=== recent service warnings/perf ==='
 journalctl --user \
   -u smartcampus-telemetry.service \
   -u smartcampus-engine.service \
+  -u smartcampus-recorder.service \
   -u smartcampus-kiosk.service \
   -u smartcampus-operator-display.service \
   -u smartcampus-operator.service \

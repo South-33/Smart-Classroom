@@ -4,6 +4,7 @@ set -euo pipefail
 units=(
   smartcampus-telemetry.service
   smartcampus-engine.service
+  smartcampus-recorder.service
   smartcampus-kiosk.service
   smartcampus-operator-display.service
   smartcampus-operator.service
@@ -65,6 +66,7 @@ PY
 }
 
 engine_before=$(service_pid smartcampus-engine.service)
+recorder_before=$(service_pid smartcampus-recorder.service)
 kiosk_before=$(service_pid smartcampus-kiosk.service)
 display_before=$(service_pid smartcampus-operator-display.service)
 operator_before=$(service_pid smartcampus-operator.service)
@@ -73,6 +75,7 @@ systemctl --user restart smartcampus-engine.service
 wait_engine_ready
 engine_after=$(service_pid smartcampus-engine.service)
 [[ "$engine_after" != 0 && "$engine_after" != "$engine_before" ]]
+[[ "$(service_pid smartcampus-recorder.service)" == "$recorder_before" ]]
 [[ "$(service_pid smartcampus-kiosk.service)" == "$kiosk_before" ]]
 [[ "$(service_pid smartcampus-operator-display.service)" == "$display_before" ]]
 [[ "$(service_pid smartcampus-operator.service)" == "$operator_before" ]]
@@ -87,6 +90,7 @@ for unit in \
   sleep 3
   systemctl --user is-active --quiet "$unit"
   [[ "$(service_pid smartcampus-engine.service)" == "$engine_after" ]]
+  [[ "$(service_pid smartcampus-recorder.service)" == "$recorder_before" ]]
   wait_engine_ready
   echo "PASS: $unit restarted without restarting the engine"
 done

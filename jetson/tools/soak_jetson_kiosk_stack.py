@@ -20,6 +20,7 @@ from smartcampus.preview_ipc import default_ipc_dir, read_status  # noqa: E402
 SERVICES = {
     "telemetry": "smartcampus-telemetry.service",
     "engine": "smartcampus-engine.service",
+    "recorder": "smartcampus-recorder.service",
     "kiosk": "smartcampus-kiosk.service",
     "operator_display": "smartcampus-operator-display.service",
     "operator": "smartcampus-operator.service",
@@ -388,6 +389,7 @@ def run_soak(
     service_memory_growth_limits_mib = {
         "telemetry": 32.0,
         "engine": 256.0,
+        "recorder": 64.0,
         "kiosk": 128.0,
         "operator_display": 128.0,
         "operator": 128.0,

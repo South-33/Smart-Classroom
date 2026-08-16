@@ -47,6 +47,20 @@ export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src")
 exec $(printf '%q' "$python") pipeline/run.py --config .codex/jetson_production_config.json
 EOF
 
+cat >"$bin_dir/smartcampus-recorder" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+cd $(printf '%q' "$repo_root")
+export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src")
+settings="\$HOME/.config/smartcampus/recorder.env"
+if [[ -f "\$settings" ]]; then
+  set -a
+  source "\$settings"
+  set +a
+fi
+exec $(printf '%q' "$python") -m smartcampus.edge.automatic_recording
+EOF
+
 cat >"$bin_dir/smartcampus-kiosk" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
@@ -119,9 +133,29 @@ EOF
 chmod 0755 \
   "$bin_dir/smartcampus-telemetry" \
   "$bin_dir/smartcampus-engine" \
+  "$bin_dir/smartcampus-recorder" \
   "$bin_dir/smartcampus-kiosk" \
   "$bin_dir/smartcampus-operator-display" \
   "$bin_dir/smartcampus-operator"
+
+if [[ ! -f "$settings_dir/recorder.env" ]]; then
+  cat >"$settings_dir/recorder.env" <<'EOF'
+# Leave SMARTCAMPUS_RECORDING_ROOT empty to use /mnt/smartcampus-recordings
+# automatically when it is a real mounted filesystem, otherwise use the repo's
+# output/automatic_recordings directory.
+SMARTCAMPUS_RECORDING_ROOT=
+SMARTCAMPUS_RECORDING_ENABLED=1
+SMARTCAMPUS_RECORDING_BACKGROUND_FPS=2
+SMARTCAMPUS_RECORDING_EVENT_FPS=10
+SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS=5
+SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=30
+SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS=10
+SMARTCAMPUS_RECORDING_BACKGROUND_GIB=16
+SMARTCAMPUS_RECORDING_CONTEXT_GIB=16
+SMARTCAMPUS_RECORDING_EVENT_GIB=48
+SMARTCAMPUS_RECORDING_MIN_FREE_GIB=48
+EOF
+fi
 
 if [[ ! -f "$settings_dir/kiosk.env" ]]; then
   cat >"$settings_dir/kiosk.env" <<'EOF'
@@ -185,6 +219,34 @@ Environment=SMARTCAMPUS_JETSON_PERFORMANCE=1
 Environment=SMARTCAMPUS_JETSON_PERFORMANCE_HOLD=1
 Environment=MALLOC_ARENA_MAX=2
 Environment=PYTORCH_CUDA_ALLOC_CONF=garbage_collection_threshold:0.80,max_split_size_mb:128
+
+[Install]
+WantedBy=default.target
+EOF
+
+cat >"$unit_dir/smartcampus-recorder.service" <<EOF
+[Unit]
+Description=SmartCampus low-priority automatic event recorder
+After=smartcampus-engine.service
+Wants=smartcampus-engine.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=$bin_dir/smartcampus-recorder
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+MemoryHigh=256M
+MemoryMax=320M
+CPUQuota=50%
+CPUWeight=1
+IOWeight=1
+Nice=15
+IOSchedulingClass=idle
+OOMScoreAdjust=900
+Environment=PYTHONUNBUFFERED=1
+Environment=MALLOC_ARENA_MAX=2
 
 [Install]
 WantedBy=default.target
@@ -267,11 +329,13 @@ systemctl --user daemon-reload
 systemctl --user enable \
   smartcampus-telemetry.service \
   smartcampus-engine.service \
+  smartcampus-recorder.service \
   smartcampus-kiosk.service \
   smartcampus-operator-display.service \
   smartcampus-operator.service
 systemctl --user restart smartcampus-telemetry.service
 systemctl --user restart smartcampus-engine.service
+systemctl --user restart smartcampus-recorder.service
 if [[ "$restart_clients" -eq 1 ]]; then
   systemctl --user restart smartcampus-operator-display.service
   systemctl --user restart smartcampus-kiosk.service smartcampus-operator.service
@@ -280,6 +344,7 @@ fi
 echo "Installed the detached SmartCampus stack."
 echo "Telemetry: systemctl --user status smartcampus-telemetry.service"
 echo "Engine:    systemctl --user status smartcampus-engine.service"
+echo "Recorder:  systemctl --user status smartcampus-recorder.service"
 echo "Kiosk:     systemctl --user status smartcampus-kiosk.service"
 echo "Operator:  systemctl --user status smartcampus-operator.service"
 echo "VNC:       SSH-forward localhost to Jetson localhost:5901"
