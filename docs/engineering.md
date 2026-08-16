@@ -30,6 +30,8 @@ The kiosk and operator applications are IPC clients. They must not instantiate c
 
 Hosted enrollment also uses the engine's existing SCRFD/AdaFace owner through bounded low-priority work rather than creating another GPU owner.
 
+Automatic recording follows the same ownership rule: `smartcampus-recorder.service` consumes only preview/status IPC and must never become a camera, model, or GPU owner. Treat recording compute as reclaimable slack rather than reserved capacity: use scheduler/resource limits and pipeline-health load shedding, not CPU affinity. The Jetson-specific codec and service limits are qualified and documented in `jetson/jetson.md`.
+
 ## Configuration boundaries
 
 - `config.json` is the tracked portable production configuration.

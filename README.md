@@ -42,6 +42,7 @@ While both cameras are healthy, the scheduler sends their latest frames to YOLO 
 | Hosted UI | **React + Vite** | Browser enrollment and test interface |
 | Hosted state | **Convex** | Enrollment/session state and hosted coordination |
 | Local UI | Python desktop clients | Operator view and physical kiosk |
+| Automatic recording | Bounded preview/status IPC sidecar | Keep rolling context and higher-rate event clips without camera/model ownership |
 
 The laptop replay tools and the Jetson runtime use the **same production pipeline implementation**. Recorded-video experiments are intended to measure changes before they reach the physical doorway, rather than maintaining a separate “benchmark pipeline.”
 
@@ -69,7 +70,7 @@ Recent post-deployment hardware checks measured approximately:
 | Live processed rate | ~28 FPS per camera |
 | Camera resolution | 1920×1080 |
 | GPU inference | CUDA / TensorRT active |
-| Production health | Engine + telemetry + both cameras healthy |
+| Production health | Engine + telemetry + recorder + both cameras healthy |
 
 These are **system measurements from the current deployed doorway hardware**, not synthetic maximum-throughput claims. Actual recognition load, scene complexity, enrollment work, thermals, and camera conditions can change the instantaneous rate.
 
