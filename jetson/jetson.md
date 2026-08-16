@@ -80,7 +80,7 @@ To verify that engine and client restarts remain isolated without remembering in
 
 ## Automatic recording
 
-`smartcampus-recorder.service` is an IPC client only. It must never open a camera, load an inference model, or make the engine wait. The service records the existing annotated 960×540 preview streams and matching status observations with a queue of two pairs. systemd additionally limits it to 50% of one CPU, low CPU/I/O weights, idle I/O scheduling, and a 320 MiB hard memory ceiling so recording loses resources before inference does.
+`smartcampus-recorder.service` is an IPC client only. It must never open a camera, load an inference model, or make the engine wait. The service records the existing annotated 960×540 preview streams and matching status observations with a queue of two pairs. systemd additionally limits it to 50% of one CPU, `SCHED_IDLE`/nice 19 CPU scheduling, low CPU/I/O weights, idle I/O scheduling, no swap allocation, at most 32 tasks, and a 320 MiB hard memory ceiling so recording loses resources before inference does. Do not pin it to a CPU: production capture and inference deliberately migrate across all six Orin Nano CPU cores, so affinity would reserve less useful capacity instead of consuming whichever core is actually idle.
 
 The default policy is:
 
@@ -89,6 +89,8 @@ The default policy is:
 - the last two context chunks are promoted when an event begins, preserving roughly 30–60 seconds of low-rate pre-event context;
 - a warning state caps event recording at 5 fps; camera-ring backpressure, sustained low engine throughput, critical memory pressure, or 70 °C thermals suspend recording for a cooldown;
 - retention budgets are 16 GiB background, 16 GiB promoted context, and 48 GiB events, with a 48 GiB filesystem free-space floor. Cleanup removes background first, then context, then events.
+
+Keep the recorder on the existing `mp4v` writer unless a new Jetson qualification proves otherwise. Orin Nano has no NVENC hardware video encoder. On the deployed device, dual 960×540/10 fps `mp4v` used about 42% of one CPU while OpenCV H.264 used about 268% and reduced engine throughput; a constrained single-thread x264 path still used about 86%. Pre-roll therefore stays as already-compressed 2 fps disk chunks rather than raw or compressed RAM buffering: RAM pre-roll either consumes too much memory or requires paying the 10 fps encode cost continuously.
 
 Device-local overrides live in `~/.config/smartcampus/recorder.env`. If `SMARTCAMPUS_RECORDING_ROOT` is unset, the recorder uses `/mnt/smartcampus-recordings/automatic` only when `/mnt/smartcampus-recordings` is a writable mounted filesystem; otherwise it falls back to `output/automatic_recordings` on the current filesystem. Mount a dedicated recording SSD at `/mnt/smartcampus-recordings` to move recording I/O off the system SSD without changing code.
 

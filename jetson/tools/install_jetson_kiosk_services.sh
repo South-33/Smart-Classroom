@@ -239,10 +239,13 @@ RestartSec=5
 TimeoutStopSec=10
 MemoryHigh=256M
 MemoryMax=320M
+MemorySwapMax=0
+TasksMax=32
 CPUQuota=50%
 CPUWeight=1
 IOWeight=1
-Nice=15
+Nice=19
+CPUSchedulingPolicy=idle
 IOSchedulingClass=idle
 OOMScoreAdjust=900
 Environment=PYTHONUNBUFFERED=1

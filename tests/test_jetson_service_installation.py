@@ -41,11 +41,14 @@ def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
     assert "CPUQuota=50%" in installer
     assert "CPUWeight=1" in installer
     assert "IOWeight=1" in installer
+    assert "CPUSchedulingPolicy=idle" in installer
     assert "IOSchedulingClass=idle" in installer
-    assert "Nice=15" in installer
+    assert "Nice=19" in installer
     assert "OOMScoreAdjust=900" in installer
     assert "MemoryHigh=256M" in installer
     assert "MemoryMax=320M" in installer
+    assert "MemorySwapMax=0" in installer
+    assert "TasksMax=32" in installer
 
 
 def test_health_probe_requires_current_running_telemetry() -> None:
