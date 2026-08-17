@@ -222,6 +222,18 @@ def test_pending_handoff_expires_without_changing_occupancy() -> None:
     assert reconciler.snapshot()["occupancy"]["total"] == 0
 
 
+def test_pending_handoff_expires_when_time_advances_in_a_quiet_scene() -> None:
+    reconciler = _reconciler(shadow_only=False)
+
+    reconciler.observe(_evidence("outside", "approach_handoff", 1_000))
+    events = reconciler.advance(5_000)
+
+    assert len(events) == 1
+    assert events[0].status == "expired"
+    assert reconciler.snapshot()["pending"] == 0
+    assert reconciler.snapshot()["occupancy"]["total"] == 0
+
+
 def test_doorway_coordinate_is_calculated_in_the_camera_image_plane() -> None:
     line = (0.2, 0.8, 0.8, 0.8)
 

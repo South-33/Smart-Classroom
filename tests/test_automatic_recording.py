@@ -6,11 +6,13 @@ from pathlib import Path
 from smartcampus.edge.automatic_recording import (
     AutomaticRecorder,
     AutomaticRecordingPolicy,
+    RecorderHealthDecision,
     RecorderHealthGate,
     RecordingRetention,
     RETENTION_BACKGROUND,
     RETENTION_CONTEXT,
     RETENTION_EVENT,
+    _next_periodic_deadline,
     activity_from_status,
     recover_interrupted_sessions,
 )
@@ -71,6 +73,12 @@ def _session(root: Path, name: str, retention_class: str, started_at: str, size:
         encoding="utf-8",
     )
     return session
+
+
+def test_periodic_deadline_stays_phase_aligned_and_skips_missed_slots():
+    assert _next_periodic_deadline(0.0, 10.0, 0.1) == 10.1
+    assert _next_periodic_deadline(10.1, 10.12, 0.1) == 10.2
+    assert _next_periodic_deadline(10.2, 10.56, 0.1) == 10.6
 
 
 def test_activity_promotes_people_pending_and_new_passage_events():
@@ -225,6 +233,60 @@ def test_event_promotes_recent_context_and_backfills_final_passage_id(tmp_path):
 
 def load_json(session_dir: Path):
     return json.loads((session_dir / "manifest.json").read_text(encoding="utf-8"))
+
+
+def test_service_mode_rotates_event_chunk_without_leaving_event_mode(tmp_path):
+    policy = _policy(tmp_path / "recordings", event_chunk_seconds=60.0)
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status()
+    recorder.mode = "event"
+    recorder.event_until = 120.0
+    recorder._event_group_id = "event-group"
+    recorder._last_health = RecorderHealthDecision(True, 10.0, ())
+    recorder._start_session(0.0, RETENTION_EVENT)
+    first = recorder.current_session
+
+    recorder._service_mode(60.0)
+
+    assert recorder.mode == "event"
+    assert recorder.current_session is not None
+    assert recorder.current_session != first
+    assert recorder._event_group_id == "event-group"
+    recorder._close_session()
+
+
+def test_event_rotation_keeps_one_group_and_backfills_late_passage_ids(tmp_path):
+    policy = _policy(tmp_path / "recordings", event_chunk_seconds=60.0)
+    recorder = AutomaticRecorder(
+        policy,
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status()
+    recorder.mode = "background"
+    recorder._start_session(0.0, RETENTION_BACKGROUND)
+    recorder.event_reasons.add("person_present")
+    recorder._enter_event(10.0)
+    first_event = recorder.current_session
+    group_id = recorder._event_group_id
+
+    recorder._rotate_event(70.0)
+    second_event = recorder.current_session
+    recorder.event_ids.add("passage-9")
+    recorder.event_reasons.add("passage_confirmed")
+    recorder._enter_background(80.0)
+
+    assert first_event is not None and second_event is not None and group_id is not None
+    for path in (first_event, second_event):
+        metadata = load_json(path)["metadata"]
+        assert metadata["event_group_id"] == group_id
+        assert metadata["linked_event_ids"] == ["passage-9"]
+        assert "passage_confirmed" in metadata["trigger_reasons"]
+    recorder._close_session()
 
 
 def test_recover_interrupted_automatic_session(tmp_path):

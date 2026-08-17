@@ -30,6 +30,8 @@ The kiosk and operator applications are IPC clients. They must not instantiate c
 
 Hosted enrollment also uses the engine's existing SCRFD/AdaFace owner through bounded low-priority work rather than creating another GPU owner.
 
+Time-based passage state must advance on normal engine cycles even when no new motion evidence is emitted. Pending handoffs have a TTL; tying expiry only to future motion evidence can leave quiet-doorway state stale indefinitely and can hold downstream event recording open. Automatic event recording therefore also uses bounded 5-minute MP4 chunks inside one logical event group rather than one unbounded active file.
+
 Automatic recording follows the same ownership rule: `smartcampus-recorder.service` consumes only preview/status IPC and must never become a camera, model, or GPU owner. Treat recording compute as reclaimable slack rather than reserved capacity: use scheduler/resource limits and pipeline-health load shedding, not CPU affinity. The Jetson-specific codec and service limits are qualified and documented in `jetson/jetson.md`.
 
 ## Configuration boundaries

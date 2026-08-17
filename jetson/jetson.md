@@ -85,14 +85,14 @@ To verify that engine and client restarts remain isolated without remembering in
 The default policy is:
 
 - 2 fps paired rolling context in 30-second chunks while the doorway is idle;
-- 10 fps paired event capture while a person is tracked or a passage is pending, confirmed, or expires, plus 10 seconds of post-roll;
+- 10 fps paired event capture while a person is tracked or a passage is pending, confirmed, or expires, plus 10 seconds of post-roll; event video rotates every 5 minutes inside one logical event group so a crash or power loss cannot strand hours of footage in one unfinalized MP4;
 - the last two context chunks are promoted when an event begins, preserving roughly 30–60 seconds of low-rate pre-event context;
 - a warning state caps event recording at 5 fps; camera-ring backpressure, sustained low engine throughput, critical memory pressure, or 70 °C thermals suspend recording for a cooldown;
 - retention budgets are 16 GiB background, 16 GiB promoted context, and 48 GiB events, with a 48 GiB filesystem free-space floor. Cleanup removes background first, then context, then events.
 
-Keep the recorder on the existing `mp4v` writer unless a new Jetson qualification proves otherwise. Orin Nano has no NVENC hardware video encoder. On the deployed device, dual 960×540/10 fps `mp4v` used about 42% of one CPU while OpenCV H.264 used about 268% and reduced engine throughput; a constrained single-thread x264 path still used about 86%. Pre-roll therefore stays as already-compressed 2 fps disk chunks rather than raw or compressed RAM buffering: RAM pre-roll either consumes too much memory or requires paying the 10 fps encode cost continuously.
+Keep the recorder on the existing `mp4v` writer unless a new Jetson qualification proves otherwise. Orin Nano has no NVENC hardware video encoder. On the deployed device, dual 960×540/10 fps `mp4v` used about 42% of one CPU while OpenCV H.264 used about 268% and reduced engine throughput; a constrained single-thread x264 path still used about 86%. Pre-roll therefore stays as already-compressed 2 fps disk chunks rather than raw or compressed RAM buffering: RAM pre-roll either consumes too much memory or requires paying the 10 fps encode cost continuously. Sampling uses a phase-aligned clock that skips missed slots rather than bursting to catch up, preventing loop jitter from accumulating into long-recording playback drift.
 
-Device-local overrides live in `~/.config/smartcampus/recorder.env`. If `SMARTCAMPUS_RECORDING_ROOT` is unset, the recorder uses `/mnt/smartcampus-recordings/automatic` only when `/mnt/smartcampus-recordings` is a writable mounted filesystem; otherwise it falls back to `output/automatic_recordings` on the current filesystem. Mount a dedicated recording SSD at `/mnt/smartcampus-recordings` to move recording I/O off the system SSD without changing code.
+Device-local overrides live in `~/.config/smartcampus/recorder.env`. `SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS` overrides the 300-second event chunk duration (minimum 30 seconds); keep the qualified default unless a different value is tested on-device. If `SMARTCAMPUS_RECORDING_ROOT` is unset, the recorder uses `/mnt/smartcampus-recordings/automatic` only when `/mnt/smartcampus-recordings` is a writable mounted filesystem; otherwise it falls back to `output/automatic_recordings` on the current filesystem. Mount a dedicated recording SSD at `/mnt/smartcampus-recordings` to move recording I/O off the system SSD without changing code.
 
 Inspect the recorder independently:
 

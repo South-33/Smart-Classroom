@@ -588,11 +588,18 @@ class PassageReconciler:
     def events(self) -> tuple[PassageEvent, ...]:
         return tuple(self._events)
 
+    def advance(self, now_ms: float) -> tuple[PassageEvent, ...]:
+        """Advance time-dependent passage state even when the doorway is quiet."""
+        if not self.policy.enabled:
+            return ()
+        self._prune_track_identities(now_ms)
+        return tuple(self._expire(now_ms))
+
     def observe(self, evidence: MotionEvidence) -> tuple[PassageEvent, ...]:
         """Ingest evidence and return events emitted by this observation."""
+        emitted = list(self.advance(evidence.timestamp_ms))
         if not self.policy.enabled or evidence.confidence < self.policy.minimum_confidence:
-            return ()
-        self._prune_track_identities(evidence.timestamp_ms)
+            return tuple(emitted)
         known_label = _known_label(evidence)
         if known_label is not None:
             self._remember_track_identity(
@@ -603,7 +610,6 @@ class PassageReconciler:
             )
         else:
             evidence = self._enrich_evidence(evidence)
-        emitted = self._expire(evidence.timestamp_ms)
         direction = _direction_for(evidence)
         if direction is None:
             return tuple(emitted)

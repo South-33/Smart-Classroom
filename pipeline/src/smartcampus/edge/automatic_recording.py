@@ -11,6 +11,7 @@ import signal
 import threading
 import time
 from typing import Any, Mapping
+from uuid import uuid4
 
 from ..preview_ipc import PreviewFrame, PreviewStreamReader, default_ipc_dir, read_status
 from .recording import (
@@ -28,6 +29,19 @@ RETENTION_BACKGROUND = "background"
 RETENTION_CONTEXT = "context"
 RETENTION_EVENT = "event"
 RETENTION_CLASSES = (RETENTION_BACKGROUND, RETENTION_CONTEXT, RETENTION_EVENT)
+
+
+def _next_periodic_deadline(deadline: float, now: float, interval: float) -> float:
+    """Advance a periodic clock without accumulating delay or catching up in bursts."""
+    if interval <= 0.0:
+        return now
+    if deadline <= 0.0:
+        return now + interval
+    next_deadline = deadline + interval
+    if next_deadline <= now:
+        skipped = int((now - next_deadline) / interval) + 1
+        next_deadline += skipped * interval
+    return next_deadline
 
 
 def _utc_now() -> str:
@@ -85,6 +99,7 @@ class AutomaticRecordingPolicy:
     event_fps: float = 10.0
     degraded_event_fps: float = 5.0
     background_chunk_seconds: float = 30.0
+    event_chunk_seconds: float = 300.0
     event_post_roll_seconds: float = 10.0
     status_poll_seconds: float = 0.25
     health_suspend_seconds: float = 30.0
@@ -111,6 +126,10 @@ class AutomaticRecordingPolicy:
             background_chunk_seconds=max(
                 10.0,
                 _float_env("SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS", 30.0),
+            ),
+            event_chunk_seconds=max(
+                30.0,
+                _float_env("SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS", 300.0),
             ),
             event_post_roll_seconds=max(
                 0.0,
@@ -451,6 +470,8 @@ class AutomaticRecorder:
         self._seen_event_order: deque[str] = deque(maxlen=100)
         self._background_history: deque[Path] = deque(maxlen=2)
         self._event_context_sessions: list[Path] = []
+        self._event_recording_sessions: list[Path] = []
+        self._event_group_id: str | None = None
         self._last_health = RecorderHealthDecision(False, 0.0, ("starting",))
         self._effective_fps = 0.0
         self._last_error: str | None = None
@@ -496,7 +517,7 @@ class AutomaticRecorder:
                 self.stop_event.wait(0.02)
         finally:
             self._close_session()
-            self._finalize_event_context_metadata()
+            self._finalize_event_metadata()
             for reader in self.readers.values():
                 reader.close()
             self.mode = "stopped"
@@ -551,6 +572,8 @@ class AutomaticRecorder:
                 self._enter_background(now)
         elif self.mode == "background" and now - self.session_started_at >= self.policy.background_chunk_seconds:
             self._rotate_background(now)
+        elif self.mode == "event" and now - self.session_started_at >= self.policy.event_chunk_seconds:
+            self._rotate_event(now)
 
         requested = self.policy.event_fps if self.mode == "event" else self.policy.background_fps
         self._effective_fps = min(requested, health.max_fps)
@@ -559,19 +582,23 @@ class AutomaticRecorder:
         closed = self._close_session()
         if closed is not None and _retention_class(load_manifest(closed)) == RETENTION_BACKGROUND:
             self._background_history.append(closed)
-        contexts = [context for context in self._background_history if context.exists()]
-        self._event_context_sessions = contexts
-        for context in contexts:
-            update_recording_metadata(context, self._event_link_metadata(RETENTION_CONTEXT))
-        self._background_history.clear()
+        if self._event_group_id is None:
+            self._event_group_id = uuid4().hex
+            self._event_recording_sessions = []
+            contexts = [context for context in self._background_history if context.exists()]
+            self._event_context_sessions = contexts
+            for context in contexts:
+                update_recording_metadata(context, self._event_link_metadata(RETENTION_CONTEXT))
+            self._background_history.clear()
         self.mode = "event"
         self._start_session(now, RETENTION_EVENT)
 
     def _enter_background(self, now: float) -> None:
         self._close_session()
-        self._finalize_event_context_metadata()
+        self._finalize_event_metadata()
         self.event_reasons.clear()
         self.event_ids.clear()
+        self._event_group_id = None
         self.mode = "background"
         self._start_session(now, RETENTION_BACKGROUND)
 
@@ -580,6 +607,10 @@ class AutomaticRecorder:
         if closed is not None:
             self._background_history.append(closed)
         self._start_session(now, RETENTION_BACKGROUND)
+
+    def _rotate_event(self, now: float) -> None:
+        self._close_session()
+        self._start_session(now, RETENTION_EVENT)
 
     def _start_session(self, now: float, retention_class: str) -> None:
         status = self.latest_status or {}
@@ -590,12 +621,15 @@ class AutomaticRecorder:
             "retention_class": retention_class,
             "trigger_reasons": sorted(self.event_reasons) if retention_class == RETENTION_EVENT else [],
             "linked_event_ids": sorted(self.event_ids) if retention_class == RETENTION_EVENT else [],
+            "event_group_id": self._event_group_id if retention_class == RETENTION_EVENT else None,
         }
         self.current_session = recorder.start(
             camera_metadata=self._camera_metadata(status),
             metadata=metadata,
         )
         self.recorder = recorder
+        if retention_class == RETENTION_EVENT:
+            self._event_recording_sessions.append(self.current_session)
         self.session_started_at = now
         self.next_sample_at = 0.0
         print(f"automatic recorder mode={retention_class} session={self.current_session.name}", flush=True)
@@ -634,26 +668,31 @@ class AutomaticRecorder:
             "retention_class": retention_class,
             "linked_event_ids": sorted(self.event_ids),
             "trigger_reasons": sorted(self.event_reasons),
+            "event_group_id": self._event_group_id,
         }
 
-    def _finalize_event_context_metadata(self) -> None:
-        for context in self._event_context_sessions:
-            if context.exists():
-                try:
-                    update_recording_metadata(
-                        context,
-                        self._event_link_metadata(RETENTION_CONTEXT),
-                    )
-                except (OSError, ValueError, TypeError):
-                    continue
+    def _finalize_event_metadata(self) -> None:
+        sessions = [(context, RETENTION_CONTEXT) for context in self._event_context_sessions]
+        sessions.extend((event, RETENTION_EVENT) for event in self._event_recording_sessions)
+        for path, retention_class in sessions:
+            if not path.exists():
+                continue
+            try:
+                update_recording_metadata(
+                    path,
+                    self._event_link_metadata(retention_class),
+                )
+            except (OSError, ValueError, TypeError):
+                continue
         self._event_context_sessions = []
+        self._event_recording_sessions = []
 
     def _sample_if_due(self, now: float) -> None:
         recorder = self.recorder
         if recorder is None or self._effective_fps <= 0.0 or now < self.next_sample_at:
             return
         interval = 1.0 / self._effective_fps
-        self.next_sample_at = now + interval
+        self.next_sample_at = _next_periodic_deadline(self.next_sample_at, now, interval)
         for slot_id, reader in self.readers.items():
             item = reader.read(after_sequence=self.sequences[slot_id])
             if item is None:
@@ -731,6 +770,10 @@ class AutomaticRecorder:
             "health_allowed": self._last_health.allowed,
             "health_reasons": list(self._last_health.reasons),
             "session": None if self.current_session is None else self.current_session.name,
+            "session_age_seconds": (
+                0.0 if self.current_session is None else round(max(0.0, now - self.session_started_at), 3)
+            ),
+            "event_group_id": self._event_group_id,
             "writer_pairs": 0 if recorder is None else recorder.written_pairs,
             "writer_drops": 0 if recorder is None else recorder.dropped_pairs,
             "last_error": self._last_error,

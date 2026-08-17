@@ -932,12 +932,12 @@ class ProductionEngine:
                 )
                 snapshots_by_track[(packet.slot_id, snapshot.track_id)] = snapshot
 
-        emitted = []
+        timestamp_ms = (
+            max((packet.captured_at for packet, _item in prepared), default=time.monotonic())
+            * 1_000.0
+        )
+        emitted = list(self.passage.advance(timestamp_ms))
         if self.transition_detector is not None:
-            timestamp_ms = (
-                max((packet.captured_at for packet, _item in prepared), default=time.monotonic())
-                * 1_000.0
-            )
             evidences = self.transition_detector.observe(
                 observations,
                 timestamp_ms=timestamp_ms,
