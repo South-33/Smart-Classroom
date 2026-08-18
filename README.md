@@ -23,9 +23,9 @@ Most access systems treat a door as a simple face detector on a webcam. **SmartC
 
 ```text
 [Inside Camera]  ──┐
-                   ├─► YOLO Pose + ByteTrack ─► [Passage State Machine] ─┐
-[Outside Camera] ──┘         │                                           ├─► [ENTRY / EXIT Event]
-                             └─► Pose-keypoint crop + AdaFace ─► [Identity Matcher] ──┘
+                   ├─► YOLO Pose + ByteTrack ───────────► [Passage State Machine] ──┐
+[Outside Camera] ──┘       │                                                        ├─► [ENTRY / EXIT Event]
+                           └─► Pose-keypoint crop + AdaFace ─► [Identity Matcher] ──┘
 ```
 
 | Component | Technology | Role |
