@@ -1,8 +1,9 @@
 tracker_type: bytetrack
 track_high_thresh: 0.5
-track_low_thresh: 0.1
+track_low_thresh: 0.05
 new_track_thresh: 0.6
-track_buffer: 30
-# Standard 30 FPS ByteTrack match threshold for smooth frame-to-frame association
-match_thresh: 0.8
+track_buffer: 90
+# Tuned 30 FPS ByteTrack match threshold for smooth frame-to-frame association and occlusion recovery
+match_thresh: 0.75
 fuse_score: true
+

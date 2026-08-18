@@ -29,8 +29,8 @@ class ModelConfig:
     yolo_model: str = CANONICAL_DETECTOR_SOURCE
     yolo_task: str = CANONICAL_YOLO_TASK
     tracker: str = "pipeline/config/bytetrack_live.yaml"
-    person_confidence: float = 0.25
-    detector_iou: float = 0.7
+    person_confidence: float = 0.18
+    detector_iou: float = 0.78
     detector_max_side: int = CANONICAL_DETECTOR_MAX_SIDE
     track_bbox_smoothing_beta: float = 0.45
     face_backend: str = "adaface"
