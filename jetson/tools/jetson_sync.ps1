@@ -52,11 +52,11 @@ if ($All) {
 }
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
-$archive = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus2-jetson-sync-{0}.tar.gz" -f ([System.Guid]::NewGuid().ToString("N")))
-$fileList = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus2-jetson-sync-files-{0}.txt" -f ([System.Guid]::NewGuid().ToString("N")))
+$archive = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus-jetson-sync-{0}.tar.gz" -f ([System.Guid]::NewGuid().ToString("N")))
+$fileList = Join-Path ([System.IO.Path]::GetTempPath()) ("smartcampus-jetson-sync-files-{0}.txt" -f ([System.Guid]::NewGuid().ToString("N")))
 $syncId = [System.Guid]::NewGuid().ToString("N")
-$remoteArchive = "/tmp/smartcampus2-jetson-sync-$syncId.tar.gz"
-$remoteStage = "/tmp/smartcampus2-jetson-sync-$syncId-stage"
+$remoteArchive = "/tmp/smartcampus-jetson-sync-$syncId.tar.gz"
+$remoteStage = "/tmp/smartcampus-jetson-sync-$syncId-stage"
 
 function Convert-ToSyncPath {
     param([string]$Path)

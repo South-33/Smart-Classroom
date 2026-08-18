@@ -9,7 +9,7 @@ commands, heredocs, regexes, or anything containing quotes/$ expansion.
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File jetson\tools\jetson_exec.ps1 -Command @'
-cd ~/SmartCampus2
+cd ~/SmartCampus
 .venv/bin/python - <<'PY'
 from smartcampus.desktop import resolve_desktop_config_path
 print(resolve_desktop_config_path())

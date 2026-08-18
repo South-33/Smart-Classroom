@@ -291,8 +291,8 @@ playerA.addEventListener('pause', () => playerB.pause());
 playerA.addEventListener('seeking', alignFollower);
 
 function loadSampleLocal() {
-  const urlA = '/output/dataset_recordings/doorway_session4_20260730_180318/cam_A.mp4';
-  const urlB = '/output/dataset_recordings/doorway_session4_20260730_180318/cam_B.mp4';
+  const urlA = '../output/dataset_recordings/doorway_session4_20260730_180318/cam_A.mp4';
+  const urlB = '../output/dataset_recordings/doorway_session4_20260730_180318/cam_B.mp4';
   syncMetadata = null;
   loadedNames = {a: 'cam_A.mp4', b: 'cam_B.mp4'};
   playerA.src = urlA;

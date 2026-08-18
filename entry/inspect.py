@@ -326,7 +326,7 @@ body {{ margin:0; padding:20px; }} h1 {{ margin:0 0 6px; font-size:22px; }}
 .controls {{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:12px 0; }}
 button {{ background:#21262d; color:#e6edf3; border:1px solid #484f58; border-radius:6px; padding:7px 10px; cursor:pointer; }}
 button:hover {{ border-color:#58a6ff; }} input[type=range] {{ flex:1; min-width:280px; }}
-.videos {{ display:grid; grid-template-columns:1fr; gap:16px; }}
+.videos {{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }}
 .pane {{ position:relative; background:#000; border:1px solid #30363d; border-radius:8px; overflow:hidden; }}
 .pane video {{ display:block; width:100%; height:auto; }} .pane canvas {{ position:absolute; top:0; left:0; width:100%; height:auto; pointer-events:none; }}
 .label {{ padding:7px 10px; background:#161b22; }} .grid {{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px; }}

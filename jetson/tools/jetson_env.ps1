@@ -7,7 +7,7 @@ $defaults = @{
     HostCandidates = @("jetson")
     User = $env:USERNAME
     KeyPath = "$env:USERPROFILE\.ssh\id_ed25519"
-    RemotePath = "/home/$($env:USERNAME)/SmartCampus2"
+    RemotePath = "/home/$($env:USERNAME)/SmartCampus"
 }
 
 if (Test-Path $envFile) {

@@ -10,4 +10,4 @@ gmc_method: none
 proximity_thresh: 0.5
 appearance_thresh: 0.8
 with_reid: true
-model: yolo26n-reid.onnx
+model: pipeline/models/person/yolo26n-reid.onnx
