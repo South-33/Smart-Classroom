@@ -6,7 +6,7 @@
     "tracker": "pipeline/config/bytetrack_live.yaml",
     "person_confidence": 0.25,
     "detector_iou": 0.7,
-    "detector_max_side": 608,
+    "detector_max_side": 640,
     "track_bbox_smoothing_beta": 0.45,
     "face_backend": "adaface",
     "face_det_size": [

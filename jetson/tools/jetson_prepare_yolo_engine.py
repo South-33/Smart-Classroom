@@ -492,7 +492,7 @@ def parse_args() -> argparse.Namespace:
         "--detector-max-side",
         type=_positive_int,
         default=JETSON_DETECTOR_MAX_SIDE,
-        help="Maximum runtime detector side length; 608 is the validated Jetson setting.",
+        help="Maximum runtime detector side length; 640 is the validated Jetson setting.",
     )
     parser.add_argument(
         "--no-jetson-camera-profiles",

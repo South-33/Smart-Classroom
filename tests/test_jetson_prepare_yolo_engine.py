@@ -12,7 +12,7 @@ def test_engine_builder_defaults_to_canonical_pose_pipeline(monkeypatch) -> None
     monkeypatch.setattr(sys, "argv", ["jetson_prepare_yolo_engine.py"])
     args = parse_args()
     assert args.task == "pose"
-    assert args.detector_max_side == 608
+    assert args.detector_max_side == 640
     assert args.face_det_size == 320
 
 
@@ -47,7 +47,7 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
     )
 
     generated = json.loads(output.read_text(encoding="utf-8"))
-    assert generated["model"]["detector_max_side"] == 608
+    assert generated["model"]["detector_max_side"] == 640
     controls = generated["camera"]["profiles"][
         "jetson_arducam_b0497_1080p60_yuyv"
     ]["uvc_controls"]

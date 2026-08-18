@@ -19,7 +19,7 @@ def test_empty_payload_uses_production_defaults() -> None:
     assert config == default_app_config()
     assert config.model.yolo_model == "pipeline/models/person/yolo26n-pose.pt"
     assert config.model.yolo_task == "pose"
-    assert config.model.detector_max_side == 608
+    assert config.model.detector_max_side == 640
     assert config.model.face_det_size == (320, 320)
     assert config.model.face_backend == "adaface"
     assert config.face.max_face_checks_per_track is None
