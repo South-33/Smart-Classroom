@@ -8,7 +8,7 @@ import time
 from typing import Any, Callable
 
 import numpy as np
-from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QImage, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -370,6 +370,10 @@ class OperatorWindow(QMainWindow):
         self.selected_recording: Path | None = None
 
         self.setWindowTitle("SmartCampus Operator")
+        # This is the only window on the deliberately panel-free VNC desktop.
+        # A minimized window otherwise leaves a black screen with no taskbar
+        # affordance to restore it.
+        self.setWindowFlag(Qt.WindowMinimizeButtonHint, False)
         self.resize(1600, 900)
         self.setStyleSheet(STYLESHEET)
         self._build_ui()
@@ -1890,6 +1894,16 @@ class OperatorWindow(QMainWindow):
     def _error(self, message: str) -> None:
         QMessageBox.warning(self, "SmartCampus", str(message))
 
+    def changeEvent(self, event: Any) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange and self.isMinimized():
+            QTimer.singleShot(0, self._restore_from_minimize)
+
+    def _restore_from_minimize(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
     def closeEvent(self, event: Any) -> None:
         self.preview_timer.stop()
         self.status_timer.stop()
@@ -1909,5 +1923,5 @@ class OperatorWindow(QMainWindow):
 def run_operator(*, ipc_dir: Path | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
     window = OperatorWindow(ipc_dir=default_ipc_dir() if ipc_dir is None else ipc_dir)
-    window.show()
+    window.showMaximized()
     return app.exec()

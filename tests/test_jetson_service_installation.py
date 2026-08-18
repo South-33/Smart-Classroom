@@ -50,6 +50,16 @@ def test_dedicated_kiosk_session_avoids_unused_desktop_background_work() -> None
     assert "tailscaled" in installer
 
 
+def test_panel_free_operator_cannot_be_stranded_minimized() -> None:
+    operator = (ROOT / "pipeline/src/smartcampus/edge/operator.py").read_text(
+        encoding="utf-8"
+    )
+    assert "setWindowFlag(Qt.WindowMinimizeButtonHint, False)" in operator
+    assert "QEvent.WindowStateChange" in operator
+    assert "QTimer.singleShot(0, self._restore_from_minimize)" in operator
+    assert "window.showMaximized()" in operator
+
+
 def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
     installer = (ROOT / "jetson/tools/install_jetson_kiosk_services.sh").read_text(
         encoding="utf-8"
