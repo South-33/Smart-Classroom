@@ -554,8 +554,8 @@ class OperatorWindow(QMainWindow):
             "Pipeline",
             [
                 ("throughput",        "Throughput"),
-                ("stage_batch_total", "End-to-End Latency"),
-                ("stage_yolo",        "1 · YOLO (person detector)"),
+                ("stage_batch_total", "Engine Compute / Batch"),
+                ("stage_yolo",        "1 · YOLO Detect (amortized/batch)"),
                 ("stage_pose",        "2 · Pose work (amortized/batch)"),
                 ("stage_tracking",    "3 · Person tracker"),
                 ("stage_crop",        "4 · Face crop & filter"),
@@ -1074,10 +1074,9 @@ class OperatorWindow(QMainWindow):
             f"p50 {v(_number(b_p50))} ms{SEP}p95 {v(_number(b_p95))} ms{SEP}budget 33.3 ms",
         )
 
-        # 1 · YOLO. The top-down stack runs detection only on scheduled
-        # batches, so yolo_ms contains zero-valued skipped batches. Keep that
-        # series for amortized pipeline accounting, but never present it as the
-        # latency of one detector invocation.
+        # 1 · YOLO. Stage headlines share the same per-batch accounting basis
+        # as end-to-end compute. The actual detector-call latency stays visible
+        # in the subtitle because detection runs only on scheduled batches.
         ys       = stages.get("yolo_ms") or {}
         y_calls  = stages.get("yolo_call_ms") or {}
         y_call   = y_calls.get("current_2s")
@@ -1090,8 +1089,8 @@ class OperatorWindow(QMainWindow):
         post     = _number((stages.get("yolo_postprocess_ms") or {}).get("current_2s"))
         self._metric(
             "stage_yolo",
-            f"{v(_number(y_call))} ms/detect{SEP}{sec(f'{_number(det, decimals=1)} det/batch')}",
-            f"amortized {v(_number(y_amort))} ms/batch · pre {v(pre)} · TRT {v(trt)} · post {v(post)} ms",
+            f"{v(_number(y_amort))} ms{SEP}{sec(f'{_number(det, decimals=1)} persons/batch')}",
+            f"actual call {v(_number(y_call))} ms/detect · pre {v(pre)} · TRT {v(trt)} · post {v(post)} ms",
         )
 
         # 2 · Pose decode
