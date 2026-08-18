@@ -67,6 +67,8 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
     assert inside_adaptive["scene_meter_percentile"] == 25.0
     assert inside_adaptive["clipped_fraction_limit"] == 0.25
     assert inside_adaptive["subject_hold_seconds"] == 2.0
+    assert inside_adaptive["darken_filter_speed"] == 0.40
+    assert inside_adaptive["post_write_settle_seconds"] == 1.20
     assert inside_adaptive["control_response_offset"] == 63.0
     assert profiles["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 0
 

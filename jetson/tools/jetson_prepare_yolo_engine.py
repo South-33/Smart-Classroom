@@ -111,6 +111,9 @@ JETSON_CAMERA_PROFILES = {
             # metering objective and visibly pumping exposure.
             "subject_hold_seconds": 2.0,
             "filter_speed": 0.40,
+            # Ordinary brightening and darkening use the same damped response.
+            # Facial clipping still bypasses this filter for immediate safety.
+            "darken_filter_speed": 0.40,
             "min_step_ratio": 0.75,
             "max_step_ratio": 1.22,
             # White walls naturally occupy about 10-15% of the frame. Do not
@@ -149,9 +152,10 @@ JETSON_CAMERA_PROFILES = {
             # (R^2 0.99996). Gain zero is therefore the sensor's 1x baseline,
             # equivalent to about 63 gain-control steps for ratio updates.
             "control_response_offset": 63.0,
-            # Physical traces show the ELP response arriving roughly 0.6-0.8s
-            # after a UVC shutter write. Wait through that delayed feedback.
-            "post_write_settle_seconds": 0.80,
+            # Physical traces show the ELP response arriving roughly 0.7-0.8s
+            # after a UVC shutter write. Leave margin for the transition itself
+            # to finish before treating another captured frame as feedback.
+            "post_write_settle_seconds": 1.20,
             # A face ROI can move abruptly as SCRFD hands off to the projected
             # ByteTrack prior. Require sustained evidence before reversing an
             # ELP shutter correction; facial clipping may still darken at once.

@@ -1165,9 +1165,69 @@ def test_shutter_reversal_waits_for_sustained_evidence_after_clip_darken() -> No
     controller.close()
 
     assert writes == [
-        (0, "exposure_time_absolute", 25),
-        (0, "exposure_time_absolute", 20),
+        (0, "exposure_time_absolute", 22),
+        (0, "exposure_time_absolute", 18),
     ]
+
+
+def test_shutter_correction_uses_the_configured_response_filter() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=1,
+        target_shutter_exposure=100,
+        max_shutter_exposure=200,
+        scene_target_luma=100,
+        filter_speed=0.4,
+        darken_filter_speed=0.4,
+        min_step_ratio=0.75,
+        max_step_ratio=1.22,
+        post_write_settle_seconds=0.0,
+    )
+    profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 20}
+    controller = AdaptiveExposureController(
+        0, profile, setter=lambda *args: writes.append(args)
+    )
+
+    controller.observe(np.full((120, 160, 3), 40, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    # The raw correction is capped at 1.22 (20 -> 25 after ceiling). Applying
+    # the configured 0.4 response filter makes the physical step 20 -> 22.
+    assert writes == [(0, "exposure_time_absolute", 22)]
+
+
+def test_settle_window_uses_frame_capture_time_not_delayed_observation_time() -> None:
+    clock = [1.0]
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        scene_target_luma=100,
+        filter_speed=1.0,
+        min_step_ratio=0.05,
+        max_step_ratio=20.0,
+        post_write_settle_seconds=0.8,
+    )
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+        clock=lambda: clock[0],
+    )
+    dark = np.full((180, 320, 3), 50, dtype=np.uint8)
+
+    controller.observe(dark, [], now=1.0, captured_at=1.0)
+    _wait_for_write(writes)
+    clock[0] = 2.0
+    telemetry = controller.observe(dark, [], now=2.0, captured_at=1.5)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "settling"
+    assert len(writes) == 1
 
 
 def test_dark_face_restores_cadence_safe_shutter_in_one_write() -> None:
@@ -1264,3 +1324,39 @@ def test_clipped_face_shortens_shutter_at_minimum_gain() -> None:
     controller.close()
 
     assert writes == [(0, "exposure_time_absolute", 122)]
+
+
+def test_bright_pixels_in_person_box_are_not_treated_as_clipped_face() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=20,
+        target_shutter_exposure=150,
+        max_shutter_exposure=150,
+        immediate_subject_shutter_restore=False,
+        person_target_luma=115,
+        filter_speed=1.0,
+        min_step_ratio=0.5,
+        max_step_ratio=1.25,
+    )
+    profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 100}
+    controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
+    frame = np.full((120, 160, 3), 45, dtype=np.uint8)
+    frame[15:35, 70:90] = 255
+    snapshot = SimpleNamespace(
+        bbox=(30, 10, 130, 115),
+        face_bbox=None,
+        sample_age_frames=0,
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "person"
+    assert telemetry["adaptive_exposure_highlight_luma"] == 255.0
+    assert writes == [(0, "exposure_time_absolute", 125)]

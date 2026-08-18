@@ -231,9 +231,10 @@ class AdaptiveExposureController:
             # Refresh subject presence on every AI observation even when the
             # slower UVC metering cadence suppresses this particular update.
             self._last_subject_at = current_time
+        settle_time = capture_time if captured_at is not None else current_time
         if (
             self.config.post_write_settle_seconds > 0.0
-            and current_time - last_write_completed_at
+            and settle_time - last_write_completed_at
             < self.config.post_write_settle_seconds
         ):
             with self._lock:
@@ -324,11 +325,13 @@ class AdaptiveExposureController:
         }[source]
 
         urgent_darken = (
-            source in {"face", "person"}
-            and (
-                clipped_fraction >= self.config.subject_clip_soft_fraction
-                or highlight_luma >= self.config.subject_highlight_luma_limit
-                or raw_measured_luma > target_luma + self.config.deadband_luma
+            raw_measured_luma > target_luma + self.config.deadband_luma
+            or (
+                source == "face"
+                and (
+                    clipped_fraction >= self.config.subject_clip_soft_fraction
+                    or highlight_luma >= self.config.subject_highlight_luma_limit
+                )
             )
         )
         measured_luma = raw_measured_luma
@@ -380,7 +383,7 @@ class AdaptiveExposureController:
             scene_luma=scene_luma,
             scene_clipped_fraction=scene_clipped_fraction,
             subject_clipped=(
-                source in {"face", "person"}
+                source == "face"
                 and (
                     clipped_fraction >= self.config.subject_clip_hard_fraction
                     or highlight_luma >= self.config.subject_highlight_luma_limit
@@ -552,6 +555,18 @@ class AdaptiveExposureController:
                     target_luma / max(8.0, measured_luma)
                 ) ** self.config.exposure_response_power
             target_ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, target_ratio))
+            if not subject_clipped and not scene_clip_requires_darken:
+                # Shutter is the preferred actuator on the inside camera, but
+                # historically it bypassed the damping used by gain. That
+                # turned the camera's delayed response into a two-point limit
+                # cycle. Apply the same configured response filter to either
+                # actuator; only clipping safety corrections remain immediate.
+                response_speed = (
+                    self.config.darken_filter_speed
+                    if target_ratio < 1.0
+                    else self.config.filter_speed
+                )
+                target_ratio = 1.0 + response_speed * (target_ratio - 1.0)
             if (
                 shutter_needs_scale_up
                 and source in {"face", "person"}
@@ -724,7 +739,7 @@ class AdaptiveExposureController:
         ratio = (target / max(8.0, measured)) ** response_power
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
         hard_subject_clip = False
-        if source in {"face", "person"}:
+        if source == "face":
             hard_subject_clip = (
                 clipped_fraction >= self.config.subject_clip_hard_fraction
                 or (

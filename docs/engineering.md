@@ -10,8 +10,9 @@ The canonical production contract is:
 
 - YOLO `yolo26n-pose`, Ultralytics task `pose`, detector max side `640`;
 - ByteTrack config at `pipeline/config/bytetrack_live.yaml`;
-- SCRFD face detection/cropping at `320x320`;
+- YOLO pose-keypoint face cropping for live recognition;
 - AdaFace IR101 WebFace12M RGB-v1 embeddings;
+- SCRFD at `320x320` only for guided enrollment, not the live recognition path;
 - Checkpoint-bound TensorRT `.engine` artifacts accelerate YOLO and AdaFace on Jetson; portable `.pt` files remain the source of truth and the model, preprocessing, and identity namespace stay unchanged.
 
 `pipeline/src/smartcampus/pipeline_contract.py` is the machine-checkable source of truth:
@@ -24,7 +25,7 @@ Experiments may override the contract only explicitly and must identify themselv
 
 ## Runtime ownership
 
-The production engine is the only owner of physical cameras and inference models. It owns camera capture, YOLO/ByteTrack, SCRFD, AdaFace, identity state, hosted enrollment processing, doorway state, and preview/status publication.
+The production engine is the only owner of physical cameras and inference models. It owns camera capture, YOLO/ByteTrack, pose face cropping, AdaFace, guided-enrollment SCRFD, identity state, hosted enrollment processing, doorway state, and preview/status publication.
 
 The kiosk and operator applications are IPC clients. They must not instantiate cameras, Torch, ONNX Runtime, Ultralytics, SCRFD, or AdaFace independently.
 
@@ -33,6 +34,8 @@ Hosted enrollment also uses the engine's existing SCRFD/AdaFace owner through bo
 Time-based passage state must advance on normal engine cycles even when no new motion evidence is emitted. Pending handoffs have a TTL; tying expiry only to future motion evidence can leave quiet-doorway state stale indefinitely and can hold downstream event recording open. Automatic event recording therefore also uses bounded 5-minute MP4 chunks inside one logical event group rather than one unbounded active file.
 
 Automatic recording follows the same ownership rule: `smartcampus-recorder.service` consumes only preview/status IPC and must never become a camera, model, or GPU owner. Treat recording compute as reclaimable slack rather than reserved capacity: use scheduler/resource limits and pipeline-health load shedding, not CPU affinity. The Jetson-specific codec and service limits are qualified and documented in `jetson/jetson.md`.
+
+The qualified shared preview remains one engine-owned annotated BGR frame per camera at `960x540`, rate-limited to `10 FPS`, then fanned out through latest-only IPC to operator, kiosk, and recorder. A live 2026-08-18 sweep found no proportional publication gain at configured 15/20 FPS; `1280x720` raised preview p50 from about `3 ms` to `47 ms`, and `1920x1080` offered no kiosk benefit while increasing IPC/client cost. Do not expose camera-ring slots directly to UI clients: that would add cross-process leases to the capture backpressure boundary and separate overlay synchronization.
 
 ## Configuration boundaries
 

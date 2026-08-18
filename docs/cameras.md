@@ -187,6 +187,18 @@ moved shutter within `14..62`, held through short tracking gaps, and showed no
 repeating reversal cycle. The outside profile, target, and control policy were
 not changed by this calibration.
 
+A later live transition exposed a delayed-feedback limit cycle that the short
+transition check had missed. The recorded inside preview repeatedly alternated
+about `19–21` p25 luma, with the image changing `0.7–0.8 s` after each command
+and reversing again near the `2.5 s` direction hold. Gain corrections already
+used the configured response filter, but shutter—the inside camera's preferred
+actuator—applied the full proportional correction. Shutter and gain now share
+the same damping, and the settle margin is `1.2 s`; only a measured face may
+invoke immediate facial-clipping protection (bright pixels in a larger person
+box are not evidence of a clipped face). The settle check also uses the frame
+capture time, so an AI-delayed frame cannot be accepted merely because its
+observation happened after the settle deadline.
+
 The earlier 2026-08-01 cadence verification remains useful for separating
 frame-rate limits from motion blur:
 
