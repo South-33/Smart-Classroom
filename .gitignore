@@ -14,6 +14,8 @@ htmlcov/
 
 .DS_Store
 Thumbs.db
+# Windows reserves NUL as a device name; ignore pseudo-artifacts that some tools surface.
+NUL
 
 .venv/
 .codex/
