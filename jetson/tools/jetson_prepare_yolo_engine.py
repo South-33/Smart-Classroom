@@ -52,10 +52,9 @@ JETSON_CAMERA_PROFILES = {
         "uvc_controls": {
             "auto_exposure": 1,
             "exposure_dynamic_framerate": 0,
-            # Keep the indoor shutter motion-safe and recover the remaining
-            # brightness with a small amount of gain.
-            # Start dark-biased. Clipped frames lose face detail; a dark frame
-            # is recoverable and the luma controller can raise shutter/gain.
+            # Start at the sensor's zero-gain baseline and let the controller
+            # spend shutter before adding gain. The installed-room sweep found
+            # materially lower temporal noise at gain zero.
             "exposure_time_absolute": 20,
             "brightness": 0,
             "contrast": 32,
@@ -63,10 +62,7 @@ JETSON_CAMERA_PROFILES = {
             "hue": 0,
             "gamma": 100,
             "white_balance_automatic": 1,
-            # 250/12 passed the sweep but looked slightly blown out on the
-            # installed display. Start lower and let face metering add only
-            # the gain the current subject needs.
-            "gain": 25,
+            "gain": 0,
             "power_line_frequency": 1,
             "sharpness": 3,
             "backlight_compensation": 0,
@@ -78,8 +74,8 @@ JETSON_CAMERA_PROFILES = {
             "available": True,
             "enabled": True,
             "control_name": "gain",
-            "initial_exposure": 25,
-            "min_exposure": 25,
+            "initial_exposure": 0,
+            "min_exposure": 0,
             "max_exposure": 100,
             "shutter_control_name": "exposure_time_absolute",
             # This is the driver's physical minimum, not a preferred value.
@@ -95,19 +91,25 @@ JETSON_CAMERA_PROFILES = {
             # newly seen person directly from a short empty-scene shutter to
             # 250 caused the observed dark/white pumping cycle.
             "immediate_subject_shutter_restore": False,
-            # Once a person has been metered, keep that subject-derived
-            # exposure through empty-room periods. The room is not a useful
-            # substitute target for skin and clothing.
-            "metering_mode": "subject_hold",
+            # Meter people while present, then return to the room after a
+            # short dropout hold. Indefinite subject_hold kept a bright-doorway
+            # correction after the person left and stranded the empty room dark.
+            "metering_mode": "subject_priority",
             # The reviewed physical sweep selected 105 as the best face
             # midtone for this sensor. Shutter/gain remain actuators, not the
             # learned objective.
             "face_target_luma": 105,
             "person_target_luma": 95,
-            "scene_target_luma": 95,
+            # Keep the darker occupied part of the empty room visible enough
+            # for YOLO to acquire a person. A detected face/person switches to
+            # the subject targets above, where highlight protection remains
+            # authoritative.
+            "scene_target_luma": 115,
             "deadband_luma": 8,
             "update_interval_seconds": 0.2,
-            "subject_hold_seconds": 1.25,
+            # Ride through brief detector/tracker gaps without switching the
+            # metering objective and visibly pumping exposure.
+            "subject_hold_seconds": 2.0,
             "filter_speed": 0.40,
             "min_step_ratio": 0.75,
             "max_step_ratio": 1.22,
@@ -122,7 +124,13 @@ JETSON_CAMERA_PROFILES = {
             "multi_subject_quantile": 0.5,
             "face_meter_percentile": 45.0,
             "person_meter_percentile": 50.0,
-            "scene_meter_percentile": 55.0,
+            # The bright windows dominate the upper half of this view. Meter
+            # its darker quartile so the seating area cannot remain too dark
+            # for YOLO merely because the windows are already bright.
+            "scene_meter_percentile": 25.0,
+            # Window clipping is acceptable while acquiring a subject. Face
+            # clipping has its own stricter guard once a person is available.
+            "clipped_fraction_limit": 0.25,
             "firmware_low_light_available": False,
             "firmware_low_light_backlight_control": "backlight_compensation",
             "firmware_low_light_auto_control": "auto_exposure",
@@ -406,6 +414,15 @@ def write_runtime_config(
             ):
                 if key in existing_adaptive:
                     adaptive[key] = existing_adaptive[key]
+            if profile_id == "jetson_16mp_usb_720p25_mjpg":
+                # Gain floor and startup value are current low-noise policy,
+                # not device calibration. Do not let an older generated file
+                # preserve the retired gain-25 floor across deployment.
+                adaptive["initial_exposure"] = generated_adaptive["initial_exposure"]
+                adaptive["min_exposure"] = generated_adaptive["min_exposure"]
+                generated_profile["uvc_controls"]["gain"] = int(
+                    generated_controls["gain"]
+                )
             # Persisted physical calibration must not bypass current safety
             # bounds. This is especially important for shutter: an older
             # saved value of 25 otherwise survives after the production

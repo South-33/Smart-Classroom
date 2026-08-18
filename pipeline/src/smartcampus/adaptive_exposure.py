@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 class ExposureTelemetry:
     enabled: bool = True
     metering_mode: str = "subject_priority"
+    control_name: str | None = None
+    shutter_control_name: str | None = None
     source: str = "idle"
     measured_luma: float | None = None
     target_luma: float | None = None
@@ -144,6 +146,8 @@ class AdaptiveExposureController:
         self._telemetry = ExposureTelemetry(
             enabled=self._enabled,
             metering_mode=self.config.metering_mode,
+            control_name=self.config.control_name,
+            shutter_control_name=self._shutter_control_name,
             exposure=self._exposure,
             requested_exposure=self._exposure,
             shutter_exposure=self._shutter_exposure,
@@ -569,10 +573,20 @@ class AdaptiveExposureController:
                 if shutter_needs_scale_down
                 else math.ceil(scaled_shutter)
             )
+            # A large underexposure ratio must not jump across the normal
+            # motion-safe shutter boundary. Reach that boundary first, spend
+            # gain, and permit the emergency shutter range only after gain is
+            # already exhausted.
+            shutter_upper_bound = self._max_shutter_exposure
+            if (
+                shutter_needs_scale_up
+                and self._shutter_exposure < self._target_shutter_exposure
+            ):
+                shutter_upper_bound = self._target_shutter_exposure
             target_shutter = _clamp_int(
                 quantized_shutter,
                 self._min_shutter_exposure,
-                self._max_shutter_exposure,
+                shutter_upper_bound,
             )
             if target_shutter != self._shutter_exposure:
                 shutter_direction = 1 if target_shutter > self._shutter_exposure else -1

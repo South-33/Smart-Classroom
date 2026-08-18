@@ -60,8 +60,15 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
     inside_adaptive = profiles["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]
     assert inside_adaptive["target_shutter_exposure"] == 100
     assert inside_adaptive["max_shutter_exposure"] == 200
-    assert inside_adaptive["min_exposure"] == 25
+    assert inside_adaptive["initial_exposure"] == 0
+    assert inside_adaptive["min_exposure"] == 0
+    assert inside_adaptive["metering_mode"] == "subject_priority"
+    assert inside_adaptive["scene_target_luma"] == 115
+    assert inside_adaptive["scene_meter_percentile"] == 25.0
+    assert inside_adaptive["clipped_fraction_limit"] == 0.25
+    assert inside_adaptive["subject_hold_seconds"] == 2.0
     assert inside_adaptive["control_response_offset"] == 63.0
+    assert profiles["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 0
 
     outside_adaptive = profiles["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]
     assert outside_adaptive["target_shutter_exposure"] == 80

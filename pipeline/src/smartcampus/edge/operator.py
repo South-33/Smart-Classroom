@@ -284,6 +284,23 @@ def _short_camera_name(value: Any) -> str:
     return name or "waiting"
 
 
+def _live_exposure_control_values(exposure: dict[str, Any]) -> dict[str, Any]:
+    if not exposure.get("adaptive_exposure_enabled"):
+        return {}
+    values: dict[str, Any] = {}
+    control_name = str(exposure.get("adaptive_exposure_control_name") or "")
+    shutter_name = str(
+        exposure.get("adaptive_exposure_shutter_control_name") or ""
+    )
+    control_value = exposure.get("adaptive_exposure_exposure")
+    shutter_value = exposure.get("adaptive_exposure_shutter_exposure")
+    if control_name and control_value is not None:
+        values[control_name] = control_value
+    if shutter_name and shutter_value is not None:
+        values[shutter_name] = shutter_value
+    return values
+
+
 def _mib(value: Any) -> float | None:
     return None if value is None else float(value) / (1024 * 1024)
 
@@ -576,8 +593,8 @@ class OperatorWindow(QMainWindow):
         exposure_copy = QVBoxLayout()
         exposure_title = QLabel("Adaptive exposure", objectName="sectionTitle")
         exposure_hint = QLabel(
-            "Inside meters people and holds the last useful setting; outside "
-            "meters the background scene. "
+            "Inside meters people, briefly rides through tracking gaps, then "
+            "returns to the room target; outside meters the background scene. "
             "Applying a manual camera value disables this mode.",
             objectName="hint",
         )
@@ -1224,6 +1241,7 @@ class OperatorWindow(QMainWindow):
         self._update_health(status)
         self._update_enrollment(status.get("enrollment") or {})
         self._sync_exposure_checkbox()
+        self._sync_live_exposure_controls(streams)
         if not self.control_cache[self._selected_slot()]:
             self._request_controls()
         self._refresh_lcd_preview()
@@ -1513,6 +1531,22 @@ class OperatorWindow(QMainWindow):
             self.controls_status.setText("Loading controls…")
         self._sync_exposure_checkbox()
         self._request_controls()
+
+    def _sync_live_exposure_controls(self, streams: dict[str, Any]) -> None:
+        if self.tabs.currentIndex() != self.camera_tab_index:
+            return
+        slot_id = self._selected_slot()
+        exposure = (streams.get(slot_id) or {}).get("exposure") or {}
+        focus = QApplication.focusWidget()
+        for name, value in _live_exposure_control_values(exposure).items():
+            editor = self.control_editors.get(name)
+            if editor is None or name in self.auto_control_pending[slot_id]:
+                continue
+            if editor.hasFocus() or (focus is not None and editor.isAncestorOf(focus)):
+                continue
+            editor.blockSignals(True)
+            self._set_editor_value(editor, value)
+            editor.blockSignals(False)
 
     def _selected_slot(self) -> str:
         return str(self.camera_slot.currentData() or "A")

@@ -58,15 +58,15 @@ The installed cameras intentionally use different metering policies.
 
 Inside, subject-priority exposure meters in this order:
 
-1. fresh SCRFD face region;
+1. fresh pose-derived face region;
 2. projected last face region on the current ByteTrack person;
 3. upper-person region;
-4. whole scene only until the first subject has been metered.
+4. the darker quartile of the room while no subject is present.
 
-After subject metering begins, an empty inside frame holds the last
-subject-derived setting indefinitely. A new subject immediately resumes
-metering; the empty room cannot pull exposure away from a setting that was
-already useful for recognition.
+After a subject disappears, the inside controller holds the last subject
+setting for `2.0 s` so a brief detector/tracker gap cannot change the metering
+objective. It then returns to the empty-room target. This avoids both the old
+indefinite dark-room hold and rapid subject/scene switching.
 
 Outside, exposure meters the central background only. Current tracked-person
 boxes (with a small halo margin) are excluded so a dark backlit silhouette
@@ -78,25 +78,32 @@ rejects frames captured before that completion, and holds through the
 camera-specific settle window. Requested changes below the meaningful hardware
 step are held rather than forced, which prevents two-point pumping.
 
+While the operator's Camera controls tab is visible, its normal status refresh
+also reflects the controller's current gain and shutter. It does not issue an
+extra camera query and never replaces manual values while adaptation is off.
+
 ### Inside ELP
 
 - Saturation: `100`
 - Manual exposure mode; dynamic frame rate disabled
-- Startup shutter/gain: `20 / 25`
+- Startup shutter/gain: `20 / 0`
 - Normal target: `100` (`10 ms`, about 1/100 s); emergency manual ceiling
   `200` (`20 ms`) only after gain reaches `100`
 - Driver shutter range: `1..5000`; the shorter production ceiling protects
   recognition detail rather than merely preserving 30 FPS cadence
-- Physical gain range: `0..100`; production floor `25` so brightness is spent
-  on gain before shutter is allowed to lengthen
+- Physical and production gain range: `0..100`; gain zero is preferred and
+  the controller spends motion-safe shutter first, adding gain only when the
+  normal shutter target cannot meet the active luma objective
 - Calibrated gain model: luma is proportional to `gain + 63`; an 8 ms static
   sweep measured p45 luma `62..161` over gain `0..100` with linear fit
   `R²=0.99996`. The controller uses offset `63` so gain zero can jump directly
   to the useful value instead of walking upward one integer at a time.
-- Face/person/scene luma targets: `105 / 95 / 95`
+- Face/person/empty-scene luma targets: `105 / 95 / 115`; the empty-room meter
+  uses p25 so bright windows cannot hide a dark person from YOLO, while a
+  detected face/person replaces that objective and retains highlight protection
 - Post-write settle: `0.8 s`
 - Direction-reversal hold: `2.5 s`
-- Metering: subject priority, then hold while the room is empty
+- Metering: subject priority, `2.0 s` dropout hold, then empty-room scene
 - Whole-scene subject brake begins only at severe clipping; facial clipping
   still darkens immediately
 
@@ -157,6 +164,28 @@ and healthy at about 30 fresh FPS:
   target `95` (inside the configured deadband).
 - B0497: shutter `80` (8 ms), gain `239`, measured background p25 luma `222.2`
   against target `225`; backlight compensation remained off.
+
+The 2026-08-18 inside-only recalibration supersedes the older ELP operating
+point above. The failure was policy, not a sensor limit: `subject_hold` could
+retain a bright-doorway face correction indefinitely after the room emptied.
+A fixed-scene sweep changed only ELP shutter at gain zero and restored the
+original live controls afterward. In the reviewed dark-room region, gain zero
+at shutter `30` produced p55 `95` and shutter `40` produced p55 `123`; temporal
+pixel noise stayed about `1.06–1.13`, versus `1.34` at the gain-25 baseline
+(roughly 20% lower). Shutters `15, 20, 25, 30, 40, 50, 75, 100` were tested;
+the normal target remains `100`, so all selected values remain motion-safe.
+
+During the intermediate p55 checks, an empty-room sample could report scene
+luma `126/130` at gain `0` and shutter `17` while a student in the darker
+seating area was still too dark for YOLO to acquire. A frame distribution
+confirmed why: at shutter `18`, p55 was `126` but p25 was only `64`. The final
+idle policy therefore meters p25 to `115` and permits the naturally bright
+windows to clip; once YOLO supplies a person or pose-derived face region, the
+controller switches to the lower `95/105` subject targets and their stricter
+facial highlight guard. A real person transition used gain `0` throughout,
+moved shutter within `14..62`, held through short tracking gaps, and showed no
+repeating reversal cycle. The outside profile, target, and control policy were
+not changed by this calibration.
 
 The earlier 2026-08-01 cadence verification remains useful for separating
 frame-rate limits from motion blur:
