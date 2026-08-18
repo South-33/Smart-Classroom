@@ -17,9 +17,16 @@ def test_empty_payload_uses_production_defaults() -> None:
     config = load_config_payload({})
 
     assert config == default_app_config()
-    assert config.model.yolo_model == "pipeline/models/person/yolo26n-pose.pt"
-    assert config.model.yolo_task == "pose"
+    assert config.model.yolo_model == "pipeline/models/person/yolo26n.pt"
+    assert config.model.yolo_task == "detect"
+    assert config.model.tracker == "pipeline/config/fasttrack_live.yaml"
     assert config.model.detector_max_side == 640
+    assert config.model.topdown_pose_model == "pipeline/models/person/rtmpose-t-body7-256x192.onnx"
+    assert config.model.topdown_pose_input == (192, 256)
+    assert config.model.topdown_detect_every == 2
+    assert config.model.topdown_pose_schedule == "skip"
+    assert config.model.topdown_pose_cache_frames == 2
+    assert config.model.topdown_adaptive_confirm is True
     assert config.model.face_det_size == (320, 320)
     assert config.model.face_backend == "adaface"
     assert config.face.max_face_checks_per_track is None
@@ -41,6 +48,32 @@ def test_pose_is_an_explicit_supported_yolo_task() -> None:
     )
 
     assert config.model.yolo_task == "pose"
+    assert config.model.topdown_pose_model is None
+
+
+def test_topdown_pose_is_an_explicit_detect_task_opt_in() -> None:
+    config = load_config_payload(
+        {
+            "model": {
+                "yolo_model": "yolo26n-detect.engine",
+                "yolo_task": "detect",
+                "tracker": "pipeline/config/fasttrack_live.yaml",
+                "topdown_pose_model": "rtmpose-t.onnx",
+                "topdown_pose_input": [192, 256],
+                "topdown_detect_every": 2,
+                "topdown_pose_schedule": "skip",
+                "topdown_pose_cache_frames": 2,
+                "topdown_adaptive_confirm": True,
+            }
+        }
+    )
+
+    assert config.model.topdown_pose_model == "rtmpose-t.onnx"
+    assert config.model.topdown_pose_input == (192, 256)
+    assert config.model.topdown_detect_every == 2
+    assert config.model.topdown_pose_schedule == "skip"
+    assert config.model.topdown_pose_cache_frames == 2
+    assert config.model.topdown_adaptive_confirm is True
 
 
 def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(
@@ -53,6 +86,8 @@ def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(
                 "model": {
                     "yolo_model": "yolo26n.engine",
                     "tracker": "configs/tracker.yaml",
+                    "topdown_pose_model": "models/pose/rtmpose-t.onnx",
+                    "yolo_task": "detect",
                     "adaface_model_path": "models/face/adaface.pt",
                     "adaface_engine_path": "models/face/adaface.engine",
                 }
@@ -65,6 +100,7 @@ def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(
 
     assert config.model.yolo_model == "yolo26n.engine"
     assert config.model.tracker == "configs/tracker.yaml"
+    assert config.model.topdown_pose_model == "models/pose/rtmpose-t.onnx"
     assert config.model.adaface_model_path == str(
         (tmp_path / "models" / "face" / "adaface.pt").resolve()
     )
@@ -152,6 +188,14 @@ def test_unknown_device_profile_is_rejected() -> None:
         ({"model": {"yolo_task": "segment"}}, "yolo_task"),
         ({"model": {"detector_iou": 0}}, "detector_iou"),
         ({"model": {"detector_max_side": 16}}, "detector_max_side"),
+        ({"model": {"topdown_pose_input": [16, 256]}}, "topdown_pose_input"),
+        ({"model": {"topdown_detect_every": 0}}, "topdown_detect_every"),
+        ({"model": {"topdown_pose_schedule": "sometimes"}}, "topdown_pose_schedule"),
+        ({"model": {"topdown_pose_cache_frames": -1}}, "topdown_pose_cache_frames"),
+        (
+            {"model": {"yolo_task": "pose", "topdown_pose_model": "rtmpose-t.onnx"}},
+            "requires model.yolo_task='detect'",
+        ),
         ({"face": {"face_check_interval": 0}}, "face_check_interval"),
         ({"face": {"face_check_backoff_after": 0}}, "face_check_backoff_after"),
         (

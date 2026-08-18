@@ -27,6 +27,13 @@ from smartcampus.pipeline_contract import (  # noqa: E402
     CANONICAL_DETECTOR_MAX_SIDE,
     CANONICAL_DETECTOR_SOURCE,
     CANONICAL_FACE_DET_SIZE,
+    CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
+    CANONICAL_TOPDOWN_DETECT_EVERY,
+    CANONICAL_TOPDOWN_POSE_CACHE_FRAMES,
+    CANONICAL_TOPDOWN_POSE_INPUT,
+    CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
+    CANONICAL_TOPDOWN_POSE_SCHEDULE,
+    CANONICAL_TRACKER_CONFIG,
     CANONICAL_YOLO_TASK,
 )
 
@@ -284,7 +291,7 @@ def _export_engine(args: argparse.Namespace) -> Path:
     default_model = (
         CANONICAL_DETECTOR_SOURCE
         if args.task == CANONICAL_YOLO_TASK
-        else "pipeline/models/person/yolo26n.pt"
+        else "pipeline/models/person/yolo26n-pose.pt"
     )
     model_path = Path(args.model or default_model)
     output_path = Path(args.output) if args.output else model_path.with_suffix(".engine")
@@ -366,6 +373,20 @@ def write_runtime_config(
     model["yolo_model"] = str(engine_path)
     model["yolo_task"] = yolo_task
     model["detector_max_side"] = int(detector_max_side)
+    if yolo_task == CANONICAL_YOLO_TASK:
+        model["tracker"] = str((ROOT_DIR / CANONICAL_TRACKER_CONFIG).resolve())
+        model["topdown_pose_model"] = str(
+            (ROOT_DIR / CANONICAL_TOPDOWN_POSE_MODEL_SOURCE).resolve()
+        )
+        model["topdown_pose_input"] = list(CANONICAL_TOPDOWN_POSE_INPUT)
+        model["topdown_detect_every"] = CANONICAL_TOPDOWN_DETECT_EVERY
+        model["topdown_pose_schedule"] = CANONICAL_TOPDOWN_POSE_SCHEDULE
+        model["topdown_pose_cache_frames"] = CANONICAL_TOPDOWN_POSE_CACHE_FRAMES
+        model["topdown_adaptive_confirm"] = CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM
+    else:
+        # Explicit pose-task builds are rollback artifacts; never leave the
+        # top-down wrapper enabled around a pose detector.
+        model["topdown_pose_model"] = None
     model["face_det_size"] = [int(face_det_size), int(face_det_size)]
     model["face_providers"] = [
         "TensorrtExecutionProvider",
@@ -475,7 +496,7 @@ def parse_args() -> argparse.Namespace:
         "--task",
         choices=("detect", "pose"),
         default=CANONICAL_YOLO_TASK,
-        help="Ultralytics task. Defaults to the canonical pose pipeline; use detect only for explicit ablations.",
+        help="Ultralytics task. Defaults to the canonical detect + RTMPose pipeline; pose is a rollback/ablation build.",
     )
     parser.add_argument(
         "--model",

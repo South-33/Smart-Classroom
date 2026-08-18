@@ -12,6 +12,7 @@ import numpy as np
 from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker
 from smartcampus.edge.contracts import ControlRequest, ControlResponse
 from smartcampus.edge.config import (
+    apply_model_overrides,
     load_production_config,
     production_payload_from_legacy,
 )
@@ -21,7 +22,7 @@ from smartcampus.edge.metrics import RollingMetric
 from smartcampus.edge.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
 from smartcampus.edge.preview import PreviewItem, PreviewPublisher, annotate_preview
 from smartcampus.edge.scheduler import FramePacket, LatestFrameScheduler
-from smartcampus.body_pose import estimate_pose_direction, pose_allows_face_search
+from smartcampus.body_pose import estimate_pose_direction
 from smartcampus.frame_lease import FrameLease
 from jetson.tools import soak_jetson_kiosk_stack
 
@@ -129,6 +130,52 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.recognition.pose_calibration_path is None
     assert config.recognition.pose_max_nose_offset_ratio == 0.58
     assert config.recognition.max_face_attempts_per_batch == 1
+
+
+def test_runtime_model_overrides_are_validated_without_mutating_base_config(
+    tmp_path: Path,
+) -> None:
+    payload = production_payload_from_legacy(
+        {
+            "model": {
+                "face_backend": "adaface",
+                "yolo_model": "yolo26n-pose.engine",
+                "yolo_task": "pose",
+                "tracker": "pipeline/config/bytetrack_live.yaml",
+                "topdown_pose_model": None,
+            }
+        }
+    )
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    base = load_production_config(path)
+
+    effective = apply_model_overrides(
+        base,
+        {
+            "yolo_model": "yolo26n-detect.engine",
+            "yolo_task": "detect",
+            "tracker": "pipeline/config/fasttrack_live.yaml",
+            "topdown_pose_model": "rtmpose-t.onnx",
+            "topdown_detect_every": 2,
+            "topdown_pose_schedule": "skip",
+            "topdown_pose_cache_frames": 2,
+        },
+        base_dir=tmp_path,
+    )
+
+    assert base.app.model.yolo_task == "pose"
+    assert base.app.model.topdown_pose_model is None
+    assert effective.app.model.yolo_task == "detect"
+    assert effective.app.model.topdown_pose_model == "rtmpose-t.onnx"
+    assert effective.raw["model"]["tracker"] == "pipeline/config/fasttrack_live.yaml"
+
+    with pytest.raises(ValueError, match="requires model.yolo_task='detect'"):
+        apply_model_overrides(
+            base,
+            {"topdown_pose_model": "rtmpose-t.onnx"},
+            base_dir=tmp_path,
+        )
 
 
 def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) -> None:
@@ -405,8 +452,10 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
 
     status = json.loads((tmp_path / "ipc" / "status.json").read_text())
     assert status["state"] == "starting"
-    assert status["health"]["yolo_task"] == "pose"
+    assert status["health"]["yolo_task"] == "detect"
     assert status["health"]["yolo_model"] is None
+    assert status["health"]["human_pose_backend"] == "rtmpose_topdown"
+    assert status["health"]["topdown_pose_model"] == "pipeline/models/person/rtmpose-t-body7-256x192.onnx"
     assert status["passage"]["enabled"] is False
 
 
@@ -439,34 +488,6 @@ def test_pose_direction_is_conservative_and_camera_relative() -> None:
     assert estimate_pose_direction(keypoints, (20, 20, 180, 300)) == "FRONT"
     keypoints[0, 0] = 70
     assert estimate_pose_direction(keypoints, (20, 20, 180, 300)) == "CAMERA LEFT"
-
-
-def test_pose_face_pre_gate_requires_nose_and_both_eyes_from_a_reliable_pose() -> None:
-    keypoints = np.zeros((17, 3), dtype=np.float32)
-    keypoints[5] = (70, 160, 0.9)
-    keypoints[6] = (130, 160, 0.9)
-    keypoints[11] = (80, 290, 0.9)
-    keypoints[12] = (120, 290, 0.9)
-
-    assert pose_allows_face_search(keypoints) is False
-
-    keypoints[0] = (100, 85, 0.9)
-    keypoints[1] = (88, 80, 0.9)
-    assert pose_allows_face_search(keypoints, (20, 20, 180, 300)) is False
-
-    keypoints[2] = (112, 80, 0.9)
-    assert pose_allows_face_search(keypoints, (20, 20, 180, 300)) is True
-
-    keypoints[2] = (90, 80, 0.9)
-    assert pose_allows_face_search(keypoints, (20, 20, 180, 300)) is False
-
-
-def test_pose_face_pre_gate_preserves_scrfd_fallback_for_weak_pose() -> None:
-    keypoints = np.zeros((17, 3), dtype=np.float32)
-    keypoints[5] = (70, 160, 0.9)
-
-    assert pose_allows_face_search(keypoints) is None
-    assert pose_allows_face_search(None) is None
 
 
 def test_scheduler_never_emits_single_while_both_cameras_are_healthy() -> None:

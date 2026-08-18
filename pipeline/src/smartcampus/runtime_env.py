@@ -18,7 +18,7 @@ def configure_inference_process_environment() -> None:
     """Apply resource settings before NumPy, OpenCV, or model imports."""
 
     os.environ.setdefault("MALLOC_ARENA_MAX", "2")
-    # ByteTrack's Kalman filter works on tiny matrices. BLAS fan-out is slower
+    # The tracker Kalman filter works on tiny matrices. BLAS fan-out is slower
     # on the Orin and competes with TensorRT launch/postprocess work.
     for variable in _SINGLE_THREAD_ENV:
         os.environ[variable] = "1"

@@ -100,8 +100,8 @@ def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:
 
     assert "[System.IO.File]::WriteAllText($fileList" in sync_script
     assert '-join "`n") + "`n"' in sync_script
-    assert 'Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList)' in sync_script
-    assert "--force-local" not in sync_script
+    assert 'Invoke-JetsonNative "tar" @("--force-local", "-czf", $archive, "-T", $fileList)' in sync_script
+    assert "--force-local" in sync_script
     assert "Set-Content -LiteralPath $fileList" not in sync_script
     assert '        "web/.vercel/",' in sync_script
 
@@ -117,6 +117,16 @@ def test_remote_commands_stream_over_one_ssh_session() -> None:
     assert "$global:LASTEXITCODE = 0" in executor
     assert 'Invoke-JetsonNative "scp"' not in executor
     assert "smartcampus-jetson-exec-" not in executor
+
+
+def test_windows_selective_sync_is_non_destructive() -> None:
+    sync_script = (ROOT / "jetson/tools/jetson_sync.ps1").read_text(encoding="utf-8")
+
+    assert "function Test-SyncIncluded" in sync_script
+    assert '[string[]]$Only = @()' in sync_script
+    assert '$deleteFlag = if ($Only -and $Only.Count -gt 0) { "" } else { "--delete" }' in sync_script
+    assert 'Write-Host ("Selective sync    : {0}"' in sync_script
+    assert "Skipping Windows device-name entry from sync payload" in sync_script
 
 
 def test_windows_sync_never_copies_or_deletes_environment_files() -> None:
@@ -190,15 +200,22 @@ def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() ->
     assert "systemctl --user start" in prepare
     assert "jetson_prepare_adaface_engine.py" in prepare
     assert "jetson_prepare_yolo_engine.py" in prepare
-    assert "pipeline/models/person/yolo26n-pose.pt" in prepare
+    assert "pipeline/models/person/yolo26n.pt" in prepare
+    assert "pipeline/models/person/rtmpose-t-body7-256x192.onnx" in prepare
+    assert "a6c2f6a3896a4d51131d14d7a80a3d08b50f559af5a58a45d5b098aef510a70f" in prepare
+    assert "sha256sum --check --status" in prepare
     assert "pipeline/models/face/adaface_ir101_webface12m.pt" in prepare
+    assert "--task detect" in prepare
+    assert "--output yolo26n.engine" in prepare
 
 
 def test_smoke_test_checks_required_canonical_models() -> None:
     smoke = (ROOT / "jetson/tools/jetson_smoke_test.py").read_text(encoding="utf-8")
 
     assert "CANONICAL_ADAFACE_MODEL_SOURCE" in smoke
+    assert "CANONICAL_TOPDOWN_POSE_MODEL_SOURCE" in smoke
     assert 'ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE' in smoke
+    assert 'ROOT_DIR / CANONICAL_TOPDOWN_POSE_MODEL_SOURCE' in smoke
     assert 'ROOT_DIR / "models" / "face"' not in smoke
     assert '_missing_model_files(report["models"])' in smoke
     assert '"model_failures": model_failures' in smoke

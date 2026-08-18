@@ -105,6 +105,15 @@ def _arguments() -> argparse.Namespace:
         help="Optional enrollment registry for identity-score parity checks.",
     )
     parser.add_argument("--sample-fps", type=float, default=30.0)
+    parser.add_argument("--detector-model", type=Path)
+    parser.add_argument("--detector-task", choices=("detect", "pose"))
+    parser.add_argument("--tracker-config", type=Path)
+    parser.add_argument("--topdown-pose-model", type=Path)
+    parser.add_argument("--topdown-pose-input", nargs=2, type=int, default=(192, 256), metavar=("WIDTH", "HEIGHT"))
+    parser.add_argument("--topdown-detect-every", type=int, choices=(1, 2, 3, 4), default=2)
+    parser.add_argument("--topdown-pose-schedule", choices=("all", "skip"), default="skip")
+    parser.add_argument("--topdown-pose-cache-frames", type=int, default=2)
+    parser.add_argument("--topdown-adaptive-confirm", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--warmup-pairs", type=int, default=20)
     parser.add_argument("--max-pairs", type=int, default=400)
     parser.add_argument("--loop", action="store_true")
@@ -164,16 +173,41 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     config = load_config(args.config)
     native_fps = [float(capture.get(cv2.CAP_PROP_FPS) or args.sample_fps) for capture in captures]
     sample_every = [max(1, round(fps / max(1.0, args.sample_fps))) for fps in native_fps]
+    detector_model = (
+        str(args.detector_model.expanduser().resolve())
+        if args.detector_model is not None
+        else config.model.yolo_model
+    )
+    detector_task = args.detector_task or config.model.yolo_task
+    tracker_name = (
+        str(args.tracker_config.expanduser().resolve())
+        if args.tracker_config is not None
+        else config.model.tracker
+    )
     tracker = UltralyticsBatchedByteTracker(
-        model_name=config.model.yolo_model,
-        tracker_name=config.model.tracker,
+        model_name=detector_model,
+        tracker_name=tracker_name,
         confidence=config.model.person_confidence,
-        task=config.model.yolo_task,
+        task=detector_task,
         detector_max_side=config.model.detector_max_side,
         detector_iou=config.model.detector_iou,
         stream_count=2,
         frame_rate=round(args.sample_fps),
     )
+    if args.topdown_pose_model is not None:
+        if detector_task != "detect":
+            raise ValueError("--topdown-pose-model requires --detector-task detect")
+        from smartcampus.backends.rtmpose_topdown import RTMPoseTopDownTracker
+
+        tracker = RTMPoseTopDownTracker(
+            tracker,
+            pose_model=args.topdown_pose_model.expanduser().resolve(),
+            pose_input=(int(args.topdown_pose_input[0]), int(args.topdown_pose_input[1])),
+            detect_every=int(args.topdown_detect_every),
+            pose_schedule=str(args.topdown_pose_schedule),
+            pose_cache_frames=int(args.topdown_pose_cache_frames),
+            adaptive_confirm=bool(args.topdown_adaptive_confirm),
+        )
     embedder = AdaFaceEmbedder(
         det_size=config.model.face_det_size,
         providers=config.model.face_providers,
@@ -238,6 +272,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     quality_mismatch_examples: list[dict[str, object]] = []
     per_stream = [dict(counts), dict(counts)]
     paired_samples: list[dict[str, object]] = []
+    raw_calibration_samples: list[dict[str, object]] = []
     pair_index = 0
 
     try:
@@ -281,6 +316,22 @@ def run(args: argparse.Namespace) -> dict[str, object]:
                     if scrfd_detection is not None:
                         counts["scrfd_found"] += 1
                         stream_counts["scrfd_found"] += 1
+                        try:
+                            raw_pose_points = np.asarray(track.pose_keypoints, dtype=np.float32)[[1, 2, 0], :2]
+                        except (TypeError, ValueError, IndexError):
+                            raw_pose_points = np.empty((0, 2), dtype=np.float32)
+                        if raw_pose_points.shape == (3, 2) and np.isfinite(raw_pose_points).all():
+                            raw_calibration_samples.append(
+                                {
+                                    "stream": stream_index,
+                                    "pair_index": pair_index,
+                                    "track_id": int(track.track_id),
+                                    "person_bbox": list(track.bbox),
+                                    "pose_eye_nose": raw_pose_points.round(4).tolist(),
+                                    "scrfd_landmarks": _full_landmarks(scrfd_detection, offset).round(4).tolist(),
+                                    "pose_gate_result": "accepted" if pose_detection is not None else (pose_rejection or "unknown"),
+                                }
+                            )
                     if pose_detection is not None:
                         counts["pose_found"] += 1
                         stream_counts["pose_found"] += 1
@@ -466,6 +517,10 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "sample_fps": args.sample_fps,
         "warmup_pairs": args.warmup_pairs,
         "face_path": "scrfd-reference-vs-pose",
+        "detector_model": detector_model,
+        "detector_task": detector_task,
+        "tracker_config": tracker_name,
+        "topdown_pose_model": None if args.topdown_pose_model is None else str(args.topdown_pose_model),
         "pose_calibration": {
             "min_keypoint_confidence": float(args.pose_min_confidence),
             "min_eye_span_ratio": float(args.pose_min_eye_span_ratio),
@@ -478,6 +533,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "counts": counts,
         "per_stream": per_stream,
         "paired_samples": paired_samples,
+        "raw_calibration_samples": raw_calibration_samples,
         "pose_rejection_reasons": pose_rejection_reasons,
         "mismatch_examples": mismatch_examples,
         "quality_mismatch_examples": quality_mismatch_examples,

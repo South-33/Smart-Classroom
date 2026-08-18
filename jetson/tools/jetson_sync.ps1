@@ -29,6 +29,7 @@ param(
     [switch]$WithPipelineModels,
     [switch]$All,
     [string[]]$Exclude = @(),
+    [string[]]$Only = @(),
     [int]$LargeThresholdMB = 1024,
     [switch]$ForceLarge,
     [switch]$PlanOnly,
@@ -36,6 +37,12 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$Only = @(
+    $Only |
+        ForEach-Object { $_ -split "," } |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ }
+)
 
 . $PSScriptRoot\jetson_env.ps1
 $HostName = if ($HostName) { $HostName } else { $JetsonDefaults.HostName }
@@ -75,6 +82,23 @@ function Get-RelativeSyncPath {
         return Convert-ToSyncPath $full.Substring($root.Length).TrimStart("\", "/")
     }
     return Convert-ToSyncPath $FullName
+}
+
+function Test-SyncIncluded {
+    param(
+        [string]$RelativePath,
+        [bool]$IsDirectory
+    )
+    if (-not $Only -or $Only.Count -eq 0) { return $true }
+    $path = (Convert-ToSyncPath $RelativePath).TrimEnd("/")
+    foreach ($rawOnly in $Only) {
+        $selected = (Convert-ToSyncPath $rawOnly).TrimEnd("/")
+        if (-not $selected) { continue }
+        if ($path -eq $selected) { return $true }
+        if ($path.StartsWith($selected + "/")) { return $true }
+        if ($IsDirectory -and $selected.StartsWith($path + "/")) { return $true }
+    }
+    return $false
 }
 
 function Test-SyncExcluded {
@@ -165,9 +189,14 @@ function Get-SyncFiles {
             continue
         }
         foreach ($item in $items) {
+            if ($item.Name -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$') {
+                Write-Warning ("Skipping Windows device-name entry from sync payload: {0}" -f $item.Name)
+                continue
+            }
             $relative = Get-RelativeSyncPath $item.FullName
             if ($item.PSIsContainer) {
                 if (
+                    (Test-SyncIncluded -RelativePath $relative -IsDirectory:$true) -and
                     -not (Test-SyncExcluded -RelativePath $relative -IsDirectory:$true) -and
                     -not ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
                 ) {
@@ -175,7 +204,10 @@ function Get-SyncFiles {
                 }
                 continue
             }
-            if (-not (Test-SyncExcluded -RelativePath $relative -IsDirectory:$false)) {
+            if (
+                (Test-SyncIncluded -RelativePath $relative -IsDirectory:$false) -and
+                -not (Test-SyncExcluded -RelativePath $relative -IsDirectory:$false)
+            ) {
                 $item
             }
         }
@@ -208,6 +240,9 @@ try {
     $plan = Get-SyncPlan
     Write-Host ("Jetson sync target : {0}@{1}:{2}" -f $User, $HostName, $RemotePath)
     Write-Host ("Payload estimate   : {0} across {1} files" -f (Format-Bytes $plan.TotalBytes), $plan.Files.Count)
+    if ($Only -and $Only.Count -gt 0) {
+        Write-Host ("Selective sync    : {0}" -f (($Only | ForEach-Object { Convert-ToSyncPath $_ }) -join ", "))
+    }
     $largest = $plan.Files | Sort-Object Length -Descending | Select-Object -First $TopFiles
     if ($largest) {
         Write-Host "Largest included files:"
@@ -230,7 +265,7 @@ try {
     $fileListText = (($plan.Files | ForEach-Object { $_.Path }) -join "`n") + "`n"
     $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($fileList, $fileListText, $utf8NoBom)
-    Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList) "Could not create the Jetson sync archive"
+    Invoke-JetsonNative "tar" @("--force-local", "-czf", $archive, "-T", $fileList) "Could not create the Jetson sync archive"
     $archiveSize = (Get-Item -LiteralPath $archive).Length
     Write-Host ("Archive size       : {0}" -f (Format-Bytes $archiveSize))
 
@@ -279,7 +314,8 @@ try {
     }
 
     $remoteRsyncExcludes = ($deleteProtect | ForEach-Object { "--exclude=" + (Quote-ForRemoteShell $_) }) -join " "
-    $remoteCommand = "set -e; mkdir -p '$RemotePath'; rm -rf '$remoteStage'; mkdir -p '$remoteStage'; tar -xzf '$remoteArchive' -C '$remoteStage'; rsync -a --delete $remoteRsyncExcludes '$remoteStage'/ '$RemotePath'/; rm -rf '$remoteStage' '$remoteArchive'; find '$RemotePath' -maxdepth 1 -type f -name '*.ps1' -delete; echo synced '$RemotePath'"
+    $deleteFlag = if ($Only -and $Only.Count -gt 0) { "" } else { "--delete" }
+    $remoteCommand = "set -e; mkdir -p '$RemotePath'; rm -rf '$remoteStage'; mkdir -p '$remoteStage'; tar -xzf '$remoteArchive' -C '$remoteStage'; rsync -a $deleteFlag $remoteRsyncExcludes '$remoteStage'/ '$RemotePath'/; rm -rf '$remoteStage' '$remoteArchive'; find '$RemotePath' -maxdepth 1 -type f -name '*.ps1' -delete; echo synced '$RemotePath'"
     Invoke-JetsonNative "ssh" @("-i", $KeyPath, "-o", "ConnectTimeout=7", "-o", "StrictHostKeyChecking=accept-new", "$User@$HostName", $remoteCommand) "Jetson sync apply failed"
 }
 finally {

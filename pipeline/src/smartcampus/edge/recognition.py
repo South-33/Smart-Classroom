@@ -9,7 +9,7 @@ import numpy as np
 from ..config import AppConfig
 from ..face_quality import FaceQualityGate
 from ..identity import EnrollmentStore
-from ..body_pose import PoseKeypoints, pose_allows_face_search
+from ..body_pose import PoseKeypoints
 from ..types import FaceObservation, PersonTrack
 from ..utils import clamp_box
 
@@ -391,11 +391,15 @@ class RecognitionPipeline:
                 [ox, oy]
             )
             quality_started = time.perf_counter()
+            selected_path = str(
+                getattr(self.face_embedder, "last_selected_path", "scrfd")
+            )
             quality = self.quality_gate.evaluate(
                 frame=frame,
                 face_bbox=face_bbox,
                 face_crop=detection.crop,
                 landmarks=landmarks,
+                geometry_already_validated=selected_path == "pose",
             )
             quality_ms += (time.perf_counter() - quality_started) * 1000.0
             return quality, face_bbox, landmarks
@@ -415,15 +419,6 @@ class RecognitionPipeline:
         for track in ordered_tracks:
             state = self.states[track.track_id]
             if not self._should_check(state):
-                continue
-            if (
-                self.config.model.yolo_task == "pose"
-                and self.config.face.pose_face_pre_gate_enabled
-                and pose_allows_face_search(track.pose_keypoints, track.bbox) is False
-            ):
-                state.last_face_rejection = (
-                    "Pose pre-gate: no plausible nose and two-eye view"
-                )
                 continue
             if face_attempt_budget is not None and face_attempts >= face_attempt_budget:
                 break

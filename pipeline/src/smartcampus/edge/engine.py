@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass, field
+import hashlib
 import json
 import logging
 import os
@@ -22,7 +23,7 @@ from .batch_processing import (
     sha256_file,
     validate_model_batch_contract,
 )
-from .config import ProductionConfig, load_production_config
+from .config import ProductionConfig, apply_model_overrides, load_production_config
 from .contracts import ControlRequest, status_document
 from .control import ControlServer
 from .enrollment import EdgeEnrollmentService
@@ -45,7 +46,11 @@ from ..camera_reader_process import CameraReaderProcess
 from ..config import AppConfig
 from ..identity import EnrollmentRegistry
 from ..jetson_performance import JetsonPerformanceLease
-from ..pipeline_contract import CANONICAL_FACE_PATH_MODE, CANONICAL_YOLO_TASK
+from ..pipeline_contract import (
+    CANONICAL_FACE_PATH_MODE,
+    CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
+    CANONICAL_YOLO_TASK,
+)
 from ..preview_ipc import default_ipc_dir, remove_ipc_files, write_status
 from ..system_resources import (
     jetson_clock_snapshot,
@@ -344,12 +349,15 @@ class ProductionEngine:
         camera_a: int | None = None,
         camera_b: int | None = None,
         preview_fps: float | None = None,
+        model_overrides: dict[str, Any] | None = None,
     ) -> None:
         self.config_path = Path(config_path)
         self.registry_path = Path(registry_path)
         self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
         self.camera_overrides = {"A": camera_a, "B": camera_b}
         self.preview_fps = preview_fps
+        self.model_overrides = dict(model_overrides or {})
+        self.effective_config_sha256: str | None = None
         self.started_at = time.monotonic()
         self.stop_event = threading.Event()
         self.performance = JetsonPerformanceLease()
@@ -434,9 +442,23 @@ class ProductionEngine:
     def _initialize(self) -> None:
         if not self.config_path.is_file():
             raise FileNotFoundError(f"SmartCampus config does not exist: {self.config_path}")
-        self.production_config = load_production_config(self.config_path)
-        self.raw_config = self.production_config.raw
+        base_config = load_production_config(self.config_path)
+        self.production_config = apply_model_overrides(
+            base_config,
+            self.model_overrides,
+            base_dir=self.config_path.parent,
+        )
+        self.raw_config = deepcopy(self.production_config.raw)
         self.config = self.production_config.app
+        if self.model_overrides:
+            serialized = json.dumps(
+                self.raw_config,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            self.effective_config_sha256 = hashlib.sha256(serialized).hexdigest()
+        else:
+            self.effective_config_sha256 = sha256_file(self.config_path)
         if self.config.model.face_backend != "adaface":
             raise ValueError("The production engine requires the AdaFace/SCRFD backend")
         passage_policy = self.production_config.passage
@@ -492,7 +514,7 @@ class ProductionEngine:
             stream_indices=range(len(SLOT_IDS)),
             frame_rates=[nominal_fps[slot_id] for slot_id in SLOT_IDS],
             face_path_mode=recognition_policy.face_path_mode,
-            config_sha256=sha256_file(self.config_path),
+            config_sha256=str(self.effective_config_sha256),
             adapter_source_sha256=sha256_file(Path(__file__)),
             shared_module_sha256=sha256_file(Path(__file__).with_name("batch_processing.py")),
             warmup_policy="model wrappers warm during engine initialization; no replay warmup",
@@ -516,7 +538,7 @@ class ProductionEngine:
         from ..backends.pose_face_crop import PoseFaceCalibration, PoseKeypointFaceEmbedder
         from ..backends.ultralytics_batched import UltralyticsBatchedByteTracker
 
-        self.tracker = UltralyticsBatchedByteTracker(
+        base_tracker = UltralyticsBatchedByteTracker(
             model_name=self.config.model.yolo_model,
             tracker_name=self.config.model.tracker,
             confidence=self.config.model.person_confidence,
@@ -526,6 +548,20 @@ class ProductionEngine:
             stream_count=2,
             frame_rates=[nominal_fps["A"], nominal_fps["B"]],
         )
+        if self.config.model.topdown_pose_model is None:
+            self.tracker = base_tracker
+        else:
+            from ..backends.rtmpose_topdown import RTMPoseTopDownTracker
+
+            self.tracker = RTMPoseTopDownTracker(
+                base_tracker,
+                pose_model=self.config.model.topdown_pose_model,
+                pose_input=self.config.model.topdown_pose_input,
+                detect_every=self.config.model.topdown_detect_every,
+                pose_schedule=self.config.model.topdown_pose_schedule,
+                pose_cache_frames=self.config.model.topdown_pose_cache_frames,
+                adaptive_confirm=self.config.model.topdown_adaptive_confirm,
+            )
         self.face_embedder = AdaFaceEmbedder(
             det_size=self.config.model.face_det_size,
             providers=self.config.model.face_providers,
@@ -741,7 +777,7 @@ class ProductionEngine:
                 recognition_scheduler=self.recognition_scheduler,
             )
             # YOLO must describe model prediction only. track_frames also
-            # performs pose transfer and ByteTrack; timing that entire call
+            # performs pose transfer and tracking; timing that entire call
             # here double-counted tracking in the operator diagnostics.
             self.global_metrics.add("yolo_ms", self.tracker.last_predict_ms)
             self.global_metrics.add("yolo_predict_ms", self.tracker.last_predict_ms)
@@ -907,13 +943,13 @@ class ProductionEngine:
         The classifier sees only each camera's projected box/keypoints and a
         short local track history.  The reconciler is responsible for the
         capture-timestamped, cross-camera decision; no bird's-eye transform or
-        shared ByteTrack ID leaks into the learned model.
+        shared tracker ID leaks into the learned model.
         """
         if self.passage is None or self.production_config is None:
             return
         started = time.perf_counter()
         # A quiet scene still needs to retire temporal state.  Otherwise a
-        # long-running kiosk retains every historical ByteTrack ID until a
+        # long-running kiosk retains every historical tracker ID until a
         # person happens to be classified again.
         if prepared and self.motion_classifier is not None:
             self.motion_classifier.buffer.prune(
@@ -1106,6 +1142,18 @@ class ProductionEngine:
             "last_model_batch_input": self._last_model_batch_input,
             "yolo_task": CANONICAL_YOLO_TASK if model_config is None else model_config.yolo_task,
             "yolo_model": None if model_config is None else model_config.yolo_model,
+            "human_pose_backend": (
+                "rtmpose_topdown"
+                if model_config is None or model_config.topdown_pose_model is not None
+                else "yolo_pose"
+            ),
+            "topdown_pose_model": (
+                CANONICAL_TOPDOWN_POSE_MODEL_SOURCE
+                if model_config is None
+                else model_config.topdown_pose_model
+            ),
+            "model_overrides": dict(self.model_overrides),
+            "effective_config_sha256": self.effective_config_sha256,
             "face_path_mode": (
                 CANONICAL_FACE_PATH_MODE
                 if self.production_config is None

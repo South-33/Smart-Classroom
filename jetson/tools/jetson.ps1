@@ -224,7 +224,7 @@ switch ($Action) {
         $checkScript = Get-CheckScript
         $remoteDeploy = @"
 echo '[3/$phaseCount] Refreshing the ignored Jetson production config'
-# Passage development and the production UI consume YOLO26 pose keypoints.
+# Prepare the canonical detector, top-down pose, and face runtime artifacts.
 bash jetson/tools/prepare_production_models.sh
 echo '[4/$phaseCount] Refreshing systemd service launchers'
 bash jetson/tools/install_jetson_kiosk_services.sh --engine-only

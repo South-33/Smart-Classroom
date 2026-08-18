@@ -110,6 +110,25 @@ def test_pose_face_detection_rejects_weak_keypoints_before_alignment() -> None:
     assert rejection == "Pose face keypoints below confidence"
 
 
+def test_pose_face_detection_requires_20px_raw_eye_span() -> None:
+    frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
+    points = list(_pose_points())
+    points[1] = (310.0, 205.0, 0.95)
+    points[2] = (329.0, 205.0, 0.95)
+    track = PersonTrack(7, (190, 150, 450, 650), 0.9, 0, "person", tuple(points))
+
+    detection, rejection = pose_face_detection(frame, track, FaceConfig())
+
+    assert detection is None
+    assert rejection == "Pose eyes too close"
+
+    points[2] = (330.0, 205.0, 0.95)
+    track = PersonTrack(7, (190, 150, 450, 650), 0.9, 0, "person", tuple(points))
+    detection, rejection = pose_face_detection(frame, track, FaceConfig())
+    assert rejection is None
+    assert detection is not None
+
+
 def test_pose_face_detection_can_gate_profile_geometry() -> None:
     frame = np.full((720, 1280, 3), 128, dtype=np.uint8)
     points = list(_pose_points())

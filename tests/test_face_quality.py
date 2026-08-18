@@ -89,3 +89,36 @@ def test_face_quality_rejects_tiny_face() -> None:
 
     assert result.usable_for_face_id is False
     assert "face_too_small" in result.reasons
+
+
+def test_pose_validated_geometry_is_not_rejected_twice() -> None:
+    gate = FaceQualityGate(FaceQualityConfig())
+    frame = np.full((180, 180, 3), 127, dtype=np.uint8)
+
+    result = gate.evaluate(
+        frame=frame,
+        face_bbox=(40, 35, 70, 65),
+        face_crop=_crop(48),
+        landmarks=_landmarks(40, 35),
+        geometry_already_validated=True,
+    )
+
+    assert result.usable_for_face_id is True
+    assert "face_too_small" not in result.reasons
+    assert "eyes_too_close" not in result.reasons
+
+
+def test_pose_validated_geometry_still_rejects_catastrophic_image_quality() -> None:
+    gate = FaceQualityGate(FaceQualityConfig())
+    frame = np.zeros((180, 180, 3), dtype=np.uint8)
+
+    result = gate.evaluate(
+        frame=frame,
+        face_bbox=(40, 35, 136, 131),
+        face_crop=np.full((96, 96, 3), 10, dtype=np.uint8),
+        landmarks=_landmarks(),
+        geometry_already_validated=True,
+    )
+
+    assert result.usable_for_face_id is False
+    assert "too_dark_flat" in result.reasons

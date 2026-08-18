@@ -1,13 +1,19 @@
 {
   "version": 1,
   "model": {
-    "yolo_model": "pipeline/models/person/yolo26n-pose.pt",
-    "yolo_task": "pose",
-    "tracker": "pipeline/config/bytetrack_live.yaml",
-    "person_confidence": 0.25,
-    "detector_iou": 0.7,
-    "detector_max_side": 608,
+    "yolo_model": "pipeline/models/person/yolo26n.pt",
+    "yolo_task": "detect",
+    "tracker": "pipeline/config/fasttrack_live.yaml",
+    "person_confidence": 0.18,
+    "detector_iou": 0.78,
+    "detector_max_side": 640,
     "track_bbox_smoothing_beta": 0.45,
+    "topdown_pose_model": "pipeline/models/person/rtmpose-t-body7-256x192.onnx",
+    "topdown_pose_input": [192, 256],
+    "topdown_detect_every": 2,
+    "topdown_pose_schedule": "skip",
+    "topdown_pose_cache_frames": 2,
+    "topdown_adaptive_confirm": true,
     "face_backend": "adaface",
     "face_det_size": [
       320,
@@ -32,7 +38,6 @@
     "face_check_interval": 3,
     "face_check_backoff_after": 3,
     "face_check_max_interval": 24,
-    "pose_face_pre_gate_enabled": true,
     "enrollment_pose": {
       "enabled": true,
       "frontal_yaw_max_deg": 12.0,
@@ -66,12 +71,13 @@
     "min_quality_score_for_face_id": 0.6
   },
   "recognition": {
-    "face_path_mode": "scrfd",
+    "face_path_mode": "pose",
     "pose_calibration_path": null,
     "pose_min_keypoint_confidence": 0.45,
     "pose_min_eye_span_ratio": 0.025,
-    "pose_max_nose_offset_ratio": null,
-    "pose_max_calibration_disagreement_ratio": 0.3
+    "pose_max_nose_offset_ratio": 0.58,
+    "pose_max_calibration_disagreement_ratio": null,
+    "max_face_attempts_per_batch": 1
   },
   "camera": {
     "camera_role": "standalone",

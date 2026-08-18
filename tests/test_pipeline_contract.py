@@ -3,28 +3,60 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import yaml
+
 from smartcampus.pipeline_contract import (
     CANONICAL_ADAFACE_MODEL_SOURCE,
     CANONICAL_DETECTOR_MAX_SIDE,
-    CANONICAL_FACE_PATH_MODE,
     CANONICAL_FACE_DET_SIZE,
+    CANONICAL_FACE_PATH_MODE,
+    CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
+    CANONICAL_TOPDOWN_DETECT_EVERY,
+    CANONICAL_TOPDOWN_POSE_CACHE_FRAMES,
+    CANONICAL_TOPDOWN_POSE_INPUT,
+    CANONICAL_TOPDOWN_POSE_MODEL_NAME,
+    CANONICAL_TOPDOWN_POSE_SCHEDULE,
+    CANONICAL_TRACKER_CONFIG,
     CANONICAL_YOLO_TASK,
     adaface_model_matches_contract,
     canonical_pipeline_issues,
     check_config_payload,
     detector_model_matches_contract,
+    topdown_pose_model_matches_contract,
+    tracker_config_matches_contract,
 )
 
 
+def _canonical_kwargs() -> dict[str, object]:
+    return {
+        "yolo_model": "pipeline/models/person/yolo26n.pt",
+        "yolo_task": CANONICAL_YOLO_TASK,
+        "detector_max_side": CANONICAL_DETECTOR_MAX_SIDE,
+        "tracker": CANONICAL_TRACKER_CONFIG,
+        "topdown_pose_model": f"pipeline/models/person/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}",
+        "topdown_pose_input": CANONICAL_TOPDOWN_POSE_INPUT,
+        "topdown_detect_every": CANONICAL_TOPDOWN_DETECT_EVERY,
+        "topdown_pose_schedule": CANONICAL_TOPDOWN_POSE_SCHEDULE,
+        "topdown_pose_cache_frames": CANONICAL_TOPDOWN_POSE_CACHE_FRAMES,
+        "topdown_adaptive_confirm": CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
+        "adaface_model_path": CANONICAL_ADAFACE_MODEL_SOURCE,
+        "face_det_size": CANONICAL_FACE_DET_SIZE,
+        "face_path_mode": CANONICAL_FACE_PATH_MODE,
+    }
+
+
 def test_contract_accepts_portable_and_jetson_artifacts() -> None:
-    assert detector_model_matches_contract("pipeline/models/person/yolo26n-pose.pt")
-    assert detector_model_matches_contract("/home/jetson/SmartCampus/yolo26n-pose.engine")
-    assert not detector_model_matches_contract("pipeline/models/person/yolo26n.pt")
-    assert not detector_model_matches_contract("pipeline/models/person/yolo26s.pt")
-    assert adaface_model_matches_contract(CANONICAL_ADAFACE_MODEL_SOURCE)
-    assert adaface_model_matches_contract(
-        "/home/jetson/SmartCampus/pipeline/models/face/adaface_ir101_webface12m.pt"
+    assert detector_model_matches_contract("pipeline/models/person/yolo26n.pt")
+    assert detector_model_matches_contract("/home/jetson/SmartCampus/yolo26n.engine")
+    assert not detector_model_matches_contract("pipeline/models/person/yolo26n-pose.pt")
+    assert tracker_config_matches_contract("pipeline/config/fasttrack_live.yaml")
+    assert tracker_config_matches_contract("/home/jetson/SmartCampus/pipeline/config/fasttrack_live.yaml")
+    assert not tracker_config_matches_contract("pipeline/config/bytetrack_live.yaml")
+    assert topdown_pose_model_matches_contract(
+        f"/home/jetson/SmartCampus/pipeline/models/person/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}"
     )
+    assert not topdown_pose_model_matches_contract("rtmpose-s-body7-256x192.onnx")
+    assert adaface_model_matches_contract(CANONICAL_ADAFACE_MODEL_SOURCE)
     assert not adaface_model_matches_contract("pipeline/models/face/adaface_ir101_ms1mv2.pt")
 
 
@@ -36,29 +68,67 @@ def test_repo_portable_config_matches_canonical_pipeline() -> None:
     assert result["issues"] == []
 
 
-def test_detect_only_pipeline_is_reported_as_noncanonical() -> None:
-    issues = canonical_pipeline_issues(
-        yolo_model="pipeline/models/person/yolo26n.pt",
-        yolo_task="detect",
-        detector_max_side=800,
-        adaface_model_path=CANONICAL_ADAFACE_MODEL_SOURCE,
-        face_det_size=(640, 640),
-        face_path_mode=CANONICAL_FACE_PATH_MODE,
+def test_fasttrack_production_settings_are_locked() -> None:
+    root = Path(__file__).resolve().parents[1]
+    payload = yaml.safe_load((root / CANONICAL_TRACKER_CONFIG).read_text(encoding="utf-8"))
+
+    assert payload == {
+        "tracker_type": "fasttrack",
+        "track_high_thresh": 0.30,
+        "track_low_thresh": 0.05,
+        "new_track_thresh": 0.30,
+        "track_buffer": 45,
+        "match_thresh": 0.8,
+        "fuse_score": False,
+        "reset_velocity_offset_occ": 5,
+        "reset_pos_offset_occ": 3,
+        "enlarge_bbox_occ": 1.1,
+        "dampen_motion_occ": 0.5,
+        "active_occ_to_lost_thresh": 10,
+        "occ_cover_thresh": 0.7,
+        "occ_reappear_window": 40,
+        "init_iou_suppress": 0.50,
+    }
+
+
+def test_old_pose_pipeline_is_reported_as_noncanonical() -> None:
+    kwargs = _canonical_kwargs()
+    kwargs.update(
+        yolo_model="pipeline/models/person/yolo26n-pose.pt",
+        yolo_task="pose",
+        tracker="pipeline/config/bytetrack_live.yaml",
+        topdown_pose_model=None,
     )
-    assert len(issues) == 4
-    assert any("model" in issue for issue in issues)
-    assert any(CANONICAL_YOLO_TASK in issue for issue in issues)
-    assert any(str(CANONICAL_DETECTOR_MAX_SIDE) in issue for issue in issues)
-    assert any(str(list(CANONICAL_FACE_DET_SIZE)) in issue for issue in issues)
+
+    issues = canonical_pipeline_issues(**kwargs)
+
+    assert any("detector model" in issue for issue in issues)
+    assert any("yolo task" in issue for issue in issues)
+    assert any("tracker" in issue for issue in issues)
+    assert any("topdown pose model" in issue for issue in issues)
+
+
+def test_topdown_schedule_regression_is_reported_as_noncanonical() -> None:
+    kwargs = _canonical_kwargs()
+    kwargs.update(
+        topdown_detect_every=3,
+        topdown_pose_schedule="all",
+        topdown_pose_cache_frames=0,
+        topdown_adaptive_confirm=False,
+    )
+
+    issues = canonical_pipeline_issues(**kwargs)
+
+    assert any("topdown_detect_every" in issue for issue in issues)
+    assert any("topdown_pose_schedule" in issue for issue in issues)
+    assert any("topdown_pose_cache_frames" in issue for issue in issues)
+    assert any("topdown_adaptive_confirm" in issue for issue in issues)
 
 
 def test_wrong_adaface_checkpoint_is_reported_as_noncanonical() -> None:
-    issues = canonical_pipeline_issues(
-        yolo_model="pipeline/models/person/yolo26n-pose.pt",
-        yolo_task=CANONICAL_YOLO_TASK,
-        detector_max_side=CANONICAL_DETECTOR_MAX_SIDE,
-        adaface_model_path="pipeline/models/face/adaface_ir101_ms1mv2.pt",
-        face_det_size=CANONICAL_FACE_DET_SIZE,
-        face_path_mode=CANONICAL_FACE_PATH_MODE,
-    )
+    kwargs = _canonical_kwargs()
+    kwargs["adaface_model_path"] = "pipeline/models/face/adaface_ir101_ms1mv2.pt"
+
+    issues = canonical_pipeline_issues(**kwargs)
+
     assert issues == ["AdaFace model must be 'adaface_ir101_webface12m.pt'"]

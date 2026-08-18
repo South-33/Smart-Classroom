@@ -2,6 +2,7 @@ This is the project's AGENTS.md
 
 # Working memory
 - Documentation has strict ownership: root `README.md` is user/project-facing; `docs/engineering.md` contains only non-obvious internal engineering rules; `docs/cameras.md` owns all camera knowledge; `jetson/jetson.md` owns device operations. Do not add a doc unless the information is useful enough to maintain.
+- Proactively maintain `docs/engineering.md` as living engineering memory. When work establishes or changes a durable decision, invariant, rejected path, benchmark protocol, sharp trap, or rerun trigger, update the doc in the same task without waiting to be asked. Prefer replacing/pruning stale guidance over appending an experiment diary; raw logs and transient numbers stay in evidence artifacts unless they explain a lasting decision.
 - Keep exactly one tracked project `AGENTS.md`, at repository root. Use it for working memory, sharp traps, current decisions, and facts worth remembering—not polished project documentation.
 - There is one production inference implementation under `pipeline/src/smartcampus/`. Previews, benchmarks, replay tools, and Jetson production must reuse it; never create a convenient second YOLO/SCRFD/AdaFace stack. Run `dev.ps1 pipeline check` when pipeline equivalence matters.
 - The production engine is the sole camera/model owner. Operator and kiosk processes are IPC clients and must not instantiate inference or capture stacks.

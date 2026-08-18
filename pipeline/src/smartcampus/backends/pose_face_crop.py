@@ -29,6 +29,7 @@ from .adaface_embedder import _FaceDetection, AdaFaceEmbedder
 POSE_NOSE = 0
 POSE_LEFT_EYE = 1
 POSE_RIGHT_EYE = 2
+MIN_POSE_EYE_SPAN_PX = 20.0
 
 # AdaFace uses the ArcFace 112x112 landmark convention.  The source landmarks
 # are intentionally kept to eyes+nose for the pose experiment; the two mouth
@@ -358,7 +359,7 @@ def pose_face_detection(
     track_width = max(1.0, float(track.bbox[2] - track.bbox[0]))
     eye_span = float(np.linalg.norm(source[0] - source[1]))
     if eye_span < max(
-        float(face_config.min_face_size) * 0.4,
+        MIN_POSE_EYE_SPAN_PX,
         track_width * calibration.min_eye_span_ratio,
     ):
         return None, "Pose eyes too close"

@@ -56,7 +56,7 @@ class TrackObservation:
     ``doorway_position`` is a site-calibrated floor coordinate along the
     doorway, normalized to 0..1. It is optional while a site is uncalibrated.
     The learned motion model consumes these observations; it never receives a
-    cross-camera track identifier because ByteTrack IDs are local to a camera.
+    cross-camera track identifier because tracker IDs are local to a camera.
     """
 
     slot_id: str

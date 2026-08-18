@@ -10,6 +10,13 @@ from .pipeline_contract import (
     CANONICAL_DETECTOR_MAX_SIDE,
     CANONICAL_DETECTOR_SOURCE,
     CANONICAL_FACE_DET_SIZE,
+    CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
+    CANONICAL_TOPDOWN_DETECT_EVERY,
+    CANONICAL_TOPDOWN_POSE_CACHE_FRAMES,
+    CANONICAL_TOPDOWN_POSE_INPUT,
+    CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
+    CANONICAL_TOPDOWN_POSE_SCHEDULE,
+    CANONICAL_TRACKER_CONFIG,
     CANONICAL_YOLO_TASK,
 )
 
@@ -28,11 +35,17 @@ DEFAULT_CAMERA_PREFERRED_FPS = (30.0, 25.0, 20.0, 15.0)
 class ModelConfig:
     yolo_model: str = CANONICAL_DETECTOR_SOURCE
     yolo_task: str = CANONICAL_YOLO_TASK
-    tracker: str = "pipeline/config/bytetrack_live.yaml"
+    tracker: str = CANONICAL_TRACKER_CONFIG
     person_confidence: float = 0.18
     detector_iou: float = 0.78
     detector_max_side: int = CANONICAL_DETECTOR_MAX_SIDE
     track_bbox_smoothing_beta: float = 0.45
+    topdown_pose_model: str | None = CANONICAL_TOPDOWN_POSE_MODEL_SOURCE
+    topdown_pose_input: tuple[int, int] = CANONICAL_TOPDOWN_POSE_INPUT
+    topdown_detect_every: int = CANONICAL_TOPDOWN_DETECT_EVERY
+    topdown_pose_schedule: str = CANONICAL_TOPDOWN_POSE_SCHEDULE
+    topdown_pose_cache_frames: int = CANONICAL_TOPDOWN_POSE_CACHE_FRAMES
+    topdown_adaptive_confirm: bool = CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM
     face_backend: str = "adaface"
     face_det_size: tuple[int, int] = CANONICAL_FACE_DET_SIZE
     face_providers: tuple[str, ...] = ("CUDAExecutionProvider", "CPUExecutionProvider")
@@ -68,7 +81,6 @@ class FaceConfig:
     face_check_interval: int = 3
     face_check_backoff_after: int = 3
     face_check_max_interval: int = 24
-    pose_face_pre_gate_enabled: bool = True
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
 
@@ -307,15 +319,39 @@ def _parse_controls(value: object, default: dict[str, int | float | bool]):
 
 def _parse_model(payload: Mapping[str, Any]) -> ModelConfig:
     default = ModelConfig()
+    yolo_task = str(payload.get("yolo_task", default.yolo_task)).strip().lower()
+    if "topdown_pose_model" in payload:
+        raw_topdown_pose_model = payload["topdown_pose_model"]
+    else:
+        raw_topdown_pose_model = default.topdown_pose_model if yolo_task == "detect" else None
     return ModelConfig(
         yolo_model=str(payload.get("yolo_model", default.yolo_model)),
-        yolo_task=str(payload.get("yolo_task", default.yolo_task)).strip().lower(),
+        yolo_task=yolo_task,
         tracker=str(payload.get("tracker", default.tracker)),
         person_confidence=float(payload.get("person_confidence", default.person_confidence)),
         detector_iou=float(payload.get("detector_iou", default.detector_iou)),
         detector_max_side=int(payload.get("detector_max_side", default.detector_max_side)),
         track_bbox_smoothing_beta=float(
             payload.get("track_bbox_smoothing_beta", default.track_bbox_smoothing_beta)
+        ),
+        topdown_pose_model=(
+            None if raw_topdown_pose_model is None else str(raw_topdown_pose_model)
+        ),
+        topdown_pose_input=tuple(
+            int(value)
+            for value in payload.get("topdown_pose_input", default.topdown_pose_input)
+        ),
+        topdown_detect_every=int(
+            payload.get("topdown_detect_every", default.topdown_detect_every)
+        ),
+        topdown_pose_schedule=str(
+            payload.get("topdown_pose_schedule", default.topdown_pose_schedule)
+        ).strip().lower(),
+        topdown_pose_cache_frames=int(
+            payload.get("topdown_pose_cache_frames", default.topdown_pose_cache_frames)
+        ),
+        topdown_adaptive_confirm=bool(
+            payload.get("topdown_adaptive_confirm", default.topdown_adaptive_confirm)
         ),
         face_backend=str(payload.get("face_backend", default.face_backend)),
         face_det_size=tuple(int(value) for value in payload.get("face_det_size", default.face_det_size)),
@@ -367,12 +403,6 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
             payload.get(
                 "face_check_max_interval",
                 default.face_check_max_interval,
-            )
-        ),
-        pose_face_pre_gate_enabled=bool(
-            payload.get(
-                "pose_face_pre_gate_enabled",
-                default.pose_face_pre_gate_enabled,
             )
         ),
         enrollment_pose=pose,
@@ -505,6 +535,11 @@ def _resolve_paths(config: AppConfig, base_dir: Path) -> None:
         base_dir,
         preserve_alias=True,
     )
+    config.model.topdown_pose_model = _resolve_path(
+        config.model.topdown_pose_model,
+        base_dir,
+        preserve_alias=True,
+    )
     config.model.adaface_model_path = _resolve_path(
         config.model.adaface_model_path,
         base_dir,
@@ -527,6 +562,16 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("model.detector_max_side must be >= 32")
     if not 0.0 < model.track_bbox_smoothing_beta <= 1.0:
         raise ValueError("model.track_bbox_smoothing_beta must be in (0, 1]")
+    if len(model.topdown_pose_input) != 2 or min(model.topdown_pose_input) < 32:
+        raise ValueError("model.topdown_pose_input must contain two values >= 32")
+    if model.topdown_detect_every < 1:
+        raise ValueError("model.topdown_detect_every must be >= 1")
+    if model.topdown_pose_schedule not in {"all", "skip"}:
+        raise ValueError("model.topdown_pose_schedule must be 'all' or 'skip'")
+    if model.topdown_pose_cache_frames < 0:
+        raise ValueError("model.topdown_pose_cache_frames must be >= 0")
+    if model.topdown_pose_model is not None and model.yolo_task != "detect":
+        raise ValueError("model.topdown_pose_model requires model.yolo_task='detect'")
     if model.face_backend != "adaface":
         raise ValueError("model.face_backend must be 'adaface'")
     if len(model.face_det_size) != 2 or min(model.face_det_size) < 32:

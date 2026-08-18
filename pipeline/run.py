@@ -41,7 +41,43 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--camera-a", type=int)
     parser.add_argument("--camera-b", type=int)
     parser.add_argument("--preview-fps", type=float)
+    parser.add_argument("--detector-model", type=Path)
+    parser.add_argument("--detector-task", choices=("detect", "pose"))
+    parser.add_argument("--tracker-config", type=Path)
+    parser.add_argument("--topdown-pose-model", type=Path)
+    parser.add_argument("--topdown-pose-input", nargs=2, type=int, metavar=("WIDTH", "HEIGHT"))
+    parser.add_argument("--topdown-detect-every", type=int)
+    parser.add_argument("--topdown-pose-schedule", choices=("all", "skip"))
+    parser.add_argument("--topdown-pose-cache-frames", type=int)
+    parser.add_argument(
+        "--topdown-adaptive-confirm",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+    )
     return parser.parse_args()
+
+
+def _model_overrides(args: argparse.Namespace) -> dict[str, object]:
+    overrides: dict[str, object] = {}
+    if args.detector_model is not None:
+        overrides["yolo_model"] = str(args.detector_model.expanduser().resolve())
+    if args.detector_task is not None:
+        overrides["yolo_task"] = str(args.detector_task)
+    if args.tracker_config is not None:
+        overrides["tracker"] = str(args.tracker_config)
+    if args.topdown_pose_model is not None:
+        overrides["topdown_pose_model"] = str(args.topdown_pose_model.expanduser().resolve())
+    if args.topdown_pose_input is not None:
+        overrides["topdown_pose_input"] = [int(value) for value in args.topdown_pose_input]
+    if args.topdown_detect_every is not None:
+        overrides["topdown_detect_every"] = int(args.topdown_detect_every)
+    if args.topdown_pose_schedule is not None:
+        overrides["topdown_pose_schedule"] = str(args.topdown_pose_schedule)
+    if args.topdown_pose_cache_frames is not None:
+        overrides["topdown_pose_cache_frames"] = int(args.topdown_pose_cache_frames)
+    if args.topdown_adaptive_confirm is not None:
+        overrides["topdown_adaptive_confirm"] = bool(args.topdown_adaptive_confirm)
+    return overrides
 
 
 def main() -> None:
@@ -54,6 +90,7 @@ def main() -> None:
         camera_a=args.camera_a,
         camera_b=args.camera_b,
         preview_fps=args.preview_fps,
+        model_overrides=_model_overrides(args),
     )
     signal.signal(signal.SIGINT, engine.request_stop)
     signal.signal(signal.SIGTERM, engine.request_stop)

@@ -18,6 +18,7 @@ from smartcampus.logging_config import preload_onnxruntime  # noqa: E402
 from smartcampus.pipeline_contract import (  # noqa: E402
     CANONICAL_ADAFACE_MODEL_SOURCE,
     CANONICAL_DETECTOR_SOURCE,
+    CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
 )
 
 
@@ -109,7 +110,8 @@ def _jetson_release_info() -> dict[str, Any]:
 
 def _model_file_info() -> dict[str, Any]:
     paths = {
-        "canonical_yolo_pose": ROOT_DIR / CANONICAL_DETECTOR_SOURCE,
+        "canonical_yolo_detect": ROOT_DIR / CANONICAL_DETECTOR_SOURCE,
+        "canonical_rtmpose_t": ROOT_DIR / CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
         "adaface_ir101_webface12m": ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE,
     }
     return {

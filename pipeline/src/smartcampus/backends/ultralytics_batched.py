@@ -57,6 +57,7 @@ class UltralyticsBatchedByteTracker:
             from ultralytics import YOLO
             from ultralytics.trackers.bot_sort import BOTSORT
             from ultralytics.trackers.byte_tracker import BYTETracker
+            from ultralytics.trackers.fast_tracker import FASTTracker
             from ultralytics.trackers.track import YAML, check_yaml
             from ultralytics.utils import IterableSimpleNamespace
         except ImportError as exc:
@@ -91,6 +92,7 @@ class UltralyticsBatchedByteTracker:
         tracker_types = {
             "bytetrack": BYTETracker,
             "botsort": BOTSORT,
+            "fasttrack": FASTTracker,
         }
         if tracker_type not in tracker_types:
             raise ValueError(

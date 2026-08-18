@@ -8,10 +8,10 @@ from jetson.tools import jetson_prepare_yolo_engine
 from jetson.tools.jetson_prepare_yolo_engine import parse_args, write_runtime_config
 
 
-def test_engine_builder_defaults_to_canonical_pose_pipeline(monkeypatch) -> None:
+def test_engine_builder_defaults_to_canonical_topdown_pipeline(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["jetson_prepare_yolo_engine.py"])
     args = parse_args()
-    assert args.task == "pose"
+    assert args.task == "detect"
     assert args.detector_max_side == 640
     assert args.face_det_size == 320
 
@@ -26,7 +26,7 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
         base_config_path=base_config,
         output_config_path=output,
         engine_path=tmp_path / "yolo.engine",
-        yolo_task="pose",
+        yolo_task="detect",
         face_det_size=320,
     )
 
@@ -42,12 +42,18 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
         base_config_path=base_config,
         output_config_path=output,
         engine_path=tmp_path / "yolo.engine",
-        yolo_task="pose",
+        yolo_task="detect",
         face_det_size=320,
     )
 
     generated = json.loads(output.read_text(encoding="utf-8"))
     assert generated["model"]["detector_max_side"] == 640
+    assert Path(generated["model"]["tracker"]).name == "fasttrack_live.yaml"
+    assert Path(generated["model"]["topdown_pose_model"]).name == "rtmpose-t-body7-256x192.onnx"
+    assert generated["model"]["topdown_detect_every"] == 2
+    assert generated["model"]["topdown_pose_schedule"] == "skip"
+    assert generated["model"]["topdown_pose_cache_frames"] == 2
+    assert generated["model"]["topdown_adaptive_confirm"] is True
     controls = generated["camera"]["profiles"][
         "jetson_arducam_b0497_1080p60_yuyv"
     ]["uvc_controls"]
@@ -93,7 +99,7 @@ def test_runtime_config_enables_only_a_complete_adaface_engine(
         "base_config_path": Path(__file__).resolve().parents[1] / "config.json",
         "output_config_path": output,
         "engine_path": tmp_path / "yolo.engine",
-        "yolo_task": "pose",
+        "yolo_task": "detect",
         "face_det_size": 320,
     }
 

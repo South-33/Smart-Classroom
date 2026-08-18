@@ -31,6 +31,7 @@ class FaceQualityGate:
         face_bbox: tuple[int, int, int, int],
         face_crop: np.ndarray,
         landmarks: np.ndarray | None = None,
+        geometry_already_validated: bool = False,
     ) -> FaceQualityResult:
         if not self.config.enabled:
             return FaceQualityResult(
@@ -92,14 +93,15 @@ class FaceQualityGate:
         }
 
         reasons: list[str] = []
-        if min_face_side < self.config.min_face_box_px:
-            reasons.append("face_too_small")
-        if eye_distance is None or eye_distance < self.config.min_inter_eye_distance_px:
-            reasons.append("eyes_too_close")
-        if not landmarks_ok or landmark_spread_ratio is None or landmark_spread_ratio < 0.16:
-            reasons.append("bad_landmarks")
-        if nose_offset_ratio is not None and nose_offset_ratio > self.config.max_nose_offset_ratio:
-            reasons.append("profile_or_cheek")
+        if not geometry_already_validated:
+            if min_face_side < self.config.min_face_box_px:
+                reasons.append("face_too_small")
+            if eye_distance is None or eye_distance < self.config.min_inter_eye_distance_px:
+                reasons.append("eyes_too_close")
+            if not landmarks_ok or landmark_spread_ratio is None or landmark_spread_ratio < 0.16:
+                reasons.append("bad_landmarks")
+            if nose_offset_ratio is not None and nose_offset_ratio > self.config.max_nose_offset_ratio:
+                reasons.append("profile_or_cheek")
         if edge_touch_ratio > self.config.max_crop_edge_touch_ratio:
             reasons.append("crop_cut_off")
         if laplacian_var < self.config.blur_laplacian_reject_below:
@@ -121,9 +123,6 @@ class FaceQualityGate:
             reasons.append("too_dark_flat")
 
         scores = [
-            _ramp(float(min_face_side), self.config.min_face_box_px, self.config.min_face_box_px * 2.0),
-            _ramp(float(eye_distance or 0.0), self.config.min_inter_eye_distance_px, self.config.min_inter_eye_distance_px * 2.0),
-            _inverse_ramp(float(nose_offset_ratio or 0.0), self.config.max_nose_offset_ratio, self.config.max_nose_offset_ratio * 1.7),
             _inverse_ramp(float(edge_touch_ratio), self.config.max_crop_edge_touch_ratio, min(1.0, self.config.max_crop_edge_touch_ratio * 3.0 + 0.02)),
             _ramp(laplacian_var, self.config.blur_laplacian_reject_below, self.config.blur_laplacian_good_above),
             _exposure_score(mean_luma, self.config.mean_luma_reject_below, self.config.mean_luma_reject_above),
@@ -132,6 +131,12 @@ class FaceQualityGate:
             _inverse_ramp(black_clip_ratio, self.config.black_clip_ratio_reject_above, 1.0),
             _inverse_ramp(white_clip_ratio, self.config.white_clip_ratio_reject_above, 1.0),
         ]
+        if not geometry_already_validated:
+            scores[:0] = [
+                _ramp(float(min_face_side), self.config.min_face_box_px, self.config.min_face_box_px * 2.0),
+                _ramp(float(eye_distance or 0.0), self.config.min_inter_eye_distance_px, self.config.min_inter_eye_distance_px * 2.0),
+                _inverse_ramp(float(nose_offset_ratio or 0.0), self.config.max_nose_offset_ratio, self.config.max_nose_offset_ratio * 1.7),
+            ]
         quality_score = round(float(sum(scores) / len(scores)), 4)
 
         hard_reasons = {

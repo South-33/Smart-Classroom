@@ -98,7 +98,7 @@ class TrackFeatureBuffer:
 
     @property
     def max_track_gap_ms(self) -> float:
-        """Largest continuity gap allowed for one ByteTrack identifier."""
+        """Largest continuity gap allowed for one camera-local tracker identifier."""
         return min(2_000.0, self.sequence_seconds * 1_000.0)
 
     @property

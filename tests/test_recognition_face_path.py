@@ -139,7 +139,7 @@ def test_hybrid_falls_back_to_scrfd_when_pose_geometry_is_unavailable(monkeypatc
     assert embedder.last_fallback_reason == "Pose calibration unavailable"
 
 
-def test_hard_pose_pre_gate_still_skips_both_face_paths() -> None:
+def test_hybrid_owns_pose_geometry_without_legacy_pre_gate() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     embedder = PoseKeypointFaceEmbedder(
         source,
@@ -147,7 +147,6 @@ def test_hard_pose_pre_gate_still_skips_both_face_paths() -> None:
         calibration=PoseFaceCalibration(),
     )
     config = default_app_config()
-    config.model.yolo_task = "pose"
     pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
 
     prepared = pipeline.prepare(
@@ -158,9 +157,8 @@ def test_hard_pose_pre_gate_still_skips_both_face_paths() -> None:
     )
 
     assert prepared.candidates == []
-    assert source.detect_calls == 0
-    assert embedder.pose_attempts == 0
-    assert pipeline.states[7].face_checks == 0
+    assert embedder.pose_attempts == 1
+    assert source.detect_calls == 1
 
 
 def test_hybrid_retries_scrfd_after_pose_quality_rejection(monkeypatch) -> None:

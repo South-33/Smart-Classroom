@@ -557,7 +557,7 @@ class OperatorWindow(QMainWindow):
                 ("stage_batch_total", "End-to-End Latency"),
                 ("stage_yolo",        "1 · YOLO (person detector)"),
                 ("stage_pose",        "2 · Pose keypoint decode"),
-                ("stage_tracking",    "3 · ByteTrack tracker"),
+                ("stage_tracking",    "3 · Person tracker"),
                 ("stage_crop",        "4 · Face crop & filter"),
                 ("stage_adaface",     "5 · AdaFace embed (TRT)"),
                 ("stage_matching",    "6 · Identity match"),
@@ -1098,7 +1098,7 @@ class OperatorWindow(QMainWindow):
             f"p50 {v(_number(ps.get('p50_30s')))} ms{SEP}p95 {v(_number(ps.get('p95_30s')))} ms",
         )
 
-        # 3 · ByteTrack
+        # 3 · Person tracker
         ts    = stages.get("tracking_ms") or {}
         t_cur = ts.get("current_2s")
         t_val = t_cur if t_cur is not None else ts.get("p50_30s")

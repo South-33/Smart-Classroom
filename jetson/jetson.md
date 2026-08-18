@@ -22,7 +22,16 @@ Connection settings are machine-local and belong in ignored `.codex/jetson.env` 
 5. run smoke, acceleration, and physical-camera checks, then wait for the engine to become ready;
 6. reload kiosk and operator clients.
 
-The existing TensorRT engine is reused unless a rebuild is explicitly requested. A blank Jetson or intentional model refresh can transfer the large pipeline model payload with the sync helper's `-WithPipelineModels -ForceLarge` options; normal deploys do not resend those files.
+The existing TensorRT engines are reused unless a rebuild is explicitly requested. Production model prep builds/reuses YOLO26n Detect and AdaFace acceleration, and installs the pinned RTMPose-T ONNX artifact at `pipeline/models/person/rtmpose-t-body7-256x192.onnx` only after SHA-256 verification. A blank Jetson or intentional model refresh can transfer the large tracked checkpoint payload with `-WithPipelineModels -ForceLarge`; normal deploys do not resend those files.
+
+When the device checkout contains recovered or device-local source work that must not be flattened by a normal `rsync --delete`, use selective sync and inspect the plan first:
+
+```powershell
+.\dev.ps1 jetson plan -Only 'pipeline/run.py,pipeline/src/smartcampus/edge/engine.py'
+.\dev.ps1 jetson sync -Only 'pipeline/run.py,pipeline/src/smartcampus/edge/engine.py'
+```
+
+Selective `-Only` sync copies only the named paths and does not delete files outside that payload.
 
 ## Services and displays
 
@@ -133,6 +142,8 @@ Never select the 918 MHz GPU profile for SmartCampus validation. OC3 is cumulati
 The opt-in performance lease may set CPU governors to `performance`, but it must restore the exact previous governors and must not alter the validated GPU/EMC boundary. Do not add periodic `torch.cuda.empty_cache()` or full garbage collection to the frame loop as a memory workaround.
 
 ## Model/checkpoint maintenance
+
+The canonical live stack is YOLO26n Detect -> FastTracker -> RTMPose-T -> pose-derived face alignment -> AdaFace. `bash jetson/tools/prepare_production_models.sh` is the supported device preparation path; it regenerates `.codex/jetson_production_config.json` from the tracked portable config and preserves the previous YOLO-Pose stack only as rollback evidence/artifacts, not as the normal runtime contract.
 
 Face embeddings are tied to the checkpoint and preprocessing contract. Do not point the engine at a new AdaFace checkpoint while keeping embeddings produced by a different checkpoint/color contract.
 

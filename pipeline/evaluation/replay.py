@@ -871,6 +871,46 @@ def _arguments() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--topdown-pose-model",
+        type=Path,
+        help=(
+            "Optional RTMPose ONNX model layered on the canonical detect/tracker adapter. "
+            "When set, --detector-task must resolve to detect."
+        ),
+    )
+    parser.add_argument(
+        "--topdown-pose-input",
+        nargs=2,
+        type=int,
+        metavar=("WIDTH", "HEIGHT"),
+        default=(192, 256),
+    )
+    parser.add_argument(
+        "--topdown-detect-every",
+        type=int,
+        choices=(1, 2, 3, 4),
+        default=2,
+        help="Run the full-frame detector every N model batches for top-down pose replay.",
+    )
+    parser.add_argument(
+        "--topdown-pose-schedule",
+        choices=("all", "skip"),
+        default="skip",
+        help="Run RTMPose every tracked frame or only between detector frames.",
+    )
+    parser.add_argument(
+        "--topdown-pose-cache-frames",
+        type=int,
+        default=2,
+        help="Maximum age of a bbox-remapped cached RTMPose result on detector frames.",
+    )
+    parser.add_argument(
+        "--topdown-adaptive-confirm",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Force another detector frame while a newly created tracker state is unconfirmed.",
+    )
+    parser.add_argument(
         "--target-label",
         help="Expected identity label for positive face-ID accounting (for example, Phanith).",
     )
@@ -1023,6 +1063,10 @@ def _arguments() -> argparse.Namespace:
             args.pair_log = args.output.with_suffix(".pairs.jsonl")
     if args.telemetry_interval < 0.0:
         parser.error("--telemetry-interval cannot be negative")
+    if args.topdown_pose_cache_frames < 0:
+        parser.error("--topdown-pose-cache-frames cannot be negative")
+    if args.topdown_pose_model is not None and args.detector_task not in {None, "detect"}:
+        parser.error("--topdown-pose-model requires --detector-task detect")
     if (
         args.max_telemetry_samples <= 0
         or args.max_recorded_pairs < 0
@@ -1165,6 +1209,20 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         frame_rates=tracker_frame_rates,
         appearance_encoder=appearance_encoder,
     )
+    if args.topdown_pose_model is not None:
+        if config.model.yolo_task != "detect":
+            raise ValueError("top-down RTMPose replay requires detector task 'detect'")
+        from smartcampus.backends.rtmpose_topdown import RTMPoseTopDownTracker
+
+        tracker = RTMPoseTopDownTracker(
+            tracker,
+            pose_model=args.topdown_pose_model.expanduser().resolve(),
+            pose_input=(int(args.topdown_pose_input[0]), int(args.topdown_pose_input[1])),
+            detect_every=int(args.topdown_detect_every),
+            pose_schedule=str(args.topdown_pose_schedule),
+            pose_cache_frames=int(args.topdown_pose_cache_frames),
+            adaptive_confirm=bool(args.topdown_adaptive_confirm),
+        )
     source_embedder = AdaFaceEmbedder(
         det_size=config.model.face_det_size,
         providers=config.model.face_providers,

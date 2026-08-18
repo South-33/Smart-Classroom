@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from copy import deepcopy
+from dataclasses import asdict, dataclass, field, replace
 import json
 from pathlib import Path
 from typing import Any, Mapping
@@ -255,6 +256,31 @@ def production_payload_from_legacy(payload: Mapping[str, Any]) -> dict[str, Any]
             "memory_critical_mib": 512,
         },
     }
+
+
+def apply_model_overrides(
+    config: ProductionConfig,
+    overrides: Mapping[str, Any] | None,
+    *,
+    base_dir: str | Path,
+) -> ProductionConfig:
+    """Return a validated production config with explicit runtime model overrides.
+
+    This is intentionally model-only: camera, recognition, passage, and resource
+    policy continue to come from the real production config used for the live run.
+    """
+    if not overrides:
+        return config
+    raw = deepcopy(config.raw)
+    model = _section(raw, "model")
+    model.update(dict(overrides))
+    raw["model"] = model
+    app_payload = {
+        name: _section(raw, name)
+        for name in ("model", "face", "face_quality", "camera")
+    }
+    app = load_config_payload(app_payload, base_dir=Path(base_dir).expanduser().resolve())
+    return replace(config, app=app, raw=raw)
 
 
 def load_production_config(path: str | Path) -> ProductionConfig:
