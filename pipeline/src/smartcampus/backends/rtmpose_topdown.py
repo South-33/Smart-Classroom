@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 import time
@@ -21,12 +22,27 @@ class _PoseCacheEntry:
     keypoints: PoseKeypoints
 
 
+RTMPOSE_CUDA_GRAPH_BATCHES = (1, 2, 4)
+RTMPOSE_KEYPOINT_COUNT = 17
+RTMPOSE_PREPROCESS_WORKERS = 4
+
+
+@dataclass(slots=True)
+class _CudaGraphState:
+    host_input: np.ndarray
+    input_ort: Any
+    output_orts: tuple[Any, Any]
+    binding: Any
+    run_options: Any
+
+
 class RTMPoseCudaRunner:
     """Minimal RTMPose SimCC ONNX Runtime CUDA runner.
 
     The preprocessing/decoding matches the released MMPose/RTMLib 256x192
-    top-down contract used by the SmartCampus research probes. Person crops are
-    always generated from the original decoded camera frame.
+    top-down contract. Same-tick crops use eagerly captured B1/B2/B4 CUDA
+    graphs; no work is held for a later tick. Crops always come from the
+    original decoded camera frame.
     """
 
     def __init__(
@@ -39,6 +55,7 @@ class RTMPoseCudaRunner:
     ) -> None:
         import onnxruntime as ort
 
+        self.ort = ort
         self.model_path = Path(model_path).expanduser().resolve()
         if not self.model_path.is_file():
             raise FileNotFoundError(self.model_path)
@@ -58,33 +75,81 @@ class RTMPoseCudaRunner:
         )
         self.input_name = self.session.get_inputs()[0].name
         self.output_names = [output.name for output in self.session.get_outputs()]
-        width, height = self.input_size
-        self._input_ort = ort.OrtValue.ortvalue_from_shape_and_type(
-            [1, 3, height, width], np.float32, "cuda", 0
+        output_keypoint_dim = self.session.get_outputs()[0].shape[1]
+        if isinstance(output_keypoint_dim, int) and output_keypoint_dim != RTMPOSE_KEYPOINT_COUNT:
+            raise RuntimeError(
+                f"RTMPose output has {output_keypoint_dim} keypoints; expected {RTMPOSE_KEYPOINT_COUNT}"
+            )
+        self.keypoint_count = RTMPOSE_KEYPOINT_COUNT
+        self._graphs: dict[int, _CudaGraphState] = {}
+        self._preprocess_executor = ThreadPoolExecutor(
+            max_workers=RTMPOSE_PREPROCESS_WORKERS,
+            thread_name_prefix="RTMPosePrep",
         )
-        self._output_orts = (
-            ort.OrtValue.ortvalue_from_shape_and_type(
-                [1, 17, int(width * self.simcc_split_ratio)], np.float32, "cuda", 0
+        for batch_size in RTMPOSE_CUDA_GRAPH_BATCHES:
+            self._graph(batch_size)
+
+    def close(self) -> None:
+        executor = self._preprocess_executor
+        self._preprocess_executor = None
+        if executor is not None:
+            executor.shutdown(wait=True, cancel_futures=True)
+        self._graphs.clear()
+
+    @staticmethod
+    def _batch_plan(count: int) -> tuple[int, ...]:
+        remaining = max(0, int(count))
+        batches: list[int] = []
+        while remaining:
+            batch_size = 4 if remaining >= 4 else 2 if remaining >= 2 else 1
+            batches.append(batch_size)
+            remaining -= batch_size
+        return tuple(batches)
+
+    def _graph(self, batch_size: int) -> _CudaGraphState:
+        batch_size = int(batch_size)
+        state = self._graphs.get(batch_size)
+        if state is not None:
+            return state
+        if batch_size not in RTMPOSE_CUDA_GRAPH_BATCHES:
+            raise ValueError(f"Unsupported RTMPose CUDA graph batch size: {batch_size}")
+        width, height = self.input_size
+        host_input = np.empty((batch_size, 3, height, width), dtype=np.float32)
+        input_ort = self.ort.OrtValue.ortvalue_from_shape_and_type(
+            host_input.shape, np.float32, "cuda", 0
+        )
+        output_orts = (
+            self.ort.OrtValue.ortvalue_from_shape_and_type(
+                [batch_size, self.keypoint_count, int(width * self.simcc_split_ratio)],
+                np.float32,
+                "cuda",
+                0,
             ),
-            ort.OrtValue.ortvalue_from_shape_and_type(
-                [1, 17, int(height * self.simcc_split_ratio)], np.float32, "cuda", 0
+            self.ort.OrtValue.ortvalue_from_shape_and_type(
+                [batch_size, self.keypoint_count, int(height * self.simcc_split_ratio)],
+                np.float32,
+                "cuda",
+                0,
             ),
         )
-        self._io_binding = self.session.io_binding()
-        self._io_binding.bind_ortvalue_input(self.input_name, self._input_ort)
-        for name, output in zip(self.output_names, self._output_orts, strict=True):
-            self._io_binding.bind_ortvalue_output(name, output)
-        self._warmup()
+        binding = self.session.io_binding()
+        binding.bind_ortvalue_input(self.input_name, input_ort)
+        for name, output in zip(self.output_names, output_orts, strict=True):
+            binding.bind_ortvalue_output(name, output)
+        run_options = self.ort.RunOptions()
+        run_options.add_run_config_entry("gpu_graph_id", str(batch_size))
+        host_input.fill(0.0)
+        input_ort.update_inplace(host_input)
+        self.session.run_with_iobinding(binding, run_options)
+        self.session.run_with_iobinding(binding, run_options)
+        state = _CudaGraphState(host_input, input_ort, output_orts, binding, run_options)
+        self._graphs[batch_size] = state
+        return state
 
-    def _warmup(self) -> None:
-        width, height = self.input_size
-        sample = np.zeros((1, 3, height, width), dtype=np.float32)
-        self._run_inference(sample)
-
-    def _run_inference(self, input_tensor: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        self._input_ort.update_inplace(input_tensor)
-        self.session.run_with_iobinding(self._io_binding)
-        return self._output_orts[0].numpy(), self._output_orts[1].numpy()
+    def _run_graph(self, state: _CudaGraphState) -> tuple[np.ndarray, np.ndarray]:
+        state.input_ort.update_inplace(state.host_input)
+        self.session.run_with_iobinding(state.binding, state.run_options)
+        return state.output_orts[0].numpy(), state.output_orts[1].numpy()
 
     @staticmethod
     def _third_point(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -131,23 +196,14 @@ class RTMPoseCudaRunner:
         input_tensor = np.ascontiguousarray(crop.transpose(2, 0, 1)[None], dtype=np.float32)
         return input_tensor, center, scale
 
-    def infer_one(
+    def _decode(
         self,
-        frame: np.ndarray,
-        bbox: tuple[float, float, float, float],
-    ) -> tuple[PoseKeypoints, float, float, float]:
-        started = time.perf_counter()
-        input_tensor, center, scale = self._preprocess(frame, bbox)
-        preprocess_ms = (time.perf_counter() - started) * 1000.0
-
-        started = time.perf_counter()
-        simcc_x, simcc_y = self._run_inference(input_tensor)
-        inference_ms = (time.perf_counter() - started) * 1000.0
-
-        started = time.perf_counter()
-        batch, keypoint_count, _ = simcc_x.shape
-        if batch != 1:
-            raise RuntimeError(f"RTMPose batch-1 runner received output batch {batch}")
+        simcc_x: np.ndarray,
+        simcc_y: np.ndarray,
+        center: np.ndarray,
+        scale: np.ndarray,
+    ) -> PoseKeypoints:
+        keypoint_count = simcc_x.shape[0]
         x_flat = simcc_x.reshape(keypoint_count, -1)
         y_flat = simcc_y.reshape(keypoint_count, -1)
         x_locs = np.argmax(x_flat, axis=1).astype(np.float32)
@@ -158,12 +214,68 @@ class RTMPoseCudaRunner:
         locations[:, 0] = locations[:, 0] / float(width) * float(scale[0])
         locations[:, 1] = locations[:, 1] / float(height) * float(scale[1])
         locations += center - scale * 0.5
-        keypoints: PoseKeypoints = tuple(
+        return tuple(
             (float(point[0]), float(point[1]), float(score))
             for point, score in zip(locations, scores, strict=True)
         )
-        postprocess_ms = (time.perf_counter() - started) * 1000.0
+
+    def _preprocess_sample(
+        self,
+        sample: tuple[np.ndarray, tuple[float, float, float, float]],
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        return self._preprocess(*sample)
+
+    def infer_many(
+        self,
+        samples: list[
+            tuple[np.ndarray, tuple[float, float, float, float]]
+        ],
+    ) -> tuple[list[PoseKeypoints], float, float, float]:
+        if not samples:
+            return [], 0.0, 0.0, 0.0
+
+        started = time.perf_counter()
+        if len(samples) == 1:
+            prepared = [self._preprocess(*samples[0])]
+        else:
+            executor = self._preprocess_executor
+            if executor is None:
+                raise RuntimeError("RTMPose runner is closed")
+            prepared = list(executor.map(self._preprocess_sample, samples))
+        preprocess_ms = (time.perf_counter() - started) * 1000.0
+
+        keypoints: list[PoseKeypoints] = []
+        inference_ms = 0.0
+        postprocess_ms = 0.0
+        offset = 0
+        for batch_size in self._batch_plan(len(prepared)):
+            chunk = prepared[offset : offset + batch_size]
+            state = self._graph(batch_size)
+            for index, (input_tensor, _center, _scale) in enumerate(chunk):
+                np.copyto(state.host_input[index], input_tensor[0])
+            started = time.perf_counter()
+            simcc_x, simcc_y = self._run_graph(state)
+            inference_ms += (time.perf_counter() - started) * 1000.0
+
+            started = time.perf_counter()
+            for index, (_input, center, scale) in enumerate(chunk):
+                keypoints.append(
+                    self._decode(simcc_x[index], simcc_y[index], center, scale)
+                )
+            postprocess_ms += (time.perf_counter() - started) * 1000.0
+            offset += batch_size
+
         return keypoints, preprocess_ms, inference_ms, postprocess_ms
+
+    def infer_one(
+        self,
+        frame: np.ndarray,
+        bbox: tuple[float, float, float, float],
+    ) -> tuple[PoseKeypoints, float, float, float]:
+        keypoints, preprocess_ms, inference_ms, postprocess_ms = self.infer_many(
+            [(frame, bbox)]
+        )
+        return keypoints[0], preprocess_ms, inference_ms, postprocess_ms
 
 
 INSIDE_POSE_NEAR_FLOOR_RATIO = 0.76
@@ -174,10 +286,10 @@ class RTMPoseTopDownTracker:
     """Canonical detector/tracker adapter plus staggered RTMPose-T.
 
     Detection runs every ``detect_every`` model batches. On the in-between
-    batches FastTracker advances with an empty detection set and its predicted
-    original-frame ROI is sent to RTMPose. Fresh poses are cached for at most
-    ``pose_cache_frames`` and affine-remapped to the track's current bbox on
-    detector frames so the existing recognition pipeline can remain unchanged.
+    batches FastTracker advances with an empty detection set and all eligible
+    ROIs from that tick are sent to RTMPose together. Fresh poses are cached for
+    at most ``pose_cache_frames`` and affine-remapped to the current bbox on
+    detector frames so recognition stays on the shared production seam.
     """
 
     def __init__(
@@ -227,6 +339,9 @@ class RTMPoseTopDownTracker:
         self.last_topdown_pose_cached_instances = 0
         self.last_topdown_detect_now = True
         self._sync_metrics()
+
+    def close(self) -> None:
+        self.pose.close()
 
     @property
     def trackers(self):
@@ -443,6 +558,9 @@ class RTMPoseTopDownTracker:
         fresh_poses: dict[tuple[int, int], PoseKeypoints] = {}
         pre_ms = infer_ms = post_ms = 0.0
         run_pose = self.pose_schedule == "all" or not detect_now
+        pose_work: list[
+            tuple[int, int, tuple[float, float, float, float], np.ndarray]
+        ] = []
         if run_pose:
             for output_index, (stream_index, frame) in enumerate(
                 zip(stream_indices, frames, strict=True)
@@ -450,17 +568,27 @@ class RTMPoseTopDownTracker:
                 stream_rois = rois_by_output[output_index]
                 if not self._stream_pose_eligible(int(stream_index), frame, stream_rois):
                     continue
-                for track_id, (bbox, _score) in stream_rois.items():
-                    keypoints, pre, infer, post = self.pose.infer_one(frame, bbox)
-                    pre_ms += pre
-                    infer_ms += infer
-                    post_ms += post
-                    fresh_poses[(int(stream_index), int(track_id))] = keypoints
-                    self._pose_cache[(int(stream_index), int(track_id))] = _PoseCacheEntry(
-                        pair_index=pair_index,
-                        bbox=bbox,
-                        keypoints=keypoints,
-                    )
+                pose_work.extend(
+                    (int(stream_index), int(track_id), bbox, frame)
+                    for track_id, (bbox, _score) in stream_rois.items()
+                )
+
+        if pose_work:
+            fresh_keypoints, pre_ms, infer_ms, post_ms = self.pose.infer_many(
+                [(frame, bbox) for _stream, _track, bbox, frame in pose_work]
+            )
+            for (stream_index, track_id, bbox, _frame), keypoints in zip(
+                pose_work,
+                fresh_keypoints,
+                strict=True,
+            ):
+                key = (stream_index, track_id)
+                fresh_poses[key] = keypoints
+                self._pose_cache[key] = _PoseCacheEntry(
+                    pair_index=pair_index,
+                    bbox=bbox,
+                    keypoints=keypoints,
+                )
 
         outputs: list[BatchedTrackResult] = []
         fresh_count = cached_count = 0

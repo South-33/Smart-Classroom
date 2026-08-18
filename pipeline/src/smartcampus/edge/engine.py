@@ -1386,6 +1386,9 @@ class ProductionEngine:
         for stream in self.streams.values():
             stream.capture.close()
             stream.recognition.close()
+        tracker_close = getattr(self.tracker, "close", None)
+        if callable(tracker_close):
+            tracker_close()
         if self.face_embedder is not None:
             self.face_embedder.close()
         self.performance.release()

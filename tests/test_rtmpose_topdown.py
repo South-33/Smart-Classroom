@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from smartcampus.backends.rtmpose_topdown import RTMPoseTopDownTracker
+from smartcampus.backends.rtmpose_topdown import RTMPoseCudaRunner, RTMPoseTopDownTracker
 
 
 def test_cached_pose_remaps_with_track_bbox() -> None:
@@ -60,6 +60,18 @@ def test_pose_gate_fails_open_for_partial_edge_track() -> None:
     frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
     rois = {1: ((0.0, 500.0, 90.0, 770.0), 0.9)}
     assert tracker._stream_pose_eligible(0, frame, rois) is True
+
+
+def test_rtmpose_batch_plan_uses_fixed_graph_sizes() -> None:
+    assert RTMPoseCudaRunner._batch_plan(0) == ()
+    assert RTMPoseCudaRunner._batch_plan(1) == (1,)
+    assert RTMPoseCudaRunner._batch_plan(2) == (2,)
+    assert RTMPoseCudaRunner._batch_plan(3) == (2, 1)
+    assert RTMPoseCudaRunner._batch_plan(4) == (4,)
+    assert RTMPoseCudaRunner._batch_plan(5) == (4, 1)
+    assert RTMPoseCudaRunner._batch_plan(6) == (4, 2)
+    assert RTMPoseCudaRunner._batch_plan(7) == (4, 2, 1)
+    assert RTMPoseCudaRunner._batch_plan(8) == (4, 4)
 
 
 def test_pose_gate_disabled_stream_runs_pose_for_any_track() -> None:

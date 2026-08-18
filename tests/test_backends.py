@@ -492,6 +492,55 @@ def test_prepared_detector_frames_restore_tracks_to_original_pixels() -> None:
     assert np.allclose(backend.last_detection_records[0][0][:4], (0.0, 0.0, 1920.0, 1080.0))
 
 
+def test_fasttrack_does_not_receive_image_pixels() -> None:
+    class OneBox:
+        def __len__(self):
+            return 1
+
+        def cpu(self):
+            return self
+
+        def numpy(self):
+            return self
+
+    class FakeModel:
+        def predict(self, _frames, **_kwargs):
+            return [
+                SimpleNamespace(
+                    boxes=OneBox(),
+                    keypoints=None,
+                    names={0: "person"},
+                    speed={"preprocess": 1.0, "inference": 2.0, "postprocess": 3.0},
+                )
+            ]
+
+    class FakeTracker:
+        tracked_stracks = [SimpleNamespace(track_id=1, is_activated=True)]
+        lost_stracks = []
+
+        def update(self, _boxes, *, img):
+            assert img is None
+            return np.empty((0, 7), dtype=np.float32)
+
+    backend = object.__new__(UltralyticsBatchedByteTracker)
+    backend.task = "detect"
+    backend.tracker_type = "fasttrack"
+    backend.model = FakeModel()
+    backend.trackers = [FakeTracker()]
+    backend.confidence = 0.25
+    backend.detector_max_side = None
+    backend.detector_iou = None
+    backend.last_predict_ms = 0.0
+    backend.last_predict_breakdown_ms = {}
+    backend.last_pose_decode_ms = 0.0
+    backend.last_tracking_ms = 0.0
+    backend.last_tracking_ms_by_stream = ()
+    backend.last_detection_counts = ()
+    backend.last_tracker_state_counts = ()
+
+    backend.track_frames([np.zeros((32, 32, 3), dtype=np.uint8)])
+
+
 def test_botsort_receives_the_frame_and_dropout_withholds_boxes() -> None:
     class OneBox:
         def __len__(self):

@@ -314,15 +314,13 @@ class UltralyticsBatchedByteTracker:
                         )
                     output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
                 tracking_started = time.perf_counter()
-                # ByteTrack has neither GMC nor ReID enabled. Passing the full
-                # BGR frame only invites needless work. Appearance-aware
-                # trackers need the frame for their configured ReID encoder and
-                # optional GMC implementation.
+                # Only BoT-SORT consumes image pixels for GMC/ReID. ByteTrack
+                # and FastTracker are pure detection/state association here.
                 tracked = tracker.update(
                     boxes,
                     img=(
                         model_frame
-                        if getattr(self, "tracker_type", "bytetrack") != "bytetrack"
+                        if getattr(self, "tracker_type", "bytetrack") == "botsort"
                         else None
                     ),
                 )

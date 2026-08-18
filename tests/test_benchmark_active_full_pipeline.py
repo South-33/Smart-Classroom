@@ -45,6 +45,15 @@ def test_production_replay_uses_the_exact_deployed_face_path() -> None:
     assert BENCHMARK._resolve_face_path("hybrid", production_config) == "hybrid"
 
 
+def test_replay_face_attempt_budget_allows_explicit_override() -> None:
+    production_config = SimpleNamespace(
+        recognition=SimpleNamespace(max_face_attempts_per_batch=1)
+    )
+
+    assert BENCHMARK._resolve_face_attempt_budget(0, production_config) == 1
+    assert BENCHMARK._resolve_face_attempt_budget(4, production_config) == 4
+
+
 def test_timing_reservoir_is_bounded_and_reproducible() -> None:
     first = BENCHMARK._ReservoirSamples(8, seed=17)
     second = BENCHMARK._ReservoirSamples(8, seed=17)
