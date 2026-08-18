@@ -20,6 +20,7 @@ class FramePacket:
     published_at: float
     observed_period: float | None
     frame: np.ndarray
+    detector_frame: np.ndarray | None = None
     lease: FrameLease | None = None
 
     def retain(self) -> FrameLease | None:

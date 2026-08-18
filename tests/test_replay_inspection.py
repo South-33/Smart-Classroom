@@ -101,7 +101,7 @@ def test_replay_inspector_coalesces_scrubbing_and_avoids_canvas_reallocation() -
     html = _html(_payload([]), video_a="a.mp4", video_b="b.mp4")
 
     assert 'preload="auto"' in html
-    assert ".videos { display:grid; grid-template-columns:1fr;" in html
+    assert ".videos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr));" in html
     assert "#35d04f" in html and "#ff3b30" in html
     assert "ID: " in html
     assert "fontSize=Math.max(28,sw/52)" in html

@@ -207,6 +207,28 @@ class ProcessedModelBatch:
     matching_ms: float
 
 
+@dataclass(slots=True)
+class RecognitionWorkScheduler:
+    """Bound and fairly rotate synchronous face work across camera streams."""
+
+    max_face_attempts_per_batch: int
+    next_pipeline_index: int = 0
+
+    def __post_init__(self) -> None:
+        if self.max_face_attempts_per_batch < 1:
+            raise ValueError("max_face_attempts_per_batch must be positive")
+
+    def order(self, pipeline_count: int) -> list[int]:
+        if pipeline_count <= 0:
+            return []
+        start = self.next_pipeline_index % pipeline_count
+        self.next_pipeline_index = (start + 1) % pipeline_count
+        return [(start + offset) % pipeline_count for offset in range(pipeline_count)]
+
+    def reset(self) -> None:
+        self.next_pipeline_index = 0
+
+
 def process_model_batch(
     tracker: Any,
     frames: Sequence[np.ndarray],
@@ -215,6 +237,8 @@ def process_model_batch(
     face_embedder: Any,
     frame_indices: Sequence[int],
     timestamps_ms: Sequence[float],
+    detector_frames: Sequence[np.ndarray] | None = None,
+    recognition_scheduler: RecognitionWorkScheduler | None = None,
 ) -> ProcessedModelBatch:
     """Run one model batch in the exact order used by the live engine.
 
@@ -234,36 +258,66 @@ def process_model_batch(
         == count
     ):
         raise ValueError("model batch inputs must have equal lengths")
+    if detector_frames is not None and len(detector_frames) != count:
+        raise ValueError("detector_frames must match model batch length")
     if count == 0:
         return ProcessedModelBatch([], [], [], 0.0, 0.0, 0.0, 0.0)
 
     tracker_started = time.perf_counter()
-    tracked = tracker.track_frames(list(frames), stream_indices=list(stream_indices))
+    if detector_frames is None:
+        tracked = tracker.track_frames(
+            list(frames),
+            stream_indices=list(stream_indices),
+        )
+    else:
+        tracked = tracker.track_frames(
+            list(frames),
+            stream_indices=list(stream_indices),
+            detector_frames=list(detector_frames),
+        )
     tracker_ms = (time.perf_counter() - tracker_started) * 1000.0
     if len(tracked) != count:
         raise RuntimeError(
             f"tracker returned {len(tracked)} results for {count} input frames"
         )
 
-    prepared: list[PreparedRecognition] = []
+    prepared: list[PreparedRecognition | None] = [None] * count
     all_candidates: list[Any] = []
     prepare_started = time.perf_counter()
-    for frame, result, pipeline, frame_index, timestamp_ms in zip(
-        frames,
-        tracked,
-        recognition_pipelines,
-        frame_indices,
-        timestamps_ms,
-        strict=True,
-    ):
+    order = (
+        recognition_scheduler.order(count)
+        if recognition_scheduler is not None
+        else list(range(count))
+    )
+    remaining_attempts = (
+        recognition_scheduler.max_face_attempts_per_batch
+        if recognition_scheduler is not None
+        else None
+    )
+    for index in order:
+        pipeline = recognition_pipelines[index]
+        prepare_kwargs = {
+            "frame_index": int(frame_indices[index]),
+            "timestamp_ms": float(timestamps_ms[index]),
+        }
+        if recognition_scheduler is not None:
+            prepare_kwargs["face_attempt_budget"] = remaining_attempts
         item = pipeline.prepare(
-            frame,
-            result.person_tracks,
-            frame_index=int(frame_index),
-            timestamp_ms=float(timestamp_ms),
+            frames[index],
+            tracked[index].person_tracks,
+            **prepare_kwargs,
         )
-        prepared.append(item)
-        all_candidates.extend(candidate.detection for candidate in item.candidates)
+        prepared[index] = item
+        if remaining_attempts is not None:
+            remaining_attempts -= item.face_attempts
+    completed_prepared = [item for item in prepared if item is not None]
+    if len(completed_prepared) != count:
+        raise RuntimeError("recognition preparation did not cover every stream")
+    all_candidates = [
+        candidate.detection
+        for item in completed_prepared
+        for candidate in item.candidates
+    ]
     prepare_ms = (time.perf_counter() - prepare_started) * 1000.0
 
     embed_started = time.perf_counter()
@@ -282,7 +336,7 @@ def process_model_batch(
     snapshots: list[list[RecognitionSnapshot]] = []
     observation_offset = 0
     matching_started = time.perf_counter()
-    for pipeline, item in zip(recognition_pipelines, prepared, strict=True):
+    for pipeline, item in zip(recognition_pipelines, completed_prepared, strict=True):
         candidate_count = len(item.candidates)
         item_snapshots = pipeline.resolve(
             item,
@@ -294,7 +348,7 @@ def process_model_batch(
 
     return ProcessedModelBatch(
         tracked=tracked,
-        prepared=prepared,
+        prepared=completed_prepared,
         snapshots=snapshots,
         tracker_ms=tracker_ms,
         prepare_ms=prepare_ms,

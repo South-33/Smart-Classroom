@@ -15,6 +15,7 @@ import numpy as np
 from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
 from .batch_processing import (
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
+    RecognitionWorkScheduler,
     build_model_batch_contract,
     build_model_batch_input_manifest,
     process_model_batch,
@@ -105,6 +106,7 @@ class CaptureWorker:
         scheduler: LatestFrameScheduler,
         stop_event: threading.Event,
         stale_seconds: float,
+        detector_max_side: int | None = None,
     ) -> None:
         self.slot_id = slot_id
         self.device = device
@@ -112,6 +114,7 @@ class CaptureWorker:
         self.scheduler = scheduler
         self.stop_event = stop_event
         self.stale_seconds = stale_seconds
+        self.detector_max_side = detector_max_side
         self.ready = threading.Event()
         self._reader: CameraReaderProcess | None = None
         self._reader_lock = threading.Lock()
@@ -124,7 +127,7 @@ class CaptureWorker:
         self.capture_rate = RollingRate()
         self.parent_copy_ms = RollingMetric()
         self.capture_stage_metrics = MetricSet(
-            ("read_ms", "normalize_ms", "shared_publish_ms")
+            ("read_ms", "normalize_ms", "shared_publish_ms", "detector_prepare_ms")
         )
         self.restart_count = 0
         self.reconnect_count = 0
@@ -172,6 +175,8 @@ class CaptureWorker:
         return reader
 
     def _run(self) -> None:
+        from ..backends.ultralytics_tracker import prepare_detector_frame
+
         backoff = 0.25
         while not self.stop_event.is_set():
             reader = CameraReaderProcess(
@@ -205,6 +210,12 @@ class CaptureWorker:
                             raise RuntimeError(error)
                         continue
                     frame = lease.frame
+                    detector_prepare_started = time.perf_counter()
+                    detector_frame = prepare_detector_frame(frame, self.detector_max_side)
+                    self.capture_stage_metrics.add(
+                        "detector_prepare_ms",
+                        (time.perf_counter() - detector_prepare_started) * 1000.0,
+                    )
                     copied_at = time.monotonic()
                     last_frame_received_at = copied_at
                     self.scheduler.set_slot_state(self.slot_id, "healthy")
@@ -231,6 +242,7 @@ class CaptureWorker:
                                 published_at=copied_at,
                                 observed_period=observed_period,
                                 frame=frame,
+                                detector_frame=detector_frame,
                                 lease=lease,
                             )
                         )
@@ -348,6 +360,7 @@ class ProductionEngine:
         self.face_embedder = None
         self.tracker = None
         self.scheduler: LatestFrameScheduler | None = None
+        self.recognition_scheduler: RecognitionWorkScheduler | None = None
         self.streams: dict[str, StreamRuntime] = {}
         self.preview: PreviewPublisher | None = None
         self.control: ControlServer | None = None
@@ -541,9 +554,7 @@ class ProductionEngine:
 
         pose_calibration = None
         if recognition_policy.face_path_mode == "pose_first_hybrid":
-            assert recognition_policy.pose_calibration_path is not None
-            pose_calibration = PoseFaceCalibration.from_json(
-                recognition_policy.pose_calibration_path,
+            calibration_kwargs = dict(
                 min_keypoint_confidence=recognition_policy.pose_min_keypoint_confidence,
                 min_eye_span_ratio=recognition_policy.pose_min_eye_span_ratio,
                 max_nose_offset_ratio=recognition_policy.pose_max_nose_offset_ratio,
@@ -551,6 +562,17 @@ class ProductionEngine:
                     recognition_policy.pose_max_calibration_disagreement_ratio
                 ),
             )
+            pose_calibration = (
+                PoseFaceCalibration.from_json(
+                    recognition_policy.pose_calibration_path,
+                    **calibration_kwargs,
+                )
+                if recognition_policy.pose_calibration_path is not None
+                else PoseFaceCalibration(**calibration_kwargs)
+            )
+        self.recognition_scheduler = RecognitionWorkScheduler(
+            recognition_policy.max_face_attempts_per_batch
+        )
 
         for slot_id, device in selected.items():
             profile = self.config.camera.resolved_for_device(device.name).active_profile(device.name)
@@ -561,6 +583,7 @@ class ProductionEngine:
                 self.scheduler,
                 self.stop_event,
                 self.production_config.engine.camera_stale_seconds,
+                self.config.model.detector_max_side,
             )
             recognition_face_embedder = self.face_embedder
             if pose_calibration is not None:
@@ -719,6 +742,11 @@ class ProductionEngine:
                 self.face_embedder,
                 [packet.frame_index for packet in packets],
                 [packet.captured_at * 1000.0 for packet in packets],
+                detector_frames=[
+                    packet.detector_frame if packet.detector_frame is not None else packet.frame
+                    for packet in packets
+                ],
+                recognition_scheduler=self.recognition_scheduler,
             )
             # YOLO must describe model prediction only. track_frames also
             # performs pose transfer and ByteTrack; timing that entire call

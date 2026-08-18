@@ -6,6 +6,7 @@ from pathlib import Path
 from smartcampus.pipeline_contract import (
     CANONICAL_ADAFACE_MODEL_SOURCE,
     CANONICAL_DETECTOR_MAX_SIDE,
+    CANONICAL_FACE_PATH_MODE,
     CANONICAL_FACE_DET_SIZE,
     CANONICAL_YOLO_TASK,
     adaface_model_matches_contract,
@@ -17,12 +18,12 @@ from smartcampus.pipeline_contract import (
 
 def test_contract_accepts_portable_and_jetson_artifacts() -> None:
     assert detector_model_matches_contract("pipeline/models/person/yolo26n-pose.pt")
-    assert detector_model_matches_contract("/home/jetson/SmartCampus2/yolo26n-pose.engine")
+    assert detector_model_matches_contract("/home/jetson/SmartCampus/yolo26n-pose.engine")
     assert not detector_model_matches_contract("pipeline/models/person/yolo26n.pt")
     assert not detector_model_matches_contract("pipeline/models/person/yolo26s.pt")
     assert adaface_model_matches_contract(CANONICAL_ADAFACE_MODEL_SOURCE)
     assert adaface_model_matches_contract(
-        "/home/jetson/SmartCampus2/pipeline/models/face/adaface_ir101_webface12m.pt"
+        "/home/jetson/SmartCampus/pipeline/models/face/adaface_ir101_webface12m.pt"
     )
     assert not adaface_model_matches_contract("pipeline/models/face/adaface_ir101_ms1mv2.pt")
 
@@ -42,7 +43,7 @@ def test_detect_only_pipeline_is_reported_as_noncanonical() -> None:
         detector_max_side=800,
         adaface_model_path=CANONICAL_ADAFACE_MODEL_SOURCE,
         face_det_size=(640, 640),
-        face_path_mode="scrfd",
+        face_path_mode=CANONICAL_FACE_PATH_MODE,
     )
     assert len(issues) == 4
     assert any("model" in issue for issue in issues)
@@ -58,6 +59,6 @@ def test_wrong_adaface_checkpoint_is_reported_as_noncanonical() -> None:
         detector_max_side=CANONICAL_DETECTOR_MAX_SIDE,
         adaface_model_path="pipeline/models/face/adaface_ir101_ms1mv2.pt",
         face_det_size=CANONICAL_FACE_DET_SIZE,
-        face_path_mode="scrfd",
+        face_path_mode=CANONICAL_FACE_PATH_MODE,
     )
     assert issues == ["AdaFace model must be 'adaface_ir101_webface12m.pt'"]

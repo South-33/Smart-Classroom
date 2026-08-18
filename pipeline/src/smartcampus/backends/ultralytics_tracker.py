@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 
 from ..types import PersonTrack, SceneDetection
@@ -29,6 +30,88 @@ def detector_imgsz_for_shape(frame_shape: tuple[int, ...], max_side: int | None)
     resized_height = _round_up_to_stride(int(round(frame_height * scale)))
     resized_width = _round_up_to_stride(int(round(frame_width * scale)))
     return (resized_height, resized_width)
+
+
+def prepare_detector_frame(frame: np.ndarray, max_side: int | None) -> np.ndarray:
+    """Apply the same centered Ultralytics letterbox before the inference thread.
+
+    Live capture can run this in each camera worker while the previous batch is
+    on the GPU.  ``model.predict`` then receives an already-sized BGR image and
+    only has to perform channel/layout conversion and normalization.
+    """
+
+    target = detector_imgsz_for_shape(frame.shape, max_side)
+    if target is None or tuple(frame.shape[:2]) == tuple(target):
+        return frame
+    source_height, source_width = (int(value) for value in frame.shape[:2])
+    target_height, target_width = (int(value) for value in target)
+    gain = min(target_height / source_height, target_width / source_width)
+    resized_width = int(round(source_width * gain))
+    resized_height = int(round(source_height * gain))
+    resized = cv2.resize(
+        frame,
+        (resized_width, resized_height),
+        interpolation=cv2.INTER_LINEAR,
+    )
+    pad_width = target_width - resized_width
+    pad_height = target_height - resized_height
+    left = int(round(pad_width / 2.0 - 0.1))
+    right = int(round(pad_width / 2.0 + 0.1))
+    top = int(round(pad_height / 2.0 - 0.1))
+    bottom = int(round(pad_height / 2.0 + 0.1))
+    return cv2.copyMakeBorder(
+        resized,
+        top,
+        bottom,
+        left,
+        right,
+        cv2.BORDER_CONSTANT,
+        value=(114, 114, 114),
+    )
+
+
+def detector_to_original_xyxy(
+    box: tuple[float, float, float, float] | list[float] | np.ndarray,
+    detector_shape: tuple[int, int],
+    original_shape: tuple[int, int],
+) -> tuple[float, float, float, float]:
+    """Undo centered letterboxing for one detector-space box."""
+
+    detector_height, detector_width = (float(value) for value in detector_shape)
+    original_height, original_width = (float(value) for value in original_shape)
+    gain = min(detector_height / original_height, detector_width / original_width)
+    resized_width = round(original_width * gain)
+    resized_height = round(original_height * gain)
+    pad_x = (detector_width - resized_width) / 2.0
+    pad_y = (detector_height - resized_height) / 2.0
+    x1, y1, x2, y2 = (float(value) for value in box[:4])
+    x1 = max(0.0, min(original_width, (x1 - pad_x) / gain))
+    y1 = max(0.0, min(original_height, (y1 - pad_y) / gain))
+    x2 = max(0.0, min(original_width, (x2 - pad_x) / gain))
+    y2 = max(0.0, min(original_height, (y2 - pad_y) / gain))
+    return x1, y1, x2, y2
+
+
+def detector_to_original_points(
+    points: np.ndarray,
+    detector_shape: tuple[int, int],
+    original_shape: tuple[int, int],
+) -> np.ndarray:
+    """Undo centered letterboxing for detector-space keypoints."""
+
+    restored = np.asarray(points, dtype=np.float32).copy()
+    if restored.size == 0:
+        return restored
+    detector_height, detector_width = (float(value) for value in detector_shape)
+    original_height, original_width = (float(value) for value in original_shape)
+    gain = min(detector_height / original_height, detector_width / original_width)
+    resized_width = round(original_width * gain)
+    resized_height = round(original_height * gain)
+    pad_x = (detector_width - resized_width) / 2.0
+    pad_y = (detector_height - resized_height) / 2.0
+    restored[..., 0] = np.clip((restored[..., 0] - pad_x) / gain, 0.0, original_width)
+    restored[..., 1] = np.clip((restored[..., 1] - pad_y) / gain, 0.0, original_height)
+    return restored
 
 
 def warmup_tensorrt_detector(

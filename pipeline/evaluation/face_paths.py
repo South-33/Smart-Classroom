@@ -330,7 +330,35 @@ def _finalize_path_stats(stats: dict[str, object]) -> dict[str, object]:
             result[key] = dict(sorted(value.items()))
         else:
             result[key] = value
+
+    # Headline metric for the actual recognition question: a candidate only
+    # counts when the production quality gate would permit it *and* the active
+    # matcher accepts the configured target identity. Detector-only face yield
+    # is useful diagnostics, but it must not be mistaken for recognition value.
+    usable = int(result.get("high_quality_registry_accepted_as_target", 0))
+    people = int(result.get("person_detections", 0))
+    found = int(result.get("face_found", 0))
+    result["identity_usable"] = usable
+    result["identity_usable_per_person_detection"] = (
+        round(usable / people, 6) if people else None
+    )
+    result["identity_usable_given_face_found"] = (
+        round(usable / found, 6) if found else None
+    )
     return result
+
+
+def _identity_usable_disagrees(
+    *,
+    scrfd_quality_pass: bool,
+    scrfd_target_accepted: bool,
+    pose_quality_pass: bool,
+    pose_target_accepted: bool,
+) -> bool:
+    """Select examples where the two paths change usable identity evidence."""
+    return (scrfd_quality_pass and scrfd_target_accepted) != (
+        pose_quality_pass and pose_target_accepted
+    )
 
 
 def _arguments() -> argparse.Namespace:
@@ -432,17 +460,29 @@ def _save_disagreement(
     scrfd: Candidate,
     pose: Candidate,
 ) -> None:
+    """Save both source crops and the exact aligned AdaFace inputs."""
+
     directory.mkdir(parents=True, exist_ok=True)
-    images: list[np.ndarray] = []
-    for candidate in (scrfd, pose):
-        if candidate.detection is None or candidate.detection.crop.size == 0:
-            images.append(np.zeros((224, 224, 3), dtype=np.uint8))
-        else:
-            crop = np.asarray(candidate.detection.crop)
-            images.append(cv2.resize(crop, (224, 224), interpolation=cv2.INTER_AREA))
-    joined = np.concatenate(images, axis=1)
+
+    def tile(candidate: Candidate, attribute: str) -> np.ndarray:
+        detection = candidate.detection
+        image = None if detection is None else getattr(detection, attribute, None)
+        if image is None or not isinstance(image, np.ndarray) or image.size == 0:
+            return np.zeros((224, 224, 3), dtype=np.uint8)
+        return cv2.resize(np.asarray(image), (224, 224), interpolation=cv2.INTER_AREA)
+
+    raw_row = np.concatenate([tile(scrfd, "crop"), tile(pose, "crop")], axis=1)
+    aligned_row = np.concatenate(
+        [tile(scrfd, "aligned"), tile(pose, "aligned")],
+        axis=1,
+    )
+    panel = np.concatenate([raw_row, aligned_row], axis=0)
+    cv2.putText(panel, "SCRFD", (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 255, 255), 2)
+    cv2.putText(panel, "POSE", (236, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 255, 255), 2)
+    cv2.putText(panel, "raw", (12, 218), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2)
+    cv2.putText(panel, "AdaFace aligned", (12, 248), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 2)
     label = f"v{video_index:02d}_f{frame_index:08d}_p{yolo_detection_index:02d}"
-    cv2.imwrite(str(directory / f"{label}_scrfd_pose.jpg"), joined)
+    cv2.imwrite(str(directory / f"{label}_scrfd_pose.jpg"), panel)
 
 
 def _predict_one(model: object, frame: np.ndarray, config: object) -> object:
@@ -750,12 +790,17 @@ def run(args: argparse.Namespace) -> dict[str, object]:
                                 paired["higher_quality_pose"] += int(pose_quality > scrfd_quality)
                                 paired["equal_quality"] += int(scrfd_quality == pose_quality)
 
-                        differing = (
-                            scrfd_found != pose_found
-                            or scrfd_target != pose_target
-                            or scrfd_quality_pass != pose_quality_pass
+                        identity_usable_differs = _identity_usable_disagrees(
+                            scrfd_quality_pass=scrfd_quality_pass,
+                            scrfd_target_accepted=scrfd_target,
+                            pose_quality_pass=pose_quality_pass,
+                            pose_target_accepted=pose_target,
                         )
-                        if differing and args.save_disagreements is not None and example_count < args.max_example_crops:
+                        if (
+                            identity_usable_differs
+                            and args.save_disagreements is not None
+                            and example_count < args.max_example_crops
+                        ):
                             _save_disagreement(
                                 args.save_disagreements,
                                 frame=frame,
@@ -782,6 +827,17 @@ def run(args: argparse.Namespace) -> dict[str, object]:
                                 "yolo_detection_index": person.yolo_detection_index,
                                 "person_bbox": list(person.track.bbox),
                                 "person_confidence": _json_float(person.track.confidence),
+                                # Preserve detector-owned geometry so future
+                                # confidence/frontal gate sweeps do not require
+                                # another expensive YOLO/TensorRT pass.
+                                "pose_keypoints": (
+                                    None
+                                    if person.track.pose_keypoints is None
+                                    else [
+                                        [_json_float(value) for value in point]
+                                        for point in person.track.pose_keypoints
+                                    ]
+                                ),
                                 "scrfd_batch_size": len(scrfd_detections),
                                 "pose_batch_size": len(pose_detections),
                                 "scrfd": scrfd.record,
@@ -806,7 +862,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         embedder.close()
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "mode": "detector_only_paired_face_paths",
         "videos": [str(path) for path in args.videos],
         "config": str(args.config),
@@ -825,7 +881,8 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         },
         "metric_semantics": {
             "registry_accepted_as_target": "The matcher accepted the configured target label; this is not independent ground-truth correctness.",
-            "high_quality_registry_accepted_as_target": "registry_accepted_as_target with quality_pass=true; this is not independent ground-truth coverage.",
+            "high_quality_registry_accepted_as_target": "Primary identity-usable metric: registry_accepted_as_target with quality_pass=true; this is not independent ground-truth coverage.",
+            "identity_usable": "Alias of high_quality_registry_accepted_as_target, named to prevent detector face yield from being mistaken for recognition value.",
             "registry_target_score": "Similarity to the configured target enrollment templates; this is not a ground-truth score.",
             "registry_accepted_as_non_target_label": "The matcher accepted an enrolled label other than the configured target; this is not an independently labeled false accept.",
             "correct_acceptance": "Unavailable until target/other labels are supplied independently of the registry.",

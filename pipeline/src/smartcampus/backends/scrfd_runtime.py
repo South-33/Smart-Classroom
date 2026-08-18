@@ -45,9 +45,10 @@ def resolve_face_providers(providers: tuple[str, ...]) -> list[Any]:
     options = {
         "trt_engine_cache_enable": True,
         "trt_engine_cache_path": str(cache_dir),
-        "trt_engine_cache_prefix": "smartcampus_scrfd_fp32_mem256_v2",
+        "trt_engine_cache_prefix": "smartcampus_scrfd_fp16_mem256_v1",
         "trt_timing_cache_enable": True,
         "trt_timing_cache_path": str(cache_dir),
+        "trt_fp16_enable": True,
         "trt_max_workspace_size": JETSON_TRT_WORKSPACE_BYTES,
         "trt_auxiliary_streams": 0,
         "trt_context_memory_sharing_enable": True,

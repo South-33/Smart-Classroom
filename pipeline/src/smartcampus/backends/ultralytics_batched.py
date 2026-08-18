@@ -8,7 +8,13 @@ from typing import Any
 import numpy as np
 import torch
 
-from .ultralytics_tracker import PERSON_CLASS_NAME, detector_imgsz_for_shape, warmup_tensorrt_detector
+from .ultralytics_tracker import (
+    PERSON_CLASS_NAME,
+    detector_imgsz_for_shape,
+    detector_to_original_points,
+    detector_to_original_xyxy,
+    warmup_tensorrt_detector,
+)
 from ..body_pose import PoseKeypoints, estimate_pose_direction
 from ..types import PersonTrack
 
@@ -152,6 +158,7 @@ class UltralyticsBatchedByteTracker:
         frames: list[np.ndarray],
         stream_indices: list[int] | None = None,
         *,
+        detector_frames: list[np.ndarray] | None = None,
         suppress_detections: bool = False,
         saved_detections: list[list[list[float]]] | None = None,
     ) -> list[BatchedTrackResult]:
@@ -172,6 +179,8 @@ class UltralyticsBatchedByteTracker:
             raise ValueError("stream_indices must match frames length")
         if saved_detections is not None and len(saved_detections) != len(frames):
             raise ValueError("saved_detections must match frames length")
+        if detector_frames is not None and len(detector_frames) != len(frames):
+            raise ValueError("detector_frames must match frames length")
         detector_imgszs = [detector_imgsz_for_shape(frame.shape, self.detector_max_side) for frame in frames]
         predict_kwargs: dict[str, Any] = {
             "conf": self.confidence,
@@ -183,13 +192,19 @@ class UltralyticsBatchedByteTracker:
             predict_kwargs["iou"] = float(self.detector_iou)
         batch_imgsz = common_detector_imgsz(detector_imgszs)
         if batch_imgsz is not None:
-            # Ultralytics owns both letterboxing and coordinate restoration.
             # A mixed 4:3 + 16:9 pair at max_side=800 needs only 608x800,
             # rather than falling back to an unnecessarily square 800x800.
             predict_kwargs["imgsz"] = batch_imgsz
+        use_prepared_detector_frames = bool(
+            saved_detections is None
+            and detector_frames is not None
+            and batch_imgsz is not None
+            and all(tuple(frame.shape[:2]) == tuple(batch_imgsz) for frame in detector_frames)
+        )
+        model_frames = detector_frames if use_prepared_detector_frames else frames
         if saved_detections is None:
             predict_started = time.perf_counter()
-            results = self.model.predict(frames, **predict_kwargs)
+            results = self.model.predict(model_frames, **predict_kwargs)
             self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
             # Ultralytics reports each component per image and repeats the same
             # speed dictionary on every result. Convert it back to batch time so
@@ -225,15 +240,33 @@ class UltralyticsBatchedByteTracker:
         detection_records: list[list[list[float]]] = []
         tracker_state_counts: list[tuple[int, int]] = []
         output: list[BatchedTrackResult] = []
-        for stream_index, frame, result, detector_imgsz in zip(stream_indices, frames, results, detector_imgszs, strict=True):
+        for stream_index, frame, model_frame, result, detector_imgsz in zip(
+            stream_indices,
+            frames,
+            model_frames,
+            results,
+            detector_imgszs,
+            strict=True,
+        ):
             tracker = self.trackers[min(int(stream_index), len(self.trackers) - 1)]
+            decoded_boxes = None
             if len(result.boxes):
-                raw_boxes = result.boxes.cpu().numpy()
-                raw_data = getattr(raw_boxes, "data", raw_boxes)
+                # Decode the GPU Results box wrapper once. The same NumPy-backed
+                # Boxes object is consumed by ByteTrack below; a second
+                # ``cpu().numpy()`` here was an avoidable device/host copy on
+                # every non-empty stream.
+                decoded_boxes = result.boxes.cpu().numpy()
+                raw_data = getattr(decoded_boxes, "data", decoded_boxes)
                 if isinstance(raw_data, (np.ndarray, torch.Tensor)):
-                    detection_records.append(
-                        np.asarray(raw_data, dtype=np.float32).reshape(-1, 6).tolist()
-                    )
+                    records = np.asarray(raw_data, dtype=np.float32).reshape(-1, 6).copy()
+                    if use_prepared_detector_frames:
+                        detector_shape = tuple(int(value) for value in model_frame.shape[:2])
+                        original_shape = tuple(int(value) for value in frame.shape[:2])
+                        for record in records:
+                            record[:4] = detector_to_original_xyxy(
+                                record[:4], detector_shape, original_shape
+                            )
+                    detection_records.append(records.tolist())
                 else:
                     # Test doubles and alternate tracker wrappers may expose
                     # only the object consumed by the tracker, not numeric box
@@ -265,8 +298,18 @@ class UltralyticsBatchedByteTracker:
                     # those operations as PyTorch CPU tensors costs roughly
                     # twice as much as NumPy on the Orin Nano for the common
                     # one-person case.
-                    boxes = result.boxes.cpu().numpy()
+                    boxes = (
+                        decoded_boxes
+                        if decoded_boxes is not None
+                        else result.boxes.cpu().numpy()
+                    )
                     pose_data = self._pose_data(result)
+                    if pose_data is not None and use_prepared_detector_frames:
+                        pose_data = detector_to_original_points(
+                            pose_data,
+                            tuple(int(value) for value in model_frame.shape[:2]),
+                            tuple(int(value) for value in frame.shape[:2]),
+                        )
                     output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
                 tracking_started = time.perf_counter()
                 # ByteTrack has neither GMC nor ReID enabled. Passing the full
@@ -275,7 +318,11 @@ class UltralyticsBatchedByteTracker:
                 # optional GMC implementation.
                 tracked = tracker.update(
                     boxes,
-                    img=frame if getattr(self, "tracker_type", "bytetrack") != "bytetrack" else None,
+                    img=(
+                        model_frame
+                        if getattr(self, "tracker_type", "bytetrack") != "bytetrack"
+                        else None
+                    ),
                 )
                 stream_tracking_ms = (time.perf_counter() - tracking_started) * 1000.0
                 tracking_ms += stream_tracking_ms
@@ -300,6 +347,12 @@ class UltralyticsBatchedByteTracker:
                 class_name = self._class_name(result.names, class_index)
                 if class_name != PERSON_CLASS_NAME:
                     continue
+                if use_prepared_detector_frames:
+                    x1, y1, x2, y2 = detector_to_original_xyxy(
+                        (x1, y1, x2, y2),
+                        tuple(int(value) for value in model_frame.shape[:2]),
+                        tuple(int(value) for value in frame.shape[:2]),
+                    )
                 bbox = (
                     int(round(x1)),
                     int(round(y1)),

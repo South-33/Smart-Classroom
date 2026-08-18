@@ -10,12 +10,38 @@ from pipeline.evaluation.face_paths import (
     DetectorPerson,
     _attribution_record,
     _attach_batch_matches,
+    _identity_usable_disagrees,
     _match_record,
     _new_path_stats,
     _person_tracks,
     _record_path_stats,
     _read_frame,
 )
+
+
+@pytest.mark.parametrize(
+    ("scrfd_quality", "scrfd_target", "pose_quality", "pose_target", "expected"),
+    [
+        (True, True, True, False, True),
+        (True, False, True, True, True),
+        (True, True, True, True, False),
+        (False, True, True, False, False),
+        (True, False, False, True, False),
+    ],
+)
+def test_disagreement_examples_focus_on_identity_usable_outcomes(
+    scrfd_quality: bool,
+    scrfd_target: bool,
+    pose_quality: bool,
+    pose_target: bool,
+    expected: bool,
+) -> None:
+    assert _identity_usable_disagrees(
+        scrfd_quality_pass=scrfd_quality,
+        scrfd_target_accepted=scrfd_target,
+        pose_quality_pass=pose_quality,
+        pose_target_accepted=pose_target,
+    ) is expected
 
 
 def _pose_result(*, keypoint_rows: int = 1) -> SimpleNamespace:

@@ -26,7 +26,13 @@ from smartcampus.backends.adaface_embedder import (
 )
 from smartcampus.backends import factory
 from smartcampus.backends import scrfd_runtime
-from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape, warmup_tensorrt_detector
+from smartcampus.backends.ultralytics_tracker import (
+    detector_imgsz_for_shape,
+    detector_to_original_points,
+    detector_to_original_xyxy,
+    prepare_detector_frame,
+    warmup_tensorrt_detector,
+)
 from smartcampus.backends.ultralytics_batched import (
     UltralyticsBatchedByteTracker,
     common_detector_imgsz,
@@ -250,7 +256,7 @@ def test_adaface_embedding_batch_limit_preserves_order(monkeypatch) -> None:
     assert norms == [0.0, 1.0, 2.0, 3.0, 4.0]
 
 
-def test_tensor_rt_face_provider_uses_fp32_engine_cache(monkeypatch, tmp_path) -> None:
+def test_tensor_rt_face_provider_uses_fp16_engine_cache(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(scrfd_runtime.os, "name", "posix")
     monkeypatch.setenv(scrfd_runtime.TRT_CACHE_ENV, str(tmp_path))
 
@@ -263,10 +269,11 @@ def test_tensor_rt_face_provider_uses_fp32_engine_cache(monkeypatch, tmp_path) -
     assert options["trt_engine_cache_enable"] is True
     assert options["trt_engine_cache_path"] == str(tmp_path)
     assert options["trt_timing_cache_enable"] is True
+    assert options["trt_fp16_enable"] is True
     assert options["trt_max_workspace_size"] == 256 * 1024 * 1024
     assert options["trt_auxiliary_streams"] == 0
     assert options["trt_context_memory_sharing_enable"] is True
-    assert "trt_fp16_enable" not in options
+    assert options["trt_engine_cache_prefix"] == "smartcampus_scrfd_fp16_mem256_v1"
 
 
 def test_adaface_alignment_padding_keeps_template_centered() -> None:
@@ -291,6 +298,30 @@ def test_common_detector_imgsz_uses_smallest_mixed_aspect_canvas() -> None:
     assert common_detector_imgsz([(608, 800), (448, 800)]) == (608, 800)
     assert common_detector_imgsz([(448, 800), (448, 800)]) == (448, 800)
     assert common_detector_imgsz([(608, 800), None]) is None
+
+
+def test_prepared_detector_frame_matches_ultralytics_letterbox() -> None:
+    from ultralytics.data.augment import LetterBox
+
+    frame = np.arange(1080 * 1920 * 3, dtype=np.uint8).reshape(1080, 1920, 3)
+    prepared = prepare_detector_frame(frame, 608)
+    expected = LetterBox(new_shape=(352, 608), auto=False, stride=32)(image=frame)
+
+    assert prepared.shape == (352, 608, 3)
+    assert np.array_equal(prepared, expected)
+
+
+def test_detector_coordinate_restore_undoes_centered_letterbox() -> None:
+    bbox = detector_to_original_xyxy((0.0, 5.0, 608.0, 347.0), (352, 608), (1080, 1920))
+    points = detector_to_original_points(
+        np.asarray([[[0.0, 5.0, 0.9], [608.0, 347.0, 0.8]]], dtype=np.float32),
+        (352, 608),
+        (1080, 1920),
+    )
+
+    assert np.allclose(bbox, (0.0, 0.0, 1920.0, 1080.0))
+    assert np.allclose(points[0, :, :2], ((0.0, 0.0), (1920.0, 1080.0)))
+    assert np.allclose(points[0, :, 2], (0.9, 0.8))
 
 
 def test_empty_bytetrack_update_is_needed_only_with_live_tracker_state() -> None:
@@ -399,6 +430,66 @@ def test_active_bytetrack_receives_numpy_boxes_and_reports_per_stream_load() -> 
     }
     assert len(backend.last_tracking_ms_by_stream) == 1
     assert backend.last_tracking_ms_by_stream[0] >= 0.0
+
+
+def test_prepared_detector_frames_restore_tracks_to_original_pixels() -> None:
+    class NumericBoxes:
+        def __init__(self) -> None:
+            self.data = np.asarray([[0.0, 5.0, 608.0, 347.0, 0.9, 0.0]], dtype=np.float32)
+
+        def __len__(self):
+            return 1
+
+        def cpu(self):
+            return self
+
+        def numpy(self):
+            return self
+
+    class FakeModel:
+        def predict(self, frames, **kwargs):
+            assert frames[0].shape == (352, 608, 3)
+            assert kwargs["imgsz"] == (352, 608)
+            return [
+                SimpleNamespace(
+                    boxes=NumericBoxes(),
+                    keypoints=None,
+                    names={0: "person"},
+                    speed={"preprocess": 1.0, "inference": 2.0, "postprocess": 3.0},
+                )
+            ]
+
+    class FakeTracker:
+        tracked_stracks = []
+        lost_stracks = []
+
+        def update(self, boxes, *, img):
+            assert isinstance(boxes, NumericBoxes)
+            assert img is None
+            return np.asarray([[0.0, 5.0, 608.0, 347.0, 1.0, 0.9, 0.0]], dtype=np.float32)
+
+    backend = object.__new__(UltralyticsBatchedByteTracker)
+    backend.task = "detect"
+    backend.tracker_type = "bytetrack"
+    backend.model = FakeModel()
+    backend.trackers = [FakeTracker()]
+    backend.confidence = 0.25
+    backend.detector_max_side = 608
+    backend.detector_iou = None
+    backend.last_predict_ms = 0.0
+    backend.last_predict_breakdown_ms = {}
+    backend.last_pose_decode_ms = 0.0
+    backend.last_tracking_ms = 0.0
+    backend.last_tracking_ms_by_stream = ()
+    backend.last_detection_counts = ()
+    backend.last_tracker_state_counts = ()
+
+    raw = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    prepared = prepare_detector_frame(raw, 608)
+    result = backend.track_frames([raw], detector_frames=[prepared])[0]
+
+    assert result.person_tracks[0].bbox == (0, 0, 1920, 1080)
+    assert np.allclose(backend.last_detection_records[0][0][:4], (0.0, 0.0, 1920.0, 1080.0))
 
 
 def test_botsort_receives_the_frame_and_dropout_withholds_boxes() -> None:

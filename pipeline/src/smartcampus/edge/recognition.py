@@ -41,6 +41,10 @@ class IdentityEvidence:
     last_second_score: float | None = None
     last_match_margin: float | None = None
     last_match_status: str = "no_sample"
+    # Pose-first hybrid can defer an expensive SCRFD recovery to the next
+    # normal recognition opportunity when the pose crop looked visually usable
+    # but AdaFace itself could not produce a strong identity match.
+    force_scrfd_next_check: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +114,7 @@ class FaceCandidate:
     track: PersonTrack
     evidence: IdentityEvidence
     detection: Any
+    selected_path: str = "scrfd"
 
 
 @dataclass(slots=True)
@@ -124,6 +129,7 @@ class PreparedRecognition:
     quality_ms: float
     face_path_metrics: dict[str, float] = field(default_factory=dict)
     match_ms: float = 0.0
+    face_attempts: int = 0
 
 
 def _area(box: tuple[int, int, int, int]) -> int:
@@ -195,6 +201,7 @@ class RecognitionPipeline:
         self._next_unknown = 1
         self._matcher = enrollment_store.snapshot()
         self._store_revision = self._matcher.revision
+        self._last_attempted_track_id: int | None = None
 
     def _new_state(self) -> IdentityEvidence:
         state = IdentityEvidence(unknown_label=f"Unknown-{self._next_unknown}")
@@ -267,9 +274,21 @@ class RecognitionPipeline:
         if state.locked_label is not None:
             return False
         maximum = self.config.face.max_face_checks_per_track
-        if maximum is not None and state.face_checks >= maximum:
+        if (
+            maximum is not None
+            and state.face_checks >= maximum
+            and not state.force_scrfd_next_check
+        ):
             return False
         base_interval = max(1, int(self.config.face.face_check_interval))
+        # A weak identity result from an otherwise usable pose crop should get
+        # one independent SCRFD recovery at the normal cadence rather than
+        # being pushed into exponential failure backoff.
+        if state.force_scrfd_next_check:
+            return (
+                state.last_check_sequence < 0
+                or self._sequence - state.last_check_sequence >= base_interval
+            )
         interval = base_interval
         backoff_after = max(1, int(self.config.face.face_check_backoff_after))
         if state.failed_face_checks >= backoff_after:
@@ -318,6 +337,7 @@ class RecognitionPipeline:
         *,
         frame_index: int,
         timestamp_ms: float,
+        face_attempt_budget: int | None = None,
     ) -> PreparedRecognition:
         started_at = time.perf_counter()
         self._sequence += 1
@@ -384,6 +404,16 @@ class RecognitionPipeline:
             state = self._state_for(track)
             self.last_boxes[track.track_id] = track.bbox
             labels[track.track_id] = state.locked_label or state.unknown_label
+
+        ordered_tracks = list(tracks)
+        if self._last_attempted_track_id is not None:
+            for index, track in enumerate(ordered_tracks):
+                if track.track_id == self._last_attempted_track_id:
+                    ordered_tracks = ordered_tracks[index + 1 :] + ordered_tracks[: index + 1]
+                    break
+        face_attempts = 0
+        for track in ordered_tracks:
+            state = self.states[track.track_id]
             if not self._should_check(state):
                 continue
             if (
@@ -395,9 +425,33 @@ class RecognitionPipeline:
                     "Pose pre-gate: no plausible nose and two-eye view"
                 )
                 continue
+            if face_attempt_budget is not None and face_attempts >= face_attempt_budget:
+                break
+            face_attempts += 1
+            self._last_attempted_track_id = track.track_id
 
             detect_started = time.perf_counter()
-            detection, offset, rejection = self._detect_face(frame, track)
+            forced_scrfd = bool(
+                state.force_scrfd_next_check
+                and bool(getattr(self.face_embedder, "allows_scrfd_fallback", False))
+            )
+            if forced_scrfd:
+                fallback_detector = getattr(
+                    self.face_embedder,
+                    "detect_scrfd_for_track",
+                    None,
+                )
+                if fallback_detector is None:
+                    detection, offset, rejection = self._detect_face(frame, track)
+                else:
+                    detection, offset, rejection = fallback_detector(
+                        frame,
+                        track,
+                        trigger_reason="Pose identity recovery after weak match",
+                    )
+                    state.force_scrfd_next_check = False
+            else:
+                detection, offset, rejection = self._detect_face(frame, track)
             scrfd_ms += (time.perf_counter() - detect_started) * 1000.0
             record_face_path_call()
             state.face_checks += 1
@@ -476,7 +530,16 @@ class RecognitionPipeline:
                 )
                 continue
             state.last_face_rejection = None
-            candidates.append(FaceCandidate(track=track, evidence=state, detection=detection))
+            candidates.append(
+                FaceCandidate(
+                    track=track,
+                    evidence=state,
+                    detection=detection,
+                    selected_path=str(
+                        getattr(self.face_embedder, "last_selected_path", "scrfd")
+                    ),
+                )
+            )
 
         return PreparedRecognition(
             frame_index=frame_index,
@@ -488,6 +551,7 @@ class RecognitionPipeline:
             scrfd_ms=scrfd_ms,
             quality_ms=quality_ms,
             face_path_metrics=face_path_metrics,
+            face_attempts=face_attempts,
         )
 
     def resolve(
@@ -511,6 +575,26 @@ class RecognitionPipeline:
             state.last_second_score = match.second_score
             state.last_match_margin = match.score_margin
             state.last_match_status = match.status
+            strong_identity_match = bool(
+                match.best_label is not None
+                and match.best_score is not None
+                and match.best_score >= self.config.face.match_threshold
+                and (
+                    match.second_label is None
+                    or match.score_margin is None
+                    or match.score_margin >= self.config.face.match_margin
+                )
+            )
+            if (
+                candidate.selected_path == "pose"
+                and bool(getattr(self.face_embedder, "allows_scrfd_fallback", False))
+                and match.best_label is not None
+                and not strong_identity_match
+            ):
+                state.force_scrfd_next_check = True
+            elif candidate.selected_path == "pose" and strong_identity_match:
+                state.force_scrfd_next_check = False
+
             if self._apply_match(state, match):
                 state.failed_face_checks = 0
             else:

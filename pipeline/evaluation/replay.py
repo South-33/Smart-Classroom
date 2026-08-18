@@ -46,10 +46,12 @@ from smartcampus.backends.pose_face_crop import (  # noqa: E402
     ThreePointScrfdFaceEmbedder,
 )
 from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
+from smartcampus.backends.ultralytics_tracker import prepare_detector_frame  # noqa: E402
 from smartcampus.backends.personvit_encoder import PersonViTEncoder  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
 from smartcampus.edge.batch_processing import (  # noqa: E402
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
+    RecognitionWorkScheduler,
     build_model_batch_contract,
     build_model_batch_input_manifest,
     process_model_batch,
@@ -938,6 +940,16 @@ def _arguments() -> argparse.Namespace:
         help="Optional held-out diagnostic pose-to-five-point calibration JSON.",
     )
     parser.add_argument(
+        "--max-face-attempts-per-batch",
+        type=int,
+        default=0,
+        help=(
+            "Bound face candidate attempts across both streams; zero keeps "
+            "explicit experimental paths unbounded, while production reads "
+            "the deployed policy."
+        ),
+    )
+    parser.add_argument(
         "--scene-name",
         default="unlabelled",
         help="Human-readable workload label stored in the report (for example easy-empty or hard-entry).",
@@ -1105,6 +1117,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             args.pose_max_calibration_disagreement_ratio = (
                 production_config.recognition.pose_max_calibration_disagreement_ratio
             )
+            args.max_face_attempts_per_batch = (
+                production_config.recognition.max_face_attempts_per_batch
+            )
     captures = [cv2.VideoCapture(str(path)) for path in (args.video_a, args.video_b)]
     if not all(capture.isOpened() for capture in captures):
         for capture in captures:
@@ -1199,6 +1214,11 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         RecognitionPipeline(config, store, pipeline_embedders[index])
         for index in range(2)
     ]
+    recognition_scheduler = (
+        RecognitionWorkScheduler(args.max_face_attempts_per_batch)
+        if args.max_face_attempts_per_batch > 0
+        else None
+    )
 
     sample_capacity = max(1, args.max_retained_samples)
     metric_seed = 0
@@ -1307,6 +1327,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     def reset_policies() -> None:
         nonlocal pipelines
         tracker.reset()
+        if recognition_scheduler is not None:
+            recognition_scheduler.reset()
         for pipeline_embedder in pipeline_embedders:
             if isinstance(pipeline_embedder, PoseKeypointFaceEmbedder):
                 pipeline_embedder.reset_path_metrics()
@@ -1403,6 +1425,11 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 else None
             )
 
+            detector_frames = [
+                prepare_detector_frame(frame, config.model.detector_max_side)
+                for frame in frames
+            ]
+
             cycle_started = time.perf_counter()
             processed = process_model_batch(
                 tracker,
@@ -1412,6 +1439,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 source_embedder,
                 batch_frame_indices,
                 batch_timestamps_ms,
+                detector_frames=detector_frames,
+                recognition_scheduler=recognition_scheduler,
             )
             tracked = processed.tracked
             prepared = processed.prepared

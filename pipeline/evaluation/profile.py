@@ -32,6 +32,7 @@ from smartcampus.edge.batch_processing import PRODUCTION_BATCH_EXECUTION_CONTRAC
 # the recorded-video edges around it; there is intentionally no second
 # benchmark implementation under a legacy tools directory.
 BENCHMARK = ROOT / "pipeline" / "evaluation" / "replay.py"
+JETSON_RECLAIM_SETTLE_SECONDS = 3.0
 
 _REQUIREMENT_KEYS = {
     "min_timed_pairs",
@@ -154,6 +155,20 @@ def _service_state() -> str:
     return result.stdout.strip() or "unknown"
 
 
+def _wait_for_jetson_cuda_reclaim() -> None:
+    """Let Jetson unified-memory/CUDA teardown finish between fresh owners.
+
+    The 8 GiB production device can report the old process as exited before
+    NvMap/CUDA allocations are fully reclaimable. Back-to-back model owners
+    reproduced late TensorRT/AdaFace OOMs; a three-second device-local settle
+    reliably restored several GiB of available memory. This is benchmark-only
+    latency and must never be added to the production frame loop.
+    """
+
+    if Path("/etc/nv_tegra_release").is_file():
+        time.sleep(JETSON_RECLAIM_SETTLE_SECONDS)
+
+
 class _EngineGuard:
     def __init__(self, *, manage_engine: bool) -> None:
         self.manage_engine = manage_engine
@@ -188,6 +203,7 @@ class _EngineGuard:
         if result.returncode != 0 or _service_active():
             self._restore_after_failed_enter()
             raise RuntimeError("could not stop smartcampus-engine.service safely")
+        _wait_for_jetson_cuda_reclaim()
         return self
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
@@ -858,6 +874,7 @@ def _run_variant(
             stderr=stderr,
             check=False,
         )
+    _wait_for_jetson_cuda_reclaim()
     duration_seconds = round(time.monotonic() - started, 3)
     report: dict[str, object] | None = None
     if report_path.is_file():

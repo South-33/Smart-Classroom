@@ -4,6 +4,7 @@ import numpy as np
 
 from smartcampus.edge.batch_processing import (
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
+    RecognitionWorkScheduler,
     build_model_batch_contract,
     build_model_batch_input_manifest,
     process_model_batch,
@@ -34,6 +35,24 @@ class _Pipeline:
     def resolve(self, prepared, observations):
         self.events.append(f"resolve:{len(observations)}")
         return ["snapshot"]
+
+
+class _BudgetedPipeline(_Pipeline):
+    def prepare(
+        self,
+        frame,
+        tracks,
+        *,
+        frame_index,
+        timestamp_ms,
+        face_attempt_budget,
+    ):
+        self.events.append(f"prepare:{frame_index}:{face_attempt_budget}")
+        count = min(self.candidates, int(face_attempt_budget))
+        return SimpleNamespace(
+            candidates=[SimpleNamespace(detection=object()) for _ in range(count)],
+            face_attempts=count,
+        )
 
 
 class _Embedder:
@@ -87,6 +106,41 @@ def test_shared_batch_path_does_not_call_embedder_for_empty_candidate_batch() ->
         "prepare:1:10.0",
         "resolve:0",
     ]
+
+
+def test_recognition_budget_rotates_one_attempt_across_camera_streams() -> None:
+    events: list[str] = []
+    scheduler = RecognitionWorkScheduler(max_face_attempts_per_batch=1)
+    pipelines = [_BudgetedPipeline(events, 1), _BudgetedPipeline(events, 1)]
+    frames = [
+        np.zeros((2, 2, 3), dtype=np.uint8),
+        np.zeros((2, 2, 3), dtype=np.uint8),
+    ]
+
+    first = process_model_batch(
+        _Tracker(events),
+        frames,
+        [0, 1],
+        pipelines,
+        _Embedder(events),
+        [1, 1],
+        [10.0, 10.0],
+        recognition_scheduler=scheduler,
+    )
+    second = process_model_batch(
+        _Tracker(events),
+        frames,
+        [0, 1],
+        pipelines,
+        _Embedder(events),
+        [2, 2],
+        [20.0, 20.0],
+        recognition_scheduler=scheduler,
+    )
+
+    assert [len(item.candidates) for item in first.prepared] == [1, 0]
+    assert [len(item.candidates) for item in second.prepared] == [0, 1]
+    assert events.count("embed:1") == 2
 
 
 def test_model_batch_contract_records_adapter_and_exact_input_shape() -> None:
