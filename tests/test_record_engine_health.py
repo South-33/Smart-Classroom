@@ -23,7 +23,8 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             "batching_ratio": 1.0,
             "batch_rate": {"current_2s": 28.5},
             "global_stages": {
-                "yolo_ms": {"p50_30s": 23.5, "p95_30s": 31.0},
+                "yolo_call_ms": {"p50_30s": 14.5, "p95_30s": 18.0},
+                "yolo_ms": {"p50_30s": 0.0, "p95_30s": 16.0},
                 "batch_total_ms": {"p50_30s": 26.0, "p95_30s": 36.0},
                 "batch_wait_ms": {"p50_30s": 8.0},
             },
@@ -102,6 +103,8 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     }
     assert record["engine"]["pid"] == 4321
     assert record["pipeline"]["combined_processed_fps_2s"] == 57.0
+    assert record["pipeline"]["detector_p50_ms_30s"] == 14.5
+    assert record["pipeline"]["detector_p95_ms_30s"] == 18.0
     assert record["resources"]["oc3_count"] == 18
     assert record["streams"]["A"]["ring_no_free_slots"] == 0
     assert set(record) == {

@@ -13,7 +13,7 @@ Most access systems treat a door as a simple face detector on a webcam. **SmartC
 ## Key Highlights
 
 - **Dual-Camera Passage Reasoning:** Reconciles spatial track handoffs between inside and outside cameras to confirm true room entries and exits, ignoring passersby and hallway queues.
-- **Edge AI at ~30 paired batches/s:** Runs YOLO Pose, ByteTrack, direct pose-keypoint face alignment, and AdaFace on an **NVIDIA Jetson Orin Nano (25W)** via TensorRT and CUDA. SCRFD is reserved for guided enrollment, not live recognition.
+- **Edge AI at ~30 paired batches/s:** Runs YOLO26n Detect, FastTracker, staggered RTMPose-T, pose-derived face alignment, and AdaFace on an **NVIDIA Jetson Orin Nano (25W)** via TensorRT and CUDA. SCRFD is reserved for guided enrollment, not live recognition.
 - **Guided Mobile Self-Enrollment:** Web-based student onboarding (React + Convex) with browser-guided head pose sweeps and automated quality checks.
 - **Full Edge-to-Cloud System:** Edge inference engine with lightweight IPC sidecars powering doorway access terminals, operator monitoring dashboards, and cloud sync.
 
@@ -23,16 +23,17 @@ Most access systems treat a door as a simple face detector on a webcam. **SmartC
 
 ```text
 [Inside Camera]  ──┐
-                   ├─► YOLO Pose + ByteTrack ───────────► [Passage State Machine] ──┐
+                   ├─► YOLO26n Detect + FastTracker ───► [Passage State Machine] ──┐
 [Outside Camera] ──┘       │                                                        ├─► [ENTRY / EXIT Event]
-                           └─► Pose-keypoint crop + AdaFace ─► [Identity Matcher] ──┘
+                           └─► staggered RTMPose-T ─► pose face crop ─► AdaFace ───┘
 ```
 
 | Component | Technology | Role |
 |---|---|---|
-| **Person & Pose** | YOLO26n-Pose (TensorRT) | Multi-person detection & body keypoints |
-| **Tracking** | ByteTrack | Stable multi-object tracking across frames |
-| **Face Alignment** | Direct YOLO pose geometry | Three-point eye/nose alignment without another live detector |
+| **Person Detection** | YOLO26n Detect (TensorRT) | Multi-person detection on the dual-camera batch |
+| **Tracking** | FastTracker | Stable multi-object tracking with doorway-focused occlusion/duplicate handling |
+| **Body Pose** | RTMPose-T (CUDA, staggered) | Per-track body/face keypoints on scheduled pose frames |
+| **Face Alignment** | RTMPose eye/nose geometry | Three-point alignment without a second live face detector |
 | **Recognition** | AdaFace IR101 (WebFace12M) | High-accuracy facial feature embeddings |
 | **Enrollment Face Detection** | SCRFD (320×320, TensorRT EP FP16) | Five-point alignment for guided enrollment only |
 | **Passage Logic** | Spatiotemporal State Machine | Reconciles cross-camera movement into entry/exit |

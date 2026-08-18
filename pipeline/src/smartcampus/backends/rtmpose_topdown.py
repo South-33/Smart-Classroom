@@ -166,6 +166,10 @@ class RTMPoseCudaRunner:
         return keypoints, preprocess_ms, inference_ms, postprocess_ms
 
 
+INSIDE_POSE_NEAR_FLOOR_RATIO = 0.76
+POSE_GATE_EDGE_MARGIN_RATIO = 0.01
+
+
 class RTMPoseTopDownTracker:
     """Canonical detector/tracker adapter plus staggered RTMPose-T.
 
@@ -186,6 +190,7 @@ class RTMPoseTopDownTracker:
         pose_schedule: str = "skip",
         pose_cache_frames: int = 2,
         adaptive_confirm: bool = True,
+        pose_gate_floor_ratios: dict[int, float | None] | None = None,
     ) -> None:
         if getattr(base_tracker, "task", None) != "detect":
             raise ValueError("RTMPoseTopDownTracker requires a detect-task base tracker")
@@ -201,6 +206,15 @@ class RTMPoseTopDownTracker:
         self.pose_schedule = pose_schedule
         self.pose_cache_frames = int(pose_cache_frames)
         self.adaptive_confirm = bool(adaptive_confirm)
+        self.pose_gate_floor_ratios = {
+            int(stream_index): None if ratio is None else float(ratio)
+            for stream_index, ratio in (pose_gate_floor_ratios or {}).items()
+        }
+        if any(
+            ratio is not None and not 0.0 < ratio <= 1.0
+            for ratio in self.pose_gate_floor_ratios.values()
+        ):
+            raise ValueError("pose gate floor ratios must be within (0, 1]")
         self._pair_index = 0
         self._last_detect_pair: int | None = None
         self._force_detect = False
@@ -275,6 +289,39 @@ class RTMPoseTopDownTracker:
                     float(getattr(track, "score", 0.0)),
                 )
         return output
+
+    def _stream_pose_eligible(
+        self,
+        stream_index: int,
+        frame: np.ndarray,
+        rois: dict[int, tuple[tuple[float, float, float, float], float]],
+    ) -> bool:
+        """Gate only clearly distant inside tracks; fail open everywhere else.
+
+        For the fixed SmartCampus camera geometry, bbox bottom is a better
+        ground-plane distance cue than person width/height.  If any person in
+        the stream is near, pose the whole group so a partially occluded rear
+        person is not dropped just because its detector box shrank.
+        """
+        ratio = self.pose_gate_floor_ratios.get(int(stream_index))
+        if ratio is None or not rois:
+            return bool(rois)
+        height, width = frame.shape[:2]
+        floor_y = float(height) * ratio
+        margin_x = max(1.0, float(width) * POSE_GATE_EDGE_MARGIN_RATIO)
+        margin_y = max(1.0, float(height) * POSE_GATE_EDGE_MARGIN_RATIO)
+        for bbox, _score in rois.values():
+            x1, y1, x2, y2 = bbox
+            if y2 >= floor_y:
+                return True
+            if (
+                x1 <= margin_x
+                or y1 <= margin_y
+                or x2 >= float(width) - margin_x
+                or y2 >= float(height) - margin_y
+            ):
+                return True
+        return False
 
     @staticmethod
     def _remap_keypoints(
@@ -400,7 +447,10 @@ class RTMPoseTopDownTracker:
             for output_index, (stream_index, frame) in enumerate(
                 zip(stream_indices, frames, strict=True)
             ):
-                for track_id, (bbox, _score) in rois_by_output[output_index].items():
+                stream_rois = rois_by_output[output_index]
+                if not self._stream_pose_eligible(int(stream_index), frame, stream_rois):
+                    continue
+                for track_id, (bbox, _score) in stream_rois.items():
                     keypoints, pre, infer, post = self.pose.infer_one(frame, bbox)
                     pre_ms += pre
                     infer_ms += infer

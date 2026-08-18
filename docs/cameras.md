@@ -59,7 +59,7 @@ The installed cameras intentionally use different metering policies.
 Inside, subject-priority exposure meters in this order:
 
 1. fresh pose-derived face region;
-2. projected last face region on the current ByteTrack person;
+2. projected last face region on the current tracked person;
 3. upper-person region;
 4. the darker quartile of the room while no subject is present.
 

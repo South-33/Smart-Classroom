@@ -556,7 +556,7 @@ class OperatorWindow(QMainWindow):
                 ("throughput",        "Throughput"),
                 ("stage_batch_total", "End-to-End Latency"),
                 ("stage_yolo",        "1 · YOLO (person detector)"),
-                ("stage_pose",        "2 · Pose keypoint decode"),
+                ("stage_pose",        "2 · Pose work (amortized/batch)"),
                 ("stage_tracking",    "3 · Person tracker"),
                 ("stage_crop",        "4 · Face crop & filter"),
                 ("stage_adaface",     "5 · AdaFace embed (TRT)"),
@@ -1074,18 +1074,24 @@ class OperatorWindow(QMainWindow):
             f"p50 {v(_number(b_p50))} ms{SEP}p95 {v(_number(b_p95))} ms{SEP}budget 33.3 ms",
         )
 
-        # 1 · YOLO
-        ys    = stages.get("yolo_ms") or {}
-        y_cur = ys.get("current_2s")
-        y_val = y_cur if y_cur is not None else ys.get("p50_30s")
-        det   = (stages.get("detection_count") or {}).get("current_2s")
-        pre   = _number((stages.get("yolo_preprocess_ms")  or {}).get("current_2s"))
-        trt   = _number((stages.get("yolo_inference_ms")   or {}).get("current_2s"))
-        post  = _number((stages.get("yolo_postprocess_ms") or {}).get("current_2s"))
+        # 1 · YOLO. The top-down stack runs detection only on scheduled
+        # batches, so yolo_ms contains zero-valued skipped batches. Keep that
+        # series for amortized pipeline accounting, but never present it as the
+        # latency of one detector invocation.
+        ys       = stages.get("yolo_ms") or {}
+        y_calls  = stages.get("yolo_call_ms") or {}
+        y_call   = y_calls.get("current_2s")
+        if y_call is None:
+            y_call = y_calls.get("p50_30s")
+        y_amort  = ys.get("current_2s")
+        det      = (stages.get("detection_count") or {}).get("current_2s")
+        pre      = _number((stages.get("yolo_preprocess_ms")  or {}).get("current_2s"))
+        trt      = _number((stages.get("yolo_inference_ms")   or {}).get("current_2s"))
+        post     = _number((stages.get("yolo_postprocess_ms") or {}).get("current_2s"))
         self._metric(
             "stage_yolo",
-            f"{v(_number(y_val))} ms{SEP}{sec(f'{_number(det, decimals=1)} det/batch')}",
-            f"pre {v(pre)} · TRT {v(trt)} · post {v(post)} ms",
+            f"{v(_number(y_call))} ms/detect{SEP}{sec(f'{_number(det, decimals=1)} det/batch')}",
+            f"amortized {v(_number(y_amort))} ms/batch · pre {v(pre)} · TRT {v(trt)} · post {v(post)} ms",
         )
 
         # 2 · Pose decode

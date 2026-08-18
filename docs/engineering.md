@@ -24,7 +24,9 @@ Human-stack compute gates are fail-closed when evidence is missing:
 - board power `<= 25 W`;
 - OC3 increase `= 0`.
 
-Do not infer a kernel optimization opportunity from whole-pipeline latency. YOLO TensorRT is already close to its measured engine floor; camera preparation, postprocess, recognition, scheduling, and system pressure can dominate the remaining latency.
+Do not infer a kernel optimization opportunity from whole-pipeline latency. Camera preparation, postprocess, recognition, scheduling, and system pressure can dominate even when YOLO TensorRT is near its engine floor.
+
+Operator timing must distinguish a detector call from staggered amortized cost. `yolo_call_ms` is full `model.predict()` wall time on detector batches; `yolo_ms` includes zero-valued RTMPose-only batches and is ms per pipeline batch. The preprocess/inference/postprocess breakdowns are per detector call. Both YOLO engine artifacts are dynamic FP16 batch-2 exports. At held 816 MHz and the same `2x3x384x640` tensor, Detect measured ~6.60 ms p50 / 6.74 ms p95 versus Pose ~6.83 / 6.92 ms, so Detect is slightly faster as expected. Most of the production gain came from overlapping detector-frame preparation in the capture workers and staggering Detect/RTMPose, not from a large kernel-speed difference.
 
 ## Recognition invariants
 
@@ -48,9 +50,13 @@ Use these exact top-down rules:
 - Run pose on crops from the original decoded `1920x1080` frame, never the detector-resized image.
 - Detector max side is `640`. The `608` experiment lost the rear overlap track and is rejected.
 - Alternate expensive work: detect/track every 2 batches, run pose on the intervening tracked batch, and use at most a 2-frame bbox-remapped pose cache.
+- Pose scale gating is site-calibrated and deliberately simple. Outside camera pose is always eligible: the LiDAR scene has only about 1.8 m of hallway depth, so there is little genuinely distant space to optimize away. Inside, use the tracked bbox bottom as the ground-plane depth cue, not bbox width/area or person height. If any current inside track has `bbox.bottom / frame_height >= 0.76`, pose all current inside tracks on that scheduled pose batch. Also fail open when a track is clipped against an image edge. This group rule preserves a partially occluded rear person when a nearby companion is still clearly near.
+- The `0.76` inside threshold is deployment geometry, not a portable model constant. On the synchronized far-classroom recording, inside person boxes topped out at about `0.753`; on session2, face-usable near-doorway evidence almost always had bbox bottoms at or below the `0.76` image-height line (numerically `>= 0.76`), with the only useful lower-ratio exception clipped at the left edge. Session4's rear overlap person fell to `0.699-0.746`, but its companion stayed at `0.866-0.881`, so the group rule keeps pose active. Re-derive this threshold if camera mount, crop, resolution, or room geometry changes.
 - RTMPose CUDA uses sequential batch-1 calls for multiple people. Dynamic CUDA batch-2 produced ~145 ms stalls and is rejected.
 - Keep the fixed-shape ONNX Runtime CUDA-graph path. Preallocated I/O Binding without graph capture did not help, while graph replay preserved bit-identical SimCC outputs across changing inputs and reduced RTMPose-heavy replay tails without changing tracking/identity outcomes.
 - Do not use RTMPose TensorRT-EP FP16: same-crop parity had a catastrophic landmark-error tail. TensorRT-EP FP32 was correct but offered no useful speed gain.
+
+The production passage detector is currently model-free `HandoffTransitionDetector`, not the disabled learned motion model (`passage.model_path` is null). It consumes FastTracker/YOLO bbox trajectories, camera role, handoff-zone geometry, disappearance/emergence timing, and cross-camera reconciliation. RTMPose keypoints are carried on observations but are not used to decide entry/exit today. Therefore the inside pose-scale gate cannot remove passage-counting input; it only reduces pose/identity/UI work for clearly distant classroom tracks.
 
 The promoted generated production config passed normal two-camera bring-up and a 180 s live soak: median pair rate ~28.93/s against 29.4 target, 57-60 combined processed FPS, engine RSS flat at ~3.60 GiB, minimum available memory ~1.48 GiB, max temperature 56.8 C, no camera/service restarts, and OC3 18->18. This soak was an easy/empty live scene; session4 and the duplicated-hard-stream stress remain the active-person/crowd systems evidence.
 
@@ -79,7 +85,7 @@ Do not interpret every new ID as tracker failure. In the session2 trace, most ol
 
 ### Pose / face-path lock
 
-Keep RTMPose-T `256x192` on CUDA. Its fixed production shape uses one preallocated CUDA input, two preallocated SimCC outputs, and ONNX Runtime CUDA Graph replay. On session2 this reduced pose-decode p95 from ~10.41 to ~8.17 ms and raised replay throughput from ~77.4 to ~83.9 pairs/s while preserving 255 accepted Phanith frames and 3 accepted target tracks. On session4 pose p95 fell ~10.41->8.51 ms while the critical overlap result stayed exactly 8/13 correct two-person frames, 5 missing, 0 excess.
+Keep RTMPose-T `256x192` on CUDA. Its fixed production shape uses one preallocated CUDA input, two preallocated SimCC outputs, and ONNX Runtime CUDA Graph replay. On session2 this reduced pose-decode p95 from ~10.41 to ~8.17 ms and raised replay throughput from ~77.4 to ~83.9 pairs/s while preserving 255 accepted Phanith frames and 3 accepted target tracks. On session4 pose p95 fell ~10.41->8.51 ms while the critical overlap result stayed exactly 8/13 correct two-person frames, 5 missing, 0 excess. The inside-only ground-plane gate then preserved the same session2 264 candidate / 255 accepted Phanith frames, the same 3 accepted tracks and first-lock pairs `283/456/506`, while reducing pose-bearing timed batches from `233` to `206` and mean pose contribution from ~3.19 to ~2.82 ms/batch. Treat that as recovered headroom, not a tail-latency claim. A final 30 s live soak on the exact gated runtime held ~28.9 paired FPS, no service/camera restarts or reconnects, max 57.6 C, OC3 18->18, and detector-call p50 14.46->14.71 ms.
 
 RTMPose-S Body7 was screened fairly with the locked tracker. It produced the same downstream accepted tracks as T while running slightly slower and generating more candidate attempts. Do not spend export/deployment time on a Halpe26/Body8 S variant unless new labeled occlusion evidence shows T is still pose-limited.
 

@@ -883,32 +883,33 @@ def _arguments() -> argparse.Namespace:
         nargs=2,
         type=int,
         metavar=("WIDTH", "HEIGHT"),
-        default=(192, 256),
+        default=None,
+        help="Optional top-down pose input override; defaults to the loaded production config.",
     )
     parser.add_argument(
         "--topdown-detect-every",
         type=int,
         choices=(1, 2, 3, 4),
-        default=2,
-        help="Run the full-frame detector every N model batches for top-down pose replay.",
+        default=None,
+        help="Optional detector cadence override; defaults to the loaded production config.",
     )
     parser.add_argument(
         "--topdown-pose-schedule",
         choices=("all", "skip"),
-        default="skip",
-        help="Run RTMPose every tracked frame or only between detector frames.",
+        default=None,
+        help="Optional RTMPose schedule override; defaults to the loaded production config.",
     )
     parser.add_argument(
         "--topdown-pose-cache-frames",
         type=int,
-        default=2,
-        help="Maximum age of a bbox-remapped cached RTMPose result on detector frames.",
+        default=None,
+        help="Optional pose-cache override; defaults to the loaded production config.",
     )
     parser.add_argument(
         "--topdown-adaptive-confirm",
         action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Force another detector frame while a newly created tracker state is unconfirmed.",
+        default=None,
+        help="Optional adaptive-confirm override; defaults to the loaded production config.",
     )
     parser.add_argument(
         "--target-label",
@@ -1063,7 +1064,7 @@ def _arguments() -> argparse.Namespace:
             args.pair_log = args.output.with_suffix(".pairs.jsonl")
     if args.telemetry_interval < 0.0:
         parser.error("--telemetry-interval cannot be negative")
-    if args.topdown_pose_cache_frames < 0:
+    if args.topdown_pose_cache_frames is not None and args.topdown_pose_cache_frames < 0:
         parser.error("--topdown-pose-cache-frames cannot be negative")
     if args.topdown_pose_model is not None and args.detector_task not in {None, "detect"}:
         parser.error("--topdown-pose-model requires --detector-task detect")
@@ -1147,6 +1148,25 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         config.model.yolo_task = args.detector_task
     if args.tracker_config is not None:
         config.model.tracker = str(args.tracker_config.expanduser().resolve())
+    if args.detector_task == "pose":
+        config.model.topdown_pose_model = None
+    if args.topdown_pose_model is not None:
+        config.model.topdown_pose_model = str(args.topdown_pose_model.expanduser().resolve())
+    if args.topdown_pose_input is not None:
+        config.model.topdown_pose_input = tuple(int(value) for value in args.topdown_pose_input)
+    if args.topdown_detect_every is not None:
+        config.model.topdown_detect_every = int(args.topdown_detect_every)
+    if args.topdown_pose_schedule is not None:
+        config.model.topdown_pose_schedule = str(args.topdown_pose_schedule)
+    if args.topdown_pose_cache_frames is not None:
+        config.model.topdown_pose_cache_frames = int(args.topdown_pose_cache_frames)
+    if args.topdown_adaptive_confirm is not None:
+        config.model.topdown_adaptive_confirm = bool(args.topdown_adaptive_confirm)
+    topdown_pose_model = (
+        None
+        if config.model.topdown_pose_model is None
+        else Path(config.model.topdown_pose_model).expanduser().resolve()
+    )
     args.requested_face_path = args.face_path
     production_config = None
     if args.face_path == "production":
@@ -1209,19 +1229,25 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         frame_rates=tracker_frame_rates,
         appearance_encoder=appearance_encoder,
     )
-    if args.topdown_pose_model is not None:
+    if topdown_pose_model is not None:
         if config.model.yolo_task != "detect":
             raise ValueError("top-down RTMPose replay requires detector task 'detect'")
-        from smartcampus.backends.rtmpose_topdown import RTMPoseTopDownTracker
+        from smartcampus.backends.rtmpose_topdown import (
+            INSIDE_POSE_NEAR_FLOOR_RATIO,
+            RTMPoseTopDownTracker,
+        )
 
         tracker = RTMPoseTopDownTracker(
             tracker,
-            pose_model=args.topdown_pose_model.expanduser().resolve(),
-            pose_input=(int(args.topdown_pose_input[0]), int(args.topdown_pose_input[1])),
-            detect_every=int(args.topdown_detect_every),
-            pose_schedule=str(args.topdown_pose_schedule),
-            pose_cache_frames=int(args.topdown_pose_cache_frames),
-            adaptive_confirm=bool(args.topdown_adaptive_confirm),
+            pose_model=topdown_pose_model,
+            pose_input=config.model.topdown_pose_input,
+            detect_every=config.model.topdown_detect_every,
+            pose_schedule=config.model.topdown_pose_schedule,
+            pose_cache_frames=config.model.topdown_pose_cache_frames,
+            adaptive_confirm=config.model.topdown_adaptive_confirm,
+            # Canonical replay contract: video A is the inside camera and
+            # video B is the outside camera, matching the live A/B assignment.
+            pose_gate_floor_ratios={0: INSIDE_POSE_NEAR_FLOOR_RATIO},
         )
     source_embedder = AdaFaceEmbedder(
         det_size=config.model.face_det_size,
@@ -1789,6 +1815,22 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "detector_model": str(config.model.yolo_model),
         "detector_task": str(config.model.yolo_task),
         "tracker_config": str(config.model.tracker),
+        "topdown_pose": (
+            None
+            if topdown_pose_model is None
+            else {
+                "model": str(topdown_pose_model),
+                "input": list(config.model.topdown_pose_input),
+                "detect_every": config.model.topdown_detect_every,
+                "schedule": config.model.topdown_pose_schedule,
+                "cache_frames": config.model.topdown_pose_cache_frames,
+                "adaptive_confirm": config.model.topdown_adaptive_confirm,
+                "pose_gate_floor_ratio_by_stream": [
+                    INSIDE_POSE_NEAR_FLOOR_RATIO,
+                    None,
+                ],
+            }
+        ),
         "appearance_model": (
             None
             if args.appearance_model is None

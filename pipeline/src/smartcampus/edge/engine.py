@@ -376,7 +376,7 @@ class ProductionEngine:
         self.global_metrics = MetricSet(
             (
                 "yolo_ms",
-                "yolo_predict_ms",
+                "yolo_call_ms",
                 "yolo_preprocess_ms",
                 "yolo_inference_ms",
                 "yolo_postprocess_ms",
@@ -551,8 +551,16 @@ class ProductionEngine:
         if self.config.model.topdown_pose_model is None:
             self.tracker = base_tracker
         else:
-            from ..backends.rtmpose_topdown import RTMPoseTopDownTracker
+            from ..backends.rtmpose_topdown import (
+                INSIDE_POSE_NEAR_FLOOR_RATIO,
+                RTMPoseTopDownTracker,
+            )
 
+            inside_pose_gate = {
+                SLOT_IDS.index(slot_id): INSIDE_POSE_NEAR_FLOOR_RATIO
+                for slot_id, device in selected.items()
+                if _passage_camera_role(device.role) == "inside"
+            }
             self.tracker = RTMPoseTopDownTracker(
                 base_tracker,
                 pose_model=self.config.model.topdown_pose_model,
@@ -561,6 +569,7 @@ class ProductionEngine:
                 pose_schedule=self.config.model.topdown_pose_schedule,
                 pose_cache_frames=self.config.model.topdown_pose_cache_frames,
                 adaptive_confirm=self.config.model.topdown_adaptive_confirm,
+                pose_gate_floor_ratios=inside_pose_gate,
             )
         self.face_embedder = AdaFaceEmbedder(
             det_size=self.config.model.face_det_size,
@@ -780,7 +789,8 @@ class ProductionEngine:
             # performs pose transfer and tracking; timing that entire call
             # here double-counted tracking in the operator diagnostics.
             self.global_metrics.add("yolo_ms", self.tracker.last_predict_ms)
-            self.global_metrics.add("yolo_predict_ms", self.tracker.last_predict_ms)
+            if self.tracker.last_predict_breakdown_ms:
+                self.global_metrics.add("yolo_call_ms", self.tracker.last_predict_ms)
             for component in ("preprocess", "inference", "postprocess"):
                 value = self.tracker.last_predict_breakdown_ms.get(component)
                 if value is not None:
@@ -1151,6 +1161,14 @@ class ProductionEngine:
                 CANONICAL_TOPDOWN_POSE_MODEL_SOURCE
                 if model_config is None
                 else model_config.topdown_pose_model
+            ),
+            "topdown_pose_gate_floor_ratio_by_slot": (
+                None
+                if self.tracker is None or not hasattr(self.tracker, "pose_gate_floor_ratios")
+                else {
+                    slot_id: getattr(self.tracker, "pose_gate_floor_ratios").get(index)
+                    for index, slot_id in enumerate(SLOT_IDS)
+                }
             ),
             "model_overrides": dict(self.model_overrides),
             "effective_config_sha256": self.effective_config_sha256,

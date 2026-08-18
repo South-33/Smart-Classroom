@@ -283,8 +283,12 @@ def run_soak(
             rss = health.get("process_rss_bytes")
             if isinstance(rss, (int, float)):
                 rss_samples.append((elapsed, float(rss)))
+            stages = health.get("global_stages") or {}
+            detector_call = (stages.get("yolo_call_ms") or {}).get("p50_30s")
             detector = (
-                ((health.get("global_stages") or {}).get("yolo_ms") or {}).get("p50_30s")
+                detector_call
+                if isinstance(detector_call, (int, float))
+                else (stages.get("yolo_ms") or {}).get("p50_30s")
             )
             if isinstance(detector, (int, float)):
                 detector_p50_samples.append((elapsed, float(detector)))
@@ -433,7 +437,7 @@ def run_soak(
             rss_growth_mib is not None and rss_growth_mib <= 256.0
         ),
         "all_service_memory_growth_bounded": service_memory_growth_ok,
-        "detector_p50_within_15_percent": (
+        "detector_call_p50_within_15_percent": (
             initial_and_final_detector_available
             and final_detector_median <= initial_detector_median * 1.15
         ),
@@ -506,10 +510,11 @@ def run_soak(
                 if not final_pair_rates
                 else round(statistics.median(final_pair_rates), 3)
             ),
-            "initial_detector_p50_ms": (
+            "detector_timing_metric": "yolo_call_ms (legacy yolo_ms fallback)",
+            "initial_detector_call_p50_ms": (
                 None if initial_detector_median is None else round(initial_detector_median, 3)
             ),
-            "final_detector_p50_ms": (
+            "final_detector_call_p50_ms": (
                 None if final_detector_median is None else round(final_detector_median, 3)
             ),
             "rss_growth_after_stabilization_mib": (
