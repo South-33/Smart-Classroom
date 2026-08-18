@@ -1436,7 +1436,6 @@ class OperatorWindow(QMainWindow):
         observed: list[dict[str, Any]] = []
         pose_attempts = 0
         pose_accepted = 0
-        fallback_calls = 0
         for slot in ("A", "B"):
             stream = streams.get(slot) or {}
             stage = (stream.get("stages") or {}).get("face_candidate_ms") or {}
@@ -1451,17 +1450,11 @@ class OperatorWindow(QMainWindow):
                 values.append(f"{slot} --")
             pose_attempts += int(path.get("pose_attempts") or 0)
             pose_accepted += int(path.get("pose_accepted") or 0)
-            fallback_calls += int(path.get("scrfd_fallbacks") or 0)
 
         path_label = {
             "pose": "YOLO pose crop",
-            "pose_first_hybrid": "pose crop + SCRFD recovery",
-            "scrfd": "SCRFD crop",
         }.get(mode, mode.replace("_", " "))
-        outcome = (
-            f"{path_label} | pose usable {pose_accepted}/{pose_attempts} attempts"
-            f" | SCRFD recovery {fallback_calls}"
-        )
+        outcome = f"{path_label} | usable {pose_accepted}/{pose_attempts} attempts"
         if not observed:
             self._metric("stage_face_crop", "0.0 ms", outcome + " | no recent work")
             return

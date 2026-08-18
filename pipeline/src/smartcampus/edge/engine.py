@@ -486,17 +486,12 @@ class ProductionEngine:
             for slot_id, device in selected.items()
         }
         recognition_policy = self.production_config.recognition
-        effective_face_path = (
-            "hybrid"
-            if recognition_policy.face_path_mode == "pose_first_hybrid"
-            else recognition_policy.face_path_mode
-        )
         self.model_batch_contract = build_model_batch_contract(
             adapter_name="live-engine",
             stream_order=SLOT_IDS,
             stream_indices=range(len(SLOT_IDS)),
             frame_rates=[nominal_fps[slot_id] for slot_id in SLOT_IDS],
-            face_path_mode=effective_face_path,
+            face_path_mode=recognition_policy.face_path_mode,
             config_sha256=sha256_file(self.config_path),
             adapter_source_sha256=sha256_file(Path(__file__)),
             shared_module_sha256=sha256_file(Path(__file__).with_name("batch_processing.py")),
@@ -553,24 +548,22 @@ class ProductionEngine:
             memory_critical_mib=self.production_config.resources.memory_critical_mib,
         )
 
-        pose_calibration = None
-        if recognition_policy.face_path_mode in {"pose", "pose_first_hybrid"}:
-            calibration_kwargs = dict(
-                min_keypoint_confidence=recognition_policy.pose_min_keypoint_confidence,
-                min_eye_span_ratio=recognition_policy.pose_min_eye_span_ratio,
-                max_nose_offset_ratio=recognition_policy.pose_max_nose_offset_ratio,
-                max_calibration_disagreement_ratio=(
-                    recognition_policy.pose_max_calibration_disagreement_ratio
-                ),
+        calibration_kwargs = dict(
+            min_keypoint_confidence=recognition_policy.pose_min_keypoint_confidence,
+            min_eye_span_ratio=recognition_policy.pose_min_eye_span_ratio,
+            max_nose_offset_ratio=recognition_policy.pose_max_nose_offset_ratio,
+            max_calibration_disagreement_ratio=(
+                recognition_policy.pose_max_calibration_disagreement_ratio
+            ),
+        )
+        pose_calibration = (
+            PoseFaceCalibration.from_json(
+                recognition_policy.pose_calibration_path,
+                **calibration_kwargs,
             )
-            pose_calibration = (
-                PoseFaceCalibration.from_json(
-                    recognition_policy.pose_calibration_path,
-                    **calibration_kwargs,
-                )
-                if recognition_policy.pose_calibration_path is not None
-                else PoseFaceCalibration(**calibration_kwargs)
-            )
+            if recognition_policy.pose_calibration_path is not None
+            else PoseFaceCalibration(**calibration_kwargs)
+        )
         self.recognition_scheduler = RecognitionWorkScheduler(
             recognition_policy.max_face_attempts_per_batch
         )
@@ -586,18 +579,12 @@ class ProductionEngine:
                 self.production_config.engine.camera_stale_seconds,
                 self.config.model.detector_max_side,
             )
-            recognition_face_embedder = self.face_embedder
-            if pose_calibration is not None:
-                recognition_face_embedder = PoseKeypointFaceEmbedder(
-                    self.face_embedder,
-                    mode=(
-                        "hybrid"
-                        if recognition_policy.face_path_mode == "pose_first_hybrid"
-                        else "pose"
-                    ),
-                    calibration=pose_calibration,
-                    stream_index=SLOT_IDS.index(slot_id),
-                )
+            recognition_face_embedder = PoseKeypointFaceEmbedder(
+                self.face_embedder,
+                mode="pose",
+                calibration=pose_calibration,
+                stream_index=SLOT_IDS.index(slot_id),
+            )
             recognition = RecognitionPipeline(
                 self.config,
                 self.enrollment_store,

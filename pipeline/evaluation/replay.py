@@ -1084,6 +1084,15 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             os.environ[hold_environment_name] = previous_hold_environment
 
 
+def _resolve_face_path(
+    requested_face_path: str,
+    production_config: Any,
+) -> str:
+    if requested_face_path != "production":
+        return requested_face_path
+    return str(production_config.recognition.face_path_mode)
+
+
 def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     _assert_engine_stopped()
     started_wall_time = time.time()
@@ -1098,12 +1107,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     production_config = None
     if args.face_path == "production":
         production_config = load_production_config(args.config)
-        args.face_path = (
-            "scrfd"
-            if production_config.recognition.face_path_mode == "scrfd"
-            else "hybrid"
-        )
-        if args.face_path == "hybrid":
+        args.face_path = _resolve_face_path(args.face_path, production_config)
+        if args.face_path in {"pose", "hybrid"}:
             if (
                 args.calibration_json is None
                 and production_config.recognition.pose_calibration_path is not None

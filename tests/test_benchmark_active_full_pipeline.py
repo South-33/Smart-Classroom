@@ -36,6 +36,15 @@ def test_runtime_metadata_hashes_the_canonical_production_modules() -> None:
     assert metadata["shared_execution_module_sha256"] is not None
 
 
+def test_production_replay_uses_the_exact_deployed_face_path() -> None:
+    production_config = SimpleNamespace(
+        recognition=SimpleNamespace(face_path_mode="pose")
+    )
+
+    assert BENCHMARK._resolve_face_path("production", production_config) == "pose"
+    assert BENCHMARK._resolve_face_path("hybrid", production_config) == "hybrid"
+
+
 def test_timing_reservoir_is_bounded_and_reproducible() -> None:
     first = BENCHMARK._ReservoirSamples(8, seed=17)
     second = BENCHMARK._ReservoirSamples(8, seed=17)

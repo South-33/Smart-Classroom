@@ -39,10 +39,9 @@ class EnginePolicy:
 class RecognitionPolicy:
     """Production face-candidate policy.
 
-    ``pose`` reuses the existing YOLO keypoints without another live detector.
-    ``pose_first_hybrid`` remains available for controlled rollback. Work is
-    bounded across the two-camera batch so identity cannot scale linearly on a
-    crowded cycle.
+    Live recognition reuses the existing YOLO keypoints without another face
+    detector. SCRFD remains owned by guided enrollment; experimental face-path
+    comparisons belong in the replay harness, not the appliance config.
     """
 
     face_path_mode: str = CANONICAL_FACE_PATH_MODE
@@ -54,10 +53,9 @@ class RecognitionPolicy:
     max_face_attempts_per_batch: int = 1
 
     def __post_init__(self) -> None:
-        if self.face_path_mode not in {"scrfd", "pose", "pose_first_hybrid"}:
+        if self.face_path_mode != CANONICAL_FACE_PATH_MODE:
             raise ValueError(
-                "recognition.face_path_mode must be 'scrfd', 'pose', or "
-                "'pose_first_hybrid'"
+                f"recognition.face_path_mode must be {CANONICAL_FACE_PATH_MODE!r}"
             )
         if not 0.0 < self.pose_min_keypoint_confidence <= 1.0:
             raise ValueError("recognition pose keypoint confidence must be in (0, 1]")
@@ -315,11 +313,9 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             recognition.get("max_face_attempts_per_batch", 1)
         ),
     )
-    if (
-        recognition_policy.face_path_mode in {"pose", "pose_first_hybrid"}
-        and recognition_policy.pose_calibration_path is not None
-        and not Path(recognition_policy.pose_calibration_path).is_file()
-    ):
+    if recognition_policy.pose_calibration_path is not None and not Path(
+        recognition_policy.pose_calibration_path
+    ).is_file():
         raise ValueError(
             "recognition.pose_calibration_path does not exist: "
             f"{recognition_policy.pose_calibration_path}"
