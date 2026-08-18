@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\tools\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "health", "diagnose", "soak", "profile", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
+    [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "health", "diagnose", "soak", "profile", "compute", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -99,6 +99,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
     Write-Host "  .\dev.ps1 jetson profile ...  Run canonical recorded workloads with regression gates"
+    Write-Host "  .\dev.ps1 jetson compute ...  Run synthetic per-stage compute curves and planner"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/client restart isolation"
     Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
     Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 operator desktop"
@@ -286,6 +287,9 @@ systemctl --user is-active --quiet smartcampus-operator.service
     }
     "profile" {
         Invoke-RemotePython "pipeline/evaluation/profile.py" $ForwardArgs
+    }
+    "compute" {
+        Invoke-RemotePython "pipeline/evaluation/synthetic_compute.py" $ForwardArgs
     }
     "verify-restarts" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/tools/verify_restart_isolation.sh" }

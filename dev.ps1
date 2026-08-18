@@ -33,6 +33,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 pipeline check      Validate the canonical production pipeline"
     Write-Host "  .\dev.ps1 pipeline replay ... Run the canonical recorded-video replay"
     Write-Host "  .\dev.ps1 pipeline profile ... Run the canonical replay profiler"
+    Write-Host "  .\dev.ps1 pipeline compute ... Run the synthetic stage compute harness"
     Write-Host "  .\dev.ps1 entry record ...    Record synchronized doorway cameras"
     Write-Host "  .\dev.ps1 entry evaluate ...  Evaluate saved doorway passage data"
     Write-Host "  .\dev.ps1 entry raw ...       Run raw doorway replay/evaluation"
@@ -51,6 +52,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput and long-run stability"
     Write-Host "  .\dev.ps1 jetson profile ...  Run canonical replay regression gates on the Jetson"
+    Write-Host "  .\dev.ps1 jetson compute ...  Run synthetic stage compute curves and planner"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/client restart isolation"
     Write-Host "  .\dev.ps1 jetson desktop status  Inspect the detached Jetson services"
     Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 operator desktop"
@@ -263,8 +265,9 @@ try {
                 "check" { Invoke-NativeChecked $venvPython @("-m", "smartcampus.pipeline_contract", "--config", "config.json") "Pipeline contract check failed" }
                 "replay" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/replay.py") + $pipelineArgs) "Pipeline replay failed" }
                 "profile" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/profile.py") + $pipelineArgs) "Pipeline profile failed" }
+                "compute" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/synthetic_compute.py") + $pipelineArgs) "Synthetic compute benchmark failed" }
                 "enrollment" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/enrollment_templates.py") + $pipelineArgs) "Enrollment template evaluation failed" }
-                default { throw "Usage: .\dev.ps1 pipeline check|replay|profile|enrollment [args]" }
+                default { throw "Usage: .\dev.ps1 pipeline check|replay|profile|compute|enrollment [args]" }
             }
         }
         "entry" {

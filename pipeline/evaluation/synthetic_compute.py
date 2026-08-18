@@ -1,0 +1,1248 @@
+"""Synthetic compute benchmark for the canonical SmartCampus inference stack.
+
+This tool intentionally uses no recorded video or identity dataset. It runs the
+real production implementations with deterministic synthetic inputs, while
+injecting synthetic outputs between stages when the upstream semantic result is
+irrelevant to the cost being measured. The result is a reusable set of cost
+curves for pipeline design rather than a recognition-accuracy benchmark.
+
+Typical Jetson usage:
+
+    python pipeline/evaluation/synthetic_compute.py benchmark \
+        --config .codex/jetson_production_config.json \
+        --counts 0,1,2,3,4,6,8,12,16,24,32,36 \
+        --output output/benchmarks/synthetic-compute.json
+
+Then compose the measured pieces against a frame budget without re-running the
+models:
+
+    python pipeline/evaluation/synthetic_compute.py plan \
+        output/benchmarks/synthetic-compute.json \
+        --budget-ms 33.333 --people 4 --pose-people 4 --face-candidates 4
+
+The planner is deliberately a first-order serial cost model. Shared-GPU cache,
+allocator, scheduling, and contention effects can make a real integrated tick
+differ from the sum of isolated stage percentiles, so one final canonical replay
+or live qualification is still required before changing production.
+"""
+
+from __future__ import annotations
+
+import argparse
+from contextlib import nullcontext
+import json
+import math
+import os
+from pathlib import Path
+import statistics
+import sys
+import time
+from typing import Any, Callable, Iterable
+
+try:
+    import resource
+except ImportError:  # pragma: no cover - Jetson/Linux is the primary target
+    resource = None
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "pipeline" / "src"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from smartcampus.runtime_env import configure_inference_process_environment  # noqa: E402
+
+configure_inference_process_environment()
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+
+from pipeline.evaluation.profile import _EngineGuard  # noqa: E402
+from smartcampus.backends.adaface_embedder import AdaFaceEmbedder, _FaceDetection  # noqa: E402
+from smartcampus.backends.pose_face_crop import (  # noqa: E402
+    PoseFaceCalibration,
+    pose_face_detection,
+)
+from smartcampus.backends.rtmpose_topdown import RTMPoseCudaRunner  # noqa: E402
+from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
+from smartcampus.backends.ultralytics_tracker import prepare_detector_frame  # noqa: E402
+from smartcampus.config import AppConfig, load_config  # noqa: E402
+from smartcampus.face_quality import FaceQualityGate  # noqa: E402
+from smartcampus.identity import EnrollmentSnapshot  # noqa: E402
+from smartcampus.jetson_performance import JetsonPerformanceLease, is_jetson  # noqa: E402
+from smartcampus.types import PersonTrack  # noqa: E402
+
+
+DEFAULT_COUNTS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 36)
+DEFAULT_IDENTITY_COUNTS = (1, 8, 32, 64, 128, 256)
+DEFAULT_STAGES = ("detector", "tracker", "pose", "face", "adaface", "match")
+STAGE_ALIASES = {
+    "yolo": "detector",
+    "fasttrack": "tracker",
+    "rtmpose": "pose",
+    "face_crop": "face",
+    "face-crop": "face",
+    "quality": "face",
+    "id": "match",
+    "identity": "match",
+}
+
+
+def _percentile(values: list[float], percentile: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = round((len(ordered) - 1) * percentile / 100.0)
+    return float(ordered[max(0, min(len(ordered) - 1, index))])
+
+
+def _summary(values: Iterable[float]) -> dict[str, float | int | None]:
+    collected = [float(value) for value in values]
+    return {
+        "count": len(collected),
+        "p50_ms": _percentile(collected, 50.0),
+        "p95_ms": _percentile(collected, 95.0),
+        "p99_ms": _percentile(collected, 99.0),
+        "mean_ms": statistics.fmean(collected) if collected else None,
+        "min_ms": min(collected) if collected else None,
+        "max_ms": max(collected) if collected else None,
+    }
+
+
+def parse_counts(raw: str, *, minimum: int = 0) -> tuple[int, ...]:
+    """Parse comma lists and inclusive ranges such as ``0,1,2,4`` or ``0:36``."""
+
+    values: list[int] = []
+    # PowerShell can forward an unquoted comma list as one space-separated
+    # argument through the remote Jetson wrapper. Accept both spellings so the
+    # same documented CLI works locally and over ``dev.ps1 jetson compute``.
+    for token in str(raw).replace(",", " ").split():
+        if ":" in token:
+            parts = token.split(":")
+            if len(parts) not in {2, 3}:
+                raise ValueError(f"invalid count range: {token!r}")
+            start = int(parts[0])
+            stop = int(parts[1])
+            step = int(parts[2]) if len(parts) == 3 else 1
+            if step == 0:
+                raise ValueError("count range step cannot be zero")
+            if (stop - start) * step < 0:
+                raise ValueError(f"count range step moves away from stop: {token!r}")
+            inclusive_stop = stop + (1 if step > 0 else -1)
+            values.extend(range(start, inclusive_stop, step))
+        else:
+            values.append(int(token))
+    if not values:
+        raise ValueError("at least one count is required")
+    if any(value < minimum for value in values):
+        raise ValueError(f"counts must be >= {minimum}")
+    return tuple(sorted(set(values)))
+
+
+def _parse_stages(raw: str) -> tuple[str, ...]:
+    requested: list[str] = []
+    for token in raw.split(","):
+        name = token.strip().lower()
+        if not name:
+            continue
+        name = STAGE_ALIASES.get(name, name)
+        if name not in DEFAULT_STAGES:
+            raise ValueError(
+                f"unknown stage {token!r}; choose from {', '.join(DEFAULT_STAGES)}"
+            )
+        if name not in requested:
+            requested.append(name)
+    if not requested:
+        raise ValueError("at least one benchmark stage is required")
+    return tuple(requested)
+
+
+def _parse_frame_size(raw: str) -> tuple[int, int]:
+    normalized = raw.lower().replace("×", "x")
+    parts = normalized.split("x")
+    if len(parts) != 2:
+        raise ValueError("frame size must look like WIDTHxHEIGHT")
+    width, height = (int(part) for part in parts)
+    if width < 64 or height < 64:
+        raise ValueError("frame size must be at least 64x64")
+    return width, height
+
+
+def _synthetic_texture(width: int, height: int) -> np.ndarray:
+    """High-detail deterministic BGR image for crop/quality CPU work."""
+
+    y, x = np.indices((height, width), dtype=np.uint32)
+    image = np.empty((height, width, 3), dtype=np.uint8)
+    image[..., 0] = ((x * 3 + y * 5) % 256).astype(np.uint8)
+    image[..., 1] = ((x * 7 + y * 2 + 31) % 256).astype(np.uint8)
+    image[..., 2] = ((x * 5 + y * 11 + 79) % 256).astype(np.uint8)
+    return image
+
+
+def _grid_boxes(count: int, width: int, height: int) -> list[tuple[int, int, int, int]]:
+    if count <= 0:
+        return []
+    columns = max(1, math.ceil(math.sqrt(count * width / max(1, height))))
+    rows = max(1, math.ceil(count / columns))
+    cell_w = width / columns
+    cell_h = height / rows
+    boxes: list[tuple[int, int, int, int]] = []
+    for index in range(count):
+        row, column = divmod(index, columns)
+        center_x = (column + 0.5) * cell_w
+        center_y = (row + 0.56) * cell_h
+        box_w = max(80.0, min(cell_w * 0.62, width * 0.22))
+        box_h = max(180.0, min(cell_h * 0.88, height * 0.72))
+        x1 = max(0, round(center_x - box_w * 0.5))
+        x2 = min(width, round(center_x + box_w * 0.5))
+        y1 = max(0, round(center_y - box_h * 0.5))
+        y2 = min(height, round(center_y + box_h * 0.5))
+        if x2 - x1 < 64:
+            x2 = min(width, x1 + 64)
+        if y2 - y1 < 128:
+            y2 = min(height, y1 + 128)
+        boxes.append((x1, y1, x2, y2))
+    return boxes
+
+
+def _distribute_boxes(
+    count: int,
+    streams: int,
+    width: int,
+    height: int,
+) -> list[list[list[float]]]:
+    per_stream = [0] * streams
+    for index in range(count):
+        per_stream[index % streams] += 1
+    records: list[list[list[float]]] = []
+    for stream_count in per_stream:
+        boxes = _grid_boxes(stream_count, width, height)
+        records.append(
+            [[float(x1), float(y1), float(x2), float(y2), 0.95, 0.0] for x1, y1, x2, y2 in boxes]
+        )
+    return records
+
+
+def _pose_track(track_id: int, bbox: tuple[int, int, int, int]) -> PersonTrack:
+    x1, y1, x2, y2 = bbox
+    width = max(1.0, float(x2 - x1))
+    height = max(1.0, float(y2 - y1))
+    center_x = (x1 + x2) * 0.5
+    eye_y = y1 + height * 0.19
+    eye_span = max(24.0, min(width * 0.24, 72.0))
+    nose_y = eye_y + max(12.0, height * 0.065)
+    points = [
+        (center_x, nose_y, 0.95),
+        (center_x - eye_span * 0.5, eye_y, 0.95),
+        (center_x + eye_span * 0.5, eye_y, 0.95),
+    ]
+    points.extend((center_x, y1 + height * 0.45, 0.9) for _ in range(14))
+    return PersonTrack(
+        track_id=track_id,
+        bbox=bbox,
+        confidence=0.95,
+        class_id=0,
+        class_name="person",
+        pose_keypoints=tuple(points),
+    )
+
+
+def _synthetic_face_detection(seed: int = 0) -> _FaceDetection:
+    y, x = np.indices((112, 112), dtype=np.uint16)
+    aligned = np.empty((112, 112, 3), dtype=np.uint8)
+    aligned[..., 0] = ((x * 5 + y * 3 + seed * 13) % 256).astype(np.uint8)
+    aligned[..., 1] = ((x * 2 + y * 7 + seed * 17) % 256).astype(np.uint8)
+    aligned[..., 2] = ((x * 11 + y * 5 + seed * 19) % 256).astype(np.uint8)
+    landmarks = np.asarray(
+        (
+            (38.2946, 51.6963),
+            (73.5318, 51.5014),
+            (56.0252, 71.7366),
+            (41.5493, 92.3655),
+            (70.7299, 92.2041),
+        ),
+        dtype=np.float32,
+    )
+    return _FaceDetection(
+        bbox=(0, 0, 112, 112),
+        confidence=0.95,
+        blur_score=100.0,
+        brightness_score=128.0,
+        crop=aligned,
+        aligned=aligned,
+        pose=None,
+        landmarks=landmarks,
+    )
+
+
+def adaface_chunk_plan(count: int, limit: int | None) -> tuple[int, ...]:
+    if count <= 0:
+        return ()
+    if limit is None or limit <= 0 or count <= limit:
+        return (count,)
+    result: list[int] = []
+    remaining = count
+    while remaining:
+        size = min(limit, remaining)
+        result.append(size)
+        remaining -= size
+    return tuple(result)
+
+
+def _measure(
+    operation: Callable[[], dict[str, float] | None],
+    *,
+    warmup: int,
+    iterations: int,
+) -> dict[str, dict[str, float | int | None]]:
+    for _ in range(max(0, warmup)):
+        operation()
+    samples: dict[str, list[float]] = {"wall_ms": []}
+    for _ in range(max(1, iterations)):
+        started = time.perf_counter()
+        details = operation() or {}
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        samples.setdefault("wall_ms", []).append(elapsed_ms)
+        for name, value in details.items():
+            samples.setdefault(str(name), []).append(float(value))
+    return {name: _summary(values) for name, values in samples.items()}
+
+
+def _scaling(
+    metrics: dict[str, dict[str, float | int | None]],
+    item_count: int,
+) -> dict[str, float | None]:
+    wall = metrics.get("wall_ms", {})
+    p50 = wall.get("p50_ms")
+    p95 = wall.get("p95_ms")
+    if item_count <= 0:
+        return {
+            "p50_ms_per_item": None,
+            "p95_ms_per_item": None,
+            "p50_items_per_second": None,
+            "p95_items_per_second": None,
+        }
+
+    def per_item(value: object) -> float | None:
+        return None if not isinstance(value, (int, float)) else float(value) / item_count
+
+    def throughput(value: object) -> float | None:
+        if not isinstance(value, (int, float)) or float(value) <= 0.0:
+            return None
+        return 1000.0 * item_count / float(value)
+
+    return {
+        "p50_ms_per_item": per_item(p50),
+        "p95_ms_per_item": per_item(p95),
+        "p50_items_per_second": throughput(p50),
+        "p95_items_per_second": throughput(p95),
+    }
+
+
+def _override_model_paths(config: AppConfig, args: argparse.Namespace) -> None:
+    overrides = {
+        "yolo_model": args.yolo_model,
+        "tracker": args.tracker_config,
+        "topdown_pose_model": args.pose_model,
+        "adaface_model_path": args.adaface_model,
+        "adaface_engine_path": args.adaface_engine,
+    }
+    for attribute, raw in overrides.items():
+        if raw is not None:
+            setattr(config.model, attribute, str(Path(raw).expanduser().resolve()))
+
+
+def _detector_engine_batch_range(
+    base: UltralyticsBatchedByteTracker,
+) -> tuple[int, int] | None:
+    """Return the active TensorRT input profile batch range when available."""
+
+    predictor = getattr(base.model, "predictor", None)
+    auto_backend = getattr(predictor, "model", None)
+    backend = getattr(auto_backend, "backend", None)
+    engine = getattr(backend, "model", None)
+    if engine is None:
+        return None
+    try:
+        if hasattr(engine, "num_io_tensors") and hasattr(engine, "get_tensor_profile_shape"):
+            for index in range(int(engine.num_io_tensors)):
+                name = engine.get_tensor_name(index)
+                shapes = engine.get_tensor_profile_shape(name, 0)
+                if shapes:
+                    minimum, _optimum, maximum = shapes
+                    if len(minimum) >= 1 and len(maximum) >= 1:
+                        return int(minimum[0]), int(maximum[0])
+        if hasattr(engine, "num_bindings") and hasattr(engine, "get_profile_shape"):
+            for index in range(int(engine.num_bindings)):
+                if not engine.binding_is_input(index):
+                    continue
+                minimum, _optimum, maximum = engine.get_profile_shape(0, index)
+                if len(minimum) >= 1 and len(maximum) >= 1:
+                    return int(minimum[0]), int(maximum[0])
+    except Exception:
+        return None
+    return None
+
+
+def _benchmark_detector(
+    base: UltralyticsBatchedByteTracker,
+    black_frames: list[np.ndarray],
+    detector_batches: tuple[int, ...],
+    warmup: int,
+    iterations: int,
+) -> list[dict[str, object]]:
+    """Measure the deployed YOLO owner independently of tracker scheduling.
+
+    Production currently submits one synchronized two-camera batch, but model
+    batch capability is a separate question. Calling the exact ``model.predict``
+    seam here lets us probe larger batches without inventing extra tracker
+    streams or pretending that time-batching is already a production policy.
+    """
+
+    prepared_frames = [
+        prepare_detector_frame(frame, base.detector_max_side)
+        for frame in black_frames
+    ]
+
+    def prepare_operation() -> None:
+        prepare_detector_frame(black_frames[0], base.detector_max_side)
+        return None
+
+    capture_prepare_metrics = _measure(
+        prepare_operation,
+        warmup=warmup,
+        iterations=iterations,
+    )
+    engine_batch_range = _detector_engine_batch_range(base)
+    results: list[dict[str, object]] = []
+    for batch_size in detector_batches:
+        if batch_size < 1 or batch_size > len(prepared_frames):
+            continue
+        detector_frames = prepared_frames[:batch_size]
+        predict_kwargs: dict[str, Any] = {
+            "conf": base.confidence,
+            "classes": [0],
+            "max_det": 50,
+            "verbose": False,
+            "imgsz": tuple(int(value) for value in detector_frames[0].shape[:2]),
+        }
+        if base.detector_iou is not None:
+            predict_kwargs["iou"] = float(base.detector_iou)
+
+        def operation() -> dict[str, float]:
+            results_batch = base.model.predict(detector_frames, **predict_kwargs)
+            speed = getattr(results_batch[0], "speed", None) if results_batch else None
+            details: dict[str, float] = {}
+            if isinstance(speed, dict):
+                for name in ("preprocess", "inference", "postprocess"):
+                    value = speed.get(name)
+                    if value is not None:
+                        details[f"yolo_{name}_ms"] = float(value) * batch_size
+            return details
+
+        point: dict[str, object] = {
+            "batch_size": batch_size,
+            "input": "black synthetic frame through production prepared-detector seam",
+            "prepared_shape": list(detector_frames[0].shape[:2]),
+            "capture_prepare_one_frame_metrics": capture_prepare_metrics,
+            "engine_batch_range": (
+                None if engine_batch_range is None else list(engine_batch_range)
+            ),
+        }
+        if engine_batch_range is not None and not (
+            engine_batch_range[0] <= batch_size <= engine_batch_range[1]
+        ):
+            point["supported"] = False
+            point["error"] = (
+                f"active TensorRT profile supports batch "
+                f"{engine_batch_range[0]}..{engine_batch_range[1]}"
+            )
+            results.append(point)
+            continue
+        try:
+            point["metrics"] = _measure(
+                operation,
+                warmup=warmup,
+                iterations=iterations,
+            )
+            point["scaling"] = _scaling(point["metrics"], batch_size)
+            point["supported"] = True
+        except Exception as exc:
+            point["supported"] = False
+            point["error"] = f"{type(exc).__name__}: {exc}"
+        results.append(point)
+    return results
+
+
+def _benchmark_tracker(
+    base: UltralyticsBatchedByteTracker,
+    frames: list[np.ndarray],
+    counts: tuple[int, ...],
+    warmup: int,
+    iterations: int,
+) -> list[dict[str, object]]:
+    height, width = frames[0].shape[:2]
+    streams = len(frames)
+    results: list[dict[str, object]] = []
+    for count in counts:
+        records = _distribute_boxes(count, streams, width, height)
+
+        def operation() -> dict[str, float]:
+            base.track_frames(
+                frames,
+                stream_indices=list(range(streams)),
+                saved_detections=records,
+            )
+            return {
+                "association_ms": float(base.last_tracking_ms),
+                "decode_ms": float(base.last_pose_decode_ms),
+            }
+
+        base.reset()
+        metrics = _measure(operation, warmup=warmup, iterations=iterations)
+        results.append(
+            {
+                "people": count,
+                "detections_by_stream": [len(item) for item in records],
+                "metrics": metrics,
+                "scaling": _scaling(metrics, count),
+            }
+        )
+    return results
+
+
+def _benchmark_pose(
+    runner: RTMPoseCudaRunner,
+    frame: np.ndarray,
+    counts: tuple[int, ...],
+    warmup: int,
+    iterations: int,
+) -> list[dict[str, object]]:
+    height, width = frame.shape[:2]
+    results: list[dict[str, object]] = []
+    for count in counts:
+        samples = [(frame, box) for box in _grid_boxes(count, width, height)]
+        if not samples:
+            zero = _summary([0.0] * max(1, iterations))
+            results.append(
+                {
+                    "people": 0,
+                    "batch_plan": [],
+                    "metrics": {
+                        "wall_ms": zero,
+                        "preprocess_ms": zero,
+                        "inference_ms": zero,
+                        "postprocess_ms": zero,
+                    },
+                }
+            )
+            continue
+
+        def operation() -> dict[str, float]:
+            _keypoints, preprocess_ms, inference_ms, postprocess_ms = runner.infer_many(samples)
+            return {
+                "preprocess_ms": preprocess_ms,
+                "inference_ms": inference_ms,
+                "postprocess_ms": postprocess_ms,
+            }
+
+        metrics = _measure(operation, warmup=warmup, iterations=iterations)
+        results.append(
+            {
+                "people": count,
+                "batch_plan": list(runner._batch_plan(count)),
+                "metrics": metrics,
+                "scaling": _scaling(metrics, count),
+            }
+        )
+    return results
+
+
+def _benchmark_face_harvest(
+    config: AppConfig,
+    frame: np.ndarray,
+    counts: tuple[int, ...],
+    warmup: int,
+    iterations: int,
+) -> list[dict[str, object]]:
+    height, width = frame.shape[:2]
+    gate = FaceQualityGate(config.face_quality)
+    calibration = PoseFaceCalibration()
+    results: list[dict[str, object]] = []
+    for count in counts:
+        tracks = [
+            _pose_track(index + 1, box)
+            for index, box in enumerate(_grid_boxes(count, width, height))
+        ]
+
+        def operation() -> dict[str, float]:
+            align_ms = 0.0
+            quality_ms = 0.0
+            for track in tracks:
+                started = time.perf_counter()
+                detection, _rejection = pose_face_detection(
+                    frame,
+                    track,
+                    config.face,
+                    calibration,
+                )
+                align_ms += (time.perf_counter() - started) * 1000.0
+                if detection is None:
+                    continue
+                started = time.perf_counter()
+                quality = gate.evaluate(
+                    frame=frame,
+                    face_bbox=detection.bbox,
+                    face_crop=detection.crop,
+                    landmarks=detection.landmarks,
+                    geometry_already_validated=True,
+                )
+                quality_ms += (time.perf_counter() - started) * 1000.0
+                _ = quality.usable_for_face_id
+            return {
+                "pose_face_crop_ms": align_ms,
+                "quality_ms": quality_ms,
+            }
+
+        accepted_candidates = 0
+        for track in tracks:
+            detection, _rejection = pose_face_detection(frame, track, config.face, calibration)
+            if detection is None:
+                continue
+            quality = gate.evaluate(
+                frame=frame,
+                face_bbox=detection.bbox,
+                face_crop=detection.crop,
+                landmarks=detection.landmarks,
+                geometry_already_validated=True,
+            )
+            accepted_candidates += int(quality.usable_for_face_id)
+        metrics = _measure(operation, warmup=warmup, iterations=iterations)
+        results.append(
+            {
+                "people": count,
+                "synthetic_accepted_candidates": accepted_candidates,
+                "metrics": metrics,
+                "scaling": _scaling(metrics, count),
+            }
+        )
+    return results
+
+
+def _benchmark_adaface(
+    embedder: AdaFaceEmbedder,
+    counts: tuple[int, ...],
+    warmup: int,
+    iterations: int,
+) -> list[dict[str, object]]:
+    max_count = max(counts, default=0)
+    detections = [_synthetic_face_detection(index) for index in range(max_count)]
+    results: list[dict[str, object]] = []
+    for count in counts:
+        selected = detections[:count]
+        if not selected:
+            zero = _summary([0.0] * max(1, iterations))
+            results.append(
+                {
+                    "faces": 0,
+                    "chunk_plan": [],
+                    "metrics": {"wall_ms": zero},
+                }
+            )
+            continue
+
+        def operation() -> None:
+            embedder.embed_detections_batch(selected)
+            return None
+
+        metrics = _measure(operation, warmup=warmup, iterations=iterations)
+        results.append(
+            {
+                "faces": count,
+                "chunk_plan": list(adaface_chunk_plan(count, embedder.max_embedding_batch_size)),
+                "runtime": embedder.embedding_runtime,
+                "max_embedding_batch_size": embedder.max_embedding_batch_size,
+                "metrics": metrics,
+                "scaling": _scaling(metrics, count),
+            }
+        )
+    return results
+
+
+def _normalized_vector(rng: np.random.Generator) -> np.ndarray:
+    value = rng.standard_normal(512).astype(np.float32)
+    norm = float(np.linalg.norm(value))
+    return value if norm <= 1e-9 else value / norm
+
+
+def _benchmark_match(
+    config: AppConfig,
+    identity_counts: tuple[int, ...],
+    templates_per_identity: int,
+    warmup: int,
+    iterations: int,
+) -> list[dict[str, object]]:
+    rng = np.random.default_rng(20260819)
+    max_identities = max(identity_counts, default=0)
+    all_identities = tuple(
+        (
+            f"synthetic-{identity_index:04d}",
+            tuple(_normalized_vector(rng) for _ in range(templates_per_identity)),
+        )
+        for identity_index in range(max_identities)
+    )
+    query = _normalized_vector(rng)
+    backend = "synthetic-benchmark"
+    results: list[dict[str, object]] = []
+    for identity_count in identity_counts:
+        snapshot = EnrollmentSnapshot(
+            revision=0,
+            embedding_backend=backend,
+            identities=all_identities[:identity_count],
+        )
+
+        def operation() -> None:
+            snapshot.match(query, config.face.match_threshold, backend)
+            return None
+
+        results.append(
+            {
+                "identities": identity_count,
+                "templates_per_identity": templates_per_identity,
+                "metrics": _measure(operation, warmup=warmup, iterations=iterations),
+            }
+        )
+    return results
+
+
+def _process_rss_mib() -> float | None:
+    if resource is None:
+        return None
+    value = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+    # Linux reports KiB, macOS bytes. The supported hardware path is Linux.
+    divisor = 1024.0 if sys.platform != "darwin" else 1024.0**2
+    return round(value / divisor, 3)
+
+
+def _cuda_memory() -> dict[str, float] | None:
+    if not torch.cuda.is_available():
+        return None
+    return {
+        "allocated_mib": round(torch.cuda.memory_allocated() / 2**20, 3),
+        "reserved_mib": round(torch.cuda.memory_reserved() / 2**20, 3),
+        "max_allocated_mib": round(torch.cuda.max_memory_allocated() / 2**20, 3),
+        "max_reserved_mib": round(torch.cuda.max_memory_reserved() / 2**20, 3),
+    }
+
+
+def _benchmark(args: argparse.Namespace) -> dict[str, object]:
+    config = load_config(args.config)
+    _override_model_paths(config, args)
+    stages = _parse_stages(args.stages)
+    counts = parse_counts(args.counts, minimum=0)
+    identity_counts = parse_counts(args.identity_counts, minimum=1)
+    detector_batches = parse_counts(args.detector_batches, minimum=1)
+    width, height = _parse_frame_size(args.frame_size)
+    streams = max(1, int(args.streams))
+    detector_frame_count = max(streams, max(detector_batches, default=streams))
+    black_frames = [
+        np.zeros((height, width, 3), dtype=np.uint8)
+        for _ in range(detector_frame_count)
+    ]
+    textured_frame = _synthetic_texture(width, height)
+    textured_frames = [textured_frame for _ in range(streams)]
+
+    base: UltralyticsBatchedByteTracker | None = None
+    pose_runner: RTMPoseCudaRunner | None = None
+    embedder: AdaFaceEmbedder | None = None
+    output: dict[str, object] = {}
+    initialization_ms: dict[str, float] = {}
+
+    try:
+        if "detector" in stages or "tracker" in stages:
+            started = time.perf_counter()
+            base = UltralyticsBatchedByteTracker(
+                model_name=config.model.yolo_model,
+                tracker_name=config.model.tracker,
+                confidence=config.model.person_confidence,
+                task=config.model.yolo_task,
+                detector_max_side=config.model.detector_max_side,
+                detector_iou=config.model.detector_iou,
+                stream_count=streams,
+                frame_rate=30,
+                frame_rates=[30] * streams,
+            )
+            initialization_ms["detector_tracker"] = (time.perf_counter() - started) * 1000.0
+        if "pose" in stages:
+            if not config.model.topdown_pose_model:
+                raise ValueError("pose stage requested but config has no top-down pose model")
+            started = time.perf_counter()
+            pose_runner = RTMPoseCudaRunner(
+                config.model.topdown_pose_model,
+                input_size=config.model.topdown_pose_input,
+            )
+            initialization_ms["rtmpose"] = (time.perf_counter() - started) * 1000.0
+        if "adaface" in stages:
+            started = time.perf_counter()
+            embedder = AdaFaceEmbedder(
+                det_size=config.model.face_det_size,
+                providers=config.model.face_providers,
+                model_path=config.model.adaface_model_path,
+                engine_path=config.model.adaface_engine_path,
+                face_config=config.face,
+            )
+            initialization_ms["adaface_owner"] = (time.perf_counter() - started) * 1000.0
+
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+            torch.cuda.reset_peak_memory_stats()
+
+        if "detector" in stages:
+            assert base is not None
+            output["detector"] = _benchmark_detector(
+                base,
+                black_frames,
+                detector_batches,
+                args.warmup,
+                args.iterations,
+            )
+        if "tracker" in stages:
+            assert base is not None
+            output["tracker"] = _benchmark_tracker(
+                base,
+                textured_frames,
+                counts,
+                args.warmup,
+                args.iterations,
+            )
+        if "pose" in stages:
+            assert pose_runner is not None
+            output["pose"] = _benchmark_pose(
+                pose_runner,
+                textured_frame,
+                counts,
+                args.warmup,
+                args.iterations,
+            )
+        if "face" in stages:
+            output["face"] = _benchmark_face_harvest(
+                config,
+                textured_frame,
+                counts,
+                args.warmup,
+                args.iterations,
+            )
+        if "adaface" in stages:
+            assert embedder is not None
+            output["adaface"] = _benchmark_adaface(
+                embedder,
+                counts,
+                args.warmup,
+                args.iterations,
+            )
+        if "match" in stages:
+            output["match"] = _benchmark_match(
+                config,
+                identity_counts,
+                max(1, int(args.templates_per_identity)),
+                args.warmup,
+                args.iterations,
+            )
+
+        return {
+            "schema_version": 1,
+            "benchmark": "synthetic_production_compute_curves",
+            "config": str(Path(args.config).expanduser().resolve()),
+            "models": {
+                "yolo": config.model.yolo_model,
+                "tracker": config.model.tracker,
+                "rtmpose": config.model.topdown_pose_model,
+                "adaface_model": config.model.adaface_model_path,
+                "adaface_engine": config.model.adaface_engine_path,
+            },
+            "inputs": {
+                "real_video_or_identity_data": False,
+                "frame_size": [width, height],
+                "streams": streams,
+                "counts": list(counts),
+                "identity_counts": list(identity_counts),
+                "detector_batches": list(detector_batches),
+                "detector_frame": "all-zero BGR, prepared with production letterbox seam before engine timing",
+                "other_frames": "deterministic high-detail synthetic BGR texture",
+                "synthetic_boxes": True,
+                "synthetic_pose_keypoints": True,
+                "synthetic_aligned_faces": True,
+            },
+            "method": {
+                "warmup": int(args.warmup),
+                "iterations": int(args.iterations),
+                "stages": list(stages),
+                "production_implementations": True,
+                "stage_isolation": True,
+                "percentiles": [50, 95, 99],
+            },
+            "initialization_ms": initialization_ms,
+            "stages": output,
+            "resources": {
+                "process_max_rss_mib": _process_rss_mib(),
+                "cuda": _cuda_memory(),
+            },
+            "limitations": [
+                "These curves measure compute/runtime behavior, not detection, pose, face-quality, or identity accuracy.",
+                "YOLO uses the exact production pre-letterboxed detector-input seam. Its model kernel cost is representative, but object-dependent postprocessing/NMS cost can still differ on real content.",
+                "Synthetic boxes isolate tracker association scaling without requiring detector semantics.",
+                "RTMPose and AdaFace use the real production runners; synthetic pixel content is used only because semantic correctness is irrelevant to timing.",
+                "The planner adds isolated stage percentiles as a conservative first-order serial model; final production changes still require one integrated replay/live qualification.",
+            ],
+        }
+    finally:
+        if pose_runner is not None:
+            pose_runner.close()
+        if embedder is not None:
+            embedder.close()
+        if base is not None:
+            base.reset()
+
+
+def _metric_value(point: dict[str, object], metric_name: str, summary_name: str) -> float:
+    metrics = point.get("metrics")
+    if not isinstance(metrics, dict):
+        raise ValueError("benchmark point has no metrics")
+    summary = metrics.get(metric_name)
+    if not isinstance(summary, dict):
+        raise ValueError(f"benchmark point has no metric {metric_name!r}")
+    value = summary.get(summary_name)
+    if not isinstance(value, (int, float)):
+        raise ValueError(f"benchmark metric {metric_name}.{summary_name} is unavailable")
+    return float(value)
+
+
+def _find_point(points: object, key: str, value: int) -> dict[str, object]:
+    if not isinstance(points, list):
+        raise ValueError("benchmark stage is unavailable")
+    for point in points:
+        if isinstance(point, dict) and int(point.get(key, -1)) == int(value):
+            return point
+    available = [
+        int(point[key])
+        for point in points
+        if isinstance(point, dict) and isinstance(point.get(key), (int, float))
+    ]
+    raise ValueError(f"no measured {key}={value}; available values: {available}")
+
+
+def compose_cost(
+    report: dict[str, object],
+    *,
+    detector_batch: int,
+    people: int,
+    pose_people: int,
+    face_candidates: int,
+    adaface_faces: int,
+    identities: int,
+    include_detector: bool,
+    percentile: str,
+) -> dict[str, float]:
+    stages = report.get("stages")
+    if not isinstance(stages, dict):
+        raise ValueError("report does not contain stage curves")
+    pieces: dict[str, float] = {}
+    if include_detector:
+        pieces["detector"] = _metric_value(
+            _find_point(stages.get("detector"), "batch_size", detector_batch),
+            "wall_ms",
+            percentile,
+        )
+    pieces["tracker"] = _metric_value(
+        _find_point(stages.get("tracker"), "people", people),
+        "wall_ms",
+        percentile,
+    )
+    pieces["pose"] = _metric_value(
+        _find_point(stages.get("pose"), "people", pose_people),
+        "wall_ms",
+        percentile,
+    )
+    pieces["face_harvest"] = _metric_value(
+        _find_point(stages.get("face"), "people", face_candidates),
+        "wall_ms",
+        percentile,
+    )
+    if adaface_faces > 0:
+        pieces["adaface"] = _metric_value(
+            _find_point(stages.get("adaface"), "faces", adaface_faces),
+            "wall_ms",
+            percentile,
+        )
+        match_per_face = _metric_value(
+            _find_point(stages.get("match"), "identities", identities),
+            "wall_ms",
+            percentile,
+        )
+        pieces["identity_match"] = match_per_face * adaface_faces
+    else:
+        pieces["adaface"] = 0.0
+        pieces["identity_match"] = 0.0
+    pieces["estimated_total"] = sum(pieces.values())
+    return pieces
+
+
+def _plan(args: argparse.Namespace) -> dict[str, object]:
+    report = json.loads(Path(args.report).read_text(encoding="utf-8"))
+    percentile = args.percentile
+    max_faces = max(0, int(args.max_adaface_faces))
+    stages = report.get("stages")
+    if not isinstance(stages, dict):
+        raise ValueError("report does not contain stage curves")
+    adaface_points = stages.get("adaface")
+    if not isinstance(adaface_points, list):
+        raise ValueError("report does not contain AdaFace curves")
+    measured_face_counts = sorted(
+        {
+            int(point["faces"])
+            for point in adaface_points
+            if isinstance(point, dict)
+            and isinstance(point.get("faces"), (int, float))
+            and 0 <= int(point["faces"]) <= max_faces
+        }
+    )
+    if 0 not in measured_face_counts:
+        measured_face_counts.insert(0, 0)
+    candidates: list[dict[str, object]] = []
+    for face_count in measured_face_counts:
+        pieces = compose_cost(
+            report,
+            detector_batch=args.detector_batch,
+            people=args.people,
+            pose_people=args.pose_people,
+            face_candidates=args.face_candidates,
+            adaface_faces=face_count,
+            identities=args.identities,
+            include_detector=args.include_detector,
+            percentile=percentile,
+        )
+        total = pieces["estimated_total"]
+        candidates.append(
+            {
+                "adaface_faces": face_count,
+                "estimated_ms": round(total, 3),
+                "headroom_ms": round(float(args.budget_ms) - total, 3),
+                "fits_budget": total <= float(args.budget_ms),
+                "pieces_ms": {name: round(value, 3) for name, value in pieces.items() if name != "estimated_total"},
+            }
+        )
+    best = next(
+        (
+            candidate
+            for candidate in reversed(candidates)
+            if bool(candidate["fits_budget"])
+        ),
+        None,
+    )
+    return {
+        "budget_ms": float(args.budget_ms),
+        "percentile": percentile,
+        "scenario": {
+            "detector_batch": int(args.detector_batch),
+            "include_detector": bool(args.include_detector),
+            "people": int(args.people),
+            "pose_people": int(args.pose_people),
+            "face_candidates": int(args.face_candidates),
+            "identities": int(args.identities),
+        },
+        "candidates": candidates,
+        "largest_measured_adaface_count_within_budget": (
+            None if best is None else int(best["adaface_faces"])
+        ),
+        "warning": (
+            "Isolated percentile sums are a design estimate, not a replacement for final integrated replay/live validation."
+        ),
+    }
+
+
+def _benchmark_parser(subparsers: Any) -> None:
+    parser = subparsers.add_parser(
+        "benchmark",
+        help="Measure synthetic cost curves using the real production implementations.",
+    )
+    default_config = (
+        Path(".codex/jetson_production_config.json")
+        if Path(".codex/jetson_production_config.json").is_file()
+        else Path("config.json")
+    )
+    parser.add_argument("--config", type=Path, default=default_config)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("output/benchmarks/synthetic-production-curves.json"),
+    )
+    parser.add_argument("--stages", default=",".join(DEFAULT_STAGES))
+    parser.add_argument("--counts", default=",".join(str(value) for value in DEFAULT_COUNTS))
+    parser.add_argument(
+        "--identity-counts",
+        default=",".join(str(value) for value in DEFAULT_IDENTITY_COUNTS),
+    )
+    parser.add_argument("--detector-batches", default="1,2,3,4,6,8")
+    parser.add_argument("--streams", type=int, default=2)
+    parser.add_argument("--frame-size", default="1920x1080")
+    parser.add_argument("--templates-per-identity", type=int, default=5)
+    parser.add_argument("--warmup", type=int, default=10)
+    parser.add_argument("--iterations", type=int, default=40)
+    parser.add_argument(
+        "--print-json",
+        action="store_true",
+        help="Also print the full JSON report; the default console output is a compact curve summary.",
+    )
+    parser.add_argument(
+        "--manage-engine",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Stop and restore smartcampus-engine.service automatically on Jetson.",
+    )
+    parser.add_argument(
+        "--performance-profile",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Hold the qualified Jetson benchmark clock profile while measuring.",
+    )
+    parser.add_argument("--yolo-model", type=Path)
+    parser.add_argument("--tracker-config", type=Path)
+    parser.add_argument("--pose-model", type=Path)
+    parser.add_argument("--adaface-model", type=Path)
+    parser.add_argument("--adaface-engine", type=Path)
+    parser.set_defaults(command="benchmark")
+
+
+def _plan_parser(subparsers: Any) -> None:
+    parser = subparsers.add_parser(
+        "plan",
+        help="Compose measured stage curves against a per-tick compute budget.",
+    )
+    parser.add_argument("report", type=Path)
+    parser.add_argument("--budget-ms", type=float, default=33.333)
+    parser.add_argument("--percentile", choices=("p50_ms", "p95_ms", "p99_ms"), default="p95_ms")
+    parser.add_argument("--detector-batch", type=int, default=2)
+    parser.add_argument(
+        "--include-detector",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Include a detector call in this tick. Use --no-include-detector for a detector-skip tick.",
+    )
+    parser.add_argument("--people", type=int, default=4)
+    parser.add_argument("--pose-people", type=int, default=4)
+    parser.add_argument("--face-candidates", type=int, default=4)
+    parser.add_argument("--identities", type=int, default=8)
+    parser.add_argument("--max-adaface-faces", type=int, default=8)
+    parser.set_defaults(command="plan")
+
+
+def _arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Benchmark and compose SmartCampus production compute using synthetic inputs."
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    _benchmark_parser(subparsers)
+    _plan_parser(subparsers)
+    return parser.parse_args()
+
+
+def _print_benchmark_summary(result: dict[str, object]) -> None:
+    stages = result.get("stages")
+    if not isinstance(stages, dict):
+        return
+    definitions = (
+        ("detector", "batch_size", "B"),
+        ("tracker", "people", "people"),
+        ("pose", "people", "people"),
+        ("face", "people", "candidates"),
+        ("adaface", "faces", "faces"),
+        ("match", "identities", "identities"),
+    )
+    print("\nSynthetic production compute curves (wall time)")
+    for stage_name, count_key, count_label in definitions:
+        points = stages.get(stage_name)
+        if not isinstance(points, list):
+            continue
+        print(f"\n{stage_name}:")
+        for point in points:
+            if not isinstance(point, dict):
+                continue
+            count = point.get(count_key)
+            if point.get("supported") is False:
+                print(f"  {count_label}={count}: unsupported ({point.get('error')})")
+                continue
+            metrics = point.get("metrics")
+            wall = metrics.get("wall_ms") if isinstance(metrics, dict) else None
+            if not isinstance(wall, dict):
+                continue
+            p50 = wall.get("p50_ms")
+            p95 = wall.get("p95_ms")
+            p99 = wall.get("p99_ms")
+            if not all(isinstance(value, (int, float)) for value in (p50, p95, p99)):
+                continue
+            print(
+                f"  {count_label}={count}: "
+                f"p50={float(p50):.3f} ms  "
+                f"p95={float(p95):.3f} ms  "
+                f"p99={float(p99):.3f} ms"
+            )
+
+
+def _run_benchmark_command(args: argparse.Namespace) -> int:
+    previous_hold = os.environ.get("SMARTCAMPUS_JETSON_PERFORMANCE_HOLD")
+    lease = JetsonPerformanceLease(enabled=bool(args.performance_profile))
+    acquired = False
+    guard = _EngineGuard(manage_engine=bool(args.manage_engine)) if is_jetson() else nullcontext()
+    try:
+        with guard:
+            if is_jetson() and args.performance_profile:
+                os.environ["SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"] = "1"
+                acquired = lease.acquire()
+                if not acquired:
+                    raise RuntimeError("unable to acquire Jetson performance profile")
+                deadline = time.monotonic() + 5.0
+                while not lease.boosted and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                if not lease.boosted:
+                    raise RuntimeError("Jetson performance profile did not reach boosted state")
+            result = _benchmark(args)
+            result["performance_profile"] = {
+                "requested": bool(args.performance_profile),
+                "acquired": acquired,
+                "boosted": bool(lease.boosted),
+            }
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")
+            _print_benchmark_summary(result)
+            if args.print_json:
+                print("\nFull JSON:")
+                print(json.dumps(result, indent=2))
+            print(f"\nSaved {args.output}")
+            return 0
+    finally:
+        if acquired:
+            lease.release()
+        if previous_hold is None:
+            os.environ.pop("SMARTCAMPUS_JETSON_PERFORMANCE_HOLD", None)
+        else:
+            os.environ["SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"] = previous_hold
+
+
+def _run_plan_command(args: argparse.Namespace) -> int:
+    result = _plan(args)
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+def main() -> int:
+    args = _arguments()
+    if args.command == "benchmark":
+        return _run_benchmark_command(args)
+    if args.command == "plan":
+        return _run_plan_command(args)
+    raise RuntimeError(f"unsupported command: {args.command}")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
