@@ -156,6 +156,8 @@ Disagreement images from `face_paths.py` now spend their bounded example budget 
 
 Final pose-first qualification is three-dimensional: throughput, tail latency, and identity quality must each be reported. A throughput win does not erase a latency spike, and positive evidence for one enrolled identity does not establish impostor behavior. Preserve the current two-hit lock policy and targeted SCRFD recovery until independently labeled multi-identity/camera/session data supports a stronger claim.
 
+Commit `eec080a` was deployed to the live Jetson with `face_path_mode=pose_first_hybrid`, the gates above, and `max_face_attempts_per_batch=1`. Two consecutive six-minute cold-recorder soak windows crossed the `300 s` retention boundary with stable engine RSS (about `+1.2 MiB` then `+0.8 MiB`), `57 FPS` median combined processing, no PID/restart/camera/ring/runtime/OC3 changes, TensorRT active for YOLO and AdaFace, maximum temperature `55.4 °C`, and about `1.8 GiB` available memory. Those windows correctly failed the recorder service-growth gate while its `mp4v` writer/allocator rose from about `72` to `227 MiB`. A third three-minute window starting from the established writer state passed every gate: `57 FPS` median combined, final pair rate `28.47` against the `29.4` target, engine growth `0.25 MiB`, recorder growth `27.9 MiB`, and no failures. Post-soak recorder memory settled at its systemd `MemoryHigh` (`~256 MiB`, `MemoryMax=320 MiB`) with zero restarts and healthy event writing. Treat the cold ramp as bounded codec/writer allocation, but keep monitoring the hard cgroup limit; growth beyond this plateau or a recorder restart is a regression.
+
 ## Validation and deployment
 
 Use the root harness rather than depending on remembered internal paths:
