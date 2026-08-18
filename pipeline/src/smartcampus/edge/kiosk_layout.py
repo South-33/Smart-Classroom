@@ -36,21 +36,19 @@ def portrait_attendance_height(height: int) -> int:
 
 
 def fit_on_canvas(frame: np.ndarray, width: int, height: int) -> np.ndarray:
-    """Fit a BGR frame without cropping, using the cheapest resize path."""
-    canvas = np.zeros((height, width, 3), dtype=np.uint8)
+    """Fit a BGR frame into width x height with seamless aspect-fill (no black bars)."""
     source_height, source_width = frame.shape[:2]
-    scale = min(width / max(1, source_width), height / max(1, source_height))
+    scale = max(width / max(1, source_width), height / max(1, source_height))
     target_width = max(1, round(source_width * scale))
     target_height = max(1, round(source_height * scale))
     resized = cv2.resize(
         frame,
         (target_width, target_height),
-        interpolation=cv2.INTER_NEAREST,
+        interpolation=cv2.INTER_LINEAR,
     )
-    x = (width - target_width) // 2
-    y = (height - target_height) // 2
-    canvas[y : y + target_height, x : x + target_width] = resized
-    return canvas
+    crop_x = (target_width - width) // 2
+    crop_y = (target_height - height) // 2
+    return np.ascontiguousarray(resized[crop_y : crop_y + height, crop_x : crop_x + width])
 
 
 def _fit_into_canvas(
@@ -62,25 +60,25 @@ def _fit_into_canvas(
     width: int,
     height: int,
 ) -> None:
-    """Fit a frame directly into a destination region without pane allocations."""
+    """Fit a frame directly into destination region with seamless aspect-fill (no black bars)."""
     source_height, source_width = frame.shape[:2]
-    scale = min(width / max(1, source_width), height / max(1, source_height))
+    scale = max(width / max(1, source_width), height / max(1, source_height))
     target_width = max(1, round(source_width * scale))
     target_height = max(1, round(source_height * scale))
     resized = cv2.resize(
         frame,
         (target_width, target_height),
-        interpolation=cv2.INTER_NEAREST,
+        interpolation=cv2.INTER_LINEAR,
     )
-    left = x + (width - target_width) // 2
-    top = y + (height - target_height) // 2
-    canvas[top : top + target_height, left : left + target_width] = resized
+    crop_x = (target_width - width) // 2
+    crop_y = (target_height - height) // 2
+    canvas[y : y + height, x : x + width] = resized[crop_y : crop_y + height, crop_x : crop_x + width]
 
 
 def status_canvas(width: int, height: int, message: str) -> np.ndarray:
     """Render the same simple status screen used before camera frames arrive."""
     canvas = np.zeros((height, width, 3), dtype=np.uint8)
-    font_scale = max(0.45, min(width, height) / 900.0)
+    font_scale = max(0.55, min(width, height) / 800.0)
     size, _baseline = cv2.getTextSize(message, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 2)
     origin = (
         max(12, (width - size[0]) // 2),
@@ -92,7 +90,7 @@ def status_canvas(width: int, height: int, message: str) -> np.ndarray:
         origin,
         cv2.FONT_HERSHEY_SIMPLEX,
         font_scale,
-        (0, 175, 255),
+        (0, 190, 255),
         2,
         cv2.LINE_AA,
     )
@@ -163,11 +161,11 @@ def _initials(label: str) -> str:
 
 def _avatar_color(label: str) -> tuple[int, int, int]:
     palette = (
-        (154, 108, 70),
-        (86, 126, 151),
-        (116, 92, 151),
-        (84, 143, 112),
-        (145, 121, 70),
+        (180, 120, 70),
+        (70, 140, 180),
+        (140, 100, 180),
+        (80, 165, 120),
+        (170, 140, 70),
     )
     return palette[sum(label.encode("utf-8")) % len(palette)]
 
@@ -187,13 +185,14 @@ def _draw_avatar(
     if image is None or not isinstance(image, np.ndarray) or image.size == 0:
         center = (x + size // 2, y + size // 2)
         cv2.circle(canvas, center, max(1, size // 2 - thickness), _avatar_color(label), -1)
+        cv2.circle(canvas, center, max(1, size // 2), (240, 245, 250), thickness)
         text = _initials(label)
-        text_scale = max(0.35, size / 92.0)
+        text_scale = max(0.42, size / 80.0)
         text_size, baseline = cv2.getTextSize(
             text,
             cv2.FONT_HERSHEY_SIMPLEX,
             text_scale,
-            thickness,
+            2,
         )
         cv2.putText(
             canvas,
@@ -201,8 +200,8 @@ def _draw_avatar(
             (center[0] - text_size[0] // 2, center[1] + (text_size[1] - baseline) // 2),
             cv2.FONT_HERSHEY_SIMPLEX,
             text_scale,
-            (245, 250, 250),
-            thickness,
+            (255, 255, 255),
+            2,
             cv2.LINE_AA,
         )
     else:
@@ -215,11 +214,11 @@ def _draw_avatar(
             (target_width, target_height),
             interpolation=cv2.INTER_AREA,
         )
-        canvas[y : y + size, x : x + size] = (26, 40, 47)
+        canvas[y : y + size, x : x + size] = (20, 30, 40)
         left = x + (size - target_width) // 2
         top = y + (size - target_height) // 2
         canvas[top : top + target_height, left : left + target_width] = resized
-    cv2.rectangle(canvas, (x, y), (x + size - 1, y + size - 1), (91, 133, 141), thickness)
+        cv2.rectangle(canvas, (x, y), (x + size - 1, y + size - 1), (240, 245, 250), thickness)
 
 
 def attendance_canvas(
@@ -229,18 +228,21 @@ def attendance_canvas(
     *,
     profile_images: Mapping[str, np.ndarray | None] | None = None,
 ) -> np.ndarray:
-    """Render a low-rate, read-only attendance panel for the kiosk."""
-    canvas = np.full((height, width, 3), (10, 19, 25), dtype=np.uint8)
-    border = max(1, round(min(width, height) / 260.0))
-    cv2.rectangle(canvas, (0, 0), (width - 1, height - 1), (45, 86, 98), border)
+    """Render a high-contrast, sun-readable attendance panel for the physical LCD."""
+    canvas = np.full((height, width, 3), (12, 18, 26), dtype=np.uint8)
+    border = max(2, round(min(width, height) / 220.0))
+    cv2.rectangle(canvas, (0, 0), (width - 1, height - 1), (30, 55, 75), border)
+    # Bright top accent line separating video from attendance
+    cv2.line(canvas, (0, 0), (width - 1, 0), (56, 189, 248), border + 1)
+
     passage = (status or {}).get("passage") or {}
     occupancy = passage.get("occupancy") or {}
     total = int(occupancy.get("total") or 0)
     anonymous = int(occupancy.get("anonymous") or 0)
     labels = attendance_labels(status)
-    scale = max(0.72, min(1.0, width / 600.0, height / 312.0))
-    thickness = max(1, round(2.0 * scale))
-    padding = max(14, round(20 * scale))
+    scale = max(0.85, min(1.15, width / 600.0, height / 312.0))
+    thickness = 2
+    padding = max(16, round(22 * scale))
 
     def put(
         text: str,
@@ -248,6 +250,7 @@ def attendance_canvas(
         y: int,
         color: tuple[int, int, int],
         size: float,
+        thick: int = 2,
     ) -> None:
         cv2.putText(
             canvas,
@@ -256,19 +259,20 @@ def attendance_canvas(
             cv2.FONT_HERSHEY_SIMPLEX,
             size,
             color,
-            thickness,
+            thick,
             cv2.LINE_AA,
         )
 
-    count_y = max(34, round(50 * scale))
-    divider_y = min(height - 1, round(62 * scale))
-    put(f"{total} INSIDE", padding, count_y, (245, 250, 250), 1.10 * scale)
-    cv2.line(canvas, (padding, divider_y), (width - padding, divider_y), (34, 64, 74), 1)
+    count_y = max(38, round(52 * scale))
+    divider_y = min(height - 1, round(66 * scale))
+    # Big, bold, bright pure white occupancy count
+    put(f"{total} INSIDE", padding, count_y, (255, 255, 255), 1.15 * scale, thick=2)
+    cv2.line(canvas, (padding, divider_y), (width - padding, divider_y), (40, 75, 95), 2)
 
-    row_top = divider_y + max(8, round(8 * scale))
+    row_top = divider_y + max(10, round(10 * scale))
     footer_y = height - max(12, round(16 * scale))
-    row_height = max(48, round(64 * scale))
-    avatar_size = max(38, round(48 * scale))
+    row_height = max(52, round(66 * scale))
+    avatar_size = max(42, round(50 * scale))
     visible = max(1, (footer_y - row_top - 4) // row_height)
     secondary = ""
     if labels:
@@ -288,28 +292,29 @@ def attendance_canvas(
             text_size, baseline = cv2.getTextSize(
                 text,
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.80 * scale,
-                thickness,
+                0.85 * scale,
+                2,
             )
             put(
                 text,
-                padding + avatar_size + max(12, round(14 * scale)),
+                padding + avatar_size + max(14, round(16 * scale)),
                 row_y + (row_height + text_size[1] - baseline) // 2,
-                (235, 246, 246),
-                0.80 * scale,
+                (255, 255, 255),
+                0.85 * scale,
+                thick=2,
             )
         extra = len(labels) - visible
         if extra > 0:
             secondary = f"+ {extra} more"
     elif total == 0:
-        put("Room is empty", padding, row_top + round(28 * scale), (171, 194, 199), 0.80 * scale)
+        put("Room is empty", padding, row_top + round(32 * scale), (210, 230, 240), 0.85 * scale, thick=2)
     else:
-        put("No identified names", padding, row_top + round(28 * scale), (171, 194, 199), 0.80 * scale)
+        put("No identified names", padding, row_top + round(32 * scale), (210, 230, 240), 0.85 * scale, thick=2)
 
     if anonymous:
         secondary = f"+ {anonymous} unconfirmed"
     if secondary:
-        put(secondary, padding, footer_y, (90, 196, 255), 0.56 * scale)
+        put(secondary, padding, footer_y, (56, 189, 248), 0.65 * scale, thick=2)
 
     return canvas
 
@@ -348,6 +353,8 @@ def portrait_canvas(
                 width=width,
                 height=first_height,
             )
+    # Subtle divider line between top and middle camera feeds
+    cv2.line(canvas, (0, first_height - 1), (width - 1, first_height - 1), (30, 48, 64), 2)
     expected_attendance_shape = (portrait_attendance_height(height), width, 3)
     if attendance_frame is None:
         attendance_frame = attendance_canvas(

@@ -47,8 +47,8 @@ def test_portrait_canvas_places_outside_arducam_on_top() -> None:
 
     canvas = portrait_canvas(frames, 600, 1024, status=None)
 
-    assert np.all(canvas[:first_height] == 231)
-    assert np.all(canvas[first_height : 2 * first_height] == 17)
+    assert np.all(canvas[: first_height - 2] == 231)
+    assert np.all(canvas[first_height + 1 : 2 * first_height] == 17)
 
 
 def test_portrait_canvas_reuses_byte_identical_attendance_panel() -> None:

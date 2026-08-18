@@ -90,17 +90,46 @@ def annotate_preview(
         )
         color = (70, 220, 120) if snapshot.is_known else (0, 190, 255)
         cv2.rectangle(rendered, (x1, y1), (x2, y2), color, 2)
+
+        label_text = (
+            f"{snapshot.label} #{snapshot.track_id}"
+            if snapshot.pose_direction is None
+            else f"{snapshot.label} #{snapshot.track_id} | {snapshot.pose_direction}"
+        )
+        font_scale = 0.54
+        (text_w, text_h), baseline = cv2.getTextSize(
+            label_text,
+            cv2.FONT_HERSHEY_SIMPLEX,
+            font_scale,
+            1,
+        )
+        badge_x1 = max(0, x1)
+        badge_y2 = max(text_h + 10, y1)
+        badge_y1 = max(0, badge_y2 - text_h - 10)
+        badge_x2 = min(rendered.shape[1], badge_x1 + text_w + 12)
+
+        # High-contrast background badge with 2px border for outdoor/sun visibility
+        cv2.rectangle(
+            rendered,
+            (badge_x1, badge_y1),
+            (badge_x2, badge_y2),
+            (10, 16, 24),
+            -1,
+        )
+        cv2.rectangle(
+            rendered,
+            (badge_x1, badge_y1),
+            (badge_x2, badge_y2),
+            color,
+            2,
+        )
         cv2.putText(
             rendered,
-            (
-                f"{snapshot.label} #{snapshot.track_id}"
-                if snapshot.pose_direction is None
-                else f"{snapshot.label} #{snapshot.track_id} | {snapshot.pose_direction}"
-            ),
-            (max(0, x1), max(18, y1 - 6)),
+            label_text,
+            (badge_x1 + 6, badge_y2 - 5),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.48,
-            color,
+            font_scale,
+            (255, 255, 255),
             1,
             cv2.LINE_AA,
         )

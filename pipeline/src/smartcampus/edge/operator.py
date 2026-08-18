@@ -38,21 +38,13 @@ from PySide6.QtWidgets import (
 
 from .contracts import ControlRequest
 from .control import send_control_request
-from .recording import (
-    DualPreviewRecorder,
-    default_recordings_dir,
-    delete_recording,
-    list_recordings,
-    load_manifest,
-    update_recording_label,
-)
 from ..preview_ipc import PreviewFrame, PreviewStreamReader, default_ipc_dir, read_status
 
 
 ENGINE_SERVICE = "smartcampus-engine.service"
 ENGINE_STALE_SECONDS = 3.0
-LCD_MIRROR_WIDTH = 450
-LCD_MIRROR_HEIGHT = 768
+LCD_MIRROR_WIDTH = 600
+LCD_MIRROR_HEIGHT = 1024
 OPERATOR_VNC_PORT = 5901
 ACTIVE_PREVIEW_INTERVAL_MS = 100
 IDLE_PREVIEW_INTERVAL_MS = 1000
@@ -62,183 +54,219 @@ VIEWER_PROBE_INTERVAL_MS = 1000
 
 STYLESHEET = """
 QMainWindow, QWidget#root {
-    background: #080d12;
-    color: #d9e7ef;
+    background: #090e15;
+    color: #dce7ee;
 }
 QWidget {
-    color: #d9e7ef;
-    font-family: "Noto Sans", "DejaVu Sans", sans-serif;
-    font-size: 13px;
+    color: #dce7ee;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "DejaVu Sans", sans-serif;
+    font-size: 12.5px;
 }
 QLabel#muted, QLabel#hint {
-    color: #8196a5;
+    color: #718797;
+    font-size: 11.5px;
 }
 QLabel#sectionTitle {
-    color: #f4f8fa;
-    font-size: 15px;
+    color: #f1f6fa;
+    font-size: 13.5px;
     font-weight: 700;
+    letter-spacing: 0.2px;
 }
 QLabel#errorBanner {
-    background: #38171b;
-    border: 1px solid #8c3841;
-    border-radius: 5px;
-    color: #ffb8bf;
+    background: #2d1216;
+    border: 1px solid #7f232b;
+    border-radius: 6px;
+    color: #fca5a5;
     padding: 8px 12px;
+    font-weight: 600;
 }
-QFrame#previewCard, QFrame#metricCard, QFrame#sectionCard {
-    background: #101820;
-    border: 1px solid #223441;
-    border-radius: 7px;
+QFrame#previewCard {
+    background: #0d141d;
+    border: 1px solid #1a2736;
+    border-radius: 6px;
+}
+QFrame#metricCard {
+    background: #111a24;
+    border: 1px solid #1d2c3c;
+    border-radius: 6px;
+}
+QFrame#metricCard:hover {
+    background: #131e2a;
+    border-color: #273b50;
+}
+QFrame#sectionCard {
+    background: #111a24;
+    border: 1px solid #1d2c3c;
+    border-radius: 6px;
 }
 QLabel#preview {
-    background: #030608;
-    border: 1px solid #18252e;
+    background: #04070a;
+    border: 1px solid #15202c;
     border-radius: 4px;
-    color: #708592;
+    color: #5e7485;
 }
 QLabel#metricTitle {
-    color: #8196a5;
-    font-size: 11px;
+    color: #718797;
+    font-size: 10px;
     font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
 }
 QLabel#metricValue {
-    color: #eff8fb;
-    font-size: 24px;
-    font-weight: 700;
+    color: #f1f5f9;
+    font-size: 16px;
+    font-weight: 600;
 }
 QLabel#metricDetail {
-    color: #89a0ae;
-    font-size: 11px;
+    color: #94a3b8;
+    font-size: 12px;
+    line-height: 1.4;
 }
 QPushButton {
-    background: #17232c;
-    border: 1px solid #315064;
+    background: #15222e;
+    border: 1px solid #283e50;
     border-radius: 5px;
-    color: #d9e7ef;
+    color: #dce7ee;
     font-weight: 600;
-    min-height: 30px;
-    padding: 2px 13px;
+    min-height: 28px;
+    padding: 2px 12px;
 }
 QPushButton:hover {
-    background: #213440;
-    border-color: #4a7892;
+    background: #1d2f40;
+    border-color: #3b5b75;
+    color: #ffffff;
 }
 QPushButton:pressed {
-    background: #0f1a21;
+    background: #0f1a24;
 }
 QPushButton:disabled {
-    background: #10171c;
-    border-color: #1c2931;
-    color: #50616c;
+    background: #0e161e;
+    border-color: #182531;
+    color: #4a5d6b;
 }
 QPushButton#primaryButton {
-    background: #126c54;
-    border-color: #20ad82;
-    color: white;
+    background: #0f766e;
+    border-color: #14b8a6;
+    color: #ffffff;
 }
 QPushButton#primaryButton:hover {
-    background: #178268;
+    background: #115e59;
+    border-color: #2dd4bf;
 }
 QPushButton#primaryButton:disabled {
-    background: #10171c;
-    border-color: #1c2931;
-    color: #50616c;
+    background: #0e161e;
+    border-color: #182531;
+    color: #4a5d6b;
 }
 QPushButton#dangerButton {
-    border-color: #71343b;
-    color: #ffb8bf;
+    background: #321317;
+    border-color: #7f232b;
+    color: #fca5a5;
 }
 QPushButton#dangerButton:hover {
-    background: #3a1d22;
-    border-color: #a84b56;
+    background: #46181e;
+    border-color: #b91c1c;
+    color: #fee2e2;
 }
 QLineEdit, QComboBox, QSpinBox, QPlainTextEdit {
-    background: #0b1218;
-    border: 1px solid #2a3e4c;
+    background: #0b1219;
+    border: 1px solid #223444;
     border-radius: 4px;
-    color: #e3edf2;
-    min-height: 29px;
+    color: #e2e8f0;
+    min-height: 28px;
     padding: 1px 8px;
-    selection-background-color: #177b61;
+    selection-background-color: #0f766e;
 }
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QPlainTextEdit:focus {
-    border-color: #2bc493;
+    border-color: #14b8a6;
 }
 QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {
-    background: #0c1115;
-    color: #536570;
+    background: #0a0f14;
+    color: #4a5d6b;
 }
 QComboBox QAbstractItemView {
-    background: #111b22;
-    border: 1px solid #315064;
-    color: #d9e7ef;
-    selection-background-color: #17634f;
+    background: #111a24;
+    border: 1px solid #283e50;
+    color: #dce7ee;
+    selection-background-color: #0f766e;
 }
 QCheckBox {
     spacing: 8px;
 }
 QCheckBox::indicator {
-    background: #0b1218;
-    border: 1px solid #456072;
+    background: #0b1219;
+    border: 1px solid #3b5266;
     border-radius: 3px;
-    height: 17px;
-    width: 17px;
+    height: 16px;
+    width: 16px;
 }
 QCheckBox::indicator:checked {
-    background: #24bd8c;
-    border-color: #24bd8c;
+    background: #14b8a6;
+    border-color: #14b8a6;
 }
 QTabWidget::pane {
-    background: #0c1319;
-    border: 1px solid #223441;
+    background: #0b1219;
+    border: 1px solid #1c2b3a;
     border-radius: 5px;
     top: -1px;
 }
 QTabBar::tab {
-    background: #101820;
-    border: 1px solid #223441;
-    color: #8297a5;
-    min-width: 110px;
-    padding: 9px 15px;
+    background: #0f1721;
+    border: 1px solid #1c2b3a;
+    color: #718797;
+    min-width: 95px;
+    padding: 8px 14px;
+    font-weight: 600;
 }
 QTabBar::tab:selected {
-    background: #15222b;
-    border-bottom-color: #24bd8c;
-    color: #f0f7fa;
+    background: #15222e;
+    border-bottom: 2px solid #14b8a6;
+    color: #f1f6fa;
+}
+QTabBar::tab:hover:!selected {
+    background: #121c27;
+    color: #a0b3c2;
 }
 QListWidget {
-    background: #0b1218;
-    border: 1px solid #263a47;
+    background: #0b1219;
+    border: 1px solid #203142;
     border-radius: 4px;
     outline: none;
     padding: 4px;
 }
 QListWidget::item {
     border-radius: 4px;
-    padding: 8px;
+    padding: 7px 10px;
 }
 QListWidget::item:selected {
-    background: #17634f;
-    color: white;
+    background: #0f766e;
+    color: #ffffff;
 }
 QScrollArea {
     background: transparent;
     border: none;
 }
 QWidget#controlsPanel, QScrollArea QWidget#qt_scrollarea_viewport {
-    background: #0b1218;
+    background: #0b1219;
 }
 QScrollBar:vertical {
-    background: #0b1218;
-    width: 11px;
+    background: #090e15;
+    width: 8px;
+    margin: 0;
 }
 QScrollBar::handle:vertical {
-    background: #304957;
-    border-radius: 5px;
-    min-height: 28px;
+    background: #243647;
+    border-radius: 4px;
+    min-height: 24px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #334b62;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
 }
 QSplitter::handle {
-    background: #080d12;
+    background: #090e15;
     width: 8px;
 }
 """
@@ -265,6 +293,38 @@ def _service_action(action: str) -> dict[str, str]:
         detail = (result.stderr or result.stdout).strip().splitlines()
         raise RuntimeError(detail[-1] if detail else f"systemctl {action} failed")
     return {"action": action, "state": state or "unknown"}
+
+
+def _sep() -> str:
+    return "<span style=\"color:#3b4f61;\">&nbsp;·&nbsp;</span>"
+
+
+def _badge(
+    text: str,
+    *,
+    color: str = "#94a3b8",
+    bg: str = "#182533",
+    border: str = "#24384d",
+) -> str:
+    return (
+        f"<span style=\"background-color:{bg}; border:1px solid {border}; "
+        f"border-radius:3px; padding:1px 5px; color:{color}; font-size:11px;\">{text}</span>"
+    )
+
+
+def _format_stage_detail(stage: dict[str, Any], *, extra: str = "") -> str:
+    p50 = _number(stage.get("p50_30s"))
+    p95 = _number(stage.get("p95_30s"))
+    cur = _number(stage.get("current_2s"))
+    base = (
+        f"<span style=\"color:#718797;\">p50</span> <b style=\"color:#dce7ee;\">{p50}</b>"
+        f"<span style=\"color:#3b4f61;\"> / </span>"
+        f"<span style=\"color:#718797;\">p95</span> <b style=\"color:#38bdf8;\">{p95} ms</b>"
+        f"{_sep()}<span style=\"color:#718797;\">cur</span> <b style=\"color:#f1f6fa;\">{cur} ms</b>"
+    )
+    if extra:
+        return f"{base}{_sep()}{extra}"
+    return base
 
 
 def _number(value: Any, *, decimals: int = 1, suffix: str = "") -> str:
@@ -382,10 +442,6 @@ class OperatorWindow(QMainWindow):
         self._lcd_profile_loader: Callable[..., dict[str, np.ndarray | None]] | None = None
         self._lcd_profile_signature: int = 0
         self._lcd_profile_checked_at = 0.0
-        self.recordings_dir = default_recordings_dir()
-        self.recorder = DualPreviewRecorder(self.recordings_dir)
-        self.selected_recording: Path | None = None
-
         self.setWindowTitle("SmartCampus Operator")
         # This is the only window on the deliberately panel-free VNC desktop.
         # A minimized window otherwise leaves a black screen with no taskbar
@@ -419,7 +475,7 @@ class OperatorWindow(QMainWindow):
     def _build_ui(self) -> None:
         root = QWidget(objectName="root")
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setContentsMargins(14, 12, 14, 12)
         layout.setSpacing(10)
 
         self.error_banner = QLabel("", objectName="errorBanner")
@@ -432,15 +488,17 @@ class OperatorWindow(QMainWindow):
         preview_column = QWidget()
         preview_layout = QVBoxLayout(preview_column)
         preview_layout.setContentsMargins(0, 0, 0, 0)
-        preview_layout.setSpacing(9)
+        preview_layout.setSpacing(8)
         self.preview_labels: dict[str, QLabel] = {}
         self.preview_captions: dict[str, QLabel] = {}
         for slot_id in ("A", "B"):
             panel = QFrame(objectName="previewCard")
             panel_layout = QVBoxLayout(panel)
-            panel_layout.setContentsMargins(9, 8, 9, 9)
+            panel_layout.setContentsMargins(10, 8, 10, 10)
+            panel_layout.setSpacing(6)
             caption = QLabel(f"CAMERA {slot_id} · waiting")
             caption.setObjectName("sectionTitle")
+            caption.setTextFormat(Qt.RichText)
             frame = QLabel("Waiting for preview", objectName="preview")
             frame.setAlignment(Qt.AlignCenter)
             frame.setMinimumSize(480, 250)
@@ -454,24 +512,23 @@ class OperatorWindow(QMainWindow):
         self.tabs.addTab(self._diagnostics_tab(), "Health")
         self.camera_tab_index = self.tabs.addTab(self._camera_tab(), "Camera controls")
         self.tabs.addTab(self._identity_tab(), "Enrollment")
-        self.recording_tab_index = self.tabs.addTab(self._recording_tab(), "Record dataset")
         self.tabs.currentChanged.connect(self._tab_changed)
         self.tabs.setMinimumWidth(520)
         service_controls = QWidget()
         service_layout = QHBoxLayout(service_controls)
         service_layout.setContentsMargins(6, 0, 0, 0)
-        service_layout.setSpacing(5)
+        service_layout.setSpacing(6)
+        lcd_preview = QPushButton("LCD preview")
+        lcd_preview.setToolTip("Open a read-only mirror of the physical 600x1024 kiosk")
+        lcd_preview.clicked.connect(self._show_lcd_preview)
         start = QPushButton("Start")
+        start.setObjectName("primaryButton")
         start.clicked.connect(lambda: self._run_service("start"))
         stop = QPushButton("Stop")
         stop.setObjectName("dangerButton")
         stop.clicked.connect(lambda: self._run_service("stop"))
         restart = QPushButton("Restart")
-        restart.setObjectName("primaryButton")
         restart.clicked.connect(lambda: self._run_service("restart"))
-        lcd_preview = QPushButton("LCD preview")
-        lcd_preview.setToolTip("Open a read-only mirror of the physical 600x1024 kiosk")
-        lcd_preview.clicked.connect(self._show_lcd_preview)
         service_layout.addWidget(lcd_preview)
         service_layout.addWidget(start)
         service_layout.addWidget(stop)
@@ -489,74 +546,64 @@ class OperatorWindow(QMainWindow):
         panel = QWidget()
         self.metrics: dict[str, tuple[QLabel, QLabel]] = {}
         layout = QHBoxLayout(panel)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setContentsMargins(6, 6, 6, 6)
         layout.setSpacing(8)
+
+        # Left: inference pipeline breakdown in execution order
         pipeline = self._diagnostic_column(
             "Pipeline",
-            "Capture, batching, inference, identity, and publication",
             [
-                ("throughput", "Processed camera frames"),
-                ("batching", "Paired batching"),
-                ("stage_batch_total", "End-to-end batch"),
-                ("stage_yolo", "YOLO detector"),
-                ("stage_pose_decode", "Pose output decode"),
-                ("stage_tracking", "ByteTrack"),
-                ("stage_face_crop", "Face crop preparation"),
-                ("stage_quality", "Face quality gate"),
-                ("stage_adaface", "AdaFace embeddings"),
-                ("stage_matching", "Identity matching"),
-                ("stage_exposure", "Adaptive exposure"),
-                ("stage_preview", "Preview publication"),
-                ("stage_enrollment", "Enrollment worker"),
-                ("stage_passage", "Passage shadow"),
-                ("identity_registry", "Identity registry"),
+                ("throughput",        "Throughput"),
+                ("stage_batch_total", "End-to-End Latency"),
+                ("stage_yolo",        "1 · YOLO (person detector)"),
+                ("stage_pose",        "2 · Pose keypoint decode"),
+                ("stage_tracking",    "3 · ByteTrack tracker"),
+                ("stage_crop",        "4 · Face crop & filter"),
+                ("stage_adaface",     "5 · AdaFace embed (TRT)"),
+                ("stage_matching",    "6 · Identity match"),
+                ("stage_preview",     "7 · Preview & IPC publish"),
             ],
+            value_font_size=16,
         )
+        # Right: hardware status – large, readable cards
         jetson = self._diagnostic_column(
             "Jetson",
-            "Memory, CUDA, clocks, thermals, and recovery health",
             [
-                ("jetson_memory", "Memory pressure"),
-                ("jetson_process", "Engine process"),
-                ("jetson_cuda", "CUDA allocator"),
-                ("jetson_thermal", "Temperatures"),
-                ("jetson_clock", "Clocks and OC3"),
-                ("jetson_swap", "Swap"),
-                ("jetson_uptime", "Engine uptime"),
-                ("jetson_recovery", "Recovery"),
+                ("jetson_uptime",  "Runtime & Uptime"),
+                ("jetson_memory",  "Memory & Pressure"),
+                ("jetson_thermal", "Thermals & Headroom"),
+                ("jetson_clock",   "Clocks & Throttle"),
             ],
+            value_font_size=18,
         )
-        layout.addWidget(pipeline, 1)
-        layout.addWidget(jetson, 1)
+        layout.addWidget(pipeline, 3)
+        layout.addWidget(jetson, 2)
         return panel
 
     def _diagnostic_column(
         self,
         title: str,
-        subtitle: str,
         rows: list[tuple[str, str]],
-    ) -> QScrollArea:
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        *,
+        value_font_size: int = 16,
+    ) -> QWidget:
         content = QWidget(objectName="controlsPanel")
-        content.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(4, 4, 8, 4)
-        layout.setSpacing(7)
+        layout.setContentsMargins(4, 2, 4, 4)
+        layout.setSpacing(4)
         layout.addWidget(QLabel(title, objectName="sectionTitle"))
-        subtitle_label = QLabel(subtitle, objectName="hint")
-        subtitle_label.setWordWrap(True)
-        layout.addWidget(subtitle_label)
         for key, label in rows:
             card = QFrame(objectName="metricCard")
             card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(12, 8, 12, 8)
+            card_layout.setContentsMargins(11, 7, 11, 7)
             card_layout.setSpacing(2)
-            card_layout.addWidget(QLabel(label.upper(), objectName="metricTitle"))
+            card_layout.addWidget(QLabel(label, objectName="metricTitle"))
             value = QLabel("--", objectName="metricValue")
-            detail = QLabel("Waiting for engine", objectName="metricDetail")
+            value.setTextFormat(Qt.RichText)
+            value.setStyleSheet(f"font-size: {value_font_size}px; font-weight: 600;")
+            detail = QLabel("--", objectName="metricDetail")
+            detail.setTextFormat(Qt.RichText)
             detail.setWordWrap(True)
             detail.setMinimumWidth(0)
             card_layout.addWidget(value)
@@ -564,8 +611,9 @@ class OperatorWindow(QMainWindow):
             self.metrics[key] = (value, detail)
             layout.addWidget(card)
         layout.addStretch(1)
-        scroll.setWidget(content)
-        return scroll
+        return content
+
+
 
     def _camera_tab(self) -> QWidget:
         panel = QWidget()
@@ -694,99 +742,8 @@ class OperatorWindow(QMainWindow):
         outer.addWidget(retry_card)
         return panel
 
-    def _recording_tab(self) -> QWidget:
-        panel = QWidget()
-        outer = QVBoxLayout(panel)
-        outer.setContentsMargins(12, 12, 12, 12)
-        outer.setSpacing(9)
-
-        recording_card = QFrame(objectName="sectionCard")
-        recording_layout = QHBoxLayout(recording_card)
-        recording_copy = QVBoxLayout()
-        recording_copy.addWidget(QLabel("Record a paired action", objectName="sectionTitle"))
-        recording_copy.addWidget(
-            QLabel(
-                "Press Record, perform one action, then Stop. Label the completed take below.",
-                objectName="hint",
-            )
-        )
-        self.recording_status = QLabel("Ready", objectName="hint")
-        recording_copy.addWidget(self.recording_status)
-        self.record_button = QPushButton("Record")
-        self.record_button.setObjectName("dangerButton")
-        self.record_button.clicked.connect(self._toggle_recording)
-        recording_layout.addLayout(recording_copy, 1)
-        recording_layout.addWidget(self.record_button)
-        outer.addWidget(recording_card)
-
-        library_header = QHBoxLayout()
-        library_header.addWidget(QLabel("Recorded takes", objectName="sectionTitle"))
-        library_header.addStretch(1)
-        open_folder = QPushButton("Open folder")
-        open_folder.clicked.connect(self._open_recordings_folder)
-        refresh = QPushButton("Refresh")
-        refresh.clicked.connect(self._refresh_recording_library)
-        library_header.addWidget(open_folder)
-        library_header.addWidget(refresh)
-        outer.addLayout(library_header)
-
-        self.recording_list = QListWidget()
-        self.recording_list.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.recording_list.itemSelectionChanged.connect(self._select_recording)
-        outer.addWidget(self.recording_list, 1)
-
-        label_card = QFrame(objectName="sectionCard")
-        label_layout = QVBoxLayout(label_card)
-        label_layout.addWidget(QLabel("Label selected take", objectName="sectionTitle"))
-        self.recording_label = QComboBox()
-        self.recording_label.setEditable(True)
-        self.recording_label.setPlaceholderText("Choose or type what happened")
-        self.recording_label.addItems(
-            [
-                "Entry",
-                "Exit",
-                "Approach then turn away",
-                "No crossing",
-                "Loiter near doorway",
-                "Two people crossing",
-                "Other",
-            ]
-        )
-        self.recording_subject = QLineEdit()
-        self.recording_subject.setPlaceholderText(
-            "Who was in the take? e.g. Phanith, unknown person, two people"
-        )
-        self.recording_notes = QPlainTextEdit()
-        self.recording_notes.setPlaceholderText(
-            "Optional plain-language detail: walked in from outside, paused, turned left..."
-        )
-        self.recording_notes.setMaximumHeight(80)
-        form = QFormLayout()
-        form.addRow("Action", self.recording_label)
-        form.addRow("Person", self.recording_subject)
-        form.addRow("Notes", self.recording_notes)
-        label_layout.addLayout(form)
-        actions = QHBoxLayout()
-        self.recording_path = QLabel("Select a completed take", objectName="hint")
-        self.recording_path.setWordWrap(True)
-        self.save_recording_label = QPushButton("Save label")
-        self.save_recording_label.setObjectName("primaryButton")
-        self.save_recording_label.clicked.connect(self._save_recording_label)
-        self.delete_recording_button = QPushButton("Delete take")
-        self.delete_recording_button.setObjectName("dangerButton")
-        self.delete_recording_button.clicked.connect(self._delete_selected_recording)
-        actions.addWidget(self.recording_path, 1)
-        actions.addWidget(self.delete_recording_button)
-        actions.addWidget(self.save_recording_label)
-        label_layout.addLayout(actions)
-        outer.addWidget(label_card)
-
-        self._set_recording_editor_enabled(False)
-        self._refresh_recording_library()
-        return panel
-
     def _refresh_viewer_state(self, *, force: bool = False) -> None:
-        interactive = self.recorder.active or _tcp_port_has_established_client(OPERATOR_VNC_PORT)
+        interactive = _tcp_port_has_established_client(OPERATOR_VNC_PORT)
         if not force and interactive == self._interactive_refresh:
             return
         self._interactive_refresh = interactive
@@ -817,21 +774,6 @@ class OperatorWindow(QMainWindow):
                         Qt.FastTransformation,
                     )
                 )
-        if self.recorder.active and all(slot in self.latest_previews for slot in ("A", "B")):
-            self.recorder.submit(
-                self.latest_previews["A"],
-                self.latest_previews["B"],
-                tracks=self._recording_track_metadata(),
-            )
-        if self.recorder.active:
-            elapsed = int(self.recorder.elapsed_seconds)
-            self.recording_status.setText(
-                f"Recording {elapsed // 60:02d}:{elapsed % 60:02d} | "
-                f"{self.recorder.written_pairs} paired frames | "
-                f"{self.recorder.dropped_pairs} writer drops"
-            )
-            if self.recorder.error:
-                self.recording_status.setText(f"Recording error: {self.recorder.error}")
         self._refresh_lcd_preview()
 
     def _reset_previews(self) -> None:
@@ -976,202 +918,6 @@ class OperatorWindow(QMainWindow):
             self._lcd_attendance_signature = signature
         return self._lcd_attendance_canvas
 
-    def _toggle_recording(self) -> None:
-        if self.recorder.active:
-            try:
-                completed = self.recorder.stop()
-            except Exception as exc:
-                self._error(f"Stop recording: {exc}")
-                return
-            self.record_button.setText("Record")
-            self.record_button.setObjectName("dangerButton")
-            self.record_button.style().unpolish(self.record_button)
-            self.record_button.style().polish(self.record_button)
-            error = self.recorder.error
-            self.recording_status.setText(
-                f"Stopped | {self.recorder.written_pairs} paired frames"
-                + (f" | {error}" if error else " | label this take below")
-            )
-            self._refresh_recording_library(select_path=completed)
-            self._refresh_viewer_state(force=True)
-            return
-
-        if self.last_status is None:
-            self._error("Start the SmartCampus engine before recording.")
-            return
-        if not all(slot in self.latest_previews for slot in ("A", "B")):
-            self._error("Both camera previews must be available before recording.")
-            return
-        stale = [
-            slot
-            for slot, item in self.latest_previews.items()
-            if slot in ("A", "B") and item.age_seconds > ENGINE_STALE_SECONDS
-        ]
-        if stale:
-            self._error(f"Camera {' and '.join(stale)} preview is stale.")
-            return
-        try:
-            session_dir = self.recorder.start(
-                camera_metadata=self._recording_camera_metadata()
-            )
-        except Exception as exc:
-            self._error(f"Start recording: {exc}")
-            return
-        self.selected_recording = None
-        self.recording_list.clearSelection()
-        self._set_recording_editor_enabled(False)
-        self.record_button.setText("Stop recording")
-        self.record_button.setObjectName("primaryButton")
-        self.record_button.style().unpolish(self.record_button)
-        self.record_button.style().polish(self.record_button)
-        self.recording_status.setText(f"Recording to {session_dir.name}")
-        self._refresh_viewer_state(force=True)
-
-    def _recording_camera_metadata(self) -> dict[str, Any]:
-        streams = (self.last_status or {}).get("streams") or {}
-        metadata: dict[str, Any] = {}
-        for slot in ("A", "B"):
-            stream = streams.get(slot) or {}
-            camera = stream.get("camera") or {}
-            preview = self.latest_previews.get(slot)
-            metadata[slot] = {
-                "name": camera.get("name"),
-                "role": camera.get("role"),
-                "preview_width": int(preview.frame.shape[1]) if preview is not None else None,
-                "preview_height": int(preview.frame.shape[0]) if preview is not None else None,
-            }
-        return metadata
-
-    def _recording_track_metadata(self) -> dict[str, Any]:
-        """Return only status tracks that exactly match the recorded preview.
-
-        Status snapshots are deliberately rate-limited, while previews are
-        asynchronous. Recording a nearby frame as if it were exact would make
-        a later evaluator invent tracking errors, so mismatches are retained
-        as an explicit no-observation sample instead.
-        """
-        streams = (self.last_status or {}).get("streams") or {}
-        payload: dict[str, Any] = {}
-        for slot_id in ("A", "B"):
-            preview = self.latest_previews.get(slot_id)
-            stream = streams.get(slot_id) or {}
-            engine_frame_index = stream.get("frame_index")
-            matched = (
-                preview is not None
-                and int(-1 if engine_frame_index is None else engine_frame_index)
-                == preview.frame_index
-            )
-            payload[slot_id] = {
-                "matched": matched,
-                "frame_index": None if preview is None else preview.frame_index,
-                "frame_size": stream.get("frame_size") if matched else None,
-                "tracks": list(stream.get("tracks") or []) if matched else [],
-            }
-        return payload
-
-    def _refresh_recording_library(self, *, select_path: Path | None = None) -> None:
-        selected = select_path or self.selected_recording
-        self.recording_list.clear()
-        selected_item: QListWidgetItem | None = None
-        for session_dir, manifest in list_recordings(self.recordings_dir):
-            label = manifest.get("label") or {}
-            classification = str(label.get("classification") or "").strip()
-            state = str(manifest.get("state") or "unknown")
-            duration = float(manifest.get("duration_seconds") or 0)
-            pairs = int(manifest.get("paired_samples") or 0)
-            heading = classification or "UNLABELED"
-            item = QListWidgetItem(
-                f"{heading}  |  {duration:.1f}s  |  {pairs} pairs  |  "
-                f"{manifest.get('started_at', session_dir.name)}"
-                + (f"  |  {state.upper()}" if state != "complete" else "")
-            )
-            item.setData(Qt.UserRole, str(session_dir))
-            self.recording_list.addItem(item)
-            if selected is not None and session_dir.resolve() == Path(selected).resolve():
-                selected_item = item
-        if selected_item is not None:
-            self.recording_list.setCurrentItem(selected_item)
-        elif self.recording_list.count() == 0:
-            self.selected_recording = None
-            self._set_recording_editor_enabled(False)
-
-    def _select_recording(self) -> None:
-        selected = self.recording_list.selectedItems()
-        if not selected:
-            self.selected_recording = None
-            self._set_recording_editor_enabled(False)
-            return
-        session_dir = Path(str(selected[0].data(Qt.UserRole)))
-        try:
-            manifest = load_manifest(session_dir)
-        except (OSError, ValueError, TypeError) as exc:
-            self._error(f"Open recording: {exc}")
-            return
-        self.selected_recording = session_dir
-        label = manifest.get("label") or {}
-        classification = str(label.get("classification") or "")
-        self.recording_label.setCurrentText(classification)
-        if not classification:
-            self.recording_label.setEditText("")
-        self.recording_subject.setText(str(label.get("subject") or ""))
-        self.recording_notes.setPlainText(str(label.get("notes") or ""))
-        self.recording_path.setText(str(session_dir))
-        self._set_recording_editor_enabled(
-            not self.recorder.active and manifest.get("state") != "recording"
-        )
-
-    def _set_recording_editor_enabled(self, enabled: bool) -> None:
-        self.recording_label.setEnabled(enabled)
-        self.recording_subject.setEnabled(enabled)
-        self.recording_notes.setEnabled(enabled)
-        self.save_recording_label.setEnabled(enabled)
-        self.delete_recording_button.setEnabled(enabled)
-
-    def _save_recording_label(self) -> None:
-        if self.selected_recording is None:
-            return
-        classification = self.recording_label.currentText().strip()
-        if not classification:
-            self._error("Choose or type an action label first.")
-            return
-        try:
-            update_recording_label(
-                self.selected_recording,
-                classification=classification,
-                subject=self.recording_subject.text(),
-                notes=self.recording_notes.toPlainText(),
-            )
-        except (OSError, ValueError, TypeError) as exc:
-            self._error(f"Save recording label: {exc}")
-            return
-        self.recording_status.setText(f"Saved label: {classification}")
-        self._refresh_recording_library(select_path=self.selected_recording)
-
-    def _delete_selected_recording(self) -> None:
-        if self.selected_recording is None or self.recorder.active:
-            return
-        answer = QMessageBox.question(
-            self,
-            "Delete recorded take",
-            f"Delete this take and both videos?\n\n{self.selected_recording.name}",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-        if answer != QMessageBox.Yes:
-            return
-        try:
-            delete_recording(self.recordings_dir, self.selected_recording)
-        except (OSError, ValueError) as exc:
-            self._error(f"Delete recording: {exc}")
-            return
-        self.selected_recording = None
-        self.recording_status.setText("Take deleted")
-        self._refresh_recording_library()
-
-    def _open_recordings_folder(self) -> None:
-        self.recordings_dir.mkdir(parents=True, exist_ok=True)
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.recordings_dir.resolve())))
-
     @staticmethod
     def _pixmap(frame: np.ndarray) -> QPixmap:
         height, width = frame.shape[:2]
@@ -1192,7 +938,11 @@ class OperatorWindow(QMainWindow):
             self._reset_previews()
             self._set_engine_state("offline")
             self.error_banner.hide()
-            self._metric("throughput", "OFFLINE", "Engine status is unavailable")
+            self._metric(
+                "throughput",
+                "<span style='color:#ef4444;'>OFFLINE</span>",
+                "<span style='color:#ef4444;'>Engine status is unavailable</span>",
+            )
             self._refresh_lcd_preview()
             return
 
@@ -1227,9 +977,15 @@ class OperatorWindow(QMainWindow):
             role = str(camera.get("role") or "").replace("_cam", "").upper()
             camera_name = _short_camera_name(camera.get("name"))
             resolution = self._stream_resolution(capture_health)
+            sep = "<span style='color:#2a3d4f;'> │ </span>"
             self.preview_captions[slot_id].setText(
-                f"{role or 'UNASSIGNED'} | {camera_name} | {resolution} | "
-                f"camera {_number(camera_rate)} FPS | AI {_number(rate)} FPS"
+                f"<b style='color:#e2e8f0;'>{role or 'UNASSIGNED'}</b>{sep}"
+                f"<span style='color:#94a3b8;'>{camera_name}</span>{sep}"
+                f"<span style='color:#64748b;'>{resolution}</span>"
+                f"<span style='color:#2a3d4f;'>   </span>"
+                f"<span style='color:#64748b;'>Cam:</span> <span style='color:#cbd5e1;'>{_number(camera_rate)} FPS</span>"
+                f"<span style='color:#2a3d4f;'> · </span>"
+                f"<span style='color:#64748b;'>AI:</span> <span style='color:#cbd5e1;'>{_number(rate)} FPS</span>"
             )
             index = 0 if slot_id == "A" else 1
             self.camera_slot.setItemText(
@@ -1259,246 +1015,220 @@ class OperatorWindow(QMainWindow):
     def _set_engine_state(self, state: str, pid: Any = None) -> None:
         self.engine_state = state.lower()
 
-    def _update_health(self, status: dict[str, Any]) -> None:
+    def _update_health(self, status: dict[str, Any]) -> None:  # noqa: C901
         streams = status.get("streams") or {}
-        health = status.get("health") or {}
+        health  = status.get("health") or {}
+        stages  = health.get("global_stages") or {}
+
+        # ── colour helpers ────────────────────────────────────────────
+        W   = "#f1f5f9"   # bright near-white – primary hero value
+        SEC = "#8fa4b4"   # muted slate-blue – secondary hero context
+        DIM = "#4a5d6b"   # dark slate – separators
+        SEP = f"<span style='color:{DIM};'> · </span>"
+        def v(s: str) -> str:
+            return f"<span style='color:{W};'>{s}</span>"
+        def sec(s: str) -> str:
+            return f"<span style='color:{SEC};'>{s}</span>"
+        def amber(s: str) -> str:
+            return f"<b style='color:#f59e0b;'>{s}</b>"
+        def red(s: str) -> str:
+            return f"<b style='color:#ef4444;'>{s}</b>"
+
+        # ── per-stream helper ─────────────────────────────────────────
+        def stream_cur(key: str) -> float:
+            return max(
+                float((((streams.get(s) or {}).get("stages") or {}).get(key) or {}).get("current_2s") or 0)
+                for s in ("A", "B")
+            )
+
+        # ─── PIPELINE ────────────────────────────────────────────────
+
+        # Throughput
         combined = sum(
             float(((streams.get(slot) or {}).get("processed") or {}).get("current_2s") or 0)
             for slot in ("A", "B")
         )
+        ratio_pct      = float(health.get("batching_ratio") or 0) * 100
+        uptime         = _duration(health.get("uptime_seconds"))
+        wait_p50       = _number((stages.get("batch_wait_ms") or {}).get("p50_30s"))
+        ratio_part     = amber(f"{ratio_pct:.0f}% paired") if ratio_pct < 95 else sec(f"{ratio_pct:.0f}% paired")
         self._metric(
             "throughput",
-            _number(combined, suffix=" frames/s"),
-            f"two streams combined | target paired inference "
-            f"{_number(health.get('target_pair_fps'))} batches/s | "
-            f"uptime {_duration(health.get('uptime_seconds'))}",
+            f"{v(f'{combined:.1f} FPS')}{SEP}{ratio_part}",
+            f"batch wait {v(wait_p50)} ms{SEP}up {v(uptime)}",
         )
-        ratio = float(health.get("batching_ratio") or 0)
-        batch_rate = (health.get("batch_rate") or {}).get("current_2s")
-        batch_wait = (health.get("global_stages") or {}).get("batch_wait_ms") or {}
+
+        # End-to-End vs 33.3 ms budget
+        bs      = stages.get("batch_total_ms") or {}
+        b_cur   = bs.get("current_2s")
+        b_p50   = bs.get("p50_30s")
+        b_p95   = bs.get("p95_30s")
+        b_val   = b_cur if b_cur is not None else b_p50
+        budget  = 33.3
+        hr      = budget - float(b_val or 0) if b_val is not None else budget
+        lv      = red(f"{_number(b_val)} ms") if hr < 0 else amber(f"{_number(b_val)} ms") if hr < 5 else v(f"{_number(b_val)} ms")
+        hr_span = red(f"{hr:.1f} ms OVER") if hr < 0 else amber(f"+{hr:.1f} ms") if hr < 5 else sec(f"+{hr:.1f} ms")
         self._metric(
-            "batching",
-            _number(ratio * 100, decimals=0, suffix="%"),
-            f"{_number(batch_rate)} batches/s | wait p50 "
-            f"{_number(batch_wait.get('p50_30s'))} ms | batch size 2",
-        )
-        stages = health.get("global_stages") or {}
-        self._stage_metric(
             "stage_batch_total",
-            stages.get("batch_total_ms"),
-            "End-to-end batch",
+            f"{lv}{SEP}{hr_span}",
+            f"p50 {v(_number(b_p50))} ms{SEP}p95 {v(_number(b_p95))} ms{SEP}budget 33.3 ms",
         )
-        self._stage_metric("stage_yolo", stages.get("yolo_ms"), "YOLO")
-        yolo_detail = self._stage_detail(stages.get("yolo_ms") or {})
-        detections = stages.get("detection_count") or {}
-        if detections.get("lifetime_count", 0):
-            yolo_detail += (
-                f" | detections {_number(detections.get('current_2s'), decimals=1)}"
-                " per batch"
-            )
-        components = []
-        for key, label in (
-            ("yolo_preprocess_ms", "pre"),
-            ("yolo_inference_ms", "TRT"),
-            ("yolo_postprocess_ms", "post"),
-        ):
-            metric = stages.get(key) or {}
-            value = metric.get("current_2s")
-            if value is not None:
-                components.append(f"{label} {_number(value)}")
-        if components:
-            yolo_detail += " | " + " / ".join(components) + " ms"
-        yolo_detail += f" | task {str(health.get('yolo_task') or 'detect')}"
-        self._metric("stage_yolo", self.metrics["stage_yolo"][0].text(), yolo_detail)
-        self._stage_metric("stage_pose_decode", stages.get("pose_decode_ms"), "Pose output decode")
-        self._stage_metric("stage_tracking", stages.get("tracking_ms"), "ByteTrack")
-        tracking = stages.get("tracking_ms") or {}
-        tracking_detail = self._stage_detail(tracking)
-        active_tracks = stages.get("tracker_active_count") or {}
-        lost_tracks = stages.get("tracker_lost_count") or {}
-        tracking_detail += (
-            f" | active {_number(active_tracks.get('current_2s'), decimals=1)}"
-            f" | lost {_number(lost_tracks.get('current_2s'), decimals=1)}"
+
+        # 1 · YOLO
+        ys    = stages.get("yolo_ms") or {}
+        y_cur = ys.get("current_2s")
+        y_val = y_cur if y_cur is not None else ys.get("p50_30s")
+        det   = (stages.get("detection_count") or {}).get("current_2s")
+        pre   = _number((stages.get("yolo_preprocess_ms")  or {}).get("current_2s"))
+        trt   = _number((stages.get("yolo_inference_ms")   or {}).get("current_2s"))
+        post  = _number((stages.get("yolo_postprocess_ms") or {}).get("current_2s"))
+        self._metric(
+            "stage_yolo",
+            f"{v(_number(y_val))} ms{SEP}{sec(f'{_number(det, decimals=1)} det/batch')}",
+            f"pre {v(pre)} · TRT {v(trt)} · post {v(post)} ms",
         )
-        tracking_current = tracking.get("current_2s")
+
+        # 2 · Pose decode
+        ps    = stages.get("pose_decode_ms") or {}
+        p_cur = ps.get("current_2s")
+        p_val = p_cur if p_cur is not None else ps.get("p50_30s")
+        self._metric(
+            "stage_pose",
+            f"{v(_number(p_val))} ms",
+            f"p50 {v(_number(ps.get('p50_30s')))} ms{SEP}p95 {v(_number(ps.get('p95_30s')))} ms",
+        )
+
+        # 3 · ByteTrack
+        ts    = stages.get("tracking_ms") or {}
+        t_cur = ts.get("current_2s")
+        t_val = t_cur if t_cur is not None else ts.get("p50_30s")
+        act   = _number((stages.get("tracker_active_count") or {}).get("current_2s"), decimals=0)
+        lost  = _number((stages.get("tracker_lost_count")   or {}).get("current_2s"), decimals=0)
+        lost_str = f" · {lost} lost" if float(lost or 0) > 0 else ""
         self._metric(
             "stage_tracking",
-            f"{_number(tracking_current if tracking_current is not None else tracking.get('p50_30s'))} ms",
-            tracking_detail,
-        )
-        self._stage_metric("stage_preview", stages.get("preview_ms"), "Preview")
-        self._stage_metric("stage_enrollment", stages.get("enrollment_ms"), "Enrollment")
-        passage = status.get("passage") or {}
-        passage_stage = stages.get("passage_ms") or {}
-        if not passage.get("enabled"):
-            self._metric(
-                "stage_passage",
-                "Disabled",
-                "Enable a calibrated motion model to collect shadow evidence",
-            )
-        else:
-            occupancy = passage.get("occupancy") or {}
-            mode = "shadow" if passage.get("shadow_only", True) else "authoritative"
-            recent_events = len(passage.get("events") or [])
-            self._metric(
-                "stage_passage",
-                f"{_number(passage_stage.get('p50_30s'))} ms",
-                f"{mode} | {passage.get('pending', 0)} pending | "
-                f"{recent_events} recent | inside {occupancy.get('total', 0)}",
-            )
-        self._face_crop_metric(streams, str(health.get("face_path_mode") or "unknown"))
-        self._stage_metric_stream("stage_quality", streams, "quality_ms", "Quality")
-        self._stage_metric_stream("stage_adaface", streams, "adaface_ms", "AdaFace")
-        self._stage_metric_stream("stage_matching", streams, "matching_ms", "Matching")
-        self._stage_metric_stream("stage_exposure", streams, "exposure_ms", "Exposure")
-
-        gpu_clock = health.get("gpu_clock_hz")
-        emc_clock = health.get("emc_clock_hz")
-        self._metric(
-            "jetson_memory",
-            f"{_number(_mib(health.get('memory_available_bytes')), decimals=0)} MiB free",
-            f"{health.get('memory_pressure', 'unknown')} | total "
-            f"{_number(_mib(health.get('memory_total_bytes')), decimals=0)} MiB | "
-            f"used {_number(_mib(health.get('memory_used_bytes')), decimals=0)} MiB",
-        )
-        self._metric(
-            "jetson_process",
-            f"RSS {_number(_mib(health.get('process_rss_bytes')), decimals=0)} MiB",
-            f"anon {_number(_mib(health.get('process_rss_anon_bytes')), decimals=0)} | "
-            f"file {_number(_mib(health.get('process_rss_file_bytes')), decimals=0)} | "
-            f"shmem {_number(_mib(health.get('process_rss_shmem_bytes')), decimals=0)}",
-        )
-        self._metric(
-            "jetson_cuda",
-            f"{_number(_mib(health.get('pytorch_cuda_allocated_bytes')), decimals=0)} / "
-            f"{_number(_mib(health.get('pytorch_cuda_reserved_bytes')), decimals=0)} MiB",
-            f"allocated / reserved | peak "
-            f"{_number(_mib(health.get('pytorch_cuda_peak_reserved_bytes')), decimals=0)} MiB",
-        )
-        self._metric(
-            "jetson_thermal",
-            f"GPU {_number(health.get('gpu_temp_c'))} C",
-            f"CPU {_number(health.get('cpu_temp_c'))} C | sustained target <70 C",
-        )
-        self._metric(
-            "jetson_clock",
-            f"GPU {_number(float(gpu_clock) / 1_000_000 if gpu_clock else None, decimals=0)} MHz",
-            f"EMC {_number(float(emc_clock) / 1_000_000, decimals=0) + ' MHz' if emc_clock else 'not reported'} | "
-            f"OC3 {health.get('oc3_count', '--')}",
-        )
-        self._metric(
-            "jetson_swap",
-            f"{_number(_mib(health.get('swap_used_bytes')), decimals=0)} MiB used",
-            f"of {_number(_mib(health.get('swap_total_bytes')), decimals=0)} MiB swap",
-        )
-        self._metric(
-            "jetson_uptime",
-            _duration(health.get("uptime_seconds")),
-            f"engine PID {status.get('pid', '--')} | state {status.get('state', 'unknown')}",
-        )
-        restart_count = sum(
-            int(((streams.get(slot) or {}).get("capture_health") or {}).get("reader_restarts") or 0)
-            for slot in ("A", "B")
-        )
-        self._metric(
-            "jetson_recovery",
-            f"{restart_count} camera restarts",
-            f"engine error: {status.get('error') or 'none'}",
+            f"{v(_number(t_val))} ms{SEP}{sec(f'{act} active{lost_str}')}",
+            f"p50 {v(_number(ts.get('p50_30s')))} ms{SEP}p95 {v(_number(ts.get('p95_30s')))} ms",
         )
 
-    def _stage_metric(self, key: str, stage: dict[str, Any] | None, label: str) -> None:
-        stage = stage or {}
-        if not stage.get("lifetime_count"):
-            self._metric(key, "0.0 ms", f"{label} has no observations in this run")
-            return
-        current = stage.get("current_2s")
-        self._metric(
-            key,
-            f"{_number(current if current is not None else stage.get('p50_30s'))} ms",
-            self._stage_detail(stage),
-        )
-
-    def _stage_metric_stream(
-        self,
-        key: str,
-        streams: dict[str, Any],
-        stage_name: str,
-        label: str,
-    ) -> None:
-        values: list[str] = []
-        observed: list[dict[str, Any]] = []
-        for slot in ("A", "B"):
-            stage = ((streams.get(slot) or {}).get("stages") or {}).get(stage_name) or {}
-            if stage.get("lifetime_count"):
-                observed.append(stage)
-                values.append(f"{slot} {_number(stage.get('p50_30s'))}/{_number(stage.get('p95_30s'))} ms")
-            else:
-                values.append(f"{slot} --")
-        if not observed:
-            self._metric(key, "0.0 ms", f"{label} has no observations in this run")
-            return
-        p50 = max(float(stage.get("p50_30s") or 0) for stage in observed)
-        p95 = max(float(stage.get("p95_30s") or 0) for stage in observed)
-        current = max(float(stage.get("current_2s") or 0) for stage in observed)
-        if p50 == 0 and p95 == 0 and current == 0:
-            self._metric(key, "0.0 ms", "no work in the recent window | " + " | ".join(values))
-            return
-        self._metric(
-            key,
-            f"{current:.1f} ms",
-            f"p95 {p95:.1f} ms | current {current:.1f} ms | " + " | ".join(values),
-        )
-
-    def _face_crop_metric(self, streams: dict[str, Any], mode: str) -> None:
-        values: list[str] = []
-        observed: list[dict[str, Any]] = []
+        # 4 · Face crop & filter
         pose_attempts = 0
         pose_accepted = 0
         for slot in ("A", "B"):
-            stream = streams.get(slot) or {}
-            stage = (stream.get("stages") or {}).get("face_candidate_ms") or {}
-            path = stream.get("face_path") or {}
-            if stage.get("lifetime_count"):
-                observed.append(stage)
-                values.append(
-                    f"{slot} {_number(stage.get('p50_30s'))}/"
-                    f"{_number(stage.get('p95_30s'))} ms"
-                )
-            else:
-                values.append(f"{slot} --")
-            pose_attempts += int(path.get("pose_attempts") or 0)
-            pose_accepted += int(path.get("pose_accepted") or 0)
-
-        path_label = {
-            "pose": "YOLO pose crop",
-        }.get(mode, mode.replace("_", " "))
-        outcome = f"{path_label} | usable {pose_accepted}/{pose_attempts} attempts"
-        if not observed:
-            self._metric("stage_face_crop", "0.0 ms", outcome + " | no recent work")
-            return
-        p95 = max(float(stage.get("p95_30s") or 0) for stage in observed)
-        current = max(float(stage.get("current_2s") or 0) for stage in observed)
+            fp = (streams.get(slot) or {}).get("face_path") or {}
+            pose_attempts += int(fp.get("pose_attempts") or 0)
+            pose_accepted += int(fp.get("pose_accepted") or 0)
+        crop_cur = stream_cur("face_candidate_ms")
+        qual_cur = stream_cur("quality_ms")
+        crop_total = crop_cur + qual_cur
         self._metric(
-            "stage_face_crop",
-            f"{current:.1f} ms",
-            f"{outcome} | p95 {p95:.1f} ms | " + " | ".join(values),
+            "stage_crop",
+            f"{v(f'{crop_total:.1f}')} ms{SEP}{sec(f'{pose_accepted} faces passed')}",
+            f"crop {v(f'{crop_cur:.1f}')} ms{SEP}quality gate {v(f'{qual_cur:.1f}')} ms{SEP}{v(str(pose_attempts))} attempted",
         )
 
-    @staticmethod
-    def _stage_detail(stage: dict[str, Any]) -> str:
-        return (
-            f"p50/p95 30s {_number(stage.get('p50_30s'))}/"
-            f"{_number(stage.get('p95_30s'))} ms | current {_number(stage.get('current_2s'))} ms"
+        # 5 · AdaFace embed
+        ada_cur = stream_cur("adaface_ms")
+        ada_p50 = max(
+            float((((streams.get(s) or {}).get("stages") or {}).get("adaface_ms") or {}).get("p50_30s") or 0)
+            for s in ("A", "B")
         )
+        self._metric(
+            "stage_adaface",
+            f"{v(f'{ada_cur:.1f}')} ms",
+            f"p50 {v(f'{ada_p50:.1f}')} ms{SEP}TensorRT FP16 (IR-101)",
+        )
+
+        # 6 · Identity match
+        match_cur   = stream_cur("matching_ms")
+        enrollment  = status.get("enrollment") or {}
+        id_count    = int(enrollment.get("identity_count") or 0)
+        passage     = status.get("passage") or {}
+        psg_pend    = passage.get("pending", 0)
+        psg_str     = f"{SEP}passage {v(f'{psg_pend} pending')}" if passage.get("enabled") and psg_pend else ""
+        self._metric(
+            "stage_matching",
+            f"{v(f'{match_cur:.1f}')} ms{SEP}{sec(f'{id_count} IDs enrolled')}",
+            f"cosine similarity matching{psg_str}",
+        )
+
+        # 7 · Preview & IPC publish
+        exp_cur  = stream_cur("exposure_ms")
+        prev_cur = float((stages.get("preview_ms") or {}).get("current_2s") or 0)
+        prev_total = exp_cur + prev_cur
+        self._metric(
+            "stage_preview",
+            f"{v(f'{prev_total:.1f}')} ms",
+            f"exposure {v(f'{exp_cur:.1f}')} ms{SEP}preview IPC {v(f'{prev_cur:.1f}')} ms",
+        )
+
+        # ─── JETSON ──────────────────────────────────────────────────
+
+        # Runtime & uptime (top card)
+        engine_st  = str(status.get("state", "unknown"))
+        restarts   = sum(
+            int(((streams.get(slot) or {}).get("capture_health") or {}).get("reader_restarts") or 0)
+            for slot in ("A", "B")
+        )
+        engine_err = status.get("error")
+        st_part    = red(engine_st.upper()) if engine_st != "running" else v(engine_st.upper())
+        rs_part    = red(f"{restarts} restarts") if restarts > 0 else sec("0 restarts")
+        err_part   = red(str(engine_err)) if engine_err else f"<span style='color:{DIM};'>no errors</span>"
+        self._metric(
+            "jetson_uptime",
+            f"{st_part}{SEP}{rs_part}",
+            f"up {v(uptime)}{SEP}PID {v(str(status.get('pid', '--')))}{SEP}{err_part}",
+        )
+
+        # Memory – alarm only when pressure != normal
+        mem_free   = _mib(health.get("memory_available_bytes"))
+        mem_total  = _mib(health.get("memory_total_bytes"))
+        mem_used   = _mib(health.get("memory_used_bytes"))
+        pressure   = str(health.get("memory_pressure", "unknown"))
+        mem_pct    = f"{mem_used / mem_total * 100:.0f}%" if mem_used and mem_total else "--"
+        rss        = _mib(health.get("process_rss_bytes"))
+        cuda_alloc = _mib(health.get("pytorch_cuda_allocated_bytes"))
+        cuda_peak  = _mib(health.get("pytorch_cuda_peak_reserved_bytes"))
+        pres_part  = red(pressure.upper()) if pressure != "normal" else sec(pressure.upper())
+        mem_pct_span = sec(f"({mem_pct} used)")
+        self._metric(
+            "jetson_memory",
+            f"{v(_number(mem_free, decimals=0))} MiB free{SEP}{pres_part} {mem_pct_span}",
+            f"used {v(_number(mem_used, decimals=0))} / {v(_number(mem_total, decimals=0))} MiB"
+            f"{SEP}RSS {v(_number(rss, decimals=0))} MiB"
+            f"{SEP}CUDA {v(_number(cuda_alloc, decimals=0))}/{v(_number(cuda_peak, decimals=0))} MiB",
+        )
+
+        # Thermals – amber > 65 °C, red > 72 °C
+        gpu_t      = health.get("gpu_temp_c")
+        cpu_t      = health.get("cpu_temp_c")
+        t_val      = float(gpu_t) if gpu_t is not None else 0.0
+        t_part     = red(f"{_number(gpu_t)} °C") if t_val >= 72 else amber(f"{_number(gpu_t)} °C") if t_val >= 65 else v(f"{_number(gpu_t)} °C")
+        hr_t       = 70.0 - t_val
+        self._metric(
+            "jetson_thermal",
+            f"GPU {t_part}{SEP}{sec(f'CPU {_number(cpu_t)} °C')}",
+            f"thermal headroom {v(f'{hr_t:+.1f}')} °C (target < 70 °C)",
+        )
+
+        # Clocks & throttle – OC3 shown as plain info, no alarm colouring
+        gpu_clock  = health.get("gpu_clock_hz")
+        oc3_raw    = health.get("oc3_count", "--")
+        swap_used  = _mib(health.get("swap_used_bytes"))
+        swap_total = _mib(health.get("swap_total_bytes"))
+        swap_pct   = f"{swap_used / swap_total * 100:.0f}%" if swap_used and swap_total else "0%"
+        self._metric(
+            "jetson_clock",
+            f"{v(_number(float(gpu_clock) / 1_000_000 if gpu_clock else None, decimals=0))} MHz{SEP}{sec(f'OC3 {oc3_raw}')}",
+            f"swap {v(_number(swap_used, decimals=0))} / {v(_number(swap_total, decimals=0))} MiB ({swap_pct} used)",
+        )
+
+
+
 
     def _update_enrollment(self, enrollment: dict[str, Any]) -> None:
         count = int(enrollment.get("identity_count") or 0)
         result = str(enrollment.get("last_result") or enrollment.get("state") or "unknown")
-        self._metric(
-            "identity_registry",
-            f"{count} identities",
-            f"sync {result} | {enrollment.get('consecutive_failures', 0)} failures",
-        )
         self.enrollment_state.setText(f"Sync {result} | {count} identities")
         labels = [str(value) for value in enrollment.get("identities") or []]
         existing = [self.identity_list.item(index).text() for index in range(self.identity_list.count())]
@@ -1519,8 +1249,6 @@ class OperatorWindow(QMainWindow):
     def _tab_changed(self, index: int) -> None:
         if index == self.camera_tab_index:
             self._request_controls()
-        elif index == self.recording_tab_index and not self.recorder.active:
-            self._refresh_recording_library()
 
     def _camera_changed(self, _index: int) -> None:
         slot_id = self._selected_slot()
@@ -1979,11 +1707,6 @@ class OperatorWindow(QMainWindow):
         self.status_timer.stop()
         self.viewer_timer.stop()
         self.task_timer.stop()
-        if self.recorder.active:
-            try:
-                self.recorder.stop()
-            except Exception:
-                pass
         for reader in self.readers.values():
             reader.close()
         self.executor.shutdown(wait=False, cancel_futures=True)
