@@ -18,7 +18,7 @@ if [[ ! -x "$python" ]]; then
   echo "SmartCampus virtual environment is missing: $python" >&2
   exit 2
 fi
-for command in Xvfb x11vnc xfwm4 xfce4-panel xfdesktop dbus-run-session xdpyinfo; do
+for command in Xvfb x11vnc xfwm4 dbus-run-session xdpyinfo; do
   if ! command -v "$command" >/dev/null 2>&1; then
     echo "Required kiosk/operator command is missing: $command" >&2
     exit 3
@@ -26,6 +26,42 @@ for command in Xvfb x11vnc xfwm4 xfce4-panel xfdesktop dbus-run-session xdpyinfo
 done
 
 mkdir -p "$bin_dir" "$unit_dir" "$settings_dir"
+
+# This Jetson is a dedicated SmartCampus appliance, not a general GNOME
+# workstation. Keep the graphical session used by the physical kiosk and keep
+# manual apt/update capability, but do not auto-start desktop/background
+# services that consume unified memory, CPU, or swap while hidden behind it.
+autostart_dir="$HOME/.config/autostart"
+mkdir -p "$autostart_dir"
+for desktop_entry in \
+  gnome-software-service.desktop \
+  tracker-miner-fs-3.desktop \
+  org.gnome.Evolution-alarm-notify.desktop; do
+  cat >"$autostart_dir/$desktop_entry" <<'EOF'
+[Desktop Entry]
+Hidden=true
+EOF
+done
+systemctl --user disable --now tracker-miner-fs-3.service >/dev/null 2>&1 || true
+pkill -f '^/usr/bin/gnome-software --gapplication-service$' 2>/dev/null || true
+pkill -f '^/usr/libexec/evolution-data-server/evolution-alarm-notify$' 2>/dev/null || true
+
+# Qualified on the dedicated 8 GiB Orin Nano appliance on 2026-08-18. None of
+# these services had an active SmartCampus role (no Docker containers,
+# Bluetooth devices, modem, or printer/discovery dependency). Stopping them
+# recovered unified-memory headroom without changing kiosk, SSH/Tailscale,
+# camera throughput, or the validated Jetson clock state. Keep NetworkManager,
+# ssh, tailscaled, GDM/Xorg, and the SmartCampus units untouched here.
+if sudo -n true >/dev/null 2>&1; then
+  sudo -n systemctl disable --now \
+    docker.service docker.socket containerd.service \
+    bluetooth.service ModemManager.service \
+    avahi-daemon.service avahi-daemon.socket \
+    power-profiles-daemon.service >/dev/null 2>&1 || true
+  sudo -n systemctl mask --now packagekit.service fwupd.service >/dev/null 2>&1 || true
+else
+  echo "WARNING: passwordless sudo unavailable; dedicated-appliance system service trim was not refreshed" >&2
+fi
 
 if [[ ! -f "$repo_root/.codex/jetson_production_config.json" ]]; then
   echo "Production config is missing. Run jetson/tools/jetson_prepare_yolo_engine.py --write-config first." >&2
@@ -102,12 +138,13 @@ if ! DISPLAY="$display" /usr/bin/xdpyinfo >/dev/null 2>&1; then
   echo "Virtual operator display $display did not become ready" >&2
   exit 4
 fi
+# The operator is a single full desktop application. A panel, desktop-icons
+# process, power plugin, notification plugin, and audio panel only consume RAM
+# and wakeups on this headless VNC display. Keep just a lightweight window
+# manager so the Qt app remains movable/resizable when connected remotely.
 DISPLAY="$display" /usr/bin/dbus-run-session -- /bin/bash -c '
   set -e
-  /usr/bin/xfwm4 --replace &
-  /usr/bin/xfce4-panel &
-  /usr/bin/xfdesktop &
-  wait -n
+  exec /usr/bin/xfwm4 --replace
 ' &
 /usr/bin/x11vnc -display "$display" -localhost -rfbport 5901 -forever -shared -repeat -noxdamage -nopw &
 wait -n
@@ -150,6 +187,7 @@ SMARTCAMPUS_RECORDING_EVENT_FPS=10
 SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS=5
 SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=30
 SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS=10
+SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=300
 SMARTCAMPUS_RECORDING_BACKGROUND_GIB=16
 SMARTCAMPUS_RECORDING_CONTEXT_GIB=16
 SMARTCAMPUS_RECORDING_EVENT_GIB=48
@@ -274,6 +312,7 @@ Nice=10
 CPUWeight=10
 Environment=DISPLAY=:0
 Environment=XAUTHORITY=/run/user/%U/gdm/Xauthority
+Environment=QT_QPA_PLATFORM=xcb
 Environment=PYTHONUNBUFFERED=1
 
 [Install]
@@ -293,8 +332,8 @@ Restart=on-failure
 RestartSec=3
 TimeoutStopSec=10
 KillMode=control-group
-MemoryHigh=640M
-MemoryMax=896M
+MemoryHigh=256M
+MemoryMax=384M
 Nice=10
 CPUWeight=10
 

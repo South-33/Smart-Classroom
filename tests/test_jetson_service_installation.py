@@ -29,6 +29,27 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
     assert 'if [[ "$restart_clients" -eq 1 ]]' in installer
 
 
+def test_dedicated_kiosk_session_avoids_unused_desktop_background_work() -> None:
+    installer = (ROOT / "jetson/tools/install_jetson_kiosk_services.sh").read_text(
+        encoding="utf-8"
+    )
+
+    assert "gnome-software-service.desktop" in installer
+    assert "tracker-miner-fs-3.desktop" in installer
+    assert "org.gnome.Evolution-alarm-notify.desktop" in installer
+    assert "disable --now tracker-miner-fs-3.service" in installer
+    assert "xfce4-panel" not in installer
+    assert "xfdesktop" not in installer
+    assert "QT_QPA_PLATFORM=xcb" in installer
+    assert "docker.service docker.socket containerd.service" in installer
+    assert "bluetooth.service ModemManager.service" in installer
+    assert "avahi-daemon.service avahi-daemon.socket" in installer
+    assert "power-profiles-daemon.service" in installer
+    assert "mask --now packagekit.service fwupd.service" in installer
+    assert "NetworkManager" in installer
+    assert "tailscaled" in installer
+
+
 def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
     installer = (ROOT / "jetson/tools/install_jetson_kiosk_services.sh").read_text(
         encoding="utf-8"
@@ -49,6 +70,7 @@ def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
     assert "MemoryMax=320M" in installer
     assert "MemorySwapMax=0" in installer
     assert "TasksMax=32" in installer
+    assert "SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=300" in installer
 
 
 def test_health_probe_requires_current_running_telemetry() -> None:

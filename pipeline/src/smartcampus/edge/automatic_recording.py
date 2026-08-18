@@ -102,6 +102,7 @@ class AutomaticRecordingPolicy:
     event_chunk_seconds: float = 300.0
     event_post_roll_seconds: float = 10.0
     status_poll_seconds: float = 0.25
+    retention_check_seconds: float = 300.0
     health_suspend_seconds: float = 30.0
     throughput_suspend_fraction: float = 0.90
     throughput_degrade_fraction: float = 0.95
@@ -138,6 +139,10 @@ class AutomaticRecordingPolicy:
             status_poll_seconds=max(
                 0.1,
                 _float_env("SMARTCAMPUS_RECORDING_STATUS_POLL_SECONDS", 0.25),
+            ),
+            retention_check_seconds=max(
+                30.0,
+                _float_env("SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS", 300.0),
             ),
             health_suspend_seconds=max(
                 5.0,
@@ -355,19 +360,21 @@ class RecordingRetention:
     def enforce(self) -> dict[str, Any]:
         root = self.policy.root
         root.mkdir(parents=True, exist_ok=True)
-        sessions: list[dict[str, Any]] = []
+        all_sessions: list[dict[str, Any]] = []
         for session_dir, manifest in list_recordings(root):
             retention_class = _retention_class(manifest)
-            if retention_class is None or manifest.get("state") == "recording":
+            if retention_class is None:
                 continue
-            sessions.append(
+            all_sessions.append(
                 {
                     "path": session_dir,
                     "class": retention_class,
                     "started_at": str(manifest.get("started_at") or ""),
                     "bytes": _directory_size(session_dir),
+                    "active": manifest.get("state") == "recording",
                 }
             )
+        sessions = [item for item in all_sessions if not item["active"]]
         sessions.sort(key=lambda item: item["started_at"])
 
         deleted: list[str] = []
@@ -408,9 +415,31 @@ class RecordingRetention:
                 except OSError:
                     free_bytes += int(victim["bytes"])
 
-        result = self.snapshot()
-        result["deleted"] = deleted
-        return result
+        # ``all_sessions`` already contains the exact byte counts collected for
+        # this enforcement pass. Re-walking every surviving recording just to
+        # publish status doubles the maintenance I/O and CPU cost on a device
+        # with thousands of small recording directories.
+        surviving = [item for item in all_sessions if Path(item["path"]).exists()]
+        usage = {name: 0 for name in RETENTION_CLASSES}
+        counts = {name: 0 for name in RETENTION_CLASSES}
+        for item in surviving:
+            retention_class = str(item["class"])
+            usage[retention_class] += int(item["bytes"])
+            counts[retention_class] += 1
+        try:
+            disk = shutil.disk_usage(root)
+            free_bytes = int(disk.free)
+            total_bytes = int(disk.total)
+        except OSError:
+            free_bytes = 0
+            total_bytes = 0
+        return {
+            "bytes": usage,
+            "counts": counts,
+            "disk_free_bytes": free_bytes,
+            "disk_total_bytes": total_bytes,
+            "deleted": deleted,
+        }
 
 
 def recover_interrupted_sessions(root: Path) -> int:
@@ -512,9 +541,9 @@ class AutomaticRecorder:
                 self._sample_if_due(now)
                 if now >= self.next_retention_at:
                     self._last_retention = self.retention.enforce()
-                    self.next_retention_at = now + 60.0
+                    self.next_retention_at = now + self.policy.retention_check_seconds
                 self._publish_state()
-                self.stop_event.wait(0.02)
+                self.stop_event.wait(self._seconds_until_next_work())
         finally:
             self._close_session()
             self._finalize_event_metadata()
@@ -524,6 +553,27 @@ class AutomaticRecorder:
             self._effective_fps = 0.0
             self._publish_state(force=True)
         return 0
+
+    def _seconds_until_next_work(self) -> float:
+        """Sleep until the next real recorder deadline instead of polling at 50 Hz."""
+
+        now = time.monotonic()
+        deadlines = [
+            self.next_status_poll_at,
+            self.next_retention_at,
+            self.next_state_publish_at,
+        ]
+        if self.recorder is not None and self._effective_fps > 0.0:
+            deadlines.append(self.next_sample_at)
+        if self.event_until > now:
+            deadlines.append(self.event_until)
+        waits = [deadline - now for deadline in deadlines if deadline > now]
+        if not waits:
+            return 0.01
+        # Status polling is the tightest operational deadline (250 ms by
+        # default). Cap the sleep so a future policy change cannot make SIGTERM
+        # handling or event-mode transitions feel sluggish.
+        return max(0.001, min(0.25, min(waits)))
 
     def _poll_status(self, now: float) -> None:
         status = read_status(ipc_dir=self.ipc_dir, max_age_seconds=2.0)

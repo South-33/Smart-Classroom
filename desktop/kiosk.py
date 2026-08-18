@@ -10,6 +10,9 @@ from typing import Any
 
 import cv2
 import numpy as np
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QImage, QKeyEvent, QPixmap
+from PySide6.QtWidgets import QApplication, QLabel
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT_DIR / "pipeline" / "src"
@@ -44,6 +47,31 @@ logger = logging.getLogger("smartcampus.kiosk")
 WINDOW_NAME = "SmartCampus Kiosk"
 ENGINE_STALE_SECONDS = 2.0
 FRAME_STALE_SECONDS = 2.0
+STATUS_POLL_SECONDS = 0.5
+
+
+class _KioskWindow(QLabel):
+    """Tiny Qt presenter; rendering remains in the shared kiosk_layout module."""
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802 - Qt API
+        if event.key() == Qt.Key_Escape or event.text().lower() == "q":
+            app = QApplication.instance()
+            if app is not None:
+                app.quit()
+            return
+        super().keyPressEvent(event)
+
+
+def _pixmap(frame: np.ndarray) -> QPixmap:
+    height, width = frame.shape[:2]
+    image = QImage(
+        frame.data,
+        width,
+        height,
+        int(frame.strides[0]),
+        QImage.Format_BGR888,
+    )
+    return QPixmap.fromImage(image)
 
 
 def run_kiosk(
@@ -61,11 +89,20 @@ def run_kiosk(
     }
     latest_frames: dict[str, np.ndarray | None] = {"A": None, "B": None}
     latest_sequences = {"A": -1, "B": -1}
-    cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
+    app = QApplication.instance() or QApplication(sys.argv)
+    window = _KioskWindow()
+    window.setWindowTitle(WINDOW_NAME)
+    window.setAlignment(Qt.AlignCenter)
+    window.setStyleSheet("background: black;")
+    window.setFocusPolicy(Qt.StrongFocus)
     if fullscreen:
-        cv2.setWindowProperty(WINDOW_NAME, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+        window.showFullScreen()
     else:
-        cv2.resizeWindow(WINDOW_NAME, width, height)
+        window.resize(width, height)
+        window.show()
+    window.raise_()
+    window.activateWindow()
+    window.setFocus()
     logger.info(
         "Kiosk attached to %s at %dx%d rotation=%d; Esc or q closes only this client",
         ipc_dir,
@@ -73,7 +110,7 @@ def run_kiosk(
         height,
         rotation,
     )
-    interval = 1.0 / max(1.0, min(60.0, refresh_fps))
+    refresh_interval_ms = max(16, round(1000.0 / max(1.0, min(60.0, refresh_fps))))
     previous_render_signature: tuple[Any, ...] | None = None
     attendance_cache_signature: tuple[Any, ...] | None = None
     attendance_cache: np.ndarray | None = None
@@ -83,116 +120,132 @@ def run_kiosk(
     status: dict[str, Any] | None = None
     engine_pid: int | None = None
     canvas = status_canvas(width, height, "PIPELINE OFFLINE")
-    try:
-        while True:
-            started = time.monotonic()
-            if last_status_check is None or started - last_status_check >= 0.5:
-                status = read_status(
-                    ipc_dir=ipc_dir,
-                    max_age_seconds=ENGINE_STALE_SECONDS,
-                )
-                profile_directory_signature = profile_image_directory_signature()
-                last_status_check = started
-                current_pid = (
-                    int(status["pid"])
-                    if status is not None and status.get("pid") is not None
-                    else None
-                )
-                if current_pid != engine_pid:
-                    engine_pid = current_pid
-                    for reader in readers.values():
-                        reader.close()
-                    latest_frames = {"A": None, "B": None}
-                    latest_sequences = {"A": -1, "B": -1}
-            engine_running = status is not None and status.get("state") in {
-                "starting",
-                "running",
-            }
-            engine_state = str((status or {}).get("state") or "offline")
-            if engine_running:
-                for slot_id, reader in readers.items():
-                    payload = reader.read(after_sequence=latest_sequences[slot_id])
-                    if (
-                        payload is not None
-                        and payload.age_seconds <= FRAME_STALE_SECONDS
-                        and payload.sequence != latest_sequences[slot_id]
-                    ):
-                        latest_frames[slot_id] = payload.frame
-                        latest_sequences[slot_id] = payload.sequence
-            else:
-                latest_frames["A"] = None
-                latest_frames["B"] = None
-                latest_sequences["A"] = -1
-                latest_sequences["B"] = -1
-                for reader in readers.values():
-                    reader.close()
 
-            render_signature = (
-                engine_state,
-                latest_sequences["A"],
-                latest_sequences["B"],
-                profile_directory_signature,
-                attendance_signature(status),
-            )
-            canvas_dirty = render_signature != previous_render_signature
-            previous_render_signature = render_signature
-
-            if canvas_dirty and not engine_running:
-                message = (
-                    "PIPELINE STARTING"
-                    if status and status.get("state") == "starting"
-                    else "PIPELINE OFFLINE"
-                )
-                canvas = status_canvas(width, height, message)
-            elif canvas_dirty and all(frame is None for frame in latest_frames.values()):
-                canvas = status_canvas(width, height, "WAITING FOR CAMERA FRAMES")
-            elif canvas_dirty:
-                if height >= width:
-                    current_attendance_signature = attendance_signature(status)
-                    current_attendance_cache_signature = (
-                        current_attendance_signature,
-                        profile_directory_signature,
-                    )
-                    if (
-                        attendance_cache is None
-                        or attendance_cache_signature != current_attendance_cache_signature
-                    ):
-                        profile_images = load_profile_images(attendance_labels(status))
-                        attendance_cache = attendance_canvas(
-                            width,
-                            portrait_attendance_height(height),
-                            status,
-                            profile_images=profile_images,
-                        )
-                        attendance_cache_signature = current_attendance_cache_signature
-                    canvas = portrait_canvas(
-                        latest_frames,
-                        width,
-                        height,
-                        status,
-                        attendance_frame=attendance_cache,
-                        profile_images=profile_images,
-                    )
-                else:
-                    first_width = width // 2
-                    panes = [
-                        status_canvas(first_width, height, f"CAMERA {slot_id} WAITING")
-                        if latest_frames[slot_id] is None
-                        else fit_on_canvas(latest_frames[slot_id], first_width, height)
-                        for slot_id in ("A", "B")
-                    ]
-                    canvas = np.hstack(panes)
-            if canvas_dirty:
-                cv2.imshow(WINDOW_NAME, rotate_canvas(canvas, rotation))
-            elapsed = time.monotonic() - started
-            wait_ms = max(1, round(max(0.0, interval - elapsed) * 1000.0))
-            key = cv2.waitKey(wait_ms) & 0xFF
-            if key in (27, ord("q")):
-                break
-    finally:
+    def reset_preview_state() -> None:
+        nonlocal latest_frames, latest_sequences
         for reader in readers.values():
             reader.close()
-        cv2.destroyAllWindows()
+        latest_frames = {"A": None, "B": None}
+        latest_sequences = {"A": -1, "B": -1}
+
+    def refresh() -> None:
+        nonlocal previous_render_signature
+        nonlocal attendance_cache_signature, attendance_cache, profile_images
+        nonlocal profile_directory_signature, last_status_check, status, engine_pid, canvas
+
+        now = time.monotonic()
+        if last_status_check is None or now - last_status_check >= STATUS_POLL_SECONDS:
+            status = read_status(
+                ipc_dir=ipc_dir,
+                max_age_seconds=ENGINE_STALE_SECONDS,
+            )
+            profile_directory_signature = profile_image_directory_signature()
+            last_status_check = now
+            current_pid = (
+                int(status["pid"])
+                if status is not None and status.get("pid") is not None
+                else None
+            )
+            if current_pid != engine_pid:
+                engine_pid = current_pid
+                reset_preview_state()
+
+        engine_running = status is not None and status.get("state") in {
+            "starting",
+            "running",
+        }
+        engine_state = str((status or {}).get("state") or "offline")
+        if engine_running:
+            for slot_id, reader in readers.items():
+                payload = reader.read(after_sequence=latest_sequences[slot_id])
+                if (
+                    payload is not None
+                    and payload.age_seconds <= FRAME_STALE_SECONDS
+                    and payload.sequence != latest_sequences[slot_id]
+                ):
+                    latest_frames[slot_id] = payload.frame
+                    latest_sequences[slot_id] = payload.sequence
+        else:
+            reset_preview_state()
+
+        render_signature = (
+            engine_state,
+            latest_sequences["A"],
+            latest_sequences["B"],
+            profile_directory_signature,
+            attendance_signature(status),
+        )
+        canvas_dirty = render_signature != previous_render_signature
+        previous_render_signature = render_signature
+        if not canvas_dirty:
+            return
+
+        if not engine_running:
+            message = (
+                "PIPELINE STARTING"
+                if status and status.get("state") == "starting"
+                else "PIPELINE OFFLINE"
+            )
+            canvas = status_canvas(width, height, message)
+        elif all(frame is None for frame in latest_frames.values()):
+            canvas = status_canvas(width, height, "WAITING FOR CAMERA FRAMES")
+        elif height >= width:
+            current_attendance_signature = attendance_signature(status)
+            current_attendance_cache_signature = (
+                current_attendance_signature,
+                profile_directory_signature,
+            )
+            if (
+                attendance_cache is None
+                or attendance_cache_signature != current_attendance_cache_signature
+            ):
+                profile_images = load_profile_images(attendance_labels(status))
+                attendance_cache = attendance_canvas(
+                    width,
+                    portrait_attendance_height(height),
+                    status,
+                    profile_images=profile_images,
+                )
+                attendance_cache_signature = current_attendance_cache_signature
+            canvas = portrait_canvas(
+                latest_frames,
+                width,
+                height,
+                status,
+                attendance_frame=attendance_cache,
+                profile_images=profile_images,
+            )
+        else:
+            first_width = width // 2
+            panes = [
+                status_canvas(first_width, height, f"CAMERA {slot_id} WAITING")
+                if latest_frames[slot_id] is None
+                else fit_on_canvas(latest_frames[slot_id], first_width, height)
+                for slot_id in ("A", "B")
+            ]
+            canvas = np.hstack(panes)
+
+        output = rotate_canvas(canvas, rotation)
+        pixmap = _pixmap(output)
+        if pixmap.size() != window.size():
+            pixmap = pixmap.scaled(
+                window.size(),
+                Qt.IgnoreAspectRatio,
+                Qt.FastTransformation,
+            )
+        window.setPixmap(pixmap)
+
+    timer = QTimer(window)
+    timer.timeout.connect(refresh)
+    timer.start(refresh_interval_ms)
+    refresh()
+    try:
+        app.exec()
+    finally:
+        timer.stop()
+        for reader in readers.values():
+            reader.close()
+        window.close()
 
 
 def parse_args() -> argparse.Namespace:

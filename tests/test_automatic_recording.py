@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from smartcampus.edge.automatic_recording import (
     AutomaticRecorder,
     AutomaticRecordingPolicy,
@@ -81,6 +83,25 @@ def test_periodic_deadline_stays_phase_aligned_and_skips_missed_slots():
     assert _next_periodic_deadline(10.2, 10.56, 0.1) == 10.6
 
 
+def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, monkeypatch):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    monkeypatch.setattr("smartcampus.edge.automatic_recording.time.monotonic", lambda: 10.0)
+    recorder.next_status_poll_at = 10.2
+    recorder.next_retention_at = 70.0
+    recorder.next_state_publish_at = 11.0
+
+    assert recorder._seconds_until_next_work() == pytest.approx(0.2)
+
+    recorder.recorder = object()  # only presence matters for scheduling
+    recorder._effective_fps = 2.0
+    recorder.next_sample_at = 10.05
+    assert recorder._seconds_until_next_work() == pytest.approx(0.05)
+
+
 def test_activity_promotes_people_pending_and_new_passage_events():
     active, reasons, event_ids = activity_from_status(_status(tracks=True))
     assert active
@@ -132,6 +153,41 @@ def test_health_gate_requires_sustained_low_throughput(tmp_path):
     third = gate.evaluate(_status(rate=25.0), now=3.0)
     assert not third.allowed
     assert third.reasons == ("engine_throughput_low",)
+
+
+def test_retention_enforcement_sizes_each_session_once(tmp_path, monkeypatch):
+    _session(
+        tmp_path,
+        "background",
+        RETENTION_BACKGROUND,
+        "2026-01-01T00:00:00+00:00",
+        1_000,
+    )
+    _session(
+        tmp_path,
+        "event",
+        RETENTION_EVENT,
+        "2026-01-02T00:00:00+00:00",
+        2_000,
+    )
+    from smartcampus.edge import automatic_recording
+
+    original = automatic_recording._directory_size
+    calls: list[Path] = []
+
+    def counted(path: Path) -> int:
+        calls.append(path)
+        return original(path)
+
+    monkeypatch.setattr(automatic_recording, "_directory_size", counted)
+    result = RecordingRetention(_policy(tmp_path)).enforce()
+
+    assert len(calls) == 2
+    assert result["counts"] == {
+        RETENTION_BACKGROUND: 1,
+        RETENTION_CONTEXT: 0,
+        RETENTION_EVENT: 1,
+    }
 
 
 def test_retention_deletes_old_background_before_protected_classes(tmp_path):
