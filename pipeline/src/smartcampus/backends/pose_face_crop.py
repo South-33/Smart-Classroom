@@ -3,9 +3,9 @@
 COCO pose provides eyes and nose, but not the five face landmarks used by
 SCRFD.  The
 helpers below therefore produce a calibrated three-point alignment and expose
-the same detection shape consumed by :class:`AdaFaceEmbedder`.  Production
-uses it only behind the reversible ``pose_first_hybrid`` feature flag; the
-default remains the existing SCRFD path.
+the same detection shape consumed by :class:`AdaFaceEmbedder`. Production uses
+the direct pose path; the hybrid wrapper remains available for controlled
+SCRFD recovery experiments and rollback.
 """
 
 from __future__ import annotations

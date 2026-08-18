@@ -39,9 +39,10 @@ class EnginePolicy:
 class RecognitionPolicy:
     """Production face-candidate policy.
 
-    ``pose_first_hybrid`` reuses the existing pose output and reserves SCRFD
-    for geometry, quality, or weak-identity recovery. Work is bounded across
-    the two-camera batch so identity cannot scale linearly on a crowded cycle.
+    ``pose`` reuses the existing YOLO keypoints without another live detector.
+    ``pose_first_hybrid`` remains available for controlled rollback. Work is
+    bounded across the two-camera batch so identity cannot scale linearly on a
+    crowded cycle.
     """
 
     face_path_mode: str = CANONICAL_FACE_PATH_MODE
@@ -53,9 +54,10 @@ class RecognitionPolicy:
     max_face_attempts_per_batch: int = 1
 
     def __post_init__(self) -> None:
-        if self.face_path_mode not in {"scrfd", "pose_first_hybrid"}:
+        if self.face_path_mode not in {"scrfd", "pose", "pose_first_hybrid"}:
             raise ValueError(
-                "recognition.face_path_mode must be 'scrfd' or 'pose_first_hybrid'"
+                "recognition.face_path_mode must be 'scrfd', 'pose', or "
+                "'pose_first_hybrid'"
             )
         if not 0.0 < self.pose_min_keypoint_confidence <= 1.0:
             raise ValueError("recognition pose keypoint confidence must be in (0, 1]")
@@ -314,7 +316,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         ),
     )
     if (
-        recognition_policy.face_path_mode == "pose_first_hybrid"
+        recognition_policy.face_path_mode in {"pose", "pose_first_hybrid"}
         and recognition_policy.pose_calibration_path is not None
         and not Path(recognition_policy.pose_calibration_path).is_file()
     ):

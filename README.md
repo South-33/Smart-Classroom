@@ -13,7 +13,7 @@ Most access systems treat a door as a simple face detector on a webcam. **SmartC
 ## Key Highlights
 
 - **Dual-Camera Passage Reasoning:** Reconciles spatial track handoffs between inside and outside cameras to confirm true room entries and exits, ignoring passersby and hallway queues.
-- **Edge AI at ~30 FPS:** Runs YOLO Pose, ByteTrack, pose-first face alignment, targeted SCRFD recovery, and AdaFace on an **NVIDIA Jetson Orin Nano (25W)** via TensorRT and CUDA.
+- **Edge AI at ~30 paired batches/s:** Runs YOLO Pose, ByteTrack, direct pose-keypoint face alignment, and AdaFace on an **NVIDIA Jetson Orin Nano (25W)** via TensorRT and CUDA. SCRFD is reserved for guided enrollment, not live recognition.
 - **Guided Mobile Self-Enrollment:** Web-based student onboarding (React + Convex) with browser-guided head pose sweeps and automated quality checks.
 - **Full Edge-to-Cloud System:** Edge inference engine with lightweight IPC sidecars powering doorway access terminals, operator monitoring dashboards, and cloud sync.
 
@@ -25,15 +25,16 @@ Most access systems treat a door as a simple face detector on a webcam. **SmartC
 [Inside Camera]  ──┐
                    ├─► YOLO Pose + ByteTrack ─► [Passage State Machine] ─┐
 [Outside Camera] ──┘         │                                           ├─► [ENTRY / EXIT Event]
-                             └─► Pose crop + targeted SCRFD recovery + AdaFace ─► [Identity Matcher] ──┘
+                             └─► Pose-keypoint crop + AdaFace ─► [Identity Matcher] ──┘
 ```
 
 | Component | Technology | Role |
 |---|---|---|
 | **Person & Pose** | YOLO26n-Pose (TensorRT) | Multi-person detection & body keypoints |
 | **Tracking** | ByteTrack | Stable multi-object tracking across frames |
-| **Face Alignment** | YOLO pose + targeted SCRFD (320×320 CUDA) | Cheap normal crops with guarded recovery |
+| **Face Alignment** | Direct YOLO pose geometry | Three-point eye/nose alignment without another live detector |
 | **Recognition** | AdaFace IR101 (WebFace12M) | High-accuracy facial feature embeddings |
+| **Enrollment Face Detection** | SCRFD (320×320, TensorRT EP FP16) | Five-point alignment for guided enrollment only |
 | **Passage Logic** | Spatiotemporal State Machine | Reconciles cross-camera movement into entry/exit |
 | **Edge Hardware** | NVIDIA Jetson Orin Nano (25W) | Dual 1080p stream processing at ~28–30 FPS |
 | **Web & Cloud** | React (Vite) + Convex | Student self-enrollment PWA & session sync |

@@ -125,7 +125,7 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert not hasattr(config.app, "guest_memory")
     assert not hasattr(config.app, "liveness")
     assert config.engine.pair_rate_fraction == 0.98
-    assert config.recognition.face_path_mode == "pose_first_hybrid"
+    assert config.recognition.face_path_mode == "pose"
     assert config.recognition.pose_calibration_path is None
     assert config.recognition.pose_max_nose_offset_ratio == 0.58
     assert config.recognition.max_face_attempts_per_batch == 1
@@ -150,6 +150,11 @@ def test_production_config_validates_reversible_face_path_mode(tmp_path: Path) -
     path.write_text(json.dumps(payload), encoding="utf-8")
     config = load_production_config(path)
     assert config.recognition.pose_calibration_path is None
+
+    payload["recognition"]["face_path_mode"] = "pose"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    config = load_production_config(path)
+    assert config.recognition.face_path_mode == "pose"
 
     payload["recognition"]["face_path_mode"] = "unknown"
     path.write_text(json.dumps(payload), encoding="utf-8")

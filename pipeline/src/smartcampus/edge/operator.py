@@ -478,13 +478,13 @@ class OperatorWindow(QMainWindow):
             "Pipeline",
             "Capture, batching, inference, identity, and publication",
             [
-                ("throughput", "Combined AI"),
+                ("throughput", "Processed camera frames"),
                 ("batching", "Paired batching"),
                 ("stage_batch_total", "End-to-end batch"),
                 ("stage_yolo", "YOLO detector"),
                 ("stage_pose_decode", "Pose output decode"),
                 ("stage_tracking", "ByteTrack"),
-                ("stage_scrfd", "SCRFD face detector"),
+                ("stage_face_crop", "Face crop preparation"),
                 ("stage_quality", "Face quality gate"),
                 ("stage_adaface", "AdaFace embeddings"),
                 ("stage_matching", "Identity matching"),
@@ -1250,8 +1250,9 @@ class OperatorWindow(QMainWindow):
         )
         self._metric(
             "throughput",
-            _number(combined, suffix=" FPS"),
-            f"target pair {_number(health.get('target_pair_fps'))} FPS | "
+            _number(combined, suffix=" frames/s"),
+            f"two streams combined | target paired inference "
+            f"{_number(health.get('target_pair_fps'))} batches/s | "
             f"uptime {_duration(health.get('uptime_seconds'))}",
         )
         ratio = float(health.get("batching_ratio") or 0)
@@ -1327,7 +1328,7 @@ class OperatorWindow(QMainWindow):
                 f"{mode} | {passage.get('pending', 0)} pending | "
                 f"{recent_events} recent | inside {occupancy.get('total', 0)}",
             )
-        self._stage_metric_stream("stage_scrfd", streams, "scrfd_ms", "SCRFD")
+        self._face_crop_metric(streams, str(health.get("face_path_mode") or "unknown"))
         self._stage_metric_stream("stage_quality", streams, "quality_ms", "Quality")
         self._stage_metric_stream("stage_adaface", streams, "adaface_ms", "AdaFace")
         self._stage_metric_stream("stage_matching", streams, "matching_ms", "Matching")
@@ -1428,6 +1429,48 @@ class OperatorWindow(QMainWindow):
             key,
             f"{current:.1f} ms",
             f"p95 {p95:.1f} ms | current {current:.1f} ms | " + " | ".join(values),
+        )
+
+    def _face_crop_metric(self, streams: dict[str, Any], mode: str) -> None:
+        values: list[str] = []
+        observed: list[dict[str, Any]] = []
+        pose_attempts = 0
+        pose_accepted = 0
+        fallback_calls = 0
+        for slot in ("A", "B"):
+            stream = streams.get(slot) or {}
+            stage = (stream.get("stages") or {}).get("face_candidate_ms") or {}
+            path = stream.get("face_path") or {}
+            if stage.get("lifetime_count"):
+                observed.append(stage)
+                values.append(
+                    f"{slot} {_number(stage.get('p50_30s'))}/"
+                    f"{_number(stage.get('p95_30s'))} ms"
+                )
+            else:
+                values.append(f"{slot} --")
+            pose_attempts += int(path.get("pose_attempts") or 0)
+            pose_accepted += int(path.get("pose_accepted") or 0)
+            fallback_calls += int(path.get("scrfd_fallbacks") or 0)
+
+        path_label = {
+            "pose": "YOLO pose crop",
+            "pose_first_hybrid": "pose crop + SCRFD recovery",
+            "scrfd": "SCRFD crop",
+        }.get(mode, mode.replace("_", " "))
+        outcome = (
+            f"{path_label} | pose usable {pose_accepted}/{pose_attempts} attempts"
+            f" | SCRFD recovery {fallback_calls}"
+        )
+        if not observed:
+            self._metric("stage_face_crop", "0.0 ms", outcome + " | no recent work")
+            return
+        p95 = max(float(stage.get("p95_30s") or 0) for stage in observed)
+        current = max(float(stage.get("current_2s") or 0) for stage in observed)
+        self._metric(
+            "stage_face_crop",
+            f"{current:.1f} ms",
+            f"{outcome} | p95 {p95:.1f} ms | " + " | ".join(values),
         )
 
     @staticmethod

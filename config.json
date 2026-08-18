@@ -66,7 +66,7 @@
     "min_quality_score_for_face_id": 0.6
   },
   "recognition": {
-    "face_path_mode": "pose_first_hybrid",
+    "face_path_mode": "pose",
     "pose_calibration_path": null,
     "pose_min_keypoint_confidence": 0.45,
     "pose_min_eye_span_ratio": 0.025,

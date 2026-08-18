@@ -81,6 +81,7 @@ class StreamRuntime:
             (
                 "tracking_ms",
                 "scrfd_ms",
+                "face_candidate_ms",
                 "pose_face_ms",
                 "scrfd_fallback_ms",
                 "pose_candidates",
@@ -553,7 +554,7 @@ class ProductionEngine:
         )
 
         pose_calibration = None
-        if recognition_policy.face_path_mode == "pose_first_hybrid":
+        if recognition_policy.face_path_mode in {"pose", "pose_first_hybrid"}:
             calibration_kwargs = dict(
                 min_keypoint_confidence=recognition_policy.pose_min_keypoint_confidence,
                 min_eye_span_ratio=recognition_policy.pose_min_eye_span_ratio,
@@ -589,7 +590,11 @@ class ProductionEngine:
             if pose_calibration is not None:
                 recognition_face_embedder = PoseKeypointFaceEmbedder(
                     self.face_embedder,
-                    mode="hybrid",
+                    mode=(
+                        "hybrid"
+                        if recognition_policy.face_path_mode == "pose_first_hybrid"
+                        else "pose"
+                    ),
                     calibration=pose_calibration,
                     stream_index=SLOT_IDS.index(slot_id),
                 )
@@ -789,7 +794,12 @@ class ProductionEngine:
             ):
                 stream = self.streams[packet.slot_id]
                 stream.stage_metrics.add("tracking_ms", tracking_ms)
+                # ``scrfd_ms`` is retained in the internal replay contract for
+                # compatibility, but in pose mode it measures cheap candidate
+                # preparation rather than SCRFD. Publish an honestly named
+                # status metric for operator-facing diagnostics.
                 stream.stage_metrics.add("scrfd_ms", item.scrfd_ms)
+                stream.stage_metrics.add("face_candidate_ms", item.scrfd_ms)
                 for metric_name, metric_value in item.face_path_metrics.items():
                     stream.stage_metrics.add(metric_name, metric_value)
                 stream.stage_metrics.add("quality_ms", item.quality_ms)

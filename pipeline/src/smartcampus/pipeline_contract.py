@@ -13,7 +13,7 @@ CANONICAL_ADAFACE_MODEL_SOURCE = f"pipeline/models/face/{CANONICAL_ADAFACE_MODEL
 CANONICAL_YOLO_TASK = "pose"
 CANONICAL_DETECTOR_MAX_SIDE = 608
 CANONICAL_FACE_DET_SIZE = (320, 320)
-CANONICAL_FACE_PATH_MODE = "pose_first_hybrid"
+CANONICAL_FACE_PATH_MODE = "pose"
 
 
 def detector_model_matches_contract(model_path: str | Path | None) -> bool:
@@ -92,7 +92,7 @@ def contract_payload() -> dict[str, Any]:
         "recognition": {
             "embedding_model": CANONICAL_ADAFACE_MODEL_SOURCE,
             "face_path_mode": CANONICAL_FACE_PATH_MODE,
-            "note": "YOLO pose supplies the normal face crop; SCRFD is retained as targeted recovery.",
+            "note": "YOLO pose supplies the production face crop; SCRFD is reserved for guided enrollment.",
         },
     }
 
