@@ -24,7 +24,7 @@ Most access systems treat a door as a simple face detector on a webcam. **SmartC
 ```text
 [Inside Camera]  ──┐
                    ├─► YOLO26n Detect + FastTracker ───► [Passage State Machine] ──┐
-[Outside Camera] ──┘       │                                                        ├─► [ENTRY / EXIT Event]
+[Outside Camera] ──┘       │                                                       ├─► [ENTRY / EXIT Event]
                            └─► RTMPose-T ───────────► pose face crop ─► AdaFace ───┘
 ```
 
