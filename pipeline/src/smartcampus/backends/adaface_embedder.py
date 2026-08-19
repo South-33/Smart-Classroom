@@ -17,6 +17,7 @@ from . import adaface_backend_id_for_model
 from .adaface_net import build_model
 from .scrfd_runtime import resolve_face_providers
 from ..config import FaceConfig
+from ..forensic import stage_marker
 from ..jetson_performance import is_jetson
 from ..logging_config import concise_insightface_startup
 from ..pipeline_contract import CANONICAL_ADAFACE_MODEL_SOURCE
@@ -164,6 +165,8 @@ class AdaFaceEmbedder:
                 else f"pytorch/{torch.__version__}"
             )
             self._model_lock = threading.RLock()
+            self.forensic_trace_enabled = False
+            self.last_model_timeline: dict[str, dict[str, object]] | None = None
             # CUDA libraries keep handles/workspaces per host thread. Running
             # one shared model from either downstream camera worker can create
             # a second late cuBLAS workspace after Jetson memory is already
@@ -198,12 +201,17 @@ class AdaFaceEmbedder:
                 f"pytorch/{torch.__version__}",
             )
             self._model_lock = shared_embedding_source._model_lock
+            self.forensic_trace_enabled = False
+            self.last_model_timeline = None
             self._model_executor = shared_embedding_source._model_executor
             self._cuda_input_buffers = getattr(
                 shared_embedding_source,
                 "_cuda_input_buffers",
                 {},
             )
+
+    def set_forensic_trace(self, enabled: bool) -> None:
+        self.forensic_trace_enabled = bool(enabled)
 
     def close(self) -> None:
         """Release the host worker owned by a standalone embedder."""
@@ -408,31 +416,49 @@ class AdaFaceEmbedder:
     def _forward_model(self, cpu_batch: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """Run a model forward on the embedder's single persistent CUDA thread."""
         def _run() -> tuple[torch.Tensor, torch.Tensor]:
+            timeline: dict[str, dict[str, object]] | None = (
+                {} if bool(getattr(self, "forensic_trace_enabled", False)) else None
+            )
+
+            def mark(name: str) -> None:
+                if timeline is not None:
+                    timeline[name] = stage_marker(scheduler_detail=True)
+
+            mark("owner_start")
             model_input = _prepare_adaface_input(cpu_batch)
+            mark("input_ready")
             tensorrt_runner = getattr(self, "_tensorrt_runner", None)
             if tensorrt_runner is not None:
+                mark("inference_start")
                 with self._model_lock:
-                    return tensorrt_runner.forward(model_input)
-            if self.device.type == "cuda":
-                shape = tuple(int(value) for value in model_input.shape)
-                batch = self._cuda_input_buffers.get(shape)
-                if batch is None:
-                    batch = torch.empty(shape, device=self.device, dtype=torch.float32)
-                    self._cuda_input_buffers[shape] = batch
-                batch.copy_(model_input)
-                batch.div_(255.0).sub_(0.5).div_(0.5)
+                    embeddings, norms = tensorrt_runner.forward(model_input)
+                mark("inference_end")
             else:
-                batch = model_input.to(device=self.device, dtype=torch.float32)
-                batch = (batch / 255.0 - 0.5) / 0.5
-            use_autocast = self.device.type == "cuda" and not is_jetson()
-            with self._model_lock:
-                with torch.inference_mode():
-                    with torch.autocast("cuda", enabled=use_autocast):
-                        assert self.model is not None
-                        embeddings, norms = self.model(batch)
+                if self.device.type == "cuda":
+                    shape = tuple(int(value) for value in model_input.shape)
+                    batch = self._cuda_input_buffers.get(shape)
+                    if batch is None:
+                        batch = torch.empty(shape, device=self.device, dtype=torch.float32)
+                        self._cuda_input_buffers[shape] = batch
+                    batch.copy_(model_input)
+                    batch.div_(255.0).sub_(0.5).div_(0.5)
+                else:
+                    batch = model_input.to(device=self.device, dtype=torch.float32)
+                    batch = (batch / 255.0 - 0.5) / 0.5
+                mark("inference_start")
+                use_autocast = self.device.type == "cuda" and not is_jetson()
+                with self._model_lock:
+                    with torch.inference_mode():
+                        with torch.autocast("cuda", enabled=use_autocast):
+                            assert self.model is not None
+                            embeddings, norms = self.model(batch)
+                mark("inference_end")
             # Complete the device-to-host transfer on the same CUDA owner
             # thread before returning to either camera worker.
-            return embeddings.detach().cpu().float(), norms.detach().cpu().float()
+            result = embeddings.detach().cpu().float(), norms.detach().cpu().float()
+            mark("owner_end")
+            self.last_model_timeline = timeline
+            return result
 
         if self._model_executor is None:
             return _run()

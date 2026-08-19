@@ -12,6 +12,7 @@ import numpy as np
 from .ultralytics_batched import BatchedTrackResult, UltralyticsBatchedByteTracker
 from .ultralytics_tracker import detector_to_original_xyxy
 from ..body_pose import PoseKeypoints, estimate_pose_direction
+from ..forensic import stage_marker
 from ..types import PersonTrack
 
 
@@ -86,6 +87,9 @@ class RTMPoseCudaRunner:
             max_workers=RTMPOSE_PREPROCESS_WORKERS,
             thread_name_prefix="RTMPosePrep",
         )
+        self.forensic_trace_enabled = False
+        self.last_timeline: dict[str, dict[str, object]] | None = None
+        self.last_preprocess_worker_timelines: list[dict[str, dict[str, object]]] = []
         for batch_size in RTMPOSE_CUDA_GRAPH_BATCHES:
             self._graph(batch_size)
 
@@ -225,6 +229,18 @@ class RTMPoseCudaRunner:
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         return self._preprocess(*sample)
 
+    def _preprocess_sample_traced(
+        self,
+        sample: tuple[np.ndarray, tuple[float, float, float, float]],
+    ) -> tuple[
+        tuple[np.ndarray, np.ndarray, np.ndarray],
+        dict[str, dict[str, object]],
+    ]:
+        timeline = {"start": stage_marker(scheduler_detail=True)}
+        prepared = self._preprocess(*sample)
+        timeline["end"] = stage_marker(scheduler_detail=True)
+        return prepared, timeline
+
     def infer_many(
         self,
         samples: list[
@@ -232,30 +248,58 @@ class RTMPoseCudaRunner:
         ],
     ) -> tuple[list[PoseKeypoints], float, float, float]:
         if not samples:
+            self.last_timeline = None
+            self.last_preprocess_worker_timelines = []
             return [], 0.0, 0.0, 0.0
 
+        timeline: dict[str, dict[str, object]] | None = (
+            {} if self.forensic_trace_enabled else None
+        )
+
+        def mark(name: str) -> None:
+            if timeline is not None:
+                timeline[name] = stage_marker(scheduler_detail=True)
+
+        mark("pose_start")
         started = time.perf_counter()
+        worker_timelines: list[dict[str, dict[str, object]]] = []
         if len(samples) == 1:
-            prepared = [self._preprocess(*samples[0])]
+            if self.forensic_trace_enabled:
+                item, item_timeline = self._preprocess_sample_traced(samples[0])
+                prepared = [item]
+                worker_timelines.append(item_timeline)
+            else:
+                prepared = [self._preprocess(*samples[0])]
         else:
             executor = self._preprocess_executor
             if executor is None:
                 raise RuntimeError("RTMPose runner is closed")
-            prepared = list(executor.map(self._preprocess_sample, samples))
+            if self.forensic_trace_enabled:
+                traced = list(executor.map(self._preprocess_sample_traced, samples))
+                prepared = [item for item, _timeline in traced]
+                worker_timelines = [item_timeline for _item, item_timeline in traced]
+            else:
+                prepared = list(executor.map(self._preprocess_sample, samples))
+        self.last_preprocess_worker_timelines = worker_timelines
         preprocess_ms = (time.perf_counter() - started) * 1000.0
+        mark("preprocess_end")
 
         keypoints: list[PoseKeypoints] = []
         inference_ms = 0.0
         postprocess_ms = 0.0
         offset = 0
+        chunk_index = 0
         for batch_size in self._batch_plan(len(prepared)):
             chunk = prepared[offset : offset + batch_size]
             state = self._graph(batch_size)
+            mark(f"chunk{chunk_index}_copy_start")
             for index, (input_tensor, _center, _scale) in enumerate(chunk):
                 np.copyto(state.host_input[index], input_tensor[0])
+            mark(f"chunk{chunk_index}_inference_start")
             started = time.perf_counter()
             simcc_x, simcc_y = self._run_graph(state)
             inference_ms += (time.perf_counter() - started) * 1000.0
+            mark(f"chunk{chunk_index}_inference_end")
 
             started = time.perf_counter()
             for index, (_input, center, scale) in enumerate(chunk):
@@ -263,8 +307,12 @@ class RTMPoseCudaRunner:
                     self._decode(simcc_x[index], simcc_y[index], center, scale)
                 )
             postprocess_ms += (time.perf_counter() - started) * 1000.0
+            mark(f"chunk{chunk_index}_postprocess_end")
             offset += batch_size
+            chunk_index += 1
 
+        mark("pose_end")
+        self.last_timeline = timeline
         return keypoints, preprocess_ms, inference_ms, postprocess_ms
 
     def infer_one(
@@ -337,7 +385,16 @@ class RTMPoseTopDownTracker:
         self.last_topdown_pose_fresh_instances = 0
         self.last_topdown_pose_cached_instances = 0
         self.last_topdown_detect_now = True
+        self.last_pose_timeline: dict[str, dict[str, object]] | None = None
+        self.last_pose_preprocess_worker_timelines: list[
+            dict[str, dict[str, object]]
+        ] = []
         self._sync_metrics()
+
+    def set_forensic_trace(self, enabled: bool) -> None:
+        value = bool(enabled)
+        self.base.forensic_trace_enabled = value
+        self.pose.forensic_trace_enabled = value
 
     def close(self) -> None:
         self.pose.close()
@@ -501,6 +558,10 @@ class RTMPoseTopDownTracker:
             getattr(self.base, "last_tracker_state_counts", ())
         )
         self.last_pose_decode_ms = float(getattr(self.base, "last_pose_decode_ms", 0.0))
+        self.last_pose_timeline = getattr(self.pose, "last_timeline", None)
+        self.last_pose_preprocess_worker_timelines = list(
+            getattr(self.pose, "last_preprocess_worker_timelines", ())
+        )
 
     def track_frames(
         self,
@@ -571,6 +632,7 @@ class RTMPoseTopDownTracker:
             )
 
         fresh_poses: dict[tuple[int, int], PoseKeypoints] = {}
+        self.pose.last_timeline = None
         pre_ms = infer_ms = post_ms = 0.0
         run_pose = self.pose_schedule == "all" or not detect_now
         pose_work: list[
@@ -648,6 +710,10 @@ class RTMPoseTopDownTracker:
         self.last_topdown_pose_preprocess_ms = pre_ms
         self.last_topdown_pose_inference_ms = infer_ms
         self.last_topdown_pose_postprocess_ms = post_ms
+        self.last_pose_timeline = self.pose.last_timeline
+        self.last_pose_preprocess_worker_timelines = list(
+            self.pose.last_preprocess_worker_timelines
+        )
         self.last_topdown_pose_fresh_instances = fresh_count
         self.last_topdown_pose_cached_instances = cached_count
         self.last_topdown_pose_instances = fresh_count + cached_count

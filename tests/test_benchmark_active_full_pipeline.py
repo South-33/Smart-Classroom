@@ -127,11 +127,23 @@ def test_timeline_trace_exposes_wall_and_cpu_share_per_stage() -> None:
                 "wall_ns": 1_000_000_000,
                 "process_cpu_ns": 500_000_000,
                 "thread_cpu_ns": 400_000_000,
+                "native_thread_id": 77,
+                "cpu_core": 2,
+                "voluntary_context_switches": 10,
+                "involuntary_context_switches": 5,
+                "minor_faults": 100,
+                "major_faults": 1,
             },
             "gpu_end": {
                 "wall_ns": 1_010_000_000,
                 "process_cpu_ns": 502_000_000,
                 "thread_cpu_ns": 401_000_000,
+                "native_thread_id": 77,
+                "cpu_core": 4,
+                "voluntary_context_switches": 12,
+                "involuntary_context_switches": 6,
+                "minor_faults": 103,
+                "major_faults": 1,
             },
         }
     )
@@ -146,6 +158,14 @@ def test_timeline_trace_exposes_wall_and_cpu_share_per_stage() -> None:
             "thread_cpu_ms": 1.0,
             "process_cpu_per_wall": 0.2,
             "thread_cpu_per_wall": 0.1,
+            "native_thread_id": 77,
+            "cpu_core_start": 2,
+            "cpu_core_end": 4,
+            "cpu_migrated": True,
+            "voluntary_context_switches": 2,
+            "involuntary_context_switches": 1,
+            "minor_faults": 3,
+            "major_faults": 0,
         }
     ]
 

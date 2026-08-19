@@ -316,6 +316,49 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
     peak_tracks_per_stream = 0
     face_batch_sizes: list[float] = []
     stage_cpu_samples: dict[str, dict[str, list[float]]] = {}
+    stage_core_counts: dict[str, dict[int, int]] = {}
+    stage_thread_counts: dict[str, dict[int, int]] = {}
+
+    def collect_stage_trace(trace_name: str, trace: object) -> None:
+        segments = trace.get("segments") if isinstance(trace, dict) else None
+        if not isinstance(segments, list):
+            return
+        for segment in segments:
+            if not isinstance(segment, dict):
+                continue
+            start = segment.get("from")
+            end = segment.get("to")
+            if not isinstance(start, str) or not isinstance(end, str):
+                continue
+            key = f"{trace_name}:{start}->{end}"
+            values = stage_cpu_samples.setdefault(
+                key,
+                {
+                    "wall_ms": [],
+                    "process_cpu_ms": [],
+                    "thread_cpu_ms": [],
+                    "cpu_migrated": [],
+                    "voluntary_context_switches": [],
+                    "involuntary_context_switches": [],
+                    "minor_faults": [],
+                    "major_faults": [],
+                },
+            )
+            for metric in values:
+                value = segment.get(metric)
+                if isinstance(value, bool):
+                    values[metric].append(float(value))
+                elif isinstance(value, (int, float)):
+                    values[metric].append(float(value))
+            core = segment.get("cpu_core_start")
+            if isinstance(core, int):
+                counts = stage_core_counts.setdefault(key, {})
+                counts[core] = counts.get(core, 0) + 1
+            native_thread_id = segment.get("native_thread_id")
+            if isinstance(native_thread_id, int):
+                counts = stage_thread_counts.setdefault(key, {})
+                counts[native_thread_id] = counts.get(native_thread_id, 0) + 1
+
     maximum_person_box_iou = 0.0
     overlap_pairs_iou_0_25 = 0
     overlap_pairs_iou_0_50 = 0
@@ -342,27 +385,19 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
         )
         forensic = record.get("forensic_trace")
         if isinstance(forensic, dict):
-            for trace_name in ("pair", "model_batch", "detector"):
-                trace = forensic.get(trace_name)
-                segments = trace.get("segments") if isinstance(trace, dict) else None
-                if not isinstance(segments, list):
-                    continue
-                for segment in segments:
-                    if not isinstance(segment, dict):
-                        continue
-                    start = segment.get("from")
-                    end = segment.get("to")
-                    if not isinstance(start, str) or not isinstance(end, str):
-                        continue
-                    key = f"{trace_name}:{start}->{end}"
-                    values = stage_cpu_samples.setdefault(
-                        key,
-                        {"wall_ms": [], "process_cpu_ms": [], "thread_cpu_ms": []},
-                    )
-                    for metric in values:
-                        value = segment.get(metric)
-                        if isinstance(value, (int, float)):
-                            values[metric].append(float(value))
+            for trace_name in (
+                "pair",
+                "model_batch",
+                "detector",
+                "pose",
+                "deferred_recognition",
+                "adaface_owner",
+            ):
+                collect_stage_trace(trace_name, forensic.get(trace_name))
+            pose_workers = forensic.get("pose_preprocess_workers")
+            if isinstance(pose_workers, list):
+                for trace in pose_workers:
+                    collect_stage_trace("pose_preprocess_worker", trace)
         maximum_person_box_iou = max(maximum_person_box_iou, pair_maximum_iou)
         overlap_pairs_iou_0_25 += pair_maximum_iou >= 0.25
         overlap_pairs_iou_0_50 += pair_maximum_iou >= 0.50
@@ -489,6 +524,27 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
                         4,
                     )
                 ),
+                "cpu_migration_ratio": (
+                    None
+                    if not metrics["cpu_migrated"]
+                    else round(statistics.fmean(metrics["cpu_migrated"]), 4)
+                ),
+                "total_voluntary_context_switches": int(
+                    sum(metrics["voluntary_context_switches"])
+                ),
+                "total_involuntary_context_switches": int(
+                    sum(metrics["involuntary_context_switches"])
+                ),
+                "total_minor_faults": int(sum(metrics["minor_faults"])),
+                "total_major_faults": int(sum(metrics["major_faults"])),
+                "cpu_core_counts": {
+                    str(core): count
+                    for core, count in sorted(stage_core_counts.get(name, {}).items())
+                },
+                "native_thread_counts": {
+                    str(thread_id): count
+                    for thread_id, count in sorted(stage_thread_counts.get(name, {}).items())
+                },
             }
             for name, metrics in sorted(stage_cpu_samples.items())
         },

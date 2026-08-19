@@ -20,6 +20,7 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from ..forensic import stage_marker
 from .recognition import PreparedRecognition, RecognitionPipeline, RecognitionSnapshot
 
 
@@ -206,7 +207,7 @@ class ProcessedModelBatch:
     prepare_ms: float
     adaface_ms: float
     matching_ms: float
-    timeline: dict[str, dict[str, int]] | None = None
+    timeline: dict[str, dict[str, object]] | None = None
 
 
 @dataclass(slots=True)
@@ -302,16 +303,12 @@ def process_model_batch(
     if count == 0:
         return ProcessedModelBatch([], [], [], 0.0, 0.0, 0.0, 0.0)
 
-    timeline: dict[str, dict[str, int]] | None = {} if trace_timeline else None
+    timeline: dict[str, dict[str, object]] | None = {} if trace_timeline else None
 
     def mark(name: str) -> None:
         if timeline is None:
             return
-        timeline[name] = {
-            "wall_ns": time.perf_counter_ns(),
-            "process_cpu_ns": time.process_time_ns(),
-            "thread_cpu_ns": time.thread_time_ns(),
-        }
+        timeline[name] = stage_marker(scheduler_detail=True)
 
     mark("batch_start")
     tracker_started = time.perf_counter()

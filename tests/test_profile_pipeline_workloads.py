@@ -290,6 +290,10 @@ def test_trace_summary_preserves_tail_attribution_fields(tmp_path: Path) -> None
                                 "wall_ms": 8.0,
                                 "process_cpu_ms": 4.0,
                                 "thread_cpu_ms": 3.2,
+                                "native_thread_id": 88,
+                                "cpu_core_start": 5,
+                                "cpu_core_end": 5,
+                                "cpu_migrated": False,
                             }
                         ]
                     }
@@ -320,6 +324,8 @@ def test_trace_summary_preserves_tail_attribution_fields(tmp_path: Path) -> None
     assert detector_cpu["process_cpu_ms"]["median"] == 4.0
     assert detector_cpu["mean_process_cpu_per_wall"] == 0.5
     assert detector_cpu["mean_thread_cpu_per_wall"] == 0.4
+    assert detector_cpu["cpu_core_counts"] == {"5": 1}
+    assert detector_cpu["native_thread_counts"] == {"88": 1}
 
 
 def test_qualification_fails_when_scene_coverage_is_missing() -> None:

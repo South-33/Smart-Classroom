@@ -62,6 +62,7 @@ from smartcampus.edge.batch_processing import (  # noqa: E402
 )
 from smartcampus.edge.config import load_production_config  # noqa: E402
 from smartcampus.edge.recognition import RecognitionPipeline  # noqa: E402
+from smartcampus.forensic import stage_marker  # noqa: E402
 from smartcampus.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
 from smartcampus.jetson_performance import (  # noqa: E402
     DEFAULT_HELPER,
@@ -623,7 +624,7 @@ class _HostTelemetrySampler:
 
 
 def _timeline_trace(
-    markers: dict[str, dict[str, int]] | None,
+    markers: dict[str, dict[str, object]] | None,
     *,
     origin_wall_ns: int | None = None,
 ) -> dict[str, object] | None:
@@ -655,6 +656,8 @@ def _timeline_trace(
                 (int(value["thread_cpu_ns"]) - base_thread_ns) / 1_000_000.0,
                 6,
             ),
+            "native_thread_id": value.get("native_thread_id"),
+            "cpu_core": value.get("cpu_core"),
         }
         for name, value in ordered
     }
@@ -667,6 +670,22 @@ def _timeline_trace(
         thread_cpu_ms = (
             int(end["thread_cpu_ns"]) - int(start["thread_cpu_ns"])
         ) / 1_000_000.0
+        def counter_delta(key: str) -> int | None:
+            start_value = start.get(key)
+            end_value = end.get(key)
+            if isinstance(start_value, int) and isinstance(end_value, int):
+                return end_value - start_value
+            return None
+
+        start_core = start.get("cpu_core")
+        end_core = end.get("cpu_core")
+        start_thread = start.get("native_thread_id")
+        end_thread = end.get("native_thread_id")
+        same_thread = (
+            start_thread == end_thread
+            if isinstance(start_thread, int) and isinstance(end_thread, int)
+            else None
+        )
         segments.append(
             {
                 "from": start_name,
@@ -680,6 +699,18 @@ def _timeline_trace(
                 "thread_cpu_per_wall": (
                     None if wall_ms <= 0.0 else round(thread_cpu_ms / wall_ms, 4)
                 ),
+                "native_thread_id": start_thread if same_thread else None,
+                "cpu_core_start": start_core,
+                "cpu_core_end": end_core,
+                "cpu_migrated": (
+                    start_core != end_core
+                    if isinstance(start_core, int) and isinstance(end_core, int)
+                    else None
+                ),
+                "voluntary_context_switches": counter_delta("voluntary_context_switches"),
+                "involuntary_context_switches": counter_delta("involuntary_context_switches"),
+                "minor_faults": counter_delta("minor_faults"),
+                "major_faults": counter_delta("major_faults"),
             }
         )
     return {
@@ -1583,6 +1614,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             # video B is the outside camera, matching the live A/B assignment.
             pose_gate_floor_ratios={0: INSIDE_POSE_NEAR_FLOOR_RATIO},
         )
+    tracker.set_forensic_trace(args.pair_log is not None)
     source_embedder = AdaFaceEmbedder(
         det_size=config.model.face_det_size,
         providers=config.model.face_providers,
@@ -1590,6 +1622,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         engine_path=config.model.adaface_engine_path,
         face_config=config.face,
     )
+    source_embedder.set_forensic_trace(args.pair_log is not None)
     calibration = (
         PoseFaceCalibration.from_json(
             args.calibration_json,
@@ -1786,6 +1819,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "pending_before_by_stream": pending_before,
             "pending_after_by_stream": pending_before,
             "skipped_for_ready_pair": bool(not allow and any(pending_before)),
+            "timeline": None,
+            "model_timeline": None,
         }
         if not allow or args.deferred_recognition_batch_size <= 0 or not any(pending_before):
             return result
@@ -1799,17 +1834,23 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 pipeline.pending_face_count() for pipeline in pipelines
             ]
             return result
+        timeline: dict[str, dict[str, object]] = {
+            "deferred_start": stage_marker(scheduler_detail=True)
+        }
+        source_embedder.last_model_timeline = None
         embed_started = time.perf_counter()
         observations = source_embedder.embed_detections_batch(
             [candidate.detection for _index, candidate in popped]
         )
         adaface_ms = (time.perf_counter() - embed_started) * 1000.0
+        timeline["adaface_end"] = stage_marker(scheduler_detail=True)
         if len(observations) != len(popped):
             raise RuntimeError("deferred AdaFace did not return one observation per pending face")
         matching_started = time.perf_counter()
         for (pipeline_index, candidate), observation in zip(popped, observations, strict=True):
             pipelines[pipeline_index].resolve_candidate(candidate, observation)
         matching_ms = (time.perf_counter() - matching_started) * 1000.0
+        timeline["matching_end"] = stage_marker(scheduler_detail=True)
         batch_count_by_stream = [0 for _pipeline in pipelines]
         for pipeline_index, _candidate in popped:
             batch_count_by_stream[pipeline_index] += 1
@@ -1822,6 +1863,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "pending_after_by_stream": [
                     pipeline.pending_face_count() for pipeline in pipelines
                 ],
+                "timeline": timeline,
+                "model_timeline": getattr(source_embedder, "last_model_timeline", None),
             }
         )
         return result
@@ -1841,14 +1884,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             frames = []
             read_ms: list[float] = []
             capture_positions: list[dict[str, float | int | None]] = []
-            pair_timeline: dict[str, dict[str, int]] = {}
+            pair_timeline: dict[str, dict[str, object]] = {}
 
             def mark_pair(name: str) -> None:
-                pair_timeline[name] = {
-                    "wall_ns": time.perf_counter_ns(),
-                    "process_cpu_ns": time.process_time_ns(),
-                    "thread_cpu_ns": time.thread_time_ns(),
-                }
+                pair_timeline[name] = stage_marker(scheduler_detail=True)
 
             mark_pair("pair_start")
             pair_started = pair_timeline["pair_start"]["wall_ns"] / 1_000_000_000.0
@@ -2229,6 +2268,32 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                     ),
                     "detector": _timeline_trace(
                         getattr(tracker, "last_predict_timeline", None),
+                        origin_wall_ns=pair_timeline["pair_start"]["wall_ns"],
+                    ),
+                    "pose": _timeline_trace(
+                        getattr(tracker, "last_pose_timeline", None),
+                        origin_wall_ns=pair_timeline["pair_start"]["wall_ns"],
+                    ),
+                    "pose_preprocess_workers": [
+                        trace
+                        for markers in getattr(
+                            tracker,
+                            "last_pose_preprocess_worker_timelines",
+                            (),
+                        )
+                        if (
+                            trace := _timeline_trace(
+                                markers,
+                                origin_wall_ns=pair_timeline["pair_start"]["wall_ns"],
+                            )
+                        )
+                    ],
+                    "deferred_recognition": _timeline_trace(
+                        deferred.get("timeline") if isinstance(deferred, dict) else None,
+                        origin_wall_ns=pair_timeline["pair_start"]["wall_ns"],
+                    ),
+                    "adaface_owner": _timeline_trace(
+                        deferred.get("model_timeline") if isinstance(deferred, dict) else None,
                         origin_wall_ns=pair_timeline["pair_start"]["wall_ns"],
                     ),
                     "nearest_telemetry_sample_index": (

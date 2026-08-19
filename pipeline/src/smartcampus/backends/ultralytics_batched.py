@@ -16,6 +16,7 @@ from .ultralytics_tracker import (
     warmup_tensorrt_detector,
 )
 from ..body_pose import PoseKeypoints, estimate_pose_direction
+from ..forensic import stage_marker
 from ..types import PersonTrack
 
 
@@ -113,7 +114,8 @@ class UltralyticsBatchedByteTracker:
         self.detector_iou = detector_iou
         self.last_predict_ms = 0.0
         self.last_predict_breakdown_ms: dict[str, float] = {}
-        self.last_predict_timeline: dict[str, dict[str, int]] | None = None
+        self.last_predict_timeline: dict[str, dict[str, Any]] | None = None
+        self.forensic_trace_enabled = False
         self.last_pose_decode_ms = 0.0
         self.last_tracking_ms = 0.0
         self.last_tracking_ms_by_stream: tuple[float, ...] = ()
@@ -125,6 +127,9 @@ class UltralyticsBatchedByteTracker:
         self._prepared_cuda_rgb: torch.Tensor | None = None
         self._prepared_cuda_input: torch.Tensor | None = None
         self._prepared_rgb_index: torch.Tensor | None = None
+
+    def set_forensic_trace(self, enabled: bool) -> None:
+        self.forensic_trace_enabled = bool(enabled)
 
     def set_frame_rates(
         self,
@@ -257,14 +262,12 @@ class UltralyticsBatchedByteTracker:
 
         from ultralytics.engine.results import Boxes
 
-        timeline: dict[str, dict[str, int]] = {}
+        timeline: dict[str, dict[str, Any]] = {}
 
         def mark(name: str) -> None:
-            timeline[name] = {
-                "wall_ns": time.perf_counter_ns(),
-                "process_cpu_ns": time.process_time_ns(),
-                "thread_cpu_ns": time.thread_time_ns(),
-            }
+            timeline[name] = stage_marker(
+                scheduler_detail=bool(getattr(self, "forensic_trace_enabled", False)),
+            )
 
         mark("predict_start")
         predict_started_ns = timeline["predict_start"]["wall_ns"]
