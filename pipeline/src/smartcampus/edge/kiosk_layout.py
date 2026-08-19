@@ -26,13 +26,16 @@ def attendance_panel_height(height: int) -> int:
     return min(height, 312)
 
 
-def portrait_pane_height(height: int) -> int:
-    video_height = max(2, height - attendance_panel_height(height))
-    return max(1, video_height // 2)
+def portrait_pane_height(height: int, width: int = KIOSK_WIDTH) -> int:
+    """Use one uncropped 16:9 camera pane within the portrait kiosk."""
+    if min(width, height) <= 0:
+        return 0
+    ideal_height = max(1, round(width * 9.0 / 16.0))
+    return min(ideal_height, max(1, height // 2))
 
 
-def portrait_attendance_height(height: int) -> int:
-    return max(0, height - 2 * portrait_pane_height(height))
+def portrait_attendance_height(height: int, width: int = KIOSK_WIDTH) -> int:
+    return max(0, height - 2 * portrait_pane_height(height, width))
 
 
 def fit_on_canvas(frame: np.ndarray, width: int, height: int) -> np.ndarray:
@@ -60,9 +63,9 @@ def _fit_into_canvas(
     width: int,
     height: int,
 ) -> None:
-    """Fit a frame directly into destination region with seamless aspect-fill (no black bars)."""
+    """Fit the complete frame into a pane without cropping any camera content."""
     source_height, source_width = frame.shape[:2]
-    scale = max(width / max(1, source_width), height / max(1, source_height))
+    scale = min(width / max(1, source_width), height / max(1, source_height))
     target_width = max(1, round(source_width * scale))
     target_height = max(1, round(source_height * scale))
     resized = cv2.resize(
@@ -70,9 +73,9 @@ def _fit_into_canvas(
         (target_width, target_height),
         interpolation=cv2.INTER_LINEAR,
     )
-    crop_x = (target_width - width) // 2
-    crop_y = (target_height - height) // 2
-    canvas[y : y + height, x : x + width] = resized[crop_y : crop_y + height, crop_x : crop_x + width]
+    left = x + max(0, (width - target_width) // 2)
+    top = y + max(0, (height - target_height) // 2)
+    canvas[top : top + target_height, left : left + target_width] = resized
 
 
 def status_canvas(width: int, height: int, message: str) -> np.ndarray:
@@ -333,7 +336,7 @@ def portrait_canvas(
     ``attendance_frame`` lets display clients reuse an unchanged attendance
     panel while new camera previews continue arriving.
     """
-    first_height = portrait_pane_height(height)
+    first_height = portrait_pane_height(height, width)
     canvas = np.zeros((height, width, 3), dtype=np.uint8)
     for index, slot_id in enumerate(PORTRAIT_CAMERA_ORDER):
         top = index * first_height
@@ -355,7 +358,7 @@ def portrait_canvas(
             )
     # Subtle divider line between top and middle camera feeds
     cv2.line(canvas, (0, first_height - 1), (width - 1, first_height - 1), (30, 48, 64), 2)
-    expected_attendance_shape = (portrait_attendance_height(height), width, 3)
+    expected_attendance_shape = (portrait_attendance_height(height, width), width, 3)
     if attendance_frame is None:
         attendance_frame = attendance_canvas(
             width,

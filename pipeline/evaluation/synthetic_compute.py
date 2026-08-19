@@ -696,10 +696,23 @@ def _benchmark_match(
     backend = "synthetic-benchmark"
     results: list[dict[str, object]] = []
     for identity_count in identity_counts:
+        identities = all_identities[:identity_count]
+        template_matrix = np.ascontiguousarray(
+            [embedding for _label, templates in identities for embedding in templates],
+            dtype=np.float32,
+        )
+        if not len(template_matrix):
+            template_matrix = np.empty((0, 0), dtype=np.float32)
+        template_indices = np.repeat(
+            np.arange(identity_count, dtype=np.intp),
+            templates_per_identity,
+        )
         snapshot = EnrollmentSnapshot(
             revision=0,
             embedding_backend=backend,
-            identities=all_identities[:identity_count],
+            identities=identities,
+            template_matrix=template_matrix,
+            template_identity_indices=template_indices,
         )
 
         def operation() -> None:

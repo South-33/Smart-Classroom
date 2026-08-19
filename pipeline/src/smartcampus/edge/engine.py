@@ -38,7 +38,7 @@ from .passage import (
     TrackObservation,
     doorway_position_from_image,
 )
-from .preview import PreviewItem, PreviewPublisher
+from .preview import PreviewItem, PreviewPublisher, prepared_detector_content
 from .recognition import PreparedRecognition, RecognitionPipeline, RecognitionSnapshot
 from .scheduler import FramePacket, LatestFrameScheduler
 from ..adaptive_exposure import AdaptiveExposureController
@@ -348,14 +348,12 @@ class ProductionEngine:
         ipc_dir: Path | None = None,
         camera_a: int | None = None,
         camera_b: int | None = None,
-        preview_fps: float | None = None,
         model_overrides: dict[str, Any] | None = None,
     ) -> None:
         self.config_path = Path(config_path)
         self.registry_path = Path(registry_path)
         self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
         self.camera_overrides = {"A": camera_a, "B": camera_b}
-        self.preview_fps = preview_fps
         self.model_overrides = dict(model_overrides or {})
         self.effective_config_sha256: str | None = None
         self.started_at = time.monotonic()
@@ -661,11 +659,6 @@ class ProductionEngine:
         self.preview = PreviewPublisher(
             SLOT_IDS,
             ipc_dir=self.ipc_dir,
-            fps=(
-                self.production_config.preview.fps
-                if self.preview_fps is None
-                else self.preview_fps
-            ),
             max_width=self.production_config.preview.max_width,
             max_height=self.production_config.preview.max_height,
             timing_callback=lambda value: self.global_metrics.add("preview_ms", value),
@@ -877,14 +870,28 @@ class ProductionEngine:
                 stream.processed_rate.mark()
                 any_person = any_person or bool(snapshots)
                 assert self.preview is not None
+                preview_frame = packet.frame
+                preview_scale = 1.0
                 preview_lease = packet.retain()
+                if packet.detector_frame is not None:
+                    preview_frame, preview_scale = prepared_detector_content(
+                        packet.detector_frame,
+                        packet.frame.shape,
+                    )
+                    # detector_frame is an owned capture-worker array. Preview
+                    # copies the small view synchronously, so it does not need
+                    # to retain the full-resolution camera-ring lease.
+                    if preview_lease is not None:
+                        preview_lease.release()
+                        preview_lease = None
                 self.preview.submit(
                     PreviewItem(
                         slot_id=packet.slot_id,
                         frame_index=packet.frame_index,
                         captured_at=packet.captured_at,
-                        frame=packet.frame,
+                        frame=preview_frame,
                         snapshots=tuple(snapshots),
+                        annotation_scale=preview_scale,
                         lease=preview_lease,
                     )
                 )

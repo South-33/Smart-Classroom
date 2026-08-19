@@ -5,7 +5,7 @@ output="DP-1"
 rotation="right"
 width=600
 height=1024
-refresh_fps=10
+refresh_fps=15
 restart_service=1
 
 while (($#)); do

@@ -201,7 +201,7 @@ if [[ ! -f "$settings_dir/kiosk.env" ]]; then
 # panel normally becomes a 600x1024 logical screen.
 SMARTCAMPUS_KIOSK_WIDTH=600
 SMARTCAMPUS_KIOSK_HEIGHT=1024
-SMARTCAMPUS_KIOSK_REFRESH_FPS=10
+SMARTCAMPUS_KIOSK_REFRESH_FPS=15
 # Set these after `xrandr --query` confirms the physical LCD output name.
 SMARTCAMPUS_KIOSK_OUTPUT=
 SMARTCAMPUS_KIOSK_OUTPUT_ROTATION=normal

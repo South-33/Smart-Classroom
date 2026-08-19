@@ -10,8 +10,8 @@
     "track_bbox_smoothing_beta": 0.45,
     "topdown_pose_model": "pipeline/models/person/rtmpose-t-body7-256x192.onnx",
     "topdown_pose_input": [192, 256],
-    "topdown_detect_every": 2,
-    "topdown_pose_schedule": "skip",
+    "topdown_detect_every": 1,
+    "topdown_pose_schedule": "all",
     "topdown_pose_cache_frames": 2,
     "topdown_adaptive_confirm": true,
     "face_backend": "adaface",
@@ -495,13 +495,12 @@
     }
   },
   "engine": {
-    "pair_rate_fraction": 0.98,
+    "pair_rate_fraction": 1.0,
     "camera_stale_seconds": 0.25
   },
   "preview": {
-    "fps": 10.0,
-    "max_width": 960,
-    "max_height": 540
+    "max_width": 640,
+    "max_height": 360
   },
   "enrollment": {
     "poll_seconds": 2.0,

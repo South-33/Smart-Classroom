@@ -22,11 +22,42 @@ class PreviewItem:
     captured_at: float
     frame: np.ndarray
     snapshots: tuple[RecognitionSnapshot, ...]
+    annotation_scale: float = 1.0
     lease: FrameLease | None = None
 
     def release(self) -> None:
         if self.lease is not None:
             self.lease.release()
+
+
+def prepared_detector_content(
+    detector_frame: np.ndarray,
+    original_shape: tuple[int, ...],
+) -> tuple[np.ndarray, float]:
+    """Return the unpadded camera image inside a prepared detector frame.
+
+    Capture already paid for the production letterbox resize. Reusing its
+    unpadded content gives preview a small 16:9 source without another 1080p
+    copy/resize on the engine thread.
+    """
+    if detector_frame.ndim < 2 or len(original_shape) < 2:
+        return detector_frame, 1.0
+    original_height, original_width = (int(original_shape[0]), int(original_shape[1]))
+    detector_height, detector_width = (int(detector_frame.shape[0]), int(detector_frame.shape[1]))
+    if min(original_height, original_width, detector_height, detector_width) <= 0:
+        return detector_frame, 1.0
+    gain = min(detector_width / original_width, detector_height / original_height)
+    resized_width = max(1, int(round(original_width * gain)))
+    resized_height = max(1, int(round(original_height * gain)))
+    pad_width = max(0, detector_width - resized_width)
+    pad_height = max(0, detector_height - resized_height)
+    left = int(round(pad_width / 2.0 - 0.1))
+    top = int(round(pad_height / 2.0 - 0.1))
+    content = detector_frame[
+        top : top + resized_height,
+        left : left + resized_width,
+    ]
+    return content, gain
 
 
 def resize_preview(
@@ -137,20 +168,18 @@ def annotate_preview(
 
 
 class PreviewPublisher:
-    """Rate-limited latest-only preview renderer outside the inference thread."""
+    """Latest-only preview renderer outside the inference thread."""
 
     def __init__(
         self,
         slot_ids: tuple[str, ...],
         *,
         ipc_dir: Path,
-        fps: float = 12.0,
-        max_width: int = 960,
-        max_height: int = 540,
+        max_width: int = 640,
+        max_height: int = 360,
         timing_callback: Callable[[float], None] | None = None,
     ) -> None:
         self.slot_ids = slot_ids
-        self.interval = 1.0 / max(1.0, min(30.0, float(fps)))
         self.max_width = int(max_width)
         self.max_height = int(max_height)
         self.timing_callback = timing_callback
@@ -167,7 +196,6 @@ class PreviewPublisher:
         self._latest: dict[str, PreviewItem] = {}
         self._condition = threading.Condition()
         self._stop = False
-        self._next_accept_at = {slot_id: 0.0 for slot_id in slot_ids}
         self._thread = threading.Thread(
             target=self._run,
             name="preview-publisher",
@@ -178,22 +206,13 @@ class PreviewPublisher:
         self._thread.start()
 
     def submit(self, item: PreviewItem) -> None:
-        now = time.monotonic()
         with self._condition:
             if self._stop:
                 item.release()
                 return
-            if now < self._next_accept_at[item.slot_id]:
-                # Preview is deliberately lossy and rate-limited. Do not hold
-                # a borrowed camera slot while waiting for the next preview
-                # deadline; the inference path must remain latest-frame only.
-                item.release()
-                return
-            self._next_accept_at[item.slot_id] = now + self.interval
 
         # A preview owns a bounded copy, not a camera-ring lease. This keeps
-        # the capture reader free while the preview worker waits for its
-        # publish deadline and makes the preview rate the only copy rate.
+        # the capture reader free while the preview worker renders/publishes.
         try:
             copied_frame = item.frame.copy(order="C")
         finally:
@@ -205,6 +224,7 @@ class PreviewPublisher:
             captured_at=item.captured_at,
             frame=copied_frame,
             snapshots=item.snapshots,
+            annotation_scale=item.annotation_scale,
         )
         replaced: PreviewItem | None = None
         with self._condition:
@@ -232,7 +252,6 @@ class PreviewPublisher:
             writer.close()
 
     def _run(self) -> None:
-        next_publish = time.monotonic()
         while True:
             with self._condition:
                 self._condition.wait_for(
@@ -241,19 +260,13 @@ class PreviewPublisher:
                 )
                 if self._stop:
                     return
-                now = time.monotonic()
-                wait = next_publish - now
-                if wait > 0.0:
-                    self._condition.wait_for(lambda: self._stop, timeout=wait)
-                    if self._stop:
-                        return
                 items = self._latest
                 self._latest = {}
             started = time.perf_counter()
             try:
                 for item in items.values():
                     try:
-                        preview, scale = resize_preview(
+                        preview, resize_scale = resize_preview(
                             item.frame,
                             max_width=self.max_width,
                             max_height=self.max_height,
@@ -261,7 +274,7 @@ class PreviewPublisher:
                         preview = annotate_preview(
                             preview,
                             item.snapshots,
-                            scale=scale,
+                            scale=item.annotation_scale * resize_scale,
                             copy=False,
                         )
                         self.writers[item.slot_id].publish(
@@ -278,4 +291,3 @@ class PreviewPublisher:
                 raise
             if self.timing_callback is not None:
                 self.timing_callback((time.perf_counter() - started) * 1000.0)
-            next_publish = time.monotonic() + self.interval

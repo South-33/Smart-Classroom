@@ -89,7 +89,7 @@ To verify that engine and client restarts remain isolated without remembering in
 
 ## Automatic recording
 
-`smartcampus-recorder.service` is an IPC client only. It must never open a camera, load an inference model, or make the engine wait. The service records the existing annotated 960×540 preview streams and matching status observations with a queue of two pairs. systemd additionally limits it to 50% of one CPU, `SCHED_IDLE`/nice 19 CPU scheduling, low CPU/I/O weights, idle I/O scheduling, no swap allocation, at most 32 tasks, and a 320 MiB hard memory ceiling so recording loses resources before inference does. Do not pin it to a CPU: production capture and inference deliberately migrate across all six Orin Nano CPU cores, so affinity would reserve less useful capacity instead of consuming whichever core is actually idle.
+`smartcampus-recorder.service` is an IPC client only. It must never open a camera, load an inference model, or make the engine wait. The service records the existing annotated 640×360 preview streams and matching status observations with a queue of two pairs. systemd additionally limits it to 50% of one CPU, `SCHED_IDLE`/nice 19 CPU scheduling, low CPU/I/O weights, idle I/O scheduling, no swap allocation, at most 32 tasks, and a 320 MiB hard memory ceiling so recording loses resources before inference does. Do not pin it to a CPU: production capture and inference deliberately migrate across all six Orin Nano CPU cores, so affinity would reserve less useful capacity instead of consuming whichever core is actually idle.
 
 The default policy is:
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-import os
 from pathlib import Path
 import signal
 import sys
@@ -40,7 +39,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
     parser.add_argument("--camera-a", type=int)
     parser.add_argument("--camera-b", type=int)
-    parser.add_argument("--preview-fps", type=float)
     parser.add_argument("--detector-model", type=Path)
     parser.add_argument("--detector-task", choices=("detect", "pose"))
     parser.add_argument("--tracker-config", type=Path)
@@ -89,7 +87,6 @@ def main() -> None:
         ipc_dir=args.ipc_dir.expanduser().resolve(),
         camera_a=args.camera_a,
         camera_b=args.camera_b,
-        preview_fps=args.preview_fps,
         model_overrides=_model_overrides(args),
     )
     signal.signal(signal.SIGINT, engine.request_stop)

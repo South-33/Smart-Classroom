@@ -20,7 +20,12 @@ from smartcampus.edge.control import ControlServer, send_control_request
 from smartcampus.edge.engine import CaptureWorker, ProductionEngine, _passage_camera_role
 from smartcampus.edge.metrics import RollingMetric
 from smartcampus.edge.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
-from smartcampus.edge.preview import PreviewItem, PreviewPublisher, annotate_preview
+from smartcampus.edge.preview import (
+    PreviewItem,
+    PreviewPublisher,
+    annotate_preview,
+    prepared_detector_content,
+)
 from smartcampus.edge.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.body_pose import estimate_pose_direction
 from smartcampus.frame_lease import FrameLease
@@ -125,7 +130,7 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert "liveness" not in config.raw
     assert not hasattr(config.app, "guest_memory")
     assert not hasattr(config.app, "liveness")
-    assert config.engine.pair_rate_fraction == 0.98
+    assert config.engine.pair_rate_fraction == 1.0
     assert config.recognition.face_path_mode == "pose"
     assert config.recognition.pose_calibration_path is None
     assert config.recognition.pose_max_nose_offset_ratio == 0.58
@@ -290,6 +295,34 @@ def test_scheduler_pairs_a_due_frame_without_queuing_history() -> None:
     assert waited == 0.0
 
 
+def test_scheduler_at_full_rate_dispatches_as_soon_as_both_frames_are_fresh() -> None:
+    now = {"value": 1.0}
+    scheduler = LatestFrameScheduler(
+        ("A", "B"),
+        {"A": 30.0, "B": 30.0},
+        clock=lambda: now["value"],
+        pair_rate_fraction=1.0,
+    )
+    for slot_id in ("A", "B"):
+        scheduler.publish(_packet(slot_id, 1, now["value"]))
+    first, _waited = scheduler.next_batch(stop_event=threading.Event())
+    assert len(first) == 2
+
+    # A second fresh pair may arrive sooner than the nominal 33.3 ms camera
+    # period because real USB capture jitters. Full-rate mode must not add an
+    # artificial pacing wait on top of the freshness requirement.
+    now["value"] += 0.010
+    for slot_id in ("A", "B"):
+        scheduler.publish(_packet(slot_id, 2, now["value"]))
+    second, waited = scheduler.next_batch(stop_event=threading.Event())
+
+    assert [(packet.slot_id, packet.frame_index) for packet in second] == [
+        ("A", 2),
+        ("B", 2),
+    ]
+    assert waited == 0.0
+
+
 def test_frame_lease_releases_only_after_last_consumer() -> None:
     released: list[str] = []
     lease = FrameLease(
@@ -379,7 +412,6 @@ def test_preview_copies_and_releases_borrowed_frame_before_queueing(tmp_path: Pa
     publisher = PreviewPublisher(
         ("A",),
         ipc_dir=tmp_path,
-        fps=10.0,
         max_width=8,
         max_height=8,
     )
@@ -403,6 +435,41 @@ def test_preview_copies_and_releases_borrowed_frame_before_queueing(tmp_path: Pa
         assert released == ["released"]
     finally:
         publisher.close()
+
+
+def test_preview_queue_preserves_annotation_scale(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        max_width=8,
+        max_height=8,
+    )
+    try:
+        publisher.submit(
+            PreviewItem(
+                slot_id="A",
+                frame_index=1,
+                captured_at=1.0,
+                frame=np.zeros((4, 6, 3), dtype=np.uint8),
+                snapshots=(),
+                annotation_scale=1.0 / 3.0,
+            )
+        )
+
+        assert publisher._latest["A"].annotation_scale == pytest.approx(1.0 / 3.0)
+    finally:
+        publisher.close()
+
+
+def test_prepared_detector_content_removes_letterbox_without_cropping_camera() -> None:
+    detector = np.full((384, 640, 3), 114, dtype=np.uint8)
+    detector[12:372] = 23
+
+    content, scale = prepared_detector_content(detector, (1080, 1920, 3))
+
+    assert content.shape == (360, 640, 3)
+    assert scale == pytest.approx(1.0 / 3.0)
+    assert np.all(content == 23)
 
 
 def test_preview_annotation_can_reuse_its_owned_frame_buffer() -> None:

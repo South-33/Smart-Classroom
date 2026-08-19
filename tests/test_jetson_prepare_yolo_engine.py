@@ -50,8 +50,8 @@ def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
     assert generated["model"]["detector_max_side"] == 640
     assert Path(generated["model"]["tracker"]).name == "fasttrack_live.yaml"
     assert Path(generated["model"]["topdown_pose_model"]).name == "rtmpose-t-body7-256x192.onnx"
-    assert generated["model"]["topdown_detect_every"] == 2
-    assert generated["model"]["topdown_pose_schedule"] == "skip"
+    assert generated["model"]["topdown_detect_every"] == 1
+    assert generated["model"]["topdown_pose_schedule"] == "all"
     assert generated["model"]["topdown_pose_cache_frames"] == 2
     assert generated["model"]["topdown_adaptive_confirm"] is True
     controls = generated["camera"]["profiles"][

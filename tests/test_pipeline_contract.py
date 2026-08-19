@@ -112,7 +112,7 @@ def test_topdown_schedule_regression_is_reported_as_noncanonical() -> None:
     kwargs = _canonical_kwargs()
     kwargs.update(
         topdown_detect_every=3,
-        topdown_pose_schedule="all",
+        topdown_pose_schedule="skip",
         topdown_pose_cache_frames=0,
         topdown_adaptive_confirm=False,
     )

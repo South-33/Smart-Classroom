@@ -23,8 +23,8 @@ def test_empty_payload_uses_production_defaults() -> None:
     assert config.model.detector_max_side == 640
     assert config.model.topdown_pose_model == "pipeline/models/person/rtmpose-t-body7-256x192.onnx"
     assert config.model.topdown_pose_input == (192, 256)
-    assert config.model.topdown_detect_every == 2
-    assert config.model.topdown_pose_schedule == "skip"
+    assert config.model.topdown_detect_every == 1
+    assert config.model.topdown_pose_schedule == "all"
     assert config.model.topdown_pose_cache_frames == 2
     assert config.model.topdown_adaptive_confirm is True
     assert config.model.face_det_size == (320, 320)

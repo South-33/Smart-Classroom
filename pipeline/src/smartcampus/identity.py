@@ -13,7 +13,7 @@ import numpy as np
 
 from .backends import INSIGHTFACE_BACKEND_ID
 from .types import MatchResult
-from .utils import cosine_similarity, json_ready_float_list
+from .utils import json_ready_float_list
 
 
 EMBEDDING_ENROLLMENT_PIPELINE_VERSION = "enrollment-source-backed-v1"
@@ -134,6 +134,8 @@ class EnrollmentSnapshot:
     revision: int
     embedding_backend: str | None
     identities: tuple[tuple[str, tuple[np.ndarray, ...]], ...]
+    template_matrix: np.ndarray
+    template_identity_indices: np.ndarray
 
     def match(
         self,
@@ -143,12 +145,19 @@ class EnrollmentSnapshot:
     ) -> MatchResult:
         if self.embedding_backend not in {None, embedding_backend}:
             return _empty_match("incompatible_backend")
-        if not self.identities:
+        if not self.identities or not len(self.template_matrix):
             return _empty_match("no_enrollment")
+        query = np.asarray(embedding, dtype=np.float32).reshape(-1)
+        norm = float(np.linalg.norm(query))
+        if norm > 0.0:
+            query = query / norm
+        similarities = self.template_matrix @ query
+        best_by_identity = np.full(len(self.identities), -np.inf, dtype=np.float32)
+        np.maximum.at(best_by_identity, self.template_identity_indices, similarities)
         label_scores = {
-            label: max(cosine_similarity(embedding, candidate) for candidate in candidates)
-            for label, candidates in self.identities
-            if candidates
+            label: float(score)
+            for (label, _candidates), score in zip(self.identities, best_by_identity, strict=True)
+            if np.isfinite(score)
         }
         return _ranked_match(label_scores, threshold)
 
@@ -183,7 +192,9 @@ class EnrollmentStore:
     def snapshot(self) -> EnrollmentSnapshot:
         with self._lock:
             identities: list[tuple[str, tuple[np.ndarray, ...]]] = []
-            for record in self.records:
+            template_rows: list[np.ndarray] = []
+            template_identity_indices: list[int] = []
+            for identity_index, record in enumerate(self.records):
                 active_embeddings = record.embeddings
                 if record.samples is not None and len(record.samples) == len(record.embeddings):
                     derived_templates = [
@@ -204,11 +215,25 @@ class EnrollmentStore:
                     frozen = np.asarray(embedding, dtype=np.float32).copy()
                     frozen.setflags(write=False)
                     embeddings.append(frozen)
+                    norm = float(np.linalg.norm(frozen))
+                    template_rows.append(frozen if norm == 0.0 else frozen / norm)
+                    template_identity_indices.append(identity_index)
                 identities.append((record.label, tuple(embeddings)))
+            template_matrix = np.ascontiguousarray(
+                template_rows,
+                dtype=np.float32,
+            )
+            if not template_rows:
+                template_matrix = np.empty((0, 0), dtype=np.float32)
+            template_matrix.setflags(write=False)
+            identity_indices = np.asarray(template_identity_indices, dtype=np.intp)
+            identity_indices.setflags(write=False)
             return EnrollmentSnapshot(
                 revision=self._revision,
                 embedding_backend=self.embedding_backend,
                 identities=tuple(identities),
+                template_matrix=template_matrix,
+                template_identity_indices=identity_indices,
             )
 
     def _mark_changed_locked(self) -> None:

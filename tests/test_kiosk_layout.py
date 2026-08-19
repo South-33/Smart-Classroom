@@ -12,10 +12,10 @@ from smartcampus.edge.kiosk_layout import (
 )
 
 
-def test_portrait_geometry_keeps_fixed_readable_roster() -> None:
+def test_portrait_geometry_preserves_full_16_by_9_camera_frames() -> None:
     assert attendance_panel_height(1024) == 312
-    assert portrait_pane_height(1024) == 356
-    assert portrait_attendance_height(1024) == 312
+    assert portrait_pane_height(1024) == 338
+    assert portrait_attendance_height(1024) == 348
 
 
 def test_portrait_canvas_keeps_fixed_lcd_shape_with_waiting_camera() -> None:
@@ -41,14 +41,27 @@ def test_portrait_canvas_keeps_fixed_lcd_shape_with_waiting_camera() -> None:
 def test_portrait_canvas_places_outside_arducam_on_top() -> None:
     first_height = portrait_pane_height(1024)
     frames = {
-        "A": np.full((first_height, 600, 3), 17, dtype=np.uint8),
-        "B": np.full((first_height, 600, 3), 231, dtype=np.uint8),
+        "A": np.full((360, 640, 3), 17, dtype=np.uint8),
+        "B": np.full((360, 640, 3), 231, dtype=np.uint8),
     }
 
     canvas = portrait_canvas(frames, 600, 1024, status=None)
 
     assert np.all(canvas[: first_height - 2] == 231)
     assert np.all(canvas[first_height + 1 : 2 * first_height] == 17)
+
+
+def test_portrait_canvas_does_not_crop_camera_edges() -> None:
+    frame = np.zeros((90, 160, 3), dtype=np.uint8)
+    frame[:, :8] = (10, 20, 230)
+    frame[:, -8:] = (220, 30, 40)
+
+    canvas = portrait_canvas({"A": frame, "B": frame}, 600, 1024, status=None)
+    pane_height = portrait_pane_height(1024)
+    pane = canvas[2 : pane_height - 2]
+
+    assert np.any(np.all(pane == (10, 20, 230), axis=2))
+    assert np.any(np.all(pane == (220, 30, 40), axis=2))
 
 
 def test_portrait_canvas_reuses_byte_identical_attendance_panel() -> None:
