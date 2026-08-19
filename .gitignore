@@ -36,6 +36,15 @@ pipeline/models/archive/*
 *.onnx
 *.engine
 
+# Superseded human-stack scratch. Reusable tracker variants live under
+# pipeline/config/experiments/human_stack/; durable conclusions live in engineering docs.
+pipeline/config/ocsort_live.yaml
+pipeline/config/tracktrack_live.yaml
+pipeline/evaluation/topdown_dual_probe.py
+pipeline/evaluation/topdown_pair_probe.py
+pipeline/evaluation/topdown_skip_tracker_probe.py
+pipeline/evaluation/yolo_detect_pose_disagreement.py
+
 Arducam Noise/
 ardu_noise_capture_*/
 yolo11n.pt

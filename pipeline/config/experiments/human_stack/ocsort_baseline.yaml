@@ -1,0 +1,11 @@
+# Human-stack tracker comparison baseline; not a production config.
+tracker_type: ocsort
+track_high_thresh: 0.5
+track_low_thresh: 0.05
+new_track_thresh: 0.6
+track_buffer: 45
+match_thresh: 0.8
+fuse_score: true
+delta_t: 3
+inertia: 0.2
+use_byte: true

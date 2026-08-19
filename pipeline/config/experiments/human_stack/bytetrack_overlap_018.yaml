@@ -1,0 +1,8 @@
+tracker_type: bytetrack
+# Control for the same aggressive admission floor as FastTracker.
+track_high_thresh: 0.18
+track_low_thresh: 0.05
+new_track_thresh: 0.18
+track_buffer: 45
+match_thresh: 0.8
+fuse_score: true

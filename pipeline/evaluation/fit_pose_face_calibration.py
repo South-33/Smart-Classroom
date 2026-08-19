@@ -100,7 +100,7 @@ def _arguments() -> argparse.Namespace:
 
 def run(args: argparse.Namespace) -> dict[str, object]:
     payload = json.loads(args.comparison.read_text(encoding="utf-8"))
-    samples = list(payload.get("paired_samples", []))
+    samples = list(payload.get("raw_calibration_samples") or payload.get("paired_samples", []))
     if len(samples) < 20:
         raise RuntimeError("comparison file does not contain enough paired samples")
     modulo = max(2, int(args.test_mod))
