@@ -182,3 +182,19 @@ def test_model_batch_contract_records_adapter_and_exact_input_shape() -> None:
         {"shape": [4, 6, 3], "dtype": "uint8", "contiguous": True},
     ]
     assert isinstance(manifest["input_digest"], str)
+
+    next_manifest = build_model_batch_input_manifest(
+        frames=[
+            np.zeros((4, 6, 3), dtype=np.uint8),
+            np.zeros((4, 6, 3), dtype=np.uint8),
+        ],
+        stream_indices=(0, 1),
+        stream_order=("A", "B"),
+        frame_indices=(14, 15),
+        timestamps_ms=(466.6, 499.9),
+        frame_rates=(30.0, 30.0),
+    )
+    assert next_manifest["frame_specs"] == manifest["frame_specs"]
+    assert next_manifest["frame_indices"] == [14, 15]
+    assert next_manifest["timestamps_ms"] == [466.6, 499.9]
+    assert next_manifest["input_digest"] != manifest["input_digest"]

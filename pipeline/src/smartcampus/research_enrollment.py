@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import time
-from typing import Any, Iterable
+from typing import Any
 
 import cv2
 import numpy as np

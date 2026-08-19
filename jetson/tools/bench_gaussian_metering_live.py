@@ -7,7 +7,6 @@ flat p25 vs Gaussian weighted p25 on those actual crops.
 Usage:
     python jetson/tools/bench_gaussian_metering_live.py
 """
-import sys
 import time
 import argparse
 import numpy as np
@@ -85,7 +84,7 @@ def bench_camera(index: int, label: str, n_frames: int = 60):
     print(f"\n=== {label} (index={index}) ===")
     cap = cv2.VideoCapture(index, cv2.CAP_V4L2)
     if not cap.isOpened():
-        print(f"  SKIP: could not open")
+        print("  SKIP: could not open")
         return
 
     # Warm up
@@ -134,8 +133,8 @@ def bench_camera(index: int, label: str, n_frames: int = 60):
     print(f"  Flat   p25 luma : mean={flat_arr.mean():.1f}  std={flat_arr.std():.1f}  min={flat_arr.min():.1f}  max={flat_arr.max():.1f}")
     print(f"  Gauss  p25 luma : mean={gauss_arr.mean():.1f}  std={gauss_arr.std():.1f}  min={gauss_arr.min():.1f}  max={gauss_arr.max():.1f}")
     print(f"  Delta (gauss-flat) : mean={diff.mean():.1f}  std={diff.std():.1f}")
-    print(f"  Interpretation: positive delta = Gaussian is brighter (background was pulling flat DOWN)")
-    print(f"                  negative delta = Gaussian is darker  (background was pulling flat UP)")
+    print("  Interpretation: positive delta = Gaussian is brighter (background was pulling flat DOWN)")
+    print("                  negative delta = Gaussian is darker  (background was pulling flat UP)")
 
     # Speed
     luma_test = np.random.rand(48, 48).astype(np.float32) * 255

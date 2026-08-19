@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-import inspect
 import json
 from argparse import Namespace
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
+import pipeline.evaluation.synthetic_compute as synthetic_compute
 from pipeline.evaluation.synthetic_compute import (
     _distribute_boxes,
     _grid_boxes,
@@ -103,12 +105,38 @@ def test_detector_engine_batch_range_reads_active_tensorrt_profile() -> None:
     assert _detector_engine_batch_range(base) == (1, 2)
 
 
-def test_detector_benchmark_uses_production_prepared_frame_seam() -> None:
-    source = inspect.getsource(_benchmark_detector)
+def test_detector_benchmark_uses_production_prepared_frame_seam(monkeypatch) -> None:
+    prepared = np.full((2, 3, 3), 7, dtype=np.uint8)
+    monkeypatch.setattr(
+        synthetic_compute,
+        "prepare_detector_frame",
+        lambda _frame, _max_side: prepared.copy(),
+    )
 
-    assert "prepare_detector_frame" in source
-    assert "base.model.predict(detector_frames" in source
-    assert "production currently submits one synchronized two-camera batch" in source.lower()
+    class Model:
+        def __init__(self) -> None:
+            self.calls: list[tuple[list[np.ndarray], dict[str, object]]] = []
+
+        def predict(self, frames, **kwargs):
+            self.calls.append((list(frames), dict(kwargs)))
+            return [SimpleNamespace(speed={}) for _frame in frames]
+
+    model = Model()
+    base = SimpleNamespace(
+        detector_max_side=640,
+        detector_iou=0.78,
+        confidence=0.18,
+        model=model,
+    )
+    frames = [np.zeros((4, 6, 3), dtype=np.uint8) for _ in range(2)]
+
+    result = _benchmark_detector(base, frames, (2,), warmup=0, iterations=1)
+
+    assert result[0]["supported"] is True
+    assert len(model.calls) == 1
+    submitted, kwargs = model.calls[0]
+    assert all(np.array_equal(frame, prepared) for frame in submitted)
+    assert kwargs["imgsz"] == (2, 3)
 
 
 def test_adaface_chunk_plan_matches_production_max_batch_chunking() -> None:

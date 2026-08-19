@@ -16,7 +16,7 @@ import argparse
 from collections import Counter
 from dataclasses import dataclass
 import json
-from math import exp, log
+from math import log
 from pathlib import Path
 import random
 from typing import Iterable, Sequence

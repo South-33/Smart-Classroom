@@ -19,7 +19,7 @@ from smartcampus.config import AppConfig, load_config
 from smartcampus.enrollment_video import _quality_score
 from smartcampus.hosted_enrollment import ConvexHttpClient, _read_env_file
 from smartcampus.pose import estimate_face_pose
-from smartcampus.utils import cosine_similarity, l2_normalize
+from smartcampus.utils import l2_normalize
 
 
 DEFAULT_THRESHOLDS = (0.50, 0.55, 0.58, 0.60, 0.62, 0.64, 0.66, 0.68, 0.70)

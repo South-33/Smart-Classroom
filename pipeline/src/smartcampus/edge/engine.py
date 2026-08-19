@@ -11,8 +11,6 @@ import threading
 import time
 from typing import Any
 
-import numpy as np
-
 from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
 from .batch_processing import (
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
@@ -414,7 +412,6 @@ class ProductionEngine:
         self._inflight_packets: list[FramePacket] = []
         self.model_batch_contract: dict[str, object] = {}
         self._last_model_batch_input: dict[str, object] | None = None
-        self._last_model_batch_input_signature: tuple[object, ...] | None = None
 
     def request_stop(self, *_args: Any) -> None:
         self.stop_event.set()
@@ -751,20 +748,18 @@ class ProductionEngine:
             self._inflight_packets = packets
             batch_started = time.perf_counter()
             stream_indices = [SLOT_IDS.index(packet.slot_id) for packet in packets]
-            input_signature = (
-                tuple(stream_indices),
-                tuple(tuple(int(value) for value in packet.frame.shape) for packet in packets),
+            # This status manifest includes frame indices and capture timestamps,
+            # so it must describe the current batch rather than only refreshing
+            # when static stream shapes change. Building it is metadata-only and
+            # does not hash or copy frame pixels.
+            self._last_model_batch_input = build_model_batch_input_manifest(
+                frames=[packet.frame for packet in packets],
+                stream_indices=stream_indices,
+                stream_order=[packet.slot_id for packet in packets],
+                frame_indices=[packet.frame_index for packet in packets],
+                timestamps_ms=[packet.captured_at * 1000.0 for packet in packets],
+                frame_rates=[self.scheduler.nominal_fps[packet.slot_id] for packet in packets],
             )
-            if input_signature != self._last_model_batch_input_signature:
-                self._last_model_batch_input = build_model_batch_input_manifest(
-                    frames=[packet.frame for packet in packets],
-                    stream_indices=stream_indices,
-                    stream_order=[packet.slot_id for packet in packets],
-                    frame_indices=[packet.frame_index for packet in packets],
-                    timestamps_ms=[packet.captured_at * 1000.0 for packet in packets],
-                    frame_rates=[self.scheduler.nominal_fps[packet.slot_id] for packet in packets],
-                )
-                self._last_model_batch_input_signature = input_signature
             processed = process_model_batch(
                 self.tracker,
                 [packet.frame for packet in packets],

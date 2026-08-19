@@ -944,6 +944,7 @@ function StudentCapture({
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraRef = useRef<HTMLElement | null>(null);
+  const cameraRequestIdRef = useRef(0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const videoFrameCallbackRef = useRef<number | null>(null);
@@ -1171,14 +1172,31 @@ function StudentCapture({
       clearCaptureFlash();
       void audioContextRef.current?.close();
       audioContextRef.current = null;
-      const stream = videoRef.current?.srcObject as MediaStream | null;
-      stream?.getTracks().forEach((track) => track.stop());
+      stopCameraStream();
     };
   }, []);
 
+  function stopCameraStream() {
+    cameraRequestIdRef.current += 1;
+    const video = videoRef.current;
+    const stream = video?.srcObject as MediaStream | null;
+    stream?.getTracks().forEach((track) => track.stop());
+    if (video) video.srcObject = null;
+  }
+
   async function startCamera() {
+    stopCameraStream();
+    const requestId = cameraRequestIdRef.current;
+    let acquiredStream: MediaStream | null = null;
+    setCameraReady(false);
+    setCameraMode("Camera starting");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia(ENROLLMENT_CAMERA_CONSTRAINTS);
+      acquiredStream = await navigator.mediaDevices.getUserMedia(ENROLLMENT_CAMERA_CONSTRAINTS);
+      if (requestId !== cameraRequestIdRef.current) {
+        acquiredStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const stream = acquiredStream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
@@ -1188,6 +1206,12 @@ function StudentCapture({
       setCameraReady(true);
       setError(null);
     } catch (exc) {
+      if (requestId !== cameraRequestIdRef.current) {
+        acquiredStream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      acquiredStream?.getTracks().forEach((track) => track.stop());
+      if (videoRef.current?.srcObject === acquiredStream) videoRef.current.srcObject = null;
       setCameraReady(false);
       setCameraMode("Camera unavailable");
       setError(exc instanceof Error ? exc.message : "Camera permission failed. Use HTTPS/tunnel on iPhone if LAN HTTP blocks camera.");

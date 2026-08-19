@@ -109,7 +109,7 @@ def v4l2_set(device_index: int, controls: dict[str, int]) -> str | None:
     ctrl_str = ",".join(f"{k}={v}" for k, v in controls.items())
     try:
         result = subprocess.run(
-            ["v4l2-ctl", f"-d", f"/dev/video{device_index}", f"--set-ctrl={ctrl_str}"],
+            ["v4l2-ctl", "-d", f"/dev/video{device_index}", f"--set-ctrl={ctrl_str}"],
             capture_output=True, text=True, timeout=3,
         )
         if result.returncode != 0:
@@ -123,7 +123,7 @@ def v4l2_get(device_index: int, control: str) -> int | None:
     """Read a single UVC control value. Returns None on failure."""
     try:
         result = subprocess.run(
-            ["v4l2-ctl", f"-d", f"/dev/video{device_index}", f"--get-ctrl={control}"],
+            ["v4l2-ctl", "-d", f"/dev/video{device_index}", f"--get-ctrl={control}"],
             capture_output=True, text=True, timeout=3,
         )
         if result.returncode == 0 and ":" in result.stdout:

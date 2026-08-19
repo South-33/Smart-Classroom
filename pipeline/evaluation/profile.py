@@ -18,7 +18,6 @@ import statistics
 import subprocess
 import sys
 import time
-from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "pipeline" / "src"

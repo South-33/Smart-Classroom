@@ -370,7 +370,7 @@ class RecognitionPipeline:
         def evaluate_quality(
             detection: Any,
             offset: tuple[int, int],
-        ) -> tuple[Any, tuple[int, int, int, int], np.ndarray]:
+        ) -> tuple[Any, tuple[int, int, int, int]]:
             nonlocal quality_ms
             ox, oy = offset
             face_bbox = tuple(
@@ -397,7 +397,7 @@ class RecognitionPipeline:
                 geometry_already_validated=selected_path == "pose",
             )
             quality_ms += (time.perf_counter() - quality_started) * 1000.0
-            return quality, face_bbox, landmarks
+            return quality, face_bbox
 
         for track in tracks:
             state = self._state_for(track)
@@ -494,7 +494,7 @@ class RecognitionPipeline:
             if detection is None:
                 continue
 
-            quality, face_bbox, landmarks = evaluate_quality(detection, offset)
+            quality, face_bbox = evaluate_quality(detection, offset)
             selected_path = str(
                 getattr(self.face_embedder, "last_selected_path", "scrfd")
             )
@@ -524,16 +524,14 @@ class RecognitionPipeline:
                     scrfd_ms += (time.perf_counter() - fallback_started) * 1000.0
                     record_face_path_call(include_pose=False)
                     if fallback_detection is not None:
-                        (
-                            fallback_quality,
-                            fallback_bbox,
-                            fallback_landmarks,
-                        ) = evaluate_quality(fallback_detection, fallback_offset)
+                        fallback_quality, fallback_bbox = evaluate_quality(
+                            fallback_detection,
+                            fallback_offset,
+                        )
                         detection = fallback_detection
                         offset = fallback_offset
                         quality = fallback_quality
                         face_bbox = fallback_bbox
-                        landmarks = fallback_landmarks
                     else:
                         if fallback_rejection:
                             rejection = fallback_rejection

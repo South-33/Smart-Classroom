@@ -20,8 +20,7 @@ def resolve_face_providers(providers: tuple[str, ...]) -> list[Any]:
         return resolved
 
     try:
-        import torch  # noqa: F401
-
+        __import__("torch")
         preload_onnxruntime().preload_dlls()
     except Exception:
         pass
