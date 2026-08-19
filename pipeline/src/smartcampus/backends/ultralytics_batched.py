@@ -313,19 +313,22 @@ class UltralyticsBatchedByteTracker:
                             tuple(int(value) for value in frame.shape[:2]),
                         )
                     output_decode_ms += (time.perf_counter() - decode_started) * 1000.0
-                tracking_started = time.perf_counter()
-                # Only BoT-SORT consumes image pixels for GMC/ReID. ByteTrack
-                # and FastTracker are pure detection/state association here.
-                tracked = tracker.update(
-                    boxes,
-                    img=(
-                        model_frame
-                        if getattr(self, "tracker_type", "bytetrack") == "botsort"
-                        else None
-                    ),
-                )
-                stream_tracking_ms = (time.perf_counter() - tracking_started) * 1000.0
-                tracking_ms += stream_tracking_ms
+                if len(boxes) == 0 and not self._tracker_has_live_state(tracker):
+                    tracked = np.empty((0, 7), dtype=np.float32)
+                else:
+                    tracking_started = time.perf_counter()
+                    # Only BoT-SORT consumes image pixels for GMC/ReID. ByteTrack
+                    # and FastTracker are pure detection/state association here.
+                    tracked = tracker.update(
+                        boxes,
+                        img=(
+                            model_frame
+                            if getattr(self, "tracker_type", "bytetrack") == "botsort"
+                            else None
+                        ),
+                    )
+                    stream_tracking_ms = (time.perf_counter() - tracking_started) * 1000.0
+                    tracking_ms += stream_tracking_ms
             tracking_ms_by_stream.append(stream_tracking_ms)
             tracker_state_counts.append(
                 (

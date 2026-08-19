@@ -34,10 +34,7 @@
     "match_threshold": 0.5,
     "match_margin": 0.06,
     "min_track_face_hits": 2,
-    "max_face_checks_per_track": null,
     "face_check_interval": 3,
-    "face_check_backoff_after": 3,
-    "face_check_max_interval": 24,
     "enrollment_pose": {
       "enabled": true,
       "frontal_yaw_max_deg": 12.0,
@@ -76,8 +73,7 @@
     "pose_min_keypoint_confidence": 0.45,
     "pose_min_eye_span_ratio": 0.025,
     "pose_max_nose_offset_ratio": 0.58,
-    "pose_max_calibration_disagreement_ratio": null,
-    "max_face_attempts_per_batch": 1
+    "pose_max_calibration_disagreement_ratio": null
   },
   "camera": {
     "camera_role": "standalone",

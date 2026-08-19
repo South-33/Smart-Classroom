@@ -1,11 +1,11 @@
 """The shared production model-batch execution path.
 
 The live engine and offline replay intentionally differ at their edges: live
-capture/scheduling/publication are not present in a file replay.  They must not
-differ in the tracker -> recognition preparation -> shared AdaFace embedding ->
-identity resolution sequence, though.  Keeping that sequence here makes the
-replay a measurement of production-owned work instead of a second pipeline
-implementation.
+capture/scheduling/publication are not present in a file replay. The shared
+batch seam owns tracker + recognition preparation and snapshot resolution.
+Direct face paths may still embed synchronously here for replay experiments;
+production pose mode preserves a face opportunity here and lets the live engine
+drain AdaFace separately so the next fresh camera pair keeps priority.
 """
 
 from __future__ import annotations
@@ -23,11 +23,12 @@ import numpy as np
 from .recognition import PreparedRecognition, RecognitionPipeline, RecognitionSnapshot
 
 
-PRODUCTION_BATCH_EXECUTION_CONTRACT = "tracker.prepare.embed.resolve/v1"
+PRODUCTION_BATCH_EXECUTION_CONTRACT = "tracker.observe.recognize/v2"
 MODEL_BATCH_CONTRACT_LIVE_ONLY_EDGES = (
     "camera_capture_and_latest_frame_scheduling",
     "exposure_control_and_camera_writes",
     "preview_encoding_and_ipc_publication",
+    "deferred_adaface_b2_and_identity_resolution",
     "passage_reconciliation_and_status_publication",
 )
 
@@ -240,13 +241,13 @@ def process_model_batch(
     detector_frames: Sequence[np.ndarray] | None = None,
     recognition_scheduler: RecognitionWorkScheduler | None = None,
 ) -> ProcessedModelBatch:
-    """Run one model batch in the exact order used by the live engine.
+    """Run one shared observation/model batch.
 
     ``frames``, ``stream_indices``, ``recognition_pipelines``,
     ``frame_indices``, and ``timestamps_ms`` are parallel sequences in batch
-    order.  The shared embedder is called once for all candidates, preserving
-    the cross-camera batching behavior of production.  Empty candidate batches
-    do not call the embedder at all.
+    order. Direct candidate paths are embedded once across streams. Production
+    pose mode instead queues cheap face opportunities, so this function sees an
+    empty candidate batch and AdaFace is drained later by the live engine.
     """
 
     count = len(frames)

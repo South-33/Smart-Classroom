@@ -77,10 +77,7 @@ class FaceConfig:
     match_threshold: float = 0.62
     match_margin: float = 0.08
     min_track_face_hits: int = 3
-    max_face_checks_per_track: int | None = None
     face_check_interval: int = 3
-    face_check_backoff_after: int = 3
-    face_check_max_interval: int = 24
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
 
@@ -271,7 +268,6 @@ def _convert_scalar(current: Any, raw: Any, *, name: str) -> Any:
             "min_shutter_exposure",
             "target_shutter_exposure",
             "max_shutter_exposure",
-            "max_face_checks_per_track",
         }:
             return int(raw)
         return str(raw)
@@ -385,25 +381,8 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
         min_track_face_hits=int(
             payload.get("min_track_face_hits", default.min_track_face_hits)
         ),
-        max_face_checks_per_track=(
-            None
-            if payload.get("max_face_checks_per_track") is None
-            else int(payload["max_face_checks_per_track"])
-        ),
         face_check_interval=int(
             payload.get("face_check_interval", default.face_check_interval)
-        ),
-        face_check_backoff_after=int(
-            payload.get(
-                "face_check_backoff_after",
-                default.face_check_backoff_after,
-            )
-        ),
-        face_check_max_interval=int(
-            payload.get(
-                "face_check_max_interval",
-                default.face_check_max_interval,
-            )
         ),
         enrollment_pose=pose,
     )
@@ -586,17 +565,6 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("face match policy is invalid")
     if face.face_check_interval < 1:
         raise ValueError("face.face_check_interval must be >= 1")
-    if face.face_check_backoff_after < 1:
-        raise ValueError("face.face_check_backoff_after must be >= 1")
-    if face.face_check_max_interval < face.face_check_interval:
-        raise ValueError(
-            "face.face_check_max_interval must be >= face.face_check_interval"
-        )
-    if (
-        face.max_face_checks_per_track is not None
-        and face.max_face_checks_per_track < 1
-    ):
-        raise ValueError("face.max_face_checks_per_track must be null or >= 1")
     pose = face.enrollment_pose
     if pose.pose_stability_frames < 1 or min(
         pose.frontal_yaw_max_deg,

@@ -16,7 +16,6 @@ import numpy as np
 from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
 from .batch_processing import (
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
-    RecognitionWorkScheduler,
     build_model_batch_contract,
     build_model_batch_input_manifest,
     process_model_batch,
@@ -63,8 +62,7 @@ logger = logging.getLogger(__name__)
 SLOT_IDS = ("A", "B")
 STATUS_INTERVAL_SECONDS = 0.5
 HEALTH_LOG_INTERVAL_SECONDS = 10.0
-PREVIEW_MAX_WIDTH = 960
-PREVIEW_MAX_HEIGHT = 540
+RECOGNITION_BATCH_SIZE = 2
 
 
 @dataclass(slots=True)
@@ -367,8 +365,8 @@ class ProductionEngine:
         self.face_embedder = None
         self.tracker = None
         self.scheduler: LatestFrameScheduler | None = None
-        self.recognition_scheduler: RecognitionWorkScheduler | None = None
         self.streams: dict[str, StreamRuntime] = {}
+        self._next_recognition_stream_index = 0
         self.preview: PreviewPublisher | None = None
         self.control: ControlServer | None = None
         self.global_metrics = MetricSet(
@@ -517,7 +515,11 @@ class ProductionEngine:
             shared_module_sha256=sha256_file(Path(__file__).with_name("batch_processing.py")),
             warmup_policy="model wrappers warm during engine initialization; no replay warmup",
             reset_policy="one tracker/recognition state per engine lifetime; enrollment revision resets matcher state",
-            synchronization_policy="LatestFrameScheduler dispatches a bounded A+B batch; process_model_batch is synchronous",
+            synchronization_policy=(
+                "LatestFrameScheduler dispatches a bounded A+B observation batch; "
+                "production pose faces are deferred and AdaFace B2 drains only when "
+                "no fresh A+B pair is ready"
+            ),
         )
         validate_model_batch_contract(
             self.model_batch_contract,
@@ -607,10 +609,6 @@ class ProductionEngine:
             if recognition_policy.pose_calibration_path is not None
             else PoseFaceCalibration(**calibration_kwargs)
         )
-        self.recognition_scheduler = RecognitionWorkScheduler(
-            recognition_policy.max_face_attempts_per_batch
-        )
-
         for slot_id, device in selected.items():
             profile = self.config.camera.resolved_for_device(device.name).active_profile(device.name)
             capture = CaptureWorker(
@@ -741,7 +739,10 @@ class ProductionEngine:
         while not self.stop_event.is_set():
             packets, waited = self.scheduler.next_batch(stop_event=self.stop_event)
             if not packets:
-                self._service_enrollment_gpu()
+                if not self.scheduler.has_ready_batch():
+                    self._service_recognition_gpu()
+                if not self.scheduler.has_ready_batch():
+                    self._service_enrollment_gpu()
                 now = time.monotonic()
                 if now - last_status_at >= STATUS_INTERVAL_SECONDS:
                     self._publish_status_timed("starting")
@@ -776,7 +777,6 @@ class ProductionEngine:
                     packet.detector_frame if packet.detector_frame is not None else packet.frame
                     for packet in packets
                 ],
-                recognition_scheduler=self.recognition_scheduler,
             )
             # YOLO must describe model prediction only. track_frames also
             # performs pose transfer and tracking; timing that entire call
@@ -842,15 +842,13 @@ class ProductionEngine:
             ):
                 candidate_count = len(item.candidates)
                 stream = self.streams[packet.slot_id]
-                stream.stage_metrics.add(
-                    "adaface_ms",
-                    0.0
-                    if not candidate_count
-                    else processed.adaface_ms
-                    * candidate_count
-                    / total_candidate_count,
-                )
-                stream.stage_metrics.add("matching_ms", item.match_ms)
+                if candidate_count:
+                    stream.stage_metrics.add(
+                        "adaface_ms",
+                        processed.adaface_ms * candidate_count / total_candidate_count,
+                    )
+                if item.match_ms > 0.0:
+                    stream.stage_metrics.add("matching_ms", item.match_ms)
                 exposure_started = time.perf_counter()
                 stream.latest_exposure = stream.exposure.observe(
                     packet.frame,
@@ -897,12 +895,15 @@ class ProductionEngine:
                 )
             self._service_passage(prepared)
             self.performance.notify_person_activity(any_person)
-            self._service_enrollment_gpu()
             self.global_metrics.add(
                 "batch_total_ms",
                 (time.perf_counter() - batch_started) * 1000.0,
             )
             self._release_inflight_packets()
+            if not self.scheduler.has_ready_batch():
+                self._service_recognition_gpu()
+            if not self.scheduler.has_ready_batch():
+                self._service_enrollment_gpu()
 
             now = time.monotonic()
             if now - last_status_at >= STATUS_INTERVAL_SECONDS:
@@ -940,6 +941,88 @@ class ProductionEngine:
         self._inflight_packets = []
         for packet in packets:
             packet.release()
+
+    def _service_recognition_gpu(self) -> bool:
+        """Use an idle GPU slot for at most one measured-sweet-spot B2 face batch."""
+        if self.face_embedder is None or not self.streams:
+            return False
+        slot_ids = list(SLOT_IDS)
+        start = self._next_recognition_stream_index % len(slot_ids)
+        ordered = slot_ids[start:] + slot_ids[:start]
+        self._next_recognition_stream_index = (start + 1) % len(slot_ids)
+
+        work: list[tuple[str, StreamRuntime, Any]] = []
+        for _round in range(RECOGNITION_BATCH_SIZE):
+            added = False
+            for slot_id in ordered:
+                candidate = self.streams[slot_id].recognition.pop_pending_candidate()
+                if candidate is None:
+                    continue
+                work.append((slot_id, self.streams[slot_id], candidate))
+                added = True
+                if len(work) >= RECOGNITION_BATCH_SIZE:
+                    break
+            if len(work) >= RECOGNITION_BATCH_SIZE or not added:
+                break
+        if not work:
+            return False
+
+        embed_started = time.perf_counter()
+        observations = self.face_embedder.embed_detections_batch(
+            [candidate.detection for _slot_id, _stream, candidate in work]
+        )
+        adaface_ms = (time.perf_counter() - embed_started) * 1000.0
+        if len(observations) != len(work):
+            raise RuntimeError("AdaFace did not return one observation per pending face")
+        share_ms = adaface_ms / len(work)
+        for (slot_id, stream, candidate), observation in zip(work, observations, strict=True):
+            match_started = time.perf_counter()
+            stream.recognition.resolve_candidate(candidate, observation)
+            stream.stage_metrics.add(
+                "matching_ms",
+                (time.perf_counter() - match_started) * 1000.0,
+            )
+            stream.stage_metrics.add("adaface_ms", share_ms)
+            state = candidate.evidence
+            if state.locked_label is not None:
+                self._resolve_passage_identity(
+                    slot_id=slot_id,
+                    track_id=candidate.track.track_id,
+                    label=state.locked_label,
+                    timestamp_ms=(
+                        candidate.timestamp_ms
+                        if candidate.timestamp_ms is not None
+                        else stream.latest_captured_at * 1_000.0
+                    ),
+                    confidence=state.locked_score or state.last_match_score,
+                )
+        return True
+
+    def _resolve_passage_identity(
+        self,
+        *,
+        slot_id: str,
+        track_id: int,
+        label: str,
+        timestamp_ms: float,
+        confidence: float | None,
+    ) -> None:
+        if self.passage is None:
+            return
+        self.passage.resolve_identity(
+            slot_id,
+            track_id,
+            label,
+            timestamp_ms=timestamp_ms,
+        )
+        if _passage_camera_role(self.streams[slot_id].device.role) == "inside":
+            self.passage.ensure_inside_identity(
+                label,
+                timestamp_ms=timestamp_ms,
+                confidence=confidence,
+                arrival_slot_id=slot_id,
+                arrival_track_id=track_id,
+            )
 
     def _service_enrollment_gpu(self) -> None:
         if self.face_embedder is None:
@@ -1037,24 +1120,17 @@ class ProductionEngine:
                 and snapshot.decision_status == "accepted"
                 and snapshot.decision_label
             ):
-                self.passage.resolve_identity(
-                    slot_id,
-                    track_id,
-                    snapshot.decision_label,
+                self._resolve_passage_identity(
+                    slot_id=slot_id,
+                    track_id=track_id,
+                    label=snapshot.decision_label,
                     timestamp_ms=snapshot.timestamp_ms,
+                    confidence=(
+                        snapshot.decision_score
+                        if snapshot.decision_score is not None
+                        else snapshot.confidence
+                    ),
                 )
-                camera_role = _passage_camera_role(self.streams[slot_id].device.role)
-                if camera_role == "inside":
-                    confidence = snapshot.decision_score
-                    if confidence is None:
-                        confidence = snapshot.confidence
-                    self.passage.ensure_inside_identity(
-                        snapshot.decision_label,
-                        timestamp_ms=snapshot.timestamp_ms,
-                        confidence=confidence,
-                        arrival_slot_id=slot_id,
-                        arrival_track_id=track_id,
-                    )
 
         self.global_metrics.add(
             "passage_ms",
@@ -1169,7 +1245,7 @@ class ProductionEngine:
                 if model_config is None
                 else model_config.topdown_pose_model
             ),
-            "topdown_pose_gate_floor_ratio_by_slot": (
+            "pose_gate_floor_ratio_by_slot": (
                 None
                 if self.tracker is None or not hasattr(self.tracker, "pose_gate_floor_ratios")
                 else {

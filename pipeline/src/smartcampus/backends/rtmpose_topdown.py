@@ -22,7 +22,7 @@ class _PoseCacheEntry:
     keypoints: PoseKeypoints
 
 
-RTMPOSE_CUDA_GRAPH_BATCHES = (1, 2, 4)
+RTMPOSE_CUDA_GRAPH_BATCHES = (1, 2, 4, 8)
 RTMPOSE_KEYPOINT_COUNT = 17
 RTMPOSE_PREPROCESS_WORKERS = 4
 
@@ -40,9 +40,9 @@ class RTMPoseCudaRunner:
     """Minimal RTMPose SimCC ONNX Runtime CUDA runner.
 
     The preprocessing/decoding matches the released MMPose/RTMLib 256x192
-    top-down contract. Same-tick crops use eagerly captured B1/B2/B4 CUDA
-    graphs; no work is held for a later tick. Crops always come from the
-    original decoded camera frame.
+    top-down contract. Same-tick crops use eagerly captured B1/B2/B4/B8 CUDA
+    graphs and greedily chunk larger groups without dropping work. Crops always
+    come from the original decoded camera frame.
     """
 
     def __init__(
@@ -100,10 +100,10 @@ class RTMPoseCudaRunner:
     def _batch_plan(count: int) -> tuple[int, ...]:
         remaining = max(0, int(count))
         batches: list[int] = []
-        while remaining:
-            batch_size = 4 if remaining >= 4 else 2 if remaining >= 2 else 1
-            batches.append(batch_size)
-            remaining -= batch_size
+        for batch_size in reversed(RTMPOSE_CUDA_GRAPH_BATCHES):
+            while remaining >= batch_size:
+                batches.append(batch_size)
+                remaining -= batch_size
         return tuple(batches)
 
     def _graph(self, batch_size: int) -> _CudaGraphState:
@@ -280,16 +280,15 @@ class RTMPoseCudaRunner:
 
 INSIDE_POSE_NEAR_FLOOR_RATIO = 0.76
 POSE_GATE_EDGE_MARGIN_RATIO = 0.01
+POSE_GATE_NEIGHBOR_MARGIN_RATIO = 0.15
 
 
 class RTMPoseTopDownTracker:
-    """Canonical detector/tracker adapter plus staggered RTMPose-T.
+    """Canonical detector/tracker adapter plus batched RTMPose-T.
 
-    Detection runs every ``detect_every`` model batches. On the in-between
-    batches FastTracker advances with an empty detection set and all eligible
-    ROIs from that tick are sent to RTMPose together. Fresh poses are cached for
-    at most ``pose_cache_frames`` and affine-remapped to the current bbox on
-    detector frames so recognition stays on the shared production seam.
+    Detection cadence and pose cadence remain configurable for experiments.
+    Production runs both every pair. Only doorway-relevant ROIs are posed on
+    gated streams; fresh poses are cached briefly for transient occlusion.
     """
 
     def __init__(
@@ -405,38 +404,53 @@ class RTMPoseTopDownTracker:
                 )
         return output
 
-    def _stream_pose_eligible(
+    def _pose_eligible_track_ids(
         self,
         stream_index: int,
         frame: np.ndarray,
         rois: dict[int, tuple[tuple[float, float, float, float], float]],
-    ) -> bool:
-        """Gate only clearly distant inside tracks; fail open everywhere else.
-
-        For the fixed SmartCampus camera geometry, bbox bottom is a better
-        ground-plane distance cue than person width/height.  If any person in
-        the stream is near, pose the whole group so a partially occluded rear
-        person is not dropped just because its detector box shrank.
-        """
+    ) -> set[int]:
+        """Keep near/edge tracks plus one directly overlapping rear neighbor."""
         ratio = self.pose_gate_floor_ratios.get(int(stream_index))
-        if ratio is None or not rois:
-            return bool(rois)
+        if ratio is None:
+            return set(rois)
+        if not rois:
+            return set()
+
         height, width = frame.shape[:2]
         floor_y = float(height) * ratio
         margin_x = max(1.0, float(width) * POSE_GATE_EDGE_MARGIN_RATIO)
         margin_y = max(1.0, float(height) * POSE_GATE_EDGE_MARGIN_RATIO)
-        for bbox, _score in rois.values():
-            x1, y1, x2, y2 = bbox
-            if y2 >= floor_y:
-                return True
+        direct = {
+            track_id
+            for track_id, (bbox, _score) in rois.items()
             if (
-                x1 <= margin_x
-                or y1 <= margin_y
-                or x2 >= float(width) - margin_x
-                or y2 >= float(height) - margin_y
-            ):
-                return True
-        return False
+                bbox[3] >= floor_y
+                or bbox[0] <= margin_x
+                or bbox[1] <= margin_y
+                or bbox[2] >= float(width) - margin_x
+                or bbox[3] >= float(height) - margin_y
+            )
+        }
+        selected = set(direct)
+        for track_id, (bbox, _score) in rois.items():
+            if track_id in selected:
+                continue
+            x1, y1, x2, y2 = bbox
+            width = max(1.0, x2 - x1)
+            for direct_id in direct:
+                sx1, sy1, sx2, sy2 = rois[direct_id][0]
+                neighbor_margin = POSE_GATE_NEIGHBOR_MARGIN_RATIO * min(
+                    width, max(1.0, sx2 - sx1)
+                )
+                if (
+                    min(x2 + neighbor_margin, sx2 + neighbor_margin)
+                    > max(x1 - neighbor_margin, sx1 - neighbor_margin)
+                    and min(y2, sy2) > max(y1, sy1)
+                ):
+                    selected.add(track_id)
+                    break
+        return selected
 
     @staticmethod
     def _remap_keypoints(
@@ -561,16 +575,18 @@ class RTMPoseTopDownTracker:
         pose_work: list[
             tuple[int, int, tuple[float, float, float, float], np.ndarray]
         ] = []
-        if run_pose:
-            for output_index, (stream_index, frame) in enumerate(
-                zip(stream_indices, frames, strict=True)
-            ):
-                stream_rois = rois_by_output[output_index]
-                if not self._stream_pose_eligible(int(stream_index), frame, stream_rois):
-                    continue
+        eligible_by_output: list[set[int]] = []
+        for output_index, (stream_index, frame) in enumerate(
+            zip(stream_indices, frames, strict=True)
+        ):
+            stream_rois = rois_by_output[output_index]
+            eligible = self._pose_eligible_track_ids(int(stream_index), frame, stream_rois)
+            eligible_by_output.append(eligible)
+            if run_pose:
                 pose_work.extend(
                     (int(stream_index), int(track_id), bbox, frame)
                     for track_id, (bbox, _score) in stream_rois.items()
+                    if track_id in eligible
                 )
 
         if pose_work:
@@ -596,12 +612,13 @@ class RTMPoseTopDownTracker:
             zip(stream_indices, base_results, strict=True)
         ):
             person_tracks: list[PersonTrack] = []
+            eligible = eligible_by_output[output_index]
             for track_id, (bbox_float, score) in rois_by_output[output_index].items():
                 key = (int(stream_index), int(track_id))
-                keypoints = fresh_poses.get(key)
+                keypoints = fresh_poses.get(key) if track_id in eligible else None
                 if keypoints is not None:
                     fresh_count += 1
-                else:
+                elif track_id in eligible:
                     keypoints = self._cached_pose(int(stream_index), int(track_id), bbox_float)
                     cached_count += int(keypoints is not None)
                 bbox = tuple(int(round(value)) for value in bbox_float)

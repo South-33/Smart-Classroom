@@ -29,10 +29,7 @@ def test_empty_payload_uses_production_defaults() -> None:
     assert config.model.topdown_adaptive_confirm is True
     assert config.model.face_det_size == (320, 320)
     assert config.model.face_backend == "adaface"
-    assert config.face.max_face_checks_per_track is None
     assert config.face.face_check_interval == 3
-    assert config.face.face_check_backoff_after == 3
-    assert config.face.face_check_max_interval == 24
     assert not hasattr(config, "doorway")
     assert not hasattr(config, "guest_memory")
     assert not hasattr(config, "liveness")
@@ -197,16 +194,6 @@ def test_unknown_device_profile_is_rejected() -> None:
             "requires model.yolo_task='detect'",
         ),
         ({"face": {"face_check_interval": 0}}, "face_check_interval"),
-        ({"face": {"face_check_backoff_after": 0}}, "face_check_backoff_after"),
-        (
-            {
-                "face": {
-                    "face_check_interval": 5,
-                    "face_check_max_interval": 4,
-                }
-            },
-            "face_check_max_interval",
-        ),
         (
             {
                 "face": {

@@ -29,6 +29,7 @@ or live qualification is still required before changing production.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 import json
 import math
@@ -63,6 +64,7 @@ from smartcampus.backends.adaface_embedder import AdaFaceEmbedder, _FaceDetectio
 from smartcampus.backends.pose_face_crop import (  # noqa: E402
     PoseFaceCalibration,
     pose_face_detection,
+    pose_face_geometry,
 )
 from smartcampus.backends.rtmpose_topdown import RTMPoseCudaRunner  # noqa: E402
 from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
@@ -729,6 +731,375 @@ def _benchmark_match(
     return results
 
 
+def _scenario(args: argparse.Namespace) -> dict[str, object]:
+    """Measure a realistic synthetic scene serially and with one-frame overlap.
+
+    The overlap keeps a single GPU owner and one CPU worker. It does not run
+    independent CUDA owners or add queues: current tracker work can overlap the
+    next detector call, and in the recognition stress path current face prep can
+    overlap the next detector while previous AdaFace overlaps current tracking.
+    """
+
+    config = load_config(args.config)
+    _override_model_paths(config, args)
+    pose_counts = parse_counts(args.pose_counts, minimum=0)
+    people = max(0, int(args.people))
+    face_candidates = max(0, int(args.face_candidates))
+    requested_adaface_faces = max(0, int(args.adaface_faces))
+    width, height = _parse_frame_size(args.frame_size)
+    streams = max(1, int(args.streams))
+    if streams != 2:
+        raise ValueError("scenario currently models the production two-camera batch")
+    if not config.model.topdown_pose_model:
+        raise ValueError("scenario requires a top-down pose model")
+
+    black_frames = [np.zeros((height, width, 3), dtype=np.uint8) for _ in range(streams)]
+    frame = _synthetic_texture(width, height)
+    frames = [frame for _ in range(streams)]
+    detector_frames = [prepare_detector_frame(item, config.model.detector_max_side) for item in black_frames]
+    records = _distribute_boxes(people, streams, width, height)
+
+    base: UltralyticsBatchedByteTracker | None = None
+    pose_runner: RTMPoseCudaRunner | None = None
+    embedder: AdaFaceEmbedder | None = None
+    try:
+        base = UltralyticsBatchedByteTracker(
+            model_name=config.model.yolo_model,
+            tracker_name=config.model.tracker,
+            confidence=config.model.person_confidence,
+            task=config.model.yolo_task,
+            detector_max_side=config.model.detector_max_side,
+            detector_iou=config.model.detector_iou,
+            stream_count=streams,
+            frame_rate=30,
+            frame_rates=[30] * streams,
+        )
+        pose_runner = RTMPoseCudaRunner(
+            config.model.topdown_pose_model,
+            input_size=config.model.topdown_pose_input,
+        )
+        if requested_adaface_faces > 0:
+            embedder = AdaFaceEmbedder(
+                det_size=config.model.face_det_size,
+                providers=config.model.face_providers,
+                model_path=config.model.adaface_model_path,
+                engine_path=config.model.adaface_engine_path,
+                face_config=config.face,
+            )
+
+        predict_kwargs: dict[str, Any] = {
+            "conf": base.confidence,
+            "classes": [0],
+            "max_det": 50,
+            "verbose": False,
+            "imgsz": tuple(int(value) for value in detector_frames[0].shape[:2]),
+        }
+        if base.detector_iou is not None:
+            predict_kwargs["iou"] = float(base.detector_iou)
+
+        gate = FaceQualityGate(config.face_quality)
+        calibration = PoseFaceCalibration()
+        fixed_detections = [
+            _synthetic_face_detection(index)
+            for index in range(requested_adaface_faces)
+        ]
+
+        def detector_once() -> None:
+            base.model.predict(detector_frames, **predict_kwargs)
+
+        def tracker_once() -> None:
+            base.track_frames(
+                frames,
+                stream_indices=list(range(streams)),
+                saved_detections=records,
+            )
+
+        points: list[dict[str, object]] = []
+        for pose_count in pose_counts:
+            pose_samples = [(frame, box) for box in _grid_boxes(pose_count, width, height)]
+            active_faces = min(face_candidates, pose_count)
+            face_tracks = [
+                _pose_track(index + 1, box)
+                for index, box in enumerate(_grid_boxes(active_faces, width, height))
+            ]
+            adaface_faces = min(requested_adaface_faces, active_faces)
+            selected_detections = fixed_detections[:adaface_faces]
+
+            def pose_once() -> None:
+                if pose_samples:
+                    pose_runner.infer_many(pose_samples)
+
+            def face_once() -> None:
+                for track in face_tracks:
+                    detection, _rejection = pose_face_detection(
+                        frame,
+                        track,
+                        config.face,
+                        calibration,
+                    )
+                    if detection is None:
+                        continue
+                    gate.evaluate(
+                        frame=frame,
+                        face_bbox=detection.bbox,
+                        face_crop=detection.crop,
+                        landmarks=detection.landmarks,
+                        geometry_already_validated=True,
+                    )
+
+            def face_harvest_once() -> None:
+                for track in face_tracks:
+                    geometry, _rejection = pose_face_geometry(
+                        track,
+                        frame.shape,
+                        config.face,
+                        calibration,
+                    )
+                    if geometry is None:
+                        continue
+                    x1, y1, x2, y2 = geometry.bbox
+                    _ = frame[y1:y2, x1:x2].copy()
+
+            def adaface_once() -> None:
+                if selected_detections:
+                    assert embedder is not None
+                    embedder.embed_detections_batch(selected_detections)
+
+            def serial_core() -> dict[str, float]:
+                started = time.perf_counter()
+                detector_once()
+                detector_ms = (time.perf_counter() - started) * 1000.0
+                started = time.perf_counter()
+                tracker_once()
+                tracker_ms = (time.perf_counter() - started) * 1000.0
+                started = time.perf_counter()
+                pose_once()
+                pose_ms = (time.perf_counter() - started) * 1000.0
+                return {
+                    "detector_ms": detector_ms,
+                    "tracker_ms": tracker_ms,
+                    "pose_ms": pose_ms,
+                }
+
+            base.reset()
+            serial_core_metrics = _measure(
+                serial_core,
+                warmup=args.warmup,
+                iterations=args.iterations,
+            )
+
+            def serial_core_with_harvest() -> dict[str, float]:
+                metrics = serial_core()
+                started = time.perf_counter()
+                face_harvest_once()
+                metrics["face_harvest_ms"] = (time.perf_counter() - started) * 1000.0
+                return metrics
+
+            base.reset()
+            serial_core_harvest_metrics = _measure(
+                serial_core_with_harvest,
+                warmup=args.warmup,
+                iterations=args.iterations,
+            )
+
+            base.reset()
+            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="synthetic-cpu") as worker:
+                detector_once()  # current detections are ready before steady-state timing
+
+                def overlap_core() -> dict[str, float]:
+                    started = time.perf_counter()
+                    tracker_future = worker.submit(tracker_once)
+                    detector_once()  # prepare the next camera pair while current tracking runs
+                    tracker_future.result()
+                    overlap_ms = (time.perf_counter() - started) * 1000.0
+                    started = time.perf_counter()
+                    pose_once()
+                    pose_ms = (time.perf_counter() - started) * 1000.0
+                    return {
+                        "tracker_plus_next_detector_ms": overlap_ms,
+                        "pose_ms": pose_ms,
+                    }
+
+                overlap_core_metrics = _measure(
+                    overlap_core,
+                    warmup=args.warmup,
+                    iterations=args.iterations,
+                )
+
+            def measure_background_face(operation: Callable[[], None]) -> dict[str, object]:
+                """Keep observation timing independent from one bounded face worker."""
+
+                base.reset()
+                timed: list[float] = []
+                skipped = 0
+                with (
+                    ThreadPoolExecutor(max_workers=1, thread_name_prefix="synthetic-track") as tracker_worker,
+                    ThreadPoolExecutor(max_workers=1, thread_name_prefix="synthetic-face") as face_worker,
+                ):
+                    detector_once()
+                    face_future = None
+
+                    def cycle(*, record: bool) -> None:
+                        nonlocal face_future, skipped
+                        started = time.perf_counter()
+                        tracker_future = tracker_worker.submit(tracker_once)
+                        detector_once()
+                        tracker_future.result()
+                        pose_once()
+                        elapsed_ms = (time.perf_counter() - started) * 1000.0
+                        if record:
+                            timed.append(elapsed_ms)
+                        if not face_tracks:
+                            return
+                        if face_future is not None and not face_future.done():
+                            if record:
+                                skipped += 1
+                            return
+                        if face_future is not None:
+                            face_future.result()
+                        face_future = face_worker.submit(operation)
+
+                    for _ in range(max(0, int(args.warmup))):
+                        cycle(record=False)
+                    if face_future is not None:
+                        face_future.result()
+                    face_future = None
+                    for _ in range(max(1, int(args.iterations))):
+                        cycle(record=True)
+                    if face_future is not None:
+                        face_future.result()
+
+                return {
+                    "wall_ms": _summary(timed),
+                    "face_jobs_submitted": len(timed) - skipped,
+                    "face_jobs_skipped_busy": skipped,
+                }
+
+            overlap_background_face_metrics = measure_background_face(face_once)
+            overlap_background_harvest_metrics = measure_background_face(face_harvest_once)
+
+            def serial_full() -> dict[str, float]:
+                started = time.perf_counter()
+                detector_once()
+                detector_ms = (time.perf_counter() - started) * 1000.0
+                started = time.perf_counter()
+                tracker_once()
+                tracker_ms = (time.perf_counter() - started) * 1000.0
+                started = time.perf_counter()
+                pose_once()
+                pose_ms = (time.perf_counter() - started) * 1000.0
+                started = time.perf_counter()
+                face_once()
+                face_ms = (time.perf_counter() - started) * 1000.0
+                started = time.perf_counter()
+                adaface_once()
+                adaface_ms = (time.perf_counter() - started) * 1000.0
+                return {
+                    "detector_ms": detector_ms,
+                    "tracker_ms": tracker_ms,
+                    "pose_ms": pose_ms,
+                    "face_ms": face_ms,
+                    "adaface_ms": adaface_ms,
+                }
+
+            base.reset()
+            serial_full_metrics = _measure(
+                serial_full,
+                warmup=args.warmup,
+                iterations=args.iterations,
+            )
+
+            base.reset()
+            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="synthetic-cpu") as worker:
+                detector_once()  # current detections ready
+                face_once()  # previous face opportunity ready for delayed AdaFace
+
+                def overlap_full() -> dict[str, float]:
+                    started = time.perf_counter()
+                    tracker_future = worker.submit(tracker_once)
+                    adaface_once()  # previous frame's saved face may lag one frame
+                    tracker_future.result()
+                    first_overlap_ms = (time.perf_counter() - started) * 1000.0
+
+                    started = time.perf_counter()
+                    pose_once()
+                    pose_ms = (time.perf_counter() - started) * 1000.0
+
+                    started = time.perf_counter()
+                    face_future = worker.submit(face_once)
+                    detector_once()  # next frame while current face evidence is prepared
+                    face_future.result()
+                    second_overlap_ms = (time.perf_counter() - started) * 1000.0
+                    return {
+                        "tracker_plus_previous_adaface_ms": first_overlap_ms,
+                        "pose_ms": pose_ms,
+                        "face_plus_next_detector_ms": second_overlap_ms,
+                    }
+
+                overlap_full_metrics = _measure(
+                    overlap_full,
+                    warmup=args.warmup,
+                    iterations=args.iterations,
+                )
+
+            points.append(
+                {
+                    "people": people,
+                    "pose_people": pose_count,
+                    "pose_batch_plan": list(pose_runner._batch_plan(pose_count)),
+                    "face_candidates": active_faces,
+                    "adaface_faces": adaface_faces,
+                    "serial_core": serial_core_metrics,
+                    "serial_core_with_face_harvest": serial_core_harvest_metrics,
+                    "overlap_core": overlap_core_metrics,
+                    "overlap_core_with_background_face_prep": overlap_background_face_metrics,
+                    "overlap_core_with_background_face_harvest": overlap_background_harvest_metrics,
+                    "serial_with_recognition_stress": serial_full_metrics,
+                    "overlap_with_recognition_stress": overlap_full_metrics,
+                }
+            )
+
+        return {
+            "schema_version": 1,
+            "benchmark": "synthetic_full_frame_scenario",
+            "config": str(Path(args.config).expanduser().resolve()),
+            "scenario": {
+                "streams": streams,
+                "people": people,
+                "pose_counts": list(pose_counts),
+                "face_candidates": face_candidates,
+                "requested_adaface_faces": requested_adaface_faces,
+                "frame_size": [width, height],
+            },
+            "method": {
+                "warmup": int(args.warmup),
+                "iterations": int(args.iterations),
+                "real_video_or_identity_data": False,
+                "production_model_owners": True,
+                "tracker_input": "injected synthetic detections distributed across both cameras",
+                "overlap": "one CPU worker plus one GPU-owner calling thread; one-frame bounded lead/lag only",
+            },
+            "points": points,
+            "resources": {
+                "process_max_rss_mib": _process_rss_mib(),
+                "cuda": _cuda_memory(),
+            },
+            "limitations": [
+                "This is a compute/throughput benchmark, not an accuracy benchmark.",
+                "YOLO runs on synthetic empty frames, so object-dependent NMS/postprocess cost is not represented by the detector result itself; tracker load is injected separately.",
+                "The recognition-stress path intentionally prepares every requested face candidate and embeds the requested AdaFace batch every cycle; current production recognition is usually lighter.",
+                "The overlap path is benchmark-only and does not change production scheduling.",
+            ],
+        }
+    finally:
+        if pose_runner is not None:
+            pose_runner.close()
+        if embedder is not None:
+            embedder.close()
+        if base is not None:
+            base.reset()
+
+
 def _process_rss_mib() -> float | None:
     if resource is None:
         return None
@@ -1127,6 +1498,55 @@ def _benchmark_parser(subparsers: Any) -> None:
     parser.set_defaults(command="benchmark")
 
 
+def _scenario_parser(subparsers: Any) -> None:
+    parser = subparsers.add_parser(
+        "scenario",
+        help="Benchmark one synthetic full-frame scene serially and with minimal CPU/GPU overlap.",
+    )
+    default_config = (
+        Path(".codex/jetson_production_config.json")
+        if Path(".codex/jetson_production_config.json").is_file()
+        else Path("config.json")
+    )
+    parser.add_argument("--config", type=Path, default=default_config)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("output/benchmarks/synthetic-full-frame-scenario.json"),
+    )
+    parser.add_argument("--people", type=int, default=20)
+    parser.add_argument("--pose-counts", default="4,6,8,10")
+    parser.add_argument("--face-candidates", type=int, default=4)
+    parser.add_argument("--adaface-faces", type=int, default=2)
+    parser.add_argument("--streams", type=int, default=2)
+    parser.add_argument("--frame-size", default="1920x1080")
+    parser.add_argument("--warmup", type=int, default=8)
+    parser.add_argument("--iterations", type=int, default=30)
+    parser.add_argument(
+        "--print-json",
+        action="store_true",
+        help="Also print the full JSON report.",
+    )
+    parser.add_argument(
+        "--manage-engine",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Stop and restore smartcampus-engine.service automatically on Jetson.",
+    )
+    parser.add_argument(
+        "--performance-profile",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Hold the qualified Jetson benchmark clock profile while measuring.",
+    )
+    parser.add_argument("--yolo-model", type=Path)
+    parser.add_argument("--tracker-config", type=Path)
+    parser.add_argument("--pose-model", type=Path)
+    parser.add_argument("--adaface-model", type=Path)
+    parser.add_argument("--adaface-engine", type=Path)
+    parser.set_defaults(command="scenario")
+
+
 def _plan_parser(subparsers: Any) -> None:
     parser = subparsers.add_parser(
         "plan",
@@ -1156,6 +1576,7 @@ def _arguments() -> argparse.Namespace:
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     _benchmark_parser(subparsers)
+    _scenario_parser(subparsers)
     _plan_parser(subparsers)
     return parser.parse_args()
 
@@ -1202,6 +1623,51 @@ def _print_benchmark_summary(result: dict[str, object]) -> None:
             )
 
 
+def _print_scenario_summary(result: dict[str, object]) -> None:
+    points = result.get("points")
+    if not isinstance(points, list):
+        return
+    print("\nSynthetic full-frame scenario")
+    for point in points:
+        if not isinstance(point, dict):
+            continue
+        pose_people = point.get("pose_people")
+        plan = point.get("pose_batch_plan")
+        print(f"\npose_people={pose_people} plan={plan}")
+        for name in (
+            "serial_core",
+            "overlap_core",
+            "overlap_core_with_background_face_prep",
+            "overlap_core_with_background_face_harvest",
+            "serial_with_recognition_stress",
+            "overlap_with_recognition_stress",
+        ):
+            metrics = point.get(name)
+            wall = metrics.get("wall_ms") if isinstance(metrics, dict) else None
+            if not isinstance(wall, dict):
+                continue
+            p50 = wall.get("p50_ms")
+            p95 = wall.get("p95_ms")
+            p99 = wall.get("p99_ms")
+            mean = wall.get("mean_ms")
+            if not all(isinstance(value, (int, float)) for value in (p50, p95, p99, mean)):
+                continue
+            capacity = 1000.0 / float(mean) if float(mean) > 0.0 else 0.0
+            suffix = ""
+            if name in {
+                "overlap_core_with_background_face_prep",
+                "overlap_core_with_background_face_harvest",
+            }:
+                suffix = (
+                    f"  face_jobs_skipped={int(metrics.get('face_jobs_skipped_busy', 0))}"
+                )
+            print(
+                f"  {name}: p50={float(p50):.3f} ms  "
+                f"p95={float(p95):.3f} ms  p99={float(p99):.3f} ms  "
+                f"mean_capacity={capacity:.2f} pairs/s{suffix}"
+            )
+
+
 def _run_benchmark_command(args: argparse.Namespace) -> int:
     previous_hold = os.environ.get("SMARTCAMPUS_JETSON_PERFORMANCE_HOLD")
     lease = JetsonPerformanceLease(enabled=bool(args.performance_profile))
@@ -1219,7 +1685,7 @@ def _run_benchmark_command(args: argparse.Namespace) -> int:
                     time.sleep(0.05)
                 if not lease.boosted:
                     raise RuntimeError("Jetson performance profile did not reach boosted state")
-            result = _benchmark(args)
+            result = _scenario(args) if args.command == "scenario" else _benchmark(args)
             result["performance_profile"] = {
                 "requested": bool(args.performance_profile),
                 "acquired": acquired,
@@ -1227,7 +1693,10 @@ def _run_benchmark_command(args: argparse.Namespace) -> int:
             }
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")
-            _print_benchmark_summary(result)
+            if args.command == "scenario":
+                _print_scenario_summary(result)
+            else:
+                _print_benchmark_summary(result)
             if args.print_json:
                 print("\nFull JSON:")
                 print(json.dumps(result, indent=2))
@@ -1250,7 +1719,7 @@ def _run_plan_command(args: argparse.Namespace) -> int:
 
 def main() -> int:
     args = _arguments()
-    if args.command == "benchmark":
+    if args.command in {"benchmark", "scenario"}:
         return _run_benchmark_command(args)
     if args.command == "plan":
         return _run_plan_command(args)

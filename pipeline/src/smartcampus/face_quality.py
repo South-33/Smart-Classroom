@@ -32,6 +32,7 @@ class FaceQualityGate:
         face_crop: np.ndarray,
         landmarks: np.ndarray | None = None,
         geometry_already_validated: bool = False,
+        source_frame_shape: tuple[int, ...] | None = None,
     ) -> FaceQualityResult:
         if not self.config.enabled:
             return FaceQualityResult(
@@ -46,7 +47,11 @@ class FaceQualityGate:
         bbox_width = max(0, int(x2 - x1))
         bbox_height = max(0, int(y2 - y1))
         min_face_side = min(bbox_width, bbox_height)
-        frame_height, frame_width = frame.shape[:2]
+        frame_height, frame_width = (
+            frame.shape[:2]
+            if source_frame_shape is None
+            else source_frame_shape[:2]
+        )
 
         points = _as_landmarks(landmarks)
         eye_distance = _inter_eye_distance(points)

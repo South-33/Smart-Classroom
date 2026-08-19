@@ -328,7 +328,7 @@ def test_pose_mode_does_not_retry_scrfd_after_pose_quality_rejection(monkeypatch
     assert prepared.face_path_metrics["scrfd_fallbacks"] == 0.0
 
 
-def test_low_quality_face_retry_backs_off_after_initial_attempts() -> None:
+def test_low_quality_face_retry_uses_fixed_cadence() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
     config.model.yolo_task = "detect"
@@ -348,11 +348,11 @@ def test_low_quality_face_retry_backs_off_after_initial_attempts() -> None:
         )
         assert prepared.candidates == []
 
-    assert source.detect_calls == 5
+    assert source.detect_calls == 10
     assert pipeline.states[7].face_checks == 0
 
 
-def test_unmatched_face_retry_backs_off_adaface_work() -> None:
+def test_unmatched_face_retry_uses_fixed_cadence() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
     config.model.yolo_task = "detect"
@@ -384,9 +384,8 @@ def test_unmatched_face_retry_backs_off_adaface_work() -> None:
         if prepared.candidates:
             pipeline.resolve(prepared, [_observation()])
 
-    assert source.detect_calls == 5
-    assert pipeline.states[7].face_checks == 5
-    assert pipeline.states[7].failed_face_checks == 5
+    assert source.detect_calls == 10
+    assert pipeline.states[7].face_checks == 10
 
 
 def test_strong_match_progress_keeps_fast_identity_cadence() -> None:
@@ -426,7 +425,60 @@ def test_strong_match_progress_keeps_fast_identity_cadence() -> None:
 
     assert candidate_frames == [1, 4, 7]
     assert pipeline.states[7].locked_label == "Known"
-    assert pipeline.states[7].failed_face_checks == 0
+
+
+def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="pose",
+        calibration=PoseFaceCalibration(),
+    )
+    config = default_app_config()
+    config.face.face_check_interval = 1
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    tracks = [
+        replace(_track(), track_id=7, bbox=(0, 100, 150, 650), pose_keypoints=None),
+        replace(_track(), track_id=8),
+    ]
+
+    prepared = pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        tracks,
+        frame_index=1,
+        timestamp_ms=33.0,
+    )
+
+    assert prepared.candidates == []
+    assert prepared.face_attempts == 0
+    assert pipeline.pending_face_count() == 1
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    assert candidate.track.track_id == 8
+    assert source.detect_calls == 0
+
+
+def test_saved_pose_face_survives_track_disappearance_until_adaface_runs() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    embedder = PoseKeypointFaceEmbedder(source, mode="pose")
+    config = default_app_config()
+    config.face.face_check_interval = 1
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    pipeline.prepare(frame, [], frame_index=2, timestamp_ms=66.0)
+
+    assert pipeline.pending_face_count() == 1
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    assert candidate.track.track_id == 7
 
 
 def test_face_attempt_budget_rotates_fairly_across_unlocked_tracks() -> None:

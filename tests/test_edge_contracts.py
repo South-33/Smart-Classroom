@@ -134,7 +134,6 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.recognition.face_path_mode == "pose"
     assert config.recognition.pose_calibration_path is None
     assert config.recognition.pose_max_nose_offset_ratio == 0.58
-    assert config.recognition.max_face_attempts_per_batch == 1
 
 
 def test_runtime_model_overrides_are_validated_without_mutating_base_config(

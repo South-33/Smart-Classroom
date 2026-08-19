@@ -47,6 +47,30 @@ ADAFACE_LANDMARKS = np.asarray(
 
 
 @dataclass(frozen=True, slots=True)
+class PoseFaceGeometry:
+    """Cheap pose-derived face geometry before pixels are aligned or scored."""
+
+    bbox: tuple[int, int, int, int]
+    confidence: float
+    source_landmarks: np.ndarray
+    landmarks: np.ndarray
+    transform: np.ndarray
+
+
+@dataclass(frozen=True, slots=True)
+class PoseFaceOpportunity:
+    """Small copied face ROI plus pose geometry for deferred recognition."""
+
+    bbox: tuple[int, int, int, int]
+    frame_shape: tuple[int, int, int]
+    confidence: float
+    landmarks: np.ndarray
+    transform: np.ndarray
+    crop: np.ndarray
+    score: float
+
+
+@dataclass(frozen=True, slots=True)
 class PoseFaceCalibration:
     """Geometry and confidence gates for a pose-derived face candidate."""
 
@@ -290,6 +314,29 @@ def predict_three_point_landmarks(
     return None if solved is None else solved[1]
 
 
+def _solve_calibrated_pose(
+    source_landmarks: np.ndarray,
+    person_bbox: tuple[int, int, int, int],
+    calibration: PoseFaceCalibration,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Return the alignment transform and five landmarks without touching pixels."""
+    ordered = _normalize_eye_nose(np.asarray(source_landmarks, dtype=np.float32))
+    if ordered is None:
+        return None
+    source, _confidence = ordered
+    predicted = calibration.predict_landmarks(source, person_bbox)
+    if predicted is None:
+        return _solve_three_point_landmarks(source, calibration)
+    transform, _inliers = cv2.estimateAffinePartial2D(
+        predicted,
+        ADAFACE_LANDMARKS,
+        method=cv2.LMEDS,
+    )
+    if transform is None or not np.isfinite(transform).all():
+        return _solve_three_point_landmarks(source, calibration)
+    return transform, predicted.astype(np.float32)
+
+
 def align_from_calibrated_pose(
     frame: np.ndarray,
     source_landmarks: np.ndarray,
@@ -297,20 +344,10 @@ def align_from_calibrated_pose(
     calibration: PoseFaceCalibration,
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """Align with an optional pose-to-five-point calibration model."""
-    ordered = _normalize_eye_nose(np.asarray(source_landmarks, dtype=np.float32))
-    if ordered is None:
+    solved = _solve_calibrated_pose(source_landmarks, person_bbox, calibration)
+    if solved is None:
         return None
-    source, _confidence = ordered
-    predicted = calibration.predict_landmarks(source, person_bbox)
-    if predicted is None:
-        return align_from_three_points(frame, source, calibration)
-    transform, _inliers = cv2.estimateAffinePartial2D(
-        predicted,
-        ADAFACE_LANDMARKS,
-        method=cv2.LMEDS,
-    )
-    if transform is None or not np.isfinite(transform).all():
-        return align_from_three_points(frame, source, calibration)
+    transform, predicted = solved
     aligned = cv2.warpAffine(
         frame,
         transform,
@@ -342,13 +379,13 @@ def _predicted_face_bbox(
     return box if box[2] > box[0] and box[3] > box[1] else None
 
 
-def pose_face_detection(
-    frame: np.ndarray,
+def pose_face_geometry(
     track: PersonTrack,
+    frame_shape: tuple[int, ...],
     face_config: FaceConfig,
     calibration: PoseFaceCalibration | None = None,
-) -> tuple[_FaceDetection | None, str | None]:
-    """Create an AdaFace-compatible candidate without invoking SCRFD."""
+) -> tuple[PoseFaceGeometry | None, str | None]:
+    """Validate pose landmarks and solve face geometry without touching pixels."""
     calibration = calibration or PoseFaceCalibration()
     ordered = _ordered_pose_eye_nose(track.pose_keypoints)
     if ordered is None:
@@ -385,39 +422,136 @@ def pose_face_detection(
         if disagreement > calibration.max_calibration_disagreement_ratio:
             return None, "Pose calibration disagreement exceeds gate"
 
-    aligned_result = align_from_calibrated_pose(
-        frame,
-        source,
-        track.bbox,
-        calibration,
-    )
-    if aligned_result is None:
+    solved = _solve_calibrated_pose(source, track.bbox, calibration)
+    if solved is None:
         return None, "Pose face alignment unavailable"
-    aligned, landmarks = aligned_result
-    bbox = _predicted_face_bbox(landmarks, eye_span, frame.shape)
+    transform, landmarks = solved
+    bbox = _predicted_face_bbox(landmarks, eye_span, frame_shape)
     if bbox is None:
         return None, "Pose face box unavailable"
-    x1, y1, x2, y2 = bbox
+    return (
+        PoseFaceGeometry(
+            bbox=bbox,
+            confidence=float(confidence.min()),
+            source_landmarks=source,
+            landmarks=landmarks,
+            transform=transform,
+        ),
+        None,
+    )
+
+
+def harvest_pose_face(
+    frame: np.ndarray,
+    track: PersonTrack,
+    face_config: FaceConfig,
+    calibration: PoseFaceCalibration | None = None,
+) -> tuple[PoseFaceOpportunity | None, str | None]:
+    """Copy only the pose-derived face ROI so recognition can finish later."""
+    geometry, rejection = pose_face_geometry(
+        track,
+        frame.shape,
+        face_config,
+        calibration,
+    )
+    if geometry is None:
+        return None, rejection
+    x1, y1, x2, y2 = geometry.bbox
+    crop = frame[y1:y2, x1:x2].copy()
+    if crop.size == 0:
+        return None, "Pose face crop unavailable"
+    transform = np.asarray(geometry.transform, dtype=np.float64).copy()
+    transform[:, 2] += transform[:, 0] * x1 + transform[:, 1] * y1
+    eye_span = float(np.linalg.norm(geometry.source_landmarks[0] - geometry.source_landmarks[1]))
+    return (
+        PoseFaceOpportunity(
+            bbox=geometry.bbox,
+            frame_shape=tuple(int(value) for value in frame.shape),
+            confidence=geometry.confidence,
+            landmarks=geometry.landmarks,
+            transform=transform,
+            crop=crop,
+            score=geometry.confidence * eye_span,
+        ),
+        None,
+    )
+
+
+def materialize_pose_face(
+    opportunity: PoseFaceOpportunity,
+    face_config: FaceConfig,
+) -> _FaceDetection:
+    """Finish alignment/image metrics from a previously copied face ROI."""
+    aligned = cv2.warpAffine(
+        opportunity.crop,
+        opportunity.transform,
+        (112, 112),
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=0.0,
+    )
+    x1, y1, x2, y2 = opportunity.bbox
+    face_size = min(x2 - x1, y2 - y1)
+    pose = estimate_face_pose(
+        opportunity.landmarks,
+        opportunity.frame_shape[:2],
+        face_size,
+        face_config.enrollment_pose,
+    )
+    return _FaceDetection(
+        bbox=opportunity.bbox,
+        confidence=opportunity.confidence,
+        blur_score=float(blur_score(opportunity.crop)),
+        brightness_score=float(brightness_score(opportunity.crop)),
+        crop=opportunity.crop,
+        aligned=aligned,
+        pose=pose,
+        landmarks=opportunity.landmarks,
+    )
+
+
+def pose_face_detection(
+    frame: np.ndarray,
+    track: PersonTrack,
+    face_config: FaceConfig,
+    calibration: PoseFaceCalibration | None = None,
+) -> tuple[_FaceDetection | None, str | None]:
+    """Create an AdaFace-compatible candidate without invoking SCRFD."""
+    geometry, rejection = pose_face_geometry(
+        track,
+        frame.shape,
+        face_config,
+        calibration,
+    )
+    if geometry is None:
+        return None, rejection
+    aligned = cv2.warpAffine(
+        frame,
+        geometry.transform,
+        (112, 112),
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=0.0,
+    )
+    x1, y1, x2, y2 = geometry.bbox
     crop = frame[y1:y2, x1:x2]
     if crop.size == 0:
         return None, "Pose face crop unavailable"
     face_size = min(x2 - x1, y2 - y1)
     pose = estimate_face_pose(
-        landmarks,
+        geometry.landmarks,
         frame.shape[:2],
         face_size,
         face_config.enrollment_pose,
     )
     return (
         _FaceDetection(
-            bbox=bbox,
-            confidence=float(confidence.min()),
+            bbox=geometry.bbox,
+            confidence=geometry.confidence,
             blur_score=float(blur_score(crop)),
             brightness_score=float(brightness_score(crop)),
             crop=crop,
             aligned=aligned,
             pose=pose,
-            landmarks=landmarks,
+            landmarks=geometry.landmarks,
         ),
         None,
     )
@@ -527,6 +661,36 @@ class PoseKeypointFaceEmbedder:
             "fallback_quality_rejected": self.fallback_quality_rejected,
             "fallback_reasons": dict(self.fallback_reasons),
         }
+
+    def harvest_for_track(
+        self,
+        frame: np.ndarray,
+        track: PersonTrack,
+    ) -> tuple[PoseFaceOpportunity | None, str | None]:
+        """Preserve a cheap pose-derived face opportunity for later AdaFace work."""
+        self._reset_last_call()
+        self.pose_attempts += 1
+        calibration = self.calibration.for_stream(self.stream_index)
+        started = time.perf_counter()
+        opportunity, rejection = harvest_pose_face(
+            frame,
+            track,
+            self.face_config,
+            calibration,
+        )
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        self.last_pose_detection_ms = elapsed_ms
+        self.pose_detection_ms += elapsed_ms
+        self.pose_detection_samples += 1
+        self.last_selected_path = "pose"
+        if opportunity is None:
+            self.pose_rejected += 1
+        else:
+            self.pose_accepted += 1
+        return opportunity, rejection
+
+    def materialize_opportunity(self, opportunity: PoseFaceOpportunity) -> _FaceDetection:
+        return materialize_pose_face(opportunity, self.face_config)
 
     def detect_best_for_track(
         self,

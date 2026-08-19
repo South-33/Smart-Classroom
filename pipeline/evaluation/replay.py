@@ -985,9 +985,8 @@ def _arguments() -> argparse.Namespace:
         type=int,
         default=0,
         help=(
-            "Bound face candidate attempts across both streams; zero keeps "
-            "explicit experimental paths unbounded, while production reads "
-            "the deployed policy."
+            "Benchmark-only bound on direct face candidate attempts across both "
+            "streams; zero leaves the experimental replay path unbounded."
         ),
     )
     parser.add_argument(
@@ -1138,13 +1137,6 @@ def _resolve_face_path(
     return str(production_config.recognition.face_path_mode)
 
 
-def _resolve_face_attempt_budget(requested: int, production_config: Any) -> int:
-    """Use production policy unless the replay explicitly requests a positive override."""
-    if requested > 0:
-        return int(requested)
-    return int(production_config.recognition.max_face_attempts_per_batch)
-
-
 def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     _assert_engine_stopped()
     started_wall_time = time.time()
@@ -1192,10 +1184,6 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             args.pose_max_nose_offset_ratio = production_config.recognition.pose_max_nose_offset_ratio
             args.pose_max_calibration_disagreement_ratio = (
                 production_config.recognition.pose_max_calibration_disagreement_ratio
-            )
-            args.max_face_attempts_per_batch = _resolve_face_attempt_budget(
-                args.max_face_attempts_per_batch,
-                production_config,
             )
     captures = [cv2.VideoCapture(str(path)) for path in (args.video_a, args.video_b)]
     if not all(capture.isOpened() for capture in captures):

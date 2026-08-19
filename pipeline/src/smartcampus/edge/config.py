@@ -50,7 +50,6 @@ class RecognitionPolicy:
     pose_min_eye_span_ratio: float = 0.025
     pose_max_nose_offset_ratio: float | None = 0.58
     pose_max_calibration_disagreement_ratio: float | None = None
-    max_face_attempts_per_batch: int = 1
 
     def __post_init__(self) -> None:
         if self.face_path_mode != CANONICAL_FACE_PATH_MODE:
@@ -61,8 +60,6 @@ class RecognitionPolicy:
             raise ValueError("recognition pose keypoint confidence must be in (0, 1]")
         if self.pose_min_eye_span_ratio < 0.0:
             raise ValueError("recognition pose eye span ratio must be non-negative")
-        if self.max_face_attempts_per_batch < 1:
-            raise ValueError("recognition max face attempts per batch must be positive")
         for name, value in (
             ("pose_max_nose_offset_ratio", self.pose_max_nose_offset_ratio),
             (
@@ -215,9 +212,6 @@ def production_payload_from_legacy(payload: Mapping[str, Any]) -> dict[str, Any]
             "pose_max_calibration_disagreement_ratio": recognition.get(
                 "pose_max_calibration_disagreement_ratio"
             ),
-            "max_face_attempts_per_batch": int(
-                recognition.get("max_face_attempts_per_batch", 1)
-            ),
         },
         "engine": {
             "pair_rate_fraction": 1.0,
@@ -331,9 +325,6 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             None
             if recognition.get("pose_max_calibration_disagreement_ratio") is None
             else float(recognition["pose_max_calibration_disagreement_ratio"])
-        ),
-        max_face_attempts_per_batch=int(
-            recognition.get("max_face_attempts_per_batch", 1)
         ),
     )
     if recognition_policy.pose_calibration_path is not None and not Path(

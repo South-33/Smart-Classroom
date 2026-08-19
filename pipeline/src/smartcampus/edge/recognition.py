@@ -25,7 +25,6 @@ class IdentityEvidence:
     decision_reason: str = "Waiting for face evidence"
     scores_by_label: dict[str, list[float]] = field(default_factory=dict)
     face_checks: int = 0
-    failed_face_checks: int = 0
     last_check_sequence: int = -1
     last_face_frame_index: int = -1
     last_face_bbox: tuple[int, int, int, int] | None = None
@@ -115,6 +114,17 @@ class FaceCandidate:
     evidence: IdentityEvidence
     detection: Any
     selected_path: str = "scrfd"
+    frame_index: int | None = None
+    timestamp_ms: float | None = None
+
+
+@dataclass(slots=True)
+class PendingFace:
+    track: PersonTrack
+    evidence: IdentityEvidence
+    opportunity: Any
+    frame_index: int
+    timestamp_ms: float
 
 
 @dataclass(slots=True)
@@ -181,6 +191,9 @@ def _project_face(
     return result if result[2] > result[0] and result[3] > result[1] else None
 
 
+MAX_PENDING_FACES_PER_STREAM = 8
+
+
 class RecognitionPipeline:
     """Per-stream face recognition policy with shared model ownership."""
 
@@ -202,6 +215,7 @@ class RecognitionPipeline:
         self._matcher = enrollment_store.snapshot()
         self._store_revision = self._matcher.revision
         self._last_attempted_track_id: int | None = None
+        self._pending_faces: dict[int, PendingFace] = {}
 
     def _new_state(self) -> IdentityEvidence:
         state = IdentityEvidence(unknown_label=f"Unknown-{self._next_unknown}")
@@ -223,6 +237,13 @@ class RecognitionPipeline:
             state = self._new_state()
         else:
             _lost_at, _old_box, state = self._retired.pop(best_index)
+            for pending_track_id, pending in tuple(self._pending_faces.items()):
+                if pending.evidence is not state or pending_track_id == track.track_id:
+                    continue
+                self._pending_faces[track.track_id] = self._pending_faces.pop(
+                    pending_track_id
+                )
+                break
         self.states[track.track_id] = state
         return state
 
@@ -234,6 +255,7 @@ class RecognitionPipeline:
             for track_id, state in self.states.items()
         }
         self._retired.clear()
+        self._pending_faces.clear()
         self._matcher = self.enrollment_store.snapshot()
         self._store_revision = self._matcher.revision
 
@@ -273,38 +295,11 @@ class RecognitionPipeline:
     def _should_check(self, state: IdentityEvidence) -> bool:
         if state.locked_label is not None:
             return False
-        maximum = self.config.face.max_face_checks_per_track
-        if (
-            maximum is not None
-            and state.face_checks >= maximum
-            and not state.force_scrfd_next_check
-        ):
-            return False
-        base_interval = max(1, int(self.config.face.face_check_interval))
-        # A weak identity result from an otherwise usable pose crop should get
-        # one independent SCRFD recovery at the normal cadence rather than
-        # being pushed into exponential failure backoff.
-        if state.force_scrfd_next_check:
-            return (
-                state.last_check_sequence < 0
-                or self._sequence - state.last_check_sequence >= base_interval
-            )
-        interval = base_interval
-        backoff_after = max(1, int(self.config.face.face_check_backoff_after))
-        if state.failed_face_checks >= backoff_after:
-            shift = min(10, state.failed_face_checks - backoff_after + 1)
-            interval = min(
-                max(base_interval, int(self.config.face.face_check_max_interval)),
-                base_interval * (1 << shift),
-            )
+        interval = max(1, int(self.config.face.face_check_interval))
         return (
             state.last_check_sequence < 0
             or self._sequence - state.last_check_sequence >= interval
         )
-
-    @staticmethod
-    def _record_failed_check(state: IdentityEvidence) -> None:
-        state.failed_face_checks += 1
 
     def _detect_face(
         self,
@@ -409,6 +404,45 @@ class RecognitionPipeline:
             self.last_boxes[track.track_id] = track.bbox
             labels[track.track_id] = state.locked_label or state.unknown_label
 
+        harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)
+        if getattr(self.face_embedder, "mode", None) == "pose" and harvest_for_track is not None:
+            for track in tracks:
+                state = self.states[track.track_id]
+                if state.locked_label is not None or track.pose_keypoints is None:
+                    continue
+                harvest_started = time.perf_counter()
+                opportunity, rejection = harvest_for_track(frame, track)
+                elapsed_ms = (time.perf_counter() - harvest_started) * 1000.0
+                scrfd_ms += elapsed_ms
+                face_path_metrics["pose_face_ms"] += elapsed_ms
+                if opportunity is None:
+                    if track.track_id not in self._pending_faces:
+                        state.last_face_rejection = rejection
+                    continue
+                face_path_metrics["pose_candidates"] += 1.0
+                self._store_pending_face(
+                    track.track_id,
+                    PendingFace(
+                        track=track,
+                        evidence=state,
+                        opportunity=opportunity,
+                        frame_index=frame_index,
+                        timestamp_ms=timestamp_ms,
+                    ),
+                )
+            return PreparedRecognition(
+                frame_index=frame_index,
+                timestamp_ms=timestamp_ms,
+                tracks=tracks,
+                labels=labels,
+                candidates=[],
+                started_at=started_at,
+                scrfd_ms=scrfd_ms,
+                quality_ms=0.0,
+                face_path_metrics=face_path_metrics,
+                face_attempts=0,
+            )
+
         ordered_tracks = list(tracks)
         if self._last_attempted_track_id is not None:
             for index, track in enumerate(ordered_tracks):
@@ -418,6 +452,11 @@ class RecognitionPipeline:
         face_attempts = 0
         for track in ordered_tracks:
             state = self.states[track.track_id]
+            if (
+                getattr(self.face_embedder, "mode", None) == "pose"
+                and track.pose_keypoints is None
+            ):
+                continue
             if not self._should_check(state):
                 continue
             if face_attempt_budget is not None and face_attempts >= face_attempt_budget:
@@ -453,7 +492,6 @@ class RecognitionPipeline:
             state.last_check_sequence = self._sequence
             state.last_face_rejection = rejection
             if detection is None:
-                self._record_failed_check(state)
                 continue
 
             quality, face_bbox, landmarks = evaluate_quality(detection, offset)
@@ -518,7 +556,6 @@ class RecognitionPipeline:
             state.last_face_frame_index = frame_index
             if not quality.usable_for_face_id:
                 state.face_checks -= 1
-                self._record_failed_check(state)
                 state.last_face_rejection = (
                     "Face quality deferred: "
                     + (", ".join(quality.reasons) or "low quality")
@@ -533,6 +570,8 @@ class RecognitionPipeline:
                     selected_path=str(
                         getattr(self.face_embedder, "last_selected_path", "scrfd")
                     ),
+                    frame_index=frame_index,
+                    timestamp_ms=timestamp_ms,
                 )
             )
 
@@ -549,6 +588,120 @@ class RecognitionPipeline:
             face_attempts=face_attempts,
         )
 
+    def _store_pending_face(self, track_id: int, pending: PendingFace) -> None:
+        existing = self._pending_faces.get(track_id)
+        if existing is not None:
+            if pending.opportunity.score > existing.opportunity.score:
+                self._pending_faces[track_id] = pending
+            return
+        if len(self._pending_faces) >= MAX_PENDING_FACES_PER_STREAM:
+            worst_track_id, worst = min(
+                self._pending_faces.items(),
+                key=lambda item: item[1].opportunity.score,
+            )
+            if pending.opportunity.score <= worst.opportunity.score:
+                return
+            self._pending_faces.pop(worst_track_id, None)
+        self._pending_faces[track_id] = pending
+
+    def pending_face_count(self) -> int:
+        return len(self._pending_faces)
+
+    def pop_pending_candidate(self) -> FaceCandidate | None:
+        """Materialize one due best-face opportunity without retaining its source frame."""
+        if not self._pending_faces:
+            return None
+        track_ids = list(self._pending_faces)
+        if self._last_attempted_track_id in track_ids:
+            start = track_ids.index(self._last_attempted_track_id) + 1
+            track_ids = track_ids[start:] + track_ids[:start]
+        materialize = getattr(self.face_embedder, "materialize_opportunity", None)
+        if materialize is None:
+            return None
+        for track_id in track_ids:
+            pending = self._pending_faces.get(track_id)
+            if pending is None:
+                continue
+            state = pending.evidence
+            if not self._should_check(state):
+                if state.locked_label is not None:
+                    self._pending_faces.pop(track_id, None)
+                continue
+            self._last_attempted_track_id = track_id
+            self._pending_faces.pop(track_id, None)
+            detection = materialize(pending.opportunity)
+            quality = self.quality_gate.evaluate(
+                frame=pending.opportunity.crop,
+                face_bbox=pending.opportunity.bbox,
+                face_crop=detection.crop,
+                landmarks=pending.opportunity.landmarks,
+                geometry_already_validated=True,
+                source_frame_shape=pending.opportunity.frame_shape,
+            )
+            state.last_face_quality = quality.quality_score
+            state.last_face_confidence = detection.confidence
+            state.last_face_blur = detection.blur_score
+            state.last_face_brightness = detection.brightness_score
+            state.last_face_bbox = pending.opportunity.bbox
+            state.last_face_track_bbox = pending.track.bbox
+            state.last_face_frame_index = pending.frame_index
+            if not quality.usable_for_face_id:
+                state.last_face_rejection = (
+                    "Face quality deferred: "
+                    + (", ".join(quality.reasons) or "low quality")
+                )
+                continue
+            state.face_checks += 1
+            state.last_check_sequence = self._sequence
+            state.last_face_rejection = None
+            return FaceCandidate(
+                track=pending.track,
+                evidence=state,
+                detection=detection,
+                selected_path="pose",
+                frame_index=pending.frame_index,
+                timestamp_ms=pending.timestamp_ms,
+            )
+        return None
+
+    def resolve_candidate(
+        self,
+        candidate: FaceCandidate,
+        observation: FaceObservation,
+    ) -> None:
+        state = candidate.evidence
+        match = self._matcher.match(
+            observation.embedding,
+            self.config.face.match_threshold,
+            self.face_embedder.backend_id,
+        )
+        state.last_match_label = match.best_label
+        state.last_match_score = match.best_score
+        state.last_second_label = match.second_label
+        state.last_second_score = match.second_score
+        state.last_match_margin = match.score_margin
+        state.last_match_status = match.status
+        strong_identity_match = bool(
+            match.best_label is not None
+            and match.best_score is not None
+            and match.best_score >= self.config.face.match_threshold
+            and (
+                match.second_label is None
+                or match.score_margin is None
+                or match.score_margin >= self.config.face.match_margin
+            )
+        )
+        if (
+            candidate.selected_path == "pose"
+            and bool(getattr(self.face_embedder, "allows_scrfd_fallback", False))
+            and match.best_label is not None
+            and not strong_identity_match
+        ):
+            state.force_scrfd_next_check = True
+        elif candidate.selected_path == "pose" and strong_identity_match:
+            state.force_scrfd_next_check = False
+        self._apply_match(state, match)
+
     def resolve(
         self,
         prepared: PreparedRecognition,
@@ -558,43 +711,10 @@ class RecognitionPipeline:
             raise ValueError("Face observations do not match prepared candidates")
         match_started = time.perf_counter()
         for candidate, observation in zip(prepared.candidates, observations, strict=True):
-            state = candidate.evidence
-            match = self._matcher.match(
-                observation.embedding,
-                self.config.face.match_threshold,
-                self.face_embedder.backend_id,
+            self.resolve_candidate(candidate, observation)
+            prepared.labels[candidate.track.track_id] = (
+                candidate.evidence.locked_label or candidate.evidence.unknown_label
             )
-            state.last_match_label = match.best_label
-            state.last_match_score = match.best_score
-            state.last_second_label = match.second_label
-            state.last_second_score = match.second_score
-            state.last_match_margin = match.score_margin
-            state.last_match_status = match.status
-            strong_identity_match = bool(
-                match.best_label is not None
-                and match.best_score is not None
-                and match.best_score >= self.config.face.match_threshold
-                and (
-                    match.second_label is None
-                    or match.score_margin is None
-                    or match.score_margin >= self.config.face.match_margin
-                )
-            )
-            if (
-                candidate.selected_path == "pose"
-                and bool(getattr(self.face_embedder, "allows_scrfd_fallback", False))
-                and match.best_label is not None
-                and not strong_identity_match
-            ):
-                state.force_scrfd_next_check = True
-            elif candidate.selected_path == "pose" and strong_identity_match:
-                state.force_scrfd_next_check = False
-
-            if self._apply_match(state, match):
-                state.failed_face_checks = 0
-            else:
-                self._record_failed_check(state)
-            prepared.labels[candidate.track.track_id] = state.locked_label or state.unknown_label
         prepared.match_ms = (time.perf_counter() - match_started) * 1000.0
         return [
             self._snapshot(prepared, track)

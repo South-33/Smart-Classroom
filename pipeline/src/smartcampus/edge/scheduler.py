@@ -98,6 +98,11 @@ class LatestFrameScheduler:
         with self._condition:
             return self._latest.get(slot_id)
 
+    def has_ready_batch(self) -> bool:
+        """Return whether fresh camera work is ready without consuming it."""
+        with self._condition:
+            return bool(self._dispatch_ready())
+
     def set_slot_state(self, slot_id: str, state: str) -> None:
         if slot_id not in self._slot_states:
             raise KeyError(f"Unknown scheduler slot: {slot_id}")
