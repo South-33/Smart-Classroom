@@ -46,7 +46,11 @@ def _status(*, tracks=False, pending=0, event=None, memory="healthy", rate=29.0,
             slot: {
                 "processed": {"current_2s": rate},
                 "capture_health": {"ring_no_free_slots": ring},
-                "tracks": ([{"track_id": 1}] if tracks and slot == "A" else []),
+                "tracks": (
+                    [{"track_id": 1, "pose_keypoints": [[1.0, 1.0, 0.9]]}]
+                    if tracks and slot == "A"
+                    else []
+                ),
             }
             for slot in ("A", "B")
         },
@@ -102,11 +106,15 @@ def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, 
     assert recorder._seconds_until_next_work() == pytest.approx(0.05)
 
 
-def test_activity_promotes_people_pending_and_new_passage_events():
+def test_activity_promotes_doorway_people_pending_and_new_passage_events():
     active, reasons, event_ids = activity_from_status(_status(tracks=True))
     assert active
-    assert reasons == ("person_present",)
+    assert reasons == ("doorway_person",)
     assert event_ids == ()
+
+    far = _status()
+    far["streams"]["A"]["tracks"] = [{"track_id": 1, "pose_keypoints": None}]
+    assert activity_from_status(far) == (False, (), ())
 
     active, reasons, event_ids = activity_from_status(_status(pending=1))
     assert active
@@ -268,19 +276,19 @@ def test_event_promotes_recent_context_and_backfills_final_passage_id(tmp_path):
     recorder._rotate_background(62.0)
     third = recorder.current_session
 
-    recorder.event_reasons.add("person_present")
+    recorder.event_reasons.add("doorway_person")
     recorder._enter_event(70.0)
     event = recorder.current_session
     assert first is not None and second is not None and third is not None and event is not None
     assert load_json(first)["metadata"]["retention_class"] == RETENTION_BACKGROUND
-    assert load_json(second)["metadata"]["retention_class"] == RETENTION_CONTEXT
+    assert load_json(second)["metadata"]["retention_class"] == RETENTION_BACKGROUND
     assert load_json(third)["metadata"]["retention_class"] == RETENTION_CONTEXT
 
     recorder.event_ids.add("passage-9")
     recorder.event_reasons.add("passage_confirmed")
     recorder._enter_background(85.0)
 
-    for path in (second, third, event):
+    for path in (third, event):
         metadata = load_json(path)["metadata"]
         assert metadata["linked_event_ids"] == ["passage-9"]
         assert "passage_confirmed" in metadata["trigger_reasons"]
@@ -315,6 +323,30 @@ def test_service_mode_rotates_event_chunk_without_leaving_event_mode(tmp_path):
     recorder._close_session()
 
 
+def test_event_health_rate_change_rotates_writer_to_truthful_fps(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status()
+    recorder.mode = "event"
+    recorder.event_until = 120.0
+    recorder._event_group_id = "event-group"
+    recorder._last_health = RecorderHealthDecision(True, 5.0, ("memory_warning",))
+    recorder._start_session(0.0, RETENTION_EVENT, fps=10.0)
+    first = recorder.current_session
+
+    recorder._service_mode(1.0)
+
+    assert recorder.current_session is not None
+    assert recorder.current_session != first
+    assert recorder.recorder is not None
+    assert recorder.recorder.fps == 5.0
+    assert recorder._effective_fps == 5.0
+    recorder._close_session()
+
+
 def test_event_rotation_keeps_one_group_and_backfills_late_passage_ids(tmp_path):
     policy = _policy(tmp_path / "recordings", event_chunk_seconds=60.0)
     recorder = AutomaticRecorder(
@@ -325,7 +357,7 @@ def test_event_rotation_keeps_one_group_and_backfills_late_passage_ids(tmp_path)
     recorder.latest_status = _status()
     recorder.mode = "background"
     recorder._start_session(0.0, RETENTION_BACKGROUND)
-    recorder.event_reasons.add("person_present")
+    recorder.event_reasons.add("doorway_person")
     recorder._enter_event(10.0)
     first_event = recorder.current_session
     group_id = recorder._event_group_id

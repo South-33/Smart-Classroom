@@ -80,7 +80,7 @@ def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
     assert "MemoryMax=320M" in installer
     assert "MemorySwapMax=0" in installer
     assert "TasksMax=32" in installer
-    assert "SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=300" in installer
+    assert "SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=1800" in installer
 
 
 def test_health_probe_requires_current_running_telemetry() -> None:

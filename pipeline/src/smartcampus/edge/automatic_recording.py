@@ -96,13 +96,13 @@ def default_recorder_status_path() -> Path:
 class AutomaticRecordingPolicy:
     root: Path
     background_fps: float = 2.0
-    event_fps: float = 10.0
+    event_fps: float = 20.0
     degraded_event_fps: float = 5.0
-    background_chunk_seconds: float = 30.0
+    background_chunk_seconds: float = 300.0
     event_chunk_seconds: float = 300.0
     event_post_roll_seconds: float = 10.0
     status_poll_seconds: float = 0.25
-    retention_check_seconds: float = 300.0
+    retention_check_seconds: float = 1800.0
     health_suspend_seconds: float = 30.0
     throughput_suspend_fraction: float = 0.90
     throughput_degrade_fraction: float = 0.95
@@ -119,14 +119,14 @@ class AutomaticRecordingPolicy:
         return cls(
             root=default_automatic_recordings_dir(),
             background_fps=max(0.2, _float_env("SMARTCAMPUS_RECORDING_BACKGROUND_FPS", 2.0)),
-            event_fps=max(1.0, _float_env("SMARTCAMPUS_RECORDING_EVENT_FPS", 10.0)),
+            event_fps=max(1.0, _float_env("SMARTCAMPUS_RECORDING_EVENT_FPS", 20.0)),
             degraded_event_fps=max(
                 1.0,
                 _float_env("SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS", 5.0),
             ),
             background_chunk_seconds=max(
                 10.0,
-                _float_env("SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS", 30.0),
+                _float_env("SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS", 300.0),
             ),
             event_chunk_seconds=max(
                 30.0,
@@ -142,7 +142,7 @@ class AutomaticRecordingPolicy:
             ),
             retention_check_seconds=max(
                 30.0,
-                _float_env("SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS", 300.0),
+                _float_env("SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS", 1800.0),
             ),
             health_suspend_seconds=max(
                 5.0,
@@ -278,18 +278,23 @@ def activity_from_status(
 ) -> tuple[bool, tuple[str, ...], tuple[str, ...]]:
     """Return current activity and newly observed passage IDs.
 
-    Tracks/pending evidence keep an event recording alive. A newly emitted
-    confirmed or expired passage can start/extend the post-roll even if the
-    camera-local tracks have already disappeared from the latest status.
+    Doorway-relevant posed tracks/pending passage evidence keep an event
+    recording alive. A newly emitted confirmed or expired passage can
+    start/extend post-roll even after camera-local tracks disappear.
     """
     reasons: list[str] = []
     event_ids: list[str] = []
     streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
     if any(
-        isinstance(stream, Mapping) and bool(stream.get("tracks"))
+        isinstance(track, Mapping) and bool(track.get("pose_keypoints"))
         for stream in streams.values()
+        if isinstance(stream, Mapping)
+        for track in (stream.get("tracks") or ())
     ):
-        reasons.append("person_present")
+        # Production only attaches fresh/cached pose to doorway-relevant inside
+        # tracks; the outside camera poses everyone. Far seated classroom
+        # tracks therefore do not keep the recorder in event mode.
+        reasons.append("doorway_person")
 
     passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}
     if int(passage.get("pending") or 0) > 0:
@@ -365,12 +370,17 @@ class RecordingRetention:
             retention_class = _retention_class(manifest)
             if retention_class is None:
                 continue
+            cached_bytes = manifest.get("payload_bytes")
             all_sessions.append(
                 {
                     "path": session_dir,
                     "class": retention_class,
                     "started_at": str(manifest.get("started_at") or ""),
-                    "bytes": _directory_size(session_dir),
+                    "bytes": (
+                        int(cached_bytes)
+                        if isinstance(cached_bytes, int) and cached_bytes >= 0
+                        else _directory_size(session_dir)
+                    ),
                     "active": manifest.get("state") == "recording",
                 }
             )
@@ -497,7 +507,7 @@ class AutomaticRecorder:
         self.event_ids: set[str] = set()
         self.seen_event_ids: set[str] = set()
         self._seen_event_order: deque[str] = deque(maxlen=100)
-        self._background_history: deque[Path] = deque(maxlen=2)
+        self._background_history: deque[Path] = deque(maxlen=1)
         self._event_context_sessions: list[Path] = []
         self._event_recording_sessions: list[Path] = []
         self._event_group_id: str | None = None
@@ -615,20 +625,32 @@ class AutomaticRecorder:
 
         event_active = now < self.event_until
         target_mode = "event" if event_active else "background"
+        requested = (
+            self.policy.event_fps
+            if target_mode == "event"
+            else self.policy.background_fps
+        )
+        effective_fps = min(requested, health.max_fps)
         if self.mode != target_mode:
             if target_mode == "event":
-                self._enter_event(now)
+                self._enter_event(now, fps=effective_fps)
             else:
-                self._enter_background(now)
+                self._enter_background(now, fps=effective_fps)
+        elif self.recorder is not None and abs(self.recorder.fps - effective_fps) > 1e-6:
+            # VideoWriter FPS is fixed in the file header. Rotate when health
+            # changes the sampling rate so playback timing stays truthful.
+            if self.mode == "event":
+                self._rotate_event(now, fps=effective_fps)
+            else:
+                self._rotate_background(now, fps=effective_fps)
         elif self.mode == "background" and now - self.session_started_at >= self.policy.background_chunk_seconds:
-            self._rotate_background(now)
+            self._rotate_background(now, fps=effective_fps)
         elif self.mode == "event" and now - self.session_started_at >= self.policy.event_chunk_seconds:
-            self._rotate_event(now)
+            self._rotate_event(now, fps=effective_fps)
 
-        requested = self.policy.event_fps if self.mode == "event" else self.policy.background_fps
-        self._effective_fps = min(requested, health.max_fps)
+        self._effective_fps = effective_fps
 
-    def _enter_event(self, now: float) -> None:
+    def _enter_event(self, now: float, *, fps: float | None = None) -> None:
         closed = self._close_session()
         if closed is not None and _retention_class(load_manifest(closed)) == RETENTION_BACKGROUND:
             self._background_history.append(closed)
@@ -641,30 +663,41 @@ class AutomaticRecorder:
                 update_recording_metadata(context, self._event_link_metadata(RETENTION_CONTEXT))
             self._background_history.clear()
         self.mode = "event"
-        self._start_session(now, RETENTION_EVENT)
+        self._start_session(now, RETENTION_EVENT, fps=fps)
 
-    def _enter_background(self, now: float) -> None:
+    def _enter_background(self, now: float, *, fps: float | None = None) -> None:
         self._close_session()
         self._finalize_event_metadata()
         self.event_reasons.clear()
         self.event_ids.clear()
         self._event_group_id = None
         self.mode = "background"
-        self._start_session(now, RETENTION_BACKGROUND)
+        self._start_session(now, RETENTION_BACKGROUND, fps=fps)
 
-    def _rotate_background(self, now: float) -> None:
+    def _rotate_background(self, now: float, *, fps: float | None = None) -> None:
         closed = self._close_session()
         if closed is not None:
             self._background_history.append(closed)
-        self._start_session(now, RETENTION_BACKGROUND)
+        self._start_session(now, RETENTION_BACKGROUND, fps=fps)
 
-    def _rotate_event(self, now: float) -> None:
+    def _rotate_event(self, now: float, *, fps: float | None = None) -> None:
         self._close_session()
-        self._start_session(now, RETENTION_EVENT)
+        self._start_session(now, RETENTION_EVENT, fps=fps)
 
-    def _start_session(self, now: float, retention_class: str) -> None:
+    def _start_session(
+        self,
+        now: float,
+        retention_class: str,
+        *,
+        fps: float | None = None,
+    ) -> None:
         status = self.latest_status or {}
-        fps = self.policy.event_fps if retention_class == RETENTION_EVENT else self.policy.background_fps
+        if fps is None:
+            fps = (
+                self.policy.event_fps
+                if retention_class == RETENTION_EVENT
+                else self.policy.background_fps
+            )
         recorder = DualPreviewRecorder(self.policy.root, fps=fps, queue_size=2)
         metadata = {
             AUTOMATIC_METADATA_KEY: True,

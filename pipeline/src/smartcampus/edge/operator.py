@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 
 from .contracts import ControlRequest
 from .control import send_control_request
+from .kiosk_view import KioskView
 from ..preview_ipc import PreviewFrame, PreviewStreamReader, default_ipc_dir, read_status
 
 
@@ -46,10 +47,10 @@ ENGINE_STALE_SECONDS = 3.0
 LCD_MIRROR_WIDTH = 600
 LCD_MIRROR_HEIGHT = 1024
 OPERATOR_VNC_PORT = 5901
-ACTIVE_PREVIEW_INTERVAL_MS = 100
-IDLE_PREVIEW_INTERVAL_MS = 1000
+ACTIVE_PREVIEW_INTERVAL_MS = 42
+IDLE_PREVIEW_INTERVAL_MS = 5000
 ACTIVE_STATUS_INTERVAL_MS = 500
-IDLE_STATUS_INTERVAL_MS = 1000
+IDLE_STATUS_INTERVAL_MS = 5000
 VIEWER_PROBE_INTERVAL_MS = 1000
 
 STYLESHEET = """
@@ -432,16 +433,7 @@ class OperatorWindow(QMainWindow):
         self.engine_state = "offline"
         self.latest_previews: dict[str, PreviewFrame] = {}
         self.lcd_dialog: QDialog | None = None
-        self.lcd_preview_label: QLabel | None = None
-        self.lcd_layout: Any | None = None
-        self._lcd_render_signature: tuple[Any, ...] | None = None
-        self._lcd_render_pixmap: QPixmap | None = None
-        self._lcd_attendance_signature: tuple[Any, ...] | None = None
-        self._lcd_attendance_canvas: np.ndarray | None = None
-        self._lcd_profile_images: dict[str, np.ndarray | None] = {}
-        self._lcd_profile_loader: Callable[..., dict[str, np.ndarray | None]] | None = None
-        self._lcd_profile_signature: int = 0
-        self._lcd_profile_checked_at = 0.0
+        self.lcd_view: KioskView | None = None
         self.setWindowTitle("SmartCampus Operator")
         # This is the only window on the deliberately panel-free VNC desktop.
         # A minimized window otherwise leaves a black screen with no taskbar
@@ -786,17 +778,7 @@ class OperatorWindow(QMainWindow):
             label.setText("Waiting for preview")
 
     def _show_lcd_preview(self) -> None:
-        """Open a read-only mirror of the physical portrait kiosk display."""
-        if self.lcd_layout is None:
-            # Keep the normal operator startup lightweight. OpenCV and the
-            # portrait renderer are loaded only when the optional mirror is
-            # actually requested.
-            from . import kiosk_layout
-            from .profile_images import load_profile_images, profile_image_directory_signature
-
-            self.lcd_layout = kiosk_layout
-            self._lcd_profile_loader = load_profile_images
-            self._lcd_profile_signature = profile_image_directory_signature()
+        """Open the same lightweight portrait view used by the physical LCD."""
         if self.lcd_dialog is None:
             dialog = QDialog(self)
             dialog.setWindowTitle("SmartCampus LCD preview")
@@ -804,14 +786,12 @@ class OperatorWindow(QMainWindow):
             layout = QVBoxLayout(dialog)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(0)
-            label = QLabel("Waiting for kiosk preview", objectName="preview")
-            label.setAlignment(Qt.AlignCenter)
-            label.setFixedSize(LCD_MIRROR_WIDTH, LCD_MIRROR_HEIGHT)
-            layout.addWidget(label)
+            view = KioskView(width=LCD_MIRROR_WIDTH, height=LCD_MIRROR_HEIGHT)
+            layout.addWidget(view)
             dialog.adjustSize()
             dialog.setFixedSize(dialog.sizeHint())
             self.lcd_dialog = dialog
-            self.lcd_preview_label = label
+            self.lcd_view = view
         self.lcd_dialog.show()
         self.lcd_dialog.raise_()
         self.lcd_dialog.activateWindow()
@@ -819,104 +799,23 @@ class OperatorWindow(QMainWindow):
 
     def _refresh_lcd_preview(self) -> None:
         dialog = self.lcd_dialog
-        label = self.lcd_preview_label
-        if dialog is None or label is None or not dialog.isVisible():
+        view = self.lcd_view
+        if dialog is None or view is None or not dialog.isVisible():
             return
 
         status = self.last_status
         state = str((status or {}).get("state") or "offline")
-        now = time.monotonic()
-        if now - self._lcd_profile_checked_at >= 0.5:
-            self._lcd_profile_checked_at = now
-            from .profile_images import profile_image_directory_signature
-
-            profile_signature = profile_image_directory_signature()
-            if profile_signature != self._lcd_profile_signature:
-                self._lcd_profile_signature = profile_signature
-                self._lcd_profile_images = {}
-                self._lcd_attendance_signature = None
-                self._lcd_render_signature = None
-        attendance_signature = self.lcd_layout.attendance_signature(status)
-        signature = (
-            state,
-            tuple(
-                self.latest_previews[slot_id].sequence
-                if slot_id in self.latest_previews
-                else None
-                for slot_id in ("A", "B")
-            ),
-            self._lcd_profile_signature,
-            attendance_signature,
-        )
-        if signature == self._lcd_render_signature and self._lcd_render_pixmap is not None:
-            return
-
         engine_running = status is not None and state in {"starting", "running"}
         if not engine_running:
-            message = "PIPELINE STARTING" if state == "starting" else "PIPELINE OFFLINE"
-            canvas = self.lcd_layout.status_canvas(
-                self.lcd_layout.KIOSK_WIDTH,
-                self.lcd_layout.KIOSK_HEIGHT,
-                message,
+            view.set_camera_message(
+                "PIPELINE STARTING" if state == "starting" else "PIPELINE OFFLINE"
             )
+        elif not self.latest_previews:
+            view.set_camera_message("WAITING FOR CAMERA FRAMES")
         else:
-            frames = {
-                slot_id: (
-                    self.latest_previews[slot_id].frame
-                    if slot_id in self.latest_previews
-                    else None
-                )
-                for slot_id in ("A", "B")
-            }
-            if all(frame is None for frame in frames.values()):
-                canvas = self.lcd_layout.status_canvas(
-                    self.lcd_layout.KIOSK_WIDTH,
-                    self.lcd_layout.KIOSK_HEIGHT,
-                    "WAITING FOR CAMERA FRAMES",
-                )
-            else:
-                canvas = self.lcd_layout.portrait_canvas(
-                    frames,
-                    self.lcd_layout.KIOSK_WIDTH,
-                    self.lcd_layout.KIOSK_HEIGHT,
-                    status,
-                    attendance_frame=self._lcd_attendance_frame(
-                        status,
-                        attendance_signature,
-                    ),
-                )
-        self._lcd_render_pixmap = self._pixmap(canvas).scaled(
-            label.size(),
-            Qt.KeepAspectRatio,
-            Qt.SmoothTransformation,
-        )
-        self._lcd_render_signature = signature
-        label.setPixmap(self._lcd_render_pixmap)
-
-    def _lcd_attendance_frame(
-        self,
-        status: dict[str, Any] | None,
-        signature: tuple[Any, ...],
-    ) -> np.ndarray:
-        if (
-            self._lcd_attendance_canvas is None
-            or self._lcd_attendance_signature != signature
-        ):
-            attendance_height = self.lcd_layout.portrait_attendance_height(
-                self.lcd_layout.KIOSK_HEIGHT
-            )
-            if self._lcd_profile_loader is not None:
-                self._lcd_profile_images = self._lcd_profile_loader(
-                    self.lcd_layout.attendance_labels(status)
-                )
-            self._lcd_attendance_canvas = self.lcd_layout.attendance_canvas(
-                self.lcd_layout.KIOSK_WIDTH,
-                attendance_height,
-                status,
-                profile_images=self._lcd_profile_images,
-            )
-            self._lcd_attendance_signature = signature
-        return self._lcd_attendance_canvas
+            for slot_id, item in self.latest_previews.items():
+                view.set_camera_frame(slot_id, item.frame)
+        view.set_status(status)
 
     @staticmethod
     def _pixmap(frame: np.ndarray) -> QPixmap:
@@ -1107,9 +1006,15 @@ class OperatorWindow(QMainWindow):
         ts    = stages.get("tracking_ms") or {}
         t_cur = ts.get("current_2s")
         t_val = t_cur if t_cur is not None else ts.get("p50_30s")
-        act   = _number((stages.get("tracker_active_count") or {}).get("current_2s"), decimals=0)
-        lost  = _number((stages.get("tracker_lost_count")   or {}).get("current_2s"), decimals=0)
-        lost_str = f" · {lost} lost" if float(lost or 0) > 0 else ""
+        active_value = (stages.get("tracker_active_count") or {}).get("current_2s")
+        lost_value = (stages.get("tracker_lost_count") or {}).get("current_2s")
+        act = _number(active_value, decimals=0)
+        lost = _number(lost_value, decimals=0)
+        lost_str = (
+            f" · {lost} lost"
+            if isinstance(lost_value, (int, float)) and float(lost_value) > 0.0
+            else ""
+        )
         self._metric(
             "stage_tracking",
             f"{v(_number(t_val))} ms{SEP}{sec(f'{act} active{lost_str}')}",

@@ -171,6 +171,7 @@ class DualPreviewRecorder:
             "target_fps": self.fps,
             "paired_samples": 0,
             "dropped_pairs": 0,
+            "payload_bytes": 0,
             "cameras": camera_metadata or {},
             "metadata": dict(metadata or {}),
             "videos": {},
@@ -335,6 +336,11 @@ class DualPreviewRecorder:
     def _finish_manifest(self) -> None:
         if self._manifest is None or self._session_dir is None:
             return
+        payload_bytes = sum(
+            child.stat().st_size
+            for child in self._session_dir.iterdir()
+            if child.is_file() and child.name != "manifest.json"
+        )
         self._manifest.update(
             {
                 "state": "complete" if self.error is None else "failed",
@@ -345,6 +351,7 @@ class DualPreviewRecorder:
                 ),
                 "paired_samples": self.written_pairs,
                 "dropped_pairs": self.dropped_pairs,
+                "payload_bytes": payload_bytes,
                 "error": self.error,
             }
         )

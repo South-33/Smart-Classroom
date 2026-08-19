@@ -5,7 +5,7 @@ output="DP-1"
 rotation="right"
 width=600
 height=1024
-refresh_fps=15
+refresh_fps=24
 restart_service=1
 
 while (($#)); do
@@ -52,7 +52,6 @@ SMARTCAMPUS_KIOSK_HEIGHT=$height
 SMARTCAMPUS_KIOSK_REFRESH_FPS=$refresh_fps
 SMARTCAMPUS_KIOSK_OUTPUT=$output
 SMARTCAMPUS_KIOSK_OUTPUT_ROTATION=$rotation
-SMARTCAMPUS_KIOSK_APP_ROTATION=0
 EOF
 chmod 0644 "$temporary"
 mv -f -- "$temporary" "$settings_path"

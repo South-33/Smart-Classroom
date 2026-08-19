@@ -1,8 +1,8 @@
 """Shared, low-cost renderer for the physical kiosk and its operator mirror.
 
 The engine never imports this module. Both display clients consume the same
-raw preview frames and status snapshot, so the operator mirror cannot affect
-capture or inference.
+already-annotated shared preview frames and status snapshot, so the operator
+mirror cannot affect capture or inference.
 """
 from __future__ import annotations
 
@@ -19,12 +19,6 @@ KIOSK_HEIGHT = 1024
 PORTRAIT_CAMERA_ORDER = ("B", "A")
 
 
-def attendance_panel_height(height: int) -> int:
-    """Reserve a fixed, readable bottom roster without starving either pane."""
-    if height <= 0:
-        return 0
-    return min(height, 312)
-
 
 def portrait_pane_height(height: int, width: int = KIOSK_WIDTH) -> int:
     """Use one uncropped 16:9 camera pane within the portrait kiosk."""
@@ -38,76 +32,6 @@ def portrait_attendance_height(height: int, width: int = KIOSK_WIDTH) -> int:
     return max(0, height - 2 * portrait_pane_height(height, width))
 
 
-def fit_on_canvas(frame: np.ndarray, width: int, height: int) -> np.ndarray:
-    """Fit a BGR frame into width x height with seamless aspect-fill (no black bars)."""
-    source_height, source_width = frame.shape[:2]
-    scale = max(width / max(1, source_width), height / max(1, source_height))
-    target_width = max(1, round(source_width * scale))
-    target_height = max(1, round(source_height * scale))
-    resized = cv2.resize(
-        frame,
-        (target_width, target_height),
-        interpolation=cv2.INTER_LINEAR,
-    )
-    crop_x = (target_width - width) // 2
-    crop_y = (target_height - height) // 2
-    return np.ascontiguousarray(resized[crop_y : crop_y + height, crop_x : crop_x + width])
-
-
-def _fit_into_canvas(
-    canvas: np.ndarray,
-    frame: np.ndarray,
-    *,
-    x: int,
-    y: int,
-    width: int,
-    height: int,
-) -> None:
-    """Fit the complete frame into a pane without cropping any camera content."""
-    source_height, source_width = frame.shape[:2]
-    scale = min(width / max(1, source_width), height / max(1, source_height))
-    target_width = max(1, round(source_width * scale))
-    target_height = max(1, round(source_height * scale))
-    resized = cv2.resize(
-        frame,
-        (target_width, target_height),
-        interpolation=cv2.INTER_LINEAR,
-    )
-    left = x + max(0, (width - target_width) // 2)
-    top = y + max(0, (height - target_height) // 2)
-    canvas[top : top + target_height, left : left + target_width] = resized
-
-
-def status_canvas(width: int, height: int, message: str) -> np.ndarray:
-    """Render the same simple status screen used before camera frames arrive."""
-    canvas = np.zeros((height, width, 3), dtype=np.uint8)
-    font_scale = max(0.55, min(width, height) / 800.0)
-    size, _baseline = cv2.getTextSize(message, cv2.FONT_HERSHEY_SIMPLEX, font_scale, 2)
-    origin = (
-        max(12, (width - size[0]) // 2),
-        max(size[1] + 12, (height + size[1]) // 2),
-    )
-    cv2.putText(
-        canvas,
-        message,
-        origin,
-        cv2.FONT_HERSHEY_SIMPLEX,
-        font_scale,
-        (0, 190, 255),
-        2,
-        cv2.LINE_AA,
-    )
-    return canvas
-
-
-def rotate_canvas(canvas: np.ndarray, degrees: int) -> np.ndarray:
-    if degrees == 90:
-        return cv2.rotate(canvas, cv2.ROTATE_90_CLOCKWISE)
-    if degrees == 180:
-        return cv2.rotate(canvas, cv2.ROTATE_180)
-    if degrees == 270:
-        return cv2.rotate(canvas, cv2.ROTATE_90_COUNTERCLOCKWISE)
-    return canvas
 
 
 def _attendance_details(status: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -322,70 +246,13 @@ def attendance_canvas(
     return canvas
 
 
-def portrait_canvas(
-    latest_frames: dict[str, np.ndarray | None],
-    width: int,
-    height: int,
-    status: dict[str, Any] | None,
-    *,
-    attendance_frame: np.ndarray | None = None,
-    profile_images: Mapping[str, np.ndarray | None] | None = None,
-) -> np.ndarray:
-    """Stack complete camera panes above the attendance panel.
-
-    ``attendance_frame`` lets display clients reuse an unchanged attendance
-    panel while new camera previews continue arriving.
-    """
-    first_height = portrait_pane_height(height, width)
-    canvas = np.zeros((height, width, 3), dtype=np.uint8)
-    for index, slot_id in enumerate(PORTRAIT_CAMERA_ORDER):
-        top = index * first_height
-        frame = latest_frames[slot_id]
-        if frame is None:
-            canvas[top : top + first_height] = status_canvas(
-                width,
-                first_height,
-                f"CAMERA {slot_id} WAITING",
-            )
-        else:
-            _fit_into_canvas(
-                canvas,
-                frame,
-                x=0,
-                y=top,
-                width=width,
-                height=first_height,
-            )
-    # Subtle divider line between top and middle camera feeds
-    cv2.line(canvas, (0, first_height - 1), (width - 1, first_height - 1), (30, 48, 64), 2)
-    expected_attendance_shape = (portrait_attendance_height(height, width), width, 3)
-    if attendance_frame is None:
-        attendance_frame = attendance_canvas(
-            width,
-            expected_attendance_shape[0],
-            status,
-            profile_images=profile_images,
-        )
-    elif attendance_frame.shape != expected_attendance_shape:
-        raise ValueError(
-            "Cached attendance frame does not match the portrait canvas dimensions"
-        )
-    canvas[2 * first_height :] = attendance_frame
-    return canvas
-
-
 __all__ = [
     "attendance_canvas",
     "attendance_labels",
-    "attendance_panel_height",
     "attendance_signature",
-    "fit_on_canvas",
     "KIOSK_HEIGHT",
     "KIOSK_WIDTH",
     "portrait_attendance_height",
     "PORTRAIT_CAMERA_ORDER",
-    "portrait_canvas",
     "portrait_pane_height",
-    "rotate_canvas",
-    "status_canvas",
 ]

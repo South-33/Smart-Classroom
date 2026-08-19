@@ -112,8 +112,7 @@ fi
 exec $(printf '%q' "$python") desktop/kiosk.py \\
   --width "\${SMARTCAMPUS_KIOSK_WIDTH:-600}" \\
   --height "\${SMARTCAMPUS_KIOSK_HEIGHT:-1024}" \\
-  --rotate "\${SMARTCAMPUS_KIOSK_APP_ROTATION:-0}" \\
-  --refresh-fps "\${SMARTCAMPUS_KIOSK_REFRESH_FPS:-15}"
+  --refresh-fps "\${SMARTCAMPUS_KIOSK_REFRESH_FPS:-24}"
 EOF
 
 cat >"$bin_dir/smartcampus-operator-display" <<'EOF'
@@ -146,7 +145,7 @@ DISPLAY="$display" /usr/bin/dbus-run-session -- /bin/bash -c '
   set -e
   exec /usr/bin/xfwm4 --replace
 ' &
-/usr/bin/x11vnc -display "$display" -localhost -rfbport 5901 -forever -shared -repeat -noxdamage -nopw &
+/usr/bin/x11vnc -display "$display" -localhost -rfbport 5901 -forever -shared -repeat -noxdamage -nopw -wait 100 -defer 50 &
 wait -n
 echo "A virtual operator display component exited unexpectedly" >&2
 exit 5
@@ -183,17 +182,23 @@ if [[ ! -f "$settings_dir/recorder.env" ]]; then
 SMARTCAMPUS_RECORDING_ROOT=
 SMARTCAMPUS_RECORDING_ENABLED=1
 SMARTCAMPUS_RECORDING_BACKGROUND_FPS=2
-SMARTCAMPUS_RECORDING_EVENT_FPS=10
+SMARTCAMPUS_RECORDING_EVENT_FPS=20
 SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS=5
-SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=30
+SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=300
 SMARTCAMPUS_RECORDING_POST_ROLL_SECONDS=10
-SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=300
+SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=1800
 SMARTCAMPUS_RECORDING_BACKGROUND_GIB=16
 SMARTCAMPUS_RECORDING_CONTEXT_GIB=16
 SMARTCAMPUS_RECORDING_EVENT_GIB=48
 SMARTCAMPUS_RECORDING_MIN_FREE_GIB=48
 EOF
 fi
+# Migrate only the old shipped defaults; preserve deliberate local overrides.
+sed -i \
+  -e 's/^SMARTCAMPUS_RECORDING_EVENT_FPS=10$/SMARTCAMPUS_RECORDING_EVENT_FPS=20/' \
+  -e 's/^SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=30$/SMARTCAMPUS_RECORDING_BACKGROUND_CHUNK_SECONDS=300/' \
+  -e 's/^SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=300$/SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=1800/' \
+  "$settings_dir/recorder.env"
 
 if [[ ! -f "$settings_dir/kiosk.env" ]]; then
   cat >"$settings_dir/kiosk.env" <<'EOF'
@@ -201,11 +206,10 @@ if [[ ! -f "$settings_dir/kiosk.env" ]]; then
 # panel normally becomes a 600x1024 logical screen.
 SMARTCAMPUS_KIOSK_WIDTH=600
 SMARTCAMPUS_KIOSK_HEIGHT=1024
-SMARTCAMPUS_KIOSK_REFRESH_FPS=15
+SMARTCAMPUS_KIOSK_REFRESH_FPS=24
 # Set these after `xrandr --query` confirms the physical LCD output name.
 SMARTCAMPUS_KIOSK_OUTPUT=
 SMARTCAMPUS_KIOSK_OUTPUT_ROTATION=normal
-SMARTCAMPUS_KIOSK_APP_ROTATION=0
 EOF
 fi
 
