@@ -955,7 +955,7 @@ class OperatorWindow(QMainWindow):
         self._metric(
             "stage_yolo",
             f"{v(_number(y_amort))} ms{SEP}{sec(f'{_number(det, decimals=1)} persons/batch')}",
-            f"B2 call {v(_number(y_call))} ms · host prep {v(pre)} · inference path {v(trt)} · result {v(post)} ms",
+            f"B2 call {v(_number(y_call))} ms · input prep {v(pre)} · inference path {v(trt)} · result {v(post)} ms",
         )
 
         # 2 · Pose decode

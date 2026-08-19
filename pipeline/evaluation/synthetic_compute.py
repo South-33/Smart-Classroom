@@ -397,9 +397,9 @@ def _benchmark_detector(
     """Measure the deployed YOLO owner independently of tracker scheduling.
 
     Production currently submits one synchronized two-camera batch, but model
-    batch capability is a separate question. Calling the exact ``model.predict``
-    seam here lets us probe larger batches without inventing extra tracker
-    streams or pretending that time-batching is already a production policy.
+    batch capability is a separate question. Calling ``predict_prepared_frames``
+    keeps this curve on the canonical prepared detector seam while still letting
+    the active TensorRT profile decide which batch shapes are supported.
     """
 
     prepared_frames = [
@@ -422,26 +422,13 @@ def _benchmark_detector(
         if batch_size < 1 or batch_size > len(prepared_frames):
             continue
         detector_frames = prepared_frames[:batch_size]
-        predict_kwargs: dict[str, Any] = {
-            "conf": base.confidence,
-            "classes": [0],
-            "max_det": 50,
-            "verbose": False,
-            "imgsz": tuple(int(value) for value in detector_frames[0].shape[:2]),
-        }
-        if base.detector_iou is not None:
-            predict_kwargs["iou"] = float(base.detector_iou)
-
         def operation() -> dict[str, float]:
-            results_batch = base.model.predict(detector_frames, **predict_kwargs)
-            speed = getattr(results_batch[0], "speed", None) if results_batch else None
-            details: dict[str, float] = {}
-            if isinstance(speed, dict):
-                for name in ("preprocess", "inference", "postprocess"):
-                    value = speed.get(name)
-                    if value is not None:
-                        details[f"yolo_{name}_ms"] = float(value) * batch_size
-            return details
+            base.predict_prepared_frames(detector_frames)
+            return {
+                f"yolo_{name}_ms": float(value)
+                for name, value in base.last_predict_breakdown_ms.items()
+                if name in {"preprocess", "inference", "postprocess"}
+            }
 
         point: dict[str, object] = {
             "batch_size": batch_size,
@@ -507,10 +494,10 @@ def _benchmark_detector_runtime_paths(
 ) -> dict[str, object]:
     """Compare detector plumbing without changing the TensorRT engine.
 
-    The variants answer three recurring questions: how much generic
-    ``YOLO.predict`` orchestration costs, whether compact result filtering is
-    cheaper on CPU or GPU, and whether uploading uint8 BHWC before color/layout
-    conversion helps on unified-memory Jetson hardware. All paths use the same
+    The variants answer recurring detector-plumbing questions: generic predictor
+    overhead, CPU-vs-GPU compact result handling, host staging/allocation cost,
+    reusable CUDA input buffers, and whether side-stream input staging overlaps
+    TensorRT enough to justify another in-flight batch. All paths use the same
     engine and thresholds. End-to-end exports already emit compact detections;
     older exports still flow through Ultralytics NMS. The minimal paths return
     compact Nx6 box arrays instead of allocating Ultralytics ``Results`` objects.
@@ -610,38 +597,200 @@ def _benchmark_detector_runtime_paths(
         _compact_postprocess(prediction, image_tensor, cpu=True)
         return None
 
-    def _uint8_gpu_input() -> torch.Tensor:
-        batch = np.stack(detector_frames)
-        image_tensor = torch.from_numpy(batch).to(device)
-        image_tensor = image_tensor.permute(0, 3, 1, 2)[:, [2, 1, 0], :, :].contiguous()
-        image_tensor = (
-            image_tensor.half()
-            if bool(getattr(predictor.model, "fp16", False))
-            else image_tensor.float()
-        )
+    frame_tensors = [torch.from_numpy(frame) for frame in detector_frames]
+    height, width = detector_frames[0].shape[:2]
+    batch_shape = (batch_size, int(height), int(width), 3)
+    fp16 = bool(getattr(predictor.model, "fp16", False))
+    input_dtype = torch.float16 if fp16 else torch.float32
+    persistent_numpy = np.empty(batch_shape, dtype=np.uint8)
+    persistent_numpy_tensor = torch.from_numpy(persistent_numpy)
+    persistent_cuda_uint8 = torch.empty(batch_shape, dtype=torch.uint8, device=device)
+    persistent_cuda_rgb = torch.empty(
+        (batch_size, 3, int(height), int(width)),
+        dtype=torch.uint8,
+        device=device,
+    )
+    persistent_cuda_input = torch.empty(
+        (batch_size, 3, int(height), int(width)),
+        dtype=input_dtype,
+        device=device,
+    )
+    rgb_index = torch.tensor([2, 1, 0], dtype=torch.long, device=device)
+    try:
+        persistent_pinned = torch.empty(batch_shape, dtype=torch.uint8, pin_memory=True)
+        pinned_error: str | None = None
+    except RuntimeError as exc:
+        persistent_pinned = None
+        pinned_error = f"{type(exc).__name__}: {exc}"
+
+    def _allocating_gpu_conversion(source: torch.Tensor) -> torch.Tensor:
+        image_tensor = source.permute(0, 3, 1, 2)[:, [2, 1, 0], :, :].contiguous()
+        image_tensor = image_tensor.half() if fp16 else image_tensor.float()
         image_tensor.div_(255.0)
         return image_tensor
 
-    def uint8_gpu_compact() -> None:
-        image_tensor = _uint8_gpu_input()
-        prediction = predictor.inference(image_tensor)
-        _compact_postprocess(prediction, image_tensor, cpu=False)
-        return None
+    def _persistent_gpu_conversion(source: torch.Tensor) -> torch.Tensor:
+        torch.index_select(
+            source.permute(0, 3, 1, 2),
+            1,
+            rgb_index,
+            out=persistent_cuda_rgb,
+        )
+        persistent_cuda_input.copy_(persistent_cuda_rgb)
+        persistent_cuda_input.mul_(1.0 / 255.0)
+        return persistent_cuda_input
 
-    def uint8_gpu_compact_cpu() -> None:
-        image_tensor = _uint8_gpu_input()
+    def _stack_input() -> torch.Tensor:
+        batch = np.stack(detector_frames)
+        return _allocating_gpu_conversion(torch.from_numpy(batch).to(device))
+
+    def _preallocated_numpy_input() -> torch.Tensor:
+        for index, frame in enumerate(detector_frames):
+            np.copyto(persistent_numpy[index], frame)
+        persistent_cuda_uint8.copy_(persistent_numpy_tensor, non_blocking=True)
+        return _allocating_gpu_conversion(persistent_cuda_uint8)
+
+    def _direct_cuda_slots_input() -> torch.Tensor:
+        for index, frame_tensor in enumerate(frame_tensors):
+            persistent_cuda_uint8[index].copy_(frame_tensor, non_blocking=True)
+        return _allocating_gpu_conversion(persistent_cuda_uint8)
+
+    def _direct_cuda_slots_persistent_input() -> torch.Tensor:
+        for index, frame_tensor in enumerate(frame_tensors):
+            persistent_cuda_uint8[index].copy_(frame_tensor, non_blocking=True)
+        return _persistent_gpu_conversion(persistent_cuda_uint8)
+
+    def _pinned_host_persistent_input() -> torch.Tensor:
+        if persistent_pinned is None:
+            raise RuntimeError(pinned_error or "pinned host staging is unavailable")
+        for index, frame_tensor in enumerate(frame_tensors):
+            persistent_pinned[index].copy_(frame_tensor)
+        persistent_cuda_uint8.copy_(persistent_pinned, non_blocking=True)
+        return _persistent_gpu_conversion(persistent_cuda_uint8)
+
+    def _detector_with_input(input_fn: Callable[[], torch.Tensor]) -> None:
+        image_tensor = input_fn()
         prediction = predictor.inference(image_tensor)
         _compact_postprocess(prediction, image_tensor, cpu=True)
         return None
 
-    variants = {
+    def uint8_gpu_compact() -> None:
+        image_tensor = _stack_input()
+        prediction = predictor.inference(image_tensor)
+        _compact_postprocess(prediction, image_tensor, cpu=False)
+        return None
+
+    input_variants: dict[str, Callable[[], torch.Tensor]] = {
+        "stack_allocating": _stack_input,
+        "preallocated_numpy": _preallocated_numpy_input,
+        "direct_cuda_slots": _direct_cuda_slots_input,
+        "direct_cuda_slots_persistent_conversion": _direct_cuda_slots_persistent_input,
+    }
+    if persistent_pinned is not None:
+        input_variants["pinned_host_persistent_conversion"] = _pinned_host_persistent_input
+    def _measure_input(input_fn: Callable[[], torch.Tensor]) -> None:
+        input_fn()
+        return None
+
+    input_metrics = {
+        name: _measure_synchronized(
+            lambda input_fn=operation: _measure_input(input_fn),
+            warmup=warmup,
+            iterations=iterations,
+            device=device,
+        )["wall_ms"]
+        for name, operation in input_variants.items()
+    }
+
+    overlap_probe: dict[str, object] | None = None
+    if torch.cuda.is_available() and str(device).startswith("cuda"):
+        def new_overlap_buffers() -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+            return (
+                torch.empty(batch_shape, dtype=torch.uint8, device=device),
+                torch.empty(
+                    (batch_size, 3, int(height), int(width)),
+                    dtype=torch.uint8,
+                    device=device,
+                ),
+                torch.empty(
+                    (batch_size, 3, int(height), int(width)),
+                    dtype=input_dtype,
+                    device=device,
+                ),
+            )
+
+        overlap_buffers = [new_overlap_buffers(), new_overlap_buffers()]
+        overlap_events = [torch.cuda.Event(), torch.cuda.Event()]
+        prep_stream = torch.cuda.Stream(device=device)
+
+        def enqueue_overlap_input(slot: int) -> None:
+            cuda_uint8, cuda_rgb, cuda_input = overlap_buffers[slot]
+            with torch.cuda.stream(prep_stream):
+                for index, frame_tensor in enumerate(frame_tensors):
+                    cuda_uint8[index].copy_(frame_tensor, non_blocking=True)
+                torch.index_select(
+                    cuda_uint8.permute(0, 3, 1, 2),
+                    1,
+                    rgb_index,
+                    out=cuda_rgb,
+                )
+                cuda_input.copy_(cuda_rgb)
+                cuda_input.mul_(1.0 / 255.0)
+                overlap_events[slot].record(prep_stream)
+
+        def serial_input_inference() -> None:
+            predictor.inference(_direct_cuda_slots_persistent_input())
+            return None
+
+        enqueue_overlap_input(0)
+        overlap_events[0].synchronize()
+        current_slot = 0
+
+        def double_buffered_input_inference() -> None:
+            nonlocal current_slot
+            next_slot = 1 - current_slot
+            enqueue_overlap_input(next_slot)
+            predictor.inference(overlap_buffers[current_slot][2])
+            overlap_events[next_slot].synchronize()
+            current_slot = next_slot
+            return None
+
+        overlap_probe = {
+            "serial_input_plus_inference": _measure_synchronized(
+                serial_input_inference,
+                warmup=warmup,
+                iterations=iterations,
+                device=device,
+            )["wall_ms"],
+            "double_buffered_side_stream_input_plus_inference": _measure(
+                double_buffered_input_inference,
+                warmup=warmup,
+                iterations=iterations,
+            )["wall_ms"],
+            "scope": (
+                "Best-case steady-state prepared-input + TensorRT inference only; "
+                "postprocess/tracker/pose are excluded. The side-stream path keeps one "
+                "additional prepared CUDA batch in flight."
+            ),
+        }
+
+    variants: dict[str, Callable[[], None]] = {
         "generic_predict": generic_predict,
         "direct_results": direct_results,
         "direct_compact_gpu": direct_compact_gpu,
         "direct_compact_cpu": direct_compact_cpu,
         "uint8_gpu_compact": uint8_gpu_compact,
-        "uint8_gpu_compact_cpu": uint8_gpu_compact_cpu,
+        "uint8_gpu_compact_cpu": lambda: _detector_with_input(_stack_input),
+        "preallocated_numpy_compact_cpu": lambda: _detector_with_input(_preallocated_numpy_input),
+        "direct_cuda_slots_compact_cpu": lambda: _detector_with_input(_direct_cuda_slots_input),
+        "direct_cuda_slots_persistent_compact_cpu": lambda: _detector_with_input(
+            _direct_cuda_slots_persistent_input
+        ),
     }
+    if persistent_pinned is not None:
+        variants["pinned_host_persistent_compact_cpu"] = lambda: _detector_with_input(
+            _pinned_host_persistent_input
+        )
     metrics = {
         name: _measure_synchronized(
             operation,
@@ -662,9 +811,15 @@ def _benchmark_detector_runtime_paths(
     image_tensor_cpu = predictor.preprocess(detector_frames)
     prediction_cpu = predictor.inference(image_tensor_cpu)
     compact_cpu = _compact_postprocess(prediction_cpu, image_tensor_cpu, cpu=True)
-    image_tensor_uint8 = _uint8_gpu_input()
-    prediction_uint8 = predictor.inference(image_tensor_uint8)
-    compact_uint8_cpu = _compact_postprocess(prediction_uint8, image_tensor_uint8, cpu=True)
+    candidate_arrays: dict[str, list[np.ndarray]] = {}
+    for name, input_fn in input_variants.items():
+        candidate_tensor = input_fn()
+        candidate_prediction = predictor.inference(candidate_tensor)
+        candidate_arrays[name] = _compact_postprocess(
+            candidate_prediction,
+            candidate_tensor,
+            cpu=True,
+        )
 
     def _parity_summary(candidate: list[np.ndarray]) -> dict[str, object]:
         count_match = [len(rows) for rows in baseline_arrays] == [len(rows) for rows in candidate]
@@ -683,21 +838,28 @@ def _benchmark_detector_runtime_paths(
         "baseline_detection_counts": [len(rows) for rows in baseline_arrays],
         "direct_compact_gpu": _parity_summary(compact_gpu),
         "direct_compact_cpu": _parity_summary(compact_cpu),
-        "uint8_gpu_compact_cpu": _parity_summary(compact_uint8_cpu),
     }
+    parity.update({name: _parity_summary(rows) for name, rows in candidate_arrays.items()})
     return {
         "batch_size": batch_size,
         "prepared_shape": list(detector_frames[0].shape[:2]),
         "end2end": end2end,
+        "production_input_strategy": "direct_cuda_slots_persistent_conversion",
+        "input_metrics": input_metrics,
         "metrics": metrics,
         "parity": parity,
+        "pinned_host_available": persistent_pinned is not None,
+        "pinned_host_error": pinned_error,
+        "input_overlap_probe": overlap_probe,
         "notes": [
-            "generic_predict is the current production model.predict seam.",
-            "direct_results bypasses source setup/callback/dataset orchestration but keeps Ultralytics Results semantics.",
-            "direct_compact_gpu keeps Ultralytics result filtering on GPU but skips Results allocation and returns compact boxes.",
-            "direct_compact_cpu includes raw prediction transfer plus CPU result filtering; end-to-end exports require no traditional NMS.",
-            "uint8_gpu_compact uploads uint8 BHWC then performs color/layout/fp16 conversion on GPU; it includes np.stack.",
-            "uint8_gpu_compact_cpu combines that preprocessing with tiny end-to-end result transfer/filtering on CPU.",
+            "generic_predict is the generic Ultralytics reference seam; current production uses the prepared end-to-end path.",
+            "stack_allocating is the pre-optimization production reference: np.stack, one host-to-device upload, then allocating GPU layout/color/fp conversion.",
+            "preallocated_numpy removes the per-call host allocation but still copies both frames into one host B2 staging array.",
+            "direct_cuda_slots removes np.stack by copying the two prepared camera arrays directly into persistent CUDA B2 slots.",
+            "direct_cuda_slots_persistent_conversion is the qualified production input strategy: no host B2 stack and reusable CUDA RGB/model-input buffers.",
+            "pinned_host_persistent_conversion measures a persistent page-locked host B2 staging buffer when the platform supports it.",
+            "All compact CPU result paths use the same tiny end-to-end output transfer/filtering as production.",
+            "input_overlap_probe is a best-case side-stream test; promote async staging only if it materially beats serial prep+inference without worsening tails.",
         ],
     }
 
@@ -1695,7 +1857,7 @@ def _benchmark_parser(subparsers: Any) -> None:
     parser.add_argument(
         "--detector-runtime-paths",
         action="store_true",
-        help="Also compare generic predict, direct predictor, compact GPU/CPU postprocess, and uint8-GPU preprocessing paths.",
+        help="Also compare generic/direct detector plumbing, input staging/allocation strategies, compact result paths, and a best-case input-overlap probe.",
     )
     parser.add_argument("--streams", type=int, default=2)
     parser.add_argument("--frame-size", default="1920x1080")

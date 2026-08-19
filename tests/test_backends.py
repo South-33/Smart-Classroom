@@ -600,6 +600,35 @@ def test_botsort_receives_the_frame_and_dropout_withholds_boxes() -> None:
     assert backend.last_detection_counts == (0,)
 
 
+def test_prepared_end2end_input_reuses_buffers_and_preserves_rgb_normalization() -> None:
+    backend = object.__new__(UltralyticsBatchedByteTracker)
+    first_frames = [
+        np.full((32, 32, 3), [10, 20, 30], dtype=np.uint8),
+        np.full((32, 32, 3), [40, 50, 60], dtype=np.uint8),
+    ]
+
+    first = backend._prepared_end2end_input(
+        first_frames,
+        device=torch.device("cpu"),
+        fp16=False,
+    )
+    first_ptr = first.data_ptr()
+
+    assert first.shape == (2, 3, 32, 32)
+    assert first.dtype == torch.float32
+    assert torch.allclose(first[0, :, 0, 0], torch.tensor([30, 20, 10]) / 255.0)
+    assert torch.allclose(first[1, :, 0, 0], torch.tensor([60, 50, 40]) / 255.0)
+
+    second = backend._prepared_end2end_input(
+        [np.full((32, 32, 3), 255, dtype=np.uint8) for _ in range(2)],
+        device=torch.device("cpu"),
+        fp16=False,
+    )
+
+    assert second.data_ptr() == first_ptr
+    assert torch.all(second == 1.0)
+
+
 def test_prepared_end2end_detect_fast_path_filters_to_person_boxes_on_cpu() -> None:
     class FakeBackend:
         end2end = True

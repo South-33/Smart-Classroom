@@ -120,6 +120,11 @@ class UltralyticsBatchedByteTracker:
         self.last_detection_counts: tuple[int, ...] = ()
         self.last_detection_records: tuple[list[list[float]], ...] = ()
         self.last_tracker_state_counts: tuple[tuple[int, int], ...] = ()
+        self._prepared_input_key: tuple[object, ...] | None = None
+        self._prepared_cuda_uint8: torch.Tensor | None = None
+        self._prepared_cuda_rgb: torch.Tensor | None = None
+        self._prepared_cuda_input: torch.Tensor | None = None
+        self._prepared_rgb_index: torch.Tensor | None = None
 
     def set_frame_rates(
         self,
@@ -155,6 +160,66 @@ class UltralyticsBatchedByteTracker:
                 tracker.encoder = self.appearance_encoder
             self.trackers.append(tracker)
         self.frame_rates = tuple(max(1, rate) for rate in resolved_frame_rates)
+
+    def _prepared_end2end_input(
+        self,
+        model_frames: list[np.ndarray],
+        *,
+        device: object,
+        fp16: bool,
+    ) -> torch.Tensor:
+        """Copy prepared camera frames into reusable CUDA model-input buffers."""
+
+        batch_size = len(model_frames)
+        height, width = (int(value) for value in model_frames[0].shape[:2])
+        input_dtype = torch.float16 if fp16 else torch.float32
+        key = (batch_size, height, width, str(device), input_dtype)
+        if getattr(self, "_prepared_input_key", None) != key:
+            self._prepared_cuda_uint8 = torch.empty(
+                (batch_size, height, width, 3),
+                dtype=torch.uint8,
+                device=device,
+            )
+            self._prepared_cuda_rgb = torch.empty(
+                (batch_size, 3, height, width),
+                dtype=torch.uint8,
+                device=device,
+            )
+            self._prepared_cuda_input = torch.empty(
+                (batch_size, 3, height, width),
+                dtype=input_dtype,
+                device=device,
+            )
+            self._prepared_rgb_index = torch.tensor(
+                [2, 1, 0],
+                dtype=torch.long,
+                device=device,
+            )
+            self._prepared_input_key = key
+
+        cuda_uint8 = self._prepared_cuda_uint8
+        cuda_rgb = self._prepared_cuda_rgb
+        cuda_input = self._prepared_cuda_input
+        rgb_index = self._prepared_rgb_index
+        assert cuda_uint8 is not None
+        assert cuda_rgb is not None
+        assert cuda_input is not None
+        assert rgb_index is not None
+
+        # The two camera frames are already detector-sized and independently
+        # owned for this model batch. Copy them straight into their persistent
+        # CUDA slots instead of allocating/copying a temporary host B2 array.
+        for index, frame in enumerate(model_frames):
+            cuda_uint8[index].copy_(torch.from_numpy(frame), non_blocking=True)
+        torch.index_select(
+            cuda_uint8.permute(0, 3, 1, 2),
+            1,
+            rgb_index,
+            out=cuda_rgb,
+        )
+        cuda_input.copy_(cuda_rgb)
+        cuda_input.mul_(1.0 / 255.0)
+        return cuda_input
 
     def _predict_prepared_end2end(
         self,
@@ -204,11 +269,11 @@ class UltralyticsBatchedByteTracker:
         mark("predict_start")
         predict_started_ns = timeline["predict_start"]["wall_ns"]
         preprocess_started_ns = predict_started_ns
-        batch = np.stack(model_frames)
-        image_tensor = torch.from_numpy(batch).to(getattr(predictor, "device", None))
-        image_tensor = image_tensor.permute(0, 3, 1, 2)[:, [2, 1, 0], :, :].contiguous()
-        image_tensor = image_tensor.half() if bool(getattr(backend, "fp16", False)) else image_tensor.float()
-        image_tensor.div_(255.0)
+        image_tensor = self._prepared_end2end_input(
+            model_frames,
+            device=getattr(predictor, "device", None),
+            fp16=bool(getattr(backend, "fp16", False)),
+        )
         mark("preprocess_end")
         preprocess_end_ns = timeline["preprocess_end"]["wall_ns"]
 

@@ -113,30 +113,32 @@ def test_detector_benchmark_uses_production_prepared_frame_seam(monkeypatch) -> 
         lambda _frame, _max_side: prepared.copy(),
     )
 
-    class Model:
-        def __init__(self) -> None:
-            self.calls: list[tuple[list[np.ndarray], dict[str, object]]] = []
+    calls: list[list[np.ndarray]] = []
 
-        def predict(self, frames, **kwargs):
-            self.calls.append((list(frames), dict(kwargs)))
-            return [SimpleNamespace(speed={}) for _frame in frames]
+    def predict_prepared_frames(frames):
+        calls.append(list(frames))
+        return []
 
-    model = Model()
     base = SimpleNamespace(
         detector_max_side=640,
-        detector_iou=0.78,
-        confidence=0.18,
-        model=model,
+        model=SimpleNamespace(predictor=None),
+        predict_prepared_frames=predict_prepared_frames,
+        last_predict_breakdown_ms={
+            "preprocess": 1.0,
+            "inference": 2.0,
+            "postprocess": 0.5,
+        },
     )
     frames = [np.zeros((4, 6, 3), dtype=np.uint8) for _ in range(2)]
 
     result = _benchmark_detector(base, frames, (2,), warmup=0, iterations=1)
 
     assert result[0]["supported"] is True
-    assert len(model.calls) == 1
-    submitted, kwargs = model.calls[0]
-    assert all(np.array_equal(frame, prepared) for frame in submitted)
-    assert kwargs["imgsz"] == (2, 3)
+    assert len(calls) == 1
+    assert all(np.array_equal(frame, prepared) for frame in calls[0])
+    assert result[0]["metrics"]["yolo_preprocess_ms"]["p50_ms"] == 1.0
+    assert result[0]["metrics"]["yolo_inference_ms"]["p50_ms"] == 2.0
+    assert result[0]["metrics"]["yolo_postprocess_ms"]["p50_ms"] == 0.5
 
 
 def test_adaface_chunk_plan_matches_production_max_batch_chunking() -> None:
