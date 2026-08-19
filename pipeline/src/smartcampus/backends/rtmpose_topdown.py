@@ -490,6 +490,7 @@ class RTMPoseTopDownTracker:
         self.last_predict_breakdown_ms = dict(
             getattr(self.base, "last_predict_breakdown_ms", {})
         )
+        self.last_predict_timeline = getattr(self.base, "last_predict_timeline", None)
         self.last_tracking_ms = float(getattr(self.base, "last_tracking_ms", 0.0))
         self.last_tracking_ms_by_stream = tuple(
             getattr(self.base, "last_tracking_ms_by_stream", ())

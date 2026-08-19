@@ -104,7 +104,9 @@ def test_comparison_groups_runs_without_a_fixed_fps_threshold() -> None:
                     "profile": {
                         "telemetry_summary": {
                             "gpu_temp_c": {"max": 60.0},
+                            "board_power_w": {"max": 9.0},
                             "process_rss_mib": {"max": 3000.0},
+                            "process_pss_mib": {"max": 2500.0},
                         }
                     },
                 },
@@ -114,6 +116,8 @@ def test_comparison_groups_runs_without_a_fixed_fps_threshold() -> None:
 
     assert comparison["hard::scrfd"]["pipeline_pairs_per_second"]["median"] == 10.0
     assert comparison["hard::scrfd"]["max_gpu_temp_c"]["max"] == 60.0
+    assert comparison["hard::scrfd"]["max_board_power_w"]["max"] == 9.0
+    assert comparison["hard::scrfd"]["max_process_pss_mib"]["max"] == 2500.0
     assert comparison["hard::scrfd"]["execution_contract_ok"] is True
 
 
@@ -167,6 +171,46 @@ def test_trace_summary_preserves_failed_run_terminal_evidence(tmp_path: Path) ->
     assert summary["terminal"]["telemetry_sample_count"] == 1
     assert summary["terminal"]["telemetry"]["process_rss_mib_max"] == 4000.0
     assert summary["terminal"]["telemetry"]["memory_available_mib_min"] == 1500.0
+
+
+def test_trace_summary_reads_streamed_telemetry_records(tmp_path: Path) -> None:
+    trace = tmp_path / "streamed.pairs.jsonl"
+    trace.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "record_type": "telemetry",
+                        "sample": {
+                            "sample_index": 4,
+                            "elapsed_s": 0.5,
+                            "memory": {
+                                "process_rss_bytes": 3500 * 1024**2,
+                                "memory_available_bytes": 1800 * 1024**2,
+                            },
+                            "gpu_utilization_pct": 72.0,
+                        },
+                    }
+                ),
+                json.dumps(
+                    {
+                        "record_type": "run_end",
+                        "completed_normally": True,
+                        "telemetry_sample_count": 1,
+                        "tegrastats": {"lines": []},
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    summary = PROFILE._trace_summary(trace)
+
+    assert summary["terminal"]["telemetry_sample_count"] == 1
+    assert summary["terminal"]["telemetry"]["process_rss_mib_max"] == 3500.0
+    assert summary["terminal"]["telemetry"]["gpu_utilization_pct_max"] == 72.0
 
 
 def test_trace_summary_measures_crowd_and_overlap_coverage(tmp_path: Path) -> None:
@@ -237,6 +281,19 @@ def test_trace_summary_preserves_tail_attribution_fields(tmp_path: Path) -> None
                 "adaface_embed_ms": 0.4,
                 "matching_ms": 0.1,
                 "face_batch_size": 1,
+                "forensic_trace": {
+                    "detector": {
+                        "segments": [
+                            {
+                                "from": "preprocess_end",
+                                "to": "inference_end",
+                                "wall_ms": 8.0,
+                                "process_cpu_ms": 4.0,
+                                "thread_cpu_ms": 3.2,
+                            }
+                        ]
+                    }
+                },
                 "streams": [{"tracks": []}, {"tracks": []}],
             }
         )
@@ -258,6 +315,11 @@ def test_trace_summary_preserves_tail_attribution_fields(tmp_path: Path) -> None
     assert slowest["face_checks_by_stream"] == [None, None]
     assert slowest["candidate_count_by_stream"] == [None, None]
     assert summary["slowest_pipeline_pairs"][0]["pair_index"] == 17
+    detector_cpu = summary["stage_cpu"]["detector:preprocess_end->inference_end"]
+    assert detector_cpu["wall_ms"]["median"] == 8.0
+    assert detector_cpu["process_cpu_ms"]["median"] == 4.0
+    assert detector_cpu["mean_process_cpu_per_wall"] == 0.5
+    assert detector_cpu["mean_thread_cpu_per_wall"] == 0.4
 
 
 def test_qualification_fails_when_scene_coverage_is_missing() -> None:

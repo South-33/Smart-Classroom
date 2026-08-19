@@ -98,7 +98,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson health       Summarize engine, IPC, VNC, SSH, and Tailscale health"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
-    Write-Host "  .\dev.ps1 jetson profile ...  Run canonical recorded workloads with regression gates"
+    Write-Host "  .\dev.ps1 jetson profile      Run canonical recorded workloads with regression gates (args optional)"
     Write-Host "  .\dev.ps1 jetson compute ...  Run synthetic per-stage compute curves and planner"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/client restart isolation"
     Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"

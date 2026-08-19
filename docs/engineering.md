@@ -134,9 +134,11 @@ These are snapshots, not timeless performance promises. Rerun the appropriate ha
 - Cached session4 detections: locked FastTracker produced 11/13 exact two-person overlap frames; TrackTrack was slower/worse on the same boxes.
 - Controlled detector dropout: current FastTracker and ByteTrack usually preserve ID through roughly 0.5-1.0 s and both fail around ~2 s; a much longer ByteTrack buffer can bridge 2 s but is not justified for this doorway.
 - RTMPose B8 is useful: eight crops were ~25.9 ms p95 versus ~28.4 ms as B4+B4, with negligible face-landmark differences in the checked session4 crops.
-- The known crowd edge is roughly 20 tracked people with only 4 posed people. Serial core capacity was ~27.8 pairs/s. A benchmark-only one-frame tracker/next-YOLO overlap reached ~33.5 pairs/s, but that extra in-flight boundary is not production. Revisit bounded stage overlap only if live crowd telemetry actually needs it.
+- The known crowd edge is roughly 20 tracked people with only 4 posed people. With the current detector fast path, serial detector+tracker+pose was ~31.6 ms p95; adding cheap pose-face harvesting reached ~33.3 ms p95. Fully materializing/embedding faces every cycle is not viable there, which is why production stores cheap opportunities and services identity later.
+- AdaFace TensorRT supports B1-B4. Current device p50 was ~8.95/10.36/16.09/17.45 ms for B1/B2/B3/B4. B2 is the production sweet spot: it nearly doubles B1 face throughput for ~1.4 ms extra call time, while B3/B4 consume too much hard-scene slack. Session4 with the production deferred B2 policy was ~32.6 ms cycle p95 over 570 timed pairs.
 - Cheap pose-face harvesting matters: fully materializing four faces pulled the crowded synthetic case below the desired headroom; storing only cheap geometry/small ROI until AdaFace consumption kept substantially more throughput.
 - Recorder 20 FPS is the current balance. A live sweep showed 24 FPS was possible but with higher CPU/storage cost and no inference benefit.
+- YOLO26 TensorRT is end-to-end, so production does not need generic Ultralytics NMS/result plumbing. On the qualified prepared B2 path, uint8 upload + GPU layout/FP16 conversion + compact CPU result filtering cut isolated detector p50 from ~12.6 ms to ~8.7 ms and live engine-only p50 from ~13.5 ms to ~9.1 ms; checked session4 person boxes were numerically identical to the generic path.
 
 ## Rejected / not promoted / removed
 
@@ -152,7 +154,9 @@ Keep the reason concrete. "Did not work" is not enough; say what failed or what 
 |---|---|---|
 | Pre-FastTracker doorway filter | Rejected | Saved session4 overlap dropped from 11/13 exact two-person frames to 5/13; neighbor-expanded retry only reached 6/13. Revisit only with a method that preserves association evidence. |
 | Transitive doorway-neighbor closure | Rejected | Chains of boxes can drag far classroom people into pose. Direct neighbor expansion solves the observed rear-person case without that failure mode. |
-| One-frame tracker/next-YOLO overlap | Not promoted | Helped the synthetic 20-track/4-pose case, but creates another in-flight pair/state boundary. Revisit if real sustained crowd telemetry misses target. |
+| One-frame tracker/next-YOLO overlap | Not promoted | Helped the synthetic 20-track/4-pose case, but creates another in-flight pair/state boundary. The forensic replay also showed a representative 6.8 ms detector inference window still consumed ~4.2 ms of inference-thread CPU, and downstream tracking/pose needs detector output. Revisit only if real sustained crowd telemetry misses target after the synchronous fast path. |
+| `detect_every=2` + `pose_schedule=skip` | Not promoted | Session4 cycle p95 improved from ~32.1 to ~23.0 ms and eliminated simulated cadence overruns, but track observations fell 444→426, pose observations 406→373, production face-gate observations 174→167, and unique track IDs increased 8→9. The compute win is real but not free. |
+| AdaFace B3/B4 live drain | Not promoted | B3/B4 improve per-face throughput, but device p50 is ~16.1/~17.4 ms versus ~10.4 ms for B2. Hard session4 leaves about one B2-sized idle slot; pathological eight-fresh-pose scenes are already over 33 ms before identity. Revisit only if upstream pose cost drops enough to create measured slack. |
 | Parallel A/B tracker thread pool | Not promoted | Device test had noisy tails and no median improvement. |
 | YOLO temporal B4 | Not promoted | Only ~4.4 ms saved versus two B2 calls while adding buffering, ordering, and a different engine shape. |
 | Detector side 608 | Rejected | Rear-overlap person regressed versus 640. |
@@ -179,8 +183,8 @@ Keep the reason concrete. "Did not work" is not enough; say what failed or what 
 
 Prefer extending these instead of creating another one-off script:
 
-- `pipeline/evaluation/replay.py` — canonical recorded production-path benchmark;
-- `pipeline/evaluation/profile.py` — named easy/hard workloads and regression gates;
+- `pipeline/evaluation/replay.py` — canonical recorded production-path benchmark; its pair JSONL is the forensic source of truth with per-cycle stage wall/process/thread CPU timing plus correlated CPU/GPU/memory/swap/CUDA/power/scheduler telemetry;
+- `pipeline/evaluation/profile.py` — named easy/hard workloads and regression gates; `dev.ps1 jetson profile` runs the canonical manifest with production defaults, while flags narrow/override a run; summaries are derived convenience views over replay evidence;
 - `pipeline/evaluation/synthetic_compute.py` — deterministic stage-cost and scheduling experiments;
 - `pipeline/evaluation/cache_yolo_detections.py` + `tracker_overlap_replay.py` — association experiments on identical saved detector boxes;
 - `pipeline/evaluation/human_stack_metrics.py` + `human_stack_report.py` — shared human-stack metrics/report normalization;
@@ -196,6 +200,6 @@ Production target: Orin Nano 8 GB, NVIDIA 25 W mode. The qualified controlled-ML
 
 Offline GPU benchmarks must stop `smartcampus-engine.service`, allow CUDA/NvMap ownership to settle, run one model owner, then restore the engine and pass device health. Back-to-back owners have reproduced TensorRT/allocator failures despite each model fitting independently.
 
-Current human-stack hard gates are pair p95 <= 33.5 ms for a 30-FPS-capable claim, process RSS <= 4300 MiB, GPU <= 68 C, board power <= 25 W, and OC3 increase = 0. The harness code is the source of truth if these values change.
+For the fixed session4 replay, the current hard gates are production-order cycle p95 <= 33.5 ms, process PSS <= 3500 MiB, available memory >= 1700 MiB, GPU <= 68 C, and board power <= 25 W. Replay uses PSS because raw `VmRSS` double-counts/shared-mapping behavior on this Jetson made it a poor regression metric (the same run was ~4335 MiB VmRSS but ~3312 MiB PSS). Live soak separately gates service stability, memory growth/availability, thermal/power state, and OC3; do not compare replay decoder memory directly with the engine service.
 
 `batch_total_ms` starts after the scheduler returns a batch. It is compute-cycle time, not camera-to-result latency. Do not compare it as if it includes capture/synchronization wait.

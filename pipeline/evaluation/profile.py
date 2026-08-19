@@ -24,7 +24,10 @@ SRC = ROOT / "pipeline" / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from smartcampus.edge.batch_processing import PRODUCTION_BATCH_EXECUTION_CONTRACT  # noqa: E402
+from smartcampus.edge.batch_processing import (  # noqa: E402
+    DEFERRED_RECOGNITION_BATCH_SIZE,
+    PRODUCTION_BATCH_EXECUTION_CONTRACT,
+)
 
 # Keep the profiler pointed at the canonical replay adapter.  The production
 # model path lives in ``smartcampus.edge.batch_processing`` and replay.py owns
@@ -45,9 +48,12 @@ _REQUIREMENT_KEYS = {
     "min_target_accepted_frames",
     "min_target_accepted_tracks",
     "max_cycle_p95_ms",
+    "max_cadence_overrun_ratio",
     "max_process_rss_mib",
+    "max_process_pss_mib",
     "min_memory_available_mib",
     "max_gpu_temp_c",
+    "max_board_power_w",
 }
 
 
@@ -254,6 +260,7 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
     if path is None or not path.is_file():
         return {"available": False}
     records: list[dict[str, object]] = []
+    telemetry_samples: list[dict[str, object]] = []
     terminal_record: dict[str, object] | None = None
     with path.open(encoding="utf-8") as handle:
         for line in handle:
@@ -264,6 +271,10 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
             if isinstance(record, dict) and record.get("record_type") == "pair":
                 if len(records) < 50_000:
                     records.append(record)
+            elif isinstance(record, dict) and record.get("record_type") == "telemetry":
+                sample = record.get("sample")
+                if isinstance(sample, dict):
+                    telemetry_samples.append(sample)
             elif isinstance(record, dict) and record.get("record_type") == "run_end":
                 terminal_record = record
     slowest = sorted(
@@ -273,10 +284,14 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
     )[:10]
     slowest_pipeline = sorted(
         records,
-        key=lambda record: float(record.get("pipeline_ms") or 0.0),
+        key=lambda record: float(
+            record.get("production_cycle_ms") or record.get("pipeline_ms") or 0.0
+        ),
         reverse=True,
     )[:10]
-    telemetry_samples = [] if terminal_record is None else terminal_record.get("telemetry_samples") or []
+    if not telemetry_samples and terminal_record is not None:
+        legacy_samples = terminal_record.get("telemetry_samples") or []
+        telemetry_samples = [sample for sample in legacy_samples if isinstance(sample, dict)]
 
     def box_iou(first: object, second: object) -> float:
         if not (
@@ -300,6 +315,7 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
     total_track_counts: list[float] = []
     peak_tracks_per_stream = 0
     face_batch_sizes: list[float] = []
+    stage_cpu_samples: dict[str, dict[str, list[float]]] = {}
     maximum_person_box_iou = 0.0
     overlap_pairs_iou_0_25 = 0
     overlap_pairs_iou_0_50 = 0
@@ -324,6 +340,29 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
         face_batch_sizes.append(
             float(face_batch) if isinstance(face_batch, (int, float)) else 0.0
         )
+        forensic = record.get("forensic_trace")
+        if isinstance(forensic, dict):
+            for trace_name in ("pair", "model_batch", "detector"):
+                trace = forensic.get(trace_name)
+                segments = trace.get("segments") if isinstance(trace, dict) else None
+                if not isinstance(segments, list):
+                    continue
+                for segment in segments:
+                    if not isinstance(segment, dict):
+                        continue
+                    start = segment.get("from")
+                    end = segment.get("to")
+                    if not isinstance(start, str) or not isinstance(end, str):
+                        continue
+                    key = f"{trace_name}:{start}->{end}"
+                    values = stage_cpu_samples.setdefault(
+                        key,
+                        {"wall_ms": [], "process_cpu_ms": [], "thread_cpu_ms": []},
+                    )
+                    for metric in values:
+                        value = segment.get(metric)
+                        if isinstance(value, (int, float)):
+                            values[metric].append(float(value))
         maximum_person_box_iou = max(maximum_person_box_iou, pair_maximum_iou)
         overlap_pairs_iou_0_25 += pair_maximum_iou >= 0.25
         overlap_pairs_iou_0_50 += pair_maximum_iou >= 0.50
@@ -386,6 +425,10 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
             "pair_index": record.get("pair_index"),
             "full_pair_ms": record.get("full_pair_ms"),
             "pipeline_ms": record.get("pipeline_ms"),
+            "production_cycle_ms": record.get("production_cycle_ms"),
+            "cadence_budget_ms": record.get("cadence_budget_ms"),
+            "cadence_overrun_ms": record.get("cadence_overrun_ms"),
+            "deferred_recognition": record.get("deferred_recognition"),
             "read_ms_by_stream": record.get("read_ms_by_stream"),
             "stage_sum_ms": record.get("stage_sum_ms"),
             "unattributed_pipeline_ms": record.get("unattributed_pipeline_ms"),
@@ -405,6 +448,7 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
                 stream.get("candidate_count") for stream in stream_dicts
             ],
             "streams": streams,
+            "forensic_trace": record.get("forensic_trace"),
         }
 
     return {
@@ -421,13 +465,40 @@ def _trace_summary(path: Path | None) -> dict[str, object]:
             "overlap_pairs_iou_0_25": overlap_pairs_iou_0_25,
             "overlap_pairs_iou_0_50": overlap_pairs_iou_0_50,
         },
+        "stage_cpu": {
+            name: {
+                metric: _aggregate(values)
+                for metric, values in metrics.items()
+            }
+            | {
+                "mean_process_cpu_per_wall": (
+                    None
+                    if not metrics["wall_ms"]
+                    else round(
+                        sum(metrics["process_cpu_ms"])
+                        / max(1e-9, sum(metrics["wall_ms"])),
+                        4,
+                    )
+                ),
+                "mean_thread_cpu_per_wall": (
+                    None
+                    if not metrics["wall_ms"]
+                    else round(
+                        sum(metrics["thread_cpu_ms"])
+                        / max(1e-9, sum(metrics["wall_ms"])),
+                        4,
+                    )
+                ),
+            }
+            for name, metrics in sorted(stage_cpu_samples.items())
+        },
         "terminal": (
             None
             if terminal_record is None
             else {
                 "completed_normally": terminal_record.get("completed_normally"),
                 "error": terminal_record.get("error"),
-                "telemetry_sample_count": len(terminal_record.get("telemetry_samples") or []),
+                "telemetry_sample_count": len(telemetry_samples),
                 "tegrastats_line_count": len(
                     (terminal_record.get("tegrastats") or {}).get("lines") or []
                 ),
@@ -537,14 +608,23 @@ def _qualification(
             "target_accepted_track_counts_by_stream",
         ),
         "max_cycle_p95_ms": _nested_number(report, "cycle_ms", "p95_ms"),
+        "max_cadence_overrun_ratio": _nested_number(
+            report, "cadence", "overrun_ratio"
+        ),
         "max_process_rss_mib": _nested_number(
             report, "profile", "telemetry_summary", "process_rss_mib", "max"
+        ),
+        "max_process_pss_mib": _nested_number(
+            report, "profile", "telemetry_summary", "process_pss_mib", "max"
         ),
         "min_memory_available_mib": _nested_number(
             report, "profile", "telemetry_summary", "memory_available_mib", "min"
         ),
         "max_gpu_temp_c": _nested_number(
             report, "profile", "telemetry_summary", "gpu_temp_c", "max"
+        ),
+        "max_board_power_w": _nested_number(
+            report, "profile", "telemetry_summary", "board_power_w", "max"
         ),
     }
     for name, raw_threshold in configured.items():
@@ -642,11 +722,27 @@ def _comparison(run_records: list[dict[str, object]]) -> dict[str, object]:
                     if value is not None
                 ]
             ),
+            "max_board_power_w": _aggregate(
+                [
+                    value
+                    for report in reports
+                    for value in [_metric(report, "profile", "telemetry_summary", "board_power_w", "max")]
+                    if value is not None
+                ]
+            ),
             "max_process_rss_mib": _aggregate(
                 [
                     value
                     for report in reports
                     for value in [_metric(report, "profile", "telemetry_summary", "process_rss_mib", "max")]
+                    if value is not None
+                ]
+            ),
+            "max_process_pss_mib": _aggregate(
+                [
+                    value
+                    for report in reports
+                    for value in [_metric(report, "profile", "telemetry_summary", "process_pss_mib", "max")]
                     if value is not None
                 ]
             ),
@@ -673,9 +769,21 @@ def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Profile fixed easy/hard video workloads through the production replay benchmark."
     )
-    parser.add_argument("--manifest", type=Path, required=True)
-    parser.add_argument("--config", type=Path, required=True)
-    parser.add_argument("--registry", type=Path, required=True)
+    default_config = ROOT / ".codex" / "jetson_production_config.json"
+    if not default_config.is_file():
+        default_config = ROOT / "config.json"
+    default_output_dir = ROOT / "output" / "profile_runs" / datetime.now().strftime("%Y%m%d_%H%M%S")
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        default=ROOT / "pipeline" / "evaluation" / "profile.example.json",
+    )
+    parser.add_argument("--config", type=Path, default=default_config)
+    parser.add_argument(
+        "--registry",
+        type=Path,
+        default=ROOT / "data" / "runtime" / "enrollment_registry.json",
+    )
     parser.add_argument(
         "--tracker-config",
         type=Path,
@@ -689,7 +797,7 @@ def _arguments() -> argparse.Namespace:
         type=Path,
         help="Optional benchmark-only PersonViT ONNX encoder forwarded to the canonical replay.",
     )
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, default=default_output_dir)
     parser.add_argument(
         "--workload-names",
         nargs="+",
@@ -716,10 +824,27 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--warmup-pairs", type=int, default=15)
     parser.add_argument("--max-pairs", type=int, default=600)
     parser.add_argument("--target-label")
+    parser.add_argument(
+        "--deferred-recognition-batch-size",
+        type=int,
+        default=DEFERRED_RECOGNITION_BATCH_SIZE,
+        help=(
+            "Deferred AdaFace batch serviced after each replay model batch. "
+            "The default matches live production B2; B1-B4 can be compared without changing production."
+        ),
+    )
     parser.add_argument("--calibration-json", type=Path)
     parser.add_argument("--pose-max-nose-offset-ratio", type=float)
     parser.add_argument("--pose-max-calibration-disagreement-ratio", type=float)
-    parser.add_argument("--telemetry-interval", type=float, default=1.0)
+    parser.add_argument(
+        "--telemetry-interval",
+        type=float,
+        default=0.05,
+        help=(
+            "Asynchronous forensic host sampling interval in seconds. Pair/stage wall and CPU clocks are recorded "
+            "separately on every cycle, so this sampler is for resource correlation rather than stage timing."
+        ),
+    )
     parser.add_argument(
         "--tegrastats",
         action=argparse.BooleanOptionalAction,
@@ -755,6 +880,8 @@ def _arguments() -> argparse.Namespace:
         parser.error("runs, max pairs, and warmup must be valid positive values")
     if args.telemetry_interval < 0:
         parser.error("--telemetry-interval cannot be negative")
+    if args.deferred_recognition_batch_size < 0:
+        parser.error("--deferred-recognition-batch-size cannot be negative")
     return args
 
 
@@ -790,6 +917,8 @@ def _replay_command(
         str(args.warmup_pairs),
         "--max-pairs",
         str(args.max_pairs),
+        "--deferred-recognition-batch-size",
+        str(args.deferred_recognition_batch_size),
         "--output",
         str(report_path),
     ]

@@ -50,10 +50,12 @@ from smartcampus.backends.ultralytics_tracker import prepare_detector_frame  # n
 from smartcampus.backends.personvit_encoder import PersonViTEncoder  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
 from smartcampus.edge.batch_processing import (  # noqa: E402
+    DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
     RecognitionWorkScheduler,
     build_model_batch_contract,
     build_model_batch_input_manifest,
+    pop_pending_recognition_batch,
     process_model_batch,
     sha256_file,
     validate_model_batch_contract,
@@ -159,6 +161,7 @@ def _read_cpu_frequencies() -> dict[str, int]:
 def _read_gpu_utilization() -> float | None:
     for path in (
         Path("/sys/devices/platform/17000000.gpu/devfreq/17000000.gpu/load"),
+        Path("/sys/devices/platform/bus@0/17000000.gpu/load"),
         Path("/sys/class/devfreq/17000000.gpu/load"),
     ):
         try:
@@ -170,6 +173,74 @@ def _read_gpu_utilization() -> float | None:
             value /= 10.0
         return round(max(0.0, min(100.0, value)), 2)
     return None
+
+
+def _read_jetson_power(hwmon_root: Path = Path("/sys/class/hwmon")) -> dict[str, object]:
+    """Read INA3221 rail power without launching tegrastats."""
+
+    if not hwmon_root.exists():
+        return {}
+    for device in hwmon_root.glob("hwmon*"):
+        try:
+            if (device / "name").read_text(encoding="utf-8").strip().casefold() != "ina3221":
+                continue
+        except OSError:
+            continue
+        rails: dict[str, dict[str, float | int]] = {}
+        for label_path in sorted(device.glob("in*_label")):
+            channel_text = label_path.stem.removeprefix("in").removesuffix("_label")
+            if not channel_text.isdigit():
+                continue
+            channel = int(channel_text)
+            current_path = device / f"curr{channel}_input"
+            voltage_path = device / f"in{channel}_input"
+            try:
+                label = label_path.read_text(encoding="utf-8").strip()
+                current_ma = int(current_path.read_text(encoding="utf-8").strip())
+                voltage_mv = int(voltage_path.read_text(encoding="utf-8").strip())
+            except (OSError, ValueError):
+                continue
+            rails[label] = {
+                "voltage_mv": voltage_mv,
+                "current_ma": current_ma,
+                "power_w": round(voltage_mv * current_ma / 1_000_000.0, 4),
+            }
+        if rails:
+            return {
+                "sensor": str(device),
+                "rails": rails,
+                "board_power_w": (
+                    (rails.get("VDD_IN") or {}).get("power_w")
+                ),
+            }
+    return {}
+
+
+def _cuda_allocator_snapshot() -> dict[str, int] | None:
+    """Read selected PyTorch CUDA allocator counters without synchronizing kernels."""
+
+    torch = sys.modules.get("torch")
+    try:
+        if torch is None or not torch.cuda.is_available():
+            return None
+        stats = torch.cuda.memory_stats()
+    except Exception:
+        return None
+    keys = (
+        "allocated_bytes.all.current",
+        "active_bytes.all.current",
+        "reserved_bytes.all.current",
+        "inactive_split_bytes.all.current",
+        "allocated_bytes.all.peak",
+        "reserved_bytes.all.peak",
+        "num_alloc_retries",
+        "num_ooms",
+    )
+    return {
+        key: int(stats[key])
+        for key in keys
+        if isinstance(stats.get(key), (int, float))
+    }
 
 
 def _read_process_io() -> dict[str, int] | None:
@@ -196,6 +267,154 @@ def _read_process_cpu_ticks() -> int | None:
         return int(fields[13]) + int(fields[14])
     except (OSError, IndexError, ValueError):
         return None
+
+
+def _read_pressure_stall() -> dict[str, object]:
+    """Read Linux PSI counters for CPU, memory, and I/O pressure."""
+
+    output: dict[str, object] = {}
+    root = Path("/proc/pressure")
+    for resource in ("cpu", "memory", "io"):
+        path = root / resource
+        if not path.exists():
+            continue
+        resource_values: dict[str, object] = {}
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            fields = line.split()
+            if not fields:
+                continue
+            metrics: dict[str, float | int] = {}
+            for field in fields[1:]:
+                name, separator, raw = field.partition("=")
+                if not separator:
+                    continue
+                try:
+                    metrics[name] = int(raw) if name == "total" else float(raw)
+                except ValueError:
+                    continue
+            resource_values[fields[0]] = metrics
+        output[resource] = resource_values
+    return output
+
+
+def _read_process_smaps_rollup() -> dict[str, int]:
+    """Read proportional/private/shared process memory from Linux smaps_rollup."""
+
+    path = Path("/proc/self/smaps_rollup")
+    if not path.exists():
+        return {}
+    wanted = {
+        "Rss",
+        "Pss",
+        "Pss_Anon",
+        "Pss_File",
+        "Pss_Shmem",
+        "Shared_Clean",
+        "Shared_Dirty",
+        "Private_Clean",
+        "Private_Dirty",
+        "Swap",
+        "Locked",
+    }
+    result: dict[str, int] = {}
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return result
+    for line in lines:
+        name, separator, raw = line.partition(":")
+        if not separator or name not in wanted:
+            continue
+        fields = raw.strip().split()
+        if fields and fields[0].isdigit():
+            result[f"{name.lower()}_bytes"] = int(fields[0]) * 1024
+    return result
+
+
+def _read_vm_counters() -> dict[str, int]:
+    """Read selected VM/fault/swap counters for memory-pressure correlation."""
+
+    path = Path("/proc/vmstat")
+    wanted = {
+        "pgfault",
+        "pgmajfault",
+        "pswpin",
+        "pswpout",
+        "oom_kill",
+        "compact_stall",
+        "allocstall_dma",
+        "allocstall_dma32",
+        "allocstall_normal",
+        "allocstall_movable",
+    }
+    result: dict[str, int] = {}
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return result
+    for line in lines:
+        fields = line.split()
+        if len(fields) == 2 and fields[0] in wanted and fields[1].isdigit():
+            result[fields[0]] = int(fields[1])
+    return result
+
+
+def _read_process_scheduler() -> dict[str, int | None]:
+    """Read process scheduling/fault counters useful for tick-level correlation."""
+
+    result: dict[str, int | None] = {
+        "threads": None,
+        "voluntary_context_switches": None,
+        "nonvoluntary_context_switches": None,
+        "minor_faults": None,
+        "major_faults": None,
+    }
+    status_path = Path("/proc/self/status")
+    try:
+        for line in status_path.read_text(encoding="utf-8").splitlines():
+            name, separator, raw = line.partition(":")
+            if not separator:
+                continue
+            key = {
+                "Threads": "threads",
+                "voluntary_ctxt_switches": "voluntary_context_switches",
+                "nonvoluntary_ctxt_switches": "nonvoluntary_context_switches",
+            }.get(name)
+            if key is not None:
+                try:
+                    result[key] = int(raw.strip().split()[0])
+                except (IndexError, ValueError):
+                    pass
+    except OSError:
+        pass
+    stat_path = Path("/proc/self/stat")
+    try:
+        fields = stat_path.read_text(encoding="utf-8").split()
+        result["minor_faults"] = int(fields[9])
+        result["major_faults"] = int(fields[11])
+    except (OSError, IndexError, ValueError):
+        pass
+    return result
+
+
+def _read_system_scheduler() -> dict[str, int]:
+    """Read system-wide scheduler counters from /proc/stat."""
+
+    result: dict[str, int] = {}
+    try:
+        lines = Path("/proc/stat").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return result
+    wanted = {"ctxt", "processes", "procs_running", "procs_blocked"}
+    for line in lines:
+        fields = line.split()
+        if len(fields) >= 2 and fields[0] in wanted and fields[1].isdigit():
+            result[fields[0]] = int(fields[1])
+    return result
 
 
 def _summary_values(values: list[float]) -> dict[str, float | None]:
@@ -312,6 +531,12 @@ class _HostTelemetrySampler:
         self._previous_cpu: dict[str, tuple[int, ...]] = {}
         self._previous_process_ticks: int | None = None
         self._previous_sample_at: float | None = None
+        self._sample_count = 0
+        self._slow_sample_every = (
+            max(1, int(round(1.0 / self.interval_seconds)))
+            if self.interval_seconds > 0.0
+            else 1
+        )
 
     def start(self) -> None:
         if self.interval_seconds <= 0.0:
@@ -322,8 +547,14 @@ class _HostTelemetrySampler:
         self._thread.start()
 
     def _run(self) -> None:
-        while not self._stop_event.wait(self.interval_seconds):
+        deadline = time.perf_counter()
+        while not self._stop_event.is_set():
+            deadline += self.interval_seconds
+            if self._stop_event.wait(max(0.0, deadline - time.perf_counter())):
+                break
             self._sample()
+            if time.perf_counter() - deadline > max(0.25, self.interval_seconds * 4.0):
+                deadline = time.perf_counter()
 
     def _sample(self) -> None:
         now = time.perf_counter()
@@ -348,21 +579,36 @@ class _HostTelemetrySampler:
             load_average = os.getloadavg()
         except (AttributeError, OSError):
             load_average = None
+        heavy_sample = self._sample_count % self._slow_sample_every == 0
         sample = {
+            "sample_index": self._sample_count,
+            "heavy_sample": heavy_sample,
+            "sample_perf_counter_ns": time.perf_counter_ns(),
+            "wall_time": time.time(),
             "elapsed_s": round(now - self.started_at, 6),
             "memory": system_memory_snapshot(),
             "thermal": jetson_thermal_snapshot(),
             "clocks": jetson_clock_snapshot(),
             "gpu_utilization_pct": _read_gpu_utilization(),
+            "power": _read_jetson_power(),
+            "cuda_allocator": _cuda_allocator_snapshot(),
             "cpu": {
                 "utilization_pct_by_core": _cpu_utilization(self._previous_cpu, current_cpu),
                 "frequency_hz_by_core": _read_cpu_frequencies(),
                 "load_average": None if load_average is None else [round(value, 3) for value in load_average],
                 "process_cpu_pct": process_cpu_pct,
             },
+            "pressure": _read_pressure_stall(),
+            "process_smaps_rollup": (
+                _read_process_smaps_rollup() if heavy_sample else None
+            ),
+            "process_scheduler": _read_process_scheduler(),
+            "system_scheduler": _read_system_scheduler(),
+            "vm_counters": _read_vm_counters(),
             "process_io": _read_process_io(),
         }
         self.samples.append(sample)
+        self._sample_count += 1
         self._previous_cpu = current_cpu
         self._previous_process_ticks = process_ticks
         self._previous_sample_at = now
@@ -374,6 +620,72 @@ class _HostTelemetrySampler:
         self._thread.join(timeout=max(3.0, self.interval_seconds + 1.0))
         self._sample()
         return list(self.samples)
+
+
+def _timeline_trace(
+    markers: dict[str, dict[str, int]] | None,
+    *,
+    origin_wall_ns: int | None = None,
+) -> dict[str, object] | None:
+    """Convert stage boundary clocks into offsets and CPU-vs-wall segments."""
+
+    if not markers:
+        return None
+    ordered = [
+        (name, value)
+        for name, value in markers.items()
+        if isinstance(value, dict)
+        and isinstance(value.get("wall_ns"), int)
+        and isinstance(value.get("process_cpu_ns"), int)
+        and isinstance(value.get("thread_cpu_ns"), int)
+    ]
+    if not ordered:
+        return None
+    base_wall_ns = int(origin_wall_ns if origin_wall_ns is not None else ordered[0][1]["wall_ns"])
+    base_process_ns = int(ordered[0][1]["process_cpu_ns"])
+    base_thread_ns = int(ordered[0][1]["thread_cpu_ns"])
+    normalized = {
+        name: {
+            "wall_offset_ms": round((int(value["wall_ns"]) - base_wall_ns) / 1_000_000.0, 6),
+            "process_cpu_offset_ms": round(
+                (int(value["process_cpu_ns"]) - base_process_ns) / 1_000_000.0,
+                6,
+            ),
+            "thread_cpu_offset_ms": round(
+                (int(value["thread_cpu_ns"]) - base_thread_ns) / 1_000_000.0,
+                6,
+            ),
+        }
+        for name, value in ordered
+    }
+    segments: list[dict[str, object]] = []
+    for (start_name, start), (end_name, end) in zip(ordered, ordered[1:]):
+        wall_ms = (int(end["wall_ns"]) - int(start["wall_ns"])) / 1_000_000.0
+        process_cpu_ms = (
+            int(end["process_cpu_ns"]) - int(start["process_cpu_ns"])
+        ) / 1_000_000.0
+        thread_cpu_ms = (
+            int(end["thread_cpu_ns"]) - int(start["thread_cpu_ns"])
+        ) / 1_000_000.0
+        segments.append(
+            {
+                "from": start_name,
+                "to": end_name,
+                "wall_ms": round(wall_ms, 6),
+                "process_cpu_ms": round(process_cpu_ms, 6),
+                "thread_cpu_ms": round(thread_cpu_ms, 6),
+                "process_cpu_per_wall": (
+                    None if wall_ms <= 0.0 else round(process_cpu_ms / wall_ms, 4)
+                ),
+                "thread_cpu_per_wall": (
+                    None if wall_ms <= 0.0 else round(thread_cpu_ms / wall_ms, 4)
+                ),
+            }
+        )
+    return {
+        "markers": normalized,
+        "segments": segments,
+    }
 
 
 def _telemetry_summary(samples: list[dict[str, object]]) -> dict[str, object]:
@@ -394,9 +706,21 @@ def _telemetry_summary(samples: list[dict[str, object]]) -> dict[str, object]:
         "sample_count": len(samples),
         "memory_available_mib": _summary_values([value / (1024**2) for value in series(("memory", "memory_available_bytes"))]),
         "process_rss_mib": _summary_values([value / (1024**2) for value in series(("memory", "process_rss_bytes"))]),
+        "process_smaps_rss_mib": _summary_values([value / (1024**2) for value in series(("process_smaps_rollup", "rss_bytes"))]),
+        "process_pss_mib": _summary_values([value / (1024**2) for value in series(("process_smaps_rollup", "pss_bytes"))]),
+        "process_private_dirty_mib": _summary_values([value / (1024**2) for value in series(("process_smaps_rollup", "private_dirty_bytes"))]),
+        "process_shared_dirty_mib": _summary_values([value / (1024**2) for value in series(("process_smaps_rollup", "shared_dirty_bytes"))]),
+        "process_rss_anon_mib": _summary_values([value / (1024**2) for value in series(("memory", "process_rss_anon_bytes"))]),
+        "process_rss_file_mib": _summary_values([value / (1024**2) for value in series(("memory", "process_rss_file_bytes"))]),
+        "process_rss_shmem_mib": _summary_values([value / (1024**2) for value in series(("memory", "process_rss_shmem_bytes"))]),
+        "process_swap_mib": _summary_values([value / (1024**2) for value in series(("memory", "process_vm_swap_bytes"))]),
+        "system_swap_used_mib": _summary_values([value / (1024**2) for value in series(("memory", "swap_used_bytes"))]),
+        "cuda_allocated_mib": _summary_values([value / (1024**2) for value in series(("memory", "pytorch_cuda_allocated_bytes"))]),
         "cuda_reserved_mib": _summary_values([value / (1024**2) for value in series(("memory", "pytorch_cuda_reserved_bytes"))]),
         "cuda_peak_reserved_mib": _summary_values([value / (1024**2) for value in series(("memory", "pytorch_cuda_peak_reserved_bytes"))]),
+        "cuda_inactive_split_mib": _summary_values([value / (1024**2) for value in series(("cuda_allocator", "inactive_split_bytes.all.current"))]),
         "gpu_utilization_pct": _summary_values(series(("gpu_utilization_pct",))),
+        "board_power_w": _summary_values(series(("power", "board_power_w"))),
         "gpu_temp_c": _summary_values(series(("thermal", "gpu_temp_c"))),
         "cpu_temp_c": _summary_values(series(("thermal", "cpu_temp_c"))),
         "gpu_clock_hz": _summary_values([value / 1_000_000 for value in series(("clocks", "gpu_clock_hz"))]),
@@ -981,6 +1305,15 @@ def _arguments() -> argparse.Namespace:
         help="Optional held-out diagnostic pose-to-five-point calibration JSON.",
     )
     parser.add_argument(
+        "--deferred-recognition-batch-size",
+        type=int,
+        default=DEFERRED_RECOGNITION_BATCH_SIZE,
+        help=(
+            "Deferred pose-face AdaFace batch size used after each production-order model batch. "
+            "The default matches the live engine B2 scheduler; use 0 only to disable the simulated live drain."
+        ),
+    )
+    parser.add_argument(
         "--max-face-attempts-per-batch",
         type=int,
         default=0,
@@ -1009,7 +1342,10 @@ def _arguments() -> argparse.Namespace:
         "--telemetry-interval",
         type=float,
         default=0.0,
-        help="Asynchronous host telemetry interval in seconds; zero disables telemetry.",
+        help=(
+            "Asynchronous resource-correlation interval in seconds; zero disables telemetry. "
+            "Per-cycle stage wall/process/thread CPU clocks are recorded separately in the pair trace."
+        ),
     )
     parser.add_argument(
         "--max-telemetry-samples",
@@ -1058,11 +1394,13 @@ def _arguments() -> argparse.Namespace:
     args = parser.parse_args()
     if args.profile:
         if args.telemetry_interval <= 0.0:
-            args.telemetry_interval = 1.0
+            args.telemetry_interval = 0.05
         if args.pair_log is None:
             args.pair_log = args.output.with_suffix(".pairs.jsonl")
     if args.telemetry_interval < 0.0:
         parser.error("--telemetry-interval cannot be negative")
+    if args.deferred_recognition_batch_size < 0:
+        parser.error("--deferred-recognition-batch-size cannot be negative")
     if args.topdown_pose_cache_frames is not None and args.topdown_pose_cache_frames < 0:
         parser.error("--topdown-pose-cache-frames cannot be negative")
     if args.topdown_pose_model is not None and args.detector_task not in {None, "detect"}:
@@ -1314,6 +1652,13 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         return _ReservoirSamples(sample_capacity, seed=metric_seed)
 
     cycle_times = samples()
+    core_cycle_times = samples()
+    deferred_embed_times = samples()
+    deferred_match_times = samples()
+    synchronous_embed_times = samples()
+    synchronous_match_times = samples()
+    deferred_batch_sizes = samples()
+    cadence_overrun_times = samples()
     tracker_times = samples()
     prepare_times = samples()
     scrfd_times = samples()
@@ -1336,6 +1681,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     target_first_acceptances: list[dict[str, object]] = []
     accepted_label_frames: dict[str, int] = {}
     candidate_label_frames: dict[str, int] = {}
+    deferred_recognition_start_index = 0
+    cadence_overrun_count = 0
+    deferred_recognition_pairs = 0
+    peak_pending_faces = 0
     identity_timeline: list[dict[str, object]] = []
     timed_pairs = 0
     warmup_pairs = 0
@@ -1380,7 +1729,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "discard the first warmup pairs, then reset tracker and recognition state once"
         ),
         reset_policy="fresh subprocess per run; one explicit reset after warmup",
-        synchronization_policy="decoded A+B pair calls process_model_batch synchronously",
+        synchronization_policy=(
+            "decoded A+B pair calls process_model_batch synchronously, then one shared "
+            "deferred-recognition batch is serviced and checked against the source cadence budget"
+        ),
     )
     validate_model_batch_contract(
         model_batch_contract,
@@ -1410,7 +1762,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     tegrastats_capture.start()
 
     def reset_policies() -> None:
-        nonlocal pipelines
+        nonlocal pipelines, deferred_recognition_start_index
         tracker.reset()
         if recognition_scheduler is not None:
             recognition_scheduler.reset()
@@ -1421,13 +1773,85 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             RecognitionPipeline(config, store, pipeline_embedders[index])
             for index in range(2)
         ]
+        deferred_recognition_start_index = 0
+
+    def service_deferred_recognition(*, allow: bool = True) -> dict[str, object]:
+        nonlocal deferred_recognition_start_index
+        pending_before = [pipeline.pending_face_count() for pipeline in pipelines]
+        result: dict[str, object] = {
+            "batch_size": 0,
+            "batch_count_by_stream": [0 for _pipeline in pipelines],
+            "adaface_ms": 0.0,
+            "matching_ms": 0.0,
+            "pending_before_by_stream": pending_before,
+            "pending_after_by_stream": pending_before,
+            "skipped_for_ready_pair": bool(not allow and any(pending_before)),
+        }
+        if not allow or args.deferred_recognition_batch_size <= 0 or not any(pending_before):
+            return result
+        popped, deferred_recognition_start_index = pop_pending_recognition_batch(
+            pipelines,
+            batch_size=args.deferred_recognition_batch_size,
+            start_index=deferred_recognition_start_index,
+        )
+        if not popped:
+            result["pending_after_by_stream"] = [
+                pipeline.pending_face_count() for pipeline in pipelines
+            ]
+            return result
+        embed_started = time.perf_counter()
+        observations = source_embedder.embed_detections_batch(
+            [candidate.detection for _index, candidate in popped]
+        )
+        adaface_ms = (time.perf_counter() - embed_started) * 1000.0
+        if len(observations) != len(popped):
+            raise RuntimeError("deferred AdaFace did not return one observation per pending face")
+        matching_started = time.perf_counter()
+        for (pipeline_index, candidate), observation in zip(popped, observations, strict=True):
+            pipelines[pipeline_index].resolve_candidate(candidate, observation)
+        matching_ms = (time.perf_counter() - matching_started) * 1000.0
+        batch_count_by_stream = [0 for _pipeline in pipelines]
+        for pipeline_index, _candidate in popped:
+            batch_count_by_stream[pipeline_index] += 1
+        result.update(
+            {
+                "batch_size": len(popped),
+                "batch_count_by_stream": batch_count_by_stream,
+                "adaface_ms": adaface_ms,
+                "matching_ms": matching_ms,
+                "pending_after_by_stream": [
+                    pipeline.pending_face_count() for pipeline in pipelines
+                ],
+            }
+        )
+        return result
+
+    max_embedding_batch_size = source_embedder.max_embedding_batch_size
+    if (
+        max_embedding_batch_size is not None
+        and args.deferred_recognition_batch_size > max_embedding_batch_size
+    ):
+        raise ValueError(
+            "deferred recognition batch size exceeds the active AdaFace runtime limit: "
+            f"{args.deferred_recognition_batch_size} > {max_embedding_batch_size}"
+        )
 
     try:
         while pair_index < max(1, args.max_pairs):
             frames = []
             read_ms: list[float] = []
             capture_positions: list[dict[str, float | int | None]] = []
-            pair_started = time.perf_counter()
+            pair_timeline: dict[str, dict[str, int]] = {}
+
+            def mark_pair(name: str) -> None:
+                pair_timeline[name] = {
+                    "wall_ns": time.perf_counter_ns(),
+                    "process_cpu_ns": time.process_time_ns(),
+                    "thread_cpu_ns": time.thread_time_ns(),
+                }
+
+            mark_pair("pair_start")
+            pair_started = pair_timeline["pair_start"]["wall_ns"] / 1_000_000_000.0
             for capture, every in zip(captures, sample_every, strict=True):
                 read_started = time.perf_counter()
                 ok, frame = _read_sampled(capture, every, loop=args.loop)
@@ -1453,6 +1877,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 )
             if len(frames) != 2:
                 break
+            mark_pair("decode_end")
             pair_index += 1
 
             if pair_index == max(0, args.warmup_pairs) + 1:
@@ -1514,6 +1939,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 prepare_detector_frame(frame, config.model.detector_max_side)
                 for frame in frames
             ]
+            mark_pair("detector_prepare_end")
 
             cycle_started = time.perf_counter()
             processed = process_model_batch(
@@ -1526,7 +1952,11 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 batch_timestamps_ms,
                 detector_frames=detector_frames,
                 recognition_scheduler=recognition_scheduler,
+                trace_timeline=pair_log_handle is not None,
             )
+            mark_pair("pipeline_end")
+            core_cycle_ms = (time.perf_counter() - cycle_started) * 1000.0
+            cadence_budget_ms = 1000.0 / max(1.0, effective_sample_fps)
             tracked = processed.tracked
             prepared = processed.prepared
             snapshots_by_stream = processed.snapshots
@@ -1534,6 +1964,13 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             prepare_ms = processed.prepare_ms
             embed_ms = processed.adaface_ms
             resolve_match_ms = processed.matching_ms
+            deferred = service_deferred_recognition(
+                allow=core_cycle_ms < cadence_budget_ms
+            )
+            mark_pair("deferred_recognition_end")
+            production_cycle_ms = (time.perf_counter() - cycle_started) * 1000.0
+            cadence_overrun_ms = max(0.0, production_cycle_ms - cadence_budget_ms)
+            full_pair_ms = (time.perf_counter() - pair_started) * 1000.0
 
             if pair_index <= max(0, args.warmup_pairs):
                 warmup_pairs += 1
@@ -1542,13 +1979,28 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 continue
 
             timed_pairs += 1
-            cycle_times.append((time.perf_counter() - cycle_started) * 1000.0)
+            if cadence_overrun_ms > 0.0:
+                cadence_overrun_count += 1
+            if int(deferred["batch_size"]) > 0:
+                deferred_recognition_pairs += 1
+            peak_pending_faces = max(
+                peak_pending_faces,
+                sum(int(value) for value in deferred["pending_before_by_stream"]),
+            )
+            cycle_times.append(production_cycle_ms)
+            core_cycle_times.append(core_cycle_ms)
+            deferred_embed_times.append(float(deferred["adaface_ms"]))
+            deferred_match_times.append(float(deferred["matching_ms"]))
+            deferred_batch_sizes.append(float(deferred["batch_size"]))
+            cadence_overrun_times.append(cadence_overrun_ms)
             tracker_times.append(tracker_ms)
             prepare_times.append(prepare_ms)
             scrfd_times.append(sum(item.scrfd_ms for item in prepared))
             quality_times.append(sum(item.quality_ms for item in prepared))
-            embed_times.append(embed_ms)
-            match_times.append(resolve_match_ms)
+            synchronous_embed_times.append(embed_ms)
+            synchronous_match_times.append(resolve_match_ms)
+            embed_times.append(embed_ms + float(deferred["adaface_ms"]))
+            match_times.append(resolve_match_ms + float(deferred["matching_ms"]))
             for name, value in tracker.last_predict_breakdown_ms.items():
                 predict_breakdowns[name].append(float(value))
             pose_decode_times.append(float(tracker.last_pose_decode_ms))
@@ -1611,10 +2063,13 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                             )
                         target_accepted_track_ids[index].add(snapshot.track_id)
             for index, item in enumerate(prepared):
-                checks_by_stream[index] += sum(candidate.evidence.face_checks > 0 for candidate in item.candidates)
-                candidates_by_stream[index] += len(item.candidates)
-            pipeline_ms = (time.perf_counter() - cycle_started) * 1000.0
-            full_pair_ms = (time.perf_counter() - pair_started) * 1000.0
+                deferred_count = int(deferred["batch_count_by_stream"][index])
+                checks_by_stream[index] += (
+                    sum(candidate.evidence.face_checks > 0 for candidate in item.candidates)
+                    + deferred_count
+                )
+                candidates_by_stream[index] += len(item.candidates) + deferred_count
+            pipeline_ms = core_cycle_ms
             if pair_index > max(0, args.warmup_pairs):
                 full_pair_times.append(full_pair_ms)
                 for index, value in enumerate(read_ms):
@@ -1657,6 +2112,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "capture_positions": capture_positions,
                 "read_ms_by_stream": [round(value, 3) for value in read_ms],
                 "pipeline_ms": round(pipeline_ms, 3),
+                "production_cycle_ms": round(production_cycle_ms, 3),
+                "cadence_budget_ms": round(cadence_budget_ms, 3),
+                "cadence_overrun_ms": round(cadence_overrun_ms, 3),
                 "full_pair_ms": round(full_pair_ms, 3),
                 "recognition_prepare_ms": round(prepare_ms, 3),
                 "stage_sum_ms": round(tracker_ms + prepare_ms + embed_ms + resolve_match_ms, 3),
@@ -1671,13 +2129,36 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                     for name, value in tracker.last_predict_breakdown_ms.items()
                 },
                 "pose_decode_ms": round(float(tracker.last_pose_decode_ms), 3),
+                "topdown_pose_breakdown_ms": {
+                    "preprocess": round(float(getattr(tracker, "last_topdown_pose_preprocess_ms", 0.0)), 3),
+                    "inference": round(float(getattr(tracker, "last_topdown_pose_inference_ms", 0.0)), 3),
+                    "postprocess": round(float(getattr(tracker, "last_topdown_pose_postprocess_ms", 0.0)), 3),
+                },
+                "topdown_pose_instances": {
+                    "fresh": int(getattr(tracker, "last_topdown_pose_fresh_instances", 0)),
+                    "cached": int(getattr(tracker, "last_topdown_pose_cached_instances", 0)),
+                    "total": int(getattr(tracker, "last_topdown_pose_instances", 0)),
+                },
                 "tracking_ms": round(float(tracker.last_tracking_ms), 3),
                 "tracking_ms_by_stream": [
                     round(float(value), 3) for value in tracker.last_tracking_ms_by_stream
                 ],
-                "adaface_embed_ms": round(embed_ms, 3),
-                "matching_ms": round(resolve_match_ms, 3),
-                "face_batch_size": sum(len(item.candidates) for item in prepared),
+                "adaface_embed_ms": round(embed_ms + float(deferred["adaface_ms"]), 3),
+                "matching_ms": round(resolve_match_ms + float(deferred["matching_ms"]), 3),
+                "synchronous_adaface_embed_ms": round(embed_ms, 3),
+                "deferred_recognition": {
+                    "batch_size": int(deferred["batch_size"]),
+                    "batch_count_by_stream": deferred["batch_count_by_stream"],
+                    "skipped_for_ready_pair": bool(deferred["skipped_for_ready_pair"]),
+                    "adaface_ms": round(float(deferred["adaface_ms"]), 3),
+                    "matching_ms": round(float(deferred["matching_ms"]), 3),
+                    "pending_before_by_stream": deferred["pending_before_by_stream"],
+                    "pending_after_by_stream": deferred["pending_after_by_stream"],
+                },
+                "synchronous_face_batch_size": sum(len(item.candidates) for item in prepared),
+                "face_batch_size": (
+                    sum(len(item.candidates) for item in prepared) + int(deferred["batch_size"])
+                ),
                 "face_path": args.face_path,
                 "model_batch_input": batch_input_manifest,
                 "streams": [
@@ -1705,6 +2186,15 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                             else None
                         ),
                         "candidate_count": len(item.candidates),
+                        "deferred_candidate_count": int(
+                            deferred["batch_count_by_stream"][index]
+                        ),
+                        "pending_face_count_before_deferred": int(
+                            deferred["pending_before_by_stream"][index]
+                        ),
+                        "pending_face_count_after_deferred": int(
+                            deferred["pending_after_by_stream"][index]
+                        ),
                         "track_count_without_candidate": max(0, len(item.tracks) - len(item.candidates)),
                         "face_checks": sum(
                             candidate.evidence.face_checks > 0 for candidate in item.candidates
@@ -1731,6 +2221,22 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                     if not telemetry_sampler.samples
                     else telemetry_sampler.samples[-1].get("elapsed_s")
                 ),
+                "forensic_trace": {
+                    "pair": _timeline_trace(pair_timeline),
+                    "model_batch": _timeline_trace(
+                        processed.timeline,
+                        origin_wall_ns=pair_timeline["pair_start"]["wall_ns"],
+                    ),
+                    "detector": _timeline_trace(
+                        getattr(tracker, "last_predict_timeline", None),
+                        origin_wall_ns=pair_timeline["pair_start"]["wall_ns"],
+                    ),
+                    "nearest_telemetry_sample_index": (
+                        None
+                        if not telemetry_sampler.samples
+                        else telemetry_sampler.samples[-1].get("sample_index")
+                    ),
+                },
             }
             if pair_log_handle is not None and recorded_pairs < max(0, args.max_recorded_pairs):
                 pair_log_handle.write(json.dumps(pair_record, sort_keys=True) + "\n")
@@ -1785,6 +2291,18 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         telemetry_samples = telemetry_sampler.stop()
         tegrastats_report = tegrastats_capture.stop()
         if pair_log_handle is not None:
+            for sample in telemetry_samples:
+                pair_log_handle.write(
+                    json.dumps(
+                        {
+                            "record_type": "telemetry",
+                            "schema_version": 1,
+                            "sample": sample,
+                        },
+                        sort_keys=True,
+                    )
+                    + "\n"
+                )
             pair_log_handle.write(
                 json.dumps(
                     {
@@ -1792,7 +2310,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                         "schema_version": 1,
                         "completed_normally": completed_normally,
                         "error": run_error,
-                        "telemetry_samples": telemetry_samples,
+                        "telemetry_sample_count": len(telemetry_samples),
                         "tegrastats": tegrastats_report,
                     },
                     sort_keys=True,
@@ -1851,6 +2369,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "effective_sample_fps": effective_sample_fps,
             "warmup_pairs_requested": args.warmup_pairs,
             "max_pairs_requested": args.max_pairs,
+            "deferred_recognition_batch_size": args.deferred_recognition_batch_size,
         },
         "run_metadata": runtime_metadata,
         "pose_calibration": {
@@ -1885,6 +2404,11 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "timing_sample_capacity": sample_capacity,
         "timing_sample_counts": {
             "cycle": len(cycle_times),
+            "core_cycle": len(core_cycle_times),
+            "deferred_adaface": len(deferred_embed_times),
+            "deferred_matching": len(deferred_match_times),
+            "deferred_batch_size": len(deferred_batch_sizes),
+            "cadence_overrun": len(cadence_overrun_times),
             "full_pair": len(full_pair_times),
             "read_stream_a": len(read_times_by_stream[0]),
             "read_stream_b": len(read_times_by_stream[1]),
@@ -1899,6 +2423,22 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             **{name: len(values) for name, values in predict_breakdowns.items()},
         },
         "cycle_ms": _summary(cycle_times),
+        "core_cycle_ms": _summary(core_cycle_times),
+        "deferred_recognition": {
+            "configured_batch_size": args.deferred_recognition_batch_size,
+            "active_pair_count": deferred_recognition_pairs,
+            "active_pair_ratio": deferred_recognition_pairs / max(1, timed_pairs),
+            "batch_size": _summary(deferred_batch_sizes),
+            "adaface_ms": _summary(deferred_embed_times),
+            "matching_ms": _summary(deferred_match_times),
+            "peak_pending_faces": peak_pending_faces,
+        },
+        "cadence": {
+            "budget_ms": 1000.0 / max(1.0, effective_sample_fps),
+            "overrun_ms": _summary(cadence_overrun_times),
+            "overrun_pairs": cadence_overrun_count,
+            "overrun_ratio": cadence_overrun_count / max(1, timed_pairs),
+        },
         "full_pair_ms_including_replay_read": _summary(full_pair_times),
         "replay_read_ms_by_stream": [
             _summary(read_times_by_stream[index]) for index in range(2)
@@ -1910,6 +2450,12 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "recognition_prepare_ms": _summary(prepare_times),
         "scrfd_ms": _summary(scrfd_times),
         "timing_semantics": {
+            "cycle_ms": (
+                "Production-order compute cycle: shared model batch plus one deferred pose-face "
+                "AdaFace service opportunity. Compare this with cadence.budget_ms."
+            ),
+            "core_cycle_ms": "Shared tracker/pose/recognition-preparation cycle before deferred AdaFace.",
+            "adaface_embed_ms": "Total synchronous plus deferred AdaFace time for the cycle.",
             "scrfd_ms": (
                 "SCRFD detection time for the production path; for pose and hybrid "
                 "paths this field is total face-candidate preparation time and "
@@ -1918,7 +2464,11 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         },
         "quality_ms": _summary(quality_times),
         "adaface_embed_ms": _summary(embed_times),
+        "synchronous_adaface_embed_ms": _summary(synchronous_embed_times),
+        "deferred_adaface_embed_ms": _summary(deferred_embed_times),
         "matching_ms": _summary(match_times),
+        "synchronous_matching_ms": _summary(synchronous_match_times),
+        "deferred_matching_ms": _summary(deferred_match_times),
         "pipeline_pairs_per_second": 1000.0 / statistics.fmean(cycle_times) if cycle_times else None,
         "replay_pairs_per_second_including_read": (
             1000.0 / statistics.fmean(full_pair_times) if full_pair_times else None
@@ -1955,7 +2505,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "telemetry_interval_seconds": args.telemetry_interval,
             "telemetry_sample_count": len(telemetry_samples),
             "telemetry_summary": _telemetry_summary(telemetry_samples),
-            "telemetry_samples": telemetry_samples,
+            "telemetry_storage": (
+                "pair_trace_jsonl" if args.pair_log is not None else "summary_only"
+            ),
             "tegrastats": tegrastats_report,
             "pair_trace": {
                 "path": None if args.pair_log is None else str(args.pair_log),
@@ -1969,7 +2521,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         },
         "limitations": [
             "Replay read timing is a file-decode signal, not physical camera DMA or capture-reader timing.",
-            "Offline replay has no live latest-frame queue, preview serialization, exposure controller, passage reconciliation, or status publication; those remain live-soak measurements.",
+            "Offline replay has no live latest-frame queue, preview serialization, exposure controller, passage reconciliation, or status publication; those remain live-soak measurements. Deferred AdaFace uses the live round-robin batch selection and reports cadence overruns, but it cannot reproduce exact camera-arrival jitter.",
             "Host telemetry is sampled asynchronously and is useful for correlation, not exact per-stage GPU utilization attribution.",
             "Target identity accounting assumes the requested label is the subject visible in the replay; it does not infer identity ground truth from the video.",
         ],

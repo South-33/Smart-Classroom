@@ -13,9 +13,11 @@ from typing import Any
 
 from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
 from .batch_processing import (
+    DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
     build_model_batch_contract,
     build_model_batch_input_manifest,
+    pop_pending_recognition_batch,
     process_model_batch,
     sha256_file,
     validate_model_batch_contract,
@@ -59,7 +61,6 @@ logger = logging.getLogger(__name__)
 SLOT_IDS = ("A", "B")
 STATUS_INTERVAL_SECONDS = 0.5
 HEALTH_LOG_INTERVAL_SECONDS = 10.0
-RECOGNITION_BATCH_SIZE = 2
 
 
 @dataclass(slots=True)
@@ -930,23 +931,15 @@ class ProductionEngine:
         if self.face_embedder is None or not self.streams:
             return False
         slot_ids = list(SLOT_IDS)
-        start = self._next_recognition_stream_index % len(slot_ids)
-        ordered = slot_ids[start:] + slot_ids[:start]
-        self._next_recognition_stream_index = (start + 1) % len(slot_ids)
-
-        work: list[tuple[str, StreamRuntime, Any]] = []
-        for _round in range(RECOGNITION_BATCH_SIZE):
-            added = False
-            for slot_id in ordered:
-                candidate = self.streams[slot_id].recognition.pop_pending_candidate()
-                if candidate is None:
-                    continue
-                work.append((slot_id, self.streams[slot_id], candidate))
-                added = True
-                if len(work) >= RECOGNITION_BATCH_SIZE:
-                    break
-            if len(work) >= RECOGNITION_BATCH_SIZE or not added:
-                break
+        popped, self._next_recognition_stream_index = pop_pending_recognition_batch(
+            [self.streams[slot_id].recognition for slot_id in slot_ids],
+            batch_size=DEFERRED_RECOGNITION_BATCH_SIZE,
+            start_index=self._next_recognition_stream_index,
+        )
+        work = [
+            (slot_ids[index], self.streams[slot_ids[index]], candidate)
+            for index, candidate in popped
+        ]
         if not work:
             return False
 

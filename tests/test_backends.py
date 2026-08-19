@@ -600,6 +600,72 @@ def test_botsort_receives_the_frame_and_dropout_withholds_boxes() -> None:
     assert backend.last_detection_counts == (0,)
 
 
+def test_prepared_end2end_detect_fast_path_filters_to_person_boxes_on_cpu() -> None:
+    class FakeBackend:
+        end2end = True
+        fp16 = False
+
+    class FakePredictor:
+        model = FakeBackend()
+        device = torch.device("cpu")
+
+        def inference(self, image_tensor):
+            assert image_tensor.shape == (2, 3, 32, 32)
+            assert image_tensor.dtype == torch.float32
+            return torch.tensor(
+                [
+                    [
+                        [1.0, 2.0, 10.0, 12.0, 0.90, 0.0],
+                        [3.0, 4.0, 11.0, 13.0, 0.80, 2.0],
+                        [5.0, 6.0, 12.0, 14.0, 0.10, 0.0],
+                    ],
+                    [
+                        [7.0, 8.0, 15.0, 18.0, 0.70, 0.0],
+                        [1.0, 1.0, 2.0, 2.0, 0.20, 0.0],
+                        [2.0, 2.0, 3.0, 3.0, 0.95, 4.0],
+                    ],
+                ],
+                dtype=torch.float32,
+            )
+
+    backend = object.__new__(UltralyticsBatchedByteTracker)
+    backend.task = "detect"
+    backend.model = SimpleNamespace(predictor=FakePredictor())
+    backend.confidence = 0.25
+    backend.last_predict_ms = 0.0
+    backend.last_predict_breakdown_ms = {}
+
+    results = backend._predict_prepared_end2end(
+        [
+            np.zeros((32, 32, 3), dtype=np.uint8),
+            np.zeros((32, 32, 3), dtype=np.uint8),
+        ]
+    )
+
+    assert results is not None
+    assert [len(result.boxes) for result in results] == [1, 1]
+    assert np.allclose(results[0].boxes.data, [[1.0, 2.0, 10.0, 12.0, 0.90, 0.0]])
+    assert np.allclose(results[1].boxes.data, [[7.0, 8.0, 15.0, 18.0, 0.70, 0.0]])
+    assert backend.last_predict_ms > 0.0
+    assert set(backend.last_predict_breakdown_ms) == {"preprocess", "inference", "postprocess"}
+
+
+def test_prepared_end2end_fast_path_rejects_unaligned_canvas() -> None:
+    backend = object.__new__(UltralyticsBatchedByteTracker)
+    backend.task = "detect"
+    backend.model = SimpleNamespace(
+        predictor=SimpleNamespace(
+            model=SimpleNamespace(end2end=True, fp16=False),
+            device=torch.device("cpu"),
+        )
+    )
+    backend.confidence = 0.25
+
+    assert backend._predict_prepared_end2end(
+        [np.zeros((360, 640, 3), dtype=np.uint8)]
+    ) is None
+
+
 def test_tensorrt_detector_warmup_reserves_requested_batch_and_shape() -> None:
     calls: list[tuple[object, dict]] = []
 

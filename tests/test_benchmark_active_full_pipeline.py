@@ -5,9 +5,10 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 
+from smartcampus.edge.batch_processing import pop_pending_recognition_batch
+
 
 MODULE_PATH = Path(__file__).parents[1] / "pipeline" / "evaluation" / "replay.py"
-ADAFACE_BATCH_PATH = MODULE_PATH.with_name("adaface_batch_sizes.py")
 SPEC = importlib.util.spec_from_file_location("benchmark_active_full_pipeline", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 BENCHMARK = importlib.util.module_from_spec(SPEC)
@@ -101,15 +102,76 @@ def test_telemetry_summary_keeps_unavailable_values_null() -> None:
     assert summary["oc3_end"] == 7
 
 
-def test_pair_record_face_batch_size_uses_shared_prepared_candidates() -> None:
-    source = MODULE_PATH.read_text(encoding="utf-8")
+def test_jetson_power_reader_converts_ina3221_voltage_and_current(tmp_path: Path) -> None:
+    hwmon = tmp_path / "hwmon0"
+    hwmon.mkdir()
+    (hwmon / "name").write_text("ina3221\n", encoding="utf-8")
+    (hwmon / "in1_label").write_text("VDD_IN\n", encoding="utf-8")
+    (hwmon / "in1_input").write_text("5000\n", encoding="utf-8")
+    (hwmon / "curr1_input").write_text("2000\n", encoding="utf-8")
 
-    assert '"face_batch_size": sum(len(item.candidates) for item in prepared)' in source
-    assert "len(all_candidates)" not in source
+    snapshot = BENCHMARK._read_jetson_power(tmp_path)
+
+    assert snapshot["board_power_w"] == 10.0
+    assert snapshot["rails"]["VDD_IN"] == {
+        "voltage_mv": 5000,
+        "current_ma": 2000,
+        "power_w": 10.0,
+    }
 
 
-def test_adaface_batch_probe_uses_the_configured_production_runtime() -> None:
-    source = ADAFACE_BATCH_PATH.read_text(encoding="utf-8")
+def test_timeline_trace_exposes_wall_and_cpu_share_per_stage() -> None:
+    trace = BENCHMARK._timeline_trace(
+        {
+            "start": {
+                "wall_ns": 1_000_000_000,
+                "process_cpu_ns": 500_000_000,
+                "thread_cpu_ns": 400_000_000,
+            },
+            "gpu_end": {
+                "wall_ns": 1_010_000_000,
+                "process_cpu_ns": 502_000_000,
+                "thread_cpu_ns": 401_000_000,
+            },
+        }
+    )
 
-    assert "engine_path=config.model.adaface_engine_path" in source
-    assert '"embedding_runtime": embedder.embedding_runtime' in source
+    assert trace is not None
+    assert trace["segments"] == [
+        {
+            "from": "start",
+            "to": "gpu_end",
+            "wall_ms": 10.0,
+            "process_cpu_ms": 2.0,
+            "thread_cpu_ms": 1.0,
+            "process_cpu_per_wall": 0.2,
+            "thread_cpu_per_wall": 0.1,
+        }
+    ]
+
+
+def test_deferred_recognition_batch_selector_is_fair_and_bounded() -> None:
+    class FakePipeline:
+        def __init__(self, values: list[str]) -> None:
+            self.values = list(values)
+
+        def pop_pending_candidate(self) -> str | None:
+            return None if not self.values else self.values.pop(0)
+
+    pipelines = [FakePipeline(["A1", "A2"]), FakePipeline(["B1"])]
+
+    first, next_start = pop_pending_recognition_batch(
+        pipelines,
+        batch_size=2,
+        start_index=0,
+    )
+    second, final_start = pop_pending_recognition_batch(
+        pipelines,
+        batch_size=2,
+        start_index=next_start,
+    )
+
+    assert first == [(0, "A1"), (1, "B1")]
+    assert second == [(0, "A2")]
+    assert next_start == 1
+    assert final_start == 0

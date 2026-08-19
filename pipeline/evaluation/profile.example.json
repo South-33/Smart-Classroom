@@ -23,9 +23,11 @@
         "min_face_candidate_pairs": 3,
         "min_pipeline_pairs_per_second": 29.4,
         "max_cycle_p95_ms": 33.5,
-        "max_process_rss_mib": 3900,
+        "max_cadence_overrun_ratio": 0.05,
+        "max_process_pss_mib": 3500,
         "min_memory_available_mib": 1700,
-        "max_gpu_temp_c": 68
+        "max_gpu_temp_c": 68,
+        "max_board_power_w": 25
       }
     },
     {

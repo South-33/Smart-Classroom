@@ -24,11 +24,11 @@ from .recognition import PreparedRecognition, RecognitionPipeline, RecognitionSn
 
 
 PRODUCTION_BATCH_EXECUTION_CONTRACT = "tracker.observe.recognize/v2"
+DEFERRED_RECOGNITION_BATCH_SIZE = 2
 MODEL_BATCH_CONTRACT_LIVE_ONLY_EDGES = (
     "camera_capture_and_latest_frame_scheduling",
     "exposure_control_and_camera_writes",
     "preview_encoding_and_ipc_publication",
-    "deferred_adaface_b2_and_identity_resolution",
     "passage_reconciliation_and_status_publication",
 )
 
@@ -206,6 +206,7 @@ class ProcessedModelBatch:
     prepare_ms: float
     adaface_ms: float
     matching_ms: float
+    timeline: dict[str, dict[str, int]] | None = None
 
 
 @dataclass(slots=True)
@@ -230,6 +231,42 @@ class RecognitionWorkScheduler:
         self.next_pipeline_index = 0
 
 
+def pop_pending_recognition_batch(
+    recognition_pipelines: Sequence[RecognitionPipeline],
+    *,
+    batch_size: int = DEFERRED_RECOGNITION_BATCH_SIZE,
+    start_index: int = 0,
+) -> tuple[list[tuple[int, Any]], int]:
+    """Pop one fair deferred-recognition batch in production order.
+
+    The live engine and replay profiler share this helper so both use the same
+    round-robin stream priority and batch-fill semantics.
+    """
+
+    if batch_size < 1:
+        raise ValueError("deferred recognition batch_size must be positive")
+    count = len(recognition_pipelines)
+    if count == 0:
+        return [], 0
+    start = int(start_index) % count
+    ordered = [(start + offset) % count for offset in range(count)]
+    next_start = (start + 1) % count
+    work: list[tuple[int, Any]] = []
+    for _round in range(batch_size):
+        added = False
+        for index in ordered:
+            candidate = recognition_pipelines[index].pop_pending_candidate()
+            if candidate is None:
+                continue
+            work.append((index, candidate))
+            added = True
+            if len(work) >= batch_size:
+                break
+        if len(work) >= batch_size or not added:
+            break
+    return work, next_start
+
+
 def process_model_batch(
     tracker: Any,
     frames: Sequence[np.ndarray],
@@ -240,6 +277,7 @@ def process_model_batch(
     timestamps_ms: Sequence[float],
     detector_frames: Sequence[np.ndarray] | None = None,
     recognition_scheduler: RecognitionWorkScheduler | None = None,
+    trace_timeline: bool = False,
 ) -> ProcessedModelBatch:
     """Run one shared observation/model batch.
 
@@ -264,6 +302,18 @@ def process_model_batch(
     if count == 0:
         return ProcessedModelBatch([], [], [], 0.0, 0.0, 0.0, 0.0)
 
+    timeline: dict[str, dict[str, int]] | None = {} if trace_timeline else None
+
+    def mark(name: str) -> None:
+        if timeline is None:
+            return
+        timeline[name] = {
+            "wall_ns": time.perf_counter_ns(),
+            "process_cpu_ns": time.process_time_ns(),
+            "thread_cpu_ns": time.thread_time_ns(),
+        }
+
+    mark("batch_start")
     tracker_started = time.perf_counter()
     if detector_frames is None:
         tracked = tracker.track_frames(
@@ -277,6 +327,7 @@ def process_model_batch(
             detector_frames=list(detector_frames),
         )
     tracker_ms = (time.perf_counter() - tracker_started) * 1000.0
+    mark("tracker_end")
     if len(tracked) != count:
         raise RuntimeError(
             f"tracker returned {len(tracked)} results for {count} input frames"
@@ -320,6 +371,7 @@ def process_model_batch(
         for candidate in item.candidates
     ]
     prepare_ms = (time.perf_counter() - prepare_started) * 1000.0
+    mark("recognition_prepare_end")
 
     embed_started = time.perf_counter()
     observations = (
@@ -328,6 +380,7 @@ def process_model_batch(
         else []
     )
     adaface_ms = (time.perf_counter() - embed_started) * 1000.0
+    mark("adaface_end")
     if len(observations) != len(all_candidates):
         raise RuntimeError(
             f"face embedder returned {len(observations)} observations for "
@@ -346,6 +399,7 @@ def process_model_batch(
         snapshots.append(item_snapshots)
         observation_offset += candidate_count
     matching_ms = (time.perf_counter() - matching_started) * 1000.0
+    mark("matching_end")
 
     return ProcessedModelBatch(
         tracked=tracked,
@@ -355,4 +409,5 @@ def process_model_batch(
         prepare_ms=prepare_ms,
         adaface_ms=adaface_ms,
         matching_ms=matching_ms,
+        timeline=timeline,
     )

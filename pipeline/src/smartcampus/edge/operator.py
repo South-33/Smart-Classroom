@@ -513,7 +513,7 @@ class OperatorWindow(QMainWindow):
             [
                 ("throughput",        "Throughput"),
                 ("stage_batch_total", "Engine Compute / Batch"),
-                ("stage_yolo",        "1 · YOLO Detect (amortized/batch)"),
+                ("stage_yolo",        "1 · YOLO Detect (B2 batch)"),
                 ("stage_pose",        "2 · Pose work (amortized/batch)"),
                 ("stage_tracking",    "3 · Person tracker"),
                 ("stage_crop",        "4 · Face crop & filter"),
@@ -955,7 +955,7 @@ class OperatorWindow(QMainWindow):
         self._metric(
             "stage_yolo",
             f"{v(_number(y_amort))} ms{SEP}{sec(f'{_number(det, decimals=1)} persons/batch')}",
-            f"actual call {v(_number(y_call))} ms/detect · pre {v(pre)} · TRT {v(trt)} · post {v(post)} ms",
+            f"B2 call {v(_number(y_call))} ms · host prep {v(pre)} · inference path {v(trt)} · result {v(post)} ms",
         )
 
         # 2 · Pose decode

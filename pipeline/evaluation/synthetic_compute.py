@@ -477,6 +477,231 @@ def _benchmark_detector(
     return results
 
 
+def _measure_synchronized(
+    operation: Callable[[], dict[str, float] | None],
+    *,
+    warmup: int,
+    iterations: int,
+    device: object | None = None,
+) -> dict[str, dict[str, float | int | None]]:
+    """Measure an operation with CUDA completion inside the wall-time boundary."""
+
+    def synchronized() -> dict[str, float] | None:
+        if torch.cuda.is_available():
+            torch.cuda.synchronize(device)
+        result = operation()
+        if torch.cuda.is_available():
+            torch.cuda.synchronize(device)
+        return result
+
+    return _measure(synchronized, warmup=warmup, iterations=iterations)
+
+
+def _benchmark_detector_runtime_paths(
+    base: UltralyticsBatchedByteTracker,
+    black_frames: list[np.ndarray],
+    *,
+    batch_size: int,
+    warmup: int,
+    iterations: int,
+) -> dict[str, object]:
+    """Compare detector plumbing without changing the TensorRT engine.
+
+    The variants answer three recurring questions: how much generic
+    ``YOLO.predict`` orchestration costs, whether compact result filtering is
+    cheaper on CPU or GPU, and whether uploading uint8 BHWC before color/layout
+    conversion helps on unified-memory Jetson hardware. All paths use the same
+    engine and thresholds. End-to-end exports already emit compact detections;
+    older exports still flow through Ultralytics NMS. The minimal paths return
+    compact Nx6 box arrays instead of allocating Ultralytics ``Results`` objects.
+    """
+
+    from ultralytics.utils import nms, ops
+
+    detector_frames = [
+        prepare_detector_frame(frame, base.detector_max_side)
+        for frame in black_frames[:batch_size]
+    ]
+    predict_kwargs: dict[str, Any] = {
+        "conf": base.confidence,
+        "classes": [0],
+        "max_det": 50,
+        "verbose": False,
+        "imgsz": tuple(int(value) for value in detector_frames[0].shape[:2]),
+    }
+    if base.detector_iou is not None:
+        predict_kwargs["iou"] = float(base.detector_iou)
+
+    # Create and configure the persistent predictor exactly as the production
+    # model.predict path does before benchmarking direct calls into it.
+    baseline_result = base.model.predict(detector_frames, **predict_kwargs)
+    predictor = getattr(base.model, "predictor", None)
+    if predictor is None:
+        raise RuntimeError("Ultralytics predictor was not initialized")
+    predictor.batch = (
+        [f"synthetic-{index}.jpg" for index in range(batch_size)],
+        detector_frames,
+        [""] * batch_size,
+    )
+    device = getattr(predictor, "device", None)
+    end2end = bool(getattr(getattr(predictor, "model", None), "end2end", False))
+    iou = float(base.detector_iou if base.detector_iou is not None else predictor.args.iou)
+
+    def _cpu_prediction(prediction: object) -> object:
+        if isinstance(prediction, torch.Tensor):
+            return prediction.detach().cpu()
+        if isinstance(prediction, list):
+            return [_cpu_prediction(value) for value in prediction]
+        if isinstance(prediction, tuple):
+            return tuple(_cpu_prediction(value) for value in prediction)
+        return prediction
+
+    def _compact_postprocess(
+        prediction: object,
+        image_tensor: torch.Tensor,
+        *,
+        cpu: bool,
+    ) -> list[np.ndarray]:
+        working = _cpu_prediction(prediction) if cpu else prediction
+        detections = nms.non_max_suppression(
+            working,
+            float(base.confidence),
+            iou,
+            [0],
+            False,
+            max_det=50,
+            nc=0,
+            end2end=end2end,
+        )
+        compact: list[np.ndarray] = []
+        for prediction_rows, original in zip(detections, detector_frames, strict=True):
+            if len(prediction_rows):
+                ops.scale_boxes(
+                    image_tensor.shape[2:],
+                    prediction_rows[:, :4],
+                    original.shape,
+                )
+                compact.append(
+                    prediction_rows[:, :6].detach().cpu().numpy().astype(np.float32, copy=False)
+                )
+            else:
+                compact.append(np.empty((0, 6), dtype=np.float32))
+        return compact
+
+    def generic_predict() -> None:
+        base.model.predict(detector_frames, **predict_kwargs)
+        return None
+
+    def direct_results() -> None:
+        image_tensor = predictor.preprocess(detector_frames)
+        prediction = predictor.inference(image_tensor)
+        predictor.postprocess(prediction, image_tensor, detector_frames)
+        return None
+
+    def direct_compact_gpu() -> None:
+        image_tensor = predictor.preprocess(detector_frames)
+        prediction = predictor.inference(image_tensor)
+        _compact_postprocess(prediction, image_tensor, cpu=False)
+        return None
+
+    def direct_compact_cpu() -> None:
+        image_tensor = predictor.preprocess(detector_frames)
+        prediction = predictor.inference(image_tensor)
+        _compact_postprocess(prediction, image_tensor, cpu=True)
+        return None
+
+    def _uint8_gpu_input() -> torch.Tensor:
+        batch = np.stack(detector_frames)
+        image_tensor = torch.from_numpy(batch).to(device)
+        image_tensor = image_tensor.permute(0, 3, 1, 2)[:, [2, 1, 0], :, :].contiguous()
+        image_tensor = (
+            image_tensor.half()
+            if bool(getattr(predictor.model, "fp16", False))
+            else image_tensor.float()
+        )
+        image_tensor.div_(255.0)
+        return image_tensor
+
+    def uint8_gpu_compact() -> None:
+        image_tensor = _uint8_gpu_input()
+        prediction = predictor.inference(image_tensor)
+        _compact_postprocess(prediction, image_tensor, cpu=False)
+        return None
+
+    def uint8_gpu_compact_cpu() -> None:
+        image_tensor = _uint8_gpu_input()
+        prediction = predictor.inference(image_tensor)
+        _compact_postprocess(prediction, image_tensor, cpu=True)
+        return None
+
+    variants = {
+        "generic_predict": generic_predict,
+        "direct_results": direct_results,
+        "direct_compact_gpu": direct_compact_gpu,
+        "direct_compact_cpu": direct_compact_cpu,
+        "uint8_gpu_compact": uint8_gpu_compact,
+        "uint8_gpu_compact_cpu": uint8_gpu_compact_cpu,
+    }
+    metrics = {
+        name: _measure_synchronized(
+            operation,
+            warmup=warmup,
+            iterations=iterations,
+            device=device,
+        )["wall_ms"]
+        for name, operation in variants.items()
+    }
+
+    baseline_arrays = [
+        result.boxes.data.detach().cpu().numpy().astype(np.float32, copy=False)[:, :6]
+        for result in baseline_result
+    ]
+    image_tensor = predictor.preprocess(detector_frames)
+    prediction = predictor.inference(image_tensor)
+    compact_gpu = _compact_postprocess(prediction, image_tensor, cpu=False)
+    image_tensor_cpu = predictor.preprocess(detector_frames)
+    prediction_cpu = predictor.inference(image_tensor_cpu)
+    compact_cpu = _compact_postprocess(prediction_cpu, image_tensor_cpu, cpu=True)
+    image_tensor_uint8 = _uint8_gpu_input()
+    prediction_uint8 = predictor.inference(image_tensor_uint8)
+    compact_uint8_cpu = _compact_postprocess(prediction_uint8, image_tensor_uint8, cpu=True)
+
+    def _parity_summary(candidate: list[np.ndarray]) -> dict[str, object]:
+        count_match = [len(rows) for rows in baseline_arrays] == [len(rows) for rows in candidate]
+        deltas: list[float] = []
+        if count_match:
+            for expected, actual in zip(baseline_arrays, candidate, strict=True):
+                if expected.size:
+                    deltas.append(float(np.max(np.abs(expected - actual))))
+        return {
+            "detection_counts": [len(rows) for rows in candidate],
+            "matching_detection_counts": count_match,
+            "max_abs_box_score_class_delta": max(deltas, default=0.0) if count_match else None,
+        }
+
+    parity = {
+        "baseline_detection_counts": [len(rows) for rows in baseline_arrays],
+        "direct_compact_gpu": _parity_summary(compact_gpu),
+        "direct_compact_cpu": _parity_summary(compact_cpu),
+        "uint8_gpu_compact_cpu": _parity_summary(compact_uint8_cpu),
+    }
+    return {
+        "batch_size": batch_size,
+        "prepared_shape": list(detector_frames[0].shape[:2]),
+        "end2end": end2end,
+        "metrics": metrics,
+        "parity": parity,
+        "notes": [
+            "generic_predict is the current production model.predict seam.",
+            "direct_results bypasses source setup/callback/dataset orchestration but keeps Ultralytics Results semantics.",
+            "direct_compact_gpu keeps Ultralytics result filtering on GPU but skips Results allocation and returns compact boxes.",
+            "direct_compact_cpu includes raw prediction transfer plus CPU result filtering; end-to-end exports require no traditional NMS.",
+            "uint8_gpu_compact uploads uint8 BHWC then performs color/layout/fp16 conversion on GPU; it includes np.stack.",
+            "uint8_gpu_compact_cpu combines that preprocessing with tiny end-to-end result transfer/filtering on CPU.",
+        ],
+    }
+
+
 def _benchmark_tracker(
     base: UltralyticsBatchedByteTracker,
     frames: list[np.ndarray],
@@ -787,16 +1012,6 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                 face_config=config.face,
             )
 
-        predict_kwargs: dict[str, Any] = {
-            "conf": base.confidence,
-            "classes": [0],
-            "max_det": 50,
-            "verbose": False,
-            "imgsz": tuple(int(value) for value in detector_frames[0].shape[:2]),
-        }
-        if base.detector_iou is not None:
-            predict_kwargs["iou"] = float(base.detector_iou)
-
         gate = FaceQualityGate(config.face_quality)
         calibration = PoseFaceCalibration()
         fixed_detections = [
@@ -805,7 +1020,7 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
         ]
 
         def detector_once() -> None:
-            base.model.predict(detector_frames, **predict_kwargs)
+            base.predict_prepared_frames(detector_frames)
 
         def tracker_once() -> None:
             base.track_frames(
@@ -1191,6 +1406,15 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
                 args.warmup,
                 args.iterations,
             )
+            if bool(args.detector_runtime_paths):
+                runtime_batch = min(streams, max(detector_batches, default=streams))
+                output["detector_runtime_paths"] = _benchmark_detector_runtime_paths(
+                    base,
+                    black_frames,
+                    batch_size=runtime_batch,
+                    warmup=args.warmup,
+                    iterations=args.iterations,
+                )
         if "tracker" in stages:
             assert base is not None
             output["tracker"] = _benchmark_tracker(
@@ -1468,6 +1692,11 @@ def _benchmark_parser(subparsers: Any) -> None:
         default=",".join(str(value) for value in DEFAULT_IDENTITY_COUNTS),
     )
     parser.add_argument("--detector-batches", default="1,2,3,4,6,8")
+    parser.add_argument(
+        "--detector-runtime-paths",
+        action="store_true",
+        help="Also compare generic predict, direct predictor, compact GPU/CPU postprocess, and uint8-GPU preprocessing paths.",
+    )
     parser.add_argument("--streams", type=int, default=2)
     parser.add_argument("--frame-size", default="1920x1080")
     parser.add_argument("--templates-per-identity", type=int, default=5)

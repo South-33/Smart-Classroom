@@ -113,6 +113,7 @@ class UltralyticsBatchedByteTracker:
         self.detector_iou = detector_iou
         self.last_predict_ms = 0.0
         self.last_predict_breakdown_ms: dict[str, float] = {}
+        self.last_predict_timeline: dict[str, dict[str, int]] | None = None
         self.last_pose_decode_ms = 0.0
         self.last_tracking_ms = 0.0
         self.last_tracking_ms_by_stream: tuple[float, ...] = ()
@@ -154,6 +155,137 @@ class UltralyticsBatchedByteTracker:
                 tracker.encoder = self.appearance_encoder
             self.trackers.append(tracker)
         self.frame_rates = tuple(max(1, rate) for rate in resolved_frame_rates)
+
+    def _predict_prepared_end2end(
+        self,
+        model_frames: list[np.ndarray],
+    ) -> list[SimpleNamespace] | None:
+        """Run the narrow production TensorRT detect path without generic predictor plumbing.
+
+        YOLO26 TensorRT exports end-to-end detections as a small ``B x N x 6``
+        tensor (xyxy, confidence, class). For already-letterboxed production
+        frames, uploading uint8 first and doing channel/layout/fp16 conversion
+        on the GPU is cheaper on Orin than building a float BCHW CPU batch.
+        Copying the tiny end-to-end output back to CPU is also cheaper than
+        constructing/filtering Ultralytics ``Results`` on GPU.
+
+        Return ``None`` when the loaded backend is not the qualified end-to-end
+        detect shape so callers transparently fall back to ``model.predict``.
+        """
+
+        predictor = getattr(self.model, "predictor", None)
+        backend = getattr(predictor, "model", None)
+        if (
+            self.task != "detect"
+            or predictor is None
+            or backend is None
+            or not bool(getattr(backend, "end2end", False))
+            or not model_frames
+            or any(
+                frame.ndim != 3
+                or frame.shape[0] % 32 != 0
+                or frame.shape[1] % 32 != 0
+                for frame in model_frames
+            )
+        ):
+            return None
+
+        from ultralytics.engine.results import Boxes
+
+        timeline: dict[str, dict[str, int]] = {}
+
+        def mark(name: str) -> None:
+            timeline[name] = {
+                "wall_ns": time.perf_counter_ns(),
+                "process_cpu_ns": time.process_time_ns(),
+                "thread_cpu_ns": time.thread_time_ns(),
+            }
+
+        mark("predict_start")
+        predict_started_ns = timeline["predict_start"]["wall_ns"]
+        preprocess_started_ns = predict_started_ns
+        batch = np.stack(model_frames)
+        image_tensor = torch.from_numpy(batch).to(getattr(predictor, "device", None))
+        image_tensor = image_tensor.permute(0, 3, 1, 2)[:, [2, 1, 0], :, :].contiguous()
+        image_tensor = image_tensor.half() if bool(getattr(backend, "fp16", False)) else image_tensor.float()
+        image_tensor.div_(255.0)
+        mark("preprocess_end")
+        preprocess_end_ns = timeline["preprocess_end"]["wall_ns"]
+
+        inference_started_ns = preprocess_end_ns
+        prediction = predictor.inference(image_tensor)
+        mark("inference_end")
+        inference_end_ns = timeline["inference_end"]["wall_ns"]
+        if isinstance(prediction, (list, tuple)):
+            if len(prediction) != 1:
+                return None
+            prediction = prediction[0]
+        if not isinstance(prediction, torch.Tensor) or prediction.ndim != 3 or prediction.shape[-1] != 6:
+            return None
+
+        postprocess_started_ns = inference_end_ns
+        rows_by_frame = prediction.detach().cpu().numpy()
+        results: list[SimpleNamespace] = []
+        for frame, rows in zip(model_frames, rows_by_frame, strict=True):
+            filtered = rows[rows[:, 4] > float(self.confidence)]
+            filtered = filtered[filtered[:, 5] == 0.0][:50]
+            compact = np.asarray(filtered, dtype=np.float32)
+            results.append(
+                SimpleNamespace(
+                    boxes=Boxes(compact, orig_shape=frame.shape[:2]),
+                    keypoints=None,
+                    names={0: PERSON_CLASS_NAME},
+                    speed={},
+                )
+            )
+        mark("postprocess_end")
+        postprocess_end_ns = timeline["postprocess_end"]["wall_ns"]
+        preprocess_ms = (preprocess_end_ns - preprocess_started_ns) / 1_000_000.0
+        inference_ms = (inference_end_ns - inference_started_ns) / 1_000_000.0
+        postprocess_ms = (postprocess_end_ns - postprocess_started_ns) / 1_000_000.0
+        self.last_predict_ms = (postprocess_end_ns - predict_started_ns) / 1_000_000.0
+        # These are caller-wall buckets. TensorRT execute_v2 is synchronous, so
+        # any queued GPU input conversion is completed by the inference bucket
+        # without introducing extra diagnostic-only synchronize calls.
+        self.last_predict_breakdown_ms = {
+            "preprocess": preprocess_ms,
+            "inference": inference_ms,
+            "postprocess": postprocess_ms,
+        }
+        self.last_predict_timeline = timeline
+        return results
+
+    def predict_prepared_frames(self, model_frames: list[np.ndarray]) -> list[Any]:
+        """Run the canonical detector seam on already-prepared equal-shape frames."""
+        if not model_frames:
+            return []
+        shape = tuple(int(value) for value in model_frames[0].shape[:2])
+        if any(tuple(int(value) for value in frame.shape[:2]) != shape for frame in model_frames):
+            raise ValueError("prepared detector frames must share one batch shape")
+        results = self._predict_prepared_end2end(model_frames)
+        if results is not None:
+            return results
+        predict_kwargs: dict[str, Any] = {
+            "conf": self.confidence,
+            "classes": [0],
+            "max_det": 50,
+            "verbose": False,
+            "imgsz": shape,
+        }
+        if self.detector_iou is not None:
+            predict_kwargs["iou"] = float(self.detector_iou)
+        self.last_predict_timeline = None
+        predict_started = time.perf_counter()
+        results = self.model.predict(model_frames, **predict_kwargs)
+        self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
+        speed = getattr(results[0], "speed", None) if results else None
+        batch_size = len(results)
+        self.last_predict_breakdown_ms = {
+            name: float(speed.get(name, 0.0)) * batch_size
+            for name in ("preprocess", "inference", "postprocess")
+            if isinstance(speed, dict) and speed.get(name) is not None
+        }
+        return results
 
     def track_frames(
         self,
@@ -205,19 +337,23 @@ class UltralyticsBatchedByteTracker:
         )
         model_frames = detector_frames if use_prepared_detector_frames else frames
         if saved_detections is None:
-            predict_started = time.perf_counter()
-            results = self.model.predict(model_frames, **predict_kwargs)
-            self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
-            # Ultralytics reports each component per image and repeats the same
-            # speed dictionary on every result. Convert it back to batch time so
-            # it can be compared directly with the outer prediction measurement.
-            speed = getattr(results[0], "speed", None) if results else None
-            batch_size = len(results)
-            self.last_predict_breakdown_ms = {
-                name: float(speed.get(name, 0.0)) * batch_size
-                for name in ("preprocess", "inference", "postprocess")
-                if isinstance(speed, dict) and speed.get(name) is not None
-            }
+            if use_prepared_detector_frames:
+                results = self.predict_prepared_frames(model_frames)
+            else:
+                self.last_predict_timeline = None
+                predict_started = time.perf_counter()
+                results = self.model.predict(model_frames, **predict_kwargs)
+                self.last_predict_ms = (time.perf_counter() - predict_started) * 1000.0
+                # Ultralytics reports each component per image and repeats the same
+                # speed dictionary on every result. Convert it back to batch time so
+                # it can be compared directly with the outer prediction measurement.
+                speed = getattr(results[0], "speed", None) if results else None
+                batch_size = len(results)
+                self.last_predict_breakdown_ms = {
+                    name: float(speed.get(name, 0.0)) * batch_size
+                    for name in ("preprocess", "inference", "postprocess")
+                    if isinstance(speed, dict) and speed.get(name) is not None
+                }
         else:
             from ultralytics.engine.results import Boxes
 
@@ -235,6 +371,7 @@ class UltralyticsBatchedByteTracker:
             ]
             self.last_predict_ms = 0.0
             self.last_predict_breakdown_ms = {}
+            self.last_predict_timeline = None
         output_decode_ms = 0.0
         tracking_ms = 0.0
         tracking_ms_by_stream: list[float] = []

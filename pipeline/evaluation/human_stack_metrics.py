@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable
-from dataclasses import dataclass
 import math
 import re
 import statistics
@@ -69,17 +68,6 @@ def face_scores_usable(scores: Iterable[float], *, min_confidence: float = 0.45)
 
     values = [float(value) for value in scores]
     return len(values) >= 3 and all(value >= min_confidence for value in values[:3])
-
-
-@dataclass(frozen=True, slots=True)
-class ComputeGate:
-    """A hard deployment gate applied before quality ranking."""
-
-    max_pair_p95_ms: float = 33.5
-    max_process_rss_mib: float = 4300.0
-    max_gpu_temp_c: float = 68.0
-    max_board_power_w: float = 25.0
-    max_oc3_increase: int = 0
 
 
 def person_height_bucket(height_px: float) -> str:
@@ -351,39 +339,4 @@ def summarize_tegrastats(lines: Iterable[object]) -> dict[str, object]:
     return {
         "board_input_power_w": summary(powers_w),
         "gpu_temp_c": summary(gpu_temps_c),
-    }
-
-
-def evaluate_compute_gate(
-    *,
-    pair_p95_ms: float | None,
-    process_rss_mib: float | None,
-    gpu_temp_c: float | None,
-    board_power_w: float | None,
-    oc3_increase: int | None,
-    gate: ComputeGate = ComputeGate(),
-) -> dict[str, object]:
-    """Fail closed on missing deployment evidence and hard resource violations."""
-
-    checks = {
-        "pair_p95_ms": (pair_p95_ms, gate.max_pair_p95_ms),
-        "process_rss_mib": (process_rss_mib, gate.max_process_rss_mib),
-        "gpu_temp_c": (gpu_temp_c, gate.max_gpu_temp_c),
-        "board_power_w": (board_power_w, gate.max_board_power_w),
-        "oc3_increase": (
-            None if oc3_increase is None else float(oc3_increase),
-            float(gate.max_oc3_increase),
-        ),
-    }
-    detail = {
-        name: {
-            "value": value,
-            "maximum": maximum,
-            "passed": value is not None and value <= maximum,
-        }
-        for name, (value, maximum) in checks.items()
-    }
-    return {
-        "passed": all(item["passed"] for item in detail.values()),
-        "checks": detail,
     }

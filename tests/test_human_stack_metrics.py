@@ -123,29 +123,3 @@ def test_tegrastats_summary_extracts_board_power_and_temperature() -> None:
     assert summary["board_input_power_w"]["mean"] == 9.0
     assert summary["board_input_power_w"]["max"] == 10.0
     assert summary["gpu_temp_c"]["max"] == 57.0
-
-
-def test_compute_gate_fails_closed_on_missing_evidence() -> None:
-    result = METRICS.evaluate_compute_gate(
-        pair_p95_ms=20.0,
-        process_rss_mib=3500.0,
-        gpu_temp_c=60.0,
-        board_power_w=None,
-        oc3_increase=0,
-    )
-
-    assert result["passed"] is False
-    assert result["checks"]["board_power_w"]["passed"] is False
-
-
-def test_compute_gate_rejects_latency_even_when_quality_could_be_higher() -> None:
-    result = METRICS.evaluate_compute_gate(
-        pair_p95_ms=40.0,
-        process_rss_mib=3500.0,
-        gpu_temp_c=60.0,
-        board_power_w=12.0,
-        oc3_increase=0,
-    )
-
-    assert result["passed"] is False
-    assert result["checks"]["pair_p95_ms"]["passed"] is False
