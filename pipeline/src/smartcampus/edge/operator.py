@@ -294,38 +294,6 @@ def _service_action(action: str) -> dict[str, str]:
     return {"action": action, "state": state or "unknown"}
 
 
-def _sep() -> str:
-    return "<span style=\"color:#3b4f61;\">&nbsp;·&nbsp;</span>"
-
-
-def _badge(
-    text: str,
-    *,
-    color: str = "#94a3b8",
-    bg: str = "#182533",
-    border: str = "#24384d",
-) -> str:
-    return (
-        f"<span style=\"background-color:{bg}; border:1px solid {border}; "
-        f"border-radius:3px; padding:1px 5px; color:{color}; font-size:11px;\">{text}</span>"
-    )
-
-
-def _format_stage_detail(stage: dict[str, Any], *, extra: str = "") -> str:
-    p50 = _number(stage.get("p50_30s"))
-    p95 = _number(stage.get("p95_30s"))
-    cur = _number(stage.get("current_2s"))
-    base = (
-        f"<span style=\"color:#718797;\">p50</span> <b style=\"color:#dce7ee;\">{p50}</b>"
-        f"<span style=\"color:#3b4f61;\"> / </span>"
-        f"<span style=\"color:#718797;\">p95</span> <b style=\"color:#38bdf8;\">{p95} ms</b>"
-        f"{_sep()}<span style=\"color:#718797;\">cur</span> <b style=\"color:#f1f6fa;\">{cur} ms</b>"
-    )
-    if extra:
-        return f"{base}{_sep()}{extra}"
-    return base
-
-
 def _number(value: Any, *, decimals: int = 1, suffix: str = "") -> str:
     if value is None:
         return "--"

@@ -125,6 +125,36 @@ def test_person_activity_boosts_then_returns_to_balanced_profile(monkeypatch, tm
     assert [call[3] for call in calls] == ["activate", "boost", "balance", "restore"]
 
 
+def test_benchmark_performance_lease_restores_hold_environment(monkeypatch) -> None:
+    calls: list[str] = []
+
+    class FakeLease:
+        boosted = True
+
+        def __init__(self, *, enabled: bool) -> None:
+            assert enabled is True
+
+        def acquire(self) -> bool:
+            calls.append("acquire")
+            return True
+
+        def release(self) -> bool:
+            calls.append("release")
+            return True
+
+    monkeypatch.setattr(jetson_performance, "JetsonPerformanceLease", FakeLease)
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setenv(jetson_performance.HOLD_ENV, "previous")
+
+    with jetson_performance.benchmark_performance_lease(enabled=True) as (lease, acquired):
+        assert acquired is True
+        assert lease.boosted is True
+        assert jetson_performance.os.environ[jetson_performance.HOLD_ENV] == "1"
+
+    assert jetson_performance.os.environ[jetson_performance.HOLD_ENV] == "previous"
+    assert calls == ["acquire", "release"]
+
+
 def test_jetson_lease_releases_itself_after_new_overcurrent_event(monkeypatch, tmp_path: Path) -> None:
     helper = tmp_path / "helper"
     helper.write_text("installed", encoding="utf-8")

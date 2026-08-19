@@ -35,7 +35,6 @@ CAPTURE_PLAN: tuple[tuple[str, int, str], ...] = (
 )
 TARGET_SAMPLE_COUNT = sum(target for _bucket, target, _instruction in CAPTURE_PLAN)
 MAX_SAMPLES_PER_BUCKET = 5
-SAMPLE_FPS = 6.0
 MIN_SAMPLE_GAP_SECONDS = 0.35
 MIN_QUALITY_SCORE = 0.45
 DUPLICATE_SIMILARITY = 0.985
@@ -159,91 +158,6 @@ class VideoEnrollmentResult:
     @property
     def accepted_count(self) -> int:
         return len(self.accepted_samples)
-
-
-def enroll_from_video(
-    *,
-    video_path: str | Path,
-    label: str,
-    config: AppConfig,
-    store: EnrollmentStore,
-    challenge_timeline: list[dict[str, Any]] | None = None,
-) -> VideoEnrollmentResult:
-    label = label.strip()
-    if not label:
-        raise ValueError("Enrollment label cannot be empty")
-
-    embedder = create_face_embedder(config)
-    capture = cv2.VideoCapture(str(video_path))
-    if not capture.isOpened():
-        raise ValueError("Unable to open uploaded enrollment video")
-
-    fps = float(capture.get(cv2.CAP_PROP_FPS) or 0.0)
-    if fps <= 0.0 or not np.isfinite(fps):
-        fps = 30.0
-    frame_count_estimate = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-    duration_seconds = frame_count_estimate / fps if frame_count_estimate > 0 else 0.0
-    timeline = _normalized_timeline(challenge_timeline, duration_seconds)
-
-    result = VideoEnrollmentResult(
-        status="failed",
-        label=label,
-        embedding_backend=embedder.backend_id,
-        duration_seconds=float(duration_seconds),
-    )
-    bucket_candidates: dict[str, list[VideoEnrollmentSample]] = {
-        bucket: [] for bucket, _target, _instruction in CAPTURE_PLAN
-    }
-    sample_every = max(1, int(round(fps / SAMPLE_FPS)))
-    last_accepted_at: dict[str, float] = {}
-
-    try:
-        frame_index = -1
-        while True:
-            ok, frame = capture.read()
-            if not ok or frame is None or frame.size == 0:
-                break
-            frame_index += 1
-            result.frame_count = frame_index + 1
-            if frame_index % sample_every != 0:
-                continue
-
-            timestamp_ms = (frame_index / fps) * 1000.0
-            timeline_item = _timeline_item_for_timestamp(timestamp_ms, timeline, duration_seconds)
-            if timeline_item is None:
-                _reject(result, "Frame outside capture prompts")
-                continue
-            bucket = str(timeline_item["bucket"])
-            result.sampled_frame_count += 1
-
-            if _bucket_is_full(bucket_candidates, bucket):
-                continue
-            if timestamp_ms - last_accepted_at.get(bucket, -999_999.0) < MIN_SAMPLE_GAP_SECONDS * 1000.0:
-                _reject(result, "Sample arrived too soon after previous candidate")
-                continue
-
-            sample = _evaluate_frame(
-                frame=frame,
-                frame_index=frame_index,
-                timestamp_ms=timestamp_ms,
-                target_bucket=bucket,
-                config=config,
-                embedder=embedder,
-                result=result,
-                trust_target_pose=bool(timeline_item.get("trusted_pose")),
-                browser_guidance=timeline_item.get("guidance"),
-            )
-            if sample is None:
-                continue
-            if _is_duplicate(sample, bucket_candidates):
-                _reject(result, "Near-duplicate enrollment sample")
-                continue
-            bucket_candidates[bucket].append(sample)
-            last_accepted_at[bucket] = timestamp_ms
-    finally:
-        capture.release()
-
-    return _finalize_enrollment_result(result, bucket_candidates, store)
 
 
 def enroll_from_frame_files(
@@ -525,56 +439,6 @@ def video_enrollment_result_payload(result: VideoEnrollmentResult, store: Enroll
     }
 
 
-def enrollment_frame_preflight(
-    *,
-    frame: np.ndarray,
-    config: AppConfig,
-    embedder: Any,
-    target_bucket: str = "frontal",
-) -> dict[str, Any]:
-    det, rejection = embedder.detect_best(frame)
-    if det is None:
-        return {
-            "ok": False,
-            "status": "bad",
-            "prompt": _friendly_rejection(rejection or "No usable face detected"),
-            "reason": rejection or "No usable face detected",
-            "quality_score": None,
-            "metrics": {},
-        }
-
-    quality_score, face_size = _detection_quality_score(config, det)
-    pose_ok = _pose_matches_target(det.pose, target_bucket)
-    prompt = "Looks good. Hold steady and start registration."
-    ok = True
-    if quality_score < MIN_QUALITY_SCORE:
-        ok = False
-        prompt = "Improve lighting and hold the phone steady."
-    elif not pose_ok:
-        ok = False
-        prompt = _pose_rejection(det.pose, target_bucket)
-
-    pose = det.pose
-    return {
-        "ok": ok,
-        "status": "ready" if ok else "adjust",
-        "prompt": prompt,
-        "reason": None if ok else prompt,
-        "quality_score": round(float(quality_score), 3),
-        "metrics": {
-            "face_confidence": round(float(det.confidence), 4),
-            "blur_score": round(float(det.blur_score), 2),
-            "brightness_score": round(float(det.brightness_score), 1),
-            "face_size": int(face_size),
-            "pose_bucket": None if pose is None else pose.bucket,
-            "pose_verified": False if pose is None else bool(pose.verified),
-            "pose_yaw_deg": None if pose is None or pose.yaw_deg is None else round(float(pose.yaw_deg), 2),
-            "pose_pitch_deg": None if pose is None or pose.pitch_deg is None else round(float(pose.pitch_deg), 2),
-            "pose_roll_deg": None if pose is None or pose.roll_deg is None else round(float(pose.roll_deg), 2),
-        },
-    }
-
-
 def _normalized_timeline(
     challenge_timeline: list[dict[str, Any]] | None,
     duration_seconds: float,
@@ -836,38 +700,6 @@ def _quality_score(config: AppConfig, observation: FaceObservation) -> tuple[flo
     brightness_score = max(0.0, 1.0 - (abs(observation.brightness_score - 135.0) / 135.0))
     total = confidence_score * 0.30 + blur_score * 0.25 + size_score * 0.25 + brightness_score * 0.20
     return float(total), int(face_size)
-
-
-def _detection_quality_score(config: AppConfig, det: Any) -> tuple[float, int]:
-    x1, y1, x2, y2 = det.bbox
-    face_size = max(0, min(x2 - x1, y2 - y1))
-    size_score = min(1.0, face_size / max(float(config.face.min_face_size * 2), 1.0))
-    confidence_score = max(
-        0.0,
-        min(1.0, (det.confidence - config.face.min_det_score) / max(1e-6, 1.0 - config.face.min_det_score)),
-    )
-    blur_score_value = max(
-        0.0,
-        min(1.0, (det.blur_score - config.face.min_blur_score) / max(1.0, config.face.min_blur_score * 2.0)),
-    )
-    brightness_score_value = max(0.0, 1.0 - (abs(det.brightness_score - 135.0) / 135.0))
-    total = confidence_score * 0.30 + blur_score_value * 0.25 + size_score * 0.25 + brightness_score_value * 0.20
-    return float(total), int(face_size)
-
-
-def _friendly_rejection(reason: str) -> str:
-    lowered = reason.lower()
-    if "too dark" in lowered:
-        return "Move toward brighter, even light."
-    if "blurry" in lowered:
-        return "Hold still. The face is too blurry."
-    if "too small" in lowered:
-        return "Move the phone a little closer."
-    if "no face" in lowered:
-        return "Center your face inside the circle."
-    if "confidence" in lowered:
-        return "Face the camera clearly."
-    return reason
 
 
 def _is_duplicate(

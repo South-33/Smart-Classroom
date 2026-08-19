@@ -337,27 +337,6 @@ def _solve_calibrated_pose(
     return transform, predicted.astype(np.float32)
 
 
-def align_from_calibrated_pose(
-    frame: np.ndarray,
-    source_landmarks: np.ndarray,
-    person_bbox: tuple[int, int, int, int],
-    calibration: PoseFaceCalibration,
-) -> tuple[np.ndarray, np.ndarray] | None:
-    """Align with an optional pose-to-five-point calibration model."""
-    solved = _solve_calibrated_pose(source_landmarks, person_bbox, calibration)
-    if solved is None:
-        return None
-    transform, predicted = solved
-    aligned = cv2.warpAffine(
-        frame,
-        transform,
-        (112, 112),
-        borderMode=cv2.BORDER_CONSTANT,
-        borderValue=0.0,
-    )
-    return aligned, predicted
-
-
 def _predicted_face_bbox(
     landmarks: np.ndarray,
     eye_span: float,

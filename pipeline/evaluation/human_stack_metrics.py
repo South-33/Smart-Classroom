@@ -34,6 +34,43 @@ COCO_LEFT_EYE = 1
 COCO_RIGHT_EYE = 2
 
 
+def summarize_numbers(
+    values: Iterable[float],
+    *,
+    digits: int = 3,
+    include_max: bool = True,
+) -> dict[str, float | int | None]:
+    """Return the standard human-stack count/mean/p50/p95 timing summary."""
+
+    samples = [float(value) for value in values]
+    summary: dict[str, float | int | None] = {
+        "count": len(samples),
+        "mean": None,
+        "p50": None,
+        "p95": None,
+    }
+    if include_max:
+        summary["max"] = None
+    if not samples:
+        return summary
+    ordered = sorted(samples)
+    summary.update(
+        mean=round(statistics.fmean(samples), digits),
+        p50=round(ordered[round((len(ordered) - 1) * 0.50)], digits),
+        p95=round(ordered[round((len(ordered) - 1) * 0.95)], digits),
+    )
+    if include_max:
+        summary["max"] = round(max(samples), digits)
+    return summary
+
+
+def face_scores_usable(scores: Iterable[float], *, min_confidence: float = 0.45) -> bool:
+    """Whether nose/left-eye/right-eye scores clear the face-keypoint floor."""
+
+    values = [float(value) for value in scores]
+    return len(values) >= 3 and all(value >= min_confidence for value in values[:3])
+
+
 @dataclass(frozen=True, slots=True)
 class ComputeGate:
     """A hard deployment gate applied before quality ranking."""

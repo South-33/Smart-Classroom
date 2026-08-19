@@ -1,4 +1,8 @@
-"""Generate paired, timestamped synthetic passage episodes.
+"""Historical synthetic-data generator for the retired learned passage model.
+
+Production passage is model-free. Keep this as research/reproducibility code;
+new production passage work should use the current handoff detector and replay
+harness rather than revive this path implicitly.
 
 This is deliberately a geometry/pose generator, not a production dependency.
 It creates the high-volume part of the data factory cheaply. It does not

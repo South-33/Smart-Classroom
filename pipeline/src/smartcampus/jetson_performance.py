@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 import logging
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import platform
 import subprocess
 import threading
 import time
+from typing import Iterator
 
 
 logger = logging.getLogger(__name__)
@@ -15,6 +17,7 @@ DEFAULT_HELPER = Path("/usr/local/sbin/smartcampus-jetson-performance")
 HELPER_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE_HELPER"
 ENABLE_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE"
 _TRUE_VALUES = {"1", "true", "yes", "on"}
+HOLD_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"
 DEFAULT_OC_COUNTER_ROOT = Path("/sys/class/hwmon")
 
 
@@ -155,7 +158,7 @@ class JetsonPerformanceLease:
                 current_boosted = self._boosted
 
             should_boost = (
-                os.environ.get("SMARTCAMPUS_JETSON_PERFORMANCE_HOLD", "").strip() in _TRUE_VALUES
+                os.environ.get(HOLD_ENV, "").strip() in _TRUE_VALUES
                 or (
                     last_activity is not None
                     and (now - last_activity) <= self.activity_hold_seconds
@@ -261,3 +264,36 @@ class JetsonPerformanceLease:
         except (OSError, subprocess.TimeoutExpired) as exc:
             logger.warning("Jetson performance helper failed: %s", exc)
             return None
+
+
+@contextmanager
+def benchmark_performance_lease(
+    *,
+    enabled: bool,
+    require_boost: bool = True,
+    boost_timeout_seconds: float = 5.0,
+) -> Iterator[tuple[JetsonPerformanceLease, bool]]:
+    """Hold the fixed benchmark clock profile and always restore prior state."""
+
+    previous_hold = os.environ.get(HOLD_ENV)
+    lease = JetsonPerformanceLease(enabled=enabled)
+    acquired = False
+    try:
+        if enabled and is_jetson():
+            os.environ[HOLD_ENV] = "1"
+            acquired = lease.acquire()
+            if not acquired:
+                raise RuntimeError("unable to acquire Jetson performance lease")
+            if require_boost:
+                deadline = time.monotonic() + max(0.0, float(boost_timeout_seconds))
+                while not lease.boosted and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                if not lease.boosted:
+                    raise RuntimeError("Jetson performance lease did not reach boosted state")
+        yield lease, acquired
+    finally:
+        lease.release()
+        if previous_hold is None:
+            os.environ.pop(HOLD_ENV, None)
+        else:
+            os.environ[HOLD_ENV] = previous_hold

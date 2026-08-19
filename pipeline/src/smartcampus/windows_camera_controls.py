@@ -263,27 +263,3 @@ def write_windows_camera_control(camera_index: int, name: str, value: int | floa
         raise WindowsCameraControlError(f"Unable to set camera control '{name}': {exc}") from exc
     finally:
         _close_interfaces(comtypes_module)
-
-
-def apply_windows_camera_controls(
-    camera_index: int,
-    controls: dict[str, int | float | bool],
-    *,
-    exposure: float | None,
-) -> None:
-    if exposure is not None and not any(
-        _ALIASES.get(str(name), str(name)) == "exposure" for name in controls
-    ):
-        try:
-            write_windows_camera_control(camera_index, "exposure", exposure)
-        except WindowsCameraControlError:
-            pass
-    ordered = sorted(controls.items(), key=lambda item: str(item[0]) in _AUTO_PROPERTY_BY_NAME)
-    for name, value in ordered:
-        normalized_name = _ALIASES.get(str(name), str(name))
-        if normalized_name not in _PROPERTY_BY_NAME and normalized_name not in _AUTO_PROPERTY_BY_NAME:
-            continue
-        try:
-            write_windows_camera_control(camera_index, normalized_name, value)
-        except WindowsCameraControlError:
-            continue

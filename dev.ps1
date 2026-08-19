@@ -35,7 +35,6 @@ function Show-Help {
     Write-Host "  .\dev.ps1 pipeline profile ... Run the canonical replay profiler"
     Write-Host "  .\dev.ps1 pipeline compute ... Run the synthetic stage compute harness"
     Write-Host "  .\dev.ps1 entry record ...    Record synchronized doorway cameras"
-    Write-Host "  .\dev.ps1 entry evaluate ...  Evaluate saved doorway passage data"
     Write-Host "  .\dev.ps1 entry raw ...       Run raw doorway replay/evaluation"
     Write-Host "  .\dev.ps1 desktop             Launch the repo-pinned desktop app"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
@@ -280,10 +279,9 @@ try {
             }
             $entryScript = switch ($entryAction) {
                 "record" { "entry/record.py" }
-                "evaluate" { "entry/evaluate.py" }
                 "raw" { "entry/evaluate_raw.py" }
                 "calibrate" { "entry/calibrate.py" }
-                default { throw "Usage: .\dev.ps1 entry record|evaluate|raw|calibrate|inspect [args]" }
+                default { throw "Usage: .\dev.ps1 entry record|raw|calibrate|inspect [args]" }
             }
             Invoke-NativeChecked $venvPython (@($entryScript) + $entryArgs) "Entry command failed"
         }

@@ -52,10 +52,11 @@ import cv2  # noqa: E402
 from smartcampus.backends.ultralytics_batched import (  # noqa: E402
     UltralyticsBatchedByteTracker,
 )
-from smartcampus.edge.motion import OnnxMotionClassifier  # noqa: E402
 from smartcampus.pipeline_contract import (  # noqa: E402
     CANONICAL_DETECTOR_MAX_SIDE,
     CANONICAL_DETECTOR_SOURCE,
+    CANONICAL_TRACKER_CONFIG,
+    CANONICAL_YOLO_TASK,
 )
 from smartcampus.edge.passage import (  # noqa: E402
     HandoffTransitionDetector,
@@ -232,7 +233,6 @@ def replay(
     detector_path: Path,
     tracker_config: Path,
     output_dir: Path,
-    motion_model_path: Path | None,
     ground_truth: dict[str, Any] | None,
     detector_max_side: int,
     confidence: float,
@@ -250,20 +250,12 @@ def replay(
         model_name=str(detector_path),
         tracker_name=str(tracker_config),
         confidence=confidence,
-        task="pose",
+        task=CANONICAL_YOLO_TASK,
         detector_max_side=detector_max_side,
         stream_count=2,
         frame_rates=[inside_meta["fps"], outside_meta["fps"]],
     )
-    classifier = (
-        None
-        if motion_model_path is None
-        else OnnxMotionClassifier(motion_model_path)
-    )
     reconciler = PassageReconciler(
-        PassagePolicy(enabled=True, shadow_only=True, minimum_confidence=0.70)
-    )
-    transition_reconciler = PassageReconciler(
         PassagePolicy(
             enabled=True,
             shadow_only=True,
@@ -282,7 +274,6 @@ def replay(
     output_dir.mkdir(parents=True, exist_ok=True)
     trace_path = output_dir / "tracker_trace.jsonl"
     direction_counts: Counter[str] = Counter()
-    evidence_counts: Counter[str] = Counter()
     detection_frames = {"inside": 0, "outside": 0}
     track_ids = {"inside": set(), "outside": set()}
     processed_started = time.perf_counter()
@@ -325,16 +316,12 @@ def replay(
                         "tracks": [_track_payload(track) for track in tracks],
                     }
 
-                evidences = [] if classifier is None else classifier.classify(observations)
-                for evidence in evidences:
-                    evidence_counts[evidence.state] += 1
-                    reconciler.observe(evidence)
-                transition_evidences = transition_detector.observe(
+                evidences = transition_detector.observe(
                     observations,
                     timestamp_ms=timestamp_ms,
                 )
-                for evidence in transition_evidences:
-                    transition_reconciler.observe(evidence)
+                for evidence in evidences:
+                    reconciler.observe(evidence)
                 trace.write(
                     json.dumps(
                         {
@@ -342,16 +329,6 @@ def replay(
                             "timestamp_ms": round(timestamp_ms, 3),
                             "A": slots["A"],
                             "B": slots["B"],
-                            "motion": [
-                                {
-                                    "slot_id": evidence.slot_id,
-                                    "camera_role": evidence.camera_role,
-                                    "track_id": evidence.track_id,
-                                    "state": evidence.state,
-                                    "confidence": round(evidence.confidence, 5),
-                                }
-                                for evidence in evidences
-                            ],
                             "transitions": [
                                 {
                                     "slot_id": evidence.slot_id,
@@ -360,7 +337,7 @@ def replay(
                                     "state": evidence.state,
                                     "confidence": round(evidence.confidence, 5),
                                 }
-                                for evidence in transition_evidences
+                                for evidence in evidences
                             ],
                         },
                         separators=(",", ":"),
@@ -373,16 +350,11 @@ def replay(
         inside.release()
         outside.release()
 
+    for evidence in transition_detector.flush(master_duration * 1000.0 + 1_000.0):
+        reconciler.observe(evidence)
     confirmed = [
         event.payload()
         for event in reconciler.events
-        if event.status == "confirmed"
-    ]
-    for evidence in transition_detector.flush(master_duration * 1000.0 + 1_000.0):
-        transition_reconciler.observe(evidence)
-    transition_confirmed = [
-        event.payload()
-        for event in transition_reconciler.events
         if event.status == "confirmed"
     ]
     direction_counts.update(str(event["direction"]) for event in confirmed)
@@ -406,40 +378,20 @@ def replay(
             "detector": str(detector_path),
             "detector_max_side": detector_max_side,
             "confidence": confidence,
-            "motion_model": (
-                None if motion_model_path is None else str(motion_model_path)
-            ),
             "elapsed_seconds": round(elapsed, 3),
             "pairs_per_second": round(len(pairs) / max(1e-9, elapsed), 3),
             "detection_frames": detection_frames,
             "unique_track_ids": {
                 role: len(values) for role, values in track_ids.items()
             },
-            "motion_state_counts": dict(evidence_counts),
         },
         "confirmed_events": confirmed,
         "confirmed_directions": dict(direction_counts),
         "score": _score_events(confirmed, ground_truth),
-        "transition_candidate": {
-            "evaluation_scope": (
-                "Feasibility only: handoff zones were selected from this take; "
-                "the score is not held-out reliability."
-            ),
-            "zones": {
-                "inside": {
-                    "x": [0.0, 0.45],
-                    "minimum_foot_y": 0.80,
-                    "minimum_box_height": 0.55
-                },
-                "outside": {
-                    "x": [0.62, 1.0],
-                    "minimum_foot_y": 0.80,
-                    "minimum_box_height": 0.50
-                }
-            },
-            "confirmed_events": transition_confirmed,
-            "score": _score_events(transition_confirmed, ground_truth),
-        },
+        "evaluation_scope": (
+            "The handoff zones were selected from this take; passage scores are "
+            "not held-out reliability unless independent ground truth is supplied."
+        ),
         "trace": trace_path.name,
     }
     (output_dir / "report.json").write_text(
@@ -462,9 +414,8 @@ def main() -> None:
     parser.add_argument(
         "--tracker-config",
         type=Path,
-        default=Path("pipeline/config/bytetrack_live.yaml"),
+        default=Path(CANONICAL_TRACKER_CONFIG),
     )
-    parser.add_argument("--motion-model", type=Path)
     parser.add_argument("--ground-truth", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--detector-max-side", type=int, default=CANONICAL_DETECTOR_MAX_SIDE)
@@ -481,7 +432,6 @@ def main() -> None:
         detector_path=args.detector,
         tracker_config=args.tracker_config,
         output_dir=args.output,
-        motion_model_path=args.motion_model,
         ground_truth=ground_truth,
         detector_max_side=args.detector_max_side,
         confidence=args.confidence,

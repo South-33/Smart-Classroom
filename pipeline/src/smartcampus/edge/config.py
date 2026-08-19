@@ -94,9 +94,6 @@ class PassagePolicy:
     maximum_lateral_delta: float = 0.35
     minimum_confidence: float = 0.70
     pending_ttl_ms: float = 12_000.0
-    model_path: str | None = None
-    sequence_seconds: float = 4.0
-    sample_hz: float = 15.0
     # Camera-plane endpoint zones used by the production, model-free handoff
     # detector.  Each tuple is (min_x, max_x, min_foot_y, max_foot_y,
     # min_box_height), all normalized to the camera image.
@@ -225,23 +222,20 @@ def production_payload_from_legacy(payload: Mapping[str, Any]) -> dict[str, Any]
             "poll_seconds": 2.0,
             "max_pending_sessions": 1,
         },
-            "passage": {
-                "enabled": False,
-                "shadow_only": True,
+        "passage": {
+            "enabled": False,
+            "shadow_only": True,
             "minimum_transition_ms": 100.0,
             "maximum_transition_ms": 8000.0,
             "maximum_lateral_delta": 0.35,
             "minimum_confidence": 0.70,
             "pending_ttl_ms": 12000.0,
-                "model_path": None,
-                "sequence_seconds": 4.0,
-                "sample_hz": 15.0,
-                "handoff_zones": {
-                    "inside": [0.0, 0.45, 0.80, 1.05, 0.55],
-                    "outside": [0.62, 1.0, 0.80, 1.05, 0.50],
-                },
-                "doorway_lines": {},
+            "handoff_zones": {
+                "inside": [0.0, 0.45, 0.80, 1.05, 0.55],
+                "outside": [0.62, 1.0, 0.80, 1.05, 0.50],
             },
+            "doorway_lines": {},
+        },
         "resources": {
             "memory_warning_mib": 1024,
             "memory_critical_mib": 512,
@@ -301,6 +295,15 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     preview = _section(payload, "preview")
     enrollment = _section(payload, "enrollment")
     passage = _section(payload, "passage")
+    retired_motion_keys = sorted(
+        set(passage) & {"model_path", "sequence_seconds", "sample_hz"}
+    )
+    if retired_motion_keys:
+        raise ValueError(
+            "Retired learned-motion passage setting(s): "
+            + ", ".join(retired_motion_keys)
+            + "; production passage is model-free"
+        )
     resources = _section(payload, "resources")
     recognition_policy = RecognitionPolicy(
         face_path_mode=str(
@@ -424,21 +427,6 @@ def load_production_config(path: str | Path) -> ProductionConfig:
                 12_000.0,
                 minimum=100.0,
                 maximum=120_000.0,
-            ),
-            model_path=_optional_model_path(config_path, passage.get("model_path")),
-            sequence_seconds=_bounded_float(
-                passage,
-                "sequence_seconds",
-                4.0,
-                minimum=1.0,
-                maximum=10.0,
-            ),
-            sample_hz=_bounded_float(
-                passage,
-                "sample_hz",
-                15.0,
-                minimum=2.0,
-                maximum=30.0,
             ),
             handoff_zones=_passage_handoff_zones(passage.get("handoff_zones")),
             doorway_lines=_passage_doorway_lines(passage.get("doorway_lines")),

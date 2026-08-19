@@ -1,12 +1,14 @@
-"""Compare RTMPose CUDA and TensorRT-EP outputs on identical SmartCampus crops."""
+"""Historical RTMPose CUDA/TensorRT-EP parity evidence.
+
+The provider decision is locked in ``docs/engineering.md``. Retain this for
+reproducibility; new provider work should extend the shared human-stack harness.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 from pathlib import Path
-import statistics
 import sys
 import time
 
@@ -20,23 +22,11 @@ if str(ROOT) not in sys.path:
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from pipeline.evaluation.human_stack_metrics import summarize_numbers  # noqa: E402
 from pipeline.evaluation.rtmlib_candidate_probe import _replace_session  # noqa: E402
-from smartcampus.jetson_performance import JetsonPerformanceLease, is_jetson  # noqa: E402
+from smartcampus.jetson_performance import benchmark_performance_lease  # noqa: E402
 
 FACE_INDICES = (0, 1, 2)
-
-
-def _summary(values: list[float]) -> dict[str, float | int | None]:
-    if not values:
-        return {"count": 0, "mean": None, "p50": None, "p95": None, "max": None}
-    ordered = sorted(values)
-    return {
-        "count": len(values),
-        "mean": round(statistics.fmean(values), 6),
-        "p50": round(ordered[round((len(ordered) - 1) * 0.50)], 6),
-        "p95": round(ordered[round((len(ordered) - 1) * 0.95)], 6),
-        "max": round(max(values), 6),
-    }
 
 
 def _args() -> argparse.Namespace:
@@ -100,73 +90,54 @@ def main() -> int:
     sampled = 0
     timed = 0
 
-    hold_name = "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"
-    previous_hold = os.environ.get(hold_name)
-    lease = JetsonPerformanceLease(enabled=True)
-    acquired = False
     try:
-        if is_jetson():
-            os.environ[hold_name] = "1"
-            acquired = lease.acquire()
-            if not acquired:
-                raise RuntimeError("unable to acquire Jetson performance lease")
-            deadline = time.monotonic() + 5.0
-            while not lease.boosted and time.monotonic() < deadline:
-                time.sleep(0.05)
-            if not lease.boosted:
-                raise RuntimeError("Jetson performance lease did not reach boosted state")
+        with benchmark_performance_lease(enabled=True) as (_lease, acquired):
+            while timed < args.max_frames:
+                ok, frame = capture.read()
+                if not ok:
+                    break
+                sampled += 1
+                result = detector.predict(frame, conf=args.det_score, iou=args.det_iou, classes=[0], max_det=50, imgsz=(384, 640), verbose=False)[0]
+                boxes = result.boxes.xyxy.detach().cpu().numpy().astype(np.float32).reshape(-1, 4) if len(result.boxes) else np.empty((0, 4), dtype=np.float32)
+                if sampled <= args.warmup_frames:
+                    if len(boxes):
+                        pose_cuda(frame, bboxes=boxes.tolist())
+                        pose_trt(frame, bboxes=boxes.tolist())
+                    continue
+                timed += 1
+                if not len(boxes):
+                    continue
 
-        while timed < args.max_frames:
-            ok, frame = capture.read()
-            if not ok:
-                break
-            sampled += 1
-            result = detector.predict(frame, conf=args.det_score, iou=args.det_iou, classes=[0], max_det=50, imgsz=(384, 640), verbose=False)[0]
-            boxes = result.boxes.xyxy.detach().cpu().numpy().astype(np.float32).reshape(-1, 4) if len(result.boxes) else np.empty((0, 4), dtype=np.float32)
-            if sampled <= args.warmup_frames:
-                if len(boxes):
-                    pose_cuda(frame, bboxes=boxes.tolist())
-                    pose_trt(frame, bboxes=boxes.tolist())
-                continue
-            timed += 1
-            if not len(boxes):
-                continue
+                started = time.perf_counter()
+                cuda_points, cuda_scores = pose_cuda(frame, bboxes=boxes.tolist())
+                cuda_pose_ms.append((time.perf_counter() - started) * 1000.0)
+                started = time.perf_counter()
+                trt_points, trt_scores = pose_trt(frame, bboxes=boxes.tolist())
+                trt_pose_ms.append((time.perf_counter() - started) * 1000.0)
 
-            started = time.perf_counter()
-            cuda_points, cuda_scores = pose_cuda(frame, bboxes=boxes.tolist())
-            cuda_pose_ms.append((time.perf_counter() - started) * 1000.0)
-            started = time.perf_counter()
-            trt_points, trt_scores = pose_trt(frame, bboxes=boxes.tolist())
-            trt_pose_ms.append((time.perf_counter() - started) * 1000.0)
+                cuda_points = np.asarray(cuda_points, dtype=np.float32)
+                trt_points = np.asarray(trt_points, dtype=np.float32)
+                cuda_scores = np.asarray(cuda_scores, dtype=np.float32)
+                trt_scores = np.asarray(trt_scores, dtype=np.float32)
+                if cuda_points.shape != trt_points.shape or cuda_scores.shape != trt_scores.shape:
+                    mismatched_instance_frames += 1
+                    continue
 
-            cuda_points = np.asarray(cuda_points, dtype=np.float32)
-            trt_points = np.asarray(trt_points, dtype=np.float32)
-            cuda_scores = np.asarray(cuda_scores, dtype=np.float32)
-            trt_scores = np.asarray(trt_scores, dtype=np.float32)
-            if cuda_points.shape != trt_points.shape or cuda_scores.shape != trt_scores.shape:
-                mismatched_instance_frames += 1
-                continue
-
-            instances += int(cuda_points.shape[0])
-            if cuda_points.size:
-                xy_errors.extend(np.linalg.norm(cuda_points[..., :2] - trt_points[..., :2], axis=-1).reshape(-1).astype(float).tolist())
-            if cuda_scores.size:
-                score_abs_errors.extend(np.abs(cuda_scores - trt_scores).reshape(-1).astype(float).tolist())
-                for row_cuda, row_trt in zip(cuda_scores, trt_scores, strict=True):
-                    cuda_face = [float(row_cuda[index]) for index in FACE_INDICES]
-                    trt_face = [float(row_trt[index]) for index in FACE_INDICES]
-                    face_cuda_scores.extend(cuda_face)
-                    face_trt_scores.extend(trt_face)
-                    face_score_abs_errors.extend(abs(a - b) for a, b in zip(cuda_face, trt_face, strict=True))
-                    cuda_face_usable += all(score >= args.face_threshold for score in cuda_face)
-                    trt_face_usable += all(score >= args.face_threshold for score in trt_face)
+                instances += int(cuda_points.shape[0])
+                if cuda_points.size:
+                    xy_errors.extend(np.linalg.norm(cuda_points[..., :2] - trt_points[..., :2], axis=-1).reshape(-1).astype(float).tolist())
+                if cuda_scores.size:
+                    score_abs_errors.extend(np.abs(cuda_scores - trt_scores).reshape(-1).astype(float).tolist())
+                    for row_cuda, row_trt in zip(cuda_scores, trt_scores, strict=True):
+                        cuda_face = [float(row_cuda[index]) for index in FACE_INDICES]
+                        trt_face = [float(row_trt[index]) for index in FACE_INDICES]
+                        face_cuda_scores.extend(cuda_face)
+                        face_trt_scores.extend(trt_face)
+                        face_score_abs_errors.extend(abs(a - b) for a, b in zip(cuda_face, trt_face, strict=True))
+                        cuda_face_usable += all(score >= args.face_threshold for score in cuda_face)
+                        trt_face_usable += all(score >= args.face_threshold for score in trt_face)
     finally:
         capture.release()
-        lease.release()
-        if previous_hold is None:
-            os.environ.pop(hold_name, None)
-        else:
-            os.environ[hold_name] = previous_hold
 
     result = {
         "schema_version": 1,
@@ -179,13 +150,13 @@ def main() -> int:
         "instances": instances,
         "mismatched_instance_frames": mismatched_instance_frames,
         "session_initialization_ms": {"cuda": cuda_init_ms, "tensorrt": trt_init_ms},
-        "latency_ms": {"cuda_pose": _summary(cuda_pose_ms), "tensorrt_pose": _summary(trt_pose_ms)},
+        "latency_ms": {"cuda_pose": summarize_numbers(cuda_pose_ms, digits=6), "tensorrt_pose": summarize_numbers(trt_pose_ms, digits=6)},
         "parity": {
-            "xy_error_px": _summary(xy_errors),
-            "score_abs_error": _summary(score_abs_errors),
-            "face_score_abs_error": _summary(face_score_abs_errors),
-            "face_scores_cuda": _summary(face_cuda_scores),
-            "face_scores_tensorrt": _summary(face_trt_scores),
+            "xy_error_px": summarize_numbers(xy_errors, digits=6),
+            "score_abs_error": summarize_numbers(score_abs_errors, digits=6),
+            "face_score_abs_error": summarize_numbers(face_score_abs_errors, digits=6),
+            "face_scores_cuda": summarize_numbers(face_cuda_scores, digits=6),
+            "face_scores_tensorrt": summarize_numbers(face_trt_scores, digits=6),
             "xy_error_gt_1px_rate": None if not xy_errors else round(sum(v > 1.0 for v in xy_errors) / len(xy_errors), 6),
             "xy_error_gt_2px_rate": None if not xy_errors else round(sum(v > 2.0 for v in xy_errors) / len(xy_errors), 6),
             "xy_error_gt_5px_rate": None if not xy_errors else round(sum(v > 5.0 for v in xy_errors) / len(xy_errors), 6),

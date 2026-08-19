@@ -1270,25 +1270,3 @@ class HostedEnrollmentPuller:
         finally:
             with self._state_lock:
                 self._running = False
-
-
-def hosted_enrollment_puller_from_env(
-    runtime: EnrollmentRuntime,
-    *,
-    poll_seconds: float = 2.0,
-    limit: int = 3,
-    logger: Callable[[str], None] | None = None,
-    env_paths: list[Path] | None = None,
-) -> HostedEnrollmentPuller | None:
-    env = _hosted_enrollment_env(env_paths)
-    convex_url = env.get("CONVEX_URL") or env.get("VITE_CONVEX_URL")
-    if not convex_url:
-        return None
-    return HostedEnrollmentPuller(
-        runtime=runtime,
-        convex_url=convex_url,
-        worker_token=env.get("MODEL_WORKER_TOKEN"),
-        poll_seconds=poll_seconds,
-        limit=limit,
-        logger=logger,
-    )

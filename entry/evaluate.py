@@ -1,4 +1,7 @@
-"""Score shadow passage events from labelled operator recordings.
+"""Historical evaluator for the retired learned passage-motion model.
+
+Production passage is model-free. This remains only for reproducing the old
+classifier experiments; `entry/evaluate_raw.py` is the current passage replay.
 
 The evaluator consumes the exact tracker/pose snapshots captured alongside a
 new operator recording. It scores one labelled take at a time, never mixes

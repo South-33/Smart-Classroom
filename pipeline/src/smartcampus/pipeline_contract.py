@@ -100,41 +100,6 @@ def canonical_pipeline_issues(
     return issues
 
 
-def assert_canonical_pipeline(
-    *,
-    yolo_model: str | Path | None,
-    yolo_task: str | None,
-    detector_max_side: int | None,
-    tracker: str | Path | None,
-    topdown_pose_model: str | Path | None,
-    topdown_pose_input: tuple[int, int] | list[int] | None,
-    topdown_detect_every: int | None,
-    topdown_pose_schedule: str | None,
-    topdown_pose_cache_frames: int | None,
-    topdown_adaptive_confirm: bool | None,
-    adaface_model_path: str | Path | None,
-    face_det_size: tuple[int, int] | list[int] | None = None,
-    face_path_mode: str | None = None,
-) -> None:
-    issues = canonical_pipeline_issues(
-        yolo_model=yolo_model,
-        yolo_task=yolo_task,
-        detector_max_side=detector_max_side,
-        tracker=tracker,
-        topdown_pose_model=topdown_pose_model,
-        topdown_pose_input=topdown_pose_input,
-        topdown_detect_every=topdown_detect_every,
-        topdown_pose_schedule=topdown_pose_schedule,
-        topdown_pose_cache_frames=topdown_pose_cache_frames,
-        topdown_adaptive_confirm=topdown_adaptive_confirm,
-        adaface_model_path=adaface_model_path,
-        face_det_size=face_det_size,
-        face_path_mode=face_path_mode,
-    )
-    if issues:
-        raise ValueError("Non-canonical SmartCampus pipeline: " + "; ".join(issues))
-
-
 def contract_payload() -> dict[str, Any]:
     return {
         "detector": {

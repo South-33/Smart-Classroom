@@ -119,20 +119,6 @@ def v4l2_set(device_index: int, controls: dict[str, int]) -> str | None:
         return str(exc)
 
 
-def v4l2_get(device_index: int, control: str) -> int | None:
-    """Read a single UVC control value. Returns None on failure."""
-    try:
-        result = subprocess.run(
-            ["v4l2-ctl", "-d", f"/dev/video{device_index}", f"--get-ctrl={control}"],
-            capture_output=True, text=True, timeout=3,
-        )
-        if result.returncode == 0 and ":" in result.stdout:
-            return int(result.stdout.split(":")[-1].strip())
-    except (FileNotFoundError, OSError, subprocess.TimeoutExpired, ValueError):
-        return None
-    return None
-
-
 # ── Capture thread ────────────────────────────────────────────────────────────
 
 class CaptureThread(threading.Thread):

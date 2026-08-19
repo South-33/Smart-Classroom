@@ -1145,27 +1145,6 @@ def _scene_sample_stats(
     return _RegionSample(measured, max(1.0, float(np.sqrt(values.size))), clipped, highlight)
 
 
-def _region_sample(
-    frame: np.ndarray,
-    bbox: tuple[int, int, int, int],
-    percentile: float,
-    *,
-    gaussian_weighted: bool = False,
-    gaussian_sigma: float = 0.45,
-) -> tuple[float, float, float] | None:
-    """Backward-compatible three-value sampler for tests and tools."""
-    sample = _region_sample_stats(
-        frame,
-        bbox,
-        percentile,
-        gaussian_weighted=gaussian_weighted,
-        gaussian_sigma=gaussian_sigma,
-    )
-    if sample is None:
-        return None
-    return sample.measured_luma, sample.area_weight, sample.clipped_fraction
-
-
 def _weighted_array_quantile(
     values: np.ndarray,
     weights: np.ndarray,

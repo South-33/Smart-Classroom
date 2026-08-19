@@ -1,0 +1,18 @@
+Historical SmartCampus dual-video labeler
+========================================
+
+The standalone `entry/labeler.html` tool was used for manual dual-camera review
+but is no longer part of the supported entry workflow. Current replay inspection
+uses:
+
+    .\dev.ps1 entry inspect ...
+
+The last full tracked labeler implementation is preserved at commit `82a96d3`.
+An agent can inspect or restore it directly without searching old history:
+
+    git show 82a96d3:entry/labeler.html
+    git show 82a96d3:entry/labeler.html > entry/labeler.html
+
+The important session4 event labels remain tracked separately in:
+
+    entry/evaluation/doorway_session4_ground_truth.json

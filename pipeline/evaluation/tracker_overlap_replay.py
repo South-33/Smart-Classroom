@@ -26,6 +26,7 @@ for path in (ROOT, SRC):
         sys.path.insert(0, str(path))
 
 from pipeline.evaluation.appearance_recovery import Variant, _parse_variant, _sha256  # noqa: E402
+from pipeline.evaluation.human_stack_metrics import summarize_numbers  # noqa: E402
 
 
 def _window(raw: str) -> tuple[str, int, int, int]:
@@ -49,18 +50,6 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("--sample-fps", type=float, default=30.0)
     parser.add_argument("--output", type=Path, required=True)
     return parser.parse_args()
-
-
-def _summary(values: list[float]) -> dict[str, float | int | None]:
-    if not values:
-        return {"count": 0, "mean": None, "p50": None, "p95": None}
-    ordered = sorted(values)
-    return {
-        "count": len(values),
-        "mean": round(statistics.fmean(values), 3),
-        "p50": round(ordered[round((len(ordered) - 1) * 0.50)], 3),
-        "p95": round(ordered[round((len(ordered) - 1) * 0.95)], 3),
-    }
 
 
 def _window_summary(records: list[dict[str, object]], start: int, end: int, expected: int) -> dict[str, object]:
@@ -202,7 +191,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             {
                 "name": variant.name,
                 "tracker": metadata,
-                "tracker_timing_ms": _summary(timing),
+                "tracker_timing_ms": summarize_numbers(timing, include_max=False),
                 "windows": window_results,
                 "records": records,
             }

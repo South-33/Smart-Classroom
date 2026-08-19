@@ -510,9 +510,6 @@
     "maximum_lateral_delta": 0.35,
     "minimum_confidence": 0.7,
     "pending_ttl_ms": 4000.0,
-    "model_path": null,
-    "sequence_seconds": 4.0,
-    "sample_hz": 15.0,
     "handoff_zones": {
       "inside": [0.0, 0.45, 0.8, 1.05, 0.55],
       "outside": [0.62, 1.0, 0.8, 1.05, 0.5]

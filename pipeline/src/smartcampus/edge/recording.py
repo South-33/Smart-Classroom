@@ -19,10 +19,6 @@ SCHEMA_VERSION = 1
 DEFAULT_RECORDING_FPS = 10.0
 
 
-def default_recordings_dir() -> Path:
-    return Path(__file__).resolve().parents[4] / "output" / "entry_recordings"
-
-
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 

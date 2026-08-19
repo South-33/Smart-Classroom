@@ -3,6 +3,24 @@ from __future__ import annotations
 from pipeline.evaluation import human_stack_metrics as METRICS
 
 
+def test_shared_numeric_summary_and_face_score_gate() -> None:
+    assert METRICS.summarize_numbers([1.0, 2.0, 3.0, 4.0]) == {
+        "count": 4,
+        "mean": 2.5,
+        "p50": 3.0,
+        "p95": 4.0,
+        "max": 4.0,
+    }
+    assert METRICS.summarize_numbers([], include_max=False) == {
+        "count": 0,
+        "mean": None,
+        "p50": None,
+        "p95": None,
+    }
+    assert METRICS.face_scores_usable([0.9, 0.8, 0.7], min_confidence=0.45)
+    assert not METRICS.face_scores_usable([0.9, 0.8, 0.4], min_confidence=0.45)
+
+
 def test_person_height_buckets_keep_requested_boundaries() -> None:
     cases = {
         500: ">400",

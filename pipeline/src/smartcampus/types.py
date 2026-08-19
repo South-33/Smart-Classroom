@@ -24,15 +24,6 @@ class PersonTrack:
 
 
 @dataclass(slots=True)
-class SceneDetection:
-    bbox: tuple[int, int, int, int]
-    confidence: float
-    class_id: int | None = None
-    class_name: str | None = None
-    track_id: int | None = None
-
-
-@dataclass(slots=True)
 class FacePose:
     yaw_deg: float | None
     pitch_deg: float | None

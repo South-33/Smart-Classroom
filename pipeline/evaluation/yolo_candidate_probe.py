@@ -1,4 +1,8 @@
-"""Stage-1 single-stream probe for Ultralytics YOLO detect/pose candidates.
+"""Historical stage-1 screen for Ultralytics YOLO detect/pose candidates.
+
+The current detector decision is locked in ``docs/engineering.md``. Keep this
+for reproducibility; new candidate work should extend the shared human-stack
+harness rather than add another standalone probe.
 
 This is a fast screening tool, not the final dual-camera production benchmark.
 It records detector/pose presence and latency on targeted SmartCampus clips so
@@ -10,9 +14,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import json
-import os
 from pathlib import Path
-import statistics
 import sys
 import time
 
@@ -28,9 +30,14 @@ configure_inference_process_environment()
 import cv2
 import numpy as np
 
-from pipeline.evaluation.human_stack_metrics import person_height_bucket, production_pose_face_gate
+from pipeline.evaluation.human_stack_metrics import (
+    face_scores_usable,
+    person_height_bucket,
+    production_pose_face_gate,
+    summarize_numbers,
+)
 from smartcampus.backends.ultralytics_tracker import detector_imgsz_for_shape
-from smartcampus.jetson_performance import JetsonPerformanceLease, is_jetson
+from smartcampus.jetson_performance import benchmark_performance_lease
 from smartcampus.system_resources import jetson_clock_snapshot, jetson_thermal_snapshot
 
 
@@ -57,23 +64,6 @@ def _arguments() -> argparse.Namespace:
     )
     parser.add_argument("--output", type=Path, required=True)
     return parser.parse_args()
-
-
-def _summary(values: list[float]) -> dict[str, float | int | None]:
-    if not values:
-        return {"count": 0, "mean": None, "p50": None, "p95": None, "max": None}
-    ordered = sorted(values)
-    return {
-        "count": len(values),
-        "mean": round(statistics.fmean(values), 3),
-        "p50": round(ordered[round((len(ordered) - 1) * 0.50)], 3),
-        "p95": round(ordered[round((len(ordered) - 1) * 0.95)], 3),
-        "max": round(max(values), 3),
-    }
-
-
-def _face_usable(scores: np.ndarray, threshold: float) -> bool:
-    return scores.size >= 3 and all(float(scores[index]) >= threshold for index in (0, 1, 2))
 
 
 def run(args: argparse.Namespace) -> dict[str, object]:
@@ -154,7 +144,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
                     height_bucket = person_height_bucket(max(0.0, float(box[3] - box[1])))
                     by_height_pose[height_bucket] += 1
                     keypoints = [[float(point[0]), float(point[1]), float(point[2])] for point in points]
-                    if _face_usable(points[:, 2], args.face_keypoint_score):
+                    if face_scores_usable(points[:, 2], min_confidence=args.face_keypoint_score):
                         face_usable += 1
                         by_height_face[height_bucket] += 1
                     production_ok, production_reason = production_pose_face_gate(
@@ -193,16 +183,16 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         },
         "thresholds": {"confidence": args.conf, "iou": args.iou, "face_keypoint": args.face_keypoint_score},
         "latency_ms": {
-            "total": _summary(total_ms),
-            "preprocess": _summary(preprocess_ms),
-            "inference": _summary(inference_ms),
-            "postprocess": _summary(postprocess_ms),
+            "total": summarize_numbers(total_ms),
+            "preprocess": summarize_numbers(preprocess_ms),
+            "inference": summarize_numbers(inference_ms),
+            "postprocess": summarize_numbers(postprocess_ms),
         },
         "observations": {
             "active_frame_ratio": None if not timed else round(active_frames / timed, 6),
             "detection_instances": detection_instances,
-            "people_per_frame": _summary(people_per_frame),
-            "box_height_px": _summary(box_heights),
+            "people_per_frame": summarize_numbers(people_per_frame),
+            "box_height_px": summarize_numbers(box_heights),
             "pose_instances": pose_instances if args.task == "pose" else None,
             "eyes_nose_usable": face_usable if args.task == "pose" else None,
             "eyes_nose_usable_ratio": (
@@ -239,21 +229,9 @@ def run(args: argparse.Namespace) -> dict[str, object]:
 
 def main() -> int:
     args = _arguments()
-    hold_name = "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"
-    previous_hold = os.environ.get(hold_name)
-    lease = JetsonPerformanceLease(enabled=bool(args.performance_lease))
-    acquired = False
-    try:
-        if args.performance_lease and is_jetson():
-            os.environ[hold_name] = "1"
-            acquired = lease.acquire()
-            if not acquired:
-                raise RuntimeError("unable to acquire Jetson performance lease")
-            deadline = time.monotonic() + 5.0
-            while not lease.boosted and time.monotonic() < deadline:
-                time.sleep(0.05)
-            if not lease.boosted:
-                raise RuntimeError("Jetson performance lease did not reach boosted state")
+    with benchmark_performance_lease(
+        enabled=bool(args.performance_lease)
+    ) as (lease, acquired):
         thermals_before = jetson_thermal_snapshot()
         clocks_before = jetson_clock_snapshot()
         result = run(args)
@@ -266,12 +244,6 @@ def main() -> int:
             "thermals_before": thermals_before,
             "thermals_after": jetson_thermal_snapshot(),
         }
-    finally:
-        lease.release()
-        if previous_hold is None:
-            os.environ.pop(hold_name, None)
-        else:
-            os.environ[hold_name] = previous_hold
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))

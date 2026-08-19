@@ -1,4 +1,8 @@
-"""Train/export a passage-motion model with episode-safe evaluation.
+"""Historical training tool for the retired learned passage-motion model.
+
+Production passage is model-free. Keep this only to reproduce the old research
+path or inspect why it was rejected; new passage work should use the current
+handoff detector/replay harness.
 
 This tool deliberately refuses to train on a single pool of frames. Adjacent
 temporal windows from one crossing are almost identical, so splitting frames

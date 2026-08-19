@@ -1,3 +1,9 @@
+"""Historical learned-passage research support.
+
+Production passage is model-free and does not import this module. Keep it only
+for reproducing the retired synthetic/ONNX motion experiments.
+"""
+
 from __future__ import annotations
 
 from collections import deque

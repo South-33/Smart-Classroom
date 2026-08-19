@@ -12,7 +12,6 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import statistics
 import sys
 import time
 
@@ -28,6 +27,7 @@ configure_inference_process_environment()
 
 import cv2
 
+from pipeline.evaluation.human_stack_metrics import summarize_numbers
 from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker
 
 
@@ -37,18 +37,6 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def _summary(values: list[float]) -> dict[str, float | int | None]:
-    if not values:
-        return {"count": 0, "mean": None, "p50": None, "p95": None}
-    ordered = sorted(values)
-    return {
-        "count": len(values),
-        "mean": round(statistics.fmean(values), 3),
-        "p50": round(ordered[round((len(ordered) - 1) * 0.50)], 3),
-        "p95": round(ordered[round((len(ordered) - 1) * 0.95)], 3),
-    }
 
 
 def _arguments() -> argparse.Namespace:
@@ -153,7 +141,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             "start": int(args.start_frame),
             "end_exclusive": int(args.end_frame) or None,
         },
-        "timing_ms": _summary(timings),
+        "timing_ms": summarize_numbers(timings, include_max=False),
         "frames": frames,
     }
     return payload

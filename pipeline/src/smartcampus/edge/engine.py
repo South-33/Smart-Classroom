@@ -26,7 +26,6 @@ from .control import ControlServer
 from .enrollment import EdgeEnrollmentService
 from .gpu_queue import LowPriorityGpuQueue
 from .metrics import MetricSet, RollingMetric, RollingRate
-from .motion import OnnxMotionClassifier
 from .passage import (
     HandoffTransitionDetector,
     HandoffZone,
@@ -406,7 +405,6 @@ class ProductionEngine:
             daemon=True,
         )
         self.enrollment: EdgeEnrollmentService | None = None
-        self.motion_classifier: OnnxMotionClassifier | None = None
         self.transition_detector: HandoffTransitionDetector | None = None
         self.passage: PassageReconciler | None = None
         self._inflight_packets: list[FramePacket] = []
@@ -466,16 +464,6 @@ class ProductionEngine:
                 missing_after_ms=220.0,
                 minimum_observations=3,
             )
-            # Keep the old learned motion model as an opt-in comparison path.
-            # The production candidate is model-free because the synthetic
-            # classifier failed the first real replay and allocates no second
-            # inference stack.
-            if passage_policy.model_path:
-                self.motion_classifier = OnnxMotionClassifier(
-                    passage_policy.model_path,
-                    sequence_seconds=passage_policy.sequence_seconds,
-                    sample_hz=passage_policy.sample_hz,
-                )
             self.passage = PassageReconciler(
                 RuntimePassagePolicy(
                     enabled=True,
@@ -1033,23 +1021,10 @@ class ProductionEngine:
         self,
         prepared: list[tuple[FramePacket, PreparedRecognition]],
     ) -> None:
-        """Classify local track motion without ever blocking GPU inference.
-
-        The classifier sees only each camera's projected box/keypoints and a
-        short local track history.  The reconciler is responsible for the
-        capture-timestamped, cross-camera decision; no bird's-eye transform or
-        shared tracker ID leaks into the learned model.
-        """
+        """Advance model-free handoff evidence and exact-track identity linkage."""
         if self.passage is None or self.production_config is None:
             return
         started = time.perf_counter()
-        # A quiet scene still needs to retire temporal state.  Otherwise a
-        # long-running kiosk retains every historical tracker ID until a
-        # person happens to be classified again.
-        if prepared and self.motion_classifier is not None:
-            self.motion_classifier.buffer.prune(
-                max(packet.captured_at for packet, _item in prepared) * 1_000.0
-            )
         observations: list[TrackObservation] = []
         snapshots_by_track: dict[tuple[str, int], RecognitionSnapshot] = {}
         for packet, _item in prepared:
@@ -1093,15 +1068,11 @@ class ProductionEngine:
             * 1_000.0
         )
         emitted = list(self.passage.advance(timestamp_ms))
-        if self.transition_detector is not None:
-            evidences = self.transition_detector.observe(
-                observations,
-                timestamp_ms=timestamp_ms,
-            )
-        elif self.motion_classifier is not None:
-            evidences = self.motion_classifier.classify(observations)
-        else:
-            evidences = ()
+        evidences = (
+            self.transition_detector.observe(observations, timestamp_ms=timestamp_ms)
+            if self.transition_detector is not None
+            else ()
+        )
         for evidence in evidences:
             emitted.extend(self.passage.observe(evidence))
 

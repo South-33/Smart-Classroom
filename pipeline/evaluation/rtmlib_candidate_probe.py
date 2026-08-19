@@ -1,4 +1,8 @@
-"""Stage-1 viability probe for RTMO and RTMPose ONNX candidates.
+"""Historical stage-1 viability probe for RTMO and RTMPose ONNX candidates.
+
+The production decision is already locked in ``docs/engineering.md``. Keep this
+script as reproducible candidate-screen evidence; new experiments should extend
+the shared human-stack harness rather than clone another one-off probe.
 
 This script is intentionally *not* a production inference implementation.  It
 uses rtmlib's reference preprocessing/postprocessing to answer a narrower
@@ -15,15 +19,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from pathlib import Path
-import statistics
 import sys
 import time
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "pipeline" / "src"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
@@ -34,7 +38,8 @@ configure_inference_process_environment()
 import cv2
 import numpy as np
 
-from smartcampus.jetson_performance import JetsonPerformanceLease, is_jetson
+from pipeline.evaluation.human_stack_metrics import face_scores_usable, summarize_numbers
+from smartcampus.jetson_performance import benchmark_performance_lease
 from smartcampus.system_resources import jetson_clock_snapshot, jetson_thermal_snapshot
 
 
@@ -95,23 +100,6 @@ def _arguments() -> argparse.Namespace:
     if args.sample_fps <= 0 or args.max_frames <= 0 or args.warmup_frames < 0:
         parser.error("sample/max/warmup values are invalid")
     return args
-
-
-def _summary(values: list[float]) -> dict[str, float | int | None]:
-    if not values:
-        return {"count": 0, "mean": None, "p50": None, "p95": None, "max": None}
-    ordered = sorted(values)
-
-    def percentile(fraction: float) -> float:
-        return float(ordered[round((len(ordered) - 1) * fraction)])
-
-    return {
-        "count": len(values),
-        "mean": round(statistics.fmean(values), 3),
-        "p50": round(percentile(0.50), 3),
-        "p95": round(percentile(0.95), 3),
-        "max": round(max(values), 3),
-    }
 
 
 def _ort_session(
@@ -273,10 +261,6 @@ def _pose_instances(keypoints: object, scores: object, minimum_score: float) -> 
     return instances
 
 
-def _face_usable(point_scores: np.ndarray, threshold: float) -> bool:
-    return point_scores.size >= 3 and all(float(point_scores[index]) >= threshold for index in (0, 1, 2))
-
-
 def run(args: argparse.Namespace) -> dict[str, object]:
     detector, pose, session_init_ms = _load_models(args)
     capture = cv2.VideoCapture(str(args.video.expanduser().resolve()))
@@ -370,7 +354,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
                 active_frames += 1
             pose_instances += len(instances)
             face_usable += sum(
-                _face_usable(point_scores, args.face_keypoint_score)
+                face_scores_usable(point_scores, min_confidence=args.face_keypoint_score)
                 for _points, point_scores in instances
             )
     finally:
@@ -399,9 +383,9 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         },
         "session_initialization_ms": session_init_ms,
         "latency_ms": {
-            "detector": _summary(detector_ms),
-            "pose": _summary(pose_ms),
-            "total": _summary(total_ms),
+            "detector": summarize_numbers(detector_ms),
+            "pose": summarize_numbers(pose_ms),
+            "total": summarize_numbers(total_ms),
         },
         "observations": {
             "active_frame_ratio": None if not timed else round(active_frames / timed, 6),
@@ -410,15 +394,15 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             ),
             "detector_instances": detector_instances if detector is not None else None,
             "detector_people_per_frame": (
-                _summary(detector_people_per_frame) if detector is not None else None
+                summarize_numbers(detector_people_per_frame) if detector is not None else None
             ),
             "pose_instances": pose_instances,
-            "people_per_frame": _summary(people_per_frame),
+            "people_per_frame": summarize_numbers(people_per_frame),
             "eyes_nose_usable": face_usable,
             "eyes_nose_usable_ratio": (
                 None if not pose_instances else round(face_usable / pose_instances, 6)
             ),
-            "detector_box_height_px": _summary(detector_box_heights),
+            "detector_box_height_px": summarize_numbers(detector_box_heights),
             "ground_truth": False,
         },
         "runtime": {
@@ -436,21 +420,9 @@ def run(args: argparse.Namespace) -> dict[str, object]:
 
 def main() -> int:
     args = _arguments()
-    hold_name = "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"
-    previous_hold = os.environ.get(hold_name)
-    lease = JetsonPerformanceLease(enabled=bool(args.performance_lease))
-    acquired = False
-    try:
-        if args.performance_lease and is_jetson():
-            os.environ[hold_name] = "1"
-            acquired = lease.acquire()
-            if not acquired:
-                raise RuntimeError("unable to acquire the production Jetson performance lease")
-            deadline = time.monotonic() + 5.0
-            while not lease.boosted and time.monotonic() < deadline:
-                time.sleep(0.05)
-            if not lease.boosted:
-                raise RuntimeError("Jetson performance lease did not reach the boosted state")
+    with benchmark_performance_lease(
+        enabled=bool(args.performance_lease)
+    ) as (lease, acquired):
         clocks_before = jetson_clock_snapshot()
         thermals_before = jetson_thermal_snapshot()
         result = run(args)
@@ -463,12 +435,6 @@ def main() -> int:
             "thermals_before": thermals_before,
             "thermals_after": jetson_thermal_snapshot(),
         }
-    finally:
-        lease.release()
-        if previous_hold is None:
-            os.environ.pop(hold_name, None)
-        else:
-            os.environ[hold_name] = previous_hold
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
