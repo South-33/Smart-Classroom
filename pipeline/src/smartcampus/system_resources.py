@@ -303,3 +303,23 @@ def _first_glob_int(patterns: tuple[str, ...]) -> int | None:
                 continue
     return None
 
+
+def system_uptime_seconds(
+    uptime_path: Path = Path("/proc/uptime"),
+) -> float | None:
+    """Read host OS/system uptime in seconds."""
+    try:
+        if uptime_path.exists():
+            fields = uptime_path.read_text(encoding="utf-8").strip().split()
+            if fields:
+                return round(float(fields[0]), 3)
+    except Exception:
+        pass
+    if sys.platform == "win32":
+        try:
+            return round(ctypes.windll.kernel32.GetTickCount64() / 1000.0, 3)
+        except Exception:
+            pass
+    return None
+
+

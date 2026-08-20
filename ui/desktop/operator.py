@@ -1379,7 +1379,7 @@ class OperatorWindow(QMainWindow):
             for slot in ("A", "B")
         )
         ratio_pct = float(health.get("batching_ratio") or 0) * 100
-        uptime = _duration(health.get("uptime_seconds"))
+        pipeline_uptime = _duration(health.get("uptime_seconds"))
         target_pair_fps = float(health.get("target_pair_fps") or 30.0)
         budget = 1000.0 / max(1.0, target_pair_fps)
         wait_cur = metric_value("batch_wait_ms")
@@ -1403,7 +1403,7 @@ class OperatorWindow(QMainWindow):
             f"{cycle_span}{SEP}{v(f'{combined:.1f} FPS')}",
             f"{v(f'{wait_cur:.1f}')} wait + {v(f'{hot_cur:.1f}')} hot = {v(f'{cycle_cur:.1f}')} ms"
             f"{SEP}p50 {v(_number(cycle_p50))} · p95 {v(_number(cycle_p95))} ms"
-            f"{SEP}{ratio_part}{SEP}target {budget:.1f} ms{SEP}up {v(uptime)}",
+            f"{SEP}{ratio_part}{SEP}target {budget:.1f} ms{SEP}up {v(pipeline_uptime)}",
         )
 
         # The hot-path partition is deliberately exact at the same per-batch
@@ -1556,10 +1556,14 @@ class OperatorWindow(QMainWindow):
         st_part    = red(engine_st.upper()) if engine_st != "running" else v(engine_st.upper())
         rs_part    = red(f"{restarts} restarts") if restarts > 0 else sec("0 restarts")
         err_part   = red(str(engine_err)) if engine_err else f"<span style='color:{DIM};'>no errors</span>"
+        jetson_uptime_val = health.get("system_uptime_seconds")
+        jetson_uptime = _duration(
+            jetson_uptime_val if jetson_uptime_val is not None else health.get("uptime_seconds")
+        )
         self._metric(
             "jetson_uptime",
             f"{st_part}{SEP}{rs_part}",
-            f"up {v(uptime)}{SEP}PID {v(str(status.get('pid', '--')))}{SEP}{err_part}",
+            f"up {v(jetson_uptime)}{SEP}PID {v(str(status.get('pid', '--')))}{SEP}{err_part}",
         )
 
         # Alarm only when memory pressure is not normal.

@@ -138,6 +138,7 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
                     "batching_ratio": 1.0,
                     "target_pair_fps": 30.0,
                     "uptime_seconds": 60.0,
+                    "system_uptime_seconds": 7200.0,
                     "recording_source_max_size": [960, 540],
                     "recording_source_fps": 30.0,
                 },
@@ -161,6 +162,13 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
         assert "20.1" in cycle_detail.text()
         assert "13.2" in cycle_detail.text()
         assert "33.3" in cycle_detail.text()
+        assert "up " in cycle_detail.text()
+        assert "0h 01m" in cycle_detail.text()
+
+        jetson_value, jetson_detail = window.metrics["jetson_uptime"]
+        assert "RUNNING" in jetson_value.text()
+        assert "up " in jetson_detail.text()
+        assert "2h 00m" in jetson_detail.text()
 
         _hot_value, hot_detail = window.metrics["stage_batch_total"]
         assert "manifest" in hot_detail.text()

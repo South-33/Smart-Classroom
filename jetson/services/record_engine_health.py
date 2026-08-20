@@ -187,6 +187,7 @@ def build_health_record(
                 "gpu_clock_hz": health.get("gpu_clock_hz"),
                 "emc_clock_hz": health.get("emc_clock_hz"),
                 "oc3_count": health.get("oc3_count"),
+                "system_uptime_seconds": health.get("system_uptime_seconds"),
             },
             "streams": safe_streams,
         }

@@ -55,6 +55,7 @@ from ..system_resources import (
     jetson_power_snapshot,
     jetson_thermal_snapshot,
     system_memory_snapshot,
+    system_uptime_seconds,
 )
 
 
@@ -1297,6 +1298,7 @@ class ProductionEngine:
         jetson_power = jetson_power_snapshot()
         health = {
             "uptime_seconds": round(max(0.0, now - self.started_at), 3),
+            "system_uptime_seconds": system_uptime_seconds(),
             "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
             "model_batch_contract": self.model_batch_contract,
             "last_model_batch_input": self._last_model_batch_input,
