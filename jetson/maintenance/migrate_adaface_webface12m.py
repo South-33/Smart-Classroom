@@ -296,6 +296,11 @@ def main() -> int:
     registry = EnrollmentRegistry.load(args.registry)
     source_backend, source = _source_store(registry)
     labels = set() if source is None else set(source.labels())
+    source_enabled = (
+        {}
+        if source is None
+        else {record.label: bool(getattr(record, "enabled", True)) for record in source.records}
+    )
     if not labels:
         raise RuntimeError(
             "No active identities in any supported source store: "
@@ -452,6 +457,7 @@ def main() -> int:
                     embedding_dimension=int(np.asarray(curated[0].embedding).size),
                 )
                 staged.upsert_samples(label, curated, embedder.backend_id)
+                staged.set_enabled(label, source_enabled.get(label, True))
                 source_manifest_hash = staged.source_media_manifest_hash()
                 if source_manifest_hash and staged.model_manifest is not None:
                     staged.model_manifest["sourceMediaManifestHash"] = source_manifest_hash
@@ -505,6 +511,16 @@ def main() -> int:
                             "workerToken": token,
                         },
                     )
+                    if not record.enabled:
+                        client.mutation(
+                            "identitySync:setEnabledForWorker",
+                            {
+                                "embeddingBackend": embedder.backend_id,
+                                "label": record.label,
+                                "enabled": False,
+                                "workerToken": token,
+                            },
+                        )
                 registry.save_with_store(args.registry, staged)
                 payload = json.loads(args.config.read_text(encoding="utf-8"))
                 payload["model"]["adaface_model_path"] = str(args.model.resolve())

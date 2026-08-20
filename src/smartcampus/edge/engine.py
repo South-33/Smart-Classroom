@@ -384,6 +384,8 @@ class ProductionEngine:
                 "preview_ms",
                 "batch_size",
                 "enrollment_ms",
+                "enrollment_scrfd_ms",
+                "enrollment_adaface_ms",
                 "passage_ms",
                 "status_ms",
             )
@@ -971,11 +973,15 @@ class ProductionEngine:
         if self.face_embedder is None:
             return
         started = time.perf_counter()
-        if self.gpu_queue.process_one(self.face_embedder):
-            self.global_metrics.add(
-                "enrollment_ms",
-                (time.perf_counter() - started) * 1000.0,
-            )
+        method = self.gpu_queue.process_one(self.face_embedder)
+        if method is None:
+            return
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        self.global_metrics.add("enrollment_ms", elapsed_ms)
+        if method in {"detect_best", "forward_prepared_detection_batch"}:
+            self.global_metrics.add("enrollment_scrfd_ms", elapsed_ms)
+        elif method in {"embed_detection", "embed_detections_batch"}:
+            self.global_metrics.add("enrollment_adaface_ms", elapsed_ms)
 
     def _service_passage(
         self,
@@ -1201,6 +1207,16 @@ class ProductionEngine:
                 if self.face_embedder is None
                 else getattr(self.face_embedder, "embedding_runtime", "pytorch")
             ),
+            "enrollment_scrfd_batch_max": (
+                None
+                if self.face_embedder is None
+                else int(getattr(self.face_embedder, "max_detection_batch_size", 1))
+            ),
+            "enrollment_scrfd_artifact": (
+                None
+                if self.face_embedder is None
+                else str(getattr(getattr(self.face_embedder, "detector", None), "model_path", "") or "")
+            ),
             "batching_ratio": round(self._pairing_ratio(), 4),
             "batch_rate": self.batch_rate.snapshot(now=now),
             "target_pair_fps": (
@@ -1240,10 +1256,20 @@ class ProductionEngine:
                 if self.enrollment_store is None
                 else self.enrollment_store.identity_count()
             ),
+            "enabled_identity_count": (
+                0
+                if self.enrollment_store is None
+                else self.enrollment_store.enabled_identity_count()
+            ),
             "identities": (
                 []
                 if self.enrollment_store is None
                 else self.enrollment_store.labels()
+            ),
+            "identity_states": (
+                []
+                if self.enrollment_store is None
+                else self.enrollment_store.identity_states()
             ),
             **({} if self.enrollment is None else self.enrollment.snapshot()),
         }
@@ -1345,6 +1371,27 @@ class ProductionEngine:
                     self.registry.save(self.registry_path)
                     self._record_tombstone(label)
             return {"deleted": changed}
+        if request.action == "identity.set_enabled":
+            label = str(params.get("label") or "").strip()
+            if not label:
+                raise ValueError("label is required")
+            if not isinstance(params.get("enabled"), bool):
+                raise ValueError("enabled must be a boolean")
+            enabled = bool(params["enabled"])
+            if self.enrollment is not None:
+                self.enrollment.set_identity_enabled(
+                    self.face_embedder.backend_id,
+                    label,
+                    enabled,
+                )
+                return {"label": label, "enabled": enabled}
+            with self._registry_lock:
+                found = self.enrollment_store.set_enabled(label, enabled)
+                if found:
+                    self.registry.save(self.registry_path)
+            if not found:
+                raise KeyError("Identity not found")
+            return {"label": label, "enabled": enabled}
         if request.action == "enrollment.retry":
             if self.enrollment is None:
                 return {"queued": False, "reason": "Enrollment sync is not configured"}

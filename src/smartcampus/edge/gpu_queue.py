@@ -3,7 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import queue
 import threading
-from typing import Any
+from typing import Any, Callable
+
+from ..backends.scrfd_batched import prepare_scrfd_batch
 
 
 @dataclass(slots=True)
@@ -33,14 +35,15 @@ class LowPriorityGpuQueue:
             raise request.error
         return request.result
 
-    def process_one(self, target: Any) -> bool:
+    def process_one(self, target: Any) -> str | None:
         try:
             request = self._queue.get_nowait()
         except queue.Empty:
-            return False
+            return None
         try:
             if request.method not in {
                 "detect_best",
+                "forward_prepared_detection_batch",
                 "embed_detection",
                 "embed_detections_batch",
             }:
@@ -50,7 +53,7 @@ class LowPriorityGpuQueue:
             request.error = exc
         finally:
             request.completed.set()
-        return True
+        return request.method
 
     def close(self) -> None:
         self._closed.set()
@@ -63,12 +66,48 @@ class LowPriorityGpuQueue:
 
 
 class EnrollmentEmbedderProxy:
-    def __init__(self, backend_id: str, gpu_queue: LowPriorityGpuQueue) -> None:
+    def __init__(
+        self,
+        backend_id: str,
+        gpu_queue: LowPriorityGpuQueue,
+        *,
+        max_embedding_batch_size: int | None = None,
+        max_detection_batch_size: int = 1,
+        detection_preparer: Callable[[list[Any]], Any] | None = None,
+        detection_finisher: Callable[[list[Any], Any, list[Any]], list[Any]] | None = None,
+    ) -> None:
         self.backend_id = backend_id
+        self.max_embedding_batch_size = max_embedding_batch_size
+        self.max_detection_batch_size = max(1, int(max_detection_batch_size))
+        self._detection_preparer = detection_preparer
+        self._detection_finisher = detection_finisher
         self._gpu_queue = gpu_queue
 
     def detect_best(self, frame: Any) -> Any:
         return self._gpu_queue.call("detect_best", frame)
+
+    def detect_best_batch(self, frames: list[Any]) -> list[Any]:
+        if not frames:
+            return []
+        if self.max_detection_batch_size <= 1:
+            return [self.detect_best(frame) for frame in frames]
+        if len(frames) > self.max_detection_batch_size:
+            raise ValueError(
+                f"SCRFD batch {len(frames)} exceeds maximum {self.max_detection_batch_size}"
+            )
+        # Resize/letterbox/blob work is CPU-only. Keep it on the enrollment
+        # worker so the live scheduler is blocked only for the actual SCRFD
+        # accelerator forward and device-to-host output transfer. Decode/NMS,
+        # alignment, pose, and quality work resume on this worker afterward.
+        prepared = (
+            self._detection_preparer(frames)
+            if self._detection_preparer is not None
+            else prepare_scrfd_batch(frames)
+        )
+        outputs = self._gpu_queue.call("forward_prepared_detection_batch", prepared)
+        if self._detection_finisher is None:
+            raise RuntimeError("SCRFD batch finisher is unavailable")
+        return self._detection_finisher(frames, prepared, outputs)
 
     def embed_detection(self, detection: Any) -> Any:
         return self._gpu_queue.call("embed_detection", detection)

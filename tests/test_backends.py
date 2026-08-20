@@ -25,6 +25,7 @@ from smartcampus.backends.adaface_embedder import (
     _prepare_adaface_input,
 )
 from smartcampus.backends import factory
+from smartcampus.backends.scrfd_batched import prepare_scrfd_batch
 from smartcampus.backends import scrfd_runtime
 from smartcampus.backends.ultralytics_tracker import (
     detector_imgsz_for_shape,
@@ -274,6 +275,35 @@ def test_tensor_rt_face_provider_uses_fp16_engine_cache(monkeypatch, tmp_path) -
     assert options["trt_auxiliary_streams"] == 0
     assert options["trt_context_memory_sharing_enable"] is True
     assert options["trt_engine_cache_prefix"] == "smartcampus_scrfd_fp16_mem256_v1"
+
+
+def test_tensor_rt_face_provider_sets_dynamic_scrfd_profile(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(scrfd_runtime.os, "name", "posix")
+    monkeypatch.setenv(scrfd_runtime.TRT_CACHE_ENV, str(tmp_path))
+
+    providers = scrfd_runtime.resolve_face_providers(
+        ("TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"),
+        scrfd_profile_max_batch=4,
+    )
+
+    _provider_name, options = providers[0]
+    assert options["trt_profile_min_shapes"] == "input.1:1x3x320x320"
+    assert options["trt_profile_opt_shapes"] == "input.1:4x3x320x320"
+    assert options["trt_profile_max_shapes"] == "input.1:4x3x320x320"
+    assert options["trt_engine_cache_prefix"].endswith("_batch4")
+
+
+def test_prepare_scrfd_batch_preserves_batch_and_aspect_ratio() -> None:
+    frames = [
+        np.full((180, 320, 3), 40, dtype=np.uint8),
+        np.full((320, 180, 3), 90, dtype=np.uint8),
+    ]
+
+    prepared = prepare_scrfd_batch(frames)
+
+    assert prepared.blob.shape == (2, 3, 320, 320)
+    assert prepared.blob.dtype == np.float32
+    assert prepared.scales == (1.0, 1.0)
 
 
 def test_adaface_alignment_padding_keeps_template_centered() -> None:

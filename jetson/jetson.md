@@ -171,6 +171,12 @@ memory workaround.
 
 The canonical live stack is YOLO26n Detect -> FastTracker -> RTMPose-T -> pose-derived face alignment -> AdaFace. `bash jetson/deploy/prepare_models.sh` is the supported device preparation path; it builds/reuses local acceleration artifacts referenced by the tracked root `config.json`. It does not generate a second production config.
 
+Hosted phone enrollment deliberately keeps SCRFD as its enrollment-only face detector. Browser MediaPipe landmarks are capture guidance, not persisted biometric features. For each selected pose the browser encodes the high-quality source JPEG and a max-720px processing JPEG directly from the same capture canvas. Convex/R2 verifies and retains the source as provenance/rebuild data; the Jetson normally downloads the much smaller processing derivative and automatically falls back to the verified source if the derivative is missing, corrupt, unsupported, or fails the enrollment gates. Successful finalization deletes the processing derivatives; only the configured source-retention policy decides whether the original photos remain.
+
+Enrollment uses the SHA-256-pinned `models/face/scrfd_10g_320_batch.onnx` dynamic-batch artifact. Production deliberately caps SCRFD at B2: seven frames run B2+B2+B2+B1, with CPU input prep and SCRFD decode/NMS/alignment outside the live engine's GPU slot. AdaFace enrollment also runs B2+B2+B2+B1 even though its TensorRT engine supports B1..B4. The low-priority queue is serviced only when no fresh A+B batch or deferred live identity batch is ready, so harder live scenes delay enrollment instead of letting enrollment build camera backlog. A real seven-frame concurrent enrollment kept both cameras at 30 FPS, OC3 unchanged, and completed 7/7.
+
+The operator Enrollment tab can suspend or resume an identity with the checkbox beside its label. Suspension is immediate for future matching but non-destructive: embeddings, verified source provenance, and the profile thumbnail remain stored, and re-enrollment preserves the suspended state. Use **Delete** only when the identity should be tombstoned and removed. Cloud-backed toggles are written to Convex first and then applied to the live local matcher so the state survives restarts and identity convergence.
+
 Face embeddings are tied to the checkpoint and preprocessing contract. Do not point the engine at a new AdaFace checkpoint while keeping embeddings produced by a different checkpoint/color contract.
 
 Before a WebFace12M rebuild, audit that active identity source media is still readable:

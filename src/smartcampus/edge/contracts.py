@@ -18,6 +18,7 @@ CONTROL_ACTIONS = frozenset(
         "enrollment.retry",
         "identity.rename",
         "identity.delete",
+        "identity.set_enabled",
     }
 )
 

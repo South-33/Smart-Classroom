@@ -142,6 +142,22 @@ class EdgeRuntimeAdapter:
                         )
                 return changed
 
+    def set_active_enrollment_enabled(
+        self,
+        label: str,
+        enabled: bool,
+        embedding_backend: str,
+    ) -> bool:
+        with self.inference_admission_lock:
+            with self.enrollment_lock:
+                found = self.enrollment_registry.get_store(embedding_backend).set_enabled(
+                    label,
+                    enabled,
+                )
+                if found:
+                    self._save_enrollment_registry_locked()
+                return found
+
     def clear_active_enrollment(self, embedding_backend: str) -> None:
         with self.inference_admission_lock:
             with self.enrollment_lock:
@@ -185,7 +201,30 @@ class EdgeEnrollmentService:
         convex_url = values.get("CONVEX_URL") or values.get("VITE_CONVEX_URL")
         if not convex_url:
             return None
-        proxy = EnrollmentEmbedderProxy(face_embedder.backend_id, gpu_queue)
+        proxy = EnrollmentEmbedderProxy(
+            face_embedder.backend_id,
+            gpu_queue,
+            max_embedding_batch_size=getattr(
+                face_embedder,
+                "max_embedding_batch_size",
+                None,
+            ),
+            max_detection_batch_size=getattr(
+                face_embedder,
+                "max_detection_batch_size",
+                1,
+            ),
+            detection_preparer=getattr(
+                face_embedder,
+                "prepare_detection_batch",
+                None,
+            ),
+            detection_finisher=getattr(
+                face_embedder,
+                "finish_prepared_detection_batch",
+                None,
+            ),
+        )
         runtime = EdgeRuntimeAdapter(
             config_path=config_path,
             config=config,
@@ -228,6 +267,15 @@ class EdgeEnrollmentService:
     ) -> None:
         with self.runtime.inference_admission_lock:
             self.puller.rename_identity(embedding_backend, old_label, new_label)
+
+    def set_identity_enabled(
+        self,
+        embedding_backend: str,
+        label: str,
+        enabled: bool,
+    ) -> None:
+        with self.runtime.inference_admission_lock:
+            self.puller.set_identity_enabled(embedding_backend, label, enabled)
 
     def retry(self, session_id: str) -> None:
         if not session_id.strip():

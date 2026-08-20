@@ -115,6 +115,60 @@ def test_store_revision_tracks_identity_mutations() -> None:
     assert store.labels() == []
 
 
+def test_disabled_identity_is_removed_from_live_matcher_without_deleting_vectors() -> None:
+    store = EnrollmentStore([], embedding_backend="adaface-test")
+    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], "adaface-test")
+
+    assert store.set_enabled("alice", False) is True
+    assert store.identity_count() == 1
+    assert store.enabled_identity_count() == 0
+    assert store.identity_states() == [
+        {"label": "alice", "enabled": False, "embedding_count": 1}
+    ]
+    assert store.match(np.array([1.0, 0.0], dtype=np.float32), 0.5, "adaface-test").status == "no_enrollment"
+
+    assert store.set_enabled("alice", True) is True
+    result = store.match(np.array([1.0, 0.0], dtype=np.float32), 0.5, "adaface-test")
+    assert result.accepted_label == "alice"
+
+
+def test_identity_enabled_state_persists_and_legacy_records_default_enabled(tmp_path) -> None:
+    path = tmp_path / "enrollment.json"
+    store = EnrollmentStore([], embedding_backend="adaface-test")
+    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], "adaface-test")
+    store.set_enabled("alice", False)
+    store.save(path)
+
+    reloaded = EnrollmentStore.load(path)
+    assert reloaded.identity_states()[0]["enabled"] is False
+
+    payload = reloaded.to_payload()
+    payload["identities"][0].pop("enabled")
+    legacy = EnrollmentStore.from_payload(payload)
+    assert legacy.identity_states()[0]["enabled"] is True
+
+
+def test_reenrollment_preserves_identity_enabled_state() -> None:
+    store = EnrollmentStore([], embedding_backend="adaface-test-rgb-v1")
+    store.replace_samples(
+        "alice",
+        [EnrollmentSample(embedding=np.array([1.0, 0.0], dtype=np.float32))],
+        "adaface-test-rgb-v1",
+    )
+    store.set_enabled("alice", False)
+
+    store.replace_samples(
+        "alice",
+        [EnrollmentSample(embedding=np.array([0.0, 1.0], dtype=np.float32))],
+        "adaface-test-rgb-v1",
+    )
+
+    assert store.identity_states() == [
+        {"label": "alice", "enabled": False, "embedding_count": 1}
+    ]
+    assert np.allclose(store.records[0].embeddings[0], [0.0, 1.0])
+
+
 def test_registry_loads_legacy_store_and_persists_multiple_backends(tmp_path) -> None:
     legacy_path = tmp_path / "active_enrollment.json"
     registry_path = tmp_path / "enrollment_registry.json"

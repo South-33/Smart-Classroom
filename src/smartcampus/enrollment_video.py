@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from copy import deepcopy
 from dataclasses import dataclass, field, fields
 import hashlib
 from pathlib import Path
@@ -44,7 +43,11 @@ OUTLIER_SIMILARITY = 0.85
 # frame before OpenCV can allocate a decompressed pixel buffer.
 MAX_ENROLLMENT_IMAGE_SIDE = 8192
 MAX_ENROLLMENT_IMAGE_PIXELS = 20_000_000
-ENROLLMENT_EMBED_BATCH_SIZE = 4
+# Enrollment is a background workload while the 60-FPS camera path remains
+# authoritative. Device qualification puts AdaFace B2 at ~10.4 ms versus
+# ~16-17.5 ms for B3/B4, so B2 is the best cooperative queue quantum even
+# though the resident TensorRT engine itself remains validated through B4.
+ENROLLMENT_EMBED_BATCH_SIZE = 2
 
 
 _JPEG_DIMENSION_MARKERS = {
@@ -320,6 +323,9 @@ def _evaluate_frame_files_batched(
     last_accepted_at: dict[str, float],
 ) -> None:
     pending: list[dict[str, Any]] = []
+    embed_batch_size = _enrollment_embed_batch_size(embedder)
+    detection_pending: list[dict[str, Any]] = []
+    detection_batch_size = _enrollment_detection_batch_size(embedder)
 
     def flush_pending() -> None:
         nonlocal pending
@@ -358,6 +364,52 @@ def _evaluate_frame_files_batched(
             last_accepted_at[bucket] = timestamp_ms
         pending = []
 
+    def flush_detection_pending() -> None:
+        nonlocal detection_pending
+        if not detection_pending:
+            return
+        detector_batch = getattr(embedder, "detect_best_batch", None)
+        if callable(detector_batch) and detection_batch_size > 1:
+            detection_results = detector_batch(
+                [item["frame"] for item in detection_pending]
+            )
+        else:
+            detection_results = [
+                embedder.detect_best(item["frame"])
+                for item in detection_pending
+            ]
+        if len(detection_results) != len(detection_pending):
+            raise RuntimeError("Enrollment batch detection returned the wrong result count")
+        for item, detection_result in zip(
+            detection_pending,
+            detection_results,
+            strict=True,
+        ):
+            detection, rejection = detection_result
+            detection = _prepare_frame_detection_result(
+                frame=item["frame"],
+                target_bucket=item["bucket"],
+                config=config,
+                result=result,
+                trust_target_pose=item["trust_target_pose"],
+                browser_guidance=item["browser_guidance"],
+                detection=detection,
+                rejection=rejection,
+            )
+            if detection is None:
+                continue
+            pending.append({
+                "detection": detection,
+                "frame_index": item["frame_index"],
+                "timestamp_ms": item["timestamp_ms"],
+                "bucket": item["bucket"],
+                "trust_target_pose": item["trust_target_pose"],
+                "source_metadata": item["source_metadata"],
+            })
+            if len(pending) >= embed_batch_size:
+                flush_pending()
+        detection_pending = []
+
     for frame_index, frame_path in enumerate(frame_paths):
         loaded = _load_uploaded_frame(
             frame_path=frame_path,
@@ -375,35 +427,9 @@ def _evaluate_frame_files_batched(
         if _bucket_is_full(bucket_candidates, bucket):
             continue
         trust_target_pose = bool(timeline_item.get("trusted_pose"))
-        detection, rejection = embedder.detect_best(frame)
-        if detection is None:
-            _reject(result, rejection or "No usable face detected")
-            continue
         browser_guidance = timeline_item.get("guidance")
-        pose_ok = (
-            _pose_plausible_for_target(detection.pose, bucket, browser_guidance)
-            if trust_target_pose
-            else _pose_matches_target(detection.pose, bucket)
-        )
-        if not pose_ok:
-            _reject(result, _pose_rejection(detection.pose, bucket))
-            continue
-        quality = FaceQualityGate(config.face_quality).evaluate(
-            frame=frame,
-            face_bbox=detection.bbox,
-            face_crop=detection.crop,
-            landmarks=getattr(detection, "landmarks", None),
-        )
-        if not quality.usable_for_face_id and not _trusted_pose_quality_is_usable(
-            quality.reasons,
-            bucket,
-            pose_ok,
-        ):
-            reason = ", ".join(quality.reasons) if quality.reasons else "low_quality_score"
-            _reject(result, f"Face quality deferred: {reason}")
-            continue
-        pending.append({
-            "detection": deepcopy(detection),
+        detection_pending.append({
+            "frame": frame,
             "frame_index": frame_index,
             "timestamp_ms": timestamp_ms,
             "bucket": bucket,
@@ -411,9 +437,28 @@ def _evaluate_frame_files_batched(
             "browser_guidance": browser_guidance,
             "source_metadata": None if frame_source_metadata is None else frame_source_metadata[frame_index],
         })
-        if len(pending) >= ENROLLMENT_EMBED_BATCH_SIZE:
-            flush_pending()
+        if len(detection_pending) >= detection_batch_size:
+            flush_detection_pending()
+    flush_detection_pending()
     flush_pending()
+
+
+def _enrollment_embed_batch_size(embedder: Any) -> int:
+    """One queued enrollment embed request must equal at most one TRT forward.
+
+    The Jetson AdaFace engine is validated through B4.  Honor a smaller runtime
+    override here rather than passing B4 to the owner and letting it perform
+    multiple hidden forwards while the live camera scheduler cannot preempt.
+    """
+    backend_limit = getattr(embedder, "max_embedding_batch_size", None)
+    if backend_limit is None:
+        return ENROLLMENT_EMBED_BATCH_SIZE
+    return max(1, min(ENROLLMENT_EMBED_BATCH_SIZE, int(backend_limit)))
+
+
+def _enrollment_detection_batch_size(embedder: Any) -> int:
+    backend_limit = getattr(embedder, "max_detection_batch_size", 1)
+    return max(1, min(TARGET_SAMPLE_COUNT, int(backend_limit)))
 
 
 def video_enrollment_result_payload(result: VideoEnrollmentResult, store: EnrollmentStore) -> dict[str, Any]:
@@ -503,30 +548,16 @@ def _evaluate_frame(
     browser_guidance: dict[str, Any] | None = None,
     source_metadata: dict[str, Any] | None = None,
 ) -> VideoEnrollmentSample | None:
-    det, rejection = embedder.detect_best(frame)
-    if det is None:
-        _reject(result, rejection or "No usable face detected")
-        return None
-
-    pose_ok = (
-        _pose_plausible_for_target(det.pose, target_bucket, browser_guidance)
-        if trust_target_pose
-        else _pose_matches_target(det.pose, target_bucket)
-    )
-    if not pose_ok:
-        _reject(result, _pose_rejection(det.pose, target_bucket))
-        return None
-
-    quality_gate = FaceQualityGate(config.face_quality)
-    quality = quality_gate.evaluate(
+    det = _prepare_frame_detection(
         frame=frame,
-        face_bbox=det.bbox,
-        face_crop=det.crop,
-        landmarks=getattr(det, "landmarks", None),
+        target_bucket=target_bucket,
+        config=config,
+        embedder=embedder,
+        result=result,
+        trust_target_pose=trust_target_pose,
+        browser_guidance=browser_guidance,
     )
-    if not quality.usable_for_face_id and not _trusted_pose_quality_is_usable(quality.reasons, target_bucket, pose_ok):
-        reason = ", ".join(quality.reasons) if quality.reasons else "low_quality_score"
-        _reject(result, f"Face quality deferred: {reason}")
+    if det is None:
         return None
 
     observation: FaceObservation = embedder.embed_detection(det)
@@ -541,6 +572,71 @@ def _evaluate_frame(
         trust_target_pose=trust_target_pose,
         source_metadata=source_metadata,
     )
+
+
+def _prepare_frame_detection(
+    *,
+    frame: np.ndarray,
+    target_bucket: str,
+    config: AppConfig,
+    embedder: Any,
+    result: VideoEnrollmentResult,
+    trust_target_pose: bool,
+    browser_guidance: dict[str, Any] | None,
+) -> Any | None:
+    """Run the one canonical SCRFD/pose/quality gate before AdaFace embedding."""
+    detection, rejection = embedder.detect_best(frame)
+    return _prepare_frame_detection_result(
+        frame=frame,
+        target_bucket=target_bucket,
+        config=config,
+        result=result,
+        trust_target_pose=trust_target_pose,
+        browser_guidance=browser_guidance,
+        detection=detection,
+        rejection=rejection,
+    )
+
+
+def _prepare_frame_detection_result(
+    *,
+    frame: np.ndarray,
+    target_bucket: str,
+    config: AppConfig,
+    result: VideoEnrollmentResult,
+    trust_target_pose: bool,
+    browser_guidance: dict[str, Any] | None,
+    detection: Any | None,
+    rejection: str | None,
+) -> Any | None:
+    if detection is None:
+        _reject(result, rejection or "No usable face detected")
+        return None
+
+    pose_ok = (
+        _pose_plausible_for_target(detection.pose, target_bucket, browser_guidance)
+        if trust_target_pose
+        else _pose_matches_target(detection.pose, target_bucket)
+    )
+    if not pose_ok:
+        _reject(result, _pose_rejection(detection.pose, target_bucket))
+        return None
+
+    quality = FaceQualityGate(config.face_quality).evaluate(
+        frame=frame,
+        face_bbox=detection.bbox,
+        face_crop=detection.crop,
+        landmarks=getattr(detection, "landmarks", None),
+    )
+    if not quality.usable_for_face_id and not _trusted_pose_quality_is_usable(
+        quality.reasons,
+        target_bucket,
+        pose_ok,
+    ):
+        reason = ", ".join(quality.reasons) if quality.reasons else "low_quality_score"
+        _reject(result, f"Face quality deferred: {reason}")
+        return None
+    return detection
 
 
 def _sample_from_observation(

@@ -93,6 +93,7 @@ _MAX_ENROLLMENT_FRAME_BYTES = 16 * 1024 * 1024
 _MAX_POLL_BACKOFF_SECONDS = 60.0
 _MAX_IDLE_POLL_SECONDS = 10.0
 _MAX_PARALLEL_FRAME_DOWNLOADS = 3
+_PROCESSING_FRAME_VARIANT = "jpeg-max720-v1"
 _DEFAULT_IDENTITY_SYNC_SECONDS = 30.0
 
 
@@ -115,6 +116,22 @@ def _model_manifest_contract(manifest: object) -> object:
     if not isinstance(manifest, dict):
         return manifest
     return {key: value for key, value in manifest.items() if key != "sourceMediaManifestHash"}
+
+
+def _cloud_identity_enabled(record: object) -> bool:
+    """Legacy cloud identities predate suspension and are active by default."""
+    return not isinstance(record, dict) or record.get("enabled") is not False
+
+
+def _apply_cloud_enabled_to_store(store: Any, label: str, cloud: dict[str, Any]) -> bool:
+    record = next((item for item in store.records if item.label == label), None)
+    if record is None:
+        return False
+    desired = _cloud_identity_enabled(cloud)
+    if bool(getattr(record, "enabled", True)) == desired:
+        return False
+    store.set_enabled(label, desired)
+    return True
 
 
 def _identity_payload(
@@ -320,6 +337,7 @@ def sync_enrollment_identities(
                         _samples_from_source_backed_identity(cloud),
                         backend,
                     )
+                    _apply_cloud_enabled_to_store(store, label, cloud)
                 registry_changed = True
                 changed_identities += 1
                 continue
@@ -350,18 +368,22 @@ def sync_enrollment_identities(
                 if key not in local_keys:
                     missing_embeddings.append(np.asarray(embedding, dtype=np.float32))
             if not missing_embeddings:
-                if cloud.get("modelManifest") is not None:
-                    with runtime.enrollment_lock:
-                        store = runtime.enrollment_registry.get_store(backend)
+                with runtime.enrollment_lock:
+                    store = runtime.enrollment_registry.get_store(backend)
+                    if cloud.get("modelManifest") is not None:
                         if store.model_manifest is None:
                             store.model_manifest = dict(cloud["modelManifest"])
                             registry_changed = True
+                    if _apply_cloud_enabled_to_store(store, label, cloud):
+                        registry_changed = True
+                        changed_identities += 1
                 continue
             with runtime.enrollment_lock:
                 store = runtime.enrollment_registry.get_store(backend)
                 store.upsert_embeddings(label, missing_embeddings, backend)
                 if store.model_manifest is None and cloud.get("modelManifest") is not None:
                     store.model_manifest = dict(cloud["modelManifest"])
+                _apply_cloud_enabled_to_store(store, label, cloud)
             local_keys.update(_embedding_key(embedding) for embedding in missing_embeddings)
             registry_changed = True
             changed_identities += 1
@@ -558,6 +580,130 @@ def _download_verified_frame(
     }
 
 
+def _frame_has_supported_processing_derivative(frame: dict[str, Any]) -> bool:
+    return bool(
+        frame.get("processingObjectKey")
+        and frame.get("processingUploadedAt")
+        and frame.get("processingVariant") == _PROCESSING_FRAME_VARIANT
+        and isinstance(frame.get("processingSizeBytes"), (int, float))
+        and int(frame["processingSizeBytes"]) > 0
+        and isinstance(frame.get("processingSha256"), str)
+        and len(str(frame["processingSha256"])) == 64
+    )
+
+
+def _download_processing_frame(
+    *,
+    frame: dict[str, Any],
+    download: dict[str, Any],
+    expected_source: dict[str, Any],
+    frame_path: Path,
+    session_id: str,
+    source_manifest_hash: str | None,
+) -> tuple[Path, dict[str, Any]]:
+    digest = download_frame(str(download["url"]), frame_path)
+    expected_hash = str(frame.get("processingSha256") or "").lower()
+    expected_size = int(frame.get("processingSizeBytes") or 0)
+    if digest["sha256"] != expected_hash or digest["size_bytes"] != expected_size:
+        raise RuntimeError("Enrollment processing derivative failed integrity verification")
+    if expected_source.get("status") != "verified":
+        raise RuntimeError("Enrollment source verification changed during derivative download")
+    return frame_path, {
+        "sessionId": session_id,
+        # Provenance always points at the verified high-quality source object,
+        # never the disposable processing derivative.
+        "objectKey": str(frame["objectKey"]),
+        "sha256": str(expected_source["sha256"]),
+        "sourceMediaManifestHash": source_manifest_hash,
+    }
+
+
+def _download_session_frames(
+    *,
+    client: ConvexHttpClient,
+    frames: list[dict[str, Any]],
+    verification_by_key: dict[str, dict[str, Any]],
+    session_id: str,
+    token: str | None,
+    source_manifest_hash: str | None,
+    temp_path: Path,
+    use_processing_derivatives: bool,
+) -> tuple[list[Path], list[dict[str, Any]]]:
+    object_keys = [
+        str(frame["processingObjectKey"] if use_processing_derivatives else frame["objectKey"])
+        for frame in frames
+    ]
+    downloads = client.action(
+        "r2:createFrameDownloadUrls",
+        {
+            "sessionId": session_id,
+            "objectKeys": object_keys,
+            **worker_args(token),
+        },
+    )
+    downloads_by_key = {
+        str(download["objectKey"]): download
+        for download in downloads["downloads"]
+    }
+    plans: list[dict[str, Any]] = []
+    for index, frame in enumerate(frames):
+        source_key = str(frame["objectKey"])
+        expected = verification_by_key.get(source_key)
+        selected_key = str(
+            frame["processingObjectKey"] if use_processing_derivatives else source_key
+        )
+        download = downloads_by_key.get(selected_key)
+        if download is None or expected is None:
+            raise RuntimeError("Enrollment frame download plan is incomplete")
+        plans.append(
+            {
+                "frame": frame,
+                "download": download,
+                "expected_source": expected,
+                "frame_path": temp_path
+                / (
+                    f"processing_{index:03d}.jpg"
+                    if use_processing_derivatives
+                    else f"source_{index:03d}.jpg"
+                ),
+            }
+        )
+
+    worker_count = min(_MAX_PARALLEL_FRAME_DOWNLOADS, len(plans))
+    with ThreadPoolExecutor(
+        max_workers=worker_count,
+        thread_name_prefix="EnrollmentDownload",
+    ) as executor:
+        if use_processing_derivatives:
+            futures = [
+                executor.submit(
+                    _download_processing_frame,
+                    frame=plan["frame"],
+                    download=plan["download"],
+                    expected_source=plan["expected_source"],
+                    frame_path=plan["frame_path"],
+                    session_id=session_id,
+                    source_manifest_hash=source_manifest_hash,
+                )
+                for plan in plans
+            ]
+        else:
+            futures = [
+                executor.submit(
+                    _download_verified_frame,
+                    frame=plan["frame"],
+                    download=plan["download"],
+                    expected=plan["expected_source"],
+                    frame_path=plan["frame_path"],
+                    session_id=session_id,
+                    source_manifest_hash=source_manifest_hash,
+                )
+                for plan in plans
+            ]
+        downloaded = [future.result() for future in futures]
+    return [item[0] for item in downloaded], [item[1] for item in downloaded]
+
+
 def timeline_from_frames(frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if not frames:
         return []
@@ -709,48 +855,42 @@ def process_uploaded_session(
     }
     verified_at = time.perf_counter()
 
-    downloads = client.action(
-        "r2:createFrameDownloadUrls",
-        {
-            "sessionId": session_id,
-            "objectKeys": [frame["objectKey"] for frame in frames],
-            **worker_args(token),
-        },
-    )
-
     with tempfile.TemporaryDirectory(prefix=f"smartcampus-enroll-{session_id}-") as temp_dir:
         temp_path = Path(temp_dir)
-        downloads_by_key = {str(download["objectKey"]): download for download in downloads["downloads"]}
-        plans: list[dict[str, Any]] = []
-        for index, frame in enumerate(frames):
-            object_key = str(frame["objectKey"])
-            download = downloads_by_key.get(object_key)
-            expected = verification_by_key.get(object_key)
-            if download is None or expected is None:
-                raise RuntimeError("Enrollment source download plan is incomplete")
-            plans.append({
-                "frame": frame,
-                "download": download,
-                "expected": expected,
-                "frame_path": temp_path / f"frame_{index:03d}.jpg",
-            })
-        worker_count = min(_MAX_PARALLEL_FRAME_DOWNLOADS, len(plans))
-        with ThreadPoolExecutor(
-            max_workers=worker_count,
-            thread_name_prefix="EnrollmentDownload",
-        ) as executor:
-            futures = [
-                executor.submit(
-                    _download_verified_frame,
-                    **plan,
-                    session_id=session_id,
-                    source_manifest_hash=source_verification.get("sourceMediaManifestHash"),
-                )
-                for plan in plans
-            ]
-            downloaded = [future.result() for future in futures]
-        frame_paths = [item[0] for item in downloaded]
-        source_metadata = [item[1] for item in downloaded]
+        use_processing_derivatives = all(
+            _frame_has_supported_processing_derivative(frame)
+            for frame in frames
+        )
+        try:
+            frame_paths, source_metadata = _download_session_frames(
+                client=client,
+                frames=frames,
+                verification_by_key=verification_by_key,
+                session_id=session_id,
+                token=token,
+                source_manifest_hash=source_verification.get("sourceMediaManifestHash"),
+                temp_path=temp_path,
+                use_processing_derivatives=use_processing_derivatives,
+            )
+        except Exception as exc:
+            if not use_processing_derivatives:
+                raise
+            logger.warning(
+                "Enrollment %s processing derivatives were unavailable; falling back to verified sources: %s",
+                session_id,
+                exc,
+            )
+            use_processing_derivatives = False
+            frame_paths, source_metadata = _download_session_frames(
+                client=client,
+                frames=frames,
+                verification_by_key=verification_by_key,
+                session_id=session_id,
+                token=token,
+                source_manifest_hash=source_verification.get("sourceMediaManifestHash"),
+                temp_path=temp_path,
+                use_processing_derivatives=False,
+            )
         downloaded_at = time.perf_counter()
 
         config = default_enrollment_config(runtime)
@@ -767,6 +907,33 @@ def process_uploaded_session(
                 shared_embedder=shared_embedder,
                 frame_source_metadata=source_metadata,
             )
+            if result.status != "completed" and use_processing_derivatives:
+                logger.info(
+                    "Enrollment %s did not pass from the 720p processing derivatives; "
+                    "retrying once from the verified source photos",
+                    session_id,
+                )
+                frame_paths, source_metadata = _download_session_frames(
+                    client=client,
+                    frames=frames,
+                    verification_by_key=verification_by_key,
+                    session_id=session_id,
+                    token=token,
+                    source_manifest_hash=source_verification.get("sourceMediaManifestHash"),
+                    temp_path=temp_path,
+                    use_processing_derivatives=False,
+                )
+                result = enroll_from_frame_files(
+                    frame_paths=frame_paths,
+                    label=str(session["studentId"]),
+                    config=config,
+                    store=store,
+                    challenge_timeline=timeline_from_frames(frames),
+                    trust_challenge_pose=True,
+                    shared_embedder=shared_embedder,
+                    frame_source_metadata=source_metadata,
+                )
+                use_processing_derivatives = False
             if result.status == "completed" and result.accepted_samples:
                 store.model_manifest = build_embedding_model_manifest(
                     backend_namespace=result.embedding_backend,
@@ -881,6 +1048,7 @@ def process_uploaded_session(
                 "download": round(downloaded_at - verified_at, 3),
                 "embed_and_commit": round(embedded_at - downloaded_at, 3),
             }
+            payload["processing_derivative_used"] = use_processing_derivatives
             payload["processing_seconds"] = round(embedded_at - processing_started, 3)
         finally:
             if not local_store_committed:
@@ -1107,7 +1275,7 @@ class HostedEnrollmentPuller:
             live_embedder = self.runtime.active_face_embedder()
             # A warning blocks creation of another GPU stack, but a live run
             # lends this worker its already-resident, lock-protected embedder.
-            # That path decodes one frame at a time and adds no model/context,
+            # Enrollment then uses bounded low-priority B2 work on that owner,
             # so only genuinely critical pressure should defer it.
             if memory_pressure == "critical" or (
                 memory_pressure == "warning" and live_embedder is None
@@ -1116,10 +1284,10 @@ class HostedEnrollmentPuller:
                     self._last_result = "waiting_for_memory"
                 return 0
 
-            # The Jetson desktop starts its sync worker before its automatic
-            # live pipeline finishes loading. Creating a temporary face stack
-            # in that window leaves too little unified memory for the live
-            # stack, even if the temporary Python object is later collected.
+            # The production engine can start enrollment sync before the live
+            # face owner is ready. Creating a temporary face stack in that
+            # window leaves too little unified memory for the live stack, even
+            # if the temporary Python object is later collected.
             if live_embedder is None and (live_run or is_jetson()):
                 with self._state_lock:
                     self._last_result = "waiting_for_live_run"
@@ -1196,6 +1364,21 @@ class HostedEnrollmentPuller:
             },
         )
         self.runtime.rename_active_enrollment(old_label, new_label, embedding_backend)
+
+    def set_identity_enabled(self, embedding_backend: str, label: str, enabled: bool) -> None:
+        if not self.worker_token:
+            raise RuntimeError("Cloud identity state changes require MODEL_WORKER_TOKEN")
+        self.client.mutation(
+            "identitySync:setEnabledForWorker",
+            {
+                "embeddingBackend": embedding_backend,
+                "label": label,
+                "enabled": bool(enabled),
+                "workerToken": self.worker_token,
+            },
+        )
+        if not self.runtime.set_active_enrollment_enabled(label, bool(enabled), embedding_backend):
+            raise KeyError("Identity not found")
 
     def clear_backend(self, embedding_backend: str) -> None:
         if not self.worker_token:

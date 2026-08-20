@@ -125,6 +125,7 @@ class EnrollmentRecord:
     label: str
     embeddings: list[np.ndarray]
     samples: list[EnrollmentSample] | None = None
+    enabled: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,12 +190,19 @@ class EnrollmentStore:
         with self._lock:
             return len(self.records)
 
+    def enabled_identity_count(self) -> int:
+        with self._lock:
+            return sum(1 for record in self.records if record.enabled)
+
     def snapshot(self) -> EnrollmentSnapshot:
         with self._lock:
             identities: list[tuple[str, tuple[np.ndarray, ...]]] = []
             template_rows: list[np.ndarray] = []
             template_identity_indices: list[int] = []
-            for identity_index, record in enumerate(self.records):
+            for record in self.records:
+                if not record.enabled:
+                    continue
+                identity_index = len(identities)
                 active_embeddings = record.embeddings
                 if record.samples is not None and len(record.samples) == len(record.embeddings):
                     derived_templates = [
@@ -254,6 +262,7 @@ class EnrollmentStore:
                 label=item["label"],
                 embeddings=[np.asarray(embedding, dtype=np.float32) for embedding in item["embeddings"]],
                 samples=_load_samples(item.get("samples")),
+                enabled=bool(item.get("enabled", True)),
             )
             for item in payload.get("identities", [])
         ]
@@ -274,6 +283,7 @@ class EnrollmentStore:
                 label=item["label"],
                 embeddings=[np.asarray(embedding, dtype=np.float32) for embedding in item["embeddings"]],
                 samples=_load_samples(item.get("samples")),
+                enabled=bool(item.get("enabled", True)),
             )
             for item in payload.get("identities", [])
         ]
@@ -299,6 +309,7 @@ class EnrollmentStore:
                 "identities": [
                     {
                         "label": record.label,
+                        "enabled": record.enabled,
                         "embeddings": [json_ready_float_list(embedding) for embedding in record.embeddings],
                         **({"samples": [_sample_to_payload(sample) for sample in record.samples]} if record.samples else {}),
                     }
@@ -373,10 +384,12 @@ class EnrollmentStore:
         with self._lock:
             self._ensure_backend_locked(embedding_backend)
             copied_samples = [_copy_sample(sample) for sample in samples]
+            existing = self._find_record(label)
             replacement = EnrollmentRecord(
                 label=label,
                 embeddings=[np.asarray(sample.embedding, dtype=np.float32) for sample in copied_samples],
                 samples=copied_samples,
+                enabled=True if existing is None else existing.enabled,
             )
             index = self._find_index(label)
             if index is None:
@@ -411,6 +424,18 @@ class EnrollmentStore:
                 return False
             del self.records[index]
             self._mark_changed_locked()
+            return True
+
+    def set_enabled(self, label: str, enabled: bool) -> bool:
+        """Enable or suspend one identity; return False only when the label is missing."""
+        with self._lock:
+            record = self._find_record(label)
+            if record is None:
+                return False
+            value = bool(enabled)
+            if record.enabled != value:
+                record.enabled = value
+                self._mark_changed_locked()
             return True
 
     def clear(self) -> None:
@@ -452,6 +477,17 @@ class EnrollmentStore:
                 {
                     "label": record.label,
                     "embedding_count": len(record.embeddings)
+                }
+                for record in self.records
+            ]
+
+    def identity_states(self) -> list[dict[str, Any]]:
+        with self._lock:
+            return [
+                {
+                    "label": record.label,
+                    "enabled": record.enabled,
+                    "embedding_count": len(record.embeddings),
                 }
                 for record in self.records
             ]
@@ -700,6 +736,7 @@ def _copy_record(record: EnrollmentRecord) -> EnrollmentRecord:
         label=record.label,
         embeddings=[np.array(embedding, dtype=np.float32, copy=True) for embedding in record.embeddings],
         samples=None if record.samples is None else [_copy_sample(sample) for sample in record.samples],
+        enabled=record.enabled,
     )
 
 

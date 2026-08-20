@@ -321,6 +321,7 @@ export const mergeForWorker = mutation({
       const id = await ctx.db.insert("enrollmentIdentities", {
         embeddingBackend,
         label,
+        enabled: true,
         embeddings: args.embeddings,
         embeddingKeys: args.embeddingKeys,
         contentHash: contentHash(args.embeddingKeys),
@@ -432,6 +433,7 @@ export const replaceForWorker = mutation({
       const id = await ctx.db.insert("enrollmentIdentities", {
         embeddingBackend,
         label,
+        enabled: true,
         embeddings: args.embeddings,
         embeddingKeys: args.embeddingKeys,
         contentHash: contentHash(args.embeddingKeys),
@@ -453,6 +455,35 @@ export const replaceForWorker = mutation({
       embeddingProvenance: args.embeddingProvenance,
     });
     return await ctx.db.get(existing._id);
+  },
+});
+
+/** Suspend or resume recognition without deleting enrollment data. */
+export const setEnabledForWorker = mutation({
+  args: {
+    embeddingBackend: v.string(),
+    label: v.string(),
+    enabled: v.boolean(),
+    workerToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
+    const embeddingBackend = args.embeddingBackend.trim();
+    const label = args.label.trim();
+    if (!embeddingBackend || !label) throw new ConvexError("Backend and label are required");
+    const existing = await ctx.db
+      .query("enrollmentIdentities")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", label))
+      .unique();
+    if (!existing) throw new ConvexError(`Identity '${label}' was not found`);
+    const current = existing.enabled !== false;
+    if (current === args.enabled) return { changed: false, label, enabled: current };
+    await ctx.db.patch(existing._id, {
+      enabled: args.enabled,
+      revision: existing.revision + 1,
+      updatedAt: Date.now(),
+    });
+    return { changed: true, label, enabled: args.enabled };
   },
 });
 

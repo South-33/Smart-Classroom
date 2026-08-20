@@ -274,9 +274,19 @@ def test_oversized_png_is_rejected_before_decode(tmp_path: Path) -> None:
         _validate_image_dimensions(path)
 
 
+@pytest.mark.parametrize(
+    ("batch_limit", "expected_batches"),
+    [
+        (None, [2, 2, 2, 1]),
+        (2, [2, 2, 2, 1]),
+        (1, [1, 1, 1, 1, 1, 1, 1]),
+    ],
+)
 def test_uploaded_enrollment_batches_adaface_embeddings(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    batch_limit: int | None,
+    expected_batches: list[int],
 ) -> None:
     class AlwaysUsableQualityGate:
         def __init__(self, _config) -> None:
@@ -290,7 +300,10 @@ def test_uploaded_enrollment_batches_adaface_embeddings(
 
         def __init__(self) -> None:
             self.detected = 0
+            self.detection_batches: list[int] = []
             self.batch_sizes: list[int] = []
+            self.max_embedding_batch_size = batch_limit
+            self.max_detection_batch_size = 2
 
         def detect_best(self, _frame: np.ndarray):
             index = self.detected
@@ -315,6 +328,10 @@ def test_uploaded_enrollment_batches_adaface_embeddings(
                 ),
                 landmarks=np.zeros((5, 2), dtype=np.float32),
             ), None
+
+        def detect_best_batch(self, frames):
+            self.detection_batches.append(len(frames))
+            return [self.detect_best(frame) for frame in frames]
 
         def embed_detections_batch(self, detections):
             self.batch_sizes.append(len(detections))
@@ -380,4 +397,5 @@ def test_uploaded_enrollment_batches_adaface_embeddings(
     assert result.saved_embedding_count == 11
     assert result.template_embedding_count == 4
     assert len(store.snapshot().identities[0][1]) == 4
-    assert embedder.batch_sizes == [4, 3]
+    assert embedder.detection_batches == [2, 2, 2, 1]
+    assert embedder.batch_sizes == expected_batches

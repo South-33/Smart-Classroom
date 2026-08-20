@@ -25,6 +25,7 @@ from smartcampus.edge.preview import (
 from smartcampus.edge.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.body_pose import estimate_pose_direction
 from smartcampus.frame_lease import FrameLease
+from smartcampus.identity import EnrollmentRegistry, EnrollmentStore
 from jetson.services import soak as soak_jetson_kiosk_stack
 
 
@@ -36,6 +37,32 @@ def _production_payload() -> dict:
 def test_control_request_rejects_unknown_action() -> None:
     with pytest.raises(ValueError, match="Unsupported control action"):
         ControlRequest.create("engine.erase_everything")
+
+
+def test_identity_enabled_control_persists_without_deleting_enrollment(tmp_path: Path) -> None:
+    backend = "adaface-test"
+    store = EnrollmentStore([], embedding_backend=backend)
+    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], backend)
+    registry = EnrollmentRegistry({backend: store})
+    engine = ProductionEngine(
+        config_path=tmp_path / "config.json",
+        registry_path=tmp_path / "registry.json",
+        ipc_dir=tmp_path / "ipc",
+    )
+    engine.face_embedder = SimpleNamespace(backend_id=backend)
+    engine.registry = registry
+    engine.enrollment_store = store
+    engine.enrollment = None
+
+    result = engine._dispatch_control(
+        ControlRequest.create("identity.set_enabled", {"label": "alice", "enabled": False})
+    )
+
+    assert result == {"label": "alice", "enabled": False}
+    assert store.identity_count() == 1
+    assert store.enabled_identity_count() == 0
+    persisted = EnrollmentRegistry.load(tmp_path / "registry.json").get_store(backend)
+    assert persisted.identity_states()[0]["enabled"] is False
 
 
 def test_soak_monitor_reads_user_unit_logs_from_the_system_journal(monkeypatch) -> None:
@@ -613,7 +640,7 @@ def test_enrollment_gpu_proxy_runs_only_when_engine_services_the_queue() -> None
     worker.join(timeout=0.05)
     assert worker.is_alive()
 
-    assert gpu_queue.process_one(Target())
+    assert gpu_queue.process_one(Target()) == "detect_best"
     worker.join(timeout=1.0)
 
     assert result == [(42, None)]
@@ -625,7 +652,8 @@ def test_enrollment_gpu_proxy_batches_embeddings_on_the_engine_thread() -> None:
             return [value * 2 for value in values]
 
     gpu_queue = LowPriorityGpuQueue()
-    proxy = EnrollmentEmbedderProxy("test", gpu_queue)
+    proxy = EnrollmentEmbedderProxy("test", gpu_queue, max_embedding_batch_size=4)
+    assert proxy.max_embedding_batch_size == 4
     result: list[object] = []
     worker = threading.Thread(
         target=lambda: result.append(proxy.embed_detections_batch([1, 2, 3, 4]))
@@ -634,7 +662,54 @@ def test_enrollment_gpu_proxy_batches_embeddings_on_the_engine_thread() -> None:
     worker.join(timeout=0.05)
     assert worker.is_alive()
 
-    assert gpu_queue.process_one(Target())
+    assert gpu_queue.process_one(Target()) == "embed_detections_batch"
     worker.join(timeout=1.0)
 
     assert result == [[2, 4, 6, 8]]
+
+
+def test_enrollment_scrfd_batch_keeps_cpu_prep_and_finish_off_engine_thread() -> None:
+    caller_thread = threading.get_ident()
+    calls: list[tuple[str, int]] = []
+
+    def prepare(values):
+        calls.append(("prepare", threading.get_ident()))
+        return tuple(values)
+
+    def finish(values, prepared, outputs):
+        calls.append(("finish", threading.get_ident()))
+        assert tuple(values) == prepared
+        return outputs
+
+    class Target:
+        def forward_prepared_detection_batch(self, prepared):
+            calls.append(("forward", threading.get_ident()))
+            return [value + 10 for value in prepared]
+
+    gpu_queue = LowPriorityGpuQueue()
+    proxy = EnrollmentEmbedderProxy(
+        "test",
+        gpu_queue,
+        max_detection_batch_size=4,
+        detection_preparer=prepare,
+        detection_finisher=finish,
+    )
+    result: list[object] = []
+    worker = threading.Thread(
+        target=lambda: result.append(proxy.detect_best_batch([1, 2, 3, 4]))
+    )
+    worker.start()
+    worker.join(timeout=0.05)
+    assert worker.is_alive()
+
+    assert gpu_queue.process_one(Target()) == "forward_prepared_detection_batch"
+    worker.join(timeout=1.0)
+
+    assert result == [[11, 12, 13, 14]]
+    worker_thread = calls[0][1]
+    assert worker_thread != caller_thread
+    assert calls == [
+        ("prepare", worker_thread),
+        ("forward", caller_thread),
+        ("finish", worker_thread),
+    ]

@@ -2,7 +2,6 @@ import { v } from "convex/values";
 import { internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { canReuseHostedEnrollmentSession } from "../src/enrollment/sessionPolicy";
-import { sessionStatus } from "./schema";
 
 const PROCESSING_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const PILOT_ACCESS_GRANT_TTL_MS = 15 * 60 * 1000;
@@ -13,6 +12,8 @@ const MAX_LABEL_LENGTH = 128;
 const MAX_METADATA_LENGTH = 256;
 const MAX_NOTICE_VERSION_LENGTH = 64;
 const MAX_AUTHORIZATION_REFERENCE_LENGTH = 128;
+const MAX_ENROLLMENT_FRAME_BYTES = 16 * 1024 * 1024;
+const MAX_PROCESSING_FRAME_BYTES = 2 * 1024 * 1024;
 
 type SessionCapability = {
   sessionToken: string;
@@ -292,6 +293,9 @@ export const markFramesUploaded = mutation({
       objectKey: v.string(),
       sizeBytes: v.number(),
       sha256: v.string(),
+      processingObjectKey: v.optional(v.string()),
+      processingSizeBytes: v.optional(v.number()),
+      processingSha256: v.optional(v.string()),
     })),
   },
   handler: async (ctx, args) => {
@@ -318,8 +322,12 @@ export const markFramesUploaded = mutation({
       if (!frame.objectKey.startsWith(sessionPrefix) || seen.has(frame.objectKey)) {
         throw new Error("Uploaded frame manifest contains an invalid or duplicate object key");
       }
-      if (!Number.isInteger(frame.sizeBytes) || frame.sizeBytes <= 0) {
-        throw new Error("Uploaded frame size must be a positive integer");
+      if (
+        !Number.isInteger(frame.sizeBytes)
+        || frame.sizeBytes <= 0
+        || frame.sizeBytes > MAX_ENROLLMENT_FRAME_BYTES
+      ) {
+        throw new Error("Uploaded frame size is invalid");
       }
       if (!/^[a-f0-9]{64}$/i.test(frame.sha256)) {
         throw new Error("Uploaded frame SHA-256 is invalid");
@@ -332,11 +340,38 @@ export const markFramesUploaded = mutation({
       if (!existing || existing.sessionId !== args.sessionId) {
         throw new Error("Uploaded frame does not belong to the requested session");
       }
+      const processingExpected = Boolean(existing.processingObjectKey);
+      const processingProvided = Boolean(frame.processingObjectKey);
+      if (processingExpected !== processingProvided) {
+        throw new Error("Uploaded processing-frame manifest does not match the reserved session");
+      }
+      if (frame.processingObjectKey) {
+        if (
+          frame.processingObjectKey !== existing.processingObjectKey
+          || !frame.processingObjectKey.startsWith(sessionPrefix)
+          || frame.processingObjectKey === frame.objectKey
+        ) {
+          throw new Error("Uploaded processing-frame object key is invalid");
+        }
+        if (
+          !Number.isInteger(frame.processingSizeBytes)
+          || Number(frame.processingSizeBytes) <= 0
+          || Number(frame.processingSizeBytes) > MAX_PROCESSING_FRAME_BYTES
+        ) {
+          throw new Error("Uploaded processing-frame size is invalid");
+        }
+        if (!frame.processingSha256 || !/^[a-f0-9]{64}$/i.test(frame.processingSha256)) {
+          throw new Error("Uploaded processing-frame SHA-256 is invalid");
+        }
+      }
       await ctx.db.patch(existing._id, {
         uploaded: true,
         uploadedAt: now,
         sizeBytes: frame.sizeBytes,
         sha256: frame.sha256.toLowerCase(),
+        processingSizeBytes: frame.processingSizeBytes,
+        processingSha256: frame.processingSha256?.toLowerCase(),
+        processingUploadedAt: frame.processingObjectKey ? now : undefined,
         verifiedAt: undefined,
         verifiedSizeBytes: undefined,
         verificationError: undefined,
@@ -425,7 +460,7 @@ export const renewProcessingClaimForWorker = mutation({
 export const updateProcessingStatus = mutation({
   args: {
     sessionId: v.id("enrollmentSessions"),
-    status: sessionStatus,
+    status: v.union(v.literal("completed"), v.literal("failed")),
     acceptedCount: v.optional(v.number()),
     savedEmbeddingCount: v.optional(v.number()),
     templateEmbeddingCount: v.optional(v.number()),
@@ -439,18 +474,12 @@ export const updateProcessingStatus = mutation({
     requireWorkerToken(args.workerToken);
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Enrollment session not found");
-    if (args.status === "processing") {
-      if (session.status !== "uploaded" || !args.processingClaimId?.trim()) {
-        throw new Error("Enrollment session could not be claimed for processing");
-      }
-    } else if (["completed", "failed"].includes(args.status)) {
-      if (
-        session.status !== "processing"
-        || !session.processingClaimId
-        || args.processingClaimId !== session.processingClaimId
-      ) {
-        throw new Error("Enrollment processing claim does not own this session");
-      }
+    if (
+      session.status !== "processing"
+      || !session.processingClaimId
+      || args.processingClaimId !== session.processingClaimId
+    ) {
+      throw new Error("Enrollment processing claim does not own this session");
     }
     if (args.status === "completed") {
       const sourceState = session.sourceMediaState;
@@ -471,14 +500,8 @@ export const updateProcessingStatus = mutation({
     if (args.qualityScore !== undefined) patch.qualityScore = args.qualityScore;
     if (args.latestRejectionReason !== undefined) patch.latestRejectionReason = args.latestRejectionReason;
     if (args.error !== undefined) patch.error = args.error;
-    if (args.status === "processing") {
-      patch.processingStartedAt = now;
-      patch.processingClaimId = args.processingClaimId;
-    }
-    if (["completed", "failed", "canceled"].includes(args.status)) {
-      patch.completedAt = now;
-      patch.processingClaimId = undefined;
-    }
+    patch.completedAt = now;
+    patch.processingClaimId = undefined;
     await ctx.db.patch(args.sessionId, patch);
   },
 });

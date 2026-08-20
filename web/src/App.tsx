@@ -76,7 +76,13 @@ type EnrollmentResult = {
   coverage: CoverageBucket[];
 };
 
-type CapturedFrame = { blob: Blob; step: string; timestampMs: number; guidance?: FaceGuidanceResult };
+type CapturedFrame = {
+  blob: Blob;
+  processingBlob: Blob;
+  step: string;
+  timestampMs: number;
+  guidance?: FaceGuidanceResult;
+};
 type FrameGuidanceMetadata = {
   poseBucket?: string;
   yaw?: number;
@@ -111,6 +117,13 @@ type EnrollmentUploadPlan = {
     url: string;
     contentType: string;
     expiresIn: number;
+    processing?: {
+      objectKey: string;
+      url: string;
+      contentType: string;
+      expiresIn: number;
+      variant: string;
+    };
   }>;
 };
 type CaptureUx = "standard" | "nose-match" | "sweep";
@@ -208,6 +221,9 @@ const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   audio: false,
 };
 const ENROLLMENT_JPEG_QUALITY = 0.96;
+const ENROLLMENT_PROCESSING_MAX_SIDE = 720;
+const ENROLLMENT_PROCESSING_JPEG_QUALITY = 0.96;
+const ENROLLMENT_PROCESSING_VARIANT = "jpeg-max720-v1";
 const NOSE_TIP_LANDMARK_INDEX = 1;
 const BASE_POSE_TARGETS = getPoseTargets();
 const POSE_TARGET_BY_BUCKET = Object.fromEntries(BASE_POSE_TARGETS.map((target) => [target.bucket, target])) as Record<string, PoseTarget>;
@@ -582,6 +598,28 @@ async function sha256Hex(blob: Blob): Promise<string> {
   return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
+async function jpegBlobFromCanvas(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(resolve, "image/jpeg", quality);
+  });
+  if (!blob) throw new Error("Unable to encode enrollment photo");
+  return blob;
+}
+
+async function enrollmentProcessingDerivative(source: HTMLCanvasElement): Promise<Blob> {
+  if (!source.width || !source.height) throw new Error("Enrollment photo has invalid dimensions");
+  const scale = Math.min(1, ENROLLMENT_PROCESSING_MAX_SIDE / Math.max(source.width, source.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) throw new Error("Unable to prepare enrollment photo");
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return jpegBlobFromCanvas(canvas, ENROLLMENT_PROCESSING_JPEG_QUALITY);
+}
+
 function compactGuidanceMetadata(guidance?: FaceGuidanceResult): FrameGuidanceMetadata | undefined {
   if (!guidance) return undefined;
   const normalizedBucket = uploadPoseBucket(guidance.poseBucket);
@@ -831,8 +869,10 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       createUploadUrls({
         sessionId: session.sessionId,
         sessionToken: session.sessionToken,
-        frames: frames.map((frame) => ({
+        frames: frames.map((frame, index) => ({
           contentType: frame.blob.type || "image/jpeg",
+          processingContentType: frame.processingBlob.type || "image/jpeg",
+          processingVariant: ENROLLMENT_PROCESSING_VARIANT,
           poseBucket: frame.step,
           timestampMs: frame.timestampMs,
           guidance: compactGuidanceMetadata(frame.guidance),
@@ -854,15 +894,24 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       3,
       async (upload, index) => {
         const frame = frames[index];
-        const [response, sha256] = await Promise.all([
+        const processingBlob = frame.processingBlob;
+        if (!upload.processing) throw new Error(`Processing upload is missing for photo ${index + 1}`);
+        const [response, processingResponse, sha256, processingSha256] = await Promise.all([
           fetchWithTimeout(upload.url, {
             method: "PUT",
             headers: { "Content-Type": upload.contentType },
             body: frame.blob,
           }, 30000),
+          fetchWithTimeout(upload.processing.url, {
+            method: "PUT",
+            headers: { "Content-Type": upload.processing.contentType },
+            body: processingBlob,
+          }, 30000),
           sha256Hex(frame.blob),
+          sha256Hex(processingBlob),
         ]);
         if (!response.ok) throw new Error(`Upload failed for photo ${index + 1}`);
+        if (!processingResponse.ok) throw new Error(`Processing upload failed for photo ${index + 1}`);
         completedUploads += 1;
         setUploadProgress({
           phase: "uploading",
@@ -871,7 +920,13 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
           total: uploadPlan.uploads.length,
           detail: `${completedUploads}/${uploadPlan.uploads.length}`,
         });
-        return { sizeBytes: frame.blob.size, sha256 };
+        return {
+          sizeBytes: frame.blob.size,
+          sha256,
+          processingObjectKey: upload.processing.objectKey,
+          processingSizeBytes: processingBlob.size,
+          processingSha256,
+        };
       },
     );
     setUploadProgress({ phase: "marking", message: "Saving photos...", current: frames.length, total: frames.length });
@@ -883,6 +938,9 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
           objectKey: upload.objectKey,
           sizeBytes: frameDigests[index].sizeBytes,
           sha256: frameDigests[index].sha256,
+          processingObjectKey: frameDigests[index].processingObjectKey,
+          processingSizeBytes: frameDigests[index].processingSizeBytes,
+          processingSha256: frameDigests[index].processingSha256,
         })),
       }),
       20000,
@@ -1535,9 +1593,23 @@ function StudentCapture({
     const ctx = canvas.getContext("2d");
     if (!ctx) return false;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", ENROLLMENT_JPEG_QUALITY));
-    if (!blob) return false;
-    framesRef.current.push({ blob, step: step.uploadBucket, timestampMs: Date.now() - startedAtRef.current, guidance: result });
+    let blob: Blob;
+    let processingBlob: Blob;
+    try {
+      [blob, processingBlob] = await Promise.all([
+        jpegBlobFromCanvas(canvas, ENROLLMENT_JPEG_QUALITY),
+        enrollmentProcessingDerivative(canvas),
+      ]);
+    } catch {
+      return false;
+    }
+    framesRef.current.push({
+      blob,
+      processingBlob,
+      step: step.uploadBucket,
+      timestampMs: Date.now() - startedAtRef.current,
+      guidance: result,
+    });
     setAcceptedFrameCount(framesRef.current.length);
     clearCaptureFlash();
     captureFlashRef.current = step.title;
@@ -1579,12 +1651,19 @@ function StudentCapture({
       const metadata = sweepMetadataRef.current[bucket];
       if (!canvas || !metadata) return null;
 
-      const blob = await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob(resolve, "image/jpeg", ENROLLMENT_JPEG_QUALITY);
-      });
-      if (!blob) return null;
+      let blob: Blob;
+      let processingBlob: Blob;
+      try {
+        [blob, processingBlob] = await Promise.all([
+          jpegBlobFromCanvas(canvas, ENROLLMENT_JPEG_QUALITY),
+          enrollmentProcessingDerivative(canvas),
+        ]);
+      } catch {
+        return null;
+      }
       return {
         blob,
+        processingBlob,
         step: uploadBucketByPose[bucket],
         timestampMs: sweepTimestampMsRef.current[bucket] ?? Math.max(0, Date.now() - startedAtRef.current),
         guidance: { ...metadata, poseBucket: bucket },
@@ -2133,7 +2212,7 @@ function SessionMini({ session }: { session: StudentEnrollmentSession }) {
   const uploadedCount = session.frame_count || session.target_count;
   const detail =
     session.status === "uploaded"
-      ? `${uploadedCount}/${session.target_count} frames uploaded · waiting for desktop`
+      ? `${uploadedCount}/${session.target_count} frames uploaded · waiting for Jetson`
       : session.status === "uploading"
         ? `${uploadedCount}/${session.target_count} frames reserved`
         : `${session.accepted_count}/${session.target_count} accepted · ${session.saved_embedding_count} saved`;

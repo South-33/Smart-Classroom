@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -266,6 +267,17 @@ QListWidget::item:selected {
     background: #0f766e;
     color: #ffffff;
 }
+QListWidget::indicator {
+    background: #0b1219;
+    border: 1px solid #3b5266;
+    border-radius: 3px;
+    height: 16px;
+    width: 16px;
+}
+QListWidget::indicator:checked {
+    background: #14b8a6;
+    border-color: #14b8a6;
+}
 QScrollArea {
     background: transparent;
     border: none;
@@ -429,6 +441,7 @@ class OperatorWindow(QMainWindow):
         # toggle is waiting in the debounce timer or in IPC. Keep the user's
         # requested state authoritative until that request is acknowledged.
         self.exposure_toggle_pending: dict[str, bool | None] = {"A": None, "B": None}
+        self.identity_toggle_pending: dict[str, bool] = {}
         self.control_cache: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
         self.control_editors: dict[str, QWidget] = {}
         self.controls_loading: set[str] = set()
@@ -1020,7 +1033,15 @@ class OperatorWindow(QMainWindow):
         self.identity_list = QListWidget()
         self.identity_list.setSelectionMode(QAbstractItemView.SingleSelection)
         self.identity_list.itemSelectionChanged.connect(self._select_identity)
+        self.identity_list.itemChanged.connect(self._identity_enabled_changed)
         outer.addWidget(self.identity_list, 1)
+
+        outer.addWidget(
+            QLabel(
+                "Tick an identity to include it in recognition. Unticking keeps its enrollment saved.",
+                objectName="hint",
+            )
+        )
 
         identity_card = QFrame(objectName="sectionCard")
         identity_layout = QHBoxLayout(identity_card)
@@ -1403,12 +1424,13 @@ class OperatorWindow(QMainWindow):
         match_cur   = stream_cur("matching_ms")
         enrollment  = status.get("enrollment") or {}
         id_count    = int(enrollment.get("identity_count") or 0)
+        active_ids  = int(enrollment.get("enabled_identity_count", id_count) or 0)
         passage     = status.get("passage") or {}
         psg_pend    = passage.get("pending", 0)
         psg_str     = f"{SEP}passage {v(f'{psg_pend} pending')}" if passage.get("enabled") and psg_pend else ""
         self._metric(
             "stage_matching",
-            f"{v(f'{match_cur:.1f}')} ms{SEP}{sec(f'{id_count} IDs enrolled')}",
+            f"{v(f'{match_cur:.1f}')} ms{SEP}{sec(f'{active_ids}/{id_count} IDs active')}",
             f"cosine similarity matching{psg_str}",
         )
 
@@ -1548,17 +1570,104 @@ class OperatorWindow(QMainWindow):
     def _update_enrollment(self, enrollment: dict[str, Any]) -> None:
         count = int(enrollment.get("identity_count") or 0)
         result = str(enrollment.get("last_result") or enrollment.get("state") or "unknown")
-        self.enrollment_state.setText(f"Sync {result} | {count} identities")
-        labels = [str(value) for value in enrollment.get("identities") or []]
-        existing = [self.identity_list.item(index).text() for index in range(self.identity_list.count())]
-        if labels != existing:
+        raw_states = enrollment.get("identity_states")
+        if isinstance(raw_states, list):
+            states = [
+                (str(item.get("label") or ""), bool(item.get("enabled", True)))
+                for item in raw_states
+                if isinstance(item, dict) and str(item.get("label") or "").strip()
+            ]
+        else:
+            states = [(str(value), True) for value in enrollment.get("identities") or []]
+
+        effective_states: list[tuple[str, bool]] = []
+        for label, server_enabled in states:
+            pending = self.identity_toggle_pending.get(label)
+            if pending is not None and pending == server_enabled:
+                self.identity_toggle_pending.pop(label, None)
+                pending = None
+            effective_states.append((label, server_enabled if pending is None else pending))
+
+        enabled_count = sum(1 for _label, enabled in effective_states if enabled)
+        if not effective_states and "enabled_identity_count" in enrollment:
+            enabled_count = int(enrollment.get("enabled_identity_count") or 0)
+        elif not effective_states and count:
+            # Compatibility with an older engine status document.
+            enabled_count = count
+        self.enrollment_state.setText(f"Sync {result} | {enabled_count}/{count} active")
+
+        existing = [
+            (
+                self.identity_list.item(index).text(),
+                self.identity_list.item(index).checkState() == Qt.Checked,
+            )
+            for index in range(self.identity_list.count())
+        ]
+        if effective_states != existing:
             selected = self.identity_name.text() if self.identity_list.selectedItems() else None
-            self.identity_list.clear()
-            self.identity_list.addItems(labels)
-            if selected in labels:
-                matches = self.identity_list.findItems(selected, Qt.MatchExactly)
-                if matches:
-                    self.identity_list.setCurrentItem(matches[0])
+            self.identity_list.blockSignals(True)
+            try:
+                self.identity_list.clear()
+                for label, enabled in effective_states:
+                    item = QListWidgetItem(label)
+                    item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+                    item.setCheckState(Qt.Checked if enabled else Qt.Unchecked)
+                    item.setToolTip(
+                        "Included in recognition"
+                        if enabled
+                        else "Enrollment saved; recognition disabled"
+                    )
+                    self.identity_list.addItem(item)
+                if selected in {label for label, _enabled in effective_states}:
+                    matches = self.identity_list.findItems(selected, Qt.MatchExactly)
+                    if matches:
+                        self.identity_list.setCurrentItem(matches[0])
+            finally:
+                self.identity_list.blockSignals(False)
+
+    def _identity_enabled_changed(self, item: QListWidgetItem) -> None:
+        label = item.text().strip()
+        if not label:
+            return
+        enabled = item.checkState() == Qt.Checked
+        previous = not enabled
+        self.identity_toggle_pending[label] = enabled
+        self.identity_list.setEnabled(False)
+        self.identity_list.blockSignals(True)
+        try:
+            item.setToolTip(
+                "Included in recognition"
+                if enabled
+                else "Enrollment saved; recognition disabled"
+            )
+        finally:
+            self.identity_list.blockSignals(False)
+
+        def completed(_result: dict[str, Any]) -> None:
+            self.identity_list.setEnabled(True)
+
+        def failed(exc: Exception) -> None:
+            self.identity_toggle_pending.pop(label, None)
+            self.identity_list.setEnabled(True)
+            self.identity_list.blockSignals(True)
+            try:
+                item.setCheckState(Qt.Checked if previous else Qt.Unchecked)
+                item.setToolTip(
+                    "Included in recognition"
+                    if previous
+                    else "Enrollment saved; recognition disabled"
+                )
+            finally:
+                self.identity_list.blockSignals(False)
+            self._error(f"Update identity: {exc}")
+
+        self._control(
+            "identity.set_enabled",
+            {"label": label, "enabled": enabled},
+            completed,
+            error_callback=failed,
+            label="Update identity",
+        )
 
     def _metric(self, key: str, value: str, detail: str) -> None:
         value_label, detail_label = self.metrics[key]

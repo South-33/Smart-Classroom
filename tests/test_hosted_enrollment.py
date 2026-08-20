@@ -16,7 +16,7 @@ from smartcampus.hosted_enrollment import (
     _is_source_backed_identity,
     process_uploaded_session,
 )
-from smartcampus.identity import EnrollmentSample
+from smartcampus.identity import EnrollmentRegistry, EnrollmentSample, EnrollmentStore
 
 
 def _trusted_browser_guidance(bucket: str) -> dict[str, object]:
@@ -351,6 +351,63 @@ def test_frame_downloads_are_bounded_and_parallel(
     assert payload["processing_seconds"] >= payload["phase_seconds"]["download"]
 
 
+def test_processing_derivative_download_keeps_source_provenance(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source_key = "enrollment/session-1/000.jpg"
+    processing_key = "enrollment/session-1/000.process.jpg"
+    frame = {
+        "uploaded": True,
+        "objectKey": source_key,
+        "processingObjectKey": processing_key,
+        "processingVariant": "jpeg-max720-v1",
+        "processingUploadedAt": 1,
+        "processingSizeBytes": 4,
+        "processingSha256": "b" * 64,
+    }
+    verification = {
+        source_key: {
+            "objectKey": source_key,
+            "status": "verified",
+            "sha256": "a" * 64,
+            "sizeBytes": 9,
+        }
+    }
+
+    class Client:
+        def action(self, path, args):
+            assert path == "r2:createFrameDownloadUrls"
+            assert args["objectKeys"] == [processing_key]
+            return {"downloads": [{"objectKey": processing_key, "url": "https://example/process"}]}
+
+    def fake_download(_url: str, target: Path):
+        target.write_bytes(b"fast")
+        return {"sha256": "b" * 64, "size_bytes": 4}
+
+    monkeypatch.setattr(hosted, "download_frame", fake_download)
+
+    paths, metadata = hosted._download_session_frames(
+        client=Client(),
+        frames=[frame],
+        verification_by_key=verification,
+        session_id="session-1",
+        token="token",
+        source_manifest_hash="c" * 64,
+        temp_path=tmp_path,
+        use_processing_derivatives=True,
+    )
+
+    assert paths[0].read_bytes() == b"fast"
+    assert metadata == [{
+        "sessionId": "session-1",
+        "objectKey": source_key,
+        "sha256": "a" * 64,
+        "sourceMediaManifestHash": "c" * 64,
+    }]
+    assert hosted._frame_has_supported_processing_derivative(frame)
+
+
 def test_completed_session_renews_claim_before_cloud_and_local_commit(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -534,3 +591,79 @@ def test_manual_retry_forces_recovery_of_a_stuck_processing_session() -> None:
             "workerToken": "token",
         },
     }
+
+
+def test_cloud_identity_enabled_state_converges_to_local_matcher() -> None:
+    backend = "adaface-test"
+    embedding = np.array([1.0, 0.0], dtype=np.float32)
+    store = EnrollmentStore([], embedding_backend=backend)
+    store.add("alice", [embedding], backend)
+    registry = EnrollmentRegistry({backend: store})
+    cloud_identity = {
+        "embeddingBackend": backend,
+        "enabled": False,
+        **_identity_payload("alice", [embedding]),
+    }
+    saves: list[bool] = []
+
+    class Client:
+        def query(self, path, _args):
+            assert path == "identitySync:snapshotForWorker"
+            return {"identities": [cloud_identity], "deletions": []}
+
+        def mutation(self, path, _args):
+            raise AssertionError(f"unexpected mutation: {path}")
+
+    runtime = SimpleNamespace(
+        enrollment_lock=threading.RLock(),
+        enrollment_registry=registry,
+        _reload_enrollment_registry_if_changed_locked=lambda: False,
+        _save_enrollment_registry_locked=lambda: saves.append(True),
+    )
+
+    changed = hosted.sync_enrollment_identities(Client(), runtime, "token")
+
+    assert changed == 1
+    assert store.identity_states() == [
+        {"label": "alice", "enabled": False, "embedding_count": 1}
+    ]
+    assert saves == [True]
+
+
+def test_identity_enabled_control_updates_cloud_before_local_state() -> None:
+    calls: list[tuple[str, object]] = []
+
+    class Client:
+        def mutation(self, path, args):
+            calls.append(("cloud", (path, args)))
+            return {"changed": True}
+
+    runtime = SimpleNamespace(
+        set_active_enrollment_enabled=lambda label, enabled, backend: (
+            calls.append(("local", (backend, label, enabled))) or True
+        )
+    )
+    puller = HostedEnrollmentPuller(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="token",
+    )
+    puller.client = Client()
+
+    puller.set_identity_enabled("adaface-test", "alice", False)
+
+    assert calls == [
+        (
+            "cloud",
+            (
+                "identitySync:setEnabledForWorker",
+                {
+                    "embeddingBackend": "adaface-test",
+                    "label": "alice",
+                    "enabled": False,
+                    "workerToken": "token",
+                },
+            ),
+        ),
+        ("local", ("adaface-test", "alice", False)),
+    ]

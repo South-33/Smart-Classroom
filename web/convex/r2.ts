@@ -39,6 +39,13 @@ type UploadPlan = {
     url: string;
     contentType: string;
     expiresIn: number;
+    processing?: {
+      objectKey: string;
+      url: string;
+      contentType: string;
+      expiresIn: number;
+      variant: string;
+    };
   }>;
 };
 
@@ -75,6 +82,7 @@ const workerTokenArgs = {
   workerToken: v.string(),
 };
 const MAX_ENROLLMENT_FRAMES = 64;
+const PROCESSING_FRAME_VARIANT = "jpeg-max720-v1";
 
 function optionalFrameFields(frame: OptionalFrameFields): OptionalFrameFields {
   const fields: OptionalFrameFields = {};
@@ -90,6 +98,9 @@ export const reserveFrames = internalMutation({
     frames: v.array(v.object({
       objectKey: v.string(),
       contentType: v.string(),
+      processingObjectKey: v.optional(v.string()),
+      processingContentType: v.optional(v.string()),
+      processingVariant: v.optional(v.string()),
       poseBucket: v.optional(v.string()),
       timestampMs: v.optional(v.number()),
       guidance: v.optional(frameGuidanceMetadata),
@@ -118,6 +129,12 @@ export const reserveFrames = internalMutation({
         }
         await ctx.db.patch(existing._id, {
           contentType: frame.contentType,
+          processingObjectKey: frame.processingObjectKey,
+          processingContentType: frame.processingContentType,
+          processingVariant: frame.processingVariant,
+          processingSizeBytes: undefined,
+          processingSha256: undefined,
+          processingUploadedAt: undefined,
           ...optionalFrameFields(frame),
           uploaded: false,
           verifiedAt: undefined,
@@ -129,6 +146,9 @@ export const reserveFrames = internalMutation({
         sessionId: args.sessionId,
         objectKey: frame.objectKey,
         contentType: frame.contentType,
+        processingObjectKey: frame.processingObjectKey,
+        processingContentType: frame.processingContentType,
+        processingVariant: frame.processingVariant,
         ...optionalFrameFields(frame),
         uploaded: false,
         createdAt: now,
@@ -152,7 +172,44 @@ export const uploadedFrameKeys = internalQuery({
       .query("enrollmentFrames")
       .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
       .collect();
-    return frames.filter((frame) => frame.uploaded).map((frame) => frame.objectKey);
+    return frames.flatMap((frame) => {
+      if (!frame.uploaded) return [];
+      return frame.processingObjectKey && frame.processingUploadedAt
+        ? [frame.objectKey, frame.processingObjectKey]
+        : [frame.objectKey];
+    });
+  },
+});
+
+export const uploadedProcessingFrameKeys = internalQuery({
+  args: { sessionId: v.id("enrollmentSessions") },
+  handler: async (ctx, args) => {
+    const frames = await ctx.db
+      .query("enrollmentFrames")
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    return frames.flatMap((frame) => (
+      frame.uploaded && frame.processingObjectKey && frame.processingUploadedAt
+        ? [frame.processingObjectKey]
+        : []
+    ));
+  },
+});
+
+export const markProcessingMediaPurged = internalMutation({
+  args: { sessionId: v.id("enrollmentSessions") },
+  handler: async (ctx, args) => {
+    const frames = await ctx.db
+      .query("enrollmentFrames")
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+      .collect();
+    for (const frame of frames) {
+      await ctx.db.patch(frame._id, {
+        processingUploadedAt: undefined,
+        processingSizeBytes: undefined,
+        processingSha256: undefined,
+      });
+    }
   },
 });
 
@@ -285,6 +342,8 @@ export const createFrameUploadUrls = action({
     sessionToken: v.string(),
     frames: v.array(v.object({
       contentType: v.string(),
+      processingContentType: v.optional(v.string()),
+      processingVariant: v.optional(v.string()),
       poseBucket: v.optional(v.string()),
       timestampMs: v.optional(v.number()),
       guidance: v.optional(frameGuidanceMetadata),
@@ -294,15 +353,37 @@ export const createFrameUploadUrls = action({
     if (!args.frames.length || args.frames.length > MAX_ENROLLMENT_FRAMES) {
       throw new Error(`Enrollment must contain 1-${MAX_ENROLLMENT_FRAMES} frames`);
     }
+    for (const frame of args.frames) {
+      const hasProcessingType = Boolean(frame.processingContentType);
+      const hasProcessingVariant = Boolean(frame.processingVariant);
+      if (hasProcessingType !== hasProcessingVariant) {
+        throw new Error("Processing frame content type and variant must be supplied together");
+      }
+      if (
+        hasProcessingType
+        && (
+          frame.processingContentType !== "image/jpeg"
+          || frame.processingVariant !== PROCESSING_FRAME_VARIANT
+        )
+      ) {
+        throw new Error("Unsupported enrollment processing-frame contract");
+      }
+    }
     await ctx.runQuery(internal.enrollment.authorizeSession, {
       sessionId: args.sessionId,
       sessionToken: args.sessionToken,
     });
     const frameRecords = args.frames.map((frame, index) => {
       const objectKey = `enrollment/${args.sessionId}/${String(index).padStart(3, "0")}.jpg`;
+      const processingObjectKey = frame.processingContentType
+        ? `enrollment/${args.sessionId}/${String(index).padStart(3, "0")}.process.jpg`
+        : undefined;
       return {
         objectKey,
         contentType: frame.contentType,
+        processingObjectKey,
+        processingContentType: frame.processingContentType,
+        processingVariant: frame.processingVariant,
         ...optionalFrameFields(frame),
       };
     });
@@ -312,12 +393,37 @@ export const createFrameUploadUrls = action({
       frames: frameRecords,
     });
 
-    return await ctx.runAction(internal.r2Node.createFrameUploadUrls, {
-      frames: frameRecords.map((frame) => ({
-        objectKey: frame.objectKey,
-        contentType: frame.contentType,
-      })),
-    }) as UploadPlan;
+    const flatObjects = frameRecords.flatMap((frame) => [
+      { objectKey: frame.objectKey, contentType: frame.contentType },
+      ...(frame.processingObjectKey && frame.processingContentType
+        ? [{
+          objectKey: frame.processingObjectKey,
+          contentType: frame.processingContentType,
+        }]
+        : []),
+    ]);
+    const signed = await ctx.runAction(internal.r2Node.createFrameUploadUrls, {
+      frames: flatObjects,
+    }) as { uploads: Array<{ objectKey: string; url: string; contentType: string; expiresIn: number }> };
+    const byKey = new Map(signed.uploads.map((upload) => [upload.objectKey, upload]));
+    return {
+      uploads: frameRecords.map((frame) => {
+        const source = byKey.get(frame.objectKey);
+        if (!source) throw new Error("Source frame upload URL is missing");
+        const processing = frame.processingObjectKey
+          ? byKey.get(frame.processingObjectKey)
+          : undefined;
+        if (frame.processingObjectKey && !processing) {
+          throw new Error("Processing frame upload URL is missing");
+        }
+        return {
+          ...source,
+          ...(processing && frame.processingVariant
+            ? { processing: { ...processing, variant: frame.processingVariant } }
+            : {}),
+        };
+      }),
+    } satisfies UploadPlan;
   },
 });
 
@@ -413,7 +519,15 @@ export const finalizeSourceMediaForWorker = action({
           `Cannot retain enrollment media before verification (state=${status.sourceMediaState ?? "unknown"})`,
         );
       }
-      return { retained: true, deleted: 0 };
+      const processingKeys: string[] = await ctx.runQuery(
+        internal.r2.uploadedProcessingFrameKeys,
+        { sessionId: args.sessionId },
+      );
+      if (processingKeys.length) {
+        await ctx.runAction(internal.r2Node.deleteFrameObjects, { objectKeys: processingKeys });
+        await ctx.runMutation(internal.r2.markProcessingMediaPurged, { sessionId: args.sessionId });
+      }
+      return { retained: true, deleted: processingKeys.length };
     }
     if (process.env.ENROLLMENT_ALLOW_SOURCE_PURGE !== "true") {
       throw new Error("Source-media purge is disabled; set ENROLLMENT_ALLOW_SOURCE_PURGE=true for an explicit purge policy");
