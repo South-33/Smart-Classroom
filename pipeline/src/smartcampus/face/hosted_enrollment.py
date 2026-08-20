@@ -1090,7 +1090,7 @@ def poll_uploaded_sessions(
     owns_embedder = False
     if sessions and shared_embedder is None and allow_embedder_creation:
         try:
-            from .backends.factory import create_face_embedder
+            from ..runtime.backends import create_face_embedder
             config = default_enrollment_config(runtime)
             shared_embedder = create_face_embedder(config)
             owns_embedder = True

@@ -181,7 +181,7 @@ class CaptureWorker:
         return reader
 
     def _run(self) -> None:
-        from ..backends.ultralytics_tracker import prepare_detector_frame
+        from ..person.ultralytics_tracker import prepare_detector_frame
 
         backoff = 0.25
         while not self.stop_event.is_set():
@@ -526,8 +526,8 @@ class ProductionEngine:
 
         # Import native model wrappers only in the engine process. Live and
         # canonical replay use the same factory so model wiring cannot drift.
-        from ..backends.factory import create_face_embedder, create_person_tracker
-        from ..backends.pose_face_crop import PoseFaceCalibration, PoseKeypointFaceEmbedder
+        from .backends import create_face_embedder, create_person_tracker
+        from ..face.pose_face_crop import PoseFaceCalibration, PoseKeypointFaceEmbedder
 
         inside_stream_indices = {
             SLOT_IDS.index(slot_id)

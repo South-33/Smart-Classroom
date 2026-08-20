@@ -43,7 +43,7 @@ def create_person_tracker(
     if config.model.topdown_pose_model is None:
         return base
 
-    from .rtmpose_topdown import (
+    from ..person.rtmpose_topdown import (
         INSIDE_POSE_NEAR_FLOOR_RATIO,
         RTMPoseTopDownTracker,
     )
