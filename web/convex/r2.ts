@@ -181,38 +181,6 @@ export const uploadedFrameKeys = internalQuery({
   },
 });
 
-export const uploadedProcessingFrameKeys = internalQuery({
-  args: { sessionId: v.id("enrollmentSessions") },
-  handler: async (ctx, args) => {
-    const frames = await ctx.db
-      .query("enrollmentFrames")
-      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-      .collect();
-    return frames.flatMap((frame) => (
-      frame.uploaded && frame.processingObjectKey && frame.processingUploadedAt
-        ? [frame.processingObjectKey]
-        : []
-    ));
-  },
-});
-
-export const markProcessingMediaPurged = internalMutation({
-  args: { sessionId: v.id("enrollmentSessions") },
-  handler: async (ctx, args) => {
-    const frames = await ctx.db
-      .query("enrollmentFrames")
-      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-      .collect();
-    for (const frame of frames) {
-      await ctx.db.patch(frame._id, {
-        processingUploadedAt: undefined,
-        processingSizeBytes: undefined,
-        processingSha256: undefined,
-      });
-    }
-  },
-});
-
 export const frameManifestForVerification = internalQuery({
   args: { sessionId: v.id("enrollmentSessions") },
   handler: async (ctx, args) => {
@@ -519,15 +487,12 @@ export const finalizeSourceMediaForWorker = action({
           `Cannot retain enrollment media before verification (state=${status.sourceMediaState ?? "unknown"})`,
         );
       }
-      const processingKeys: string[] = await ctx.runQuery(
-        internal.r2.uploadedProcessingFrameKeys,
-        { sessionId: args.sessionId },
-      );
-      if (processingKeys.length) {
-        await ctx.runAction(internal.r2Node.deleteFrameObjects, { objectKeys: processingKeys });
-        await ctx.runMutation(internal.r2.markProcessingMediaPurged, { sessionId: args.sessionId });
-      }
-      return { retained: true, deleted: processingKeys.length };
+      // Retention means retention of the complete enrollment capture set:
+      // verified source JPEGs plus their processing derivatives.  Keeping both
+      // lets us audit exactly what the worker saw and rerun enrollment without
+      // requiring a new phone capture. Nothing is deleted unless the explicit
+      // purge policy below is enabled.
+      return { retained: true, deleted: 0 };
     }
     if (process.env.ENROLLMENT_ALLOW_SOURCE_PURGE !== "true") {
       throw new Error("Source-media purge is disabled; set ENROLLMENT_ALLOW_SOURCE_PURGE=true for an explicit purge policy");

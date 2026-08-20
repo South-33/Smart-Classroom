@@ -611,7 +611,7 @@ def _download_processing_frame(
     return frame_path, {
         "sessionId": session_id,
         # Provenance always points at the verified high-quality source object,
-        # never the disposable processing derivative.
+        # even when the retained processing derivative is used for the fast path.
         "objectKey": str(frame["objectKey"]),
         "sha256": str(expected_source["sha256"]),
         "sourceMediaManifestHash": source_manifest_hash,
@@ -909,7 +909,7 @@ def process_uploaded_session(
             )
             if result.status != "completed" and use_processing_derivatives:
                 logger.info(
-                    "Enrollment %s did not pass from the 720p processing derivatives; "
+                    "Enrollment %s did not pass from the max-720px processing derivatives; "
                     "retrying once from the verified source photos",
                     session_id,
                 )
