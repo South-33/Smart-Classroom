@@ -244,6 +244,47 @@ def jetson_clock_snapshot() -> dict[str, int | None]:
     }
 
 
+def jetson_power_snapshot(
+    hwmon_root: Path = Path("/sys/class/hwmon"),
+) -> dict[str, object]:
+    """Read INA3221 rail power without launching tegrastats."""
+
+    if not hwmon_root.exists():
+        return {}
+    for device in hwmon_root.glob("hwmon*"):
+        try:
+            if (device / "name").read_text(encoding="utf-8").strip().casefold() != "ina3221":
+                continue
+        except OSError:
+            continue
+        rails: dict[str, dict[str, float | int]] = {}
+        for label_path in sorted(device.glob("in*_label")):
+            channel_text = label_path.stem.removeprefix("in").removesuffix("_label")
+            if not channel_text.isdigit():
+                continue
+            channel = int(channel_text)
+            current_path = device / f"curr{channel}_input"
+            voltage_path = device / f"in{channel}_input"
+            try:
+                label = label_path.read_text(encoding="utf-8").strip()
+                current_ma = int(current_path.read_text(encoding="utf-8").strip())
+                voltage_mv = int(voltage_path.read_text(encoding="utf-8").strip())
+            except (OSError, ValueError):
+                continue
+            rails[label] = {
+                "voltage_mv": voltage_mv,
+                "current_ma": current_ma,
+                "power_w": round(voltage_mv * current_ma / 1_000_000.0, 4),
+            }
+        if rails:
+            return {
+                "sensor": str(device),
+                "rails": rails,
+                "board_power_w": (rails.get("VDD_IN") or {}).get("power_w"),
+            }
+    return {}
+
+
 def _first_int(paths: tuple[Path, ...]) -> int | None:
     for path in paths:
         try:

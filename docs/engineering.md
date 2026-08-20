@@ -176,7 +176,9 @@ Keep the reason concrete. "Did not work" is not enough; say what failed or what 
 | Resident live pose->SCRFD fallback | Rejected | No accepted target-track gain on session2 and worse tail latency. |
 | Learned ONNX passage/motion classifier | Removed | The synthetic classifier failed the first real replay, while the model-free handoff detector fit the actual doorway behavior without another inference stack. The retired implementation lives in Git history rather than the working tree; production config does not accept the model switch. |
 | Stricter 24/28 px pose eye-span floor | Rejected | Lost useful session2 identity frames and delayed first acceptance versus 20 px without meaningful compute gain. |
-| 918 MHz GPU production profile | Rejected for current qualification | Outside the validated 25 W device profile. Needs a new power/thermal/OC3 qualification, not an opportunistic clock change. |
+| 918 MHz GPU production profile | Promoted | NVIDIA's stock Orin Nano 8 GB Super 25 W mode permits 918 MHz. On the current CPU-1728/EMC-3199 stack, repeated session4 improved from ~60.18 to ~64.32 pairs/s and from ~30.13 to ~28.21 ms cycle p95 versus 816 MHz. Sustained session2 improved ~69.16 -> ~73.05 pairs/s and ~20.31 -> ~19.39 ms p95. A 10-minute live soak held 60 combined FPS at ~11.37 W/~59.5 C with no new OC3. The rare `hard-limit` synthetic case (30 tracks, 12 poses, 6 face/AdaFace jobs) also survived 100 iterations at 918 with OC3 24 -> 24, ~13.4 W sampled VDD_IN, and ~60.8 C peak GPU/junction temperature. Production therefore holds 918 MHz and automatically falls back to 816 MHz on a first new OC3. |
+| Dynamic 816/918 MHz GPU scaling | Not promoted | `nvhost_podgov` and `tegra_wmark` stayed effectively at the 816 MHz performance point on hard session4, so neither recovered the fixed-918 gain. `simple_ondemand` failed profile verification by reporting 612 MHz despite an 816 MHz minimum. Application-driven helper transitions measured ~106-121 ms each way, too slow for a 33 ms cycle. Fixed 918 adds only about 0.1-0.15 W in the recorded A/B while improving hard-scene throughput ~5-7%, so dynamic switching adds complexity without a useful trade. |
+| Persistent MAXN_SUPER / 1020 MHz GPU | Rejected | MAXN_SUPER's 1728 MHz CPU alone adds no useful benefit over the reversible 1728 MHz CPU ceiling in 25 W mode. Its 1020 MHz GPU point was faster on ordinary hard session4 (~66.66 pairs/s, ~27.15 ms p95), but the 30-track/12-pose/6-face `hard-limit` stress caused six OC3 events (18 -> 24) in one short run and triggered automatic clock restoration. Keep production at 25 W / CPU 1728 / GPU 918 / EMC 3199. |
 | Exponential face retry/backoff / max face checks | Removed | It compensated for the old synchronous expensive face path. Cheap pending opportunities made it unnecessary. |
 | One-face-per-live-tick recognition budget | Removed | AdaFace B2 is the useful compute shape; observation priority now decides when recognition runs. |
 | Giant 600x1024 OpenCV kiosk composition | Removed | Duplicated layout/render work and cost ~7.5 ms/draw. Lightweight Qt panes replaced it. |
@@ -190,7 +192,7 @@ Prefer extending these instead of creating another one-off script:
 - `bench/replay.py` — canonical recorded production-path benchmark. Its pair JSONL is the forensic source of truth: every timed pair has stage wall/process/thread CPU clocks, native thread/core placement, migrations, context switches/faults, RTMPose preprocessing-worker spans, accelerator-call spans, and deferred AdaFace owner-thread spans. CPU/GPU/memory/swap/CUDA/power/thermal/PSI telemetry shares the same monotonic timeline; heavy memory attribution is intentionally slower so instrumentation does not become the workload.
 - `bench/profile.py` — named easy/hard workloads, forensic aggregation, and regression gates. `dev.ps1 jetson profile` runs the canonical manifest with production defaults; summaries are derived convenience views over replay evidence.
 - `bench/forensic_report.py` — optional self-contained human explorer for a replay JSON + pair JSONL; the raw JSONL remains authoritative.
-- `bench/synthetic_compute.py` — deterministic stage-cost and scheduling experiments;
+- `bench/synthetic_compute.py` — deterministic stage-cost and scheduling experiments; `scenario --preset hard-limit` is the rare overload case (30 tracked people, 12 pose jobs, 6 face/AdaFace jobs), not a normal 30-FPS acceptance workload;
 - `bench/cache_yolo_detections.py` + `bench/tracker_overlap_replay.py` — association experiments on identical saved detector boxes;
 - `bench/human_stack_metrics.py` + `bench/human_stack_report.py` — shared human-stack metrics/report normalization;
 - `jetson/hardware/camera_diagnostics.py` — exact production camera boundary;
@@ -201,7 +203,40 @@ Candidate-specific probes are temporary evidence. If an experiment is settled, k
 
 ## Jetson benchmark facts that are easy to forget
 
-Production target: Orin Nano 8 GB, NVIDIA 25 W mode. The qualified controlled-ML profile uses GPU 816 MHz, EMC 3199 MHz, CPU performance governors, and requires no OC3 increase.
+Production target: Orin Nano 8 GB Super, NVIDIA 25 W nvpmodel mode. The controlled-ML profile
+keeps GPU 918 MHz and EMC 3199 MHz, uses CPU `performance` governors with a
+reversible 1728 MHz maximum-frequency ceiling, and requires no OC3 increase.
+The runtime lease falls back to 816 MHz on a first new OC3 while preserving the CPU/EMC lease.
+A further OC3, sampled board input power above 25 W, or CPU/GPU temperature at 70 C restores the pre-lease clock state.
+
+The 2026-08-20 CPU A/B isolated the gain cleanly. With the same session4 input,
+816 MHz GPU, 3199 MHz EMC, and production path, stock 1344 MHz CPU runs were
+~55.30 pairs/s with ~32.85 ms cycle p95; a 1728 MHz CPU ceiling in the same 25 W
+nvpmodel reached ~60.16 pairs/s and ~30.18 ms p95. Direct MAXN_SUPER was
+effectively identical (~60.36 pairs/s, ~29.98 ms p95), so MAXN_SUPER itself adds
+no useful production benefit. YOLO TensorRT inference stayed ~7.1 ms while CPU
+preprocess/tracking/pose-decode work improved, confirming the gain is CPU-side.
+
+The 2026-08-20 GPU qualification then isolated 816 -> 918 MHz while holding the
+same 25 W nvpmodel, 1728 MHz CPU ceiling, 3199 MHz EMC, code, and session4 input.
+Fixed 918 MHz reached ~64.32 pairs/s and ~28.21 ms cycle p95 versus ~60.18
+pairs/s and ~30.13 ms at 816 MHz. Sustained session2 improved ~69.16 -> ~73.05
+pairs/s and ~20.31 -> ~19.39 ms p95. The measured board-power increase was only
+~0.1-0.15 W in those A/Bs. A 10-minute live soak at 918 MHz reached ~11.37 W and
+59.5 C maximum with no service/camera failures and OC3 unchanged at 18. Synthetic
+20-person / 4-10-pose recognition stress also left OC3 at 18. This evidence
+supersedes the older 918 MHz pilot rejection.
+
+The final upper-limit sweep kept the CPU at its best 1728 MHz point and compared
+the only GPU steps that matter for maximum throughput: 816, 918, and the
+MAXN_SUPER-only 1020 MHz point. MAXN_SUPER + 1020 MHz improved ordinary hard
+session4 to ~66.66 pairs/s and ~27.15 ms cycle p95, but failed the rare
+`hard-limit` synthetic scene (30 tracks, 12 poses, 6 face/AdaFace jobs): OC3 rose
+18 -> 24 during one short run and the safety lease restored the clocks. Fixed
+918 MHz completed 100 iterations of the same hard-limit case with OC3 24 -> 24,
+~13.4 W peak sampled VDD_IN, and ~60.8 C peak GPU/junction temperature. There is
+no advertised GPU step between 918 and 1020 MHz, so 918 is the highest tested
+stable GPU point for this workload envelope.
 
 Offline GPU benchmarks must stop `smartcampus-engine.service`, allow CUDA/NvMap ownership to settle, run one model owner, then restore the engine and pass device health. Back-to-back owners have reproduced TensorRT/allocator failures despite each model fitting independently.
 

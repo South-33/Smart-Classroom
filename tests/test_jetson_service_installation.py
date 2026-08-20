@@ -25,7 +25,10 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
     assert "tools/run_production_engine.py" not in installer
     assert "tools/run_kiosk_display.py" not in installer
     assert "tools/run_operator.py" not in installer
+    assert "Environment=SMARTCAMPUS_JETSON_PERFORMANCE=1" in installer
+    assert "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD" not in installer
     assert "--engine-only" in installer
+    assert "Environment=SMARTCAMPUS_JETSON_GPU_PROFILE=turbo" in installer
     assert 'if [[ "$restart_clients" -eq 1 ]]' in installer
 
 
@@ -120,6 +123,10 @@ def test_health_probe_requires_current_running_telemetry() -> None:
     assert "age_seconds > 30.0" in probe
     assert "AdaFace acceleration inactive" in probe
     assert "tensorrt-fp16/" in probe
+    assert "YOLO acceleration inactive" in probe
+    assert "yolo_runtime" in probe
+    assert "board power exceeds qualification limit" in probe
+    assert "temperature exceeds qualification limit" in probe
     assert "smartcampus-recorder.service" in probe
     assert "recorder_not_ready" in probe
 

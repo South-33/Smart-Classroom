@@ -44,5 +44,5 @@ if [[ -f "${fan_config}" ]] && grep -q 'FAN_DEFAULT_PROFILE quiet' "${fan_config
 fi
 
 echo "Installed ${target_helper} for ${target_user}."
-echo "SmartCampus Desktop can now activate the balanced GPU+EMC lease, boost on person activity, and restore it on exit."
+echo "SmartCampus can now lease the reversible CPU/GPU/EMC performance profile and restore it on exit."
 echo "Jetson fan profile: cool (original config preserved at ${fan_config_backup} when changed)."

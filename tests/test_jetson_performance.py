@@ -38,6 +38,7 @@ def test_jetson_lease_uses_noninteractive_sudo_and_releases(monkeypatch, tmp_pat
     assert lease.release() is False
     assert calls == [
         ["sudo", "-n", str(helper), "activate", "--owner-pid", str(lease.owner_pid)],
+        ["sudo", "-n", str(helper), "boost", "--owner-pid", str(lease.owner_pid)],
         ["sudo", "-n", str(helper), "restore", "--owner-pid", str(lease.owner_pid)],
     ]
 
@@ -56,6 +57,89 @@ def test_failed_activation_is_nonfatal(monkeypatch, tmp_path: Path) -> None:
 
     assert lease.acquire() is False
     assert lease.acquired is False
+
+
+def test_failed_fixed_boost_restores_the_lease(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        action = command[3]
+        return SimpleNamespace(
+            returncode=1 if action == "boost" else 0,
+            stdout="",
+            stderr="boost failed" if action == "boost" else "",
+        )
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper, enabled=True)
+
+    assert lease.acquire() is False
+    assert lease.acquired is False
+    assert [call[3] for call in calls] == ["activate", "boost", "restore"]
+
+
+def test_activation_restores_if_board_power_is_already_over_limit(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setattr(
+        jetson_performance,
+        "jetson_power_snapshot",
+        lambda: {"board_power_w": 25.5},
+    )
+    monkeypatch.setattr(jetson_performance, "jetson_thermal_snapshot", lambda: {})
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper, enabled=True)
+
+    assert lease.acquire() is False
+    assert lease.acquired is False
+    assert [call[3] for call in calls] == ["activate", "boost", "restore"]
+    assert calls[-1][-1] == "--all"
+
+
+def test_runtime_power_limit_releases_active_lease(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    power = {"watts": 10.0}
+    monkeypatch.setattr(
+        jetson_performance,
+        "jetson_power_snapshot",
+        lambda: {"board_power_w": power["watts"]},
+    )
+    monkeypatch.setattr(jetson_performance, "jetson_thermal_snapshot", lambda: {})
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(
+        helper=helper,
+        enabled=True,
+        monitor_interval_seconds=0.01,
+    )
+
+    assert lease.acquire() is True
+    power["watts"] = 25.1
+    deadline = time.monotonic() + 1.0
+    while lease.acquired and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    assert lease.acquired is False
+    assert [call[3] for call in calls] == ["activate", "boost", "restore"]
+    assert calls[-1][-1] == "--all"
 
 
 def test_jetson_clock_lease_is_opt_in(monkeypatch, tmp_path: Path) -> None:
@@ -92,7 +176,51 @@ def test_jetson_clock_lease_accepts_environment_opt_in(monkeypatch, tmp_path: Pa
     assert lease.release() is True
 
 
-def test_person_activity_boosts_then_returns_to_balanced_profile(monkeypatch, tmp_path: Path) -> None:
+def test_gpu_profile_can_be_selected_from_environment(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setenv(jetson_performance.GPU_PROFILE_ENV, "turbo")
+    monkeypatch.setattr(jetson_performance, "jetson_power_snapshot", lambda: {"board_power_w": 10.0})
+    monkeypatch.setattr(jetson_performance, "jetson_thermal_snapshot", lambda: {})
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper, enabled=True)
+
+    assert lease.initial_gpu_profile == "turbo"
+    assert lease.acquire() is True
+    assert calls[1][-2:] == ["--mhz", "918"]
+    assert lease.release() is True
+
+
+def test_default_lease_holds_fixed_boost_regardless_of_person_activity(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper, enabled=True)
+
+    assert lease.acquire() is True
+    assert lease.boosted is True
+    lease.notify_person_activity(True)
+    lease.notify_person_activity(False)
+    assert lease.boosted is True
+    assert lease.release() is True
+    assert [call[3] for call in calls] == ["activate", "boost", "restore"]
+
+
+def test_balanced_profile_remains_available_for_controlled_benchmarks(monkeypatch, tmp_path: Path) -> None:
     helper = tmp_path / "helper"
     helper.write_text("installed", encoding="utf-8")
     monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
@@ -106,33 +234,102 @@ def test_person_activity_boosts_then_returns_to_balanced_profile(monkeypatch, tm
     lease = jetson_performance.JetsonPerformanceLease(
         helper=helper,
         enabled=True,
-        activity_poll_seconds=0.01,
-        activity_hold_seconds=0.05,
+        initial_gpu_profile="balanced",
     )
 
     assert lease.acquire() is True
-    lease.notify_person_activity(True)
-    boost_deadline = time.monotonic() + 1.0
-    while not lease.boosted and time.monotonic() < boost_deadline:
-        time.sleep(0.01)
-    assert lease.boosted is True
-
-    balance_deadline = time.monotonic() + 1.0
-    while lease.boosted and time.monotonic() < balance_deadline:
-        time.sleep(0.01)
     assert lease.boosted is False
     assert lease.release() is True
-    assert [call[3] for call in calls] == ["activate", "boost", "balance", "restore"]
+    assert [call[3] for call in calls] == ["activate", "restore"]
 
 
-def test_benchmark_performance_lease_restores_hold_environment(monkeypatch) -> None:
+def test_turbo_profile_uses_explicit_gpu_set(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setattr(jetson_performance, "jetson_power_snapshot", lambda: {"board_power_w": 10.0})
+    monkeypatch.setattr(jetson_performance, "jetson_thermal_snapshot", lambda: {})
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(
+        helper=helper,
+        enabled=True,
+        initial_gpu_profile="turbo",
+    )
+
+    assert lease.acquire() is True
+    assert lease.boosted is True
+    assert calls[1] == [
+        "sudo", "-n", str(helper), "gpu-set", "--owner-pid", str(lease.owner_pid), "--mhz", "918"
+    ]
+    assert lease.release() is True
+
+
+def test_adaptive_profile_uses_816_to_918_governor_range(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setattr(jetson_performance, "jetson_power_snapshot", lambda: {"board_power_w": 10.0})
+    monkeypatch.setattr(jetson_performance, "jetson_thermal_snapshot", lambda: {})
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(
+        helper=helper,
+        enabled=True,
+        initial_gpu_profile="adaptive",
+    )
+
+    assert lease.acquire() is True
+    assert calls[1] == [
+        "sudo", "-n", str(helper), "gpu-range",
+        "--owner-pid", str(lease.owner_pid), "--min-mhz", "816", "--max-mhz", "918",
+    ]
+    assert lease.release() is True
+
+
+def test_adaptive_wmark_profile_selects_governor(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setattr(jetson_performance, "jetson_power_snapshot", lambda: {"board_power_w": 10.0})
+    monkeypatch.setattr(jetson_performance, "jetson_thermal_snapshot", lambda: {})
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(
+        helper=helper,
+        enabled=True,
+        initial_gpu_profile="adaptive-wmark",
+    )
+
+    assert lease.acquire() is True
+    assert calls[1][-2:] == ["--governor", "tegra_wmark"]
+    assert lease.release() is True
+
+
+def test_benchmark_performance_lease_requires_fixed_boost(monkeypatch) -> None:
     calls: list[str] = []
 
     class FakeLease:
         boosted = True
 
-        def __init__(self, *, enabled: bool) -> None:
+        def __init__(self, *, enabled: bool, initial_gpu_profile: str) -> None:
             assert enabled is True
+            assert initial_gpu_profile == "boosted"
 
         def acquire(self) -> bool:
             calls.append("acquire")
@@ -144,14 +341,11 @@ def test_benchmark_performance_lease_restores_hold_environment(monkeypatch) -> N
 
     monkeypatch.setattr(jetson_performance, "JetsonPerformanceLease", FakeLease)
     monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
-    monkeypatch.setenv(jetson_performance.HOLD_ENV, "previous")
 
     with jetson_performance.benchmark_performance_lease(enabled=True) as (lease, acquired):
         assert acquired is True
         assert lease.boosted is True
-        assert jetson_performance.os.environ[jetson_performance.HOLD_ENV] == "1"
 
-    assert jetson_performance.os.environ[jetson_performance.HOLD_ENV] == "previous"
     assert calls == ["acquire", "release"]
 
 
@@ -182,4 +376,51 @@ def test_jetson_lease_releases_itself_after_new_overcurrent_event(monkeypatch, t
         time.sleep(0.01)
 
     assert lease.acquired is False
-    assert [call[3] for call in calls] == ["activate", "restore"]
+    assert [call[3] for call in calls] == ["activate", "boost", "restore"]
+    assert calls[-1][-1] == "--all"
+
+
+def test_turbo_lease_falls_back_to_816_on_first_oc3_then_restores_on_second(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    counter = tmp_path / "oc3_event_cnt"
+    counter.write_text("4\n", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setattr(jetson_performance, "jetson_power_snapshot", lambda: {"board_power_w": 10.0})
+    monkeypatch.setattr(jetson_performance, "jetson_thermal_snapshot", lambda: {})
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(
+        helper=helper,
+        enabled=True,
+        initial_gpu_profile="turbo",
+        monitor_interval_seconds=0.01,
+        overcurrent_paths=(counter,),
+    )
+
+    assert lease.acquire() is True
+    counter.write_text("5\n", encoding="utf-8")
+    fallback_deadline = time.monotonic() + 1.0
+    while not lease._oc3_fallback_active and time.monotonic() < fallback_deadline:
+        time.sleep(0.01)
+
+    assert lease.acquired is True
+    assert lease._oc3_fallback_active is True
+    assert [call[3] for call in calls[:3]] == ["activate", "gpu-set", "boost"]
+
+    counter.write_text("6\n", encoding="utf-8")
+    restore_deadline = time.monotonic() + 1.0
+    while lease.acquired and time.monotonic() < restore_deadline:
+        time.sleep(0.01)
+
+    assert lease.acquired is False
+    assert calls[-1][3] == "restore"
+    assert calls[-1][-1] == "--all"

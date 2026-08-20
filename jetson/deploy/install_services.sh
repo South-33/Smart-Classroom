@@ -59,8 +59,12 @@ if sudo -n true >/dev/null 2>&1; then
     avahi-daemon.service avahi-daemon.socket \
     power-profiles-daemon.service >/dev/null 2>&1 || true
   sudo -n systemctl mask --now packagekit.service fwupd.service >/dev/null 2>&1 || true
+  # Keep the root-owned clock/power helper in lockstep with the synced source.
+  # This also refreshes its narrow sudoers rule, which is required by recorded
+  # power-mode experiments without granting the engine arbitrary root access.
+  sudo -n bash "$repo_root/jetson/deploy/install_performance_profile.sh" "$(id -un)"
 else
-  echo "WARNING: passwordless sudo unavailable; dedicated-appliance system service trim was not refreshed" >&2
+  echo "WARNING: passwordless sudo unavailable; system service trim and the Jetson performance helper were not refreshed" >&2
 fi
 
 if [[ ! -f "$repo_root/config.json" ]]; then
@@ -296,7 +300,7 @@ MemoryMax=6500M
 CPUWeight=1000
 Environment=PYTHONUNBUFFERED=1
 Environment=SMARTCAMPUS_JETSON_PERFORMANCE=1
-Environment=SMARTCAMPUS_JETSON_PERFORMANCE_HOLD=1
+Environment=SMARTCAMPUS_JETSON_GPU_PROFILE=turbo
 Environment=MALLOC_ARENA_MAX=2
 Environment=PYTORCH_CUDA_ALLOC_CONF=garbage_collection_threshold:0.80,max_split_size_mb:128
 

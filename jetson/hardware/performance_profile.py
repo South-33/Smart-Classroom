@@ -7,6 +7,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 from typing import Iterator
 
@@ -14,13 +15,32 @@ from typing import Iterator
 GPU_MIN = Path("/sys/devices/platform/17000000.gpu/devfreq_dev/min_freq")
 GPU_MAX = Path("/sys/devices/platform/17000000.gpu/devfreq_dev/max_freq")
 GPU_AVAILABLE = Path("/sys/devices/platform/17000000.gpu/devfreq_dev/available_frequencies")
+GPU_GOVERNOR = Path("/sys/devices/platform/17000000.gpu/devfreq_dev/governor")
 EMC_CAP = Path("/sys/kernel/nvpmodel_clk_cap/emc")
 EMC_RATE = Path("/sys/kernel/debug/bpmp/debug/clk/emc/rate")
 EMC_LOCK = Path("/sys/kernel/debug/bpmp/debug/clk/emc/mrq_rate_locked")
 BWMGR_HALT = Path("/sys/kernel/debug/bpmp/debug/bwmgr/bwmgr_halt")
 CPUFREQ_ROOT = Path("/sys/devices/system/cpu/cpufreq")
 CPU_GOVERNOR = "performance"
+# The Orin Nano Super advertises 1.728 GHz in the cpufreq table even while the
+# stock 25 W nvpmodel caps scaling_max_freq at 1.344 GHz.  Device A/B testing
+# showed that lifting only this reversible CPU ceiling recovers the MAXN_SUPER
+# CPU-side latency improvement. That A/B held GPU at 816 MHz and EMC at 3199 MHz;
+# GPU frequency is qualified independently.
+CPU_MAX_TARGET_KHZ = 1_728_000
 DEFAULT_STATE = Path("/run/smartcampus/performance-profile.json")
+NVP_MODEL = Path("/usr/sbin/nvpmodel")
+NVP_MODEL_ALLOWED_MODES = {0, 1, 2}
+EXPERIMENTAL_GPU_FREQUENCIES_MHZ = {612, 714, 816, 918, 1020}
+EXPERIMENTAL_GPU_GOVERNORS = {"nvhost_podgov", "tegra_wmark", "simple_ondemand"}
+EXPERIMENTAL_CPU_MAX_FREQUENCIES_KHZ = {
+    1_344_000,
+    1_420_800,
+    1_497_600,
+    1_574_400,
+    1_651_200,
+    1_728_000,
+}
 
 
 class JetsonPerformanceProfile:
@@ -146,6 +166,114 @@ class JetsonPerformanceProfile:
                 self._rollback_active_transaction(state, exc, phase="boost transition")
             return self.status(state=next_state)
 
+    def set_experimental_gpu_frequency(self, owner_pid: int, frequency_mhz: int) -> dict[str, object]:
+        """Lock one allowlisted GPU step for controlled benchmark experiments."""
+        self._require_root()
+        self._validate_interfaces()
+        frequency_mhz = int(frequency_mhz)
+        if frequency_mhz not in EXPERIMENTAL_GPU_FREQUENCIES_MHZ:
+            raise ValueError(f"GPU frequency {frequency_mhz} MHz is not allowlisted")
+        if frequency_mhz == 1020:
+            power = self.query_nvpmodel()
+            if int(power.get("mode_id", -1)) != 2:
+                raise RuntimeError("1020 MHz GPU testing requires MAXN_SUPER (nvpmodel mode 2)")
+        frequency_hz = frequency_mhz * 1_000_000
+        available = {
+            int(value)
+            for value in GPU_AVAILABLE.read_text(encoding="utf-8").split()
+            if value.isdigit()
+        }
+        if frequency_hz not in available:
+            raise RuntimeError(f"GPU frequency {frequency_mhz} MHz is unavailable on this Jetson")
+        with self._locked():
+            state = self._load_state()
+            if state is None:
+                raise RuntimeError("The Jetson performance profile is not active")
+            owners = self._live_owners(state)
+            if owner_pid not in owners:
+                raise RuntimeError(f"PID {owner_pid} does not own the performance profile")
+            self._lock_gpu_frequency(frequency_hz)
+            return self.status(state=state)
+
+    def set_experimental_cpu_max(self, owner_pid: int, frequency_khz: int) -> dict[str, object]:
+        """Set one allowlisted CPU maximum while preserving lease restoration."""
+        self._require_root()
+        self._validate_interfaces()
+        frequency_khz = int(frequency_khz)
+        if frequency_khz not in EXPERIMENTAL_CPU_MAX_FREQUENCIES_KHZ:
+            raise ValueError(f"CPU maximum {frequency_khz} kHz is not allowlisted")
+        with self._locked():
+            state = self._load_state()
+            if state is None:
+                raise RuntimeError("The Jetson performance profile is not active")
+            owners = self._live_owners(state)
+            if owner_pid not in owners:
+                raise RuntimeError(f"PID {owner_pid} does not own the performance profile")
+            paths = self._cpu_max_frequency_paths()
+            if not paths:
+                raise RuntimeError("CPU frequency policies are unavailable")
+            for path in paths:
+                available_path = path.parent / "scaling_available_frequencies"
+                available = {
+                    int(value)
+                    for value in available_path.read_text(encoding="utf-8").split()
+                    if value.isdigit()
+                }
+                if frequency_khz not in available:
+                    raise RuntimeError(
+                        f"CPU maximum {frequency_khz} kHz is unavailable for {path.parent.name}"
+                    )
+            for path in paths:
+                self._write(path, str(frequency_khz))
+            return self.status(state=state)
+
+    def set_experimental_gpu_range(
+        self,
+        owner_pid: int,
+        minimum_mhz: int,
+        maximum_mhz: int,
+        governor: str | None = None,
+    ) -> dict[str, object]:
+        """Allow the stock GPU devfreq governor to scale inside an allowlisted range."""
+        self._require_root()
+        self._validate_interfaces()
+        minimum_mhz = int(minimum_mhz)
+        maximum_mhz = int(maximum_mhz)
+        if minimum_mhz not in EXPERIMENTAL_GPU_FREQUENCIES_MHZ:
+            raise ValueError(f"GPU minimum {minimum_mhz} MHz is not allowlisted")
+        if maximum_mhz not in EXPERIMENTAL_GPU_FREQUENCIES_MHZ:
+            raise ValueError(f"GPU maximum {maximum_mhz} MHz is not allowlisted")
+        if minimum_mhz > maximum_mhz:
+            raise ValueError("GPU minimum cannot exceed maximum")
+        if governor is not None and governor not in EXPERIMENTAL_GPU_GOVERNORS:
+            raise ValueError(f"GPU governor {governor!r} is not allowlisted")
+        minimum_hz = minimum_mhz * 1_000_000
+        maximum_hz = maximum_mhz * 1_000_000
+        available = {
+            int(value)
+            for value in GPU_AVAILABLE.read_text(encoding="utf-8").split()
+            if value.isdigit()
+        }
+        missing = [value for value in (minimum_hz, maximum_hz) if value not in available]
+        if missing:
+            raise RuntimeError(
+                "GPU range contains unavailable frequencies: "
+                + ", ".join(f"{value // 1_000_000} MHz" for value in missing)
+            )
+        with self._locked():
+            state = self._load_state()
+            if state is None:
+                raise RuntimeError("The Jetson performance profile is not active")
+            owners = self._live_owners(state)
+            if owner_pid not in owners:
+                raise RuntimeError(f"PID {owner_pid} does not own the performance profile")
+            if governor is not None:
+                if not GPU_GOVERNOR.exists():
+                    raise RuntimeError("GPU governor control is unavailable")
+                self._write(GPU_GOVERNOR, governor)
+            self._set_gpu_bounds(minimum_hz, maximum_hz)
+            return self.status(state=state)
+
     def status(self, *, state: dict[str, object] | None = None) -> dict[str, object]:
         if state is None:
             state = self._load_state()
@@ -157,6 +285,11 @@ class JetsonPerformanceProfile:
             for path in self._cpu_governor_paths()
             if path.exists()
         }
+        values["cpu_max_freq_khz"] = {
+            str(path): self._read(path)
+            for path in self._cpu_max_frequency_paths()
+            if path.exists()
+        }
         return {
             "active": state is not None,
             "owners": [] if state is None else self._live_owners(state),
@@ -165,11 +298,90 @@ class JetsonPerformanceProfile:
             "values": values,
         }
 
+    def query_nvpmodel(self) -> dict[str, object]:
+        self._require_root()
+        if not NVP_MODEL.is_file():
+            raise RuntimeError(f"nvpmodel is missing: {NVP_MODEL}")
+        completed = subprocess.run(
+            [str(NVP_MODEL), "-q"],
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=6.0,
+        )
+        output = "\n".join(
+            part.strip() for part in (completed.stdout, completed.stderr) if part.strip()
+        )
+        if completed.returncode != 0:
+            raise RuntimeError(
+                "nvpmodel query failed: " + (output or f"exit {completed.returncode}")
+            )
+        return self._parse_nvpmodel_query(output)
+
+    def set_nvpmodel_mode(self, mode_id: int) -> dict[str, object]:
+        """Select only the stock Orin Nano Super modes needed for experiments/restore."""
+        self._require_root()
+        mode_id = int(mode_id)
+        if mode_id not in NVP_MODEL_ALLOWED_MODES:
+            raise ValueError(
+                f"nvpmodel mode {mode_id} is not allowlisted for SmartCampus experiments"
+            )
+        if self._load_state() is not None:
+            raise RuntimeError(
+                "release the SmartCampus performance lease before changing nvpmodel mode"
+            )
+        if not NVP_MODEL.is_file():
+            raise RuntimeError(f"nvpmodel is missing: {NVP_MODEL}")
+        completed = subprocess.run(
+            [str(NVP_MODEL), "-m", str(mode_id)],
+            input="NO\n",
+            capture_output=True,
+            check=False,
+            text=True,
+            timeout=20.0,
+        )
+        output = "\n".join(
+            part.strip() for part in (completed.stdout, completed.stderr) if part.strip()
+        )
+        lowered = output.casefold()
+        if "reboot required" in lowered or "do you want to reboot" in lowered:
+            raise RuntimeError(
+                "nvpmodel requested a reboot; refusing an automated benchmark mode switch"
+            )
+        if completed.returncode != 0:
+            raise RuntimeError(
+                "nvpmodel mode switch failed: " + (output or f"exit {completed.returncode}")
+            )
+        snapshot = self.query_nvpmodel()
+        if snapshot.get("mode_id") != mode_id:
+            raise RuntimeError(
+                f"nvpmodel verification failed: expected {mode_id}, got {snapshot.get('mode_id')}"
+            )
+        snapshot["switch_output"] = output
+        return snapshot
+
+    @staticmethod
+    def _parse_nvpmodel_query(text: str) -> dict[str, object]:
+        mode_id: int | None = None
+        label: str | None = None
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        for line in lines:
+            if line.casefold().startswith("nv power mode:"):
+                label = line.split(":", 1)[1].strip() or None
+        for line in reversed(lines):
+            if line.isdigit():
+                mode_id = int(line)
+                break
+        if mode_id is None:
+            raise RuntimeError(f"could not parse nvpmodel mode id from: {text.strip()!r}")
+        return {"mode_id": mode_id, "label": label, "raw": text.strip()}
+
     @staticmethod
     def _managed_paths() -> dict[str, Path]:
         return {
             "gpu_min": GPU_MIN,
             "gpu_max": GPU_MAX,
+            "gpu_governor": GPU_GOVERNOR,
             "emc_cap": EMC_CAP,
             "emc_rate": EMC_RATE,
             "emc_lock": EMC_LOCK,
@@ -180,10 +392,15 @@ class JetsonPerformanceProfile:
         snapshot = {
             "gpu_min": self._read(GPU_MIN),
             "gpu_max": self._read(GPU_MAX),
+            "gpu_governor": self._read(GPU_GOVERNOR) if GPU_GOVERNOR.exists() else None,
             "emc_lock": self._read(EMC_LOCK),
             "cpu_governors": {
                 str(path): self._read(path)
                 for path in self._cpu_governor_paths()
+            },
+            "cpu_max_freq_khz": {
+                str(path): self._read(path)
+                for path in self._cpu_max_frequency_paths()
             },
         }
         if EMC_RATE.exists():
@@ -210,9 +427,11 @@ class JetsonPerformanceProfile:
                 raise RuntimeError(
                     "CPU policy topology changed during performance-profile activation"
                 )
-        # The pilot's 918 MHz ceiling produced OC3 overcurrent events. Lock both
-        # bounds to the selected advertised step so a sustained workload cannot
-        # silently climb above the validated 612/816 MHz profiles.
+            self._validate_cpu_target(paths)
+        # Keep balanced/boosted as deterministic 612/816 MHz control points and
+        # as the runtime OC3 fallback. Production's qualified 918 MHz profile is
+        # selected explicitly through gpu-set rather than by changing what the
+        # legacy boost action means.
         floor = (
             self._activity_gpu_floor(gpu_max)
             if boosted
@@ -225,6 +444,7 @@ class JetsonPerformanceProfile:
         self._write(EMC_RATE, emc_cap)
         if set_cpu_governors:
             for path in paths:
+                self._write(path.parent / "scaling_max_freq", str(CPU_MAX_TARGET_KHZ))
                 self._write(path, CPU_GOVERNOR)
 
     @staticmethod
@@ -244,7 +464,7 @@ class JetsonPerformanceProfile:
 
     @staticmethod
     def _activity_gpu_floor(gpu_max: int) -> int:
-        """Return 816 MHz on the 918 MHz pilot cap, never the unsafe ceiling."""
+        """Return the deterministic 816 MHz control/fallback step below the cap."""
         if not GPU_AVAILABLE.exists():
             return max(1, (gpu_max * 3) // 4)
         frequencies = sorted(
@@ -262,6 +482,15 @@ class JetsonPerformanceProfile:
         if not isinstance(snapshot, dict):
             raise RuntimeError("Invalid saved Jetson performance state")
         errors: list[str] = []
+
+        cpu_max_freq_khz = snapshot.get("cpu_max_freq_khz", {})
+        if not isinstance(cpu_max_freq_khz, dict):
+            raise RuntimeError("Invalid saved CPU max-frequency snapshot")
+        for raw_path, value in reversed(sorted(cpu_max_freq_khz.items())):
+            try:
+                self._write(Path(str(raw_path)), str(value))
+            except Exception as exc:
+                errors.append(f"CPU max frequency {raw_path}: {exc}")
 
         cpu_governors = snapshot.get("cpu_governors", {})
         if not isinstance(cpu_governors, dict):
@@ -292,6 +521,12 @@ class JetsonPerformanceProfile:
             self._set_gpu_bounds(original_min, original_max)
         except Exception as exc:
             errors.append(f"GPU bounds: {exc}")
+        original_governor = snapshot.get("gpu_governor")
+        if original_governor is not None and GPU_GOVERNOR.exists():
+            try:
+                self._write(GPU_GOVERNOR, str(original_governor))
+            except Exception as exc:
+                errors.append(f"GPU governor: {exc}")
         if errors:
             raise RuntimeError("Jetson performance restoration failed: " + "; ".join(errors))
 
@@ -302,6 +537,32 @@ class JetsonPerformanceProfile:
             if path.is_dir()
         )
         return tuple(path / "scaling_governor" for path in policy_dirs)
+
+    @classmethod
+    def _cpu_max_frequency_paths(cls) -> tuple[Path, ...]:
+        return tuple(path.parent / "scaling_max_freq" for path in cls._cpu_governor_paths())
+
+    @staticmethod
+    def _validate_cpu_target(governor_paths: tuple[Path, ...]) -> None:
+        if not governor_paths:
+            return
+        for governor_path in governor_paths:
+            policy = governor_path.parent
+            max_path = policy / "scaling_max_freq"
+            available_path = policy / "scaling_available_frequencies"
+            if not max_path.exists() or not available_path.exists():
+                raise RuntimeError(
+                    f"CPU frequency controls are missing for {policy}"
+                )
+            available = {
+                int(value)
+                for value in available_path.read_text(encoding="utf-8").split()
+                if value.isdigit()
+            }
+            if CPU_MAX_TARGET_KHZ not in available:
+                raise RuntimeError(
+                    f"CPU target {CPU_MAX_TARGET_KHZ} kHz is unavailable for {policy}"
+                )
 
     @staticmethod
     def _snapshot_cpu_governor_paths(snapshot: object) -> tuple[Path, ...]:
@@ -490,6 +751,25 @@ def parse_args() -> argparse.Namespace:
         if action == "restore":
             command.add_argument("--all", action="store_true", dest="all_owners")
     subparsers.add_parser("status")
+    subparsers.add_parser("power-query")
+    power_set = subparsers.add_parser("power-set")
+    power_set.add_argument("--mode-id", type=int, choices=sorted(NVP_MODEL_ALLOWED_MODES), required=True)
+    gpu_set = subparsers.add_parser("gpu-set")
+    gpu_set.add_argument("--owner-pid", type=int, required=True)
+    gpu_set.add_argument("--mhz", type=int, choices=sorted(EXPERIMENTAL_GPU_FREQUENCIES_MHZ), required=True)
+    gpu_range = subparsers.add_parser("gpu-range")
+    gpu_range.add_argument("--owner-pid", type=int, required=True)
+    gpu_range.add_argument("--min-mhz", type=int, choices=sorted(EXPERIMENTAL_GPU_FREQUENCIES_MHZ), required=True)
+    gpu_range.add_argument("--max-mhz", type=int, choices=sorted(EXPERIMENTAL_GPU_FREQUENCIES_MHZ), required=True)
+    gpu_range.add_argument("--governor", choices=sorted(EXPERIMENTAL_GPU_GOVERNORS))
+    cpu_set = subparsers.add_parser("cpu-set")
+    cpu_set.add_argument("--owner-pid", type=int, required=True)
+    cpu_set.add_argument(
+        "--max-khz",
+        type=int,
+        choices=sorted(EXPERIMENTAL_CPU_MAX_FREQUENCIES_KHZ),
+        required=True,
+    )
     return parser.parse_args()
 
 
@@ -508,6 +788,27 @@ def main() -> None:
         if not args.all_owners and (args.owner_pid is None or args.owner_pid <= 1):
             raise SystemExit("restore requires --owner-pid greater than 1 or --all")
         result = profile.restore(args.owner_pid, all_owners=args.all_owners)
+    elif args.action == "power-query":
+        result = profile.query_nvpmodel()
+    elif args.action == "power-set":
+        result = profile.set_nvpmodel_mode(args.mode_id)
+    elif args.action == "gpu-set":
+        if args.owner_pid <= 1:
+            raise SystemExit("gpu-set requires --owner-pid greater than 1")
+        result = profile.set_experimental_gpu_frequency(args.owner_pid, args.mhz)
+    elif args.action == "gpu-range":
+        if args.owner_pid <= 1:
+            raise SystemExit("gpu-range requires --owner-pid greater than 1")
+        result = profile.set_experimental_gpu_range(
+            args.owner_pid,
+            args.min_mhz,
+            args.max_mhz,
+            governor=args.governor,
+        )
+    elif args.action == "cpu-set":
+        if args.owner_pid <= 1:
+            raise SystemExit("cpu-set requires --owner-pid greater than 1")
+        result = profile.set_experimental_cpu_max(args.owner_pid, args.max_khz)
     else:
         result = profile.status()
     print(json.dumps(result, indent=2, sort_keys=True))

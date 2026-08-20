@@ -415,6 +415,14 @@ class RTMPoseTopDownTracker:
     def appearance_encoder(self):
         return self.base.appearance_encoder
 
+    @property
+    def detector_runtime(self) -> str:
+        return self.base.detector_runtime
+
+    @property
+    def detector_runtime_artifact(self) -> str:
+        return self.base.detector_runtime_artifact
+
     def set_frame_rates(self, frame_rates) -> None:
         self.base.set_frame_rates(frame_rates)
 

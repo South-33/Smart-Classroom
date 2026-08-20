@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from argparse import Namespace
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -48,6 +49,22 @@ def test_parse_counts_rejects_invalid_ranges() -> None:
         parse_counts("0:8:-1")
     with pytest.raises(ValueError):
         parse_counts("-1,0")
+
+
+def test_hard_limit_scenario_preset_matches_rare_overload(monkeypatch) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["synthetic_compute.py", "scenario", "--preset", "hard-limit"],
+    )
+
+    args = synthetic_compute._arguments()
+
+    assert args.people == 30
+    assert args.pose_counts == "12"
+    assert args.face_candidates == 6
+    assert args.adaface_faces == 6
+    assert args.gpu_profile == "turbo"
 
 
 def test_synthetic_box_distribution_preserves_total_and_balances_streams() -> None:

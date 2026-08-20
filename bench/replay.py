@@ -46,6 +46,9 @@ from smartcampus.backends.pose_face_crop import (  # noqa: E402
     PoseKeypointFaceEmbedder,
     ThreePointScrfdFaceEmbedder,
 )
+from smartcampus.backends.rtmpose_topdown import (  # noqa: E402
+    INSIDE_POSE_NEAR_FLOOR_RATIO,
+)
 from smartcampus.backends.ultralytics_tracker import prepare_detector_frame  # noqa: E402
 from bench.experiments.personvit_encoder import PersonViTEncoder  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
@@ -72,6 +75,7 @@ from smartcampus.jetson_performance import (  # noqa: E402
 )
 from smartcampus.system_resources import (  # noqa: E402
     jetson_clock_snapshot,
+    jetson_power_snapshot,
     jetson_thermal_snapshot,
     system_memory_snapshot,
 )
@@ -177,44 +181,7 @@ def _read_gpu_utilization() -> float | None:
 
 
 def _read_jetson_power(hwmon_root: Path = Path("/sys/class/hwmon")) -> dict[str, object]:
-    """Read INA3221 rail power without launching tegrastats."""
-
-    if not hwmon_root.exists():
-        return {}
-    for device in hwmon_root.glob("hwmon*"):
-        try:
-            if (device / "name").read_text(encoding="utf-8").strip().casefold() != "ina3221":
-                continue
-        except OSError:
-            continue
-        rails: dict[str, dict[str, float | int]] = {}
-        for label_path in sorted(device.glob("in*_label")):
-            channel_text = label_path.stem.removeprefix("in").removesuffix("_label")
-            if not channel_text.isdigit():
-                continue
-            channel = int(channel_text)
-            current_path = device / f"curr{channel}_input"
-            voltage_path = device / f"in{channel}_input"
-            try:
-                label = label_path.read_text(encoding="utf-8").strip()
-                current_ma = int(current_path.read_text(encoding="utf-8").strip())
-                voltage_mv = int(voltage_path.read_text(encoding="utf-8").strip())
-            except (OSError, ValueError):
-                continue
-            rails[label] = {
-                "voltage_mv": voltage_mv,
-                "current_ma": current_ma,
-                "power_w": round(voltage_mv * current_ma / 1_000_000.0, 4),
-            }
-        if rails:
-            return {
-                "sensor": str(device),
-                "rails": rails,
-                "board_power_w": (
-                    (rails.get("VDD_IN") or {}).get("power_w")
-                ),
-            }
-    return {}
+    return jetson_power_snapshot(hwmon_root)
 
 
 def _cuda_allocator_snapshot() -> dict[str, int] | None:
@@ -856,7 +823,17 @@ def _runtime_metadata(args: argparse.Namespace, config: Any, source_embedder: An
     }
 
 
-_GPU_PROFILE_CLOCK_MHZ = {"balanced": 612, "boosted": 816}
+_GPU_PROFILE_CLOCK_MHZ = {
+    "balanced": 612,
+    "boosted": 816,
+    "turbo": 918,
+    "maxn-gpu": 1020,
+}
+_GPU_PROFILE_RANGES_MHZ = {
+    "adaptive": (816, 918),
+    "adaptive-wmark": (816, 918),
+    "adaptive-ondemand": (816, 918),
+}
 _EMC_LOCK_PATH = Path("/sys/kernel/debug/bpmp/debug/clk/emc/mrq_rate_locked")
 _CPUFREQ_ROOT = Path("/sys/devices/system/cpu/cpufreq")
 
@@ -902,17 +879,38 @@ def _read_gpu_profile_snapshot() -> dict[str, object]:
         if isinstance(raw_gpu_hz, (int, float))
         else None
     )
+    def helper_mhz(name: str) -> int | None:
+        try:
+            return round(int(str(helper_values.get(name))) / 1_000_000.0)
+        except (TypeError, ValueError):
+            return None
+
+    gpu_min_mhz = helper_mhz("gpu_min")
+    gpu_max_mhz = helper_mhz("gpu_max")
     emc_clock_mhz = (
         round(float(raw_emc_hz) / 1_000_000.0)
         if isinstance(raw_emc_hz, (int, float))
         else None
     )
     cpu_governors: dict[str, str] = {}
+    cpu_max_mhz: dict[str, float] = {}
+    cpu_current_mhz: dict[str, float] = {}
     for path in sorted(_CPUFREQ_ROOT.glob("policy*/scaling_governor")):
         try:
             cpu_governors[str(path)] = path.read_text(encoding="utf-8").strip()
         except OSError:
             continue
+        policy = path.parent
+        for filename, target in (
+            ("scaling_max_freq", cpu_max_mhz),
+            ("scaling_cur_freq", cpu_current_mhz),
+        ):
+            frequency_path = policy / filename
+            try:
+                raw_khz = int(frequency_path.read_text(encoding="utf-8").strip())
+            except (OSError, ValueError):
+                continue
+            target[str(policy)] = round(raw_khz / 1000.0, 3)
     helper_emc_lock = helper_values.get("emc_lock")
     if helper_emc_lock is not None:
         emc_locked: bool | None = str(helper_emc_lock).strip() == "1"
@@ -929,15 +927,33 @@ def _read_gpu_profile_snapshot() -> dict[str, object]:
         }
     return {
         "gpu_clock_mhz": gpu_clock_mhz,
+        "gpu_min_mhz": gpu_min_mhz,
+        "gpu_max_mhz": gpu_max_mhz,
         "emc_clock_mhz": emc_clock_mhz,
         "emc_locked": emc_locked,
         "cpu_governors": cpu_governors,
+        "cpu_max_mhz": cpu_max_mhz,
+        "cpu_current_mhz": cpu_current_mhz,
     }
 
 
-def _gpu_profile_reached(snapshot: dict[str, object], requested_clock_mhz: int) -> bool:
+def _gpu_profile_reached(snapshot: dict[str, object], profile: str) -> bool:
     actual = snapshot.get("gpu_clock_mhz")
-    return isinstance(actual, (int, float)) and float(actual) == float(requested_clock_mhz)
+    if not isinstance(actual, (int, float)):
+        return False
+    if profile in _GPU_PROFILE_RANGES_MHZ:
+        minimum_mhz, maximum_mhz = _GPU_PROFILE_RANGES_MHZ[profile]
+        return (
+            minimum_mhz <= float(actual) <= maximum_mhz
+            and snapshot.get("gpu_min_mhz") == minimum_mhz
+            and snapshot.get("gpu_max_mhz") == maximum_mhz
+        )
+    requested_clock_mhz = _GPU_PROFILE_CLOCK_MHZ[profile]
+    return (
+        float(actual) == float(requested_clock_mhz)
+        and snapshot.get("gpu_min_mhz") == requested_clock_mhz
+        and snapshot.get("gpu_max_mhz") == requested_clock_mhz
+    )
 
 
 def _record_gpu_profile_snapshot(
@@ -948,15 +964,16 @@ def _record_gpu_profile_snapshot(
 ) -> bool:
     recorded = {
         "gpu_clock_mhz": snapshot.get("gpu_clock_mhz"),
+        "gpu_min_mhz": snapshot.get("gpu_min_mhz"),
+        "gpu_max_mhz": snapshot.get("gpu_max_mhz"),
         "emc_clock_mhz": snapshot.get("emc_clock_mhz"),
         "emc_locked": snapshot.get("emc_locked"),
         "cpu_governors": snapshot.get("cpu_governors", {}),
+        "cpu_max_mhz": snapshot.get("cpu_max_mhz", {}),
+        "cpu_current_mhz": snapshot.get("cpu_current_mhz", {}),
     }
     state[phase] = recorded
-    reached = _gpu_profile_reached(
-        recorded,
-        int(state.get("requested_clock_mhz", 0)),
-    )
+    reached = _gpu_profile_reached(recorded, str(state.get("requested_profile")))
     if phase == "timed_start":
         state.update(
             {
@@ -968,10 +985,13 @@ def _record_gpu_profile_snapshot(
                 "emc_clock_mhz": recorded["emc_clock_mhz"],
                 "emc_locked": recorded["emc_locked"],
                 "cpu_governors": recorded["cpu_governors"],
+                "cpu_max_mhz": recorded["cpu_max_mhz"],
+                "cpu_current_mhz_at_timed_start": recorded["cpu_current_mhz"],
                 "reached_before_timed": reached,
                 "emc_clock_mhz_at_timed_start": recorded["emc_clock_mhz"],
                 "emc_locked_at_timed_start": recorded["emc_locked"],
                 "cpu_governors_at_timed_start": recorded["cpu_governors"],
+                "cpu_max_mhz_at_timed_start": recorded["cpu_max_mhz"],
             }
         )
     elif phase == "timed_end":
@@ -981,6 +1001,8 @@ def _record_gpu_profile_snapshot(
                 "emc_clock_mhz_at_timed_end": recorded["emc_clock_mhz"],
                 "emc_locked_at_timed_end": recorded["emc_locked"],
                 "cpu_governors_at_timed_end": recorded["cpu_governors"],
+                "cpu_max_mhz_at_timed_end": recorded["cpu_max_mhz"],
+                "cpu_current_mhz_at_timed_end": recorded["cpu_current_mhz"],
                 "reached_at_timed_end": reached,
             }
         )
@@ -992,12 +1014,12 @@ def _gpu_timed_interval_verified(state: dict[str, object]) -> bool:
     end = state.get("timed_end")
     if not isinstance(start, dict) or not isinstance(end, dict):
         return False
-    requested_clock_mhz = state.get("requested_clock_mhz")
-    if not isinstance(requested_clock_mhz, (int, float)):
+    profile = state.get("requested_profile")
+    if not isinstance(profile, str):
         return False
-    if not _gpu_profile_reached(start, int(requested_clock_mhz)):
+    if not _gpu_profile_reached(start, profile):
         return False
-    if not _gpu_profile_reached(end, int(requested_clock_mhz)):
+    if not _gpu_profile_reached(end, profile):
         return False
     if start.get("emc_locked") is not True or end.get("emc_locked") is not True:
         return False
@@ -1008,9 +1030,13 @@ def _gpu_timed_interval_verified(state: dict[str, object]) -> bool:
     cpu_governors = start.get("cpu_governors")
     if not isinstance(cpu_governors, dict) or not cpu_governors:
         return False
+    cpu_max_mhz = start.get("cpu_max_mhz")
+    if not isinstance(cpu_max_mhz, dict) or not cpu_max_mhz:
+        return False
     return (
         start.get("emc_clock_mhz") == end.get("emc_clock_mhz")
         and cpu_governors == end.get("cpu_governors")
+        and cpu_max_mhz == end.get("cpu_max_mhz")
     )
 
 
@@ -1020,10 +1046,12 @@ def _wait_for_gpu_profile(
     profile: str,
     acquired: bool,
 ) -> dict[str, object]:
-    requested_clock_mhz = _GPU_PROFILE_CLOCK_MHZ[profile]
+    requested_clock_mhz = _GPU_PROFILE_CLOCK_MHZ.get(profile)
+    requested_range_mhz = _GPU_PROFILE_RANGES_MHZ.get(profile)
     state: dict[str, object] = {
         "requested_profile": profile,
         "requested_clock_mhz": requested_clock_mhz,
+        "requested_range_mhz": requested_range_mhz,
         "actual_profile": None,
         "actual_clock_mhz": None,
         "clock_mhz_after_lease": None,
@@ -1037,6 +1065,7 @@ def _wait_for_gpu_profile(
         "emc_clock_mhz": None,
         "emc_locked": None,
         "cpu_governors": {},
+        "cpu_max_mhz": {},
         "verification": "unavailable",
     }
     if not is_jetson():
@@ -1045,13 +1074,11 @@ def _wait_for_gpu_profile(
     if not acquired:
         state["reason"] = "Jetson performance lease was not acquired"
         return state
-    if profile == "boosted":
-        performance_lease.notify_person_activity(True)
     deadline = time.monotonic() + 5.0
     last_snapshot: dict[str, object] = {}
     while time.monotonic() < deadline:
         last_snapshot = _read_gpu_profile_snapshot()
-        if _gpu_profile_reached(last_snapshot, requested_clock_mhz):
+        if _gpu_profile_reached(last_snapshot, profile):
             state.update(
                 {
                     "actual_profile": profile,
@@ -1060,6 +1087,7 @@ def _wait_for_gpu_profile(
                     "emc_clock_mhz": last_snapshot.get("emc_clock_mhz"),
                     "emc_locked": last_snapshot.get("emc_locked"),
                     "cpu_governors": last_snapshot.get("cpu_governors", {}),
+                    "cpu_max_mhz": last_snapshot.get("cpu_max_mhz", {}),
                     "verification": "reached",
                     "after_lease": last_snapshot,
                 }
@@ -1073,6 +1101,7 @@ def _wait_for_gpu_profile(
             "emc_clock_mhz": last_snapshot.get("emc_clock_mhz"),
             "emc_locked": last_snapshot.get("emc_locked"),
             "cpu_governors": last_snapshot.get("cpu_governors", {}),
+            "cpu_max_mhz": last_snapshot.get("cpu_max_mhz", {}),
             "after_lease": last_snapshot,
             "reason": "requested GPU clock was not observed",
         }
@@ -1298,13 +1327,24 @@ def _arguments() -> argparse.Namespace:
     )
     parser.add_argument(
         "--gpu-profile",
-        choices=("balanced", "boosted"),
-        default="boosted",
-        help=(
-            "Requested Jetson GPU clock sensitivity profile: balanced targets "
-            "612 MHz and boosted targets 816 MHz. The default boosted profile "
-            "matches production."
+        choices=(
+            "balanced", "boosted", "adaptive", "adaptive-wmark", "adaptive-ondemand", "turbo",
+            "maxn-gpu",
         ),
+        default="turbo",
+        help=(
+            "Requested Jetson GPU clock profile: balanced targets 612 MHz, boosted "
+            "targets 816 MHz; adaptive variants scale inside 816-918 MHz; turbo locks "
+            "918 MHz; maxn-gpu locks the "
+            "MAXN_SUPER-only 1020 MHz point. "
+            "Experimental profiles remain guarded by OC3/power/thermal rollback."
+        ),
+    )
+    parser.add_argument(
+        "--cpu-max-khz",
+        type=int,
+        default=1_728_000,
+        help="Benchmark CPU maximum-frequency ceiling while the reversible lease is active.",
     )
     parser.add_argument(
         "--pose-min-confidence",
@@ -1451,25 +1491,17 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     """Run the replay under the same reversible clock lease as production."""
 
     _assert_engine_stopped()
-    performance_lease = JetsonPerformanceLease(enabled=bool(args.performance_lease))
-    hold_environment_name = "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"
-    previous_hold_environment = os.environ.get(hold_environment_name)
-    hold_requested = bool(args.performance_lease) and is_jetson() and args.gpu_profile == "boosted"
+    performance_lease = JetsonPerformanceLease(
+        enabled=bool(args.performance_lease),
+        initial_gpu_profile=args.gpu_profile,
+        cpu_max_khz=args.cpu_max_khz,
+    )
     verification_required = bool(args.performance_lease) or bool(
         getattr(args, "require_gpu_profile", False)
     )
-    if hold_requested:
-        # The production systemd unit keeps the activity boost held.  A direct
-        # replay process does not inherit that unit environment, so reproduce
-        # the same safe clock state explicitly and restore the process env on
-        # exit.
-        os.environ[hold_environment_name] = "1"
-    else:
-        os.environ.pop(hold_environment_name, None)
+    performance_lease_acquired = performance_lease.acquire()
     try:
-        performance_lease_acquired = performance_lease.acquire()
         args.performance_lease_acquired = bool(performance_lease_acquired)
-        args.performance_lease_hold_requested = hold_requested
         args.gpu_profile_state = _wait_for_gpu_profile(
             performance_lease,
             profile=args.gpu_profile,
@@ -1486,15 +1518,9 @@ def run(args: argparse.Namespace) -> dict[str, object]:
                 "requested GPU profile was not reached before timed inference: "
                 f"{args.gpu_profile_state}"
             )
-        try:
-            return _run_pipeline(args)
-        finally:
-            performance_lease.release()
+        return _run_pipeline(args)
     finally:
-        if previous_hold_environment is None:
-            os.environ.pop(hold_environment_name, None)
-        else:
-            os.environ[hold_environment_name] = previous_hold_environment
+        performance_lease.release()
 
 
 def _resolve_face_path(
@@ -1710,7 +1736,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     runtime_metadata["performance_lease"] = {
         "requested": bool(args.performance_lease),
         "acquired": bool(getattr(args, "performance_lease_acquired", False)),
-        "hold_requested": bool(getattr(args, "performance_lease_hold_requested", False)),
+        "gpu_profile": args.gpu_profile,
         "note": "Replay uses the same reversible Jetson clock lease as production when enabled.",
     }
     model_batch_contract = build_model_batch_contract(
@@ -2614,7 +2640,8 @@ def main() -> None:
             "face_path": args.face_path,
             "gpu_profile": getattr(args, "gpu_profile_state", {
                 "requested_profile": args.gpu_profile,
-                "requested_clock_mhz": _GPU_PROFILE_CLOCK_MHZ[args.gpu_profile],
+                "requested_clock_mhz": _GPU_PROFILE_CLOCK_MHZ.get(args.gpu_profile),
+                "requested_range_mhz": _GPU_PROFILE_RANGES_MHZ.get(args.gpu_profile),
                 "verification": "not_started",
             }),
         }

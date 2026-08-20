@@ -7,8 +7,9 @@ from pathlib import Path
 import platform
 import subprocess
 import threading
-import time
 from typing import Iterator
+
+from .system_resources import jetson_power_snapshot, jetson_thermal_snapshot
 
 
 logger = logging.getLogger(__name__)
@@ -16,9 +17,22 @@ logger = logging.getLogger(__name__)
 DEFAULT_HELPER = Path("/usr/local/sbin/smartcampus-jetson-performance")
 HELPER_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE_HELPER"
 ENABLE_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE"
+GPU_PROFILE_ENV = "SMARTCAMPUS_JETSON_GPU_PROFILE"
 _TRUE_VALUES = {"1", "true", "yes", "on"}
-HOLD_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"
 DEFAULT_OC_COUNTER_ROOT = Path("/sys/class/hwmon")
+MAX_BOARD_POWER_W = 25.0
+MAX_TEMPERATURE_C = 70.0
+GPU_PROFILE_MHZ = {
+    "balanced": 612,
+    "boosted": 816,
+    "turbo": 918,
+    "maxn-gpu": 1020,
+}
+GPU_PROFILE_RANGES = {
+    "adaptive": (816, 918, None),
+    "adaptive-wmark": (816, 918, "tegra_wmark"),
+    "adaptive-ondemand": (816, 918, "simple_ondemand"),
+}
 
 
 def is_jetson() -> bool:
@@ -38,8 +52,8 @@ class JetsonPerformanceLease:
         timeout_seconds: float = 4.0,
         enabled: bool | None = None,
         monitor_interval_seconds: float = 2.0,
-        activity_poll_seconds: float = 0.25,
-        activity_hold_seconds: float = 5.0,
+        initial_gpu_profile: str | None = None,
+        cpu_max_khz: int | None = None,
         overcurrent_paths: tuple[Path, ...] | None = None,
     ) -> None:
         configured = os.environ.get(HELPER_ENV, "").strip()
@@ -53,17 +67,20 @@ class JetsonPerformanceLease:
         self.owner_pid = os.getpid()
         self.acquired = False
         self.monitor_interval_seconds = max(0.1, float(monitor_interval_seconds))
-        self.activity_poll_seconds = max(0.05, float(activity_poll_seconds))
-        self.activity_hold_seconds = max(0.5, float(activity_hold_seconds))
+        configured_profile = os.environ.get(GPU_PROFILE_ENV, "").strip().lower()
+        profile = str(initial_gpu_profile or configured_profile or "boosted").strip().lower()
+        if profile not in {*GPU_PROFILE_MHZ, *GPU_PROFILE_RANGES}:
+            raise ValueError(
+                "initial_gpu_profile is not a supported fixed/adaptive GPU profile"
+            )
+        self.initial_gpu_profile = profile
+        self.cpu_max_khz = None if cpu_max_khz is None else int(cpu_max_khz)
         self._overcurrent_paths = overcurrent_paths
         self._overcurrent_baseline: int | None = None
         self._monitor_stop = threading.Event()
         self._monitor_thread: threading.Thread | None = None
-        self._activity_event = threading.Event()
-        self._activity_thread: threading.Thread | None = None
-        self._last_person_activity: float | None = None
         self._boosted = False
-        self._boost_failed = False
+        self._oc3_fallback_active = False
         self._lock = threading.RLock()
 
     def acquire(self) -> bool:
@@ -90,18 +107,103 @@ class JetsonPerformanceLease:
                 return False
             self.acquired = True
             self._boosted = False
+            self._oc3_fallback_active = False
+            if self.initial_gpu_profile == "boosted":
+                boosted = self._run("boost")
+                if boosted is None or boosted.returncode != 0:
+                    detail = (
+                        "helper unavailable"
+                        if boosted is None
+                        else (boosted.stderr.strip() or boosted.stdout.strip())
+                    )
+                    logger.warning(
+                        "Jetson fixed 816 MHz GPU profile was not activated: %s",
+                        detail,
+                    )
+                    self._run("restore")
+                    self.acquired = False
+                    return False
+                self._boosted = True
+            elif self.initial_gpu_profile == "balanced":
+                # activate() already selects the controlled 612 MHz baseline.
+                self._boosted = False
+            elif self.initial_gpu_profile in GPU_PROFILE_MHZ:
+                boosted = self._run_gpu_set(GPU_PROFILE_MHZ[self.initial_gpu_profile])
+                if boosted is None or boosted.returncode != 0:
+                    detail = (
+                        "helper unavailable"
+                        if boosted is None
+                        else (boosted.stderr.strip() or boosted.stdout.strip())
+                    )
+                    logger.warning("Jetson %s MHz GPU profile was not activated: %s", GPU_PROFILE_MHZ[self.initial_gpu_profile], detail)
+                    self._restore_all()
+                    self.acquired = False
+                    return False
+                self._boosted = True
+            elif self.initial_gpu_profile in GPU_PROFILE_RANGES:
+                minimum_mhz, maximum_mhz, governor = GPU_PROFILE_RANGES[self.initial_gpu_profile]
+                ranged = self._run_gpu_range(minimum_mhz, maximum_mhz, governor=governor)
+                if ranged is None or ranged.returncode != 0:
+                    detail = (
+                        "helper unavailable"
+                        if ranged is None
+                        else (ranged.stderr.strip() or ranged.stdout.strip())
+                    )
+                    logger.warning(
+                        "Jetson %s %s-%s MHz GPU range was not activated: %s",
+                        self.initial_gpu_profile,
+                        minimum_mhz,
+                        maximum_mhz,
+                        detail,
+                    )
+                    self._restore_all()
+                    self.acquired = False
+                    return False
+                self._boosted = True
+            if self.cpu_max_khz is not None and self.cpu_max_khz != 1_728_000:
+                cpu_set = self._run_cpu_set(self.cpu_max_khz)
+                if cpu_set is None or cpu_set.returncode != 0:
+                    detail = (
+                        "helper unavailable"
+                        if cpu_set is None
+                        else (cpu_set.stderr.strip() or cpu_set.stdout.strip())
+                    )
+                    logger.warning("Jetson CPU max %s kHz was not activated: %s", self.cpu_max_khz, detail)
+                    self._restore_all()
+                    self.acquired = False
+                    self._boosted = False
+                    return False
+            violation = self._safety_violation()
+            if violation is not None:
+                _kind, detail = violation
+                logger.error("Jetson performance safety limit exceeded during activation: %s", detail)
+                self._restore_all()
+                self.acquired = False
+                self._boosted = False
+                return False
             self._monitor_stop.clear()
             self._start_monitor()
-            self._start_activity_controller()
-        logger.info("Jetson 816 MHz GPU+EMC inference profile active for pid %s", self.owner_pid)
+        gpu_label = (
+            str(GPU_PROFILE_MHZ[self.initial_gpu_profile])
+            if self.initial_gpu_profile in GPU_PROFILE_MHZ
+            else "-".join(
+                str(value) for value in GPU_PROFILE_RANGES[self.initial_gpu_profile][:2]
+            )
+        )
+        cpu_label_mhz = (self.cpu_max_khz or 1_728_000) / 1000.0
+        logger.info(
+            "Jetson %.1f MHz CPU max + %s MHz GPU + locked EMC inference profile active for pid %s",
+            cpu_label_mhz,
+            gpu_label,
+            self.owner_pid,
+        )
         return True
 
     def release(self) -> bool:
         self._monitor_stop.set()
-        self._activity_event.set()
-        for thread in (self._monitor_thread, self._activity_thread):
-            if thread is not None and thread.is_alive() and thread is not threading.current_thread():
-                thread.join(timeout=1.0)
+        thread = self._monitor_thread
+        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+            thread.join(timeout=1.0)
         with self._lock:
             if not self.acquired:
                 return False
@@ -116,7 +218,8 @@ class JetsonPerformanceLease:
                 return False
             self.acquired = False
             self._boosted = False
-        logger.info("Jetson GPU+EMC inference profile released for pid %s", self.owner_pid)
+            self._oc3_fallback_active = False
+        logger.info("Jetson CPU/GPU/EMC inference profile released for pid %s", self.owner_pid)
         return True
 
     @property
@@ -125,104 +228,55 @@ class JetsonPerformanceLease:
             return self._boosted
 
     def notify_person_activity(self, active: bool) -> None:
-        """Request a short asynchronous clock boost after a person is detected."""
-        if not active:
-            return
-        with self._lock:
-            if not self.acquired or self._boost_failed:
-                return
-            self._last_person_activity = time.monotonic()
-        self._activity_event.set()
+        """Compatibility hook; the qualified production GPU clock is fixed while leased."""
+        del active
 
-    def _start_activity_controller(self) -> None:
-        self._last_person_activity = None
-        self._boosted = False
-        self._boost_failed = False
-        self._activity_event.clear()
-        self._activity_thread = threading.Thread(
-            target=self._control_activity_boost,
+    def _start_monitor(self) -> None:
+        self._monitor_thread = threading.Thread(
+            target=self._monitor_safety,
             daemon=True,
-            name="JetsonActivityBoost",
+            name="JetsonPerformanceSafety",
         )
-        self._activity_thread.start()
+        self._monitor_thread.start()
 
-    def _control_activity_boost(self) -> None:
-        while not self._monitor_stop.is_set():
-            self._activity_event.wait(self.activity_poll_seconds)
-            self._activity_event.clear()
-            now = time.monotonic()
-            with self._lock:
-                if not self.acquired or self._boost_failed:
-                    return
-                last_activity = self._last_person_activity
-                current_boosted = self._boosted
-
-            should_boost = (
-                os.environ.get(HOLD_ENV, "").strip() in _TRUE_VALUES
-                or (
-                    last_activity is not None
-                    and (now - last_activity) <= self.activity_hold_seconds
-                )
-            )
-            if should_boost == current_boosted:
+    def _monitor_safety(self) -> None:
+        while not self._monitor_stop.wait(self.monitor_interval_seconds):
+            violation = self._safety_violation()
+            if violation is None:
                 continue
-
-            action = "boost" if should_boost else "balance"
-            completed = self._run(action)
-
+            kind, detail = violation
+            logger.error("Jetson performance safety limit exceeded: %s", detail)
             with self._lock:
-                if not self.acquired or self._boost_failed:
+                if not self.acquired:
                     return
-                if completed is None or completed.returncode != 0:
-                    detail = (
+                if (
+                    kind == "oc3"
+                    and self.initial_gpu_profile in {"turbo", *GPU_PROFILE_RANGES}
+                    and not self._oc3_fallback_active
+                ):
+                    completed = self._run("boost")
+                    if completed is not None and completed.returncode == 0:
+                        self._overcurrent_baseline = self._read_overcurrent_count()
+                        self._boosted = True
+                        self._oc3_fallback_active = True
+                        logger.warning(
+                            "Jetson GPU fell back to the qualified 816 MHz profile after OC3; "
+                            "CPU/EMC lease remains active"
+                        )
+                        continue
+                    fallback_detail = (
                         "helper unavailable"
                         if completed is None
                         else (completed.stderr.strip() or completed.stdout.strip())
                     )
-                    self._boost_failed = True
-                    logger.warning(
-                        "Jetson activity %s failed; keeping the last safe clock state: %s",
-                        action,
-                        detail,
-                    )
-                    return
-                self._boosted = should_boost
-                logger.info(
-                    "Jetson person-activity GPU profile %s",
-                    "boosted" if should_boost else "balanced",
-                )
-
-    def _start_monitor(self) -> None:
-        if self._overcurrent_baseline is None:
-            return
-        self._monitor_thread = threading.Thread(
-            target=self._monitor_overcurrent,
-            daemon=True,
-            name="JetsonOvercurrentMonitor",
-        )
-        self._monitor_thread.start()
-
-    def _monitor_overcurrent(self) -> None:
-        while not self._monitor_stop.wait(self.monitor_interval_seconds):
-            current = self._read_overcurrent_count()
-            baseline = self._overcurrent_baseline
-            if current is None or baseline is None or current <= baseline:
-                continue
-            logger.error(
-                "Jetson OC3 event count increased from %s to %s; releasing the balanced clock lease",
-                baseline,
-                current,
-            )
-            with self._lock:
-                if not self.acquired:
-                    return
-                completed = self._run("restore")
+                    logger.error("Jetson 816 MHz OC3 fallback failed: %s", fallback_detail)
+                completed = self._restore_all()
                 if completed is not None and completed.returncode == 0:
                     self.acquired = False
                     self._boosted = False
-                    self._activity_event.set()
+                    self._oc3_fallback_active = False
                     logger.warning(
-                        "Jetson clock lease downgraded to normal 25W DVFS after over-current"
+                        "Jetson performance lease restored the pre-lease clock state after a safety limit"
                     )
                 else:
                     detail = (
@@ -230,8 +284,26 @@ class JetsonPerformanceLease:
                         if completed is None
                         else (completed.stderr.strip() or completed.stdout.strip())
                     )
-                    logger.error("Jetson over-current clock restore failed: %s", detail)
+                    logger.error("Jetson safety clock restore failed: %s", detail)
             return
+
+    def _safety_violation(self) -> tuple[str, str] | None:
+        current = self._read_overcurrent_count()
+        baseline = self._overcurrent_baseline
+        if current is not None and baseline is not None and current > baseline:
+            return "oc3", f"OC3 event count increased from {baseline} to {current}"
+        power = jetson_power_snapshot().get("board_power_w")
+        if isinstance(power, (int, float)) and float(power) > MAX_BOARD_POWER_W:
+            return "power", f"board input power reached {float(power):.3f} W"
+        thermal = jetson_thermal_snapshot()
+        temperatures = [
+            float(value)
+            for value in (thermal.get("cpu_temp_c"), thermal.get("gpu_temp_c"))
+            if isinstance(value, (int, float))
+        ]
+        if temperatures and max(temperatures) >= MAX_TEMPERATURE_C:
+            return "thermal", f"device temperature reached {max(temperatures):.1f} C"
+        return None
 
     def _read_overcurrent_count(self) -> int | None:
         paths = self._overcurrent_paths
@@ -265,35 +337,97 @@ class JetsonPerformanceLease:
             logger.warning("Jetson performance helper failed: %s", exc)
             return None
 
+    def _restore_all(self) -> subprocess.CompletedProcess[str] | None:
+        try:
+            return subprocess.run(
+                ["sudo", "-n", str(self.helper), "restore", "--all"],
+                capture_output=True,
+                check=False,
+                text=True,
+                timeout=self.timeout_seconds,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            logger.warning("Jetson performance helper failed: %s", exc)
+            return None
+
+    def _run_gpu_set(self, frequency_mhz: int) -> subprocess.CompletedProcess[str] | None:
+        try:
+            return subprocess.run(
+                [
+                    "sudo", "-n", str(self.helper), "gpu-set",
+                    "--owner-pid", str(self.owner_pid), "--mhz", str(int(frequency_mhz)),
+                ],
+                capture_output=True,
+                check=False,
+                text=True,
+                timeout=self.timeout_seconds,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            logger.warning("Jetson performance helper failed: %s", exc)
+            return None
+
+    def _run_cpu_set(self, frequency_khz: int) -> subprocess.CompletedProcess[str] | None:
+        try:
+            return subprocess.run(
+                [
+                    "sudo", "-n", str(self.helper), "cpu-set",
+                    "--owner-pid", str(self.owner_pid), "--max-khz", str(int(frequency_khz)),
+                ],
+                capture_output=True,
+                check=False,
+                text=True,
+                timeout=self.timeout_seconds,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            logger.warning("Jetson performance helper failed: %s", exc)
+            return None
+
+    def _run_gpu_range(
+        self,
+        minimum_mhz: int,
+        maximum_mhz: int,
+        *,
+        governor: str | None = None,
+    ) -> subprocess.CompletedProcess[str] | None:
+        try:
+            command = [
+                "sudo", "-n", str(self.helper), "gpu-range",
+                "--owner-pid", str(self.owner_pid),
+                "--min-mhz", str(int(minimum_mhz)),
+                "--max-mhz", str(int(maximum_mhz)),
+            ]
+            if governor is not None:
+                command.extend(("--governor", governor))
+            return subprocess.run(
+                command,
+                capture_output=True,
+                check=False,
+                text=True,
+                timeout=self.timeout_seconds,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            logger.warning("Jetson performance helper failed: %s", exc)
+            return None
+
 
 @contextmanager
 def benchmark_performance_lease(
     *,
     enabled: bool,
     require_boost: bool = True,
-    boost_timeout_seconds: float = 5.0,
 ) -> Iterator[tuple[JetsonPerformanceLease, bool]]:
     """Hold the fixed benchmark clock profile and always restore prior state."""
 
-    previous_hold = os.environ.get(HOLD_ENV)
-    lease = JetsonPerformanceLease(enabled=enabled)
+    lease = JetsonPerformanceLease(enabled=enabled, initial_gpu_profile="boosted")
     acquired = False
     try:
         if enabled and is_jetson():
-            os.environ[HOLD_ENV] = "1"
             acquired = lease.acquire()
             if not acquired:
                 raise RuntimeError("unable to acquire Jetson performance lease")
             if require_boost:
-                deadline = time.monotonic() + max(0.0, float(boost_timeout_seconds))
-                while not lease.boosted and time.monotonic() < deadline:
-                    time.sleep(0.05)
                 if not lease.boosted:
                     raise RuntimeError("Jetson performance lease did not reach boosted state")
         yield lease, acquired
     finally:
         lease.release()
-        if previous_hold is None:
-            os.environ.pop(HOLD_ENV, None)
-        else:
-            os.environ[HOLD_ENV] = previous_hold

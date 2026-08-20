@@ -17,6 +17,46 @@ def test_profiler_invokes_the_canonical_replay_adapter() -> None:
     assert PROFILE.BENCHMARK.is_file()
 
 
+def test_nvpmodel_guard_temporarily_selects_maxn_super_and_restores(
+    tmp_path: Path, monkeypatch
+) -> None:
+    helper = tmp_path / "smartcampus-jetson-performance"
+    helper.write_text("stub", encoding="utf-8")
+    monkeypatch.setattr(PROFILE, "_performance_helper", lambda: helper)
+    state = {"mode_id": 0}
+    calls: list[int] = []
+
+    def fake_query() -> dict[str, object]:
+        mode_id = int(state["mode_id"])
+        return {
+            "mode_id": mode_id,
+            "label": (
+                "MODE_15W"
+                if mode_id == 0
+                else ("MODE_25W" if mode_id == 1 else "MAXN_SUPER")
+            ),
+            "raw": "",
+        }
+
+    def fake_set(mode_id: int) -> dict[str, object]:
+        calls.append(int(mode_id))
+        state["mode_id"] = int(mode_id)
+        return {"mode_id": int(mode_id), "raw": ""}
+
+    monkeypatch.setattr(PROFILE, "_query_nvpmodel", fake_query)
+    monkeypatch.setattr(PROFILE, "_set_nvpmodel_mode", fake_set)
+
+    with PROFILE._NvpmodelGuard(profile="maxn-super") as guard:
+        assert state["mode_id"] == 2
+        assert guard.active["label"] == "MAXN_SUPER"
+
+    assert state["mode_id"] == 0
+    assert calls == [2, 0]
+    assert guard.changed is True
+    assert guard.restored is True
+    assert guard.after["mode_id"] == 0
+
+
 def test_manifest_resolves_repo_relative_inputs(tmp_path: Path) -> None:
     video_a = tmp_path / "a.mp4"
     video_b = tmp_path / "b.mp4"
@@ -415,6 +455,7 @@ def _gpu_report(
         "emc_clock_mhz": 3199,
         "emc_locked": True,
         "cpu_governors": {"policy0": "performance"},
+        "cpu_max_mhz": {"policy0": 1728.0},
     }
     return {
         "pipeline_execution_contract": PROFILE.PRODUCTION_BATCH_EXECUTION_CONTRACT,
@@ -453,6 +494,7 @@ def _gpu_report(
             "emc_clock_mhz": 3199,
             "emc_locked": True,
             "cpu_governors": {"policy0": "performance"},
+            "cpu_max_mhz": {"policy0": 1728.0},
             "emc_locked_at_timed_start": True,
             "emc_locked_at_timed_end": True,
             "timed_start": timed_snapshot,

@@ -143,20 +143,29 @@ Do not trust a performance comparison until TensorRT/CUDA availability has been 
 
 ## Power and memory safety
 
-Production qualification uses:
+The current controlled performance profile uses:
 
 - NVIDIA supported 25 W mode;
 - `nvfancontrol` cool profile;
-- GPU ceiling `816 MHz`;
+- GPU fixed at `918 MHz`, NVIDIA's stock maximum for Orin Nano 8 GB Super 25 W mode;
 - EMC `3199 MHz`;
-- CPU DVFS/idle enabled;
+- CPU governor `performance` with a reversible `1728 MHz` maximum-frequency
+  ceiling while the SmartCampus lease is active; CPU idle remains enabled;
 - engine systemd bounds of 6 GiB high / 6.5 GiB maximum;
 - `MALLOC_ARENA_MAX=2`;
 - `PYTORCH_CUDA_ALLOC_CONF=garbage_collection_threshold:0.80,max_split_size_mb:128`.
 
-Never select the 918 MHz GPU profile for SmartCampus validation. OC3 is cumulative, so compare its count before and after a performance run; a new OC3 event invalidates the run.
+Do not select the MAXN_SUPER-only `1020 MHz` GPU point for production. It was faster on ordinary hard replay, but the rare 30-track / 12-pose / 6-face synthetic hard-limit caused six OC3 events in one short run and triggered automatic restoration. Fixed 918 MHz completed 100 iterations of that same hard-limit case without a new OC3. OC3 is cumulative, so compare its count before and after every performance qualification. The runtime 918 MHz lease falls back to 816 MHz after a first new OC3; another OC3 at the fallback point restores the complete pre-lease clock state.
 
-The opt-in performance lease may set CPU governors to `performance`, but it must restore the exact previous governors and must not alter the validated GPU/EMC boundary. Do not add periodic `torch.cuda.empty_cache()` or full garbage collection to the frame loop as a memory workaround.
+The performance lease snapshots and restores the exact previous CPU governors
+and maximum-frequency ceilings. The selected nvpmodel remains `25W`, with one
+controlled reversible override of the CPU maximum to 1728 MHz; GPU is fixed at
+918 MHz and EMC at 3199 MHz. A first new OC3 causes a GPU-only fallback to the
+qualified 816 MHz point. A further OC3 causes full restoration. The lease also
+fully restores if sampled board input power exceeds 25 W or CPU/GPU temperature
+reaches 70 C. Do not add periodic
+`torch.cuda.empty_cache()` or full garbage collection to the frame loop as a
+memory workaround.
 
 ## Model/checkpoint maintenance
 
@@ -211,6 +220,7 @@ A production soak should fail on any of these conditions:
 - stable engine RSS growth greater than 256 MiB;
 - final 30-minute detector p50 more than 15% worse than the first stable window;
 - final normalized combined FPS below 90% of the initial stable value;
+- measured board input power above 25 W;
 - sustained temperature at or above 70 °C;
 - camera-reader restart, camera reconnect, or any non-connected camera sample;
 - service memory growth above its bounded role-specific allowance.
@@ -240,11 +250,46 @@ the identity label in the tracked manifest. The command saves evidence before
 exiting nonzero on a missed gate, so a clip labelled as crowded cannot silently
 qualify an empty scene.
 
-For a controlled GPU-clock sensitivity check, add
-`--gpu-profiles balanced boosted --runs-per-workload 2`. The profiler pairs and
-counterbalances 612/816 MHz runs while holding CPU and EMC state constant; it
-rejects the comparison if any workload, clock, input hash, or resource invariant
-does not match.
+For controlled GPU-clock work, `--gpu-profiles balanced boosted` retains the
+612/816 MHz historical control points, while `--gpu-profiles turbo` tests fixed
+918 MHz. `--gpu-profiles maxn-gpu --nvpmodel-profile maxn-super` is an
+experimental 1020 MHz rejection/diagnostic probe only. The `adaptive`,
+`adaptive-wmark`, and `adaptive-ondemand` profiles are
+diagnostic governor experiments, not production modes. The profiler holds CPU
+and EMC state constant and rejects clock/input/resource mismatches.
+
+The reusable rare-overload stress case is:
+
+```bash
+python bench/synthetic_compute.py scenario \
+  --preset hard-limit \
+  --gpu-profile turbo \
+  --output output/benchmarks/hard-limit.json
+```
+
+`hard-limit` models 30 tracked people, 12 pose jobs, and 6 face/AdaFace jobs.
+Use it to expose OC3/throttling and worst-case compute behavior; do not treat its
+latency as the ordinary 30-FPS production acceptance target.
+
+For an **experimental CPU-headroom check** on an Orin Nano Super, the profiler
+can still compare stock 25 W and MAXN_SUPER nvpmodel modes while leaving the
+SmartCampus GPU lease at 816 MHz:
+
+```powershell
+.\dev.ps1 jetson profile --workload-names hard_session4_entry --gpu-profiles boosted --runs-per-workload 2 --nvpmodel-profile 25w --output-dir output/profile/cpu-25w
+.\dev.ps1 jetson profile --workload-names hard_session4_entry --gpu-profiles boosted --runs-per-workload 2 --nvpmodel-profile maxn-super --output-dir output/profile/cpu-maxn-super
+```
+
+The profiler stops the engine before changing nvpmodel, records CPU max/current
+frequencies in the replay evidence, refuses a mode change that asks for a reboot,
+and restores the exact previous nvpmodel mode before restarting production.
+MAXN_SUPER itself is not the production setting: device A/B showed that 25 W
+nvpmodel plus the reversible 1728 MHz CPU ceiling gives essentially the same CPU
+benefit. GPU qualification is independent: production now uses the 25 W mode's
+918 MHz GPU maximum. The MAXN_SUPER-only 1020 MHz point improved ordinary hard
+replay but produced six OC3 events in the 30-track/12-pose/6-face hard-limit test,
+so it remains excluded.
+Reject any new OC3, power, thermal, or stability regression.
 
 ## Recovery
 

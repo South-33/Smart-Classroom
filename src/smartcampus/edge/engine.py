@@ -51,6 +51,7 @@ from ..pipeline_contract import (
 from ..preview_ipc import default_ipc_dir, remove_ipc_files, write_status
 from ..system_resources import (
     jetson_clock_snapshot,
+    jetson_power_snapshot,
     jetson_thermal_snapshot,
     system_memory_snapshot,
 )
@@ -1153,6 +1154,7 @@ class ProductionEngine:
                 ),
             }
         memory = self._memory_snapshot()
+        jetson_power = jetson_power_snapshot()
         health = {
             "uptime_seconds": round(max(0.0, now - self.started_at), 3),
             "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
@@ -1160,6 +1162,16 @@ class ProductionEngine:
             "last_model_batch_input": self._last_model_batch_input,
             "yolo_task": CANONICAL_YOLO_TASK if model_config is None else model_config.yolo_task,
             "yolo_model": None if model_config is None else model_config.yolo_model,
+            "yolo_runtime": (
+                None
+                if self.tracker is None
+                else getattr(self.tracker, "detector_runtime", None)
+            ),
+            "yolo_runtime_artifact": (
+                None
+                if self.tracker is None
+                else getattr(self.tracker, "detector_runtime_artifact", None)
+            ),
             "human_pose_backend": (
                 "rtmpose_topdown"
                 if model_config is None or model_config.topdown_pose_model is not None
@@ -1195,6 +1207,7 @@ class ProductionEngine:
                 None if self.scheduler is None else self.scheduler.target_pair_fps
             ),
             "global_stages": self._status_metric_cache["global_stages"],
+            "board_power_w": jetson_power.get("board_power_w"),
             **memory,
             **jetson_thermal_snapshot(),
             **jetson_clock_snapshot(),

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from types import SimpleNamespace
 import time
 from typing import Any
@@ -73,6 +74,12 @@ class UltralyticsBatchedByteTracker:
             model_name,
             detector_max_side,
             batch_size=max(1, int(stream_count)),
+        )
+        self.detector_runtime_artifact = str(model_name)
+        self.detector_runtime = (
+            "tensorrt"
+            if Path(str(model_name)).suffix.lower() == ".engine"
+            else "pytorch"
         )
         tracker_cfg = IterableSimpleNamespace(**YAML.load(check_yaml(tracker_name)))
         # Ultralytics' normal ``model.track`` path fills this field from the

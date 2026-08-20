@@ -76,10 +76,19 @@ if status is None:
     raise SystemExit(1)
 else:
     state = status.get('state')
-    adaface_runtime = (status.get('health') or {}).get('adaface_runtime')
+    health = status.get('health') or {}
+    adaface_runtime = health.get('adaface_runtime')
+    yolo_runtime = health.get('yolo_runtime')
+    board_power_w = health.get('board_power_w')
+    cpu_temp_c = health.get('cpu_temp_c')
+    gpu_temp_c = health.get('gpu_temp_c')
     print(json.dumps({
         'state': state,
         'adaface_runtime': adaface_runtime,
+        'yolo_runtime': yolo_runtime,
+        'board_power_w': board_power_w,
+        'cpu_temp_c': cpu_temp_c,
+        'gpu_temp_c': gpu_temp_c,
         'age_seconds': round(status.get('age_seconds', 0), 2),
         'error': status.get('error'),
         'streams': {
@@ -99,6 +108,20 @@ else:
         raise SystemExit(1)
     if not str(adaface_runtime or '').startswith('tensorrt-fp16/'):
         print(f"status: AdaFace acceleration inactive (runtime={adaface_runtime!r})")
+        raise SystemExit(1)
+    if yolo_runtime != 'tensorrt':
+        print(f"status: YOLO acceleration inactive (runtime={yolo_runtime!r})")
+        raise SystemExit(1)
+    if isinstance(board_power_w, (int, float)) and board_power_w > 25.0:
+        print(f"status: board power exceeds qualification limit ({board_power_w:.3f} W)")
+        raise SystemExit(1)
+    temperatures = [
+        float(value)
+        for value in (cpu_temp_c, gpu_temp_c)
+        if isinstance(value, (int, float))
+    ]
+    if temperatures and max(temperatures) >= 70.0:
+        print(f"status: temperature exceeds qualification limit ({max(temperatures):.1f} C)")
         raise SystemExit(1)
 PY
 if [[ "$?" -ne 0 ]]; then

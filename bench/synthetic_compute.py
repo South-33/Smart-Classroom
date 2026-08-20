@@ -20,6 +20,15 @@ models:
         output/benchmarks/synthetic-compute.json \
         --budget-ms 33.333 --people 4 --pose-people 4 --face-candidates 4
 
+For the rare overload boundary used during Jetson clock qualification:
+
+    python bench/synthetic_compute.py scenario \
+        --preset hard-limit --gpu-profile turbo \
+        --output output/benchmarks/hard-limit.json
+
+`hard-limit` means 30 tracked people, 12 pose jobs, and 6 face/AdaFace jobs. It
+is a stress/torture workload, not the normal 30-FPS production acceptance case.
+
 The planner is deliberately a first-order serial cost model. Shared-GPU cache,
 allocator, scheduling, and contention effects can make a real integrated tick
 differ from the sum of isolated stage percentiles, so one final canonical replay
@@ -33,7 +42,6 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 import json
 import math
-import os
 from pathlib import Path
 import statistics
 import sys
@@ -1877,6 +1885,18 @@ def _benchmark_parser(subparsers: Any) -> None:
         default=True,
         help="Hold the qualified Jetson benchmark clock profile while measuring.",
     )
+    parser.add_argument(
+        "--gpu-profile",
+        choices=(
+            "balanced", "boosted", "adaptive", "adaptive-wmark",
+            "adaptive-ondemand", "turbo", "maxn-gpu",
+        ),
+        default="turbo",
+        help=(
+            "Jetson GPU profile used while the synthetic benchmark owns the performance lease. "
+            "maxn-gpu requires MAXN_SUPER to have been selected explicitly."
+        ),
+    )
     parser.add_argument("--yolo-model", type=Path)
     parser.add_argument("--tracker-config", type=Path)
     parser.add_argument("--pose-model", type=Path)
@@ -1897,10 +1917,19 @@ def _scenario_parser(subparsers: Any) -> None:
         type=Path,
         default=Path("output/benchmarks/synthetic-full-frame-scenario.json"),
     )
-    parser.add_argument("--people", type=int, default=20)
-    parser.add_argument("--pose-counts", default="4,6,8,10")
-    parser.add_argument("--face-candidates", type=int, default=4)
-    parser.add_argument("--adaface-faces", type=int, default=2)
+    parser.add_argument(
+        "--preset",
+        choices=("standard", "hard-limit"),
+        default="standard",
+        help=(
+            "Scenario defaults. hard-limit models the rare pathological doorway load: "
+            "30 tracked people, 12 pose jobs, and 6 face/AdaFace jobs."
+        ),
+    )
+    parser.add_argument("--people", type=int)
+    parser.add_argument("--pose-counts")
+    parser.add_argument("--face-candidates", type=int)
+    parser.add_argument("--adaface-faces", type=int)
     parser.add_argument("--streams", type=int, default=2)
     parser.add_argument("--frame-size", default="1920x1080")
     parser.add_argument("--warmup", type=int, default=8)
@@ -1921,6 +1950,18 @@ def _scenario_parser(subparsers: Any) -> None:
         action=argparse.BooleanOptionalAction,
         default=True,
         help="Hold the qualified Jetson benchmark clock profile while measuring.",
+    )
+    parser.add_argument(
+        "--gpu-profile",
+        choices=(
+            "balanced", "boosted", "adaptive", "adaptive-wmark", "adaptive-ondemand", "turbo",
+            "maxn-gpu",
+        ),
+        default="turbo",
+        help=(
+            "Jetson GPU profile used while the synthetic scenario owns the performance lease. "
+            "maxn-gpu requires MAXN_SUPER to have been selected explicitly."
+        ),
     )
     parser.add_argument("--yolo-model", type=Path)
     parser.add_argument("--tracker-config", type=Path)
@@ -1961,7 +2002,27 @@ def _arguments() -> argparse.Namespace:
     _benchmark_parser(subparsers)
     _scenario_parser(subparsers)
     _plan_parser(subparsers)
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.command == "scenario":
+        presets = {
+            "standard": {
+                "people": 20,
+                "pose_counts": "4,6,8,10",
+                "face_candidates": 4,
+                "adaface_faces": 2,
+            },
+            "hard-limit": {
+                "people": 30,
+                "pose_counts": "12",
+                "face_candidates": 6,
+                "adaface_faces": 6,
+            },
+        }
+        selected = presets[str(args.preset)]
+        for name, value in selected.items():
+            if getattr(args, name) is None:
+                setattr(args, name, value)
+    return args
 
 
 def _print_benchmark_summary(result: dict[str, object]) -> None:
@@ -2052,27 +2113,24 @@ def _print_scenario_summary(result: dict[str, object]) -> None:
 
 
 def _run_benchmark_command(args: argparse.Namespace) -> int:
-    previous_hold = os.environ.get("SMARTCAMPUS_JETSON_PERFORMANCE_HOLD")
-    lease = JetsonPerformanceLease(enabled=bool(args.performance_profile))
+    lease = JetsonPerformanceLease(
+        enabled=bool(args.performance_profile),
+        initial_gpu_profile=str(args.gpu_profile),
+    )
     acquired = False
     guard = _EngineGuard(manage_engine=bool(args.manage_engine)) if is_jetson() else nullcontext()
     try:
         with guard:
             if is_jetson() and args.performance_profile:
-                os.environ["SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"] = "1"
                 acquired = lease.acquire()
                 if not acquired:
                     raise RuntimeError("unable to acquire Jetson performance profile")
-                deadline = time.monotonic() + 5.0
-                while not lease.boosted and time.monotonic() < deadline:
-                    time.sleep(0.05)
-                if not lease.boosted:
-                    raise RuntimeError("Jetson performance profile did not reach boosted state")
             result = _scenario(args) if args.command == "scenario" else _benchmark(args)
             result["performance_profile"] = {
                 "requested": bool(args.performance_profile),
                 "acquired": acquired,
                 "boosted": bool(lease.boosted),
+                "gpu_profile": str(args.gpu_profile),
             }
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(result, indent=2), encoding="utf-8")
@@ -2088,10 +2146,6 @@ def _run_benchmark_command(args: argparse.Namespace) -> int:
     finally:
         if acquired:
             lease.release()
-        if previous_hold is None:
-            os.environ.pop("SMARTCAMPUS_JETSON_PERFORMANCE_HOLD", None)
-        else:
-            os.environ["SMARTCAMPUS_JETSON_PERFORMANCE_HOLD"] = previous_hold
 
 
 def _run_plan_command(args: argparse.Namespace) -> int:

@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import statistics
 import subprocess
@@ -28,6 +29,7 @@ from smartcampus.edge.batch_processing import (  # noqa: E402
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
 )
+from smartcampus.jetson_performance import DEFAULT_HELPER, HELPER_ENV  # noqa: E402
 
 # Keep the profiler pointed at the canonical replay adapter.  The production
 # model path lives in ``smartcampus.edge.batch_processing`` and replay.py owns
@@ -35,6 +37,15 @@ from smartcampus.edge.batch_processing import (  # noqa: E402
 # benchmark implementation under a legacy tools directory.
 BENCHMARK = ROOT / "bench" / "replay.py"
 JETSON_RECLAIM_SETTLE_SECONDS = 3.0
+_NVP_MODEL_PROFILES = {
+    "25w": {"mode_id": 1, "label_tokens": ("25W",)},
+    "maxn-super": {"mode_id": 2, "label_tokens": ("MAXN_SUPER", "MAXN SUPER")},
+}
+
+
+def _performance_helper() -> Path:
+    configured = os.environ.get(HELPER_ENV, "").strip()
+    return Path(configured) if configured else DEFAULT_HELPER
 
 _REQUIREMENT_KEYS = {
     "min_timed_pairs",
@@ -233,6 +244,161 @@ class _EngineGuard:
             )
         except (OSError, subprocess.TimeoutExpired):
             return
+
+
+def _query_nvpmodel() -> dict[str, object]:
+    helper = _performance_helper()
+    completed = subprocess.run(
+        ["sudo", "-n", str(helper), "power-query"],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=6.0,
+    )
+    if completed.returncode != 0:
+        output = "\n".join(
+            part.strip() for part in (completed.stdout, completed.stderr) if part.strip()
+        )
+        raise RuntimeError(
+            "Jetson performance helper power-query failed: "
+            + (output or f"exit {completed.returncode}")
+        )
+    try:
+        payload = json.loads(completed.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Jetson performance helper returned invalid power-query JSON") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("mode_id"), int):
+        raise RuntimeError("Jetson performance helper returned incomplete power-query state")
+    return payload
+
+
+def _set_nvpmodel_mode(mode_id: int) -> dict[str, object]:
+    helper = _performance_helper()
+    completed = subprocess.run(
+        [
+            "sudo",
+            "-n",
+            str(helper),
+            "power-set",
+            "--mode-id",
+            str(int(mode_id)),
+        ],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=20.0,
+    )
+    if completed.returncode != 0:
+        output = "\n".join(
+            part.strip() for part in (completed.stdout, completed.stderr) if part.strip()
+        )
+        raise RuntimeError(
+            "Jetson performance helper power-set failed: "
+            + (output or f"exit {completed.returncode}")
+        )
+    try:
+        payload = json.loads(completed.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Jetson performance helper returned invalid power-set JSON") from exc
+    if not isinstance(payload, dict) or payload.get("mode_id") != int(mode_id):
+        raise RuntimeError("Jetson performance helper returned incomplete power-set state")
+    return payload
+
+
+class _NvpmodelGuard:
+    """Temporarily select one known Orin Nano Super power mode and restore it."""
+
+    def __init__(self, *, profile: str) -> None:
+        self.profile = str(profile)
+        self.before: dict[str, object] | None = None
+        self.active: dict[str, object] | None = None
+        self.after: dict[str, object] | None = None
+        self.changed = False
+        self.restored = False
+
+    def __enter__(self) -> "_NvpmodelGuard":
+        if self.profile == "current":
+            helper = _performance_helper()
+            if helper.is_file():
+                try:
+                    self.before = _query_nvpmodel()
+                    self.active = dict(self.before)
+                except RuntimeError as exc:
+                    self.before = {"available": False, "reason": str(exc)}
+                    self.active = dict(self.before)
+            return self
+        if self.profile not in _NVP_MODEL_PROFILES:
+            raise ValueError(f"unknown nvpmodel profile: {self.profile}")
+        helper = _performance_helper()
+        if not helper.is_file():
+            raise RuntimeError(
+                "--nvpmodel-profile requires the installed SmartCampus Jetson performance helper"
+            )
+
+        expected = _NVP_MODEL_PROFILES[self.profile]
+        expected_mode = int(expected["mode_id"])
+        self.before = _query_nvpmodel()
+        try:
+            if int(self.before["mode_id"]) != expected_mode:
+                self.changed = True
+                _set_nvpmodel_mode(expected_mode)
+            self.active = _query_nvpmodel()
+            self._verify_expected(self.active)
+        except Exception:
+            if self.changed:
+                self._restore_original(best_effort=True)
+            raise
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        if not self.changed:
+            self.restored = True
+            self.after = dict(self.active or self.before or {}) or None
+            return
+        self._restore_original(best_effort=False)
+
+    def _verify_expected(self, snapshot: dict[str, object]) -> None:
+        expected = _NVP_MODEL_PROFILES[self.profile]
+        expected_mode = int(expected["mode_id"])
+        actual_mode = snapshot.get("mode_id")
+        if actual_mode != expected_mode:
+            raise RuntimeError(
+                f"nvpmodel mode verification failed: expected {expected_mode}, got {actual_mode}"
+            )
+        label = str(snapshot.get("label") or "").upper()
+        tokens = tuple(str(token).upper() for token in expected["label_tokens"])
+        if not label or not any(token in label for token in tokens):
+            raise RuntimeError(
+                f"nvpmodel label verification failed for {self.profile}: {snapshot.get('label')!r}"
+            )
+
+    def _restore_original(self, *, best_effort: bool) -> None:
+        if self.before is None:
+            return
+        original_mode = int(self.before["mode_id"])
+        try:
+            _set_nvpmodel_mode(original_mode)
+            self.after = _query_nvpmodel()
+            if self.after.get("mode_id") != original_mode:
+                raise RuntimeError(
+                    f"nvpmodel restore verification failed: expected {original_mode}, "
+                    f"got {self.after.get('mode_id')}"
+                )
+            self.restored = True
+        except Exception:
+            self.restored = False
+            if not best_effort:
+                raise
+
+    def summary(self) -> dict[str, object]:
+        return {
+            "requested_profile": self.profile,
+            "before": self.before,
+            "active": self.active,
+            "after": self.after,
+            "changed": self.changed,
+            "restored": self.restored,
+        }
 
 
 def _metric(report: dict[str, object], *path: str) -> float | None:
@@ -866,11 +1032,33 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "--gpu-profiles",
         nargs="+",
-        choices=("balanced", "boosted"),
-        default=["boosted"],
+        choices=(
+            "balanced", "boosted", "adaptive", "adaptive-wmark", "adaptive-ondemand", "turbo",
+            "maxn-gpu",
+        ),
+        default=["turbo"],
         help=(
             "Run the canonical full workload under the requested GPU clock profiles; "
-            "boosted is the production-equivalent default."
+            "boosted locks 816 MHz; adaptive variants test 816-918 MHz governors; "
+            "turbo locks 918 MHz; maxn-gpu locks 1020 MHz and requires MAXN_SUPER."
+        ),
+    )
+    parser.add_argument(
+        "--cpu-max-khz",
+        type=int,
+        default=1_728_000,
+        help="CPU maximum-frequency ceiling used by the reversible benchmark lease.",
+    )
+    parser.add_argument(
+        "--nvpmodel-profile",
+        choices=("current", "25w", "maxn-super"),
+        default="current",
+        help=(
+            "Temporarily select a known Orin Nano Super nvpmodel profile for the whole "
+            "benchmark and restore the exact prior mode afterward. 'maxn-super' is an "
+            "experimental CPU-headroom probe; the SmartCampus GPU lease still applies "
+            "the requested GPU profile. The 1020 MHz maxn-gpu profile is only valid "
+            "with MAXN_SUPER."
         ),
     )
     parser.add_argument("--runs-per-workload", type=int, default=1)
@@ -971,6 +1159,8 @@ def _replay_command(
         str(args.warmup_pairs),
         "--max-pairs",
         str(args.max_pairs),
+        "--cpu-max-khz",
+        str(args.cpu_max_khz),
         "--deferred-recognition-batch-size",
         str(args.deferred_recognition_batch_size),
         "--output",
@@ -1172,6 +1362,8 @@ def _gpu_sensitivity_evidence(
             mismatches.append(f"{label} EMC lock was not verified")
         if not profile_state.get("cpu_governors"):
             mismatches.append(f"{label} CPU governor state was not captured")
+        if not profile_state.get("cpu_max_mhz"):
+            mismatches.append(f"{label} CPU max-frequency state was not captured")
         timed_start = snapshot(report, "timed_start")
         timed_end = snapshot(report, "timed_end")
         for phase, timed_snapshot in (("start", timed_start), ("end", timed_end)):
@@ -1183,10 +1375,16 @@ def _gpu_sensitivity_evidence(
                 mismatches.append(f"{label} timed {phase} EMC clock was not captured")
             if not timed_snapshot.get("cpu_governors"):
                 mismatches.append(f"{label} timed {phase} CPU state was not captured")
+            if not timed_snapshot.get("cpu_max_mhz"):
+                mismatches.append(
+                    f"{label} timed {phase} CPU max-frequency state was not captured"
+                )
         if timed_start.get("emc_clock_mhz") != timed_end.get("emc_clock_mhz"):
             mismatches.append(f"{label} EMC clock changed during timed inference")
         if timed_start.get("cpu_governors") != timed_end.get("cpu_governors"):
             mismatches.append(f"{label} CPU governors changed during timed inference")
+        if timed_start.get("cpu_max_mhz") != timed_end.get("cpu_max_mhz"):
+            mismatches.append(f"{label} CPU max frequencies changed during timed inference")
 
     balanced_metadata = metadata(balanced_report)
     boosted_metadata = metadata(boosted_report)
@@ -1257,7 +1455,7 @@ def _gpu_sensitivity_evidence(
         ):
             mismatches.append(f"{label} frame accounting does not match sampling")
     for phase in ("timed_start", "timed_end"):
-        for field in ("emc_clock_mhz", "cpu_governors"):
+        for field in ("emc_clock_mhz", "cpu_governors", "cpu_max_mhz"):
             if snapshot(balanced_report, phase).get(field) != snapshot(
                 boosted_report, phase
             ).get(field):
@@ -1431,19 +1629,20 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     run_records: list[dict[str, object]] = []
     started_at = datetime.now(timezone.utc).isoformat()
     with _EngineGuard(manage_engine=bool(args.manage_engine)) as engine_guard:
-        for workload in workloads:
-            for face_path in args.face_paths:
-                for run_index in range(1, args.runs_per_workload + 1):
-                    for gpu_profile in _gpu_profile_order(args.gpu_profiles, run_index):
-                        run_records.append(
-                            _run_variant(
-                                args=args,
-                                workload=workload,
-                                gpu_profile=gpu_profile,
-                                face_path=face_path,
-                                run_index=run_index,
+        with _NvpmodelGuard(profile=str(args.nvpmodel_profile)) as nvpmodel_guard:
+            for workload in workloads:
+                for face_path in args.face_paths:
+                    for run_index in range(1, args.runs_per_workload + 1):
+                        for gpu_profile in _gpu_profile_order(args.gpu_profiles, run_index):
+                            run_records.append(
+                                _run_variant(
+                                    args=args,
+                                    workload=workload,
+                                    gpu_profile=gpu_profile,
+                                    face_path=face_path,
+                                    run_index=run_index,
+                                )
                             )
-                        )
     qualification_passed = bool(run_records) and all(
         bool((record.get("qualification") or {}).get("passed"))
         for record in run_records
@@ -1477,6 +1676,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "workload_count": len(workloads),
         "run_count": len(run_records),
         "gpu_profiles": list(args.gpu_profiles),
+        "nvpmodel": nvpmodel_guard.summary(),
         "profile_enabled": bool(args.profile),
         "gates_enforced": bool(args.enforce_gates),
         "qualification": {

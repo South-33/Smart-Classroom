@@ -179,6 +179,7 @@ def run_soak(
     rss_samples: list[tuple[float, float]] = []
     detector_p50_samples: list[tuple[float, float]] = []
     temperatures: list[float] = []
+    board_power_w: list[float] = []
     oc3_samples: list[int] = []
     batching_ratios: list[float] = []
     camera_restart_samples: dict[str, list[int]] = {"A": [], "B": []}
@@ -186,7 +187,7 @@ def run_soak(
     camera_connection_states: dict[str, list[str]] = {"A": [], "B": []}
     ring_no_free_slot_samples: dict[str, list[int]] = {"A": [], "B": []}
     adaface_runtimes: list[str] = []
-    yolo_models: list[str] = []
+    yolo_runtimes: list[str] = []
     memory_pressure_states: list[str] = []
     frame_indices = {"A": -1, "B": -1}
     unchanged_runs = {"A": 0, "B": 0}
@@ -271,9 +272,9 @@ def run_soak(
             adaface_runtime = health.get("adaface_runtime")
             if isinstance(adaface_runtime, str):
                 adaface_runtimes.append(adaface_runtime)
-            yolo_model = health.get("yolo_model")
-            if isinstance(yolo_model, str):
-                yolo_models.append(yolo_model)
+            yolo_runtime = health.get("yolo_runtime")
+            if isinstance(yolo_runtime, str):
+                yolo_runtimes.append(yolo_runtime)
             memory_pressure = health.get("memory_pressure")
             if isinstance(memory_pressure, str):
                 memory_pressure_states.append(memory_pressure)
@@ -295,6 +296,9 @@ def run_soak(
                 value = health.get(key)
                 if isinstance(value, (int, float)):
                     temperatures.append(float(value))
+            power = health.get("board_power_w")
+            if isinstance(power, (int, float)):
+                board_power_w.append(float(power))
             oc3 = health.get("oc3_count")
             if isinstance(oc3, int):
                 oc3_samples.append(oc3)
@@ -454,14 +458,15 @@ def run_soak(
             bool(batching_ratios) and statistics.median(batching_ratios) >= 0.99
         ),
         "temperature_below_70c": bool(temperatures) and max(temperatures) < 70.0,
+        "board_power_at_most_25w": bool(board_power_w) and max(board_power_w) <= 25.0,
         "available_memory_at_least_512_mib": bool(available_memory_mib)
         and min(available_memory_mib) >= 512.0,
         "memory_pressure_normal": bool(memory_pressure_states)
         and set(memory_pressure_states) == {"normal"},
         "adaface_tensorrt_active": bool(adaface_runtimes)
         and all(value.startswith("tensorrt-fp16/") for value in adaface_runtimes),
-        "yolo_tensorrt_active": bool(yolo_models)
-        and all(value.endswith(".engine") for value in yolo_models),
+        "yolo_tensorrt_active": bool(yolo_runtimes)
+        and set(yolo_runtimes) == {"tensorrt"},
     }
     return {
         "duration_seconds": round(time.monotonic() - started, 3),
@@ -519,6 +524,7 @@ def run_soak(
                 None if rss_growth_mib is None else round(rss_growth_mib, 3)
             ),
             "max_temperature_c": None if not temperatures else round(max(temperatures), 1),
+            "max_board_power_w": None if not board_power_w else round(max(board_power_w), 3),
             "oc3_start": None if not oc3_samples else oc3_samples[0],
             "oc3_end": None if not oc3_samples else oc3_samples[-1],
         },

@@ -26,6 +26,18 @@ def test_replay_applies_production_thread_limits_before_model_imports() -> None:
         assert os.environ[variable] == "1"
 
 
+def test_replay_exposes_guarded_918_mhz_turbo_profile() -> None:
+    assert BENCHMARK._GPU_PROFILE_CLOCK_MHZ["balanced"] == 612
+    assert BENCHMARK._GPU_PROFILE_CLOCK_MHZ["boosted"] == 816
+    assert BENCHMARK._GPU_PROFILE_CLOCK_MHZ["turbo"] == 918
+    assert BENCHMARK._GPU_PROFILE_CLOCK_MHZ["maxn-gpu"] == 1020
+    assert BENCHMARK._GPU_PROFILE_RANGES_MHZ == {
+        "adaptive": (816, 918),
+        "adaptive-wmark": (816, 918),
+        "adaptive-ondemand": (816, 918),
+    }
+
+
 def test_runtime_metadata_hashes_the_canonical_production_modules() -> None:
     metadata = BENCHMARK._runtime_metadata(
         SimpleNamespace(config=MODULE_PATH),

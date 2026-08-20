@@ -3,11 +3,19 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 import sys
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
 
-pytest.importorskip("fcntl")
+try:
+    import fcntl as _fcntl  # noqa: F401
+except ModuleNotFoundError:
+    fcntl_stub = ModuleType("fcntl")
+    fcntl_stub.LOCK_EX = 1  # type: ignore[attr-defined]
+    fcntl_stub.LOCK_UN = 2  # type: ignore[attr-defined]
+    fcntl_stub.flock = lambda *_args, **_kwargs: None  # type: ignore[attr-defined]
+    sys.modules["fcntl"] = fcntl_stub
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +36,12 @@ def profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     policy4.mkdir(parents=True)
     (policy0 / "scaling_governor").write_text("schedutil\n", encoding="utf-8")
     (policy4 / "scaling_governor").write_text("ondemand\n", encoding="utf-8")
+    for policy in (policy0, policy4):
+        (policy / "scaling_max_freq").write_text("1344000\n", encoding="utf-8")
+        (policy / "scaling_available_frequencies").write_text(
+            "729600 960000 1344000 1420800 1497600 1574400 1651200 1728000\n",
+            encoding="utf-8",
+        )
 
     gpu_root = tmp_path / "gpu"
     gpu_root.mkdir()
@@ -37,6 +51,7 @@ def profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         "306000000 612000000 816000000 918000000\n",
         encoding="utf-8",
     )
+    (gpu_root / "governor").write_text("nvhost_podgov\n", encoding="utf-8")
     emc_root = tmp_path / "emc"
     emc_root.mkdir()
     emc_cap = emc_root / "cap"
@@ -51,6 +66,7 @@ def profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(PROFILE, "GPU_MIN", gpu_root / "min_freq")
     monkeypatch.setattr(PROFILE, "GPU_MAX", gpu_root / "max_freq")
     monkeypatch.setattr(PROFILE, "GPU_AVAILABLE", gpu_root / "available_frequencies")
+    monkeypatch.setattr(PROFILE, "GPU_GOVERNOR", gpu_root / "governor")
     monkeypatch.setattr(PROFILE, "EMC_CAP", emc_cap)
     monkeypatch.setattr(PROFILE, "EMC_RATE", emc_rate)
     monkeypatch.setattr(PROFILE, "EMC_LOCK", emc_lock)
@@ -73,6 +89,15 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8").strip()
 
 
+def test_parse_nvpmodel_query_extracts_label_and_mode() -> None:
+    parsed = PROFILE.JetsonPerformanceProfile._parse_nvpmodel_query(
+        "NV Power Mode: MODE_25W\n1\n"
+    )
+
+    assert parsed["label"] == "MODE_25W"
+    assert parsed["mode_id"] == 1
+
+
 def test_activation_and_final_restore_are_exact(profile) -> None:
     profile.activate(101)
 
@@ -81,6 +106,8 @@ def test_activation_and_final_restore_are_exact(profile) -> None:
     assert _read(PROFILE.EMC_RATE) == "3199000000"
     assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_governor") == "performance"
     assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_governor") == "performance"
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_max_freq") == "1728000"
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_max_freq") == "1728000"
 
     profile.set_boost(101, enabled=True)
     assert _read(PROFILE.GPU_MIN) == "816000000"
@@ -95,7 +122,139 @@ def test_activation_and_final_restore_are_exact(profile) -> None:
     assert _read(PROFILE.BWMGR_HALT) == "0"
     assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_governor") == "schedutil"
     assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_governor") == "ondemand"
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_max_freq") == "1344000"
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_max_freq") == "1344000"
     assert not profile.state_path.exists()
+
+
+def test_maxn_super_ceiling_still_selects_816_mhz_boost(profile) -> None:
+    PROFILE.GPU_MAX.write_text("1020000000\n", encoding="utf-8")
+    PROFILE.GPU_AVAILABLE.write_text(
+        "306000000 612000000 816000000 918000000 1020000000\n",
+        encoding="utf-8",
+    )
+
+    profile.activate(101)
+    assert _read(PROFILE.GPU_MIN) == "612000000"
+    assert _read(PROFILE.GPU_MAX) == "612000000"
+
+    profile.set_boost(101, enabled=True)
+    assert _read(PROFILE.GPU_MIN) == "816000000"
+    assert _read(PROFILE.GPU_MAX) == "816000000"
+
+    profile.restore(101)
+    assert _read(PROFILE.GPU_MIN) == "306000000"
+    assert _read(PROFILE.GPU_MAX) == "1020000000"
+
+
+def test_experimental_gpu_frequency_requires_owner_and_allowlisted_step(profile) -> None:
+    profile.activate(101)
+
+    with pytest.raises(RuntimeError, match="does not own"):
+        profile.set_experimental_gpu_frequency(202, 918)
+    with pytest.raises(ValueError, match="not allowlisted"):
+        profile.set_experimental_gpu_frequency(101, 1111)
+
+    profile.set_experimental_gpu_frequency(101, 918)
+    assert _read(PROFILE.GPU_MIN) == "918000000"
+    assert _read(PROFILE.GPU_MAX) == "918000000"
+
+
+def test_1020_gpu_frequency_requires_maxn_super(profile, monkeypatch) -> None:
+    PROFILE.GPU_AVAILABLE.write_text(
+        "306000000 612000000 816000000 918000000 1020000000\n",
+        encoding="utf-8",
+    )
+    profile.activate(101)
+    monkeypatch.setattr(profile, "query_nvpmodel", lambda: {"mode_id": 1})
+    with pytest.raises(RuntimeError, match="requires MAXN_SUPER"):
+        profile.set_experimental_gpu_frequency(101, 1020)
+
+    monkeypatch.setattr(profile, "query_nvpmodel", lambda: {"mode_id": 2})
+    profile.set_experimental_gpu_frequency(101, 1020)
+    assert _read(PROFILE.GPU_MIN) == "1020000000"
+    assert _read(PROFILE.GPU_MAX) == "1020000000"
+
+
+def test_experimental_gpu_range_leaves_devfreq_room_between_816_and_918(profile) -> None:
+    profile.activate(101)
+
+    profile.set_experimental_gpu_range(101, 816, 918)
+
+    assert _read(PROFILE.GPU_MIN) == "816000000"
+    assert _read(PROFILE.GPU_MAX) == "918000000"
+
+    profile.restore(101)
+    assert _read(PROFILE.GPU_MIN) == "306000000"
+    assert _read(PROFILE.GPU_MAX) == "918000000"
+
+
+def test_experimental_cpu_max_is_reversible(profile) -> None:
+    profile.activate(101)
+
+    profile.set_experimental_cpu_max(101, 1_651_200)
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_max_freq") == "1651200"
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_max_freq") == "1651200"
+
+    profile.restore(101)
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_max_freq") == "1344000"
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_max_freq") == "1344000"
+
+
+def test_experimental_gpu_range_can_swap_and_restore_governor(profile) -> None:
+    profile.activate(101)
+
+    profile.set_experimental_gpu_range(101, 816, 918, governor="tegra_wmark")
+
+    assert _read(PROFILE.GPU_GOVERNOR) == "tegra_wmark"
+    profile.restore(101)
+    assert _read(PROFILE.GPU_GOVERNOR) == "nvhost_podgov"
+    assert _read(PROFILE.GPU_MIN) == "306000000"
+    assert _read(PROFILE.GPU_MAX) == "918000000"
+
+
+def test_activation_rejects_missing_1728_cpu_step_and_rolls_back(profile) -> None:
+    for policy_name in ("policy0", "policy4"):
+        (PROFILE.CPUFREQ_ROOT / policy_name / "scaling_available_frequencies").write_text(
+            "729600 960000 1344000\n",
+            encoding="utf-8",
+        )
+
+    with pytest.raises(RuntimeError, match="1728000 kHz is unavailable"):
+        profile.activate(101)
+
+    assert not profile.state_path.exists()
+    assert _read(PROFILE.GPU_MIN) == "306000000"
+    assert _read(PROFILE.GPU_MAX) == "918000000"
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy0" / "scaling_max_freq") == "1344000"
+    assert _read(PROFILE.CPUFREQ_ROOT / "policy4" / "scaling_max_freq") == "1344000"
+
+
+def test_power_mode_switch_refuses_an_active_clock_lease(profile) -> None:
+    profile.activate(101)
+
+    with pytest.raises(RuntimeError, match="release the SmartCampus performance lease"):
+        profile.set_nvpmodel_mode(2)
+
+
+def test_power_mode_switch_refuses_reboot_prompt(
+    profile, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    nvpmodel = tmp_path / "nvpmodel"
+    nvpmodel.write_text("stub", encoding="utf-8")
+    monkeypatch.setattr(PROFILE, "NVP_MODEL", nvpmodel)
+    monkeypatch.setattr(
+        PROFILE.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0,
+            stdout="NVPM WARN: Reboot required for changing to this power mode\n",
+            stderr="",
+        ),
+    )
+
+    with pytest.raises(RuntimeError, match="refusing an automated benchmark mode switch"):
+        profile.set_nvpmodel_mode(2)
 
 
 def test_multiple_owners_restore_only_on_final_release(profile) -> None:
