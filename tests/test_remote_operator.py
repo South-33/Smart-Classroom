@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import socket
 import threading
 import time
@@ -48,6 +49,7 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         ipc_dir=tmp_path,
         preview_fps=30.0,
         jpeg_quality=80,
+        recorder_status_path=tmp_path / "recorder-status.json",
     )
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     reader = None
@@ -55,6 +57,17 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         if control is not None:
             control.start()
         write_status({"state": "running", "pid": 123, "streams": {}}, ipc_dir=tmp_path)
+        (tmp_path / "recorder-status.json").write_text(
+            json.dumps(
+                {
+                    "mode": "background",
+                    "effective_fps": 2.0,
+                    "writer_drops": 0,
+                    "source_age_seconds": 0.02,
+                }
+            ),
+            encoding="utf-8",
+        )
         frame = np.zeros((48, 64, 3), dtype=np.uint8)
         frame[:, :, 1] = 180
         writer.publish(frame, frame_index=7)
@@ -71,6 +84,9 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         assert "cpu" in status["host_resources"]
         assert "gpu" in status["host_resources"]
         assert "services" in status["host_resources"]
+        assert status["recorder"]["mode"] == "background"
+        assert status["recorder"]["effective_fps"] == 2.0
+        assert status["recorder"]["age_seconds"] < 1.0
 
         reader = client.preview_reader("A")
         preview = _wait_for_preview(reader)

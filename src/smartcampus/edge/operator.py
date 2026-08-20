@@ -42,6 +42,7 @@ from .control import send_control_request
 from .kiosk_view import KioskView
 from .remote_client import RemoteOperatorClient
 from .remote_resources import HostResourceSampler
+from .recorder_status import read_recorder_status
 from ..preview_ipc import PreviewFrame, PreviewStreamReader, default_ipc_dir, read_status
 
 
@@ -566,15 +567,13 @@ class OperatorWindow(QMainWindow):
         pipeline = self._diagnostic_column(
             "Pipeline",
             [
-                ("throughput",        "Throughput"),
-                ("stage_batch_total", "Engine Compute / Batch"),
-                ("stage_yolo",        "1 · YOLO Detect (B2 batch)"),
-                ("stage_pose",        "2 · Pose work (amortized/batch)"),
-                ("stage_tracking",    "3 · Person tracker"),
-                ("stage_crop",        "4 · Face crop & filter"),
-                ("stage_adaface",     "5 · AdaFace embed (TRT)"),
-                ("stage_matching",    "6 · Identity match"),
-                ("stage_preview",     "7 · Preview & IPC publish"),
+                ("throughput",         "Cycle / Throughput"),
+                ("stage_batch_total",  "Hot Path / Batch"),
+                ("stage_model",        "Model Pipeline"),
+                ("stage_camera_prep",  "Camera Prep (parallel)"),
+                ("stage_recognition",  "Recognition / Identity"),
+                ("stage_recording",    "Recording Path"),
+                ("stage_background",   "Background / Sidecars"),
             ],
             value_font_size=16,
         )
@@ -635,7 +634,9 @@ class OperatorWindow(QMainWindow):
 
         intro = QLabel(
             "Current = mean over the last 2 s. p50/p95 = the last 30 s. "
-            "Rows marked WAIT are intentional cadence waits, not CPU compute.",
+            "Cycle Accounting is the exact outer wall-time partition. Model Substages are nested inside "
+            "Model Pipeline, so do not add them a second time. Rows marked WAIT are intentional cadence "
+            "waits, not CPU compute; Background/Sidecar rows are off the hot path.",
             objectName="hint",
         )
         intro.setWordWrap(True)
@@ -668,8 +669,13 @@ class OperatorWindow(QMainWindow):
             "b_ring_publish": (2.0, 5.0),
             "a_detector_prepare": (8.0, 12.0),
             "b_detector_prepare": (8.0, 12.0),
+            "cycle_wall": (34.0, 40.0),
             "batch_wait": (30.0, 45.0),
             "batch_total": (25.0, 33.3),
+            "batch_model": (25.0, 33.3),
+            "model_residual": (3.0, 8.0),
+            "batch_recording_hotpath": (4.0, 7.0),
+            "batch_other": (2.0, 5.0),
             "yolo_pre": (3.0, 5.0),
             "yolo_infer": (15.0, 25.0),
             "yolo_post": (2.0, 5.0),
@@ -702,37 +708,57 @@ class OperatorWindow(QMainWindow):
                 ],
             ),
             (
-                "PAIR + DETECTOR HOT PATH",
+                "CYCLE ACCOUNTING · EXACT WALL PARTITION",
                 [
+                    ("cycle_wall", "Full A+B cycle", "ms", "Exact scheduler wait + dispatched hot-path wall for the same batch. This is the honest 33.3 ms cadence number."),
                     ("batch_wait", "Fresh A+B pair / WAIT", "ms", "Scheduler sleeps until both cameras have a fresh prepared frame."),
-                    ("batch_total", "Engine compute / batch", "ms", "Main hot-path wall time after a fresh pair is dispatched."),
+                    ("batch_total", "Dispatch → frame release", "ms", "Exact main hot-path wall after a fresh pair is dispatched; excludes camera wait and background workers."),
+                    ("batch_manifest", "Batch metadata manifest", "ms", "Frame/timestamp contract metadata only; no pixel hashing/copy."),
+                    ("batch_model", "Model pipeline wall", "ms", "Exact process_model_batch wall covering detector, pose, tracking, recognition prepare/inline embed/resolve."),
+                    ("batch_exposure", "Exposure observe · A+B", "ms", "Sum of both per-stream exposure/metering decisions on this batch."),
+                    ("batch_preview_submit", "Preview queue submit · A+B", "ms", "Hot-path cost to hand the bounded preview to its latest-only worker; rendering/publish runs off-thread."),
+                    ("batch_recording_hotpath", "Recording prep + submit · A+B", "ms", "True 1080p→960×540 recording resize plus metadata/queue handoff for both cameras."),
+                    ("passage", "Passage reconciliation", "ms", "Model-free doorway/handoff bookkeeping after recognition state."),
+                    ("batch_other", "Other / instrumentation residual", "ms", "Exact hot-path remainder after the named partitions above. Growth here catches work that is otherwise invisible."),
+                ],
+            ),
+            (
+                "MODEL SUBSTAGES",
+                [
                     ("yolo_pre", "YOLO CUDA input prep", "ms", "Caller wall to enqueue/upload + BGR→RGB + HWC→CHW + FP16 normalize. Queued GPU work may finish inside the following synchronous TRT bucket; resize is already done above."),
                     ("yolo_infer", "YOLO TensorRT inference", "ms", "TensorRT detector execution for the B2 camera batch."),
                     ("yolo_post", "YOLO result decode/filter", "ms", "Copy/filter compact end-to-end detections after TensorRT."),
-                    ("pose_decode", "Pose decode", "ms", "Pose output decode / transfer work when pose candidates exist."),
+                    ("pose_decode", "RTMPose total", "ms", "Total top-down pose contribution including preprocess, accelerator inference, postprocess, and base result decode."),
+                    ("pose_pre", "RTMPose preprocess", "ms", "Crop/warp/input preparation for fresh pose instances."),
+                    ("pose_infer", "RTMPose accelerator", "ms", "CUDA/ONNX pose inference for fresh instances."),
+                    ("pose_post", "RTMPose postprocess", "ms", "Pose output decode/mapping after accelerator execution."),
+                    ("pose_fresh", "RTMPose fresh instances", "count", "Fresh person crops sent through RTMPose in the batch."),
+                    ("pose_cached", "RTMPose cached instances", "count", "Tracks reusing a recent pose result instead of another accelerator call."),
                     ("tracking", "Person tracking", "ms", "Per-stream tracker update after detector output."),
+                    ("recognition_prepare", "Recognition prepare", "ms", "Face opportunity/crop preparation across both streams."),
+                    ("inline_adaface", "Inline AdaFace", "ms", "Synchronous/direct-path embedding; production pose mode should usually be near zero."),
+                    ("recognition_resolve", "Recognition resolve", "ms", "Resolve prepared observations into per-track recognition state."),
+                    ("model_residual", "Model residual", "ms", "process_model_batch wall minus the named model substages. Useful for catching orchestration/copy work that regresses."),
                 ],
             ),
             (
                 "RECOGNITION + ACCESS",
                 [
-                    ("recognition_prepare", "Recognition prepare", "ms", "Face opportunity/crop preparation across both streams."),
-                    ("inline_adaface", "Inline AdaFace", "ms", "Synchronous/direct-path embedding; production pose mode should usually be near zero."),
-                    ("recognition_resolve", "Recognition resolve", "ms", "Resolve prepared observations into per-track recognition state."),
                     ("deferred_adaface", "Deferred AdaFace TRT", "ms", "Low-priority face embedding batch serviced only when no fresh detector batch is ready."),
                     ("deferred_matching", "Deferred identity match", "ms", "Identity state update after a deferred embedding batch."),
                     ("a_face_candidate", "A · face candidate prep", "ms", "Per-camera face candidate path."),
                     ("b_face_candidate", "B · face candidate prep", "ms", "Per-camera face candidate path."),
                     ("a_quality", "A · face quality gate", "ms", "Per-camera recognition quality scoring."),
                     ("b_quality", "B · face quality gate", "ms", "Per-camera recognition quality scoring."),
-                    ("passage", "Passage reconciliation", "ms", "Model-free doorway/handoff bookkeeping after recognition state."),
                     ("enrollment", "Enrollment GPU work", "ms", "Only runs in detector-idle GPU slots when enrollment work exists."),
                 ],
             ),
             (
-                "PUBLISH + TELEMETRY",
+                "BACKGROUND PUBLISH + TELEMETRY",
                 [
                     ("preview", "Preview render + IPC", "ms", "Background preview worker; does not sit in the detector hot path."),
+                    ("recording_prepare_frame", "Recording resize / camera", "ms", "Per-camera 1080p→960×540 resize measurement. The exact A+B hot contribution is shown in Cycle Accounting."),
+                    ("recording_publish", "Recording IPC publish", "ms", "Latest-only recording worker shared-memory + metadata publication; off the engine hot path."),
                     ("status", "Status snapshot publish", "ms", "Background JSON/status publisher; latest-only and intentionally off the hot path."),
                 ],
             ),
@@ -829,21 +855,36 @@ class OperatorWindow(QMainWindow):
             self._set_trace_metric(f"{prefix}_quality", stages.get("quality_ms"))
 
         for key, metric_name in (
+            ("cycle_wall", "batch_cycle_ms"),
             ("batch_wait", "batch_wait_ms"),
             ("batch_total", "batch_total_ms"),
+            ("batch_manifest", "batch_manifest_ms"),
+            ("batch_model", "batch_model_ms"),
+            ("batch_exposure", "batch_exposure_ms"),
+            ("batch_preview_submit", "batch_preview_submit_ms"),
+            ("batch_recording_hotpath", "batch_recording_hotpath_ms"),
+            ("batch_other", "batch_other_ms"),
             ("yolo_pre", "yolo_preprocess_ms"),
             ("yolo_infer", "yolo_inference_ms"),
             ("yolo_post", "yolo_postprocess_ms"),
             ("pose_decode", "pose_decode_ms"),
+            ("pose_pre", "pose_preprocess_ms"),
+            ("pose_infer", "pose_inference_ms"),
+            ("pose_post", "pose_postprocess_ms"),
+            ("pose_fresh", "pose_fresh_count"),
+            ("pose_cached", "pose_cached_count"),
             ("tracking", "tracking_ms"),
             ("recognition_prepare", "recognition_prepare_ms"),
             ("inline_adaface", "inline_adaface_ms"),
             ("recognition_resolve", "recognition_resolve_ms"),
+            ("model_residual", "batch_model_residual_ms"),
             ("deferred_adaface", "deferred_adaface_ms"),
             ("deferred_matching", "deferred_matching_ms"),
             ("passage", "passage_ms"),
             ("enrollment", "enrollment_ms"),
             ("preview", "preview_ms"),
+            ("recording_prepare_frame", "recording_prepare_ms"),
+            ("recording_publish", "recording_publish_ms"),
             ("status", "status_ms"),
         ):
             self._set_trace_metric(key, global_stages.get(metric_name))
@@ -1197,6 +1238,9 @@ class OperatorWindow(QMainWindow):
                 if status is not None and self.local_resource_sampler is not None:
                     status = dict(status)
                     status["host_resources"] = self.local_resource_sampler.snapshot()
+                    recorder = read_recorder_status(max_age_seconds=5.0)
+                    if recorder is not None:
+                        status["recorder"] = recorder
             else:
                 status = self.remote.get_status()
         except Exception:
@@ -1313,86 +1357,125 @@ class OperatorWindow(QMainWindow):
 
         # ─── PIPELINE ────────────────────────────────────────────────
 
-        # Throughput
+        def metric_value(name: str, field: str = "current_2s") -> float:
+            payload = stages.get(name) or {}
+            value = payload.get(field)
+            if value is None and field == "current_2s":
+                value = payload.get("p50_30s")
+            return float(value or 0.0)
+
+        def capture_value(slot: str, name: str) -> float:
+            capture = ((streams.get(slot) or {}).get("capture_health") or {}).get("capture_stages") or {}
+            payload = capture.get(name) or {}
+            value = payload.get("current_2s")
+            if value is None:
+                value = payload.get("p50_30s")
+            return float(value or 0.0)
+
         combined = sum(
             float(((streams.get(slot) or {}).get("processed") or {}).get("current_2s") or 0)
             for slot in ("A", "B")
         )
-        ratio_pct      = float(health.get("batching_ratio") or 0) * 100
-        uptime         = _duration(health.get("uptime_seconds"))
-        wait_p50       = _number((stages.get("batch_wait_ms") or {}).get("p50_30s"))
-        ratio_part     = amber(f"{ratio_pct:.0f}% paired") if ratio_pct < 95 else sec(f"{ratio_pct:.0f}% paired")
+        ratio_pct = float(health.get("batching_ratio") or 0) * 100
+        uptime = _duration(health.get("uptime_seconds"))
+        target_pair_fps = float(health.get("target_pair_fps") or 30.0)
+        budget = 1000.0 / max(1.0, target_pair_fps)
+        wait_cur = metric_value("batch_wait_ms")
+        hot_cur = metric_value("batch_total_ms")
+        cycle_metric = stages.get("batch_cycle_ms") or {}
+        cycle_cur_raw = cycle_metric.get("current_2s")
+        cycle_cur = float(cycle_cur_raw) if cycle_cur_raw is not None else wait_cur + hot_cur
+        cycle_p50 = cycle_metric.get("p50_30s")
+        cycle_p95 = cycle_metric.get("p95_30s")
+        slack = budget - cycle_cur
+        cycle_span = (
+            red(f"{cycle_cur:.1f} ms wall")
+            if slack < -2.0
+            else amber(f"{cycle_cur:.1f} ms wall")
+            if slack < 0.5
+            else v(f"{cycle_cur:.1f} ms wall")
+        )
+        ratio_part = amber(f"{ratio_pct:.0f}% paired") if ratio_pct < 95 else sec(f"{ratio_pct:.0f}% paired")
         self._metric(
             "throughput",
-            f"{v(f'{combined:.1f} FPS')}{SEP}{ratio_part}",
-            f"batch wait {v(wait_p50)} ms{SEP}up {v(uptime)}",
+            f"{cycle_span}{SEP}{v(f'{combined:.1f} FPS')}",
+            f"{v(f'{wait_cur:.1f}')} wait + {v(f'{hot_cur:.1f}')} hot = {v(f'{cycle_cur:.1f}')} ms"
+            f"{SEP}p50 {v(_number(cycle_p50))} · p95 {v(_number(cycle_p95))} ms"
+            f"{SEP}{ratio_part}{SEP}target {budget:.1f} ms{SEP}up {v(uptime)}",
         )
 
-        # End-to-End vs 33.3 ms budget
-        bs      = stages.get("batch_total_ms") or {}
-        b_cur   = bs.get("current_2s")
-        b_p50   = bs.get("p50_30s")
-        b_p95   = bs.get("p95_30s")
-        b_val   = b_cur if b_cur is not None else b_p50
-        budget  = 33.3
-        hr      = budget - float(b_val or 0) if b_val is not None else budget
-        lv      = red(f"{_number(b_val)} ms") if hr < 0 else amber(f"{_number(b_val)} ms") if hr < 5 else v(f"{_number(b_val)} ms")
-        hr_span = red(f"{hr:.1f} ms OVER") if hr < 0 else amber(f"+{hr:.1f} ms") if hr < 5 else sec(f"+{hr:.1f} ms")
+        # The hot-path partition is deliberately exact at the same per-batch
+        # accounting level. These current means should add back to batch_total.
+        manifest_cur = metric_value("batch_manifest_ms")
+        model_cur = metric_value("batch_model_ms")
+        exposure_cur = metric_value("batch_exposure_ms")
+        preview_submit_cur = metric_value("batch_preview_submit_ms")
+        recording_hot_cur = metric_value("batch_recording_hotpath_ms")
+        passage_cur = metric_value("passage_ms")
+        other_cur = metric_value("batch_other_ms")
+        bs = stages.get("batch_total_ms") or {}
         self._metric(
             "stage_batch_total",
-            f"{lv}{SEP}{hr_span}",
-            f"p50 {v(_number(b_p50))} ms{SEP}p95 {v(_number(b_p95))} ms{SEP}budget 33.3 ms",
+            f"{v(f'{hot_cur:.1f} ms')}{SEP}{sec('dispatch → release')}",
+            f"p50 {v(_number(bs.get('p50_30s')))} · p95 {v(_number(bs.get('p95_30s')))} ms{SEP}"
+            f"manifest {v(f'{manifest_cur:.1f}')} + model {v(f'{model_cur:.1f}')} + exposure {v(f'{exposure_cur:.1f}')} + "
+            f"preview submit {v(f'{preview_submit_cur:.1f}')} + recording {v(f'{recording_hot_cur:.1f}')} + "
+            f"passage {v(f'{passage_cur:.1f}')} + other {v(f'{other_cur:.1f}')} ms",
         )
 
-        # 1 · YOLO. Stage headlines share the same per-batch accounting basis
-        # as end-to-end compute. The actual detector-call latency stays visible
-        # in the subtitle because detection runs only on scheduled batches.
-        ys       = stages.get("yolo_ms") or {}
-        y_calls  = stages.get("yolo_call_ms") or {}
-        y_call   = y_calls.get("current_2s")
-        if y_call is None:
-            y_call = y_calls.get("p50_30s")
-        y_amort  = ys.get("current_2s")
-        det      = (stages.get("detection_count") or {}).get("current_2s")
-        pre      = _number((stages.get("yolo_preprocess_ms")  or {}).get("current_2s"))
-        trt      = _number((stages.get("yolo_inference_ms")   or {}).get("current_2s"))
-        post     = _number((stages.get("yolo_postprocess_ms") or {}).get("current_2s"))
+        # Model pipeline: this is the inner process_model_batch partition. It
+        # exposes the residual rather than pretending the named substages are
+        # a complete sum when orchestration/copy work grows.
+        yolo_cur = metric_value("yolo_ms")
+        pose_cur = metric_value("pose_decode_ms")
+        tracking_cur = metric_value("tracking_ms")
+        rec_prepare_cur = metric_value("recognition_prepare_ms")
+        inline_ada_cur = metric_value("inline_adaface_ms")
+        rec_resolve_cur = metric_value("recognition_resolve_ms")
+        model_other_cur = metric_value("batch_model_residual_ms")
+        det_cur = metric_value("detection_count")
+        pose_fresh = metric_value("pose_fresh_count")
+        pose_cached = metric_value("pose_cached_count")
         self._metric(
-            "stage_yolo",
-            f"{v(_number(y_amort))} ms{SEP}{sec(f'{_number(det, decimals=1)} persons/batch')}",
-            f"B2 call {v(_number(y_call))} ms · input prep {v(pre)} · inference path {v(trt)} · result {v(post)} ms",
+            "stage_model",
+            f"{v(f'{model_cur:.1f} ms')}{SEP}{sec(f'{det_cur:.1f} persons/batch')}",
+            f"YOLO {v(f'{yolo_cur:.1f}')} + RTMPose {v(f'{pose_cur:.1f}')} ({pose_fresh:.0f} fresh/{pose_cached:.0f} cached) + "
+            f"tracker {v(f'{tracking_cur:.1f}')} + rec prep {v(f'{rec_prepare_cur:.1f}')} + AdaFace {v(f'{inline_ada_cur:.1f}')} + "
+            f"resolve {v(f'{rec_resolve_cur:.1f}')} + other {v(f'{model_other_cur:.1f}')} ms",
         )
 
-        # 2 · Pose decode
-        ps    = stages.get("pose_decode_ms") or {}
-        p_cur = ps.get("current_2s")
-        p_val = p_cur if p_cur is not None else ps.get("p50_30s")
+        # Camera preparation is parallel work in the capture processes, so it
+        # must not be added to engine hot-path wall. Showing it still makes
+        # camera/USB/resize regressions obvious before they inflate batch wait.
+        camera_parts: dict[str, dict[str, float]] = {}
+        for slot in ("A", "B"):
+            camera_parts[slot] = {
+                "wait": capture_value(slot, "read_ms"),
+                "normalize": capture_value(slot, "normalize_ms"),
+                "ring": capture_value(slot, "shared_publish_ms"),
+                "detector": capture_value(slot, "detector_prepare_ms"),
+            }
+        camera_cpu = {
+            slot: parts["normalize"] + parts["ring"] + parts["detector"]
+            for slot, parts in camera_parts.items()
+        }
+        a_cpu_text = f"{camera_cpu['A']:.1f}"
+        b_cpu_text = f"{camera_cpu['B']:.1f}"
+        a_normalize_text = f"{camera_parts['A']['normalize']:.1f}"
+        b_normalize_text = f"{camera_parts['B']['normalize']:.1f}"
+        a_ring_text = f"{camera_parts['A']['ring']:.1f}"
+        b_ring_text = f"{camera_parts['B']['ring']:.1f}"
+        a_detector_text = f"{camera_parts['A']['detector']:.1f}"
+        b_detector_text = f"{camera_parts['B']['detector']:.1f}"
         self._metric(
-            "stage_pose",
-            f"{v(_number(p_val))} ms",
-            f"p50 {v(_number(ps.get('p50_30s')))} ms{SEP}p95 {v(_number(ps.get('p95_30s')))} ms",
+            "stage_camera_prep",
+            f"A {v(a_cpu_text)} ms{SEP}B {v(b_cpu_text)} ms",
+            f"normalize A/B {v(a_normalize_text)}/{v(b_normalize_text)} · "
+            f"ring {v(a_ring_text)}/{v(b_ring_text)} · "
+            f"detector prep {v(a_detector_text)}/{v(b_detector_text)} ms"
+            f"{SEP}capture WAIT {camera_parts['A']['wait']:.1f}/{camera_parts['B']['wait']:.1f} ms (parallel/normal)",
         )
 
-        # 3 · Person tracker
-        ts    = stages.get("tracking_ms") or {}
-        t_cur = ts.get("current_2s")
-        t_val = t_cur if t_cur is not None else ts.get("p50_30s")
-        active_value = (stages.get("tracker_active_count") or {}).get("current_2s")
-        lost_value = (stages.get("tracker_lost_count") or {}).get("current_2s")
-        act = _number(active_value, decimals=0)
-        lost = _number(lost_value, decimals=0)
-        lost_str = (
-            f" · {lost} lost"
-            if isinstance(lost_value, (int, float)) and float(lost_value) > 0.0
-            else ""
-        )
-        self._metric(
-            "stage_tracking",
-            f"{v(_number(t_val))} ms{SEP}{sec(f'{act} active{lost_str}')}",
-            f"p50 {v(_number(ts.get('p50_30s')))} ms{SEP}p95 {v(_number(ts.get('p95_30s')))} ms",
-        )
-
-        # 4 · Face crop & filter
         pose_attempts = 0
         pose_accepted = 0
         for slot in ("A", "B"):
@@ -1401,47 +1484,62 @@ class OperatorWindow(QMainWindow):
             pose_accepted += int(fp.get("pose_accepted") or 0)
         crop_cur = stream_cur("face_candidate_ms")
         qual_cur = stream_cur("quality_ms")
-        crop_total = crop_cur + qual_cur
+        match_cur = stream_cur("matching_ms")
+        deferred_ada_cur = metric_value("deferred_adaface_ms")
+        deferred_match_cur = metric_value("deferred_matching_ms")
+        enrollment = status.get("enrollment") or {}
+        id_count = int(enrollment.get("identity_count") or 0)
+        active_ids = int(enrollment.get("enabled_identity_count", id_count) or 0)
         self._metric(
-            "stage_crop",
-            f"{v(f'{crop_total:.1f}')} ms{SEP}{sec(f'{pose_accepted} faces passed')}",
-            f"crop {v(f'{crop_cur:.1f}')} ms{SEP}quality gate {v(f'{qual_cur:.1f}')} ms{SEP}{v(str(pose_attempts))} attempted",
+            "stage_recognition",
+            f"{v(str(pose_accepted))} faces passed{SEP}{sec(f'{active_ids}/{id_count} IDs active')}",
+            f"candidate {v(f'{crop_cur:.1f}')} · quality {v(f'{qual_cur:.1f}')} · inline Ada {v(f'{inline_ada_cur:.1f}')} · "
+            f"deferred Ada {v(f'{deferred_ada_cur:.1f}')} · deferred match {v(f'{deferred_match_cur:.1f}')} · live match {v(f'{match_cur:.1f}')} ms"
+            f"{SEP}{pose_attempts} face attempts",
         )
 
-        # 5 · AdaFace embed
-        ada_cur = stream_cur("adaface_ms")
-        ada_p50 = max(
-            float((((streams.get(s) or {}).get("stages") or {}).get("adaface_ms") or {}).get("p50_30s") or 0)
-            for s in ("A", "B")
-        )
+        recorder = status.get("recorder") or {}
+        recorder_mode = str(recorder.get("mode") or "unknown").upper()
+        recorder_fps = recorder.get("effective_fps")
+        source_size = health.get("recording_source_max_size") or []
+        if len(source_size) >= 2:
+            source_size_text = f"{int(source_size[0])}×{int(source_size[1])}"
+        else:
+            sizes = recorder.get("source_frame_sizes") or {}
+            first_size = sizes.get("A") or sizes.get("B") or []
+            source_size_text = (
+                f"{int(first_size[0])}×{int(first_size[1])}"
+                if len(first_size) >= 2
+                else "source --"
+            )
+        source_fps = health.get("recording_source_fps")
+        recording_resize_cur = metric_value("recording_prepare_ms")
+        recording_publish_cur = metric_value("recording_publish_ms")
+        writer_drops = int(recorder.get("writer_drops") or 0)
+        source_age = recorder.get("source_age_seconds")
+        fps_text = "--" if recorder_fps is None else f"{float(recorder_fps):.1f}"
+        source_age_text = "--" if source_age is None else f"{float(source_age):.2f}"
         self._metric(
-            "stage_adaface",
-            f"{v(f'{ada_cur:.1f}')} ms",
-            f"p50 {v(f'{ada_p50:.1f}')} ms{SEP}TensorRT FP16 (IR-101)",
+            "stage_recording",
+            f"{v(source_size_text)} source{SEP}{sec(f'{recorder_mode} {fps_text} FPS')}",
+            f"source {v(_number(source_fps))} FPS{SEP}hot A+B {v(f'{recording_hot_cur:.1f}')} ms{SEP}"
+            f"resize {v(f'{recording_resize_cur:.1f}')} ms/cam{SEP}IPC worker {v(f'{recording_publish_cur:.1f}')} ms/frame"
+            f"{SEP}drops {v(str(writer_drops))}{SEP}source age {v(source_age_text)} s",
         )
 
-        # 6 · Identity match
-        match_cur   = stream_cur("matching_ms")
-        enrollment  = status.get("enrollment") or {}
-        id_count    = int(enrollment.get("identity_count") or 0)
-        active_ids  = int(enrollment.get("enabled_identity_count", id_count) or 0)
-        passage     = status.get("passage") or {}
-        psg_pend    = passage.get("pending", 0)
-        psg_str     = f"{SEP}passage {v(f'{psg_pend} pending')}" if passage.get("enabled") and psg_pend else ""
+        preview_worker_cur = metric_value("preview_ms")
+        status_cur = metric_value("status_ms")
+        enrollment_cur = metric_value("enrollment_ms")
+        remote = status.get("remote_transport") or {}
+        remote_metrics = remote.get("metrics") or {}
+        remote_a = float((remote_metrics.get("encode_A_ms") or {}).get("current_2s") or 0.0)
+        remote_b = float((remote_metrics.get("encode_B_ms") or {}).get("current_2s") or 0.0)
         self._metric(
-            "stage_matching",
-            f"{v(f'{match_cur:.1f}')} ms{SEP}{sec(f'{active_ids}/{id_count} IDs active')}",
-            f"cosine similarity matching{psg_str}",
-        )
-
-        # 7 · Preview & IPC publish
-        exp_cur  = stream_cur("exposure_ms")
-        prev_cur = float((stages.get("preview_ms") or {}).get("current_2s") or 0)
-        prev_total = exp_cur + prev_cur
-        self._metric(
-            "stage_preview",
-            f"{v(f'{prev_total:.1f}')} ms",
-            f"exposure {v(f'{exp_cur:.1f}')} ms{SEP}preview IPC {v(f'{prev_cur:.1f}')} ms",
+            "stage_background",
+            f"preview {v(f'{preview_worker_cur:.1f}')} ms{SEP}status {v(f'{status_cur:.1f}')} ms",
+            f"record IPC {v(f'{recording_publish_cur:.1f}')} ms/frame{SEP}deferred Ada {v(f'{deferred_ada_cur:.1f}')} ms"
+            f"{SEP}enrollment {v(f'{enrollment_cur:.1f}')} ms{SEP}remote JPEG A/B {v(f'{remote_a:.1f}')}/{v(f'{remote_b:.1f}')} ms"
+            f"{SEP}{sec('off hot path / detector-idle only')}",
         )
 
         # ─── JETSON ──────────────────────────────────────────────────
@@ -1471,6 +1569,9 @@ class OperatorWindow(QMainWindow):
         rss        = _mib(health.get("process_rss_bytes"))
         cuda_alloc = _mib(health.get("pytorch_cuda_allocated_bytes"))
         cuda_peak  = _mib(health.get("pytorch_cuda_peak_reserved_bytes"))
+        swap_used  = _mib(health.get("swap_used_bytes"))
+        swap_total = _mib(health.get("swap_total_bytes"))
+        swap_pct   = f"{swap_used / swap_total * 100:.0f}%" if swap_used and swap_total else "0%"
         pres_part  = red(pressure.upper()) if pressure != "normal" else sec(pressure.upper())
         mem_pct_span = sec(f"({mem_pct} used)")
         self._metric(
@@ -1478,7 +1579,8 @@ class OperatorWindow(QMainWindow):
             f"{v(_number(mem_free, decimals=0))} MiB free{SEP}{pres_part} {mem_pct_span}",
             f"used {v(_number(mem_used, decimals=0))} / {v(_number(mem_total, decimals=0))} MiB"
             f"{SEP}RSS {v(_number(rss, decimals=0))} MiB"
-            f"{SEP}CUDA {v(_number(cuda_alloc, decimals=0))}/{v(_number(cuda_peak, decimals=0))} MiB",
+            f"{SEP}CUDA {v(_number(cuda_alloc, decimals=0))}/{v(_number(cuda_peak, decimals=0))} MiB"
+            f"{SEP}swap {v(_number(swap_used, decimals=0))}/{v(_number(swap_total, decimals=0))} MiB ({swap_pct})",
         )
 
         # Thermals – amber > 65 °C, red > 72 °C
@@ -1493,16 +1595,17 @@ class OperatorWindow(QMainWindow):
             f"thermal headroom {v(f'{hr_t:+.1f}')} °C (target < 70 °C)",
         )
 
-        # Clocks & throttle – OC3 shown as plain info, no alarm colouring
+        # Clocks & throttle – keep clock/power information together. Swap is
+        # memory pressure and belongs in the memory card above.
         gpu_clock  = health.get("gpu_clock_hz")
+        emc_clock  = health.get("emc_clock_hz")
+        board_power = health.get("board_power_w")
         oc3_raw    = health.get("oc3_count", "--")
-        swap_used  = _mib(health.get("swap_used_bytes"))
-        swap_total = _mib(health.get("swap_total_bytes"))
-        swap_pct   = f"{swap_used / swap_total * 100:.0f}%" if swap_used and swap_total else "0%"
         self._metric(
             "jetson_clock",
             f"{v(_number(float(gpu_clock) / 1_000_000 if gpu_clock else None, decimals=0))} MHz{SEP}{sec(f'OC3 {oc3_raw}')}",
-            f"swap {v(_number(swap_used, decimals=0))} / {v(_number(swap_total, decimals=0))} MiB ({swap_pct} used)",
+            f"EMC {v(_number(float(emc_clock) / 1_000_000 if emc_clock else None, decimals=0))} MHz"
+            f"{SEP}board {v(_number(board_power))} W",
         )
         self._update_live_resources(status.get("host_resources") or {})
 

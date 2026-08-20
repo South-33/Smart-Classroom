@@ -19,6 +19,7 @@ import cv2
 from .contracts import MAX_CONTROL_MESSAGE_BYTES, ControlRequest
 from .control import send_control_request
 from .metrics import MetricSet, RollingRate
+from .recorder_status import read_recorder_status
 from .remote_protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from .remote_resources import HostResourceSampler
 from ..preview_ipc import PreviewStreamReader, default_ipc_dir, read_status
@@ -199,12 +200,14 @@ class RemoteOperatorServer:
         preview_fps: float = DEFAULT_PREVIEW_FPS,
         jpeg_quality: int = DEFAULT_JPEG_QUALITY,
         token: str = "",
+        recorder_status_path: Path | None = None,
     ) -> None:
         self.host = host
         self.port = int(port)
         self.ipc_dir = Path(ipc_dir)
         self.control_path = self.ipc_dir / "control.sock"
         self.token = str(token or "")
+        self.recorder_status_path = recorder_status_path
         self.previews = RemotePreviewEncoder(
             ipc_dir=self.ipc_dir,
             fps=preview_fps,
@@ -272,6 +275,12 @@ class RemoteOperatorServer:
                         status = dict(status)
                         status["host_resources"] = owner.resources.snapshot()
                         status["remote_transport"] = owner.previews.metrics_snapshot()
+                        recorder = read_recorder_status(
+                            path=owner.recorder_status_path,
+                            max_age_seconds=5.0,
+                        )
+                        if recorder is not None:
+                            status["recorder"] = recorder
                         self._send_json(200, status)
                     return
                 if parsed.path.startswith("/api/v1/stream/"):

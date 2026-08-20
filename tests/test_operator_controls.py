@@ -69,3 +69,114 @@ def test_identity_checkbox_sends_one_non_destructive_toggle(tmp_path: Path) -> N
     finally:
         window.close()
         app.processEvents()
+
+
+def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = OperatorWindow(ipc_dir=tmp_path / "ipc")
+
+    def metric(current: float, p50: float | None = None, p95: float | None = None):
+        return {
+            "current_2s": current,
+            "p50_30s": current if p50 is None else p50,
+            "p95_30s": current if p95 is None else p95,
+        }
+
+    capture_stages = {
+        "read_ms": metric(33.0),
+        "normalize_ms": metric(0.2),
+        "shared_publish_ms": metric(0.8),
+        "detector_prepare_ms": metric(1.1),
+    }
+    stream = {
+        "processed": {"current_2s": 30.0},
+        "capture_health": {"capture_stages": capture_stages},
+        "stages": {
+            "face_candidate_ms": metric(0.1),
+            "quality_ms": metric(0.2),
+            "matching_ms": metric(0.1),
+        },
+        "face_path": {"pose_attempts": 10, "pose_accepted": 8},
+    }
+    stages = {
+        "batch_cycle_ms": metric(33.3, 33.2, 33.8),
+        "batch_wait_ms": metric(20.1),
+        "batch_total_ms": metric(13.2, 13.0, 16.0),
+        "batch_manifest_ms": metric(0.1),
+        "batch_model_ms": metric(9.2),
+        "batch_model_residual_ms": metric(0.2),
+        "batch_exposure_ms": metric(0.5),
+        "batch_preview_submit_ms": metric(0.1),
+        "batch_recording_hotpath_ms": metric(2.1),
+        "batch_other_ms": metric(1.1),
+        "passage_ms": metric(0.1),
+        "yolo_ms": metric(8.4),
+        "pose_decode_ms": metric(0.0),
+        "pose_fresh_count": metric(0.0),
+        "pose_cached_count": metric(0.0),
+        "tracking_ms": metric(0.4),
+        "recognition_prepare_ms": metric(0.1),
+        "inline_adaface_ms": metric(0.0),
+        "recognition_resolve_ms": metric(0.1),
+        "detection_count": metric(0.3),
+        "recording_prepare_ms": metric(1.0),
+        "recording_publish_ms": metric(0.3),
+        "preview_ms": metric(0.5),
+        "status_ms": metric(0.2),
+        "deferred_adaface_ms": metric(0.0),
+        "deferred_matching_ms": metric(0.0),
+        "enrollment_ms": metric(0.0),
+    }
+    try:
+        window._update_health(
+            {
+                "pid": 123,
+                "state": "running",
+                "streams": {"A": stream, "B": stream},
+                "health": {
+                    "global_stages": stages,
+                    "batching_ratio": 1.0,
+                    "target_pair_fps": 30.0,
+                    "uptime_seconds": 60.0,
+                    "recording_source_max_size": [960, 540],
+                    "recording_source_fps": 30.0,
+                },
+                "enrollment": {
+                    "identity_count": 1,
+                    "enabled_identity_count": 1,
+                },
+                "recorder": {
+                    "mode": "background",
+                    "effective_fps": 2.0,
+                    "writer_drops": 0,
+                    "source_age_seconds": 0.03,
+                },
+            }
+        )
+
+        cycle_value, cycle_detail = window.metrics["throughput"]
+        assert "33.3 ms wall" in cycle_value.text()
+        assert "20.1" in cycle_detail.text()
+        assert "13.2" in cycle_detail.text()
+        assert "33.3" in cycle_detail.text()
+
+        _hot_value, hot_detail = window.metrics["stage_batch_total"]
+        assert "manifest" in hot_detail.text()
+        assert "recording" in hot_detail.text()
+        assert "other" in hot_detail.text()
+
+        model_value, model_detail = window.metrics["stage_model"]
+        assert "9.2 ms" in model_value.text()
+        assert "RTMPose" in model_detail.text()
+        assert "other" in model_detail.text()
+
+        recording_value, recording_detail = window.metrics["stage_recording"]
+        assert "960×540" in recording_value.text()
+        assert "BACKGROUND 2.0 FPS" in recording_value.text()
+        assert "drops" in recording_detail.text()
+
+        _background_value, background_detail = window.metrics["stage_background"]
+        assert "off hot path" in background_detail.text()
+    finally:
+        window.close()
+        app.processEvents()

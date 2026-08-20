@@ -375,6 +375,11 @@ class ProductionEngine:
                 "yolo_inference_ms",
                 "yolo_postprocess_ms",
                 "pose_decode_ms",
+                "pose_preprocess_ms",
+                "pose_inference_ms",
+                "pose_postprocess_ms",
+                "pose_fresh_count",
+                "pose_cached_count",
                 "tracking_ms",
                 "recognition_prepare_ms",
                 "inline_adaface_ms",
@@ -384,8 +389,16 @@ class ProductionEngine:
                 "detection_count",
                 "tracker_active_count",
                 "tracker_lost_count",
+                "batch_cycle_ms",
                 "batch_total_ms",
                 "batch_wait_ms",
+                "batch_manifest_ms",
+                "batch_model_ms",
+                "batch_model_residual_ms",
+                "batch_exposure_ms",
+                "batch_preview_submit_ms",
+                "batch_recording_hotpath_ms",
+                "batch_other_ms",
                 "preview_ms",
                 "recording_prepare_ms",
                 "recording_publish_ms",
@@ -712,6 +725,7 @@ class ProductionEngine:
             # so it must describe the current batch rather than only refreshing
             # when static stream shapes change. Building it is metadata-only and
             # does not hash or copy frame pixels.
+            manifest_started = time.perf_counter()
             self._last_model_batch_input = build_model_batch_input_manifest(
                 frames=[packet.frame for packet in packets],
                 stream_indices=stream_indices,
@@ -720,6 +734,8 @@ class ProductionEngine:
                 timestamps_ms=[packet.captured_at * 1000.0 for packet in packets],
                 frame_rates=[self.scheduler.nominal_fps[packet.slot_id] for packet in packets],
             )
+            manifest_ms = (time.perf_counter() - manifest_started) * 1000.0
+            model_started = time.perf_counter()
             processed = process_model_batch(
                 self.tracker,
                 [packet.frame for packet in packets],
@@ -733,6 +749,7 @@ class ProductionEngine:
                     for packet in packets
                 ],
             )
+            model_ms = (time.perf_counter() - model_started) * 1000.0
             # YOLO must describe model prediction only. track_frames also
             # performs pose transfer and tracking; timing that entire call
             # here double-counted tracking in the operator diagnostics.
@@ -744,10 +761,44 @@ class ProductionEngine:
                 if value is not None:
                     self.global_metrics.add(f"yolo_{component}_ms", value)
             self.global_metrics.add("pose_decode_ms", self.tracker.last_pose_decode_ms)
+            self.global_metrics.add(
+                "pose_preprocess_ms",
+                float(getattr(self.tracker, "last_topdown_pose_preprocess_ms", 0.0)),
+            )
+            self.global_metrics.add(
+                "pose_inference_ms",
+                float(getattr(self.tracker, "last_topdown_pose_inference_ms", 0.0)),
+            )
+            self.global_metrics.add(
+                "pose_postprocess_ms",
+                float(getattr(self.tracker, "last_topdown_pose_postprocess_ms", 0.0)),
+            )
+            self.global_metrics.add(
+                "pose_fresh_count",
+                float(getattr(self.tracker, "last_topdown_pose_fresh_instances", 0)),
+            )
+            self.global_metrics.add(
+                "pose_cached_count",
+                float(getattr(self.tracker, "last_topdown_pose_cached_instances", 0)),
+            )
             self.global_metrics.add("tracking_ms", self.tracker.last_tracking_ms)
             self.global_metrics.add("recognition_prepare_ms", processed.prepare_ms)
             self.global_metrics.add("inline_adaface_ms", processed.adaface_ms)
             self.global_metrics.add("recognition_resolve_ms", processed.matching_ms)
+            self.global_metrics.add("batch_manifest_ms", manifest_ms)
+            self.global_metrics.add("batch_model_ms", model_ms)
+            known_model_ms = (
+                float(self.tracker.last_predict_ms)
+                + float(self.tracker.last_pose_decode_ms)
+                + float(self.tracker.last_tracking_ms)
+                + float(processed.prepare_ms)
+                + float(processed.adaface_ms)
+                + float(processed.matching_ms)
+            )
+            self.global_metrics.add(
+                "batch_model_residual_ms",
+                max(0.0, model_ms - known_model_ms),
+            )
             self.global_metrics.add(
                 "detection_count",
                 sum(self.tracker.last_detection_counts),
@@ -789,6 +840,9 @@ class ProductionEngine:
                 stream.stage_metrics.add("quality_ms", item.quality_ms)
 
             any_person = False
+            batch_exposure_ms = 0.0
+            batch_preview_submit_ms = 0.0
+            batch_recording_hotpath_ms = 0.0
             total_candidate_count = sum(
                 len(item.candidates) for item in processed.prepared
             )
@@ -815,10 +869,12 @@ class ProductionEngine:
                     captured_at=packet.captured_at,
                     frame_id=packet.frame_index,
                 )
+                exposure_ms = (time.perf_counter() - exposure_started) * 1000.0
                 stream.stage_metrics.add(
                     "exposure_ms",
-                    (time.perf_counter() - exposure_started) * 1000.0,
+                    exposure_ms,
                 )
+                batch_exposure_ms += exposure_ms
                 stream.latest_snapshots = snapshots
                 stream.latest_frame_index = packet.frame_index
                 stream.latest_captured_at = packet.captured_at
@@ -844,6 +900,7 @@ class ProductionEngine:
                     if preview_lease is not None:
                         preview_lease.release()
                         preview_lease = None
+                preview_submit_started = time.perf_counter()
                 self.preview.submit(
                     PreviewItem(
                         slot_id=packet.slot_id,
@@ -856,6 +913,9 @@ class ProductionEngine:
                         copy_frame=preview_copy_frame,
                     )
                 )
+                batch_preview_submit_ms += (
+                    time.perf_counter() - preview_submit_started
+                ) * 1000.0
                 # Recording gets a genuinely higher-detail source than the
                 # 640-wide detector/display preview.  A 1920x1080 camera frame
                 # halves cleanly to 960x540 on the Orin in well under 1 ms in
@@ -864,7 +924,8 @@ class ProductionEngine:
                 # result to a latest-only publisher so shared-memory I/O and
                 # metadata serialization remain off the inference thread.
                 assert self.recording_preview is not None
-                recording_started = time.perf_counter()
+                recording_hotpath_started = time.perf_counter()
+                recording_started = recording_hotpath_started
                 recording_frame, _recording_scale = resize_preview(
                     packet.frame,
                     max_width=RECORDING_MAX_WIDTH,
@@ -886,13 +947,36 @@ class ProductionEngine:
                         },
                     )
                 )
-            self._service_passage(prepared)
-            self.performance.notify_person_activity(any_person)
+                batch_recording_hotpath_ms += (
+                    time.perf_counter() - recording_hotpath_started
+                ) * 1000.0
+            self.global_metrics.add("batch_exposure_ms", batch_exposure_ms)
+            self.global_metrics.add("batch_preview_submit_ms", batch_preview_submit_ms)
             self.global_metrics.add(
-                "batch_total_ms",
-                (time.perf_counter() - batch_started) * 1000.0,
+                "batch_recording_hotpath_ms",
+                batch_recording_hotpath_ms,
             )
+            passage_ms = self._service_passage(prepared)
+            self.performance.notify_person_activity(any_person)
             self._release_inflight_packets()
+            batch_total_ms = (time.perf_counter() - batch_started) * 1000.0
+            batch_accounted_ms = (
+                manifest_ms
+                + model_ms
+                + batch_exposure_ms
+                + batch_preview_submit_ms
+                + batch_recording_hotpath_ms
+                + passage_ms
+            )
+            self.global_metrics.add("batch_total_ms", batch_total_ms)
+            self.global_metrics.add(
+                "batch_cycle_ms",
+                (waited * 1000.0) + batch_total_ms,
+            )
+            self.global_metrics.add(
+                "batch_other_ms",
+                max(0.0, batch_total_ms - batch_accounted_ms),
+            )
             if not self.scheduler.has_ready_batch():
                 self._service_recognition_gpu()
             if not self.scheduler.has_ready_batch():
@@ -1031,10 +1115,10 @@ class ProductionEngine:
     def _service_passage(
         self,
         prepared: list[tuple[FramePacket, PreparedRecognition]],
-    ) -> None:
+    ) -> float:
         """Advance model-free handoff evidence and exact-track identity linkage."""
         if self.passage is None or self.production_config is None:
-            return
+            return 0.0
         started = time.perf_counter()
         observations: list[TrackObservation] = []
         snapshots_by_track: dict[tuple[str, int], RecognitionSnapshot] = {}
@@ -1109,10 +1193,8 @@ class ProductionEngine:
                     ),
                 )
 
-        self.global_metrics.add(
-            "passage_ms",
-            (time.perf_counter() - started) * 1000.0,
-        )
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        self.global_metrics.add("passage_ms", elapsed_ms)
         if emitted:
             logger.info(
                 "passage %s",
@@ -1124,6 +1206,7 @@ class ProductionEngine:
                     separators=(",", ":"),
                 ),
             )
+        return elapsed_ms
 
     def _pairing_ratio(self) -> float:
         return 0.0 if not self.batch_count else self.paired_batch_count / self.batch_count

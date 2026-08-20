@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from ..preview_ipc import default_ipc_dir, read_status
 from .recording_ipc import RecordingFrame, RecordingStreamReader
+from .recorder_status import default_recorder_status_path
 from .recording import (
     DualPreviewRecorder,
     list_recordings,
@@ -87,11 +88,6 @@ def default_automatic_recordings_dir() -> Path:
         return second_ssd_mount / "automatic"
 
     return Path(__file__).resolve().parents[3] / "output" / "automatic_recordings"
-
-
-def default_recorder_status_path() -> Path:
-    return Path.home() / ".local" / "state" / "smartcampus" / "recorder" / "status.json"
-
 
 @dataclass(frozen=True, slots=True)
 class AutomaticRecordingPolicy:
