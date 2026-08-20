@@ -83,36 +83,36 @@ cat >"$bin_dir/smartcampus-engine" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-export PYTHONPATH=$(printf '%q' "$repo_root/src")
-exec $(printf '%q' "$python") -m smartcampus.edge.run --config config.json
+export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
+exec $(printf '%q' "$python") -m smartcampus.runtime.run --config config.json
 EOF
 
 cat >"$bin_dir/smartcampus-recorder" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-export PYTHONPATH=$(printf '%q' "$repo_root/src")
+export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
 settings="\$HOME/.config/smartcampus/recorder.env"
 if [[ -f "\$settings" ]]; then
   set -a
   source "\$settings"
   set +a
 fi
-exec $(printf '%q' "$python") -m smartcampus.edge.automatic_recording
+exec $(printf '%q' "$python") -m smartcampus.runtime.automatic_recording
 EOF
 
 cat >"$bin_dir/smartcampus-remote" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-export PYTHONPATH=$(printf '%q' "$repo_root/src")
+export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
 settings="\$HOME/.config/smartcampus/remote.env"
 if [[ -f "\$settings" ]]; then
   set -a
   source "\$settings"
   set +a
 fi
-exec $(printf '%q' "$python") -m smartcampus.edge.remote_server \\
+exec $(printf '%q' "$python") -m smartcampus.runtime.remote_server \\
   --host "\${SMARTCAMPUS_REMOTE_HOST:-tailscale}" \\
   --port "\${SMARTCAMPUS_REMOTE_PORT:-8765}" \\
   --preview-fps "\${SMARTCAMPUS_REMOTE_PREVIEW_FPS:-30}" \\
@@ -123,7 +123,7 @@ cat >"$bin_dir/smartcampus-kiosk" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-export PYTHONPATH=$(printf '%q' "$repo_root/src")
+export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
 settings="\$HOME/.config/smartcampus/kiosk.env"
 [[ ! -f "\$settings" ]] || source "\$settings"
 output="\${SMARTCAMPUS_KIOSK_OUTPUT:-}"
@@ -131,7 +131,7 @@ output_rotation="\${SMARTCAMPUS_KIOSK_OUTPUT_ROTATION:-normal}"
 if [[ -n "\$output" ]]; then
   /usr/bin/xrandr --output "\$output" --rotate "\$output_rotation"
 fi
-exec $(printf '%q' "$python") -m client.kiosk \\
+exec $(printf '%q' "$python") -m ui.desktop.kiosk \\
   --width "\${SMARTCAMPUS_KIOSK_WIDTH:-600}" \\
   --height "\${SMARTCAMPUS_KIOSK_HEIGHT:-1024}" \\
   --refresh-fps "\${SMARTCAMPUS_KIOSK_REFRESH_FPS:-30}"
@@ -177,10 +177,10 @@ cat >"$bin_dir/smartcampus-operator" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
-export PYTHONPATH=$(printf '%q' "$repo_root/src")
+export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
 for _attempt in \$(seq 1 50); do
   if DISPLAY=:1 /usr/bin/xdpyinfo >/dev/null 2>&1; then
-    exec $(printf '%q' "$python") -m client.operator
+    exec $(printf '%q' "$python") -m ui.desktop.operator
   fi
   sleep 0.1
 done

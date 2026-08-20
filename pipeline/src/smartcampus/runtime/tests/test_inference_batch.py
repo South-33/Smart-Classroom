@@ -1,0 +1,200 @@
+from types import SimpleNamespace
+
+import numpy as np
+
+from smartcampus.runtime.inference_batch import (
+    PRODUCTION_BATCH_EXECUTION_CONTRACT,
+    RecognitionWorkScheduler,
+    build_model_batch_contract,
+    build_model_batch_input_manifest,
+    process_model_batch,
+    validate_model_batch_contract,
+)
+
+
+class _Tracker:
+    def __init__(self, events: list[str]) -> None:
+        self.events = events
+
+    def track_frames(self, frames, *, stream_indices):
+        self.events.append(f"track:{len(frames)}:{list(stream_indices)}")
+        return [SimpleNamespace(person_tracks=[]) for _ in frames]
+
+
+class _Pipeline:
+    def __init__(self, events: list[str], candidates: int) -> None:
+        self.events = events
+        self.candidates = candidates
+
+    def prepare(self, frame, tracks, *, frame_index, timestamp_ms):
+        self.events.append(f"prepare:{frame_index}:{timestamp_ms}")
+        prepared = SimpleNamespace(candidates=[])
+        prepared.candidates = [SimpleNamespace(detection=object()) for _ in range(self.candidates)]
+        return prepared
+
+    def resolve(self, prepared, observations):
+        self.events.append(f"resolve:{len(observations)}")
+        return ["snapshot"]
+
+
+class _BudgetedPipeline(_Pipeline):
+    def prepare(
+        self,
+        frame,
+        tracks,
+        *,
+        frame_index,
+        timestamp_ms,
+        face_attempt_budget,
+    ):
+        self.events.append(f"prepare:{frame_index}:{face_attempt_budget}")
+        count = min(self.candidates, int(face_attempt_budget))
+        return SimpleNamespace(
+            candidates=[SimpleNamespace(detection=object()) for _ in range(count)],
+            face_attempts=count,
+        )
+
+
+class _Embedder:
+    def __init__(self, events: list[str]) -> None:
+        self.events = events
+
+    def embed_detections_batch(self, detections):
+        self.events.append(f"embed:{len(detections)}")
+        return [object() for _ in detections]
+
+
+def test_shared_batch_path_preserves_production_order_and_cross_stream_batching() -> None:
+    events: list[str] = []
+    result = process_model_batch(
+        _Tracker(events),
+        [np.zeros((2, 2, 3), dtype=np.uint8), np.zeros((2, 2, 3), dtype=np.uint8)],
+        [0, 1],
+        [_Pipeline(events, 1), _Pipeline(events, 2)],
+        _Embedder(events),
+        [10, 10],
+        [100.0, 100.0],
+    )
+
+    assert events == [
+        "track:2:[0, 1]",
+        "prepare:10:100.0",
+        "prepare:10:100.0",
+        "embed:3",
+        "resolve:1",
+        "resolve:2",
+    ]
+    assert len(result.tracked) == 2
+    assert [len(item.candidates) for item in result.prepared] == [1, 2]
+    assert len(result.snapshots) == 2
+
+
+def test_shared_batch_path_does_not_call_embedder_for_empty_candidate_batch() -> None:
+    events: list[str] = []
+    process_model_batch(
+        _Tracker(events),
+        [np.zeros((2, 2, 3), dtype=np.uint8)],
+        [0],
+        [_Pipeline(events, 0)],
+        _Embedder(events),
+        [1],
+        [10.0],
+    )
+
+    assert events == [
+        "track:1:[0]",
+        "prepare:1:10.0",
+        "resolve:0",
+    ]
+
+
+def test_recognition_budget_rotates_one_attempt_across_camera_streams() -> None:
+    events: list[str] = []
+    scheduler = RecognitionWorkScheduler(max_face_attempts_per_batch=1)
+    pipelines = [_BudgetedPipeline(events, 1), _BudgetedPipeline(events, 1)]
+    frames = [
+        np.zeros((2, 2, 3), dtype=np.uint8),
+        np.zeros((2, 2, 3), dtype=np.uint8),
+    ]
+
+    first = process_model_batch(
+        _Tracker(events),
+        frames,
+        [0, 1],
+        pipelines,
+        _Embedder(events),
+        [1, 1],
+        [10.0, 10.0],
+        recognition_scheduler=scheduler,
+    )
+    second = process_model_batch(
+        _Tracker(events),
+        frames,
+        [0, 1],
+        pipelines,
+        _Embedder(events),
+        [2, 2],
+        [20.0, 20.0],
+        recognition_scheduler=scheduler,
+    )
+
+    assert [len(item.candidates) for item in first.prepared] == [1, 0]
+    assert [len(item.candidates) for item in second.prepared] == [0, 1]
+    assert events.count("embed:1") == 2
+
+
+def test_model_batch_contract_records_adapter_and_exact_input_shape() -> None:
+    contract = build_model_batch_contract(
+        adapter_name="offline-replay",
+        stream_order=("A", "B"),
+        stream_indices=(0, 1),
+        frame_rates=(30.0, 30.0),
+        face_path_mode="scrfd",
+        config_sha256="config",
+        adapter_source_sha256="adapter",
+        shared_module_sha256="shared",
+        warmup_policy="warmup",
+        reset_policy="reset",
+        synchronization_policy="sync",
+    )
+    validate_model_batch_contract(
+        contract,
+        expected_adapter="offline-replay",
+        expected_stream_order=("A", "B"),
+    )
+    assert contract["contract_id"] == PRODUCTION_BATCH_EXECUTION_CONTRACT
+    assert contract["contract_ok"] is True
+
+    manifest = build_model_batch_input_manifest(
+        frames=[
+            np.zeros((4, 6, 3), dtype=np.uint8),
+            np.zeros((4, 6, 3), dtype=np.uint8),
+        ],
+        stream_indices=(0, 1),
+        stream_order=("A", "B"),
+        frame_indices=(12, 13),
+        timestamps_ms=(400.0, 433.3),
+        frame_rates=(30.0, 30.0),
+    )
+    assert manifest["pixel_format"] == "BGR/uint8/HWC"
+    assert manifest["frame_specs"] == [
+        {"shape": [4, 6, 3], "dtype": "uint8", "contiguous": True},
+        {"shape": [4, 6, 3], "dtype": "uint8", "contiguous": True},
+    ]
+    assert isinstance(manifest["input_digest"], str)
+
+    next_manifest = build_model_batch_input_manifest(
+        frames=[
+            np.zeros((4, 6, 3), dtype=np.uint8),
+            np.zeros((4, 6, 3), dtype=np.uint8),
+        ],
+        stream_indices=(0, 1),
+        stream_order=("A", "B"),
+        frame_indices=(14, 15),
+        timestamps_ms=(466.6, 499.9),
+        frame_rates=(30.0, 30.0),
+    )
+    assert next_manifest["frame_specs"] == manifest["frame_specs"]
+    assert next_manifest["frame_indices"] == [14, 15]
+    assert next_manifest["timestamps_ms"] == [466.6, 499.9]
+    assert next_manifest["input_digest"] != manifest["input_digest"]

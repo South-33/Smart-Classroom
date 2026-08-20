@@ -71,8 +71,8 @@ if (-not $NoCd) {
     $quotedRemotePath = Quote-Remote $RemotePath
     $preamble += "if [ ! -d $quotedRemotePath ]; then echo 'SmartCampus remote repo is missing: $RemotePath' >&2; exit 20; fi"
     $preamble += "cd $quotedRemotePath"
-    $quotedSrc = Quote-Remote "$RemotePath/src"
-    $preamble += "export PYTHONPATH=$quotedSrc"
+    $quotedPythonPath = Quote-Remote "$RemotePath/pipeline/src:$RemotePath"
+    $preamble += "export PYTHONPATH=$quotedPythonPath"
 }
 if (-not $NoVenv) {
     $preamble += "if [ ! -f .venv/bin/activate ]; then echo 'SmartCampus remote venv is missing: $RemotePath/.venv' >&2; exit 21; fi"

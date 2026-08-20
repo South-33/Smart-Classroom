@@ -31,20 +31,20 @@ SRC_DIR = ROOT_DIR / "pipeline" / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from smartcampus.adaptive_exposure import _region_sample_stats  # noqa: E402
-from smartcampus.backends import backend_id_for_name  # noqa: E402
-from smartcampus.backends.factory import create_face_embedder  # noqa: E402
-from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
-from smartcampus.camera_controls import (  # noqa: E402
+from smartcampus.cameras.adaptive_exposure import _region_sample_stats  # noqa: E402
+from smartcampus.face.backend_ids import backend_id_for_name  # noqa: E402
+from smartcampus.runtime.backends import create_face_embedder  # noqa: E402
+from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
+from smartcampus.cameras.camera_controls import (  # noqa: E402
     camera_control_bounds,
     read_camera_control,
     write_camera_control,
 )
 from smartcampus.config import AppConfig, CameraConfig, CameraProfile, load_config  # noqa: E402
-from smartcampus.face_quality import FaceQualityGate  # noqa: E402
-from smartcampus.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
+from smartcampus.face.face_quality import FaceQualityGate  # noqa: E402
+from smartcampus.face.identity import EnrollmentRegistry, EnrollmentStore  # noqa: E402
 from smartcampus.jetson_performance import JetsonPerformanceLease  # noqa: E402
-from smartcampus.camera_capture import normalize_camera_frame, open_video_capture  # noqa: E402
+from smartcampus.cameras.camera_capture import normalize_camera_frame, open_video_capture  # noqa: E402
 from smartcampus.utils import clamp_box, cosine_similarity  # noqa: E402
 
 

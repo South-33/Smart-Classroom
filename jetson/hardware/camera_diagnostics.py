@@ -16,9 +16,9 @@ SRC = ROOT / "pipeline" / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from smartcampus.camera_reader_process import CameraReaderProcess  # noqa: E402
+from smartcampus.cameras.camera_reader_process import CameraReaderProcess  # noqa: E402
 from smartcampus.config import load_config, load_production_config  # noqa: E402
-from smartcampus.edge.cameras import discover_linux_cameras  # noqa: E402
+from smartcampus.runtime.cameras import discover_linux_cameras  # noqa: E402
 
 
 def _summary(values: list[float]) -> dict[str, float | None]:

@@ -149,8 +149,8 @@ function Test-SyncExcluded {
 
     if (-not $WithGit -and $dirPath.StartsWith(".git/")) { return $true }
     if (-not $WithModels) {
-        if ($dirPath.StartsWith("models/")) { return $true }
-        if ($dirPath.StartsWith("bench/models/")) { return $true }
+        if ($dirPath.StartsWith("pipeline/src/smartcampus/person/models/")) { return $true }
+        if ($dirPath.StartsWith("pipeline/src/smartcampus/face/models/")) { return $true }
         if (-not $path.Contains("/") -and $path -match '\.(engine|onnx|pt)$') { return $true }
     }
 
@@ -305,8 +305,8 @@ try {
     }
     if (-not $WithGit) { $deleteProtect += "/.git/" }
     if (-not $WithModels) {
-        $deleteProtect += "/models/"
-        $deleteProtect += "/bench/models/"
+        $deleteProtect += "/pipeline/src/smartcampus/person/models/"
+        $deleteProtect += "/pipeline/src/smartcampus/face/models/"
     }
     if (-not ($WithDataModels -or $WithDataBenchmarks -or $WithDataJobs)) {
         $deleteProtect += "/data/"

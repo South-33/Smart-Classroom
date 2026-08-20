@@ -14,7 +14,7 @@ SRC_DIR = ROOT_DIR / "pipeline" / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from smartcampus.preview_ipc import default_ipc_dir, read_status  # noqa: E402
+from smartcampus.runtime.preview_ipc import default_ipc_dir, read_status  # noqa: E402
 
 
 SERVICES = {

@@ -1,0 +1,240 @@
+from __future__ import annotations
+
+import http.client
+import json
+import threading
+import time
+from typing import Any
+from urllib.parse import urlsplit
+
+import cv2
+import numpy as np
+
+from smartcampus.runtime.ipc_contracts import ControlRequest, ControlResponse
+from smartcampus.runtime.remote_protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
+from smartcampus.runtime.preview_ipc import PreviewFrame
+
+
+DEFAULT_REMOTE_PORT = 8765
+
+
+def normalize_remote_url(value: str) -> str:
+    text = str(value or "").strip()
+    if not text:
+        raise ValueError("remote address is required")
+    if "://" not in text:
+        text = f"http://{text}"
+    parsed = urlsplit(text)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ValueError(f"invalid remote address: {value!r}")
+    if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+        raise ValueError("remote address must not contain a path, query, or fragment")
+    port = parsed.port or DEFAULT_REMOTE_PORT
+    host = parsed.hostname
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    return f"{parsed.scheme}://{host}:{port}"
+
+
+class RemoteOperatorClient:
+    def __init__(self, base_url: str, *, token: str = "") -> None:
+        self.base_url = normalize_remote_url(base_url)
+        self.token = str(token or "")
+        self._parsed = urlsplit(self.base_url)
+
+    def preview_reader(self, slot_id: str) -> "RemotePreviewStreamReader":
+        return RemotePreviewStreamReader(self.base_url, slot_id, token=self.token)
+
+    def get_status(self) -> dict[str, Any] | None:
+        status, payload = self._json_request("GET", "/api/v1/status", timeout=3.0)
+        if status == 503:
+            return None
+        if status != 200:
+            raise RuntimeError(_error_message(payload, f"remote status failed ({status})"))
+        return payload
+
+    def send_control(self, action: str, params: dict[str, Any]) -> dict[str, Any]:
+        request = ControlRequest.create(action, params)
+        status, payload = self._json_request(
+            "POST",
+            "/api/v1/control",
+            request.payload(),
+            timeout=40.0 if action.startswith("identity.") else 10.0,
+        )
+        if status != 200:
+            raise RuntimeError(_error_message(payload, f"remote control failed ({status})"))
+        response = ControlResponse.from_payload(payload)
+        if response.request_id != request.request_id:
+            raise RuntimeError("remote control response request_id does not match request")
+        if not response.ok:
+            raise RuntimeError(response.error or "remote control request failed")
+        return response.result or {}
+
+    def service_action(self, action: str) -> dict[str, str]:
+        status, payload = self._json_request(
+            "POST",
+            "/api/v1/service",
+            {"action": action},
+            timeout=25.0,
+        )
+        if status != 200:
+            raise RuntimeError(_error_message(payload, f"remote service action failed ({status})"))
+        return {str(key): str(value) for key, value in payload.items()}
+
+    def _json_request(
+        self,
+        method: str,
+        path: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        timeout: float,
+    ) -> tuple[int, dict[str, Any]]:
+        body = None
+        headers = {"Accept": "application/json", "Connection": "close"}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        if payload is not None:
+            body = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+            headers["Content-Type"] = "application/json"
+            headers["Content-Length"] = str(len(body))
+        connection = _connection(self._parsed, timeout=timeout)
+        try:
+            connection.request(method, path, body=body, headers=headers)
+            response = connection.getresponse()
+            raw = response.read()
+        finally:
+            connection.close()
+        decoded: Any = {}
+        if raw:
+            try:
+                decoded = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise RuntimeError("remote endpoint returned invalid JSON") from exc
+        if not isinstance(decoded, dict):
+            raise RuntimeError("remote endpoint returned a non-object JSON payload")
+        return response.status, decoded
+
+
+class RemotePreviewStreamReader:
+    """Background long-poll reader with the same non-blocking read shape as IPC."""
+
+    def __init__(self, base_url: str, slot_id: str, *, token: str = "") -> None:
+        self.base_url = normalize_remote_url(base_url)
+        self.slot_id = str(slot_id).upper()
+        if self.slot_id not in {"A", "B"}:
+            raise ValueError("preview slot_id must be A or B")
+        self.token = str(token or "")
+        self._parsed = urlsplit(self.base_url)
+        self._latest: PreviewFrame | None = None
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._connection_lock = threading.Lock()
+        self._connection: http.client.HTTPConnection | None = None
+        self._thread = threading.Thread(
+            target=self._run,
+            name=f"remote-preview-{self.slot_id}",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def read(self, *, retries: int = 2, after_sequence: int | None = None) -> PreviewFrame | None:
+        del retries
+        with self._lock:
+            item = self._latest
+        if item is None or (after_sequence is not None and item.sequence == after_sequence):
+            return None
+        return item
+
+    def close(self) -> None:
+        self._stop.set()
+        # Do not close http.client's socket from a second thread while
+        # response.read() is unwinding; CPython can race its internal file
+        # object cleanup. The long poll is bounded to one second, so let the
+        # worker own and close its connection normally.
+        if self._thread.ident is not None:
+            self._thread.join(timeout=3.5)
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            connection = _connection(self._parsed, timeout=3.0)
+            with self._connection_lock:
+                if self._stop.is_set():
+                    connection.close()
+                    return
+                self._connection = connection
+            try:
+                headers = {"Accept": "application/x-smartcampus-preview"}
+                if self.token:
+                    headers["Authorization"] = f"Bearer {self.token}"
+                connection.request(
+                    "GET",
+                    f"/api/v1/stream/{self.slot_id}",
+                    headers=headers,
+                )
+                response = connection.getresponse()
+                if response.status != 200:
+                    raise http.client.HTTPException(
+                        f"preview stream failed with status {response.status}"
+                    )
+                while not self._stop.is_set():
+                    header = _read_exact(response, STREAM_HEADER.size)
+                    (
+                        magic,
+                        version,
+                        sequence,
+                        frame_index,
+                        captured_at_ns,
+                        _published_at_ns,
+                        jpeg_length,
+                    ) = STREAM_HEADER.unpack(header)
+                    if magic != STREAM_MAGIC or version != STREAM_VERSION:
+                        raise http.client.HTTPException("invalid preview stream header")
+                    if jpeg_length <= 0 or jpeg_length > 4 * 1024 * 1024:
+                        raise http.client.HTTPException("invalid preview frame size")
+                    body = _read_exact(response, jpeg_length)
+                    decoded = cv2.imdecode(
+                        np.frombuffer(body, dtype=np.uint8),
+                        cv2.IMREAD_COLOR,
+                    )
+                    if decoded is None:
+                        continue
+                    item = PreviewFrame(
+                        slot_id=self.slot_id,
+                        sequence=sequence,
+                        frame_index=frame_index,
+                        captured_at_ns=captured_at_ns,
+                        # Jetson monotonic timestamps are not comparable with
+                        # the laptop clock; freshness starts on receipt.
+                        published_at_ns=time.monotonic_ns(),
+                        frame=decoded,
+                    )
+                    with self._lock:
+                        self._latest = item
+            except (EOFError, OSError, TimeoutError, http.client.HTTPException):
+                if not self._stop.is_set():
+                    time.sleep(0.25)
+            finally:
+                with self._connection_lock:
+                    if self._connection is connection:
+                        self._connection = None
+                connection.close()
+
+
+def _read_exact(response: http.client.HTTPResponse, size: int) -> bytes:
+    payload = bytearray()
+    while len(payload) < size:
+        chunk = response.read(size - len(payload))
+        if not chunk:
+            raise EOFError("preview stream closed")
+        payload.extend(chunk)
+    return bytes(payload)
+
+
+def _connection(parsed: Any, *, timeout: float) -> http.client.HTTPConnection:
+    cls = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
+    return cls(parsed.hostname, parsed.port, timeout=timeout)
+
+
+def _error_message(payload: dict[str, Any], fallback: str) -> str:
+    value = str(payload.get("error") or "").strip()
+    return value or fallback

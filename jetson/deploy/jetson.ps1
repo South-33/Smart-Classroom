@@ -9,7 +9,7 @@ The lower-level helpers remain available for unusual cases, but this script is
 the default interface for agents and humans.
 
 .EXAMPLE
-powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 exec "python jetson/services/smoke_test.py"
+powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 exec "python jetson/services/check_readiness.py"
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 script .\tmp\probe_jetson.sh
@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "health", "diagnose", "soak", "profile", "compute", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "smoke", "help")]
+    [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -100,13 +100,13 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
     Write-Host "  .\dev.ps1 jetson profile      Run canonical recorded workloads with regression gates (args optional)"
-    Write-Host "  .\dev.ps1 jetson compute ...  Run synthetic per-stage compute curves and planner"
+    Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/client restart isolation"
     Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
     Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 operator desktop"
     Write-Host "  .\dev.ps1 jetson vnc screen   Open the physical LCD mirror"
     Write-Host ""
-    Write-Host "Advanced commands: plan, sync, shell, exec, script, smoke, and vnc install|status|uninstall"
+    Write-Host "Advanced commands: plan, sync, shell, exec, script, readiness, and vnc install|status|uninstall"
     Write-Host "Run plan before intentionally syncing large model assets."
     Write-Host "  connection settings live in ignored .codex\jetson.env; see jetson\env.example."
 }
@@ -129,7 +129,7 @@ restore_service() {
   fi
 }
 trap restore_service EXIT
-python jetson/services/bringup_check.py
+python jetson/services/check_bringup.py
 trap - EXIT
 restore_service
 if [ "$was_active" = 1 ]; then
@@ -137,7 +137,7 @@ if [ "$was_active" = 1 ]; then
   ready_state=waiting
   while (( SECONDS < deadline )); do
     ready_state=$(python - <<'PY'
-from smartcampus.preview_ipc import read_status
+from smartcampus.runtime.preview_ipc import read_status
 status = read_status(max_age_seconds=5) or {}
 print(status.get("state") or "missing")
 PY
@@ -197,11 +197,11 @@ fi
 printf 'Remote venv : OK - '
 '$($JetsonDefaults.RemotePath)/.venv/bin/python' --version
 cd '$($JetsonDefaults.RemotePath)'
-if [ ! -d '$($JetsonDefaults.RemotePath)/src' ]; then
-  echo 'Package     : MISSING - $($JetsonDefaults.RemotePath)/src' >&2
+if [ ! -d '$($JetsonDefaults.RemotePath)/pipeline/src' ]; then
+  echo 'Package     : MISSING - $($JetsonDefaults.RemotePath)/pipeline/src' >&2
   exit 22
 fi
-export PYTHONPATH='$($JetsonDefaults.RemotePath)/src'
+export PYTHONPATH='$($JetsonDefaults.RemotePath)/pipeline/src:$($JetsonDefaults.RemotePath)'
 .venv/bin/python -c "import smartcampus; print('Package     : OK - ' + smartcampus.__file__)"
 "@
     # Reuse the script transport so Windows CRLF and PowerShell's native-pipe
@@ -274,8 +274,8 @@ systemctl --user is-active --quiet smartcampus-remote.service
     "plan" {
         Invoke-Helper "jetson_sync.ps1" (@("-PlanOnly") + $ForwardArgs)
     }
-    "smoke" {
-        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python jetson/services/smoke_test.py" }
+    "readiness" {
+        Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "python jetson/services/check_readiness.py" }
     }
     "health" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/probe_stack.sh" }
@@ -287,10 +287,10 @@ systemctl --user is-active --quiet smartcampus-remote.service
         Invoke-RemotePython "jetson/services/soak.py" $ForwardArgs
     }
     "profile" {
-        Invoke-RemotePython "bench/profile.py" $ForwardArgs
+        Invoke-RemotePython "pipeline/validation/run_workload_profile.py" $ForwardArgs
     }
-    "compute" {
-        Invoke-RemotePython "bench/synthetic_compute.py" $ForwardArgs
+    "capacity" {
+        Invoke-RemotePython "pipeline/validation/measure_pipeline_capacity.py" $ForwardArgs
     }
     "verify-restarts" {
         Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/services/verify_restart_isolation.sh" }

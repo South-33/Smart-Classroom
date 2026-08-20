@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "doctor", "check", "bench", "client", "test", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "doctor", "check", "validate", "client", "test", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -23,7 +23,7 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = $PSScriptRoot
 $venvPython = Join-Path $repoRoot ".venv\Scripts\python.exe"
-$src = Join-Path $repoRoot "src"
+$src = Join-Path $repoRoot "pipeline\src"
 $env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src }
 
 function Show-Help {
@@ -31,15 +31,15 @@ function Show-Help {
     Write-Host ""
     Write-Host "  .\dev.ps1 doctor              Check the local development environment"
     Write-Host "  .\dev.ps1 check               Validate the canonical production pipeline"
-    Write-Host "  .\dev.ps1 bench replay ...    Run the canonical recorded-video replay"
-    Write-Host "  .\dev.ps1 bench profile ...   Run the canonical replay profiler"
-    Write-Host "  .\dev.ps1 bench compute ...   Run the synthetic stage compute harness"
-    Write-Host "  .\dev.ps1 bench enrollment .. Run enrollment evaluation"
-    Write-Host "  .\dev.ps1 bench record ...    Record synchronized doorway cameras"
-    Write-Host "  .\dev.ps1 bench raw ...       Run raw passage-policy replay"
-    Write-Host "  .\dev.ps1 bench inspect ...   Build the synchronized replay inspector"
+    Write-Host "  .\dev.ps1 validate replay ...     Replay recorded video through production inference"
+    Write-Host "  .\dev.ps1 validate profile ...    Run the named workload regression profile"
+    Write-Host "  .\dev.ps1 validate capacity ...   Measure synthetic pipeline capacity"
+    Write-Host "  .\dev.ps1 validate enrollment ... Compare enrollment template strategies"
+    Write-Host "  .\dev.ps1 validate record ...     Record synchronized doorway cameras"
+    Write-Host "  .\dev.ps1 validate passage ...    Replay raw video through passage logic"
+    Write-Host "  .\dev.ps1 validate inspect ...    Build the synchronized replay viewer"
     Write-Host "  .\dev.ps1 client              Launch the operator against local IPC"
-    Write-Host "  smartcampus                    Launch the configured Jetson operator globally (after client/install_command.ps1)"
+    Write-Host "  smartcampus                    Launch the configured Jetson operator globally (after ui/terminal/install_command.ps1)"
     Write-Host "  .\dev.ps1 client --remote <tailscale-ip-or-name>  Repo-local remote operator"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
@@ -55,7 +55,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput and long-run stability"
     Write-Host "  .\dev.ps1 jetson profile      Run canonical replay regression gates on the Jetson (args optional)"
-    Write-Host "  .\dev.ps1 jetson compute ...  Run synthetic stage compute curves and planner"
+    Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/client restart isolation"
     Write-Host "  .\dev.ps1 jetson desktop status  Inspect the detached Jetson services"
     Write-Host "  .\dev.ps1 jetson vnc          Start/open the fallback 1920x1080 operator desktop"
@@ -264,25 +264,25 @@ try {
             Require-VenvPython
             Invoke-NativeChecked $venvPython @("-m", "smartcampus.pipeline_contract", "--config", "config.json") "Pipeline contract check failed"
         }
-        "bench" {
+        "validate" {
             Require-VenvPython
-            $benchAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "profile" }
-            $benchArgs = if ($ActionArgs.Count -gt 1) { @($ActionArgs[1..($ActionArgs.Count - 1)]) } else { @() }
-            $benchScript = switch ($benchAction) {
-                "replay" { "bench/replay.py" }
-                "profile" { "bench/profile.py" }
-                "compute" { "bench/synthetic_compute.py" }
-                "enrollment" { "bench/enrollment_templates.py" }
-                "record" { "bench/record.py" }
-                "raw" { "bench/experiments/raw_passage.py" }
-                "inspect" { "bench/inspect_replay.py" }
-                default { throw "Usage: .\dev.ps1 bench replay|profile|compute|enrollment|record|raw|inspect [args]" }
+            $validationAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "profile" }
+            $validationArgs = if ($ActionArgs.Count -gt 1) { @($ActionArgs[1..($ActionArgs.Count - 1)]) } else { @() }
+            $validationScript = switch ($validationAction) {
+                "replay" { "pipeline/validation/run_production_replay.py" }
+                "profile" { "pipeline/validation/run_workload_profile.py" }
+                "capacity" { "pipeline/validation/measure_pipeline_capacity.py" }
+                "enrollment" { "pipeline/src/smartcampus/face/validation/evaluate_enrollment_templates.py" }
+                "record" { "pipeline/src/smartcampus/cameras/validation/record_dual_camera_dataset.py" }
+                "passage" { "pipeline/src/smartcampus/passage/validation/replay_passage_dataset.py" }
+                "inspect" { "pipeline/validation/inspect_production_replay.py" }
+                default { throw "Usage: .\dev.ps1 validate replay|profile|capacity|enrollment|record|passage|inspect [args]" }
             }
-            Invoke-NativeChecked $venvPython (@($benchScript) + $benchArgs) "Benchmark command failed"
+            Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
         }
         "client" {
             Require-VenvPython
-            Invoke-NativeChecked $venvPython (@("-m", "client.operator") + $ActionArgs) "Operator client failed"
+            Invoke-NativeChecked $venvPython (@("-m", "ui.desktop.operator") + $ActionArgs) "Operator client failed"
         }
         "test" {
             Require-VenvPython

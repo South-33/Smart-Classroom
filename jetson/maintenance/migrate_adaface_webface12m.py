@@ -27,29 +27,29 @@ SRC_DIR = ROOT_DIR / "pipeline" / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from smartcampus.backends import (  # noqa: E402
+from smartcampus.face.backend_ids import (  # noqa: E402
     ADAFACE_MS1MV2_BACKEND_ID,
     ADAFACE_WEBFACE12M_BACKEND_ID,
     LEGACY_ADAFACE_MS1MV2_BACKEND_ID,
     LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID,
 )
-from smartcampus.backends.adaface_embedder import AdaFaceEmbedder  # noqa: E402
+from smartcampus.face.adaface_embedder import AdaFaceEmbedder  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
-from smartcampus.enrollment_video import (  # noqa: E402
+from smartcampus.face.enrollment_video import (  # noqa: E402
     MIN_QUALITY_SCORE,
     VideoEnrollmentSample,
     _build_curated_samples,
     _is_duplicate,
     _quality_score,
 )
-from smartcampus.face_quality import FaceQualityGate  # noqa: E402
-from smartcampus.hosted_enrollment import (  # noqa: E402
+from smartcampus.face.face_quality import FaceQualityGate  # noqa: E402
+from smartcampus.face.hosted_enrollment import (  # noqa: E402
     ConvexHttpClient,
     _hosted_enrollment_env,
     _identity_payload,
     download_frame,
 )
-from smartcampus.identity import (  # noqa: E402
+from smartcampus.face.identity import (  # noqa: E402
     EnrollmentRegistry,
     EnrollmentStore,
     build_embedding_model_manifest,

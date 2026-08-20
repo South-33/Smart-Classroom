@@ -67,7 +67,7 @@ ss -ltn '( sport = :5901 )' 2>/dev/null | tail -n +2 | grep -q . && echo listeni
 echo '--- IPC ---'
 ls -lh /dev/shm/smartcampus 2>/dev/null || true
 python - <<'PY'
-from smartcampus.preview_ipc import read_status
+from smartcampus.runtime.preview_ipc import read_status
 import json
 import sys
 status = read_status(max_age_seconds=5)
@@ -134,7 +134,7 @@ if [[ "$?" -ne 0 ]]; then
   status_failures=1
 fi
 echo '--- processes ---'
-ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'smartcampus.edge.run|automatic_recording|remote_server|client.kiosk|client.operator|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
+ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'smartcampus.runtime.run|automatic_recording|remote_server|ui.desktop.kiosk|ui.desktop.operator|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
 echo '--- memory ---'
 free -h
 

@@ -1,15 +1,15 @@
 {
   "version": 1,
   "model": {
-    "yolo_model": "models/person/yolo26n.pt",
+    "yolo_model": "pipeline/src/smartcampus/person/models/yolo26n.pt",
     "yolo_engine_path": "yolo26n.engine",
     "yolo_task": "detect",
-    "tracker": "config/fasttrack.yaml",
+    "tracker": "pipeline/src/smartcampus/person/fasttrack.yaml",
     "person_confidence": 0.18,
     "detector_iou": 0.78,
     "detector_max_side": 640,
     "track_bbox_smoothing_beta": 0.45,
-    "topdown_pose_model": "models/person/rtmpose-t-body7-256x192.onnx",
+    "topdown_pose_model": "pipeline/src/smartcampus/person/models/rtmpose-t-body7-256x192.onnx",
     "topdown_pose_input": [192, 256],
     "topdown_detect_every": 1,
     "topdown_pose_schedule": "all",
@@ -22,7 +22,7 @@
       "CUDAExecutionProvider",
       "CPUExecutionProvider"
     ],
-    "adaface_model_path": "models/face/adaface_ir101_webface12m.pt",
+    "adaface_model_path": "pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt",
     "adaface_engine_path": "adaface_ir101_webface12m_fp16.engine"
   },
   "face": {

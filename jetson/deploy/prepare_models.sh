@@ -3,10 +3,10 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 service=smartcampus-engine.service
-rtmpose_model="models/person/rtmpose-t-body7-256x192.onnx"
+rtmpose_model="pipeline/src/smartcampus/person/models/rtmpose-t-body7-256x192.onnx"
 rtmpose_sha256="a6c2f6a3896a4d51131d14d7a80a3d08b50f559af5a58a45d5b098aef510a70f"
 rtmpose_archive_url="https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-t_simcc-body7_pt-body7_420e-256x192-026a1439_20230504.zip"
-scrfd_batch_model="models/face/scrfd_10g_320_batch.onnx"
+scrfd_batch_model="pipeline/src/smartcampus/face/models/scrfd_10g_320_batch.onnx"
 scrfd_batch_sha256="875763ba0b0725de5097f2bf2900fb3690667f53ab0f642a0ad31f94581483f8"
 # Pin the exact upstream repository revision as well as the file SHA so model
 # preparation is reproducible even if the upstream main branch changes.
@@ -28,12 +28,12 @@ restore_service() {
 trap restore_service EXIT
 
 cd "$repo_root"
-test -f models/person/yolo26n.pt || {
-  echo "Missing models/person/yolo26n.pt; deploy once with -WithModels." >&2
+test -f pipeline/src/smartcampus/person/models/yolo26n.pt || {
+  echo "Missing pipeline/src/smartcampus/person/models/yolo26n.pt; deploy once with -WithModels." >&2
   exit 31
 }
-test -f models/face/adaface_ir101_webface12m.pt || {
-  echo "Missing models/face/adaface_ir101_webface12m.pt; deploy once with -WithModels." >&2
+test -f pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt || {
+  echo "Missing pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt; deploy once with -WithModels." >&2
   exit 32
 }
 

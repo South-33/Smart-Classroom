@@ -1,272 +1,129 @@
 # Cameras
 
-This is the single source of truth for SmartCampus camera hardware, capture behavior, exposure policy, calibration, and camera-specific diagnostics. Production camera policy lives in the tracked root `config.json`; Jetson model preparation builds runtime artifacts but does not generate a second config.
+This file keeps camera facts that are specific to the installed hardware. Production values still come from root `config.json`.
 
-## Installed cameras
+## Installed hardware
 
-| Slot | Placement | Device | Capture path |
-|---|---|---|---|
-| A | inside | 16MP ELP USB camera | 1920×1080 MJPEG, 30 FPS request, bounded GStreamer `jpegdec` |
-| B | outside | Arducam B0497 | 1920×1080 YUYV, 30 FPS, V4L2 |
+| Slot | Placement | Camera | Production capture |
+| --- | --- | --- | --- |
+| A | inside | 16MP ELP USB camera | 1920x1080 MJPEG at 30 FPS through GStreamer `jpegdec` |
+| B | outside | Arducam B0497 | 1920x1080 YUYV at 30 FPS through V4L2 |
 
-The two controls use the same V4L2 name but do not have the same range. For
-these UVC devices, `exposure_time_absolute` is reported in `100 µs` units
-(one count is `0.1 ms`); the driver limits are physical-camera specific:
+Camera selection uses the device name and configured profile, not a fixed `/dev/video*` number.
 
-| Device | Jetson node | Format / negotiated rate | Reported shutter range | Meaning of one count |
-| --- | --- | --- | --- | --- |
-| ELP (inside) | `/dev/video0` | MJPEG 1920×1080 @ 30.0 FPS | `1..5000` (`0.1..500 ms`) | `0.1 ms` |
-| Arducam B0497 (outside) | `/dev/video2` | YUYV 1920×1080 @ 30.0 FPS | `5..10000` (`0.5..1000 ms`) | `0.1 ms` |
+The B0497 must enumerate at USB SuperSpeed, at least 5000 Mb/s. The current Jetson has the B0497 on the USB 3 hub and the ELP on the USB 2 hub. Treat repeated USB or UVC warnings as a hardware fault. Test cable and port changes before changing capture quality to hide the problem.
 
-The production limits are deliberately different from those driver maxima.
-The ELP normally targets `100` (`10 ms`), then spends its calibrated gain
-range; only at maximum gain may darkness extend toward `200` (`20 ms`). The
-Arducam normally targets `80` (`8 ms`), then spends gain, and only at maximum
-gain may extend toward `180` (`18 ms`) before its explicit firmware low-light
-fallback. A value such as `292` means about `29.2 ms`, not `292 ms`.
-It is a valid firmware-auto value on the Arducam, but is not a motion-safe
-software target.
+Both cameras report `exposure_time_absolute` in 100 us units. One count is 0.1 ms.
 
-Selection is name/profile based, not `/dev/video*` based. The Arducam is kept in
-slot B. B0497 must enumerate at USB SuperSpeed (at least 5000 Mb/s).
+| Camera | Driver shutter range | Production target | Production ceiling |
+| --- | ---: | ---: | ---: |
+| ELP | `1..5000` | `100` or 10 ms | `200` or 20 ms |
+| B0497 | `5..10000` | `80` or 8 ms | `180` or 18 ms |
 
-The current Jetson topology places B0497 on the USB 3 hub at 5000 Mb/s and the
-ELP on the USB 2 hub at 480 Mb/s; Bluetooth also shares the USB 2 hub. A single
-`uvcvideo` completion warning was observed on the B0497 USB 3 path during the
-2026-08-02 audit, but the following five-minute window had zero USB/UVC
-warnings, zero reader restarts, zero repeated frames, and both cameras stayed
-at about 30 FPS. If this warning becomes recurrent, test one physical change
-at a time (B0497 cable or direct SuperSpeed port first) and keep the negotiated
-profile at 5000 Mb/s; do not trade it for a lower-quality format to hide the
-fault.
+The driver maxima are not useful production targets. Longer exposures keep the stream bright but smear a moving face.
 
-The ELP's larger native MJPEG frame was previously the freeze source. The active
-capture child decodes before publication and writes to a reader-pinned
-five-slot buffer. The engine borrows the latest slot through a reference-counted
-read lease; the child never overwrites a protected slot or waits for a slow
-consumer, and reports ring exhaustion instead of failing the camera process.
+## Capture behavior
 
-NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream. The measured
-software `jpegdec` path is retained; do not label a decoder “GPU accelerated”
-without an end-to-end negotiation and cadence measurement on this camera.
+The ELP's large MJPEG frames were the source of earlier freezes. The current camera reader decodes before publication and writes into a five-slot bounded ring. The engine leases the newest slot. The reader never overwrites a protected slot and never waits for a slow consumer. Ring exhaustion is a fault signal.
+
+NVIDIA `nvjpegdec` did not negotiate the physical ELP UVC stream reliably. Keep the measured software `jpegdec` path unless a new end-to-end camera test proves a better option.
+
+The plain OpenCV V4L2 MJPEG path also underperformed the current GStreamer path on physical A/B capture.
 
 ## Exposure policy
 
-The installed cameras intentionally use different metering policies.
-
-Inside, subject-priority exposure meters in this order:
-
-1. fresh pose-derived face region;
-2. projected last face region on the current tracked person;
-3. upper-person region;
-4. the darker quartile of the room while no subject is present.
-
-After a subject disappears, the inside controller holds the last subject
-setting for `2.0 s` so a brief detector/tracker gap cannot change the metering
-objective. It then returns to the empty-room target. This avoids both the old
-indefinite dark-room hold and rapid subject/scene switching.
-
-Outside, exposure meters the central background only. Current tracked-person
-boxes (with a small halo margin) are excluded so a dark backlit silhouette
-cannot brighten the sky and wash out the frame.
-
-The controller uses weighted face midtones plus highlight/clipping guards. It
-serializes writes through the capture owner, waits for actual write completion,
-rejects frames captured before that completion, and holds through the
-camera-specific settle window. Requested changes below the meaningful hardware
-step are held rather than forced, which prevents two-point pumping.
-
-Exposure metering reads the current original camera frame directly; it does
-not resize or copy the 1920x1080 image. Each scene/subject observation takes a
-sparse roughly 48x48 sample from the relevant ROI. The live engine uses the
-controller's no-payload `update()` path and serializes exposure telemetry later
-in the background status publisher, while meter/highlight quantiles share one
-sorted sample. This keeps the exposure policy and UVC decisions unchanged while
-removing avoidable per-frame CPU/allocation work. On the production Orin the
-quiet-scene batch exposure p50 fell from ~0.292 ms to ~0.038 ms and p95 from
-~2.69 ms to ~1.23 ms; the remaining tail is the intentional 0.2 s metering
-event, not a full-frame image operation.
-
-While the operator's Camera controls tab is visible, its normal status refresh
-also reflects the controller's current gain and shutter. It does not issue an
-extra camera query and never replaces manual values while adaptation is off.
+The cameras need different metering because they see different scenes.
 
 ### Inside ELP
 
-- Saturation: `100`
-- Manual exposure mode; dynamic frame rate disabled
-- Startup shutter/gain: `20 / 0`
-- Normal target: `100` (`10 ms`, about 1/100 s); emergency manual ceiling
-  `200` (`20 ms`) only after gain reaches `100`
-- Driver shutter range: `1..5000`; the shorter production ceiling protects
-  recognition detail rather than merely preserving 30 FPS cadence
-- Physical and production gain range: `0..100`; gain zero is preferred and
-  the controller spends motion-safe shutter first, adding gain only when the
-  normal shutter target cannot meet the active luma objective
-- Calibrated gain model: luma is proportional to `gain + 63`; an 8 ms static
-  sweep measured p45 luma `62..161` over gain `0..100` with linear fit
-  `R²=0.99996`. The controller uses offset `63` so gain zero can jump directly
-  to the useful value instead of walking upward one integer at a time.
-- Face/person/empty-scene luma targets: `105 / 95 / 115`; the empty-room meter
-  uses p25 so bright windows cannot hide a dark person from YOLO, while a
-  detected face/person replaces that objective and retains highlight protection
-- Post-write settle: `0.8 s`
-- Direction-reversal hold: `2.5 s`
-- Metering: subject priority, `2.0 s` dropout hold, then empty-room scene
-- Whole-scene subject brake begins only at severe clipping; facial clipping
-  still darkens immediately
+The inside camera gives priority to the person near the doorway. It meters in this order:
+
+1. a fresh pose-derived face region;
+2. the projected previous face region on the current track;
+3. the upper body;
+4. the darker part of the empty room.
+
+After a subject disappears, the controller holds the subject setting for 2 seconds. It then returns to empty-room metering.
+
+Current policy:
+
+| Setting | Value |
+| --- | ---: |
+| Startup shutter / gain | `100 / 0` from `config.json` controls |
+| Gain range | `0..100` |
+| Normal shutter target | `100` or 10 ms |
+| Emergency shutter ceiling | `200` or 20 ms |
+| Face luma target | `105` |
+| Person luma target | `95` |
+| Empty-room p25 target | `115` |
+| Meter interval | `0.2 s` |
+| Subject hold | `2.0 s` |
+| Post-write settle | `1.2 s` |
+| Direction reversal hold | `2.5 s` |
+
+The inside gain response is close to linear with `gain + 63`, so the controller uses an offset of `63` instead of walking gain upward one integer at a time.
+
+The empty-room meter uses p25 because a bright window can make the room average look acceptable while a person in the seating area remains too dark for detection. Once a face or person exists, the controller switches to the subject target and applies the stronger face clipping guard.
+
+The shutter and gain corrections use damping. A previous full proportional shutter correction created a delayed feedback cycle because the image changed about 0.7 to 0.8 seconds after a command. The 1.2 second settle window and shared damping removed that behavior in the checked live transition.
 
 ### Outside B0497
 
-- Manual exposure; backlight compensation `0`
-- Minimum gain reported by the camera: `100`
-- Driver shutter range: `5..10000`; production manual target/ceiling at 30 FPS:
-  `80/180` (8/18 ms). The controller spends gain before moving beyond the
-  normal target. Values beyond the ceiling are reserved for the
-  camera's firmware low-light mode because they add motion blur; if the sensor
-  honors the full exposure they can also reduce fresh-frame cadence.
-- Calibrated gain response at 8 ms: gain `100, 130, 170, 220, 260, 300`
-  produced background p25 luma `119, 143, 172, 196, 213, 224`. The fitted
-  inverse response is `1.639372` (`R²=0.993683`), and gain `300` essentially
-  hits the unchanged production target `225` in the installed daylight view.
-- Background p25 luma target: `225`, approximately 15% brighter than the
-  first live `193..196` result while preserving the accepted face-first look
-- Metering: central scene with tracked people excluded
-- Deliberate sky/background clipping is accepted; the clipping brake begins
-  only beyond `68%` of the metered background
-- Firmware low-light fallback: after manual gain `16000` and shutter `180`
-  remain severely dark, enter camera auto mode with backlight compensation;
-  return to manual control when ambient p25 recovers to `170`
+The outside camera meters the central background and excludes tracked people with a small margin. A dark silhouette should not cause the camera to brighten the sky and wash out the scene.
 
-The B0497 UVC exposure unit is approximately `100 µs`: `80` is about `8 ms`
-and `180` about `18 ms`. The normal target is motion-first while the higher
-emergency ceiling preserves the luma objective in darkness. These are policy,
-not a claim about the driver's `10000` maximum.
+Current policy:
 
-At the B0497's 88-degree horizontal field of view, a person moving laterally
-at about 2 m/s and 2-3 m from the camera moves roughly 660-990 pixels/second
-in the 1920-pixel image. That is about 12-18 pixels of smear at 18 ms and
-21-31 pixels at 31.3 ms, versus about 5-8 pixels at 8 ms. A 31.3 ms shutter is
-cadence-safe on a 30 FPS stream, but it is not face-recognition-safe motion
-freezing. Raising capture to 60 FPS does not shorten a manually selected 8 ms
-exposure; it only supplies more frames and increases capture/USB work.
+| Setting | Value |
+| --- | ---: |
+| Startup shutter / gain | `80 / 300` |
+| Gain range | `100..16000` |
+| Normal shutter target | `80` or 8 ms |
+| Manual shutter ceiling | `180` or 18 ms |
+| Background p25 target | `225` |
+| Post-write settle | `0.2 s` |
+| Background clipping brake | starts at `68%` |
 
-Longer shutter increases brightness but increases motion blur. Gain preserves
-motion better but adds noise and does not recover already clipped highlights.
-The controller therefore uses the motion-safe shutter target first, adds gain
-when needed, and treats the emergency shutter ceiling as a low-light fallback.
+At 8 ms, the measured gain response for gain `100, 130, 170, 220, 260, 300` produced background p25 luma `119, 143, 172, 196, 213, 224`. That is why gain `300` is a useful daylight starting point.
 
-### Live Jetson verification
+The controller spends gain before extending shutter past 8 ms. If gain reaches `16000` and shutter reaches `180` while the scene is still severely dark, the camera can enter its firmware low-light auto mode. It returns to manual mode after ambient p25 recovers to `170`.
 
-Verified 2026-08-08 before applying the shorter-shutter source policy:
+The B0497 can continue reporting about 30 fresh FPS at long exposure values because the camera firmware clamps or changes behavior. That does not make those values safe for face recognition.
 
-- The live ELP was manual at shutter `114` (11.4 ms), gain `0`.
-- The live B0497 was manual at shutter `147` (14.7 ms), gain `197`.
-- Static gain-response sweeps used the production capture formats, restored
-  all controls, and restarted the engine after exclusive camera access. Their
-  fitted results are recorded in the camera sections above.
+## Why the shutter limits are short
 
-After activating the measured runtime policy, both cameras remained manual
-and healthy at about 30 fresh FPS:
+At the B0497's roughly 88 degree horizontal field of view, a person moving laterally around 2 m/s at 2 to 3 m distance moves about 660 to 990 pixels per second in a 1920-pixel image.
 
-- ELP: shutter `58` (5.8 ms), gain `25`, measured scene luma `88.9` against
-  target `95` (inside the configured deadband).
-- B0497: shutter `80` (8 ms), gain `239`, measured background p25 luma `222.2`
-  against target `225`; backlight compensation remained off.
+That is roughly:
 
-The 2026-08-18 inside-only recalibration supersedes the older ELP operating
-point above. The failure was policy, not a sensor limit: `subject_hold` could
-retain a bright-doorway face correction indefinitely after the room emptied.
-A fixed-scene sweep changed only ELP shutter at gain zero and restored the
-original live controls afterward. In the reviewed dark-room region, gain zero
-at shutter `30` produced p55 `95` and shutter `40` produced p55 `123`; temporal
-pixel noise stayed about `1.06–1.13`, versus `1.34` at the gain-25 baseline
-(roughly 20% lower). Shutters `15, 20, 25, 30, 40, 50, 75, 100` were tested;
-the normal target remains `100`, so all selected values remain motion-safe.
+- 5 to 8 pixels of motion at 8 ms;
+- 12 to 18 pixels at 18 ms;
+- 21 to 31 pixels at 31.3 ms.
 
-During the intermediate p55 checks, an empty-room sample could report scene
-luma `126/130` at gain `0` and shutter `17` while a student in the darker
-seating area was still too dark for YOLO to acquire. A frame distribution
-confirmed why: at shutter `18`, p55 was `126` but p25 was only `64`. The final
-idle policy therefore meters p25 to `115` and permits the naturally bright
-windows to clip; once YOLO supplies a person or pose-derived face region, the
-controller switches to the lower `95/105` subject targets and their stricter
-facial highlight guard. A real person transition used gain `0` throughout,
-moved shutter within `14..62`, held through short tracking gaps, and showed no
-repeating reversal cycle. The outside profile, target, and control policy were
-not changed by this calibration.
+Thirty FPS cadence and motion-safe exposure are different constraints. A camera can still deliver fresh 30 FPS frames while each frame contains too much face smear.
 
-A later live transition exposed a delayed-feedback limit cycle that the short
-transition check had missed. The recorded inside preview repeatedly alternated
-about `19–21` p25 luma, with the image changing `0.7–0.8 s` after each command
-and reversing again near the `2.5 s` direction hold. Gain corrections already
-used the configured response filter, but shutter—the inside camera's preferred
-actuator—applied the full proportional correction. Shutter and gain now share
-the same damping, and the settle margin is `1.2 s`; only a measured face may
-invoke immediate facial-clipping protection (bright pixels in a larger person
-box are not evidence of a clipped face). The settle check also uses the frame
-capture time, so an AI-delayed frame cannot be accepted merely because its
-observation happened after the settle deadline.
+## Durable measurements
 
-The earlier 2026-08-01 cadence verification remains useful for separating
-frame-rate limits from motion blur:
+- ELP fresh-frame rate stayed about 29.8 FPS through shutter `313`. At `500, 1000, 2000, 3130, 5000`, it fell to about `19.8, 9.9, 5.0, 3.2, 2.0 FPS`. This matches the 100 us exposure-unit interpretation.
+- B0497 fresh-frame rate stayed about 29.9 FPS across the checked shutter range, including values far above the production ceiling. Its brightness response flattened at high values, which points to firmware or sensor clamping.
+- Raising capture rate does not shorten a manually selected exposure. It only asks for more frames and adds USB and decode work.
+- Exposure metering samples a sparse region from the original camera frame. It does not resize or copy the whole 1920x1080 image.
 
-- Both capture children negotiated fresh `1920×1080` streams at about `29.8–30.0 FPS`; neither had a repeated-frame run or reader restart.
-- The pose engine processed `25.6 FPS` paired batches with a `100%` batch-2 ratio; YOLO p50 was `26.7 ms` over the recent 30-second window.
-- The ELP reached shutter `313` under the older long-shutter policy.
-- The Arducam reached gain `16000`, manual shutter `180`, and firmware
-  low-light auto under the older policy.
-
-An isolated fresh-frame sweep then paused the engine, set manual mode and fixed
-gain, measured four seconds of actual `read()` arrivals per shutter, and
-restored the service and controls automatically. Freshness used the same
-downsampled frame-signature counter as the production camera reader, not the
-driver's negotiated FPS:
-
-| Camera | Shutter values tested | Measured fresh FPS |
-| --- | --- | --- |
-| ELP | `1, 20, 100, 250, 313` | `29.83-29.88` |
-| ELP | `500, 1000, 2000, 3130, 5000` | `19.84, 9.94, 4.98, 3.18, 1.99` |
-| Arducam | `5, 15, 50, 100, 150, 180, 292, 500, 1000, 2000, 5000, 10000` | `29.88-29.92` throughout |
-
-The ELP result gives the expected relationship above its frame-period limit:
-`500` is about 20 FPS, `1000` about 10 FPS, and `2000` about 5 FPS. That
-cross-validates the `100 us` shutter-count interpretation. `313` was the old
-cadence ceiling; the current recognition-oriented emergency ceiling is `200`.
-The
-Arducam kept delivering fresh frames at about
-30 FPS even at larger reported values; its exposure response flattened after
-roughly `500`, indicating firmware/sensor clamping rather than permission to
-use those values for motion-sensitive recognition. The Arducam manual ceiling
-is `180`, reached only after gain is exhausted. These measurements validate cadence and
-response; the ELP high-shutter median inter-arrivals were approximately
-`50.25, 100.18, 200.18, 313.21, and 500.29 ms`, respectively. Absolute
-exposure still follows the UVC/V4L2 contract.
-
-These are operating observations, not new luma targets. Camera-specific luma
-policy remains separate: the ELP meters subjects when present, while the
-Arducam meters the background scene and intentionally tolerates sky clipping.
+These measurements explain the policy. They are not a second copy of the policy itself. `config.json` remains authoritative.
 
 ## Calibration and diagnostics
 
-Run the exact production capture boundary:
+Check the exact production capture boundary:
 
 ```bash
 python jetson/hardware/camera_diagnostics.py --config config.json
 ```
 
-Run the guided face-lighting sweep while standing at the real recognition
-distance and turning naturally:
+Run face-lighting calibration at the real recognition distance:
 
 ```bash
 python jetson/calibration/live_face_exposure.py
 ```
 
-The sweep scores YOLO detection, SCRFD face availability, face quality, AdaFace
-identity acceptance, luma, clipping, and blur. A useful calibration needs a
-visible face at several actuator values; a run with zero detected faces has low
-confidence and must not update persistent targets.
+A useful face calibration needs visible faces across several actuator values. A run with no detected faces should not change persistent targets.
 
-Before changing camera defaults, keep the contact sheets and compare at least
-representative bright and low-light conditions. Actuator bounds are safety
-limits; luma and face quality are the objective.
+When changing camera defaults, compare bright and low-light examples and restore the original controls after isolated tests. Shutter and gain limits protect motion and stability. Luma and face quality are the actual objective.

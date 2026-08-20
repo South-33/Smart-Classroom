@@ -1,0 +1,476 @@
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+import hmac
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ipaddress
+import json
+import os
+from pathlib import Path
+import subprocess
+import threading
+import time
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+import cv2
+
+from .ipc_contracts import MAX_CONTROL_MESSAGE_BYTES, ControlRequest
+from .control_ipc import send_control_request
+from .runtime_metrics import MetricSet, RollingRate
+from .recorder_status import read_recorder_status
+from .remote_protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
+from .remote_resources import HostResourceSampler
+from .preview_ipc import PreviewStreamReader, default_ipc_dir, read_status
+
+
+DEFAULT_PORT = 8765
+DEFAULT_PREVIEW_FPS = 30.0
+DEFAULT_JPEG_QUALITY = 72
+ENGINE_SERVICE = "smartcampus-engine.service"
+
+
+@dataclass(frozen=True, slots=True)
+class EncodedPreview:
+    slot_id: str
+    sequence: int
+    frame_index: int
+    captured_at_ns: int
+    published_at_ns: int
+    jpeg: bytes
+
+
+class RemotePreviewEncoder:
+    """Encode the existing bounded IPC previews once for all remote viewers."""
+
+    def __init__(
+        self,
+        *,
+        ipc_dir: Path,
+        slot_ids: tuple[str, ...] = ("A", "B"),
+        fps: float = DEFAULT_PREVIEW_FPS,
+        jpeg_quality: int = DEFAULT_JPEG_QUALITY,
+    ) -> None:
+        self.ipc_dir = Path(ipc_dir)
+        self.slot_ids = tuple(str(slot).upper() for slot in slot_ids)
+        self.fps = max(1.0, min(30.0, float(fps)))
+        self.jpeg_quality = max(35, min(90, int(jpeg_quality)))
+        self.readers = {
+            slot_id: PreviewStreamReader(slot_id, ipc_dir=self.ipc_dir)
+            for slot_id in self.slot_ids
+        }
+        self._last_sequences: dict[str, int | None] = {slot_id: None for slot_id in self.slot_ids}
+        self._latest: dict[str, EncodedPreview] = {}
+        self._metrics = MetricSet(
+            tuple(
+                name
+                for slot_id in self.slot_ids
+                for name in (f"encode_{slot_id}_ms", f"jpeg_{slot_id}_kib")
+            )
+        )
+        self._output_rates = {slot_id: RollingRate() for slot_id in self.slot_ids}
+        self._condition = threading.Condition()
+        self._demand_until = 0.0
+        self._stop = threading.Event()
+        self._thread = threading.Thread(
+            target=self._run,
+            name="remote-preview-encoder",
+            daemon=True,
+        )
+
+    def start(self) -> None:
+        if not self._thread.is_alive():
+            self._thread.start()
+
+    def close(self) -> None:
+        self._stop.set()
+        with self._condition:
+            self._condition.notify_all()
+        if self._thread.ident is not None:
+            self._thread.join(timeout=2.0)
+        for reader in self.readers.values():
+            reader.close()
+
+    def snapshot(
+        self,
+        slot_id: str,
+        *,
+        after_sequence: int | None = None,
+        wait_seconds: float = 0.0,
+    ) -> EncodedPreview | None:
+        slot = str(slot_id).upper()
+        deadline = time.monotonic() + max(0.0, min(2.0, float(wait_seconds)))
+        with self._condition:
+            # Do not spend CPU JPEG-encoding when nobody is watching. A
+            # request keeps the encoder warm briefly so normal long-polling
+            # remains smooth without an always-on background encode tax.
+            self._demand_until = max(self._demand_until, time.monotonic() + 2.0)
+            self._condition.notify_all()
+            while not self._stop.is_set():
+                item = self._latest.get(slot)
+                if item is not None and (
+                    after_sequence is None or item.sequence != after_sequence
+                ):
+                    return item
+                remaining = deadline - time.monotonic()
+                if remaining <= 0.0:
+                    return None
+                self._condition.wait(timeout=remaining)
+        return None
+
+    def metrics_snapshot(self) -> dict[str, Any]:
+        now = time.monotonic()
+        with self._condition:
+            active = now < self._demand_until
+        return {
+            "target_fps": self.fps,
+            "jpeg_quality": self.jpeg_quality,
+            "active": active,
+            "metrics": self._metrics.snapshot(now=now),
+            "output_fps": {
+                slot_id: rate.snapshot(now=now)
+                for slot_id, rate in self._output_rates.items()
+            },
+        }
+
+    def _run(self) -> None:
+        interval = 1.0 / self.fps
+        # Poll somewhat faster than the target cadence so a 30 Hz encoder does
+        # not phase-lock against a 30 Hz camera and repeatedly sample just
+        # before one slot publishes its next frame. Reads that see the same
+        # sequence stop at the IPC header and do not copy the image payload.
+        poll_seconds = min(0.005, interval / 4.0)
+        next_encode = {slot_id: time.monotonic() for slot_id in self.slot_ids}
+        encode_params = [int(cv2.IMWRITE_JPEG_QUALITY), self.jpeg_quality]
+        while not self._stop.is_set():
+            with self._condition:
+                if time.monotonic() >= self._demand_until:
+                    self._condition.wait(timeout=0.5)
+                    now = time.monotonic()
+                    next_encode = {slot_id: now for slot_id in self.slot_ids}
+                    continue
+            now = time.monotonic()
+            encoded_any = False
+            for slot_id, reader in self.readers.items():
+                if now < next_encode[slot_id]:
+                    continue
+                frame = reader.read(after_sequence=self._last_sequences[slot_id])
+                if frame is None:
+                    continue
+                scheduled_at = next_encode[slot_id]
+                self._last_sequences[slot_id] = frame.sequence
+                encode_started = time.perf_counter()
+                ok, encoded = cv2.imencode(".jpg", frame.frame, encode_params)
+                encode_ms = (time.perf_counter() - encode_started) * 1000.0
+                if not ok:
+                    continue
+                encoded_any = True
+                self._metrics.add(f"encode_{slot_id}_ms", encode_ms)
+                self._metrics.add(f"jpeg_{slot_id}_kib", encoded.nbytes / 1024.0)
+                self._output_rates[slot_id].mark()
+                next_encode[slot_id] = max(
+                    scheduled_at + interval,
+                    time.monotonic(),
+                )
+                item = EncodedPreview(
+                    slot_id=slot_id,
+                    sequence=frame.sequence,
+                    frame_index=frame.frame_index,
+                    captured_at_ns=frame.captured_at_ns,
+                    published_at_ns=frame.published_at_ns,
+                    jpeg=encoded.tobytes(),
+                )
+                with self._condition:
+                    self._latest[slot_id] = item
+                    self._condition.notify_all()
+            # Even when one slot encoded, the other camera may publish a few
+            # milliseconds later. A short bounded poll avoids phase aliasing
+            # without busy-spinning or adding meaningful idle CPU cost.
+            self._stop.wait(poll_seconds if not encoded_any else min(0.002, poll_seconds))
+
+
+class RemoteOperatorServer:
+    def __init__(
+        self,
+        *,
+        host: str,
+        port: int,
+        ipc_dir: Path,
+        preview_fps: float = DEFAULT_PREVIEW_FPS,
+        jpeg_quality: int = DEFAULT_JPEG_QUALITY,
+        token: str = "",
+        recorder_status_path: Path | None = None,
+    ) -> None:
+        self.host = host
+        self.port = int(port)
+        self.ipc_dir = Path(ipc_dir)
+        self.control_path = self.ipc_dir / "control.sock"
+        self.token = str(token or "")
+        self.recorder_status_path = recorder_status_path
+        self.previews = RemotePreviewEncoder(
+            ipc_dir=self.ipc_dir,
+            fps=preview_fps,
+            jpeg_quality=jpeg_quality,
+        )
+        self.resources = HostResourceSampler()
+        self.httpd = ThreadingHTTPServer((self.host, self.port), self._handler_type())
+        self.httpd.daemon_threads = True
+
+    def _handler_type(self) -> type[BaseHTTPRequestHandler]:
+        owner = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, format: str, *args: Any) -> None:
+                return
+
+            def _authorized(self) -> bool:
+                if not owner.token:
+                    return True
+                supplied = self.headers.get("Authorization", "")
+                expected = f"Bearer {owner.token}"
+                return hmac.compare_digest(supplied, expected)
+
+            def _require_authorized(self) -> bool:
+                if self._authorized():
+                    return True
+                self._send_json(401, {"error": "unauthorized"})
+                return False
+
+            def _send_json(self, status: int, payload: dict[str, Any]) -> None:
+                body = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def _read_json(self) -> dict[str, Any]:
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                except ValueError as exc:
+                    raise ValueError("invalid Content-Length") from exc
+                if length <= 0 or length > MAX_CONTROL_MESSAGE_BYTES:
+                    raise ValueError("request body size is invalid")
+                body = self.rfile.read(length)
+                payload = json.loads(body.decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise ValueError("request body must be an object")
+                return payload
+
+            def do_GET(self) -> None:  # noqa: N802
+                if not self._require_authorized():
+                    return
+                parsed = urlsplit(self.path)
+                if parsed.path == "/api/v1/status":
+                    status = read_status(ipc_dir=owner.ipc_dir, max_age_seconds=3.0)
+                    if status is None:
+                        self._send_json(503, {"error": "engine status unavailable or stale"})
+                    else:
+                        # Operator-only host telemetry is sampled in this
+                        # low-priority bridge, never in the inference engine.
+                        status = dict(status)
+                        status["host_resources"] = owner.resources.snapshot()
+                        status["remote_transport"] = owner.previews.metrics_snapshot()
+                        recorder = read_recorder_status(
+                            path=owner.recorder_status_path,
+                            max_age_seconds=5.0,
+                        )
+                        if recorder is not None:
+                            status["recorder"] = recorder
+                        self._send_json(200, status)
+                    return
+                if parsed.path.startswith("/api/v1/stream/"):
+                    slot_id = parsed.path.rsplit("/", 1)[-1].upper()
+                    if slot_id not in owner.previews.slot_ids:
+                        self._send_json(404, {"error": "unknown preview slot"})
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/x-smartcampus-preview")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    sequence: int | None = None
+                    try:
+                        while True:
+                            item = owner.previews.snapshot(
+                                slot_id,
+                                after_sequence=sequence,
+                                wait_seconds=1.0,
+                            )
+                            if item is None:
+                                continue
+                            header = STREAM_HEADER.pack(
+                                STREAM_MAGIC,
+                                STREAM_VERSION,
+                                item.sequence,
+                                item.frame_index,
+                                item.captured_at_ns,
+                                item.published_at_ns,
+                                len(item.jpeg),
+                            )
+                            self.wfile.write(header)
+                            self.wfile.write(item.jpeg)
+                            self.wfile.flush()
+                            sequence = item.sequence
+                    except (BrokenPipeError, ConnectionResetError, OSError):
+                        pass
+                    finally:
+                        self.close_connection = True
+                    return
+                if parsed.path.startswith("/api/v1/preview/"):
+                    slot_id = parsed.path.rsplit("/", 1)[-1].upper()
+                    if slot_id not in owner.previews.slot_ids:
+                        self._send_json(404, {"error": "unknown preview slot"})
+                        return
+                    query = parse_qs(parsed.query)
+                    after: int | None = None
+                    if query.get("after"):
+                        try:
+                            after = int(query["after"][0])
+                        except (TypeError, ValueError):
+                            self._send_json(400, {"error": "after must be an integer"})
+                            return
+                    try:
+                        wait_seconds = float(query.get("wait", ["0"])[0])
+                    except ValueError:
+                        self._send_json(400, {"error": "wait must be numeric"})
+                        return
+                    item = owner.previews.snapshot(
+                        slot_id,
+                        after_sequence=after,
+                        wait_seconds=wait_seconds,
+                    )
+                    if item is None:
+                        self.send_response(204)
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(item.jpeg)))
+                    self.send_header("X-SmartCampus-Sequence", str(item.sequence))
+                    self.send_header("X-SmartCampus-Frame-Index", str(item.frame_index))
+                    self.send_header("X-SmartCampus-Captured-Ns", str(item.captured_at_ns))
+                    self.send_header("X-SmartCampus-Published-Ns", str(item.published_at_ns))
+                    self.end_headers()
+                    self.wfile.write(item.jpeg)
+                    return
+                self._send_json(404, {"error": "not found"})
+
+            def do_POST(self) -> None:  # noqa: N802
+                if not self._require_authorized():
+                    return
+                parsed = urlsplit(self.path)
+                try:
+                    payload = self._read_json()
+                    if parsed.path == "/api/v1/control":
+                        request = ControlRequest.from_payload(payload)
+                        response = send_control_request(
+                            owner.control_path,
+                            request,
+                            timeout=35.0 if request.action.startswith("identity.") else 8.0,
+                        )
+                        self._send_json(200, response.payload())
+                        return
+                    if parsed.path == "/api/v1/service":
+                        action = str(payload.get("action") or "").strip().lower()
+                        self._send_json(200, _service_action(action))
+                        return
+                    self._send_json(404, {"error": "not found"})
+                except Exception as exc:
+                    self._send_json(400, {"error": str(exc)})
+
+        return Handler
+
+    def serve_forever(self) -> None:
+        self.previews.start()
+        try:
+            self.httpd.serve_forever(poll_interval=0.5)
+        finally:
+            self.httpd.server_close()
+            self.previews.close()
+
+
+def _service_action(action: str) -> dict[str, str]:
+    if action not in {"start", "stop", "restart"}:
+        raise ValueError("unsupported service action")
+    result = subprocess.run(
+        ["systemctl", "--user", action, ENGINE_SERVICE],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=20.0,
+    )
+    state_result = subprocess.run(
+        ["systemctl", "--user", "is-active", ENGINE_SERVICE],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=5.0,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip().splitlines()
+        raise RuntimeError(detail[-1] if detail else f"systemctl {action} failed")
+    return {"action": action, "state": state_result.stdout.strip() or "unknown"}
+
+
+def resolve_bind_host(value: str) -> str:
+    requested = str(value or "tailscale").strip()
+    if requested.lower() not in {"tailscale", "auto"}:
+        return requested
+    result = subprocess.run(
+        ["tailscale", "ip", "-4"],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=5.0,
+    )
+    candidates = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if result.returncode != 0 or not candidates:
+        raise RuntimeError("Tailscale IPv4 address is unavailable")
+    address = candidates[0]
+    ipaddress.ip_address(address)
+    return address
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Expose SmartCampus operator IPC over the Jetson Tailscale interface."
+    )
+    parser.add_argument("--host", default="tailscale")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
+    parser.add_argument("--preview-fps", type=float, default=DEFAULT_PREVIEW_FPS)
+    parser.add_argument("--jpeg-quality", type=int, default=DEFAULT_JPEG_QUALITY)
+    parser.add_argument("--token", default=os.environ.get("SMARTCAMPUS_REMOTE_TOKEN", ""))
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    host = resolve_bind_host(args.host)
+    server = RemoteOperatorServer(
+        host=host,
+        port=args.port,
+        ipc_dir=args.ipc_dir.expanduser().resolve(),
+        preview_fps=args.preview_fps,
+        jpeg_quality=args.jpeg_quality,
+        token=args.token,
+    )
+    print(
+        f"SmartCampus remote bridge listening on http://{host}:{args.port} "
+        f"({args.preview_fps:g} fps, JPEG {args.jpeg_quality})",
+        flush=True,
+    )
+    server.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

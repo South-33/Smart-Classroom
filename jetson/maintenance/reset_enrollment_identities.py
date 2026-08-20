@@ -22,8 +22,8 @@ SRC_DIR = ROOT_DIR / "pipeline" / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from smartcampus.hosted_enrollment import ConvexHttpClient, _hosted_enrollment_env  # noqa: E402
-from smartcampus.identity import EnrollmentRegistry  # noqa: E402
+from smartcampus.face.hosted_enrollment import ConvexHttpClient, _hosted_enrollment_env  # noqa: E402
+from smartcampus.face.identity import EnrollmentRegistry  # noqa: E402
 from smartcampus.pipeline_contract import CANONICAL_ADAFACE_MODEL_SOURCE  # noqa: E402
 
 

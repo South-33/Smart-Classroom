@@ -31,7 +31,7 @@ wait_engine_ready() {
   local state=waiting
   while (( SECONDS < deadline )); do
     state=$(python - <<'PY'
-from smartcampus.preview_ipc import read_status
+from smartcampus.runtime.preview_ipc import read_status
 
 status = read_status(max_age_seconds=3) or {}
 streams = status.get("streams") or {}
@@ -57,7 +57,7 @@ PY
 
 frame_total() {
   python - <<'PY'
-from smartcampus.preview_ipc import read_status
+from smartcampus.runtime.preview_ipc import read_status
 
 status = read_status(max_age_seconds=3) or {}
 streams = status.get("streams") or {}

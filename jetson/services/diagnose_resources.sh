@@ -72,7 +72,7 @@ echo '=== current IPC/status ==='
 if [ -x .venv/bin/python ]; then
   .venv/bin/python - <<'PY' || true
 import json
-from smartcampus.preview_ipc import default_ipc_dir
+from smartcampus.runtime.preview_ipc import default_ipc_dir
 
 path = default_ipc_dir() / "status.json"
 if not path.exists():

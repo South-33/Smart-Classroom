@@ -1,0 +1,715 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import socket
+import threading
+from types import SimpleNamespace
+
+import pytest
+import numpy as np
+
+from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker
+from smartcampus.runtime.ipc_contracts import ControlRequest, ControlResponse
+from smartcampus.config import load_production_config
+from smartcampus.runtime.control_ipc import ControlServer, send_control_request
+from smartcampus.runtime.engine import CaptureWorker, ProductionEngine, _passage_camera_role
+from smartcampus.runtime.runtime_metrics import RollingMetric
+from smartcampus.runtime.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
+from smartcampus.runtime.preview_publish import (
+    PreviewItem,
+    PreviewPublisher,
+    annotate_preview,
+    prepared_detector_content,
+)
+from smartcampus.runtime.scheduler import FramePacket, LatestFrameScheduler
+from smartcampus.person.body_pose import estimate_pose_direction
+from smartcampus.cameras.frame_lease import FrameLease
+from smartcampus.face.identity import EnrollmentRegistry, EnrollmentStore
+from jetson.services import soak as soak_jetson_kiosk_stack
+
+
+def _production_payload() -> dict:
+    path = Path(__file__).resolve().parents[5] / "config.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_control_request_rejects_unknown_action() -> None:
+    with pytest.raises(ValueError, match="Unsupported control action"):
+        ControlRequest.create("engine.erase_everything")
+
+
+def test_identity_enabled_control_persists_without_deleting_enrollment(tmp_path: Path) -> None:
+    backend = "adaface-test"
+    store = EnrollmentStore([], embedding_backend=backend)
+    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], backend)
+    registry = EnrollmentRegistry({backend: store})
+    engine = ProductionEngine(
+        config_path=tmp_path / "config.json",
+        registry_path=tmp_path / "registry.json",
+        ipc_dir=tmp_path / "ipc",
+    )
+    engine.face_embedder = SimpleNamespace(backend_id=backend)
+    engine.registry = registry
+    engine.enrollment_store = store
+    engine.enrollment = None
+
+    result = engine._dispatch_control(
+        ControlRequest.create("identity.set_enabled", {"label": "alice", "enabled": False})
+    )
+
+    assert result == {"label": "alice", "enabled": False}
+    assert store.identity_count() == 1
+    assert store.enabled_identity_count() == 0
+    persisted = EnrollmentRegistry.load(tmp_path / "registry.json").get_store(backend)
+    assert persisted.identity_states()[0]["enabled"] is False
+
+
+def test_soak_monitor_reads_user_unit_logs_from_the_system_journal(monkeypatch) -> None:
+    captured: list[str] = []
+
+    def run(args, **_kwargs):
+        captured.extend(args)
+        return SimpleNamespace(
+            returncode=0,
+            stdout="NvMapMemAllocInternalTagged: error 12\n",
+            stderr="",
+        )
+
+    monkeypatch.setattr(soak_jetson_kiosk_stack.subprocess, "run", run)
+
+    failures, error = soak_jetson_kiosk_stack._journal_failures(123.0)
+
+    assert "_SYSTEMD_USER_UNIT=smartcampus-engine.service" in captured
+    assert "--user" not in captured
+    assert failures == ["NvMapMemAllocInternalTagged: error 12"]
+    assert error is None
+
+
+def test_soak_samples_each_service_with_one_systemd_query(monkeypatch) -> None:
+    calls: list[list[str]] = []
+
+    def run(args, **_kwargs):
+        calls.append(args)
+        return SimpleNamespace(
+            returncode=0,
+            stdout="MainPID=42\nNRestarts=3\nMemoryCurrent=1048576\n",
+            stderr="",
+        )
+
+    monkeypatch.setattr(soak_jetson_kiosk_stack.subprocess, "run", run)
+
+    assert soak_jetson_kiosk_stack._service_snapshot("example.service") == (
+        42,
+        3,
+        1048576,
+    )
+    assert len(calls) == 1
+    assert "--property=MainPID" in calls[0]
+    assert "--property=NRestarts" in calls[0]
+    assert "--property=MemoryCurrent" in calls[0]
+
+
+def test_soak_comparison_windows_do_not_overlap() -> None:
+    quick_initial, quick_final = soak_jetson_kiosk_stack._comparison_windows(120.0, 20.0)
+    long_initial, long_final = soak_jetson_kiosk_stack._comparison_windows(
+        18 * 3600.0,
+        20.0,
+    )
+
+    assert quick_initial[1] <= quick_final[0]
+    assert quick_initial == (20.0, 44.0)
+    assert quick_final == (96.0, 120.0)
+    assert long_initial == (1800.0, 3600.0)
+    assert long_final == (63000.0, 64800.0)
+
+
+def test_soak_counter_gate_detects_only_changes_during_the_run() -> None:
+    unchanged = soak_jetson_kiosk_stack._counter_summary([7, 7, 7])
+    changed = soak_jetson_kiosk_stack._counter_summary([7, 8, 8])
+
+    assert unchanged == {
+        "start": 7,
+        "end": 7,
+        "minimum": 7,
+        "maximum": 7,
+        "changed": False,
+    }
+    assert changed["changed"] is True
+
+
+def test_production_config_projection_excludes_experiment_sections(tmp_path: Path) -> None:
+    payload = _production_payload()
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_production_config(path)
+
+    assert "doorway" not in config.raw
+    assert "guest_memory" not in config.raw
+    assert "liveness" not in config.raw
+    assert not hasattr(config.app, "guest_memory")
+    assert not hasattr(config.app, "liveness")
+    assert config.engine.pair_rate_fraction == 1.0
+    assert config.recognition.face_path_mode == "pose"
+    assert config.recognition.pose_calibration_path is None
+    assert config.recognition.pose_max_nose_offset_ratio == 0.58
+
+
+def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) -> None:
+    payload = _production_payload()
+    path = tmp_path / "production.json"
+    for mode in ("scrfd", "pose_first_hybrid", "unknown"):
+        payload["recognition"]["face_path_mode"] = mode
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(ValueError, match="face_path_mode"):
+            load_production_config(path)
+
+
+def test_production_config_validates_camera_perspective_doorway_lines(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["passage"]["doorway_lines"] = {
+        "inside": [0.2, 0.8, 0.8, 0.8],
+        "outside": [0.1, 0.7, 0.9, 0.7],
+    }
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    config = load_production_config(path)
+
+    assert config.passage.doorway_lines["inside"] == (0.2, 0.8, 0.8, 0.8)
+
+
+def test_production_config_rejects_retired_motion_classifier_settings(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["passage"]["model_path"] = "retired.onnx"
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="production passage is model-free"):
+        load_production_config(path)
+
+
+def test_enabled_passage_requires_both_camera_handoff_zones(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["passage"]["enabled"] = True
+    payload["passage"]["handoff_zones"] = {
+        "inside": [0.0, 0.45, 0.8, 1.05, 0.55],
+    }
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="handoff_zones"):
+        load_production_config(path)
+
+
+@pytest.mark.skipif(not hasattr(socket, "AF_UNIX"), reason="Unix sockets are unavailable")
+def test_control_server_round_trip(tmp_path: Path) -> None:
+    socket_path = tmp_path / "control.sock"
+    with ControlServer(socket_path, lambda request: {"action": request.action}):
+        request = ControlRequest.create("camera.controls.get", {"camera": "inside"})
+        response = send_control_request(socket_path, request)
+
+    assert response == ControlResponse.success(
+        request.request_id,
+        {"action": "camera.controls.get"},
+    )
+    assert not socket_path.exists()
+
+
+def test_rolling_metric_is_bounded_but_retains_lifetime_summary() -> None:
+    metric = RollingMetric(window_seconds=30.0)
+    metric.add(10.0, now=0.0)
+    metric.add(20.0, now=29.0)
+    metric.add(30.0, now=31.0)
+
+    snapshot = metric.snapshot(now=31.0)
+
+    assert snapshot["current_2s"] == 25.0
+    assert snapshot["p50_30s"] == 20.0
+    assert snapshot["p95_30s"] == 30.0
+    assert snapshot["lifetime_mean"] == 20.0
+    assert snapshot["lifetime_count"] == 3
+
+
+def test_rolling_metric_can_reuse_percentiles_between_telemetry_refreshes() -> None:
+    metric = RollingMetric(window_seconds=30.0)
+    metric.add(10.0, now=0.0)
+    assert metric.snapshot(now=0.0)["p50_30s"] == 10.0
+
+    metric.add(30.0, now=1.0)
+    cached = metric.snapshot(now=1.0, include_percentiles=False)
+    refreshed = metric.snapshot(now=1.0, include_percentiles=True)
+
+    assert cached["p50_30s"] == 10.0
+    assert refreshed["p50_30s"] == 10.0
+    assert refreshed["p95_30s"] == 30.0
+
+
+def _packet(slot_id: str, frame_index: int, published_at: float) -> FramePacket:
+    return FramePacket(
+        slot_id=slot_id,
+        frame_index=frame_index,
+        captured_at=published_at,
+        published_at=published_at,
+        observed_period=1.0 / 30.0,
+        frame=np.zeros((2, 2, 3), dtype=np.uint8),
+    )
+
+
+def test_scheduler_pairs_a_due_frame_without_queuing_history() -> None:
+    now = {"value": 1.0}
+    scheduler = LatestFrameScheduler(
+        ("A", "B"),
+        {"A": 30.0, "B": 30.0},
+        clock=lambda: now["value"],
+    )
+    scheduler.publish(_packet("A", 1, 0.99))
+    scheduler.publish(_packet("A", 2, 1.0))
+    scheduler.publish(_packet("B", 1, 1.0))
+
+    packets, waited = scheduler.next_batch(stop_event=threading.Event())
+
+    assert [(packet.slot_id, packet.frame_index) for packet in packets] == [
+        ("A", 2),
+        ("B", 1),
+    ]
+    assert scheduler.replaced_frames["A"] == 1
+    assert waited == 0.0
+
+
+def test_scheduler_at_full_rate_dispatches_as_soon_as_both_frames_are_fresh() -> None:
+    now = {"value": 1.0}
+    scheduler = LatestFrameScheduler(
+        ("A", "B"),
+        {"A": 30.0, "B": 30.0},
+        clock=lambda: now["value"],
+        pair_rate_fraction=1.0,
+    )
+    for slot_id in ("A", "B"):
+        scheduler.publish(_packet(slot_id, 1, now["value"]))
+    first, _waited = scheduler.next_batch(stop_event=threading.Event())
+    assert len(first) == 2
+
+    # A second fresh pair may arrive sooner than the nominal 33.3 ms camera
+    # period because real USB capture jitters. Full-rate mode must not add an
+    # artificial pacing wait on top of the freshness requirement.
+    now["value"] += 0.010
+    for slot_id in ("A", "B"):
+        scheduler.publish(_packet(slot_id, 2, now["value"]))
+    second, waited = scheduler.next_batch(stop_event=threading.Event())
+
+    assert [(packet.slot_id, packet.frame_index) for packet in second] == [
+        ("A", 2),
+        ("B", 2),
+    ]
+    assert waited == 0.0
+
+
+def test_frame_lease_releases_only_after_last_consumer() -> None:
+    released: list[str] = []
+    lease = FrameLease(
+        np.zeros((2, 2, 3), dtype=np.uint8),
+        lambda: released.append("released"),
+    )
+
+    lease.retain()
+    lease.release()
+    assert released == []
+
+    lease.release()
+    lease.release()
+    assert released == ["released"]
+
+    with pytest.raises(RuntimeError, match="released frame lease"):
+        lease.retain()
+
+
+def test_scheduler_releases_replaced_borrowed_frame() -> None:
+    released: list[int] = []
+    scheduler = LatestFrameScheduler(("A",), {"A": 30.0})
+    first = FrameLease(
+        np.zeros((2, 2, 3), dtype=np.uint8),
+        lambda: released.append(1),
+    )
+    second = FrameLease(
+        np.zeros((2, 2, 3), dtype=np.uint8),
+        lambda: released.append(2),
+    )
+
+    scheduler.publish(
+        FramePacket(
+            slot_id="A",
+            frame_index=1,
+            captured_at=1.0,
+            published_at=1.0,
+            observed_period=1.0 / 30.0,
+            frame=first.frame,
+            lease=first,
+        )
+    )
+    scheduler.publish(
+        FramePacket(
+            slot_id="A",
+            frame_index=2,
+            captured_at=1.0,
+            published_at=1.0,
+            observed_period=1.0 / 30.0,
+            frame=second.frame,
+            lease=second,
+        )
+    )
+
+    assert released == [1]
+    scheduler.close()
+    assert released == [1, 2]
+
+
+def test_scheduler_releases_unconsumed_lease_when_slot_goes_down() -> None:
+    released: list[str] = []
+    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 30.0})
+    lease = FrameLease(
+        np.zeros((2, 2, 3), dtype=np.uint8),
+        lambda: released.append("released"),
+    )
+    scheduler.publish(
+        FramePacket(
+            slot_id="B",
+            frame_index=1,
+            captured_at=1.0,
+            published_at=1.0,
+            observed_period=1.0 / 30.0,
+            frame=lease.frame,
+            lease=lease,
+        )
+    )
+
+    scheduler.set_slot_state("B", "down")
+
+    assert released == ["released"]
+    assert scheduler.latest("B") is None
+
+
+def test_preview_copies_and_releases_borrowed_frame_before_queueing(tmp_path: Path) -> None:
+    released: list[str] = []
+    publisher = PreviewPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        max_width=8,
+        max_height=8,
+    )
+    lease = FrameLease(
+        np.zeros((4, 6, 3), dtype=np.uint8),
+        lambda: released.append("released"),
+    )
+    publisher.start()
+    try:
+        publisher.submit(
+            PreviewItem(
+                slot_id="A",
+                frame_index=1,
+                captured_at=1.0,
+                frame=lease.frame,
+                snapshots=(),
+                lease=lease,
+            )
+        )
+
+        assert released == ["released"]
+    finally:
+        publisher.close()
+
+
+def test_preview_queue_preserves_annotation_scale(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        max_width=8,
+        max_height=8,
+    )
+    try:
+        publisher.submit(
+            PreviewItem(
+                slot_id="A",
+                frame_index=1,
+                captured_at=1.0,
+                frame=np.zeros((4, 6, 3), dtype=np.uint8),
+                snapshots=(),
+                annotation_scale=1.0 / 3.0,
+            )
+        )
+
+        assert publisher._latest["A"].annotation_scale == pytest.approx(1.0 / 3.0)
+    finally:
+        publisher.close()
+
+
+def test_preview_can_take_ownership_of_prepared_frame_without_copy(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        max_width=8,
+        max_height=8,
+    )
+    frame = np.zeros((4, 6, 3), dtype=np.uint8)
+    try:
+        publisher.submit(
+            PreviewItem(
+                slot_id="A",
+                frame_index=1,
+                captured_at=1.0,
+                frame=frame,
+                snapshots=(),
+                copy_frame=False,
+            )
+        )
+
+        assert publisher._latest["A"].frame is frame
+    finally:
+        publisher.close()
+
+
+def test_prepared_detector_content_removes_letterbox_without_cropping_camera() -> None:
+    detector = np.full((384, 640, 3), 114, dtype=np.uint8)
+    detector[12:372] = 23
+
+    content, scale = prepared_detector_content(detector, (1080, 1920, 3))
+
+    assert content.shape == (360, 640, 3)
+    assert scale == pytest.approx(1.0 / 3.0)
+    assert np.all(content == 23)
+
+
+def test_preview_annotation_can_reuse_its_owned_frame_buffer() -> None:
+    frame = np.zeros((24, 32, 3), dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        pose_keypoints=None,
+        bbox=(2, 3, 20, 21),
+        is_known=False,
+        label="unknown",
+        track_id=4,
+        pose_direction=None,
+    )
+
+    rendered = annotate_preview(frame, (snapshot,), scale=1.0, copy=False)
+
+    assert rendered is frame
+    assert np.any(frame)
+
+
+def test_capture_worker_frame_index_survives_child_sequence_reset() -> None:
+    worker = CaptureWorker(
+        "A",
+        SimpleNamespace(index=0),
+        {},
+        LatestFrameScheduler(("A",), {"A": 30.0}),
+        threading.Event(),
+        1.0,
+    )
+
+    first_reader_indices = [worker._allocate_frame_index() for _ in range(3)]
+    restarted_reader_indices = [worker._allocate_frame_index() for _ in range(2)]
+
+    assert first_reader_indices == [0, 1, 2]
+    assert restarted_reader_indices == [3, 4]
+
+
+def test_engine_can_publish_starting_status_before_config_is_loaded(
+    tmp_path: Path,
+) -> None:
+    engine = ProductionEngine(
+        config_path=tmp_path / "config.json",
+        registry_path=tmp_path / "registry.json",
+        ipc_dir=tmp_path / "ipc",
+    )
+
+    engine._publish_status("starting")
+
+    status = json.loads((tmp_path / "ipc" / "status.json").read_text())
+    assert status["state"] == "starting"
+    assert status["health"]["yolo_task"] == "detect"
+    assert status["health"]["yolo_model"] is None
+    assert status["health"]["yolo_runtime"] is None
+    assert status["health"]["yolo_runtime_artifact"] is None
+    assert status["health"]["board_power_w"] is None
+    assert status["health"]["human_pose_backend"] == "rtmpose_topdown"
+    assert status["health"]["topdown_pose_model"] == "pipeline/src/smartcampus/person/models/rtmpose-t-body7-256x192.onnx"
+    assert status["passage"]["enabled"] is False
+
+
+def test_passage_roles_are_derived_from_camera_viewpoint_not_slot_order() -> None:
+    assert _passage_camera_role("outside_cam") == "outside"
+    assert _passage_camera_role("Inside Camera") == "inside"
+    assert _passage_camera_role("standalone") is None
+
+
+def test_pose_keypoints_follow_bytetrack_detection_index() -> None:
+    pose_data = np.zeros((2, 17, 3), dtype=np.float32)
+    pose_data[1, 0] = (100.0, 50.0, 0.9)
+    tracked_row = np.array([0, 0, 200, 400, 7, 0.8, 0, 1], dtype=np.float32)
+
+    keypoints = UltralyticsBatchedByteTracker._pose_for_tracked_row(
+        tracked_row,
+        pose_data,
+    )
+
+    assert keypoints is not None
+    assert keypoints[0] == pytest.approx((100.0, 50.0, 0.9))
+
+
+def test_pose_direction_is_conservative_and_camera_relative() -> None:
+    keypoints = np.zeros((17, 3), dtype=np.float32)
+    keypoints[0] = (100, 80, 0.9)
+    keypoints[1] = (80, 70, 0.9)
+    keypoints[2] = (120, 70, 0.9)
+
+    assert estimate_pose_direction(keypoints, (20, 20, 180, 300)) == "FRONT"
+    keypoints[0, 0] = 70
+    assert estimate_pose_direction(keypoints, (20, 20, 180, 300)) == "CAMERA LEFT"
+
+
+def test_scheduler_never_emits_single_while_both_cameras_are_healthy() -> None:
+    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 29.9})
+    scheduler.set_slot_state("A", "healthy")
+    scheduler.set_slot_state("B", "healthy")
+    scheduler.publish(_packet("A", 1, 1.0))
+    result: list[list[FramePacket]] = []
+
+    worker = threading.Thread(
+        target=lambda: result.append(
+            scheduler.next_batch(stop_event=threading.Event(), idle_poll_seconds=1.0)[0]
+        )
+    )
+    worker.start()
+    worker.join(timeout=0.05)
+    assert worker.is_alive()
+
+    scheduler.publish(_packet("B", 1, 1.01))
+    worker.join(timeout=1.0)
+
+    assert [packet.slot_id for packet in result[0]] == ["A", "B"]
+
+
+def test_scheduler_degrades_to_single_only_after_other_camera_is_down() -> None:
+    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 30.0})
+    scheduler.set_slot_state("A", "healthy")
+    scheduler.set_slot_state("B", "healthy")
+    scheduler.set_slot_state("B", "down")
+    scheduler.publish(_packet("A", 1, 1.0))
+
+    packets, _waited = scheduler.next_batch(stop_event=threading.Event())
+
+    assert [packet.slot_id for packet in packets] == ["A"]
+
+
+def test_scheduler_does_not_degrade_before_every_camera_has_started() -> None:
+    scheduler = LatestFrameScheduler(("A", "B"), {"A": 30.0, "B": 30.0})
+    scheduler.set_slot_state("A", "healthy")
+    scheduler.set_slot_state("B", "down")
+    scheduler.publish(_packet("A", 1, 1.0))
+    stop = threading.Event()
+    result: list[list[FramePacket]] = []
+    worker = threading.Thread(
+        target=lambda: result.append(
+            scheduler.next_batch(stop_event=stop, idle_poll_seconds=1.0)[0]
+        )
+    )
+    worker.start()
+    worker.join(timeout=0.05)
+    assert worker.is_alive()
+
+    scheduler.set_slot_state("B", "healthy")
+    scheduler.publish(_packet("B", 1, 1.01))
+    worker.join(timeout=1.0)
+
+    assert [packet.slot_id for packet in result[0]] == ["A", "B"]
+
+
+def test_enrollment_gpu_proxy_runs_only_when_engine_services_the_queue() -> None:
+    class Target:
+        backend_id = "test"
+
+        def detect_best(self, value):
+            return value + 1, None
+
+    gpu_queue = LowPriorityGpuQueue()
+    proxy = EnrollmentEmbedderProxy("test", gpu_queue)
+    result: list[object] = []
+    worker = threading.Thread(target=lambda: result.append(proxy.detect_best(41)))
+    worker.start()
+    worker.join(timeout=0.05)
+    assert worker.is_alive()
+
+    assert gpu_queue.process_one(Target()) == "detect_best"
+    worker.join(timeout=1.0)
+
+    assert result == [(42, None)]
+
+
+def test_enrollment_gpu_proxy_batches_embeddings_on_the_engine_thread() -> None:
+    class Target:
+        def embed_detections_batch(self, values):
+            return [value * 2 for value in values]
+
+    gpu_queue = LowPriorityGpuQueue()
+    proxy = EnrollmentEmbedderProxy("test", gpu_queue, max_embedding_batch_size=4)
+    assert proxy.max_embedding_batch_size == 4
+    result: list[object] = []
+    worker = threading.Thread(
+        target=lambda: result.append(proxy.embed_detections_batch([1, 2, 3, 4]))
+    )
+    worker.start()
+    worker.join(timeout=0.05)
+    assert worker.is_alive()
+
+    assert gpu_queue.process_one(Target()) == "embed_detections_batch"
+    worker.join(timeout=1.0)
+
+    assert result == [[2, 4, 6, 8]]
+
+
+def test_enrollment_scrfd_batch_keeps_cpu_prep_and_finish_off_engine_thread() -> None:
+    caller_thread = threading.get_ident()
+    calls: list[tuple[str, int]] = []
+
+    def prepare(values):
+        calls.append(("prepare", threading.get_ident()))
+        return tuple(values)
+
+    def finish(values, prepared, outputs):
+        calls.append(("finish", threading.get_ident()))
+        assert tuple(values) == prepared
+        return outputs
+
+    class Target:
+        def forward_prepared_detection_batch(self, prepared):
+            calls.append(("forward", threading.get_ident()))
+            return [value + 10 for value in prepared]
+
+    gpu_queue = LowPriorityGpuQueue()
+    proxy = EnrollmentEmbedderProxy(
+        "test",
+        gpu_queue,
+        max_detection_batch_size=4,
+        detection_preparer=prepare,
+        detection_finisher=finish,
+    )
+    result: list[object] = []
+    worker = threading.Thread(
+        target=lambda: result.append(proxy.detect_best_batch([1, 2, 3, 4]))
+    )
+    worker.start()
+    worker.join(timeout=0.05)
+    assert worker.is_alive()
+
+    assert gpu_queue.process_one(Target()) == "forward_prepared_detection_batch"
+    worker.join(timeout=1.0)
+
+    assert result == [[11, 12, 13, 14]]
+    worker_thread = calls[0][1]
+    assert worker_thread != caller_thread
+    assert calls == [
+        ("prepare", worker_thread),
+        ("forward", caller_thread),
+        ("finish", worker_thread),
+    ]

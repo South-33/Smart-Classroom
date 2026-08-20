@@ -1,70 +1,50 @@
 # SmartCampus
 
-**Real-time, dual-camera smart entry system on edge AI hardware.**
+**Real-time doorway tracking and face recognition on a Jetson Orin Nano.**
 
-Most access systems treat a door as a simple face detector on a webcam. **SmartCampus** solves the physical doorway problem: it pairs synchronized inside and outside camera views with real-time tracking to know not just *who looked at a camera*, but *who actually walked through the door*.
-
----
-
-<!-- System Architecture Image Placeholder: Add your generated image here once ready -->
-
----
-
-## Key Highlights
-
-- **Dual-Camera Passage Reasoning:** Reconciles spatial track handoffs between inside and outside cameras to confirm true room entries and exits, ignoring passersby and hallway queues.
-- **Edge AI at ~30 paired batches/s:** Runs YOLO26n Detect, FastTracker, RTMPose-T on every processed camera pair, pose-derived face alignment, and AdaFace on an **NVIDIA Jetson Orin Nano (25W)** via TensorRT and CUDA. SCRFD is reserved for guided enrollment, not live recognition.
-- **Guided Mobile Self-Enrollment:** Web-based student onboarding (React + Convex) with browser-guided head pose sweeps and automated quality checks.
-- **Full Edge-to-Cloud System:** Edge inference engine with lightweight IPC sidecars powering doorway access terminals, operator monitoring dashboards, and cloud sync.
-
----
-
-## Production Pipeline
+SmartCampus uses one camera inside a room and one outside. It tracks people across both views, recognizes enrolled faces when a good frame is available, and confirms whether someone actually entered or exited.
 
 ```text
-[Inside Camera]  ──┐
-                   ├─► YOLO26n Detect + FastTracker ───► [Passage State Machine] ──┐
-[Outside Camera] ──┘       │                                                       ├─► [ENTRY / EXIT Event]
-                           └─► RTMPose-T ───────────► pose face crop ─► AdaFace ───┘
+Inside camera ──┐
+                ├─> YOLO26n -> FastTracker -> RTMPose-T -> passage logic -> ENTRY / EXIT
+Outside camera ─┘                                 └> face crop -> AdaFace
 ```
 
-| Component | Technology | Role |
-|---|---|---|
-| **Person Detection** | YOLO26n Detect (TensorRT) | Multi-person detection on the dual-camera batch |
-| **Tracking** | FastTracker | Stable multi-object tracking with doorway-focused occlusion/duplicate handling |
-| **Body Pose** | RTMPose-T (CUDA) | Fresh per-track body/face keypoints on every processed pair |
-| **Face Alignment** | RTMPose eye/nose geometry | Three-point alignment without a second live face detector |
-| **Recognition** | AdaFace IR101 (WebFace12M) | High-accuracy facial feature embeddings |
-| **Enrollment Face Detection** | SCRFD (320×320, TensorRT EP FP16) | Five-point alignment for guided enrollment only |
-| **Passage Logic** | Spatiotemporal State Machine | Reconciles cross-camera movement into entry/exit |
-| **Edge Hardware** | NVIDIA Jetson Orin Nano (25W) | Dual 1080p stream processing at ~28–30 FPS |
-| **Web & Cloud** | React (Vite) + Convex | Student self-enrollment PWA & session sync |
+## What it does
 
----
+- Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
+- Uses cross-camera handoff and motion to distinguish a real doorway crossing from someone standing nearby.
+- Runs YOLO26n, FastTracker, RTMPose-T, and AdaFace on the Jetson with TensorRT and CUDA.
+- Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
+- Supports guided browser enrollment with React, Convex, SCRFD, and AdaFace.
+- Keeps one production inference implementation. The kiosk, recorder, operator, remote viewer, and replay tools reuse it instead of growing separate pipelines.
 
-## Quickstart
+## Stack
 
-### Setup
+| Part | Used for |
+| --- | --- |
+| YOLO26n | Person detection |
+| FastTracker | Multi-person tracking |
+| RTMPose-T | Body pose and live face alignment |
+| AdaFace IR101 | Face recognition |
+| SCRFD | Enrollment face detection |
+| Jetson Orin Nano Super | Edge inference |
+| React + Convex | Web enrollment |
+
+## Try it
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[prototype,desktop,test]"
 pnpm --dir web install
 .\dev.ps1 doctor
+.\dev.ps1 test
 ```
 
-### Common Commands
-```powershell
-.\dev.ps1 test             # Run automated test suite
-.\dev.ps1 check            # Verify production pipeline contracts
-.\dev.ps1 client           # Launch operator monitoring UI against local IPC
-powershell -File client/install_command.ps1  # One-time global launcher install
-smartcampus                # Open the configured Jetson operator from any terminal
-.\dev.ps1 web-build        # Build hosted enrollment app
-```
+Run `.\dev.ps1 help` for local validation, the operator UI, web builds, and Jetson commands.
 
----
+## More detail
 
-## Deep-Dive Documentation
-* **Internal Engineering Rules:** [`docs/engineering.md`](docs/engineering.md)
-* **Camera Calibration & Tuning:** [`docs/cameras.md`](docs/cameras.md)
-* **Jetson Deployment & Ops:** [`jetson/jetson.md`](jetson/jetson.md)
+- [`docs/engineering.md`](docs/engineering.md) for engineering decisions and measured constraints.
+- [`docs/cameras.md`](docs/cameras.md) for camera setup and exposure policy.
+- [`jetson/jetson.md`](jetson/jetson.md) for deployment, health checks, and recovery.

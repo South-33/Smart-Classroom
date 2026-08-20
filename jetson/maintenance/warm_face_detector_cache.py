@@ -15,8 +15,8 @@ SRC_DIR = ROOT_DIR / "pipeline" / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from smartcampus.backends.adaface_embedder import AdaFaceEmbedder  # noqa: E402
-from smartcampus.backends.scrfd_runtime import TRT_CACHE_ENV  # noqa: E402
+from smartcampus.face.adaface_embedder import AdaFaceEmbedder  # noqa: E402
+from smartcampus.face.scrfd_runtime import TRT_CACHE_ENV  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
 
 

@@ -1,0 +1,512 @@
+from __future__ import annotations
+
+from dataclasses import replace
+from types import SimpleNamespace
+
+import numpy as np
+
+import smartcampus.face.pose_face_crop as pose_face_crop
+from smartcampus.face.adaface_embedder import _FaceDetection
+from smartcampus.face.pose_face_crop import PoseFaceCalibration, PoseKeypointFaceEmbedder
+from smartcampus.config import default_app_config
+from smartcampus.runtime.recognition import RecognitionPipeline
+from smartcampus.face.face_quality import FaceQualityResult
+from smartcampus.face.identity import EnrollmentStore
+from smartcampus.types import FaceObservation, MatchResult, PersonTrack
+
+
+def _pose_points(*, face: bool = True) -> tuple[tuple[float, float, float], ...]:
+    points = np.zeros((17, 3), dtype=np.float32)
+    points[5] = (235.0, 420.0, 0.95)
+    points[6] = (405.0, 420.0, 0.95)
+    points[11] = (270.0, 620.0, 0.95)
+    points[12] = (370.0, 620.0, 0.95)
+    if face:
+        points[0] = (320.0, 220.0, 0.95)
+        points[1] = (285.0, 205.0, 0.95)
+        points[2] = (355.0, 205.0, 0.95)
+    return tuple(tuple(float(value) for value in point) for point in points)
+
+
+def _detection(*, bbox: tuple[int, int, int, int]) -> _FaceDetection:
+    landmarks = np.asarray(
+        [
+            [bbox[0] + 25.0, bbox[1] + 28.0],
+            [bbox[0] + 75.0, bbox[1] + 28.0],
+            [bbox[0] + 50.0, bbox[1] + 52.0],
+            [bbox[0] + 32.0, bbox[1] + 82.0],
+            [bbox[0] + 68.0, bbox[1] + 82.0],
+        ],
+        dtype=np.float32,
+    )
+    return _FaceDetection(
+        bbox=bbox,
+        confidence=0.95,
+        blur_score=50.0,
+        brightness_score=120.0,
+        crop=np.full((120, 120, 3), 128, dtype=np.uint8),
+        aligned=np.full((112, 112, 3), 128, dtype=np.uint8),
+        pose=None,
+        landmarks=landmarks,
+    )
+
+
+def _observation() -> FaceObservation:
+    return FaceObservation(
+        embedding=np.asarray([1.0], dtype=np.float32),
+        confidence=0.95,
+        bbox=(20, 20, 120, 120),
+        blur_score=50.0,
+        brightness_score=120.0,
+        crop=np.full((100, 100, 3), 128, dtype=np.uint8),
+    )
+
+
+class _SourceEmbedder:
+    face_config = default_app_config().face
+    backend_id = "test-adaface"
+
+    def __init__(self, detection: _FaceDetection) -> None:
+        self.detection = detection
+        self.detect_calls = 0
+
+    def detect_best(self, _crop):
+        self.detect_calls += 1
+        return self.detection, None
+
+
+def _track(*, face: bool = True) -> PersonTrack:
+    return PersonTrack(
+        track_id=7,
+        bbox=(190, 150, 450, 650),
+        confidence=0.9,
+        class_id=0,
+        class_name="person",
+        pose_keypoints=_pose_points(face=face),
+    )
+
+
+def test_hybrid_uses_pose_candidate_without_running_scrfd(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(260, 180, 380, 320)))
+    pose_detection = _detection(bbox=(260, 180, 380, 320))
+    monkeypatch.setattr(
+        pose_face_crop,
+        "pose_face_detection",
+        lambda *_args, **_kwargs: (pose_detection, None),
+    )
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="hybrid",
+        calibration=PoseFaceCalibration(),
+    )
+
+    detection, _offset, rejection = embedder.detect_best_for_track(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        _track(),
+    )
+
+    assert detection is pose_detection
+    assert rejection is None
+    assert source.detect_calls == 0
+    assert embedder.last_selected_path == "pose"
+    assert embedder.scrfd_fallbacks == 0
+
+
+def test_hybrid_falls_back_to_scrfd_when_pose_geometry_is_unavailable(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    monkeypatch.setattr(
+        pose_face_crop,
+        "pose_face_detection",
+        lambda *_args, **_kwargs: (None, "Pose calibration unavailable"),
+    )
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="hybrid",
+        calibration=PoseFaceCalibration(),
+    )
+
+    detection, offset, rejection = embedder.detect_best_for_track(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        _track(),
+    )
+
+    assert detection is source.detection
+    assert offset == (190, 150)
+    assert rejection is None
+    assert source.detect_calls == 1
+    assert embedder.scrfd_fallbacks == 1
+    assert embedder.last_selected_path == "scrfd"
+    assert embedder.last_fallback_reason == "Pose calibration unavailable"
+
+
+def test_hybrid_owns_pose_geometry_without_legacy_pre_gate() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="hybrid",
+        calibration=PoseFaceCalibration(),
+    )
+    config = default_app_config()
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+
+    prepared = pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        [_track(face=False)],
+        frame_index=1,
+        timestamp_ms=33.0,
+    )
+
+    assert prepared.candidates == []
+    assert embedder.pose_attempts == 1
+    assert source.detect_calls == 1
+
+
+def test_hybrid_retries_scrfd_after_pose_quality_rejection(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pose_detection = _detection(bbox=(260, 180, 380, 320))
+    monkeypatch.setattr(
+        pose_face_crop,
+        "pose_face_detection",
+        lambda *_args, **_kwargs: (pose_detection, None),
+    )
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="hybrid",
+        calibration=PoseFaceCalibration(),
+    )
+    config = default_app_config()
+    config.model.yolo_task = "pose"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    quality_results = iter(
+        [
+            FaceQualityResult(False, False, 0.2, ["blurry"]),
+            FaceQualityResult(True, True, 0.9, []),
+        ]
+    )
+    pipeline.quality_gate = SimpleNamespace(evaluate=lambda **_kwargs: next(quality_results))
+
+    prepared = pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        [_track()],
+        frame_index=1,
+        timestamp_ms=33.0,
+    )
+
+    assert len(prepared.candidates) == 1
+    assert prepared.candidates[0].detection is source.detection
+    assert source.detect_calls == 1
+    assert embedder.fallback_quality_recovered == 1
+    assert prepared.face_path_metrics["scrfd_fallbacks"] == 1.0
+    assert prepared.face_path_metrics["scrfd_fallback_recovered"] == 1.0
+
+
+def test_hybrid_retries_scrfd_on_next_check_after_weak_pose_identity_match(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pose_detection = _detection(bbox=(260, 180, 380, 320))
+    monkeypatch.setattr(
+        pose_face_crop,
+        "pose_face_detection",
+        lambda *_args, **_kwargs: (pose_detection, None),
+    )
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="hybrid",
+        calibration=PoseFaceCalibration(),
+    )
+    config = default_app_config()
+    config.model.yolo_task = "pose"
+    config.face.face_check_interval = 3
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label="Known",
+            best_score=0.49,
+            second_label=None,
+            second_score=None,
+            score_margin=None,
+            accepted_label=None,
+            is_known=False,
+            status="below_threshold",
+        )
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    first = pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    assert len(first.candidates) == 1
+    assert first.candidates[0].selected_path == "pose"
+    pipeline.resolve(first, [_observation()])
+    assert pipeline.states[7].force_scrfd_next_check is True
+
+    assert pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.0).candidates == []
+    assert pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=99.0).candidates == []
+    recovered = pipeline.prepare(frame, [_track()], frame_index=4, timestamp_ms=132.0)
+
+    assert len(recovered.candidates) == 1
+    assert recovered.candidates[0].selected_path == "scrfd"
+    assert recovered.candidates[0].detection is source.detection
+    assert source.detect_calls == 1
+    assert pipeline.states[7].force_scrfd_next_check is False
+    assert embedder.last_fallback_reason == "Pose identity recovery after weak match"
+
+
+def test_hybrid_strong_pose_identity_match_does_not_schedule_scrfd(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pose_detection = _detection(bbox=(260, 180, 380, 320))
+    monkeypatch.setattr(
+        pose_face_crop,
+        "pose_face_detection",
+        lambda *_args, **_kwargs: (pose_detection, None),
+    )
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="hybrid",
+        calibration=PoseFaceCalibration(),
+    )
+    config = default_app_config()
+    config.model.yolo_task = "pose"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label="Known",
+            best_score=0.8,
+            second_label=None,
+            second_score=None,
+            score_margin=None,
+            accepted_label="Known",
+            is_known=True,
+            status="accepted",
+        )
+    )
+
+    prepared = pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        [_track()],
+        frame_index=1,
+        timestamp_ms=33.0,
+    )
+    pipeline.resolve(prepared, [_observation()])
+
+    assert pipeline.states[7].force_scrfd_next_check is False
+    assert source.detect_calls == 0
+
+
+def test_pose_mode_does_not_retry_scrfd_after_pose_quality_rejection(monkeypatch) -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    pose_detection = _detection(bbox=(260, 180, 380, 320))
+    monkeypatch.setattr(
+        pose_face_crop,
+        "pose_face_detection",
+        lambda *_args, **_kwargs: (pose_detection, None),
+    )
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="pose",
+        calibration=PoseFaceCalibration(),
+    )
+    config = default_app_config()
+    config.model.yolo_task = "pose"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(False, False, 0.2, ["blurry"])
+    )
+
+    prepared = pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        [_track()],
+        frame_index=1,
+        timestamp_ms=33.0,
+    )
+
+    assert prepared.candidates == []
+    assert source.detect_calls == 0
+    assert prepared.face_path_metrics["scrfd_fallbacks"] == 0.0
+
+
+def test_low_quality_face_retry_uses_fixed_cadence() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.face_check_interval = 3
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(False, False, 0.2, ["blurry"])
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    for frame_index in range(1, 31):
+        prepared = pipeline.prepare(
+            frame,
+            [_track()],
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.0,
+        )
+        assert prepared.candidates == []
+
+    assert source.detect_calls == 10
+    assert pipeline.states[7].face_checks == 0
+
+
+def test_unmatched_face_retry_uses_fixed_cadence() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label=None,
+            best_score=None,
+            second_label=None,
+            second_score=None,
+            score_margin=None,
+            accepted_label=None,
+            is_known=False,
+            status="no_enrollment",
+        )
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    for frame_index in range(1, 31):
+        prepared = pipeline.prepare(
+            frame,
+            [_track()],
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.0,
+        )
+        if prepared.candidates:
+            pipeline.resolve(prepared, [_observation()])
+
+    assert source.detect_calls == 10
+    assert pipeline.states[7].face_checks == 10
+
+
+def test_strong_match_progress_keeps_fast_identity_cadence() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.min_track_face_hits = 3
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label="Known",
+            best_score=0.8,
+            second_label=None,
+            second_score=None,
+            score_margin=None,
+            accepted_label="Known",
+            is_known=True,
+            status="accepted",
+        )
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    candidate_frames: list[int] = []
+
+    for frame_index in range(1, 8):
+        prepared = pipeline.prepare(
+            frame,
+            [_track()],
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.0,
+        )
+        if prepared.candidates:
+            candidate_frames.append(frame_index)
+            pipeline.resolve(prepared, [_observation()])
+
+    assert candidate_frames == [1, 4, 7]
+    assert pipeline.states[7].locked_label == "Known"
+
+
+def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    embedder = PoseKeypointFaceEmbedder(
+        source,
+        mode="pose",
+        calibration=PoseFaceCalibration(),
+    )
+    config = default_app_config()
+    config.face.face_check_interval = 1
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    tracks = [
+        replace(_track(), track_id=7, bbox=(0, 100, 150, 650), pose_keypoints=None),
+        replace(_track(), track_id=8),
+    ]
+
+    prepared = pipeline.prepare(
+        np.zeros((720, 1280, 3), dtype=np.uint8),
+        tracks,
+        frame_index=1,
+        timestamp_ms=33.0,
+    )
+
+    assert prepared.candidates == []
+    assert prepared.face_attempts == 0
+    assert pipeline.pending_face_count() == 1
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    assert candidate.track.track_id == 8
+    assert source.detect_calls == 0
+
+
+def test_saved_pose_face_survives_track_disappearance_until_adaface_runs() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    embedder = PoseKeypointFaceEmbedder(source, mode="pose")
+    config = default_app_config()
+    config.face.face_check_interval = 1
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    pipeline.prepare(frame, [], frame_index=2, timestamp_ms=66.0)
+
+    assert pipeline.pending_face_count() == 1
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    assert candidate.track.track_id == 7
+
+
+def test_face_attempt_budget_rotates_fairly_across_unlocked_tracks() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.face_check_interval = 1
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    tracks = [
+        replace(_track(), track_id=7, bbox=(0, 100, 200, 650)),
+        replace(_track(), track_id=8, bbox=(250, 100, 450, 650)),
+        replace(_track(), track_id=9, bbox=(500, 100, 700, 650)),
+    ]
+    attempted: list[int] = []
+
+    for frame_index in range(1, 4):
+        prepared = pipeline.prepare(
+            np.zeros((720, 1280, 3), dtype=np.uint8),
+            tracks,
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.0,
+            face_attempt_budget=1,
+        )
+        assert prepared.face_attempts == 1
+        assert len(prepared.candidates) == 1
+        attempted.append(prepared.candidates[0].track.track_id)
+
+    assert attempted == [7, 8, 9]
