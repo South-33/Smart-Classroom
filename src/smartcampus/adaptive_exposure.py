@@ -176,17 +176,37 @@ class AdaptiveExposureController:
         *,
         now: float | None = None,
         captured_at: float | None = None,
-        frame_id: int | None = None,
     ) -> dict[str, bool | float | int | str | None]:
         """Meter a frame captured on the controller's monotonic clock.
 
         Capture timestamps let the controller reject AI-delayed frames that
-        predate the most recently completed UVC write. ``frame_id`` is kept as
-        optional call-site context; timestamp ordering is authoritative.
+        predate the most recently completed UVC write. Timestamp ordering is
+        authoritative.
         """
-        del frame_id
+        self.update(
+            frame,
+            snapshots,
+            now=now,
+            captured_at=captured_at,
+        )
+        return self.telemetry()
+
+    def update(
+        self,
+        frame: np.ndarray,
+        snapshots: Sequence[ExposureTrack],
+        *,
+        now: float | None = None,
+        captured_at: float | None = None,
+    ) -> None:
+        """Apply the same metering/control logic without serializing telemetry.
+
+        The live engine uses this hot-path form and snapshots telemetry later
+        from its background status publisher. Public ``observe()`` retains the
+        existing return contract for tests, tools, and non-engine callers.
+        """
         with self._meter_lock:
-            return self._observe_locked(
+            self._observe_locked(
                 frame,
                 snapshots,
                 now=now,
@@ -200,9 +220,9 @@ class AdaptiveExposureController:
         *,
         now: float | None = None,
         captured_at: float | None = None,
-    ) -> dict[str, bool | float | int | str | None]:
+    ) -> None:
         if not self._enabled:
-            return self.telemetry()
+            return
         current_time = self._clock() if now is None else float(now)
         capture_time = current_time if captured_at is None else float(captured_at)
         with self._lock:
@@ -213,14 +233,14 @@ class AdaptiveExposureController:
             with self._lock:
                 self._telemetry.source = "write_pending"
                 self._telemetry.write_in_flight = True
-            return self.telemetry()
+            return
 
         if captured_at is not None and capture_time <= last_write_completed_at:
             self._stale_frames += 1
             with self._lock:
                 self._telemetry.source = "stale_frame"
                 self._telemetry.stale_frames = self._stale_frames
-            return self.telemetry()
+            return
 
         previous_source = self._last_source
         if self.config.metering_mode == "scene":
@@ -239,7 +259,7 @@ class AdaptiveExposureController:
         ):
             with self._lock:
                 self._telemetry.source = "settling"
-            return self.telemetry()
+            return
         subject_priority = bool(regions) and previous_source in {
             "idle",
             "scene",
@@ -249,7 +269,7 @@ class AdaptiveExposureController:
             not subject_priority
             and current_time - self._last_metered_at < self.config.update_interval_seconds
         ):
-            return self.telemetry()
+            return
         self._last_metered_at = current_time
 
         if not regions:
@@ -264,7 +284,7 @@ class AdaptiveExposureController:
                 self._prev_luma_source = "subject_hold"
                 with self._lock:
                     self._telemetry.source = "subject_hold"
-                return self.telemetry()
+                return
             source = "scene"
 
         subject_transition = (
@@ -299,7 +319,7 @@ class AdaptiveExposureController:
             ]
         samples = [sample for sample in samples if sample is not None]
         if not samples:
-            return self.telemetry()
+            return
         if source in {"face", "person"}:
             self._has_subject_metering = True
 
@@ -414,7 +434,6 @@ class AdaptiveExposureController:
             self._telemetry.stale_frames = self._stale_frames
         if commands:
             self._queue_latest(commands)
-        return self.telemetry()
 
     def telemetry(self) -> dict[str, bool | float | int | str | None]:
         with self._lock:
@@ -1073,15 +1092,21 @@ def _region_sample_stats(
         weights = _gaussian_sample_weights(luma.shape[0], luma.shape[1], gaussian_sigma)
         luma_flat = luma.ravel()
         q = max(0.0, min(1.0, percentile / 100.0))
-        measured = _weighted_array_quantile(luma_flat, weights, q)
-        highlight = _weighted_array_quantile(luma_flat, weights, 0.90)
+        measured, highlight = _weighted_array_quantiles(
+            luma_flat,
+            weights,
+            (q, 0.90),
+        )
         clipped = float(
             np.sum(weights[luma_flat >= 250.0]) / max(1e-6, np.sum(weights))
         )
     else:
         luma_flat = luma.ravel()
-        measured = float(np.percentile(luma_flat, max(0.0, min(100.0, percentile))))
-        highlight = float(np.percentile(luma_flat, 90.0))
+        quantiles = np.percentile(
+            luma_flat,
+            (max(0.0, min(100.0, percentile)), 90.0),
+        )
+        measured, highlight = float(quantiles[0]), float(quantiles[1])
         clipped = float(np.mean(luma_flat >= 250.0))
 
     area_weight = max(1.0, float(np.sqrt((x2 - x1) * (y2 - y1))))
@@ -1139,24 +1164,32 @@ def _scene_sample_stats(
     # metering area. Holding is safer than estimating from a tiny edge sliver.
     if values.size < max(16, round(luma.size * 0.10)):
         return None
-    measured = float(np.percentile(values, max(0.0, min(100.0, percentile))))
-    highlight = float(np.percentile(values, 90.0))
+    quantiles = np.percentile(
+        values,
+        (max(0.0, min(100.0, percentile)), 90.0),
+    )
+    measured, highlight = float(quantiles[0]), float(quantiles[1])
     clipped = float(np.mean(values >= 250.0))
     return _RegionSample(measured, max(1.0, float(np.sqrt(values.size))), clipped, highlight)
 
 
-def _weighted_array_quantile(
+def _weighted_array_quantiles(
     values: np.ndarray,
     weights: np.ndarray,
-    quantile: float,
-) -> float:
+    quantiles: Sequence[float],
+) -> tuple[float, ...]:
+    """Evaluate multiple weighted quantiles from one sorted sample."""
     order = np.argsort(values)
     sorted_values = values[order]
     sorted_weights = weights[order]
     cumulative = np.cumsum(sorted_weights)
-    threshold = max(0.0, min(1.0, float(quantile))) * cumulative[-1]
-    index = int(np.searchsorted(cumulative, threshold, side="left"))
-    return float(sorted_values[min(index, len(sorted_values) - 1)])
+    total_weight = cumulative[-1]
+    results: list[float] = []
+    for quantile in quantiles:
+        threshold = max(0.0, min(1.0, float(quantile))) * total_weight
+        index = int(np.searchsorted(cumulative, threshold, side="left"))
+        results.append(float(sorted_values[min(index, len(sorted_values) - 1)]))
+    return tuple(results)
 
 
 @lru_cache(maxsize=32)

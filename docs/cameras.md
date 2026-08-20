@@ -76,6 +76,17 @@ rejects frames captured before that completion, and holds through the
 camera-specific settle window. Requested changes below the meaningful hardware
 step are held rather than forced, which prevents two-point pumping.
 
+Exposure metering reads the current original camera frame directly; it does
+not resize or copy the 1920x1080 image. Each scene/subject observation takes a
+sparse roughly 48x48 sample from the relevant ROI. The live engine uses the
+controller's no-payload `update()` path and serializes exposure telemetry later
+in the background status publisher, while meter/highlight quantiles share one
+sorted sample. This keeps the exposure policy and UVC decisions unchanged while
+removing avoidable per-frame CPU/allocation work. On the production Orin the
+quiet-scene batch exposure p50 fell from ~0.292 ms to ~0.038 ms and p95 from
+~2.69 ms to ~1.23 ms; the remaining tail is the intentional 0.2 s metering
+event, not a full-frame image operation.
+
 While the operator's Camera controls tab is visible, its normal status refresh
 also reflects the controller's current gain and shutter. It does not issue an
 extra camera query and never replaces manual values while adaptation is off.

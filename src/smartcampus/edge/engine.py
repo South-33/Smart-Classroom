@@ -80,7 +80,6 @@ class StreamRuntime:
     latest_frame_index: int = -1
     latest_captured_at: float = 0.0
     latest_frame_size: tuple[int, int] | None = None
-    latest_exposure: dict[str, Any] = field(default_factory=dict)
     stage_metrics: MetricSet = field(
         default_factory=lambda: MetricSet(
             (
@@ -862,12 +861,11 @@ class ProductionEngine:
                 if item.match_ms > 0.0:
                     stream.stage_metrics.add("matching_ms", item.match_ms)
                 exposure_started = time.perf_counter()
-                stream.latest_exposure = stream.exposure.observe(
+                stream.exposure.update(
                     packet.frame,
                     snapshots,
                     now=time.monotonic(),
                     captured_at=packet.captured_at,
-                    frame_id=packet.frame_index,
                 )
                 exposure_ms = (time.perf_counter() - exposure_started) * 1000.0
                 stream.stage_metrics.add(
@@ -1280,7 +1278,10 @@ class ProductionEngine:
                 "tracks": [snapshot.payload() for snapshot in stream.latest_snapshots],
                 "frame_index": stream.latest_frame_index,
                 "frame_size": stream.latest_frame_size,
-                "exposure": stream.latest_exposure,
+                # Exposure metering stays on the current camera frame, but
+                # payload serialization is status work rather than inference
+                # work. Avoid rebuilding the telemetry dataclass every 30 FPS.
+                "exposure": stream.exposure.telemetry(),
                 "preview_frame_index": (
                     -1
                     if self.preview is None

@@ -94,6 +94,27 @@ def test_person_head_region_is_used_before_face_detection() -> None:
     assert writes[0][2] > 150
 
 
+def test_hot_path_update_does_not_serialize_telemetry() -> None:
+    frame = np.full((120, 160, 3), 35, dtype=np.uint8)
+    snapshot = SimpleNamespace(bbox=(40, 10, 120, 118), face_bbox=None)
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(),
+        setter=lambda *args: writes.append(args),
+    )
+
+    def unexpected_telemetry() -> dict[str, object]:
+        raise AssertionError("hot-path update must not serialize telemetry")
+
+    controller.telemetry = unexpected_telemetry  # type: ignore[method-assign]
+    controller.update(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes
+
+
 def test_overexposed_zero_based_gain_reaches_zero_then_shortens_shutter() -> None:
     profile = _profile(
         control_name="gain",
