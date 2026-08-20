@@ -1,0 +1,113 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+import threading
+import time
+from typing import Any, Callable
+
+import numpy as np
+
+from .recording_ipc import RecordingStreamWriter
+
+
+@dataclass(frozen=True, slots=True)
+class RecordingPublishItem:
+    slot_id: str
+    frame_index: int
+    captured_at: float
+    frame: np.ndarray
+    metadata: dict[str, Any]
+
+
+class RecordingPublisher:
+    """Latest-only publisher for clean, higher-detail recorder frames.
+
+    The engine gives this worker an already-owned resized frame.  Shared-memory
+    copying and metadata serialization therefore stay off the inference thread.
+    """
+
+    def __init__(
+        self,
+        slot_ids: tuple[str, ...],
+        *,
+        ipc_dir: Path,
+        max_width: int = 960,
+        max_height: int = 540,
+        timing_callback: Callable[[float], None] | None = None,
+    ) -> None:
+        self.slot_ids = slot_ids
+        self.timing_callback = timing_callback
+        self.writers = {
+            slot_id: RecordingStreamWriter(
+                slot_id,
+                ipc_dir=ipc_dir,
+                max_width=max_width,
+                max_height=max_height,
+            )
+            for slot_id in slot_ids
+        }
+        self.last_frame_indices = {slot_id: -1 for slot_id in slot_ids}
+        self._latest: dict[str, RecordingPublishItem] = {}
+        self._condition = threading.Condition()
+        self._stop = False
+        self._error: str | None = None
+        self._error_lock = threading.Lock()
+        self._thread = threading.Thread(
+            target=self._run,
+            name="recording-publisher",
+            daemon=True,
+        )
+
+    def start(self) -> None:
+        self._thread.start()
+
+    @property
+    def error(self) -> str | None:
+        with self._error_lock:
+            return self._error
+
+    def submit(self, item: RecordingPublishItem) -> None:
+        with self._condition:
+            if self._stop:
+                return
+            self._latest[item.slot_id] = item
+            self._condition.notify()
+
+    def close(self) -> None:
+        with self._condition:
+            self._stop = True
+            self._latest = {}
+            self._condition.notify_all()
+        if self._thread.ident is not None:
+            self._thread.join(timeout=2.0)
+        for writer in self.writers.values():
+            writer.close()
+
+    def _run(self) -> None:
+        while True:
+            with self._condition:
+                self._condition.wait_for(
+                    lambda: self._stop or bool(self._latest),
+                    timeout=0.25,
+                )
+                if self._stop:
+                    return
+                items = self._latest
+                self._latest = {}
+            started = time.perf_counter()
+            for item in items.values():
+                try:
+                    self.writers[item.slot_id].publish(
+                        item.frame,
+                        frame_index=item.frame_index,
+                        captured_at_ns=int(item.captured_at * 1_000_000_000),
+                        metadata=item.metadata,
+                    )
+                except Exception as exc:
+                    with self._error_lock:
+                        self._error = f"{type(exc).__name__}: {exc}"
+                    continue
+                self.last_frame_indices[item.slot_id] = item.frame_index
+            if self.timing_callback is not None:
+                self.timing_callback((time.perf_counter() - started) * 1000.0)

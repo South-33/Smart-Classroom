@@ -13,7 +13,8 @@ import time
 from typing import Any, Mapping
 from uuid import uuid4
 
-from ..preview_ipc import PreviewFrame, PreviewStreamReader, default_ipc_dir, read_status
+from ..preview_ipc import default_ipc_dir, read_status
+from .recording_ipc import RecordingFrame, RecordingStreamReader
 from .recording import (
     DualPreviewRecorder,
     list_recordings,
@@ -96,10 +97,10 @@ def default_recorder_status_path() -> Path:
 class AutomaticRecordingPolicy:
     root: Path
     background_fps: float = 2.0
-    event_fps: float = 20.0
+    event_fps: float = 15.0
     degraded_event_fps: float = 5.0
     background_chunk_seconds: float = 300.0
-    event_chunk_seconds: float = 300.0
+    event_chunk_seconds: float = 60.0
     event_post_roll_seconds: float = 10.0
     status_poll_seconds: float = 0.25
     retention_check_seconds: float = 1800.0
@@ -119,7 +120,7 @@ class AutomaticRecordingPolicy:
         return cls(
             root=default_automatic_recordings_dir(),
             background_fps=max(0.2, _float_env("SMARTCAMPUS_RECORDING_BACKGROUND_FPS", 2.0)),
-            event_fps=max(1.0, _float_env("SMARTCAMPUS_RECORDING_EVENT_FPS", 20.0)),
+            event_fps=max(1.0, _float_env("SMARTCAMPUS_RECORDING_EVENT_FPS", 15.0)),
             degraded_event_fps=max(
                 1.0,
                 _float_env("SMARTCAMPUS_RECORDING_DEGRADED_EVENT_FPS", 5.0),
@@ -130,7 +131,7 @@ class AutomaticRecordingPolicy:
             ),
             event_chunk_seconds=max(
                 30.0,
-                _float_env("SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS", 300.0),
+                _float_env("SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS", 60.0),
             ),
             event_post_roll_seconds=max(
                 0.0,
@@ -485,8 +486,8 @@ class AutomaticRecorder:
         self.ipc_dir = default_ipc_dir() if ipc_dir is None else Path(ipc_dir)
         self.status_path = default_recorder_status_path() if status_path is None else Path(status_path)
         self.readers = {
-            "A": PreviewStreamReader("A", ipc_dir=self.ipc_dir),
-            "B": PreviewStreamReader("B", ipc_dir=self.ipc_dir),
+            "A": RecordingStreamReader("A", ipc_dir=self.ipc_dir),
+            "B": RecordingStreamReader("B", ipc_dir=self.ipc_dir),
         }
         self.health_gate = RecorderHealthGate(self.policy)
         self.retention = RecordingRetention(self.policy)
@@ -496,7 +497,7 @@ class AutomaticRecorder:
         self.current_session: Path | None = None
         self.session_started_at = 0.0
         self.latest_status: dict[str, Any] | None = None
-        self.latest_previews: dict[str, PreviewFrame] = {}
+        self.latest_previews: dict[str, RecordingFrame] = {}
         self.sequences: dict[str, int | None] = {"A": None, "B": None}
         self.next_sample_at = 0.0
         self.next_status_poll_at = 0.0
@@ -515,6 +516,7 @@ class AutomaticRecorder:
         self._effective_fps = 0.0
         self._last_error: str | None = None
         self._last_retention: dict[str, Any] = {}
+        self._last_source_pair_at = 0.0
 
     def request_stop(self, *_args: Any) -> None:
         self.stop_event.set()
@@ -568,6 +570,16 @@ class AutomaticRecorder:
         """Sleep until the next real recorder deadline instead of polling at 50 Hz."""
 
         now = time.monotonic()
+        # A recording sample can remain deliberately overdue for a few
+        # milliseconds while A/B converge on a fresh pair. Do not let a later
+        # status/retention deadline hide that overdue sample and turn a 10 ms
+        # phase retry into a 100-250 ms sleep.
+        if (
+            self.recorder is not None
+            and self._effective_fps > 0.0
+            and self.next_sample_at <= now
+        ):
+            return 0.01
         deadlines = [
             self.next_status_poll_at,
             self.next_retention_at,
@@ -631,6 +643,14 @@ class AutomaticRecorder:
             else self.policy.background_fps
         )
         effective_fps = min(requested, health.max_fps)
+        if self.recorder is not None and (not self.recorder.active or self.recorder.error):
+            self._last_error = self.recorder.error or "recording writer stopped unexpectedly"
+            if self.mode == "event":
+                self._rotate_event(now, fps=effective_fps)
+            else:
+                self._rotate_background(now, fps=effective_fps)
+            self._effective_fps = effective_fps
+            return
         if self.mode != target_mode:
             if target_mode == "event":
                 self._enter_event(now, fps=effective_fps)
@@ -698,7 +718,12 @@ class AutomaticRecorder:
                 if retention_class == RETENTION_EVENT
                 else self.policy.background_fps
             )
-        recorder = DualPreviewRecorder(self.policy.root, fps=fps, queue_size=2)
+        recorder = DualPreviewRecorder(
+            self.policy.root,
+            fps=fps,
+            queue_size=2,
+            source="clean_recording_shared_memory_960x540",
+        )
         metadata = {
             AUTOMATIC_METADATA_KEY: True,
             "retention_class": retention_class,
@@ -775,22 +800,43 @@ class AutomaticRecorder:
         if recorder is None or self._effective_fps <= 0.0 or now < self.next_sample_at:
             return
         interval = 1.0 / self._effective_fps
-        self.next_sample_at = _next_periodic_deadline(self.next_sample_at, now, interval)
         for slot_id, reader in self.readers.items():
             item = reader.read(after_sequence=self.sequences[slot_id])
             if item is None:
                 continue
-            self.sequences[slot_id] = item.sequence
             self.latest_previews[slot_id] = item
         if not all(slot_id in self.latest_previews for slot_id in ("A", "B")):
             return
+        # Do not burn a cadence slot merely because A and B published a few
+        # milliseconds apart.  Both streams must have advanced since the last
+        # accepted pair.  Leaving ``next_sample_at`` due makes the main loop
+        # retry this same slot shortly; once a pair is accepted the phase clock
+        # advances normally and still skips genuinely missed periods instead
+        # of emitting catch-up bursts.
+        if any(
+            self.sequences[slot_id] is not None
+            and self.latest_previews[slot_id].sequence == self.sequences[slot_id]
+            for slot_id in ("A", "B")
+        ):
+            return
         if any(self.latest_previews[slot_id].age_seconds > 1.0 for slot_id in ("A", "B")):
             return
+        self._last_source_pair_at = now
         accepted = recorder.submit(
             self.latest_previews["A"],
             self.latest_previews["B"],
             tracks=self._track_metadata(self.latest_status or {}),
         )
+        if accepted:
+            # Commit source sequences as a pair. Advancing one camera before a
+            # pair is accepted can phase-stagger A/B and throw away otherwise
+            # usable recording slots when the two 20 Hz publishers are a few
+            # milliseconds apart.
+            for slot_id in ("A", "B"):
+                self.sequences[slot_id] = self.latest_previews[slot_id].sequence
+        # A queue-full rejection is a real missed recorder slot, so advance
+        # the phase in either submit outcome. Source-phase misses above do not.
+        self.next_sample_at = _next_periodic_deadline(self.next_sample_at, now, interval)
         if not accepted and recorder.error:
             self._last_error = recorder.error
 
@@ -813,22 +859,15 @@ class AutomaticRecorder:
         return metadata
 
     def _track_metadata(self, status: Mapping[str, Any]) -> dict[str, Any]:
-        streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
         payload: dict[str, Any] = {}
         for slot_id in ("A", "B"):
             preview = self.latest_previews.get(slot_id)
-            stream = streams.get(slot_id) if isinstance(streams, Mapping) else {}
-            stream = stream if isinstance(stream, Mapping) else {}
-            engine_frame_index = stream.get("frame_index")
-            matched = (
-                preview is not None
-                and int(-1 if engine_frame_index is None else engine_frame_index) == preview.frame_index
-            )
+            metadata = preview.metadata if preview is not None else {}
             payload[slot_id] = {
-                "matched": matched,
+                "matched": preview is not None,
                 "frame_index": None if preview is None else preview.frame_index,
-                "frame_size": stream.get("frame_size") if matched else None,
-                "tracks": list(stream.get("tracks") or []) if matched else [],
+                "frame_size": metadata.get("source_frame_size") if preview is not None else None,
+                "tracks": list(metadata.get("tracks") or []) if preview is not None else [],
             }
         passage = status.get("passage")
         if isinstance(passage, Mapping):
@@ -845,6 +884,11 @@ class AutomaticRecorder:
         self.next_state_publish_at = now + 1.0
         retention = self._last_retention or self.retention.snapshot()
         recorder = self.recorder
+        source_age_seconds = (
+            None
+            if self._last_source_pair_at <= 0.0
+            else round(max(0.0, now - self._last_source_pair_at), 3)
+        )
         payload = {
             "version": 1,
             "updated_at": _utc_now(),
@@ -859,6 +903,17 @@ class AutomaticRecorder:
             "event_group_id": self._event_group_id,
             "writer_pairs": 0 if recorder is None else recorder.written_pairs,
             "writer_drops": 0 if recorder is None else recorder.dropped_pairs,
+            "source_age_seconds": source_age_seconds,
+            "source_frame_sizes": {
+                slot_id: (
+                    None
+                    if item is None
+                    else [int(item.frame.shape[1]), int(item.frame.shape[0])]
+                )
+                for slot_id, item in (
+                    (slot_id, self.latest_previews.get(slot_id)) for slot_id in ("A", "B")
+                )
+            },
             "last_error": self._last_error,
             "retention": retention,
             "root": str(self.policy.root),

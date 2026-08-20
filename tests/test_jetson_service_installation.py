@@ -83,6 +83,8 @@ def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
     assert "MemoryMax=320M" in installer
     assert "MemorySwapMax=0" in installer
     assert "TasksMax=32" in installer
+    assert "SMARTCAMPUS_RECORDING_EVENT_FPS=15" in installer
+    assert "SMARTCAMPUS_RECORDING_EVENT_CHUNK_SECONDS=60" in installer
     assert "SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=1800" in installer
 
 
@@ -129,6 +131,8 @@ def test_health_probe_requires_current_running_telemetry() -> None:
     assert "temperature exceeds qualification limit" in probe
     assert "smartcampus-recorder.service" in probe
     assert "recorder_not_ready" in probe
+    assert "recording_source_error" in probe
+    assert "source_age_seconds" in probe
 
 
 def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:

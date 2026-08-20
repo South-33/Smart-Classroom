@@ -82,6 +82,7 @@ else:
     board_power_w = health.get('board_power_w')
     cpu_temp_c = health.get('cpu_temp_c')
     gpu_temp_c = health.get('gpu_temp_c')
+    recording_source_error = health.get('recording_source_error')
     print(json.dumps({
         'state': state,
         'adaface_runtime': adaface_runtime,
@@ -89,12 +90,14 @@ else:
         'board_power_w': board_power_w,
         'cpu_temp_c': cpu_temp_c,
         'gpu_temp_c': gpu_temp_c,
+        'recording_source_error': recording_source_error,
         'age_seconds': round(status.get('age_seconds', 0), 2),
         'error': status.get('error'),
         'streams': {
             slot: {
                 'camera': (item.get('camera') or {}).get('name'),
                 'preview_frame_index': item.get('preview_frame_index'),
+                'recording_frame_index': item.get('recording_frame_index'),
                 'capture_fps': ((item.get('capture_health') or {}).get('capture') or {}).get('current_2s'),
                 'processed_fps': (item.get('processed') or {}).get('current_2s'),
                 'frame_index': item.get('frame_index'),
@@ -111,6 +114,9 @@ else:
         raise SystemExit(1)
     if yolo_runtime != 'tensorrt':
         print(f"status: YOLO acceleration inactive (runtime={yolo_runtime!r})")
+        raise SystemExit(1)
+    if recording_source_error:
+        print(f"status: recording source publisher failed ({recording_source_error})")
         raise SystemExit(1)
     if isinstance(board_power_w, (int, float)) and board_power_w > 25.0:
         print(f"status: board power exceeds qualification limit ({board_power_w:.3f} W)")
@@ -202,17 +208,27 @@ except (FileNotFoundError, OSError, ValueError, TypeError) as exc:
 else:
     age_seconds = max(0.0, time.time() - stat.st_mtime)
     mode = str(payload.get("mode") or "")
+    source_age_seconds = payload.get("source_age_seconds")
+    session_age_seconds = float(payload.get("session_age_seconds") or 0.0)
     print(json.dumps({
         "mode": mode,
         "effective_fps": payload.get("effective_fps"),
         "health_allowed": payload.get("health_allowed"),
         "health_reasons": payload.get("health_reasons"),
         "writer_drops": payload.get("writer_drops"),
+        "source_age_seconds": source_age_seconds,
+        "source_frame_sizes": payload.get("source_frame_sizes"),
         "last_error": payload.get("last_error"),
         "root": payload.get("root"),
         "age_seconds": round(age_seconds, 1),
     }, indent=2))
     if age_seconds > 10.0 or mode not in {"background", "event", "suspended", "disabled"}:
+        raise SystemExit(1)
+    if (
+        mode in {"background", "event"}
+        and session_age_seconds > 5.0
+        and (not isinstance(source_age_seconds, (int, float)) or source_age_seconds > 3.0)
+    ):
         raise SystemExit(1)
 PY
 if [[ "$?" -ne 0 ]]; then

@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import time
 
 import pytest
+import numpy as np
 
 from smartcampus.edge.automatic_recording import (
     AutomaticRecorder,
@@ -18,6 +20,7 @@ from smartcampus.edge.automatic_recording import (
     activity_from_status,
     recover_interrupted_sessions,
 )
+from smartcampus.edge.recording_ipc import RecordingFrame
 
 
 def _policy(tmp_path: Path, **overrides):
@@ -105,6 +108,11 @@ def test_recorder_waits_for_real_deadlines_instead_of_polling_at_50hz(tmp_path, 
     recorder.next_sample_at = 10.05
     assert recorder._seconds_until_next_work() == pytest.approx(0.05)
 
+    # An overdue recording slot is waiting for a paired A/B source, so it
+    # must retry promptly instead of sleeping until a later status deadline.
+    recorder.next_sample_at = 9.99
+    assert recorder._seconds_until_next_work() == pytest.approx(0.01)
+
 
 def test_activity_promotes_doorway_people_pending_and_new_passage_events():
     active, reasons, event_ids = activity_from_status(_status(tracks=True))
@@ -161,6 +169,93 @@ def test_health_gate_requires_sustained_low_throughput(tmp_path):
     third = gate.evaluate(_status(rate=25.0), now=3.0)
     assert not third.allowed
     assert third.reasons == ("engine_throughput_low",)
+
+
+def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_previews = {
+        slot: RecordingFrame(
+            slot_id=slot,
+            sequence=2,
+            frame_index=123,
+            captured_at_ns=1_000,
+            published_at_ns=1_001,
+            frame=np.zeros((24, 32, 3), dtype=np.uint8),
+            metadata={
+                "source_frame_size": [1920, 1080],
+                "tracks": [{"track_id": 7 if slot == "A" else 8}],
+            },
+        )
+        for slot in ("A", "B")
+    }
+    # Deliberately stale status frame indices must no longer erase the exact
+    # metadata carried atomically with the recording frame.
+    status = _status()
+    status["streams"]["A"]["frame_index"] = 3
+    status["streams"]["B"]["frame_index"] = 4
+
+    payload = recorder._track_metadata(status)
+
+    assert payload["A"]["matched"] is True
+    assert payload["B"]["matched"] is True
+    assert payload["A"]["frame_index"] == 123
+    assert payload["A"]["tracks"][0]["track_id"] == 7
+    assert payload["B"]["tracks"][0]["track_id"] == 8
+
+
+def test_source_sequences_commit_only_after_pair_is_accepted(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+
+    def frame(slot: str, sequence: int) -> RecordingFrame:
+        return RecordingFrame(
+            slot_id=slot,
+            sequence=sequence,
+            frame_index=sequence,
+            captured_at_ns=1_000,
+            published_at_ns=time.monotonic_ns(),
+            frame=np.zeros((24, 32, 3), dtype=np.uint8),
+            metadata={"source_frame_size": [32, 24], "tracks": []},
+        )
+
+    class Reader:
+        def __init__(self, item: RecordingFrame) -> None:
+            self.item = item
+
+        def read(self, *, after_sequence=None):
+            return None if after_sequence == self.item.sequence else self.item
+
+    class Writer:
+        def __init__(self) -> None:
+            self.accept = False
+            self.error = None
+            self.dropped_pairs = 0
+            self.written_pairs = 0
+
+        def submit(self, *_args, **_kwargs):
+            if self.accept:
+                self.written_pairs += 1
+                return True
+            return False
+
+    writer = Writer()
+    recorder.readers = {"A": Reader(frame("A", 2)), "B": Reader(frame("B", 4))}
+    recorder.recorder = writer  # type: ignore[assignment]
+    recorder._effective_fps = 15.0
+
+    recorder._sample_if_due(1.0)
+    assert recorder.sequences == {"A": None, "B": None}
+
+    writer.accept = True
+    recorder._sample_if_due(1.1)
+    assert recorder.sequences == {"A": 2, "B": 4}
 
 
 def test_retention_enforcement_sizes_each_session_once(tmp_path, monkeypatch):

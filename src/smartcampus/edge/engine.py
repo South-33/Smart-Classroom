@@ -35,7 +35,8 @@ from .passage import (
     TrackObservation,
     doorway_position_from_image,
 )
-from .preview import PreviewItem, PreviewPublisher, prepared_detector_content
+from .preview import PreviewItem, PreviewPublisher, prepared_detector_content, resize_preview
+from .recording_publish import RecordingPublishItem, RecordingPublisher
 from .recognition import PreparedRecognition, RecognitionPipeline, RecognitionSnapshot
 from .scheduler import FramePacket, LatestFrameScheduler
 from ..adaptive_exposure import AdaptiveExposureController
@@ -61,6 +62,9 @@ logger = logging.getLogger(__name__)
 SLOT_IDS = ("A", "B")
 STATUS_INTERVAL_SECONDS = 0.5
 HEALTH_LOG_INTERVAL_SECONDS = 10.0
+RECORDING_SOURCE_FPS = 30.0
+RECORDING_MAX_WIDTH = 960
+RECORDING_MAX_HEIGHT = 540
 
 
 @dataclass(slots=True)
@@ -361,6 +365,7 @@ class ProductionEngine:
         self.streams: dict[str, StreamRuntime] = {}
         self._next_recognition_stream_index = 0
         self.preview: PreviewPublisher | None = None
+        self.recording_preview: RecordingPublisher | None = None
         self.control: ControlServer | None = None
         self.global_metrics = MetricSet(
             (
@@ -382,6 +387,8 @@ class ProductionEngine:
                 "batch_total_ms",
                 "batch_wait_ms",
                 "preview_ms",
+                "recording_prepare_ms",
+                "recording_publish_ms",
                 "batch_size",
                 "enrollment_ms",
                 "enrollment_scrfd_ms",
@@ -604,6 +611,14 @@ class ProductionEngine:
             timing_callback=lambda value: self.global_metrics.add("preview_ms", value),
         )
         self.preview.start()
+        self.recording_preview = RecordingPublisher(
+            SLOT_IDS,
+            ipc_dir=self.ipc_dir,
+            max_width=RECORDING_MAX_WIDTH,
+            max_height=RECORDING_MAX_HEIGHT,
+            timing_callback=lambda value: self.global_metrics.add("recording_publish_ms", value),
+        )
+        self.recording_preview.start()
         self.control = ControlServer(
             self.ipc_dir / "control.sock",
             handler=self._dispatch_control,
@@ -839,6 +854,36 @@ class ProductionEngine:
                         annotation_scale=preview_scale,
                         lease=preview_lease,
                         copy_frame=preview_copy_frame,
+                    )
+                )
+                # Recording gets a genuinely higher-detail source than the
+                # 640-wide detector/display preview.  A 1920x1080 camera frame
+                # halves cleanly to 960x540 on the Orin in well under 1 ms in
+                # the measured steady state.  Do this one resize while the
+                # borrowed camera pixels are still valid, then hand the owned
+                # result to a latest-only publisher so shared-memory I/O and
+                # metadata serialization remain off the inference thread.
+                assert self.recording_preview is not None
+                recording_started = time.perf_counter()
+                recording_frame, _recording_scale = resize_preview(
+                    packet.frame,
+                    max_width=RECORDING_MAX_WIDTH,
+                    max_height=RECORDING_MAX_HEIGHT,
+                )
+                self.global_metrics.add(
+                    "recording_prepare_ms",
+                    (time.perf_counter() - recording_started) * 1000.0,
+                )
+                self.recording_preview.submit(
+                    RecordingPublishItem(
+                        slot_id=packet.slot_id,
+                        frame_index=packet.frame_index,
+                        captured_at=packet.captured_at,
+                        frame=recording_frame,
+                        metadata={
+                            "source_frame_size": [packet.frame.shape[1], packet.frame.shape[0]],
+                            "tracks": [snapshot.payload() for snapshot in snapshots],
+                        },
                     )
                 )
             self._service_passage(prepared)
@@ -1158,6 +1203,11 @@ class ProductionEngine:
                     if self.preview is None
                     else self.preview.last_frame_indices[slot_id]
                 ),
+                "recording_frame_index": (
+                    -1
+                    if self.recording_preview is None
+                    else self.recording_preview.last_frame_indices[slot_id]
+                ),
             }
         memory = self._memory_snapshot()
         jetson_power = jetson_power_snapshot()
@@ -1221,6 +1271,11 @@ class ProductionEngine:
             "batch_rate": self.batch_rate.snapshot(now=now),
             "target_pair_fps": (
                 None if self.scheduler is None else self.scheduler.target_pair_fps
+            ),
+            "recording_source_fps": RECORDING_SOURCE_FPS,
+            "recording_source_max_size": [RECORDING_MAX_WIDTH, RECORDING_MAX_HEIGHT],
+            "recording_source_error": (
+                None if self.recording_preview is None else self.recording_preview.error
             ),
             "global_stages": self._status_metric_cache["global_stages"],
             "board_power_w": jetson_power.get("board_power_w"),
@@ -1450,6 +1505,8 @@ class ProductionEngine:
             stream.exposure.close()
         if self.preview is not None:
             self.preview.close()
+        if self.recording_preview is not None:
+            self.recording_preview.close()
         for stream in self.streams.values():
             stream.capture.close()
             stream.recognition.close()

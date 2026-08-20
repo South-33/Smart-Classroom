@@ -13,10 +13,12 @@ from uuid import uuid4
 import cv2
 
 from ..preview_ipc import PreviewFrame
+from .recording_ipc import RecordingFrame
 
 
 SCHEMA_VERSION = 1
 DEFAULT_RECORDING_FPS = 10.0
+RecordableFrame = PreviewFrame | RecordingFrame
 
 
 def _utc_now() -> str:
@@ -88,7 +90,7 @@ def delete_recording(root: Path, session_dir: Path) -> None:
 
 
 class DualPreviewRecorder:
-    """Bounded paired recorder for the engine's lightweight preview streams."""
+    """Bounded paired writer for lightweight shared-memory video streams."""
 
     def __init__(
         self,
@@ -96,12 +98,14 @@ class DualPreviewRecorder:
         *,
         fps: float = DEFAULT_RECORDING_FPS,
         queue_size: int = 4,
+        source: str = "shared_memory_recording",
     ) -> None:
         self.root = Path(root)
         self.fps = float(fps)
+        self.source = str(source)
         self._queue_size = max(1, int(queue_size))
         self._queue: queue.Queue[
-            tuple[PreviewFrame, PreviewFrame, dict[str, Any]] | None
+            tuple[RecordableFrame, RecordableFrame, dict[str, Any]] | None
         ] | None = None
         self._thread: threading.Thread | None = None
         self._session_dir: Path | None = None
@@ -115,7 +119,7 @@ class DualPreviewRecorder:
 
     @property
     def active(self) -> bool:
-        return self._thread is not None
+        return self._thread is not None and self._thread.is_alive()
 
     @property
     def session_dir(self) -> Path | None:
@@ -163,7 +167,7 @@ class DualPreviewRecorder:
             "started_at": _utc_now(),
             "finished_at": None,
             "duration_seconds": 0.0,
-            "source": "annotated_shared_memory_preview",
+            "source": self.source,
             "target_fps": self.fps,
             "paired_samples": 0,
             "dropped_pairs": 0,
@@ -196,8 +200,8 @@ class DualPreviewRecorder:
 
     def submit(
         self,
-        camera_a: PreviewFrame,
-        camera_b: PreviewFrame,
+        camera_a: RecordableFrame,
+        camera_b: RecordableFrame,
         *,
         tracks: dict[str, Any] | None = None,
     ) -> bool:
@@ -302,7 +306,7 @@ class DualPreviewRecorder:
                     slot_id: path.name for slot_id, path in video_paths.items()
                 }
 
-    def _open_writer(self, item: PreviewFrame) -> tuple[cv2.VideoWriter, Path]:
+    def _open_writer(self, item: RecordableFrame) -> tuple[cv2.VideoWriter, Path]:
         assert self._session_dir is not None
         height, width = item.frame.shape[:2]
         candidates = (("mp4v", ".mp4"), ("MJPG", ".avi"))
@@ -321,7 +325,7 @@ class DualPreviewRecorder:
         raise RuntimeError("No supported MP4 or MJPEG video encoder is available")
 
     @staticmethod
-    def _frame_metadata(item: PreviewFrame) -> dict[str, int]:
+    def _frame_metadata(item: RecordableFrame) -> dict[str, int]:
         return {
             "sequence": item.sequence,
             "frame_index": item.frame_index,
