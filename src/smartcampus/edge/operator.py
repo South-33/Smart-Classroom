@@ -1387,12 +1387,12 @@ class OperatorWindow(QMainWindow):
         cycle_cur = float(cycle_cur_raw) if cycle_cur_raw is not None else wait_cur + hot_cur
         cycle_p50 = cycle_metric.get("p50_30s")
         cycle_p95 = cycle_metric.get("p95_30s")
-        slack = budget - cycle_cur
+        over_budget_ms = cycle_cur - budget
         cycle_span = (
             red(f"{cycle_cur:.1f} ms wall")
-            if slack < -2.0
+            if over_budget_ms > 2.0
             else amber(f"{cycle_cur:.1f} ms wall")
-            if slack < 0.5
+            if over_budget_ms > 0.0
             else v(f"{cycle_cur:.1f} ms wall")
         )
         ratio_part = amber(f"{ratio_pct:.0f}% paired") if ratio_pct < 95 else sec(f"{ratio_pct:.0f}% paired")

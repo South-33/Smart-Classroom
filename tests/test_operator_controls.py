@@ -156,6 +156,8 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
 
         cycle_value, cycle_detail = window.metrics["throughput"]
         assert "33.3 ms wall" in cycle_value.text()
+        assert "#f59e0b" not in cycle_value.text()
+        assert "#ef4444" not in cycle_value.text()
         assert "20.1" in cycle_detail.text()
         assert "13.2" in cycle_detail.text()
         assert "33.3" in cycle_detail.text()
