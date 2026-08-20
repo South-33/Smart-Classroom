@@ -1,4 +1,4 @@
-from entry.inspect import _build_payload, _html
+from bench.inspect_replay import _build_payload, _html
 
 
 def _pair(pair_index: int, time_ms: float) -> dict[str, object]:

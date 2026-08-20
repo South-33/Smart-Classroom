@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from pipeline.evaluation.forensic_report import generate_report
+from bench.forensic_report import generate_report
 
 
 def test_forensic_report_embeds_every_pair_and_telemetry_sample(tmp_path: Path) -> None:

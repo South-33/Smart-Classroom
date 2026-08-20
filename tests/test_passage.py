@@ -1,7 +1,5 @@
 import pytest
 
-from entry.evaluate import expected_direction, score_take
-
 from smartcampus.edge.passage import (
     HandoffTransitionDetector,
     HandoffZone,
@@ -298,22 +296,3 @@ def test_handoff_transition_detector_rejects_small_edge_track() -> None:
 
     assert detector.observe([small], timestamp_ms=1_000) == ()
     assert detector.flush(2_000) == ()
-
-
-def test_recording_event_score_counts_misses_duplicates_and_false_events() -> None:
-    assert expected_direction("Approach then turn away") is None
-    assert expected_direction("Two people crossing") == "skip"
-    assert score_take("entry", ["entry", "entry", "exit"]) == {
-        "true_negative": 0,
-        "true_positive": 1,
-        "missed": 0,
-        "duplicates": 1,
-        "false_events": 1,
-    }
-    assert score_take(None, ["entry"]) == {
-        "true_negative": 0,
-        "true_positive": 0,
-        "missed": 0,
-        "duplicates": 0,
-        "false_events": 1,
-    }

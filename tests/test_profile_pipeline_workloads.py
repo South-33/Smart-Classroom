@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 
-MODULE_PATH = Path(__file__).parents[1] / "pipeline" / "evaluation" / "profile.py"
+MODULE_PATH = Path(__file__).parents[1] / "bench" / "profile.py"
 SPEC = importlib.util.spec_from_file_location("profile_pipeline_workloads", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 PROFILE = importlib.util.module_from_spec(SPEC)

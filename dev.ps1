@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "doctor", "pipeline", "entry", "desktop", "test", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "doctor", "check", "bench", "client", "test", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -23,20 +23,24 @@ param(
 $ErrorActionPreference = "Stop"
 $repoRoot = $PSScriptRoot
 $venvPython = Join-Path $repoRoot ".venv\Scripts\python.exe"
-$pipelineSrc = Join-Path $repoRoot "pipeline\src"
-$env:PYTHONPATH = if ($env:PYTHONPATH) { "$pipelineSrc;$($env:PYTHONPATH)" } else { $pipelineSrc }
+$src = Join-Path $repoRoot "src"
+$env:PYTHONPATH = if ($env:PYTHONPATH) { "$src;$($env:PYTHONPATH)" } else { $src }
 
 function Show-Help {
     Write-Host "SmartCampus developer helper"
     Write-Host ""
     Write-Host "  .\dev.ps1 doctor              Check the local development environment"
-    Write-Host "  .\dev.ps1 pipeline check      Validate the canonical production pipeline"
-    Write-Host "  .\dev.ps1 pipeline replay ... Run the canonical recorded-video replay"
-    Write-Host "  .\dev.ps1 pipeline profile     Run the canonical replay profiler (args optional)"
-    Write-Host "  .\dev.ps1 pipeline compute ... Run the synthetic stage compute harness"
-    Write-Host "  .\dev.ps1 entry record ...    Record synchronized doorway cameras"
-    Write-Host "  .\dev.ps1 entry raw ...       Run raw doorway replay/evaluation"
-    Write-Host "  .\dev.ps1 desktop             Launch the repo-pinned desktop app"
+    Write-Host "  .\dev.ps1 check               Validate the canonical production pipeline"
+    Write-Host "  .\dev.ps1 bench replay ...    Run the canonical recorded-video replay"
+    Write-Host "  .\dev.ps1 bench profile ...   Run the canonical replay profiler"
+    Write-Host "  .\dev.ps1 bench compute ...   Run the synthetic stage compute harness"
+    Write-Host "  .\dev.ps1 bench enrollment .. Run enrollment evaluation"
+    Write-Host "  .\dev.ps1 bench record ...    Record synchronized doorway cameras"
+    Write-Host "  .\dev.ps1 bench raw ...       Run raw passage-policy replay"
+    Write-Host "  .\dev.ps1 bench inspect ...   Build the synchronized replay inspector"
+    Write-Host "  .\dev.ps1 client              Launch the operator against local IPC"
+    Write-Host "  smartcampus                    Launch the configured Jetson operator globally (after client/install_command.ps1)"
+    Write-Host "  .\dev.ps1 client --remote <tailscale-ip-or-name>  Repo-local remote operator"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
     Write-Host "  .\dev.ps1 clean               Remove disposable caches and build output"
@@ -54,7 +58,7 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson compute ...  Run synthetic stage compute curves and planner"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/client restart isolation"
     Write-Host "  .\dev.ps1 jetson desktop status  Inspect the detached Jetson services"
-    Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 operator desktop"
+    Write-Host "  .\dev.ps1 jetson vnc          Start/open the fallback 1920x1080 operator desktop"
     Write-Host "  .\dev.ps1 jetson vnc screen   Open the physical LCD mirror"
     Write-Host "  .\dev.ps1 jetson vnc install  Keep its SSH tunnel alive after Windows logon"
     Write-Host "  .\dev.ps1 jetson help         Show all Jetson commands"
@@ -109,7 +113,7 @@ function Invoke-Doctor {
         }
     }
 
-    foreach ($path in @("config.json", "web\package.json", "jetson\tools\jetson.ps1")) {
+    foreach ($path in @("config.json", "web\package.json", "jetson\deploy\jetson.ps1")) {
         if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $path))) {
             $failures.Add("required project file is missing: $path")
         }
@@ -256,38 +260,29 @@ try {
     switch ($Action) {
         "help" { Show-Help }
         "doctor" { Invoke-Doctor }
-        "pipeline" {
+        "check" {
             Require-VenvPython
-            $pipelineAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "check" }
-            $pipelineArgs = if ($ActionArgs.Count -gt 1) { @($ActionArgs[1..($ActionArgs.Count - 1)]) } else { @() }
-            switch ($pipelineAction) {
-                "check" { Invoke-NativeChecked $venvPython @("-m", "smartcampus.pipeline_contract", "--config", "config.json") "Pipeline contract check failed" }
-                "replay" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/replay.py") + $pipelineArgs) "Pipeline replay failed" }
-                "profile" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/profile.py") + $pipelineArgs) "Pipeline profile failed" }
-                "compute" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/synthetic_compute.py") + $pipelineArgs) "Synthetic compute benchmark failed" }
-                "enrollment" { Invoke-NativeChecked $venvPython (@("pipeline/evaluation/enrollment_templates.py") + $pipelineArgs) "Enrollment template evaluation failed" }
-                default { throw "Usage: .\dev.ps1 pipeline check|replay|profile|compute|enrollment [args]" }
-            }
+            Invoke-NativeChecked $venvPython @("-m", "smartcampus.pipeline_contract", "--config", "config.json") "Pipeline contract check failed"
         }
-        "entry" {
+        "bench" {
             Require-VenvPython
-            $entryAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "record" }
-            $entryArgs = if ($ActionArgs.Count -gt 1) { @($ActionArgs[1..($ActionArgs.Count - 1)]) } else { @() }
-            if ($entryAction -eq "inspect") {
-                Invoke-NativeChecked $venvPython (@("-m", "entry.inspect") + $entryArgs) "Entry command failed"
-                break
+            $benchAction = if ($ActionArgs.Count) { $ActionArgs[0].ToLowerInvariant() } else { "profile" }
+            $benchArgs = if ($ActionArgs.Count -gt 1) { @($ActionArgs[1..($ActionArgs.Count - 1)]) } else { @() }
+            $benchScript = switch ($benchAction) {
+                "replay" { "bench/replay.py" }
+                "profile" { "bench/profile.py" }
+                "compute" { "bench/synthetic_compute.py" }
+                "enrollment" { "bench/enrollment_templates.py" }
+                "record" { "bench/record.py" }
+                "raw" { "bench/experiments/raw_passage.py" }
+                "inspect" { "bench/inspect_replay.py" }
+                default { throw "Usage: .\dev.ps1 bench replay|profile|compute|enrollment|record|raw|inspect [args]" }
             }
-            $entryScript = switch ($entryAction) {
-                "record" { "entry/record.py" }
-                "raw" { "entry/evaluate_raw.py" }
-                "calibrate" { "entry/calibrate.py" }
-                default { throw "Usage: .\dev.ps1 entry record|raw|calibrate|inspect [args]" }
-            }
-            Invoke-NativeChecked $venvPython (@($entryScript) + $entryArgs) "Entry command failed"
+            Invoke-NativeChecked $venvPython (@($benchScript) + $benchArgs) "Benchmark command failed"
         }
-        "desktop" {
+        "client" {
             Require-VenvPython
-            Invoke-NativeChecked $venvPython (@("-m", "smartcampus.desktop") + $ActionArgs) "Desktop app failed"
+            Invoke-NativeChecked $venvPython (@("-m", "client.operator") + $ActionArgs) "Operator client failed"
         }
         "test" {
             Require-VenvPython
@@ -300,7 +295,7 @@ try {
         "clean" { Remove-DisposableCaches }
         "link" { Invoke-Link }
         "jetson" {
-            $jetson = Join-Path $repoRoot "jetson\tools\jetson.ps1"
+            $jetson = Join-Path $repoRoot "jetson\deploy\jetson.ps1"
             & $jetson @ActionArgs
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }

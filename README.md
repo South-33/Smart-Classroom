@@ -55,8 +55,10 @@ pnpm --dir web install
 ### Common Commands
 ```powershell
 .\dev.ps1 test             # Run automated test suite
-.\dev.ps1 pipeline check   # Verify production pipeline contracts
-.\dev.ps1 desktop          # Launch operator monitoring UI
+.\dev.ps1 check            # Verify production pipeline contracts
+.\dev.ps1 client           # Launch operator monitoring UI against local IPC
+powershell -File client/install_command.ps1  # One-time global launcher install
+smartcampus                # Open the configured Jetson operator from any terminal
 .\dev.ps1 web-build        # Build hosted enrollment app
 ```
 

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from smartcampus.edge.batch_processing import pop_pending_recognition_batch
 
 
-MODULE_PATH = Path(__file__).parents[1] / "pipeline" / "evaluation" / "replay.py"
+MODULE_PATH = Path(__file__).parents[1] / "bench" / "replay.py"
 SPEC = importlib.util.spec_from_file_location("benchmark_active_full_pipeline", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 BENCHMARK = importlib.util.module_from_spec(SPEC)

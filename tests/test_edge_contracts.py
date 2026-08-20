@@ -11,11 +11,7 @@ import numpy as np
 
 from smartcampus.backends.ultralytics_batched import UltralyticsBatchedByteTracker
 from smartcampus.edge.contracts import ControlRequest, ControlResponse
-from smartcampus.edge.config import (
-    apply_model_overrides,
-    load_production_config,
-    production_payload_from_legacy,
-)
+from smartcampus.config import load_production_config
 from smartcampus.edge.control import ControlServer, send_control_request
 from smartcampus.edge.engine import CaptureWorker, ProductionEngine, _passage_camera_role
 from smartcampus.edge.metrics import RollingMetric
@@ -29,7 +25,12 @@ from smartcampus.edge.preview import (
 from smartcampus.edge.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.body_pose import estimate_pose_direction
 from smartcampus.frame_lease import FrameLease
-from jetson.tools import soak_jetson_kiosk_stack
+from jetson.services import soak as soak_jetson_kiosk_stack
+
+
+def _production_payload() -> dict:
+    path = Path(__file__).resolve().parents[1] / "config.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_control_request_rejects_unknown_action() -> None:
@@ -111,15 +112,7 @@ def test_soak_counter_gate_detects_only_changes_during_the_run() -> None:
 
 
 def test_production_config_projection_excludes_experiment_sections(tmp_path: Path) -> None:
-    payload = production_payload_from_legacy(
-        {
-            "model": {"face_backend": "adaface"},
-            "camera": {"fps": 30},
-            "doorway": {"motion_classifier_enabled": True},
-            "guest_memory": {"enabled": True},
-            "liveness": {"enabled": True},
-        }
-    )
+    payload = _production_payload()
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
 
@@ -136,54 +129,8 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.recognition.pose_max_nose_offset_ratio == 0.58
 
 
-def test_runtime_model_overrides_are_validated_without_mutating_base_config(
-    tmp_path: Path,
-) -> None:
-    payload = production_payload_from_legacy(
-        {
-            "model": {
-                "face_backend": "adaface",
-                "yolo_model": "yolo26n-pose.engine",
-                "yolo_task": "pose",
-                "tracker": "pipeline/config/bytetrack_live.yaml",
-                "topdown_pose_model": None,
-            }
-        }
-    )
-    path = tmp_path / "production.json"
-    path.write_text(json.dumps(payload), encoding="utf-8")
-    base = load_production_config(path)
-
-    effective = apply_model_overrides(
-        base,
-        {
-            "yolo_model": "yolo26n-detect.engine",
-            "yolo_task": "detect",
-            "tracker": "pipeline/config/fasttrack_live.yaml",
-            "topdown_pose_model": "rtmpose-t.onnx",
-            "topdown_detect_every": 2,
-            "topdown_pose_schedule": "skip",
-            "topdown_pose_cache_frames": 2,
-        },
-        base_dir=tmp_path,
-    )
-
-    assert base.app.model.yolo_task == "pose"
-    assert base.app.model.topdown_pose_model is None
-    assert effective.app.model.yolo_task == "detect"
-    assert effective.app.model.topdown_pose_model == "rtmpose-t.onnx"
-    assert effective.raw["model"]["tracker"] == "pipeline/config/fasttrack_live.yaml"
-
-    with pytest.raises(ValueError, match="requires model.yolo_task='detect'"):
-        apply_model_overrides(
-            base,
-            {"topdown_pose_model": "rtmpose-t.onnx"},
-            base_dir=tmp_path,
-        )
-
-
 def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) -> None:
-    payload = production_payload_from_legacy({"model": {"face_backend": "adaface"}})
+    payload = _production_payload()
     path = tmp_path / "production.json"
     for mode in ("scrfd", "pose_first_hybrid", "unknown"):
         payload["recognition"]["face_path_mode"] = mode
@@ -193,7 +140,7 @@ def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) 
 
 
 def test_production_config_validates_camera_perspective_doorway_lines(tmp_path: Path) -> None:
-    payload = production_payload_from_legacy({"model": {"face_backend": "adaface"}})
+    payload = _production_payload()
     payload["passage"]["doorway_lines"] = {
         "inside": [0.2, 0.8, 0.8, 0.8],
         "outside": [0.1, 0.7, 0.9, 0.7],
@@ -207,7 +154,7 @@ def test_production_config_validates_camera_perspective_doorway_lines(tmp_path: 
 
 
 def test_production_config_rejects_retired_motion_classifier_settings(tmp_path: Path) -> None:
-    payload = production_payload_from_legacy({"model": {"face_backend": "adaface"}})
+    payload = _production_payload()
     payload["passage"]["model_path"] = "retired.onnx"
     path = tmp_path / "production.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
@@ -217,7 +164,7 @@ def test_production_config_rejects_retired_motion_classifier_settings(tmp_path: 
 
 
 def test_enabled_passage_requires_both_camera_handoff_zones(tmp_path: Path) -> None:
-    payload = production_payload_from_legacy({"model": {"face_backend": "adaface"}})
+    payload = _production_payload()
     payload["passage"]["enabled"] = True
     payload["passage"]["handoff_zones"] = {
         "inside": [0.0, 0.45, 0.8, 1.05, 0.55],
@@ -470,6 +417,31 @@ def test_preview_queue_preserves_annotation_scale(tmp_path: Path) -> None:
         publisher.close()
 
 
+def test_preview_can_take_ownership_of_prepared_frame_without_copy(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        max_width=8,
+        max_height=8,
+    )
+    frame = np.zeros((4, 6, 3), dtype=np.uint8)
+    try:
+        publisher.submit(
+            PreviewItem(
+                slot_id="A",
+                frame_index=1,
+                captured_at=1.0,
+                frame=frame,
+                snapshots=(),
+                copy_frame=False,
+            )
+        )
+
+        assert publisher._latest["A"].frame is frame
+    finally:
+        publisher.close()
+
+
 def test_prepared_detector_content_removes_letterbox_without_cropping_camera() -> None:
     detector = np.full((384, 640, 3), 114, dtype=np.uint8)
     detector[12:372] = 23
@@ -531,7 +503,7 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
     assert status["health"]["yolo_task"] == "detect"
     assert status["health"]["yolo_model"] is None
     assert status["health"]["human_pose_backend"] == "rtmpose_topdown"
-    assert status["health"]["topdown_pose_model"] == "pipeline/models/person/rtmpose-t-body7-256x192.onnx"
+    assert status["health"]["topdown_pose_model"] == "models/person/rtmpose-t-body7-256x192.onnx"
     assert status["passage"]["enabled"] is False
 
 

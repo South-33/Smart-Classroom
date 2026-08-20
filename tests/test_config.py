@@ -17,11 +17,11 @@ def test_empty_payload_uses_production_defaults() -> None:
     config = load_config_payload({})
 
     assert config == default_app_config()
-    assert config.model.yolo_model == "pipeline/models/person/yolo26n.pt"
+    assert config.model.yolo_model == "models/person/yolo26n.pt"
     assert config.model.yolo_task == "detect"
-    assert config.model.tracker == "pipeline/config/fasttrack_live.yaml"
+    assert config.model.tracker == "config/fasttrack.yaml"
     assert config.model.detector_max_side == 640
-    assert config.model.topdown_pose_model == "pipeline/models/person/rtmpose-t-body7-256x192.onnx"
+    assert config.model.topdown_pose_model == "models/person/rtmpose-t-body7-256x192.onnx"
     assert config.model.topdown_pose_input == (192, 256)
     assert config.model.topdown_detect_every == 1
     assert config.model.topdown_pose_schedule == "all"
@@ -54,7 +54,7 @@ def test_topdown_pose_is_an_explicit_detect_task_opt_in() -> None:
             "model": {
                 "yolo_model": "yolo26n-detect.engine",
                 "yolo_task": "detect",
-                "tracker": "pipeline/config/fasttrack_live.yaml",
+                "tracker": "config/fasttrack.yaml",
                 "topdown_pose_model": "rtmpose-t.onnx",
                 "topdown_pose_input": [192, 256],
                 "topdown_detect_every": 2,

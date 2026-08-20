@@ -29,11 +29,11 @@ from smartcampus.pipeline_contract import (
 
 def _canonical_kwargs() -> dict[str, object]:
     return {
-        "yolo_model": "pipeline/models/person/yolo26n.pt",
+        "yolo_model": "models/person/yolo26n.pt",
         "yolo_task": CANONICAL_YOLO_TASK,
         "detector_max_side": CANONICAL_DETECTOR_MAX_SIDE,
         "tracker": CANONICAL_TRACKER_CONFIG,
-        "topdown_pose_model": f"pipeline/models/person/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}",
+        "topdown_pose_model": f"models/person/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}",
         "topdown_pose_input": CANONICAL_TOPDOWN_POSE_INPUT,
         "topdown_detect_every": CANONICAL_TOPDOWN_DETECT_EVERY,
         "topdown_pose_schedule": CANONICAL_TOPDOWN_POSE_SCHEDULE,
@@ -46,18 +46,18 @@ def _canonical_kwargs() -> dict[str, object]:
 
 
 def test_contract_accepts_portable_and_jetson_artifacts() -> None:
-    assert detector_model_matches_contract("pipeline/models/person/yolo26n.pt")
+    assert detector_model_matches_contract("models/person/yolo26n.pt")
     assert detector_model_matches_contract("/home/jetson/SmartCampus/yolo26n.engine")
-    assert not detector_model_matches_contract("pipeline/models/person/yolo26n-pose.pt")
-    assert tracker_config_matches_contract("pipeline/config/fasttrack_live.yaml")
-    assert tracker_config_matches_contract("/home/jetson/SmartCampus/pipeline/config/fasttrack_live.yaml")
-    assert not tracker_config_matches_contract("pipeline/config/bytetrack_live.yaml")
+    assert not detector_model_matches_contract("models/person/yolo26n-pose.pt")
+    assert tracker_config_matches_contract("config/fasttrack.yaml")
+    assert tracker_config_matches_contract("/home/jetson/SmartCampus/config/fasttrack.yaml")
+    assert not tracker_config_matches_contract("bench/experiments/tracker_configs/bytetrack.yaml")
     assert topdown_pose_model_matches_contract(
-        f"/home/jetson/SmartCampus/pipeline/models/person/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}"
+        f"/home/jetson/SmartCampus/models/person/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}"
     )
     assert not topdown_pose_model_matches_contract("rtmpose-s-body7-256x192.onnx")
     assert adaface_model_matches_contract(CANONICAL_ADAFACE_MODEL_SOURCE)
-    assert not adaface_model_matches_contract("pipeline/models/face/adaface_ir101_ms1mv2.pt")
+    assert not adaface_model_matches_contract("models/face/adaface_ir101_ms1mv2.pt")
 
 
 def test_repo_portable_config_matches_canonical_pipeline() -> None:
@@ -94,9 +94,9 @@ def test_fasttrack_production_settings_are_locked() -> None:
 def test_old_pose_pipeline_is_reported_as_noncanonical() -> None:
     kwargs = _canonical_kwargs()
     kwargs.update(
-        yolo_model="pipeline/models/person/yolo26n-pose.pt",
+        yolo_model="models/person/yolo26n-pose.pt",
         yolo_task="pose",
-        tracker="pipeline/config/bytetrack_live.yaml",
+        tracker="bench/experiments/tracker_configs/bytetrack.yaml",
         topdown_pose_model=None,
     )
 
@@ -127,7 +127,7 @@ def test_topdown_schedule_regression_is_reported_as_noncanonical() -> None:
 
 def test_wrong_adaface_checkpoint_is_reported_as_noncanonical() -> None:
     kwargs = _canonical_kwargs()
-    kwargs["adaface_model_path"] = "pipeline/models/face/adaface_ir101_ms1mv2.pt"
+    kwargs["adaface_model_path"] = "models/face/adaface_ir101_ms1mv2.pt"
 
     issues = canonical_pipeline_issues(**kwargs)
 

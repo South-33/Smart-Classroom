@@ -10,9 +10,6 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 
-[project.scripts]
-smartcampus-desktop = "smartcampus.desktop:main"
-
 [project.optional-dependencies]
 prototype = [
   "numpy>=1.26",
@@ -30,15 +27,15 @@ test = [
   "pytest>=8.3"
 ]
 [tool.setuptools]
-package-dir = {"" = "pipeline/src"}
+package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
-where = ["pipeline/src"]
+where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--basetemp=tmp"
-pythonpath = [".", "pipeline/src"]
+pythonpath = [".", "src"]
 filterwarnings = [
   "ignore:Setting the shape on a NumPy array has been deprecated.*:DeprecationWarning:joblib.numpy_pickle",
 ]

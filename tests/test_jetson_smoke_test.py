@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from jetson.tools.jetson_smoke_test import _missing_model_files
+from jetson.services.smoke_test import _missing_model_files
 
 
 def test_missing_model_files_reports_only_absent_required_models() -> None:

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from entry.evaluate_raw import (
+from bench.experiments.raw_passage import (
     _aligned_pairs,
     duration_normalized_pairs,
 )

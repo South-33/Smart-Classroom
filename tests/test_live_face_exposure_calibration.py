@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from smartcampus.config import CameraConfig, CameraProfile
-from jetson.tools.calibrate_live_face_exposure import (
+from jetson.calibration.live_face_exposure import (
     CameraTarget,
     ExposureCandidate,
     choose_recommended_summary,
@@ -62,7 +62,7 @@ def _target(name: str, profile_id: str, bounds: tuple[int, int]) -> CameraTarget
 
 def test_elp_sweep_matches_motion_safe_shutters_with_calibrated_gain() -> None:
     candidates = generate_exposure_candidates(
-        _target("16MP USB Camera", "jetson_16mp_usb_720p25_mjpg", (0, 100))
+        _target("16MP USB Camera", "inside", (0, 100))
     )
 
     assert ExposureCandidate(100, 25) in candidates
@@ -74,7 +74,7 @@ def test_elp_sweep_matches_motion_safe_shutters_with_calibrated_gain() -> None:
 
 def test_arducam_sweep_uses_calibrated_gain_and_short_shutters() -> None:
     candidates = generate_exposure_candidates(
-        _target("Arducam B0497", "jetson_arducam_b0497_1080p60_yuyv", (100, 20_000))
+        _target("Arducam B0497", "outside", (100, 20_000))
     )
 
     assert ExposureCandidate(80, 300) in candidates

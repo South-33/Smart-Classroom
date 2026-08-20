@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-import pipeline.evaluation.synthetic_compute as synthetic_compute
-from pipeline.evaluation.synthetic_compute import (
+import bench.synthetic_compute as synthetic_compute
+from bench.synthetic_compute import (
     _distribute_boxes,
     _grid_boxes,
     adaface_chunk_plan,

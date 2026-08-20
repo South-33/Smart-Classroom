@@ -4,111 +4,55 @@ import json
 from pathlib import Path
 import sys
 
-from jetson.tools import jetson_prepare_yolo_engine
-from jetson.tools.jetson_prepare_yolo_engine import parse_args, write_runtime_config
+from jetson.deploy.prepare_yolo_engine import parse_args
 
 
-def test_engine_builder_defaults_to_canonical_topdown_pipeline(monkeypatch) -> None:
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_engine_builder_only_builds_artifacts(monkeypatch) -> None:
     monkeypatch.setattr(sys, "argv", ["jetson_prepare_yolo_engine.py"])
     args = parse_args()
+
     assert args.task == "detect"
-    assert args.detector_max_side == 640
-    assert args.face_det_size == 320
+    assert args.batch == 2
+    assert args.imgsz == 800
+    assert not hasattr(args, "write_config")
+    assert not hasattr(args, "config_output")
 
 
-def test_runtime_config_clamps_saved_controls_to_current_safety_bounds(
-    tmp_path: Path,
-) -> None:
-    root = Path(__file__).resolve().parents[1]
-    base_config = root / "config.json"
-    output = tmp_path / "jetson.json"
-    write_runtime_config(
-        base_config_path=base_config,
-        output_config_path=output,
-        engine_path=tmp_path / "yolo.engine",
-        yolo_task="detect",
-        face_det_size=320,
-    )
+def test_tracked_config_owns_the_live_jetson_camera_policy() -> None:
+    payload = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    camera = payload["camera"]
 
-    existing = json.loads(output.read_text(encoding="utf-8"))
-    outside = existing["camera"]["profiles"]["jetson_arducam_b0497_1080p60_yuyv"]
-    outside["uvc_controls"]["exposure_time_absolute"] = 10_000
-    outside["uvc_controls"]["gain"] = 20_000
-    outside["uvc_controls"]["auto_exposure"] = 0
-    outside["uvc_controls"]["backlight_compensation"] = 1
-    output.write_text(json.dumps(existing), encoding="utf-8")
-
-    write_runtime_config(
-        base_config_path=base_config,
-        output_config_path=output,
-        engine_path=tmp_path / "yolo.engine",
-        yolo_task="detect",
-        face_det_size=320,
-    )
-
-    generated = json.loads(output.read_text(encoding="utf-8"))
-    assert generated["model"]["detector_max_side"] == 640
-    assert Path(generated["model"]["tracker"]).name == "fasttrack_live.yaml"
-    assert Path(generated["model"]["topdown_pose_model"]).name == "rtmpose-t-body7-256x192.onnx"
-    assert generated["model"]["topdown_detect_every"] == 1
-    assert generated["model"]["topdown_pose_schedule"] == "all"
-    assert generated["model"]["topdown_pose_cache_frames"] == 2
-    assert generated["model"]["topdown_adaptive_confirm"] is True
-    controls = generated["camera"]["profiles"][
-        "jetson_arducam_b0497_1080p60_yuyv"
-    ]["uvc_controls"]
-    assert controls["exposure_time_absolute"] == 180
-    assert controls["gain"] == 16_000
-    assert controls["auto_exposure"] == 1
-    assert controls["backlight_compensation"] == 0
-
-    profiles = generated["camera"]["profiles"]
-    inside_adaptive = profiles["jetson_16mp_usb_720p25_mjpg"]["adaptive_exposure"]
-    assert inside_adaptive["target_shutter_exposure"] == 100
-    assert inside_adaptive["max_shutter_exposure"] == 200
-    assert inside_adaptive["initial_exposure"] == 0
-    assert inside_adaptive["min_exposure"] == 0
-    assert inside_adaptive["metering_mode"] == "subject_priority"
-    assert inside_adaptive["scene_target_luma"] == 115
-    assert inside_adaptive["scene_meter_percentile"] == 25.0
-    assert inside_adaptive["clipped_fraction_limit"] == 0.25
-    assert inside_adaptive["subject_hold_seconds"] == 2.0
-    assert inside_adaptive["darken_filter_speed"] == 0.40
-    assert inside_adaptive["post_write_settle_seconds"] == 1.20
-    assert inside_adaptive["control_response_offset"] == 63.0
-    assert profiles["jetson_16mp_usb_720p25_mjpg"]["uvc_controls"]["gain"] == 0
-
-    outside_adaptive = profiles["jetson_arducam_b0497_1080p60_yuyv"]["adaptive_exposure"]
-    assert outside_adaptive["target_shutter_exposure"] == 80
-    assert outside_adaptive["max_shutter_exposure"] == 180
-    assert outside_adaptive["exposure_response_power"] == 1.639372
-
-
-def test_runtime_config_enables_only_a_complete_adaface_engine(
-    tmp_path: Path,
-    monkeypatch,
-) -> None:
-    engine = tmp_path / "adaface.engine"
-    monkeypatch.setattr(
-        jetson_prepare_yolo_engine,
-        "DEFAULT_ADAFACE_ENGINE_PATH",
-        engine,
-    )
-    output = tmp_path / "jetson.json"
-    arguments = {
-        "base_config_path": Path(__file__).resolve().parents[1] / "config.json",
-        "output_config_path": output,
-        "engine_path": tmp_path / "yolo.engine",
-        "yolo_task": "detect",
-        "face_det_size": 320,
+    assert camera["device_profiles"] == {
+        "16MP USB Camera": "inside",
+        "Arducam B0497": "outside",
     }
 
-    write_runtime_config(**arguments)
-    assert json.loads(output.read_text(encoding="utf-8"))["model"]["adaface_engine_path"] is None
+    inside = camera["profiles"]["inside"]
+    assert inside["preferred_backend_order"] == ["V4L2", "DEFAULT"]
+    assert inside["forced_fps"] == 30
+    assert inside["gstreamer_mjpeg_decode"] is True
+    assert inside["uvc_controls"]["gain"] == 0
+    assert inside["adaptive_exposure"]["target_shutter_exposure"] == 100
+    assert inside["adaptive_exposure"]["max_shutter_exposure"] == 200
+    assert inside["adaptive_exposure"]["post_write_settle_seconds"] == 1.2
 
-    engine.write_bytes(b"engine")
-    engine.with_suffix(".engine.json").write_text("{}", encoding="utf-8")
-    write_runtime_config(**arguments)
-    assert json.loads(output.read_text(encoding="utf-8"))["model"]["adaface_engine_path"] == str(
-        engine.resolve()
-    )
+    outside = camera["profiles"]["outside"]
+    assert outside["preferred_backend_order"] == ["V4L2", "DEFAULT"]
+    assert outside["preferred_fps"] == [30, 60, 90, 15]
+    assert outside["forced_fps"] == 30
+    assert outside["uvc_controls"]["exposure_time_absolute"] == 80
+    assert outside["uvc_controls"]["gain"] == 300
+    assert outside["adaptive_exposure"]["max_shutter_exposure"] == 180
+    assert outside["adaptive_exposure"]["exposure_response_power"] == 1.639372
+
+
+def test_tracked_config_declares_optional_jetson_runtime_artifacts() -> None:
+    model = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))["model"]
+
+    assert model["yolo_model"] == "models/person/yolo26n.pt"
+    assert model["yolo_engine_path"] == "yolo26n.engine"
+    assert model["adaface_model_path"] == "models/face/adaface_ir101_webface12m.pt"
+    assert model["adaface_engine_path"] == "adaface_ir101_webface12m_fp16.engine"

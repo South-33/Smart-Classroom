@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from smartcampus.types import MatchResult, PersonTrack
-from pipeline.evaluation.face_paths import (
+from bench.experiments.face_paths import (
     Candidate,
     DetectorPerson,
     _attribution_record,

@@ -58,9 +58,9 @@ def test_runtime_and_private_workspaces_are_not_tracked() -> None:
 
 def test_operator_and_kiosk_do_not_import_the_ai_runtime() -> None:
     client_files = (
-        PROJECT_ROOT / "pipeline" / "src" / "smartcampus" / "edge" / "operator.py",
-        PROJECT_ROOT / "desktop" / "operator.py",
-        PROJECT_ROOT / "desktop" / "kiosk.py",
+        PROJECT_ROOT / "src" / "smartcampus" / "edge" / "operator.py",
+        PROJECT_ROOT / "client" / "operator.py",
+        PROJECT_ROOT / "client" / "kiosk.py",
     )
     forbidden = ("torch", "onnxruntime", "ultralytics", "SmartCampusRuntime")
     violations = [
@@ -72,7 +72,7 @@ def test_operator_and_kiosk_do_not_import_the_ai_runtime() -> None:
     assert violations == []
 
 
-def test_tracked_repository_uses_domain_first_top_level_layout() -> None:
+def test_retired_top_level_buckets_are_not_tracked() -> None:
     tracked = subprocess.run(
         ["git", "ls-files"],
         cwd=PROJECT_ROOT,
@@ -80,7 +80,7 @@ def test_tracked_repository_uses_domain_first_top_level_layout() -> None:
         capture_output=True,
         text=True,
     ).stdout.splitlines()
-    forbidden_prefixes = ("src/", "tools/", "models/", "configs/")
+    forbidden_prefixes = ("pipeline/", "entry/", "desktop/", "jetson/tools/")
     leaked = [path for path in tracked if path.startswith(forbidden_prefixes)]
     assert leaked == []
 

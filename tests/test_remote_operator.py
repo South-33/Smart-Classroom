@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+import socket
+import threading
+import time
+
+import numpy as np
+import pytest
+
+from smartcampus.edge.control import ControlServer
+from smartcampus.edge.remote_client import RemoteOperatorClient, normalize_remote_url
+from smartcampus.edge.remote_server import RemoteOperatorServer
+from smartcampus.preview_ipc import PreviewStreamWriter, write_status
+
+
+def _wait_for_preview(reader, *, timeout: float = 3.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        item = reader.read()
+        if item is not None:
+            return item
+        time.sleep(0.02)
+    raise AssertionError("remote preview did not arrive")
+
+
+def test_normalize_remote_url_defaults_to_tailscale_bridge_port() -> None:
+    assert normalize_remote_url("100.90.80.70") == "http://100.90.80.70:8765"
+    assert normalize_remote_url("jetson-campus:9000") == "http://jetson-campus:9000"
+    assert normalize_remote_url("https://jetson-campus") == "https://jetson-campus:8765"
+
+    with pytest.raises(ValueError):
+        normalize_remote_url("http://jetson-campus/path")
+
+
+def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
+    writer = PreviewStreamWriter("A", ipc_dir=tmp_path, max_width=64, max_height=48)
+    control = (
+        ControlServer(
+            tmp_path / "control.sock",
+            lambda request: {"action": request.action, "params": request.params},
+        )
+        if hasattr(socket, "AF_UNIX")
+        else None
+    )
+    server = RemoteOperatorServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path,
+        preview_fps=30.0,
+        jpeg_quality=80,
+    )
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    reader = None
+    try:
+        if control is not None:
+            control.start()
+        write_status({"state": "running", "pid": 123, "streams": {}}, ipc_dir=tmp_path)
+        frame = np.zeros((48, 64, 3), dtype=np.uint8)
+        frame[:, :, 1] = 180
+        writer.publish(frame, frame_index=7)
+        server_thread.start()
+
+        client = RemoteOperatorClient(
+            f"http://127.0.0.1:{server.httpd.server_port}"
+        )
+        status = client.get_status()
+        assert status is not None
+        assert status["state"] == "running"
+        assert status["pid"] == 123
+        assert "host_resources" in status
+        assert "cpu" in status["host_resources"]
+        assert "gpu" in status["host_resources"]
+        assert "services" in status["host_resources"]
+
+        reader = client.preview_reader("A")
+        preview = _wait_for_preview(reader)
+        assert preview.slot_id == "A"
+        assert preview.frame_index == 7
+        assert preview.frame.shape == (48, 64, 3)
+        assert preview.age_seconds < 1.0
+
+        streamed_status = client.get_status()
+        assert streamed_status is not None
+        transport = streamed_status["remote_transport"]
+        assert transport["active"] is True
+        assert transport["output_fps"]["A"]["lifetime_count"] >= 1
+        assert transport["metrics"]["encode_A_ms"]["lifetime_count"] >= 1
+        assert transport["metrics"]["jpeg_A_kib"]["lifetime_count"] >= 1
+
+        if control is not None:
+            result = client.send_control("camera.controls.get", {"slot_id": "A"})
+            assert result == {
+                "action": "camera.controls.get",
+                "params": {"slot_id": "A"},
+            }
+    finally:
+        if reader is not None:
+            reader.close()
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+        if control is not None:
+            control.stop()
+        writer.close(unlink=True)
+
+
+def test_remote_bridge_token_is_enforced(tmp_path) -> None:
+    server = RemoteOperatorServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path,
+        token="secret-token",
+    )
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    try:
+        write_status({"state": "running", "pid": 1, "streams": {}}, ipc_dir=tmp_path)
+        server_thread.start()
+        base_url = f"http://127.0.0.1:{server.httpd.server_port}"
+        assert RemoteOperatorClient(base_url, token="secret-token").get_status() is not None
+        with pytest.raises(RuntimeError, match="unauthorized"):
+            RemoteOperatorClient(base_url, token="wrong-token").get_status()
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)

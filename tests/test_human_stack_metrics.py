@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pipeline.evaluation import human_stack_metrics as METRICS
+from bench import human_stack_metrics as METRICS
 
 
 def test_shared_numeric_summary_and_face_score_gate() -> None:

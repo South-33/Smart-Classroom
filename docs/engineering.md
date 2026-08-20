@@ -23,7 +23,7 @@ When an experiment settles an idea, add or update one row in **Rejected / not pr
 
 ### One production inference path
 
-Live, replay, preview, and serious benchmarks reuse the production wrappers under `pipeline/src/smartcampus/`. A quick experiment may use a reference implementation to screen a model, but it is not evidence of production equivalence until the survivor is run through the canonical path.
+Live, replay, preview, and serious benchmarks reuse the production wrappers under `src/smartcampus/`. A quick experiment may use a reference implementation to screen a model, but it is not evidence of production equivalence until the survivor is run through the canonical path.
 
 The production engine is the only camera/model owner. Kiosk, operator, recorder, and telemetry are IPC clients. This is primarily an ownership/memory rule: a second model or camera owner on the Orin has caused allocator/contention failures even when each workload fits by itself.
 
@@ -73,7 +73,7 @@ Identity may arrive after a person disappears from the observation frame. Passag
 
 ### Preview / recorder ownership
 
-The detector-prepared preview is annotated once and published through IPC. Kiosk, operator, and recorder reuse it. Do not create another full-resolution resize/draw path in each client or a second "clean" recorder preview just to hide diagnostics.
+The detector-prepared preview is annotated once and published through IPC. Kiosk, operator, recorder, and the Tailscale remote bridge reuse it. The bridge may JPEG-encode that bounded preview only while a remote viewer is active; it must never open cameras/models or introduce another render path in the engine. Do not create another full-resolution resize/draw path in each client or a second "clean" recorder preview just to hide diagnostics.
 
 The recorder is intentionally a low-priority IPC sidecar, not a camera/model owner. The qualified event rate is 20 FPS; higher rates were possible but cost more CPU/storage without helping the inference path. Exact track/pose evidence lives separately in `samples.jsonl`.
 
@@ -98,7 +98,7 @@ Use it for:
 
 Do **not** use it as the primary identity-quality target. The SCRFD-only control also failed to produce accepted Phanith identity there, so "no accepted identity" on this take does not isolate the live face path.
 
-Tracked ground truth: `entry/evaluation/doorway_session4_ground_truth.json`.
+Tracked ground truth: `bench/ground_truth/doorway_session4.json`.
 
 ### `doorway_session2_20260730_174838` — sustained identity / alignment take
 
@@ -112,7 +112,7 @@ It does not have the same tracked event ground truth as session4, so do not call
 
 ### `doorway_session3_20260730_175931` — quiet baseline
 
-Quiet/empty dual-camera take used as the easy workload in `pipeline/evaluation/profile.example.json`.
+Quiet/empty dual-camera take used as the easy workload in `bench/workloads.json`.
 
 Use it for:
 - baseline throughput/resource overhead;
@@ -174,7 +174,7 @@ Keep the reason concrete. "Did not work" is not enough; say what failed or what 
 | RTMO-S | Rejected | One-camera compute was already outside budget; TensorRT-EP graph initialization also failed. |
 | Linear pose->SCRFD landmark calibration | Rejected | Improved the landmark proxy but made independent-session embedding agreement worse. |
 | Resident live pose->SCRFD fallback | Rejected | No accepted target-track gain on session2 and worse tail latency. |
-| Learned ONNX passage/motion classifier | Removed from production | The synthetic classifier failed the first real replay, while the model-free handoff detector fit the actual doorway behavior without another inference stack. Historical training/evaluation code may remain for research, but production config no longer accepts the model switch. |
+| Learned ONNX passage/motion classifier | Removed | The synthetic classifier failed the first real replay, while the model-free handoff detector fit the actual doorway behavior without another inference stack. The retired implementation lives in Git history rather than the working tree; production config does not accept the model switch. |
 | Stricter 24/28 px pose eye-span floor | Rejected | Lost useful session2 identity frames and delayed first acceptance versus 20 px without meaningful compute gain. |
 | 918 MHz GPU production profile | Rejected for current qualification | Outside the validated 25 W device profile. Needs a new power/thermal/OC3 qualification, not an opportunistic clock change. |
 | Exponential face retry/backoff / max face checks | Removed | It compensated for the old synchronous expensive face path. Cheap pending opportunities made it unnecessary. |
@@ -187,15 +187,15 @@ Keep the reason concrete. "Did not work" is not enough; say what failed or what 
 
 Prefer extending these instead of creating another one-off script:
 
-- `pipeline/evaluation/replay.py` — canonical recorded production-path benchmark. Its pair JSONL is the forensic source of truth: every timed pair has stage wall/process/thread CPU clocks, native thread/core placement, migrations, context switches/faults, RTMPose preprocessing-worker spans, accelerator-call spans, and deferred AdaFace owner-thread spans. CPU/GPU/memory/swap/CUDA/power/thermal/PSI telemetry shares the same monotonic timeline; heavy memory attribution is intentionally slower so instrumentation does not become the workload.
-- `pipeline/evaluation/profile.py` — named easy/hard workloads, forensic aggregation, and regression gates. `dev.ps1 jetson profile` runs the canonical manifest with production defaults; summaries are derived convenience views over replay evidence.
-- `pipeline/evaluation/forensic_report.py` — optional self-contained human explorer for a replay JSON + pair JSONL; the raw JSONL remains authoritative.
-- `pipeline/evaluation/synthetic_compute.py` — deterministic stage-cost and scheduling experiments;
-- `pipeline/evaluation/cache_yolo_detections.py` + `tracker_overlap_replay.py` — association experiments on identical saved detector boxes;
-- `pipeline/evaluation/human_stack_metrics.py` + `human_stack_report.py` — shared human-stack metrics/report normalization;
-- `jetson/tools/camera_diagnostics.py` — exact production camera boundary;
-- `jetson/tools/calibrate_live_face_exposure.py` — physical camera/face-quality calibration;
-- `jetson/tools/soak_jetson_kiosk_stack.py` — live long-run stack qualification.
+- `bench/replay.py` — canonical recorded production-path benchmark. Its pair JSONL is the forensic source of truth: every timed pair has stage wall/process/thread CPU clocks, native thread/core placement, migrations, context switches/faults, RTMPose preprocessing-worker spans, accelerator-call spans, and deferred AdaFace owner-thread spans. CPU/GPU/memory/swap/CUDA/power/thermal/PSI telemetry shares the same monotonic timeline; heavy memory attribution is intentionally slower so instrumentation does not become the workload.
+- `bench/profile.py` — named easy/hard workloads, forensic aggregation, and regression gates. `dev.ps1 jetson profile` runs the canonical manifest with production defaults; summaries are derived convenience views over replay evidence.
+- `bench/forensic_report.py` — optional self-contained human explorer for a replay JSON + pair JSONL; the raw JSONL remains authoritative.
+- `bench/synthetic_compute.py` — deterministic stage-cost and scheduling experiments;
+- `bench/cache_yolo_detections.py` + `bench/tracker_overlap_replay.py` — association experiments on identical saved detector boxes;
+- `bench/human_stack_metrics.py` + `bench/human_stack_report.py` — shared human-stack metrics/report normalization;
+- `jetson/hardware/camera_diagnostics.py` — exact production camera boundary;
+- `jetson/calibration/live_face_exposure.py` — physical camera/face-quality calibration;
+- `jetson/services/soak.py` — live long-run stack qualification.
 
 Candidate-specific probes are temporary evidence. If an experiment is settled, keep the conclusion above and archive the probe if its implementation is still useful context. If the same kind of probe keeps appearing, improve the shared harness instead of adding another sibling script.
 

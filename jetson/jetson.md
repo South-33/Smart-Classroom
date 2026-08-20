@@ -15,47 +15,62 @@ Connection settings are machine-local and belong in ignored `.codex/jetson.env` 
 
 `jetson deploy` intentionally follows one path every time:
 
-1. verify SSH, checkout, venv, and `pipeline/src` import;
+1. verify SSH, checkout, venv, and `src` import;
 2. sync the safe source payload while preserving device-local models and credentials;
-3. regenerate ignored `.codex/jetson_production_config.json`;
+3. validate the tracked root `config.json` and reuse/build local TensorRT artifacts;
 4. refresh SmartCampus user-service launchers;
 5. run smoke, acceleration, and physical-camera checks, then wait for the engine to become ready;
-6. reload kiosk and operator clients.
+6. reload the physical kiosk and Tailscale operator bridge; the fallback VNC desktop remains stopped.
 
-The existing TensorRT engines are reused unless a rebuild is explicitly requested. Production model prep builds/reuses YOLO26n Detect and AdaFace acceleration, and installs the pinned RTMPose-T ONNX artifact at `pipeline/models/person/rtmpose-t-body7-256x192.onnx` only after SHA-256 verification. A blank Jetson or intentional model refresh can transfer the large tracked checkpoint payload with `-WithPipelineModels -ForceLarge`; normal deploys do not resend those files.
+The existing TensorRT engines are reused unless a rebuild is explicitly requested. Production model prep builds/reuses YOLO26n Detect and AdaFace acceleration, and installs the pinned RTMPose-T ONNX artifact at `models/person/rtmpose-t-body7-256x192.onnx` only after SHA-256 verification. A blank Jetson or intentional model refresh can transfer the large model payload with `-WithModels -ForceLarge`; normal deploys do not resend those files.
 
 When the device checkout contains recovered or device-local source work that must not be flattened by a normal `rsync --delete`, use selective sync and inspect the plan first:
 
 ```powershell
-.\dev.ps1 jetson plan -Only 'pipeline/run.py,pipeline/src/smartcampus/edge/engine.py'
-.\dev.ps1 jetson sync -Only 'pipeline/run.py,pipeline/src/smartcampus/edge/engine.py'
+.\dev.ps1 jetson plan -Only 'src/smartcampus/edge/run.py,src/smartcampus/edge/engine.py'
+.\dev.ps1 jetson sync -Only 'src/smartcampus/edge/run.py,src/smartcampus/edge/engine.py'
 ```
 
 Selective `-Only` sync copies only the named paths and does not delete files outside that payload.
 
 ## Services and displays
 
-The Jetson runs six user services:
+The normal appliance runs five user services; two additional VNC units stay installed but stopped for fallback use:
 
 | Service | Responsibility |
 |---|---|
 | `smartcampus-telemetry.service` | bounded operational health history |
 | `smartcampus-engine.service` | production cameras, inference, identity/enrollment, doorway state, IPC |
 | `smartcampus-recorder.service` | low-priority rolling context and event recordings from preview/status IPC |
+| `smartcampus-remote.service` | Tailscale-only operator bridge for status, controls, and the existing 640×360 annotated previews |
 | `smartcampus-kiosk.service` | physical 1024×600 kiosk client on `DISPLAY=:0` |
-| `smartcampus-operator-display.service` | independent Xvfb/XFCE desktop on `DISPLAY=:1` |
-| `smartcampus-operator.service` | operator client inside the independent desktop |
+| `smartcampus-operator-display.service` | fallback Xvfb/X11 + x11vnc desktop on `DISPLAY=:1`; disabled normally |
+| `smartcampus-operator.service` | fallback PySide operator inside that VNC desktop; disabled normally |
 
-The independent operator desktop prevents remote window management from disturbing the physical kiosk.
+The remote bridge never opens a camera or model. It reads the same latest-only preview/status IPC as the other clients and JPEG-encodes previews only while a remote viewer is actively requesting them. It binds to the Jetson's Tailscale IPv4 address by default, so normal monitoring does not require Xvfb, a Jetson-side operator UI, or VNC. The operator `Trace` tab exposes current/p50/p95 timing for camera capture/preparation, batch scheduling, detector stages, recognition, preview/status publication, and remote JPEG transport; known hot-path timing limits are highlighted amber/red.
+
+From the configured Windows laptop, install the user-level launcher once with `client/install_command.ps1`, then open the operator from any terminal:
+
+```powershell
+smartcampus
+```
+
+The launcher resolves the current Jetson host from `.codex/jetson.env`; the repo-local equivalent remains `.\dev.ps1 desktop --remote <jetson-tailscale-ip-or-magicdns-name>`.
+
+Remote preview transport uses one continuous framed JPEG stream per camera rather than a request per frame. The qualified 640×360 setting is 30 FPS at JPEG quality 72: a live two-camera Tailscale test delivered about 29.8 FPS per stream while the bridge used about 16% of one CPU core and the engine remained at 30 paired FPS. The bridge only encodes while a viewer is connected and runs at `Nice=15` / low CPU weight, so inference wins under contention. The physical kiosk is also qualified at 30 FPS; its measured CPU cost was about 13% of one core.
+
+Optional bridge settings live in `~/.config/smartcampus/remote.env`. `SMARTCAMPUS_REMOTE_TOKEN` adds a bearer token on top of tailnet access; set the same value in the laptop environment before launching the client.
+
+VNC remains available for unusual debugging:
 
 ```powershell
 .\dev.ps1 jetson vnc
+.\dev.ps1 jetson desktop stop-operator
 .\dev.ps1 jetson vnc screen
 .\dev.ps1 jetson desktop status
-.\dev.ps1 jetson desktop logs
 ```
 
-`vnc` opens the independent operator session. `vnc screen` mirrors the physical display for visual verification.
+`vnc` starts the fallback operator desktop on demand before opening TigerVNC. `desktop stop-operator` releases its Xvfb/x11vnc/PySide resources again. `vnc screen` mirrors the physical display for visual verification.
 
 ## Health and logs
 
@@ -120,8 +135,8 @@ The recorder state file is operational status for the recorder itself; it is not
 Normal deploy performs these automatically. Run them directly only when diagnosing the device:
 
 ```bash
-python jetson/tools/check_runtime_acceleration.py
-python jetson/tools/camera_diagnostics.py --config .codex/jetson_production_config.json
+python jetson/hardware/check_acceleration.py
+python jetson/hardware/camera_diagnostics.py --config config.json
 ```
 
 Do not trust a performance comparison until TensorRT/CUDA availability has been verified. Camera diagnostics require temporary exclusive ownership of the UVC devices; see [`../docs/cameras.md`](../docs/cameras.md) before changing camera behavior.
@@ -145,21 +160,21 @@ The opt-in performance lease may set CPU governors to `performance`, but it must
 
 ## Model/checkpoint maintenance
 
-The canonical live stack is YOLO26n Detect -> FastTracker -> RTMPose-T -> pose-derived face alignment -> AdaFace. `bash jetson/tools/prepare_production_models.sh` is the supported device preparation path; it regenerates `.codex/jetson_production_config.json` from the tracked portable config and preserves the previous YOLO-Pose stack only as rollback evidence/artifacts, not as the normal runtime contract.
+The canonical live stack is YOLO26n Detect -> FastTracker -> RTMPose-T -> pose-derived face alignment -> AdaFace. `bash jetson/deploy/prepare_models.sh` is the supported device preparation path; it builds/reuses local acceleration artifacts referenced by the tracked root `config.json`. It does not generate a second production config.
 
 Face embeddings are tied to the checkpoint and preprocessing contract. Do not point the engine at a new AdaFace checkpoint while keeping embeddings produced by a different checkpoint/color contract.
 
 Before a WebFace12M rebuild, audit that active identity source media is still readable:
 
 ```bash
-python jetson/tools/migrate_adaface_webface12m.py --audit-sources
+python jetson/maintenance/migrate_adaface_webface12m.py --audit-sources
 ```
 
 The migration is fail-closed: missing or corrupt source media prevents the cutover. To apply an authorized rebuild, stop only the engine, run the migration, then restart it:
 
 ```bash
 systemctl --user stop smartcampus-engine.service
-python jetson/tools/migrate_adaface_webface12m.py --apply
+python jetson/maintenance/migrate_adaface_webface12m.py --apply
 systemctl --user start smartcampus-engine.service
 ```
 
@@ -167,7 +182,7 @@ The legacy global reset is not a normal checkpoint-change tool. Use it only for 
 
 ```bash
 systemctl --user stop smartcampus-engine.service
-python jetson/tools/reset_enrollment_identities.py --apply --confirm DELETE_ALL_IDENTITIES
+python jetson/maintenance/reset_enrollment_identities.py --apply --confirm DELETE_ALL_IDENTITIES
 systemctl --user start smartcampus-engine.service
 ```
 
@@ -211,8 +226,8 @@ batch implementation:
 
 ```powershell
 .\dev.ps1 jetson profile `
-  --manifest pipeline/evaluation/profile.example.json `
-  --config .codex/jetson_production_config.json `
+  --manifest bench/workloads.json `
+  --config config.json `
   --registry data/runtime/enrollment_registry.json `
   --output-dir output/profile/current
 ```
@@ -242,11 +257,18 @@ journalctl --user -u smartcampus-engine.service -n 200 --no-pager
 
 If the engine reports offline while its systemd service is active, inspect the fatal error/status first. Do not launch a second camera/model process beside the production engine.
 
-The operator and kiosk can be restarted independently without changing the engine PID/model ownership:
+The remote bridge and kiosk can be restarted independently without changing the engine PID/model ownership:
 
 ```bash
-systemctl --user restart smartcampus-operator.service
+systemctl --user restart smartcampus-remote.service
 systemctl --user restart smartcampus-kiosk.service
+```
+
+The fallback VNC operator can likewise be started or stopped without restarting inference:
+
+```bash
+systemctl --user start smartcampus-operator-display.service smartcampus-operator.service
+systemctl --user stop smartcampus-operator.service smartcampus-operator-display.service
 ```
 
 For remote work, Tailscale should report a direct peer path:

@@ -11,7 +11,7 @@ pytest.importorskip("fcntl")
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE_PATH = ROOT / "jetson" / "tools" / "jetson_performance_profile.py"
+MODULE_PATH = ROOT / "jetson" / "hardware" / "performance_profile.py"
 SPEC = importlib.util.spec_from_file_location("smartcampus_jetson_performance_profile", MODULE_PATH)
 assert SPEC is not None and SPEC.loader is not None
 PROFILE = importlib.util.module_from_spec(SPEC)

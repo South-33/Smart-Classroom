@@ -1,0 +1,2054 @@
+from __future__ import annotations
+
+from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
+import subprocess
+import sys
+import time
+from typing import Any, Callable
+
+import numpy as np
+from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QFormLayout,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QProgressBar,
+    QScrollArea,
+    QSpinBox,
+    QSplitter,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+    QSizePolicy,
+)
+
+from .contracts import ControlRequest
+from .control import send_control_request
+from .kiosk_view import KioskView
+from .remote_client import RemoteOperatorClient
+from .remote_resources import HostResourceSampler
+from ..preview_ipc import PreviewFrame, PreviewStreamReader, default_ipc_dir, read_status
+
+
+ENGINE_SERVICE = "smartcampus-engine.service"
+ENGINE_STALE_SECONDS = 3.0
+LCD_MIRROR_WIDTH = 600
+LCD_MIRROR_HEIGHT = 1024
+OPERATOR_VNC_PORT = 5901
+ACTIVE_PREVIEW_INTERVAL_MS = 42
+IDLE_PREVIEW_INTERVAL_MS = 5000
+ACTIVE_STATUS_INTERVAL_MS = 500
+IDLE_STATUS_INTERVAL_MS = 5000
+VIEWER_PROBE_INTERVAL_MS = 1000
+
+STYLESHEET = """
+QMainWindow, QWidget#root {
+    background: #090e15;
+    color: #dce7ee;
+}
+QWidget {
+    color: #dce7ee;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "DejaVu Sans", sans-serif;
+    font-size: 12.5px;
+}
+QLabel#muted, QLabel#hint {
+    color: #718797;
+    font-size: 11.5px;
+}
+QLabel#sectionTitle {
+    color: #f1f6fa;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+QLabel#errorBanner {
+    background: #2d1216;
+    border: 1px solid #7f232b;
+    border-radius: 6px;
+    color: #fca5a5;
+    padding: 8px 12px;
+    font-weight: 600;
+}
+QFrame#previewCard {
+    background: #0d141d;
+    border: 1px solid #1a2736;
+    border-radius: 6px;
+}
+QFrame#metricCard {
+    background: #111a24;
+    border: 1px solid #1d2c3c;
+    border-radius: 6px;
+}
+QFrame#metricCard:hover {
+    background: #131e2a;
+    border-color: #273b50;
+}
+QFrame#sectionCard {
+    background: #111a24;
+    border: 1px solid #1d2c3c;
+    border-radius: 6px;
+}
+QLabel#preview {
+    background: #04070a;
+    border: 1px solid #15202c;
+    border-radius: 4px;
+    color: #5e7485;
+}
+QLabel#metricTitle {
+    color: #718797;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+}
+QLabel#metricValue {
+    color: #f1f5f9;
+    font-size: 16px;
+    font-weight: 600;
+}
+QLabel#metricDetail {
+    color: #94a3b8;
+    font-size: 12px;
+    line-height: 1.4;
+}
+QLabel#resourceName {
+    color: #8fa4b4;
+    font-size: 11px;
+    font-weight: 600;
+}
+QLabel#resourceValue {
+    color: #dce7ee;
+    font-size: 11px;
+    font-family: "Cascadia Mono", "Consolas", "DejaVu Sans Mono", monospace;
+}
+QProgressBar#resourceBar {
+    background: #0b1219;
+    border: 1px solid #1d2c3c;
+    border-radius: 3px;
+    min-height: 7px;
+    max-height: 7px;
+}
+QProgressBar#resourceBar::chunk {
+    background: #14b8a6;
+    border-radius: 2px;
+}
+QPushButton {
+    background: #15222e;
+    border: 1px solid #283e50;
+    border-radius: 5px;
+    color: #dce7ee;
+    font-weight: 600;
+    min-height: 28px;
+    padding: 2px 12px;
+}
+QPushButton:hover {
+    background: #1d2f40;
+    border-color: #3b5b75;
+    color: #ffffff;
+}
+QPushButton:pressed {
+    background: #0f1a24;
+}
+QPushButton:disabled {
+    background: #0e161e;
+    border-color: #182531;
+    color: #4a5d6b;
+}
+QPushButton#primaryButton {
+    background: #0f766e;
+    border-color: #14b8a6;
+    color: #ffffff;
+}
+QPushButton#primaryButton:hover {
+    background: #115e59;
+    border-color: #2dd4bf;
+}
+QPushButton#primaryButton:disabled {
+    background: #0e161e;
+    border-color: #182531;
+    color: #4a5d6b;
+}
+QPushButton#dangerButton {
+    background: #321317;
+    border-color: #7f232b;
+    color: #fca5a5;
+}
+QPushButton#dangerButton:hover {
+    background: #46181e;
+    border-color: #b91c1c;
+    color: #fee2e2;
+}
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit {
+    background: #0b1219;
+    border: 1px solid #223444;
+    border-radius: 4px;
+    color: #e2e8f0;
+    min-height: 28px;
+    padding: 1px 8px;
+    selection-background-color: #0f766e;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QPlainTextEdit:focus {
+    border-color: #14b8a6;
+}
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {
+    background: #0a0f14;
+    color: #4a5d6b;
+}
+QComboBox QAbstractItemView {
+    background: #111a24;
+    border: 1px solid #283e50;
+    color: #dce7ee;
+    selection-background-color: #0f766e;
+}
+QCheckBox {
+    spacing: 8px;
+}
+QCheckBox::indicator {
+    background: #0b1219;
+    border: 1px solid #3b5266;
+    border-radius: 3px;
+    height: 16px;
+    width: 16px;
+}
+QCheckBox::indicator:checked {
+    background: #14b8a6;
+    border-color: #14b8a6;
+}
+QTabWidget::pane {
+    background: #0b1219;
+    border: 1px solid #1c2b3a;
+    border-radius: 5px;
+    top: -1px;
+}
+QTabBar::tab {
+    background: #0f1721;
+    border: 1px solid #1c2b3a;
+    color: #718797;
+    min-width: 95px;
+    padding: 8px 14px;
+    font-weight: 600;
+}
+QTabBar::tab:selected {
+    background: #15222e;
+    border-bottom: 2px solid #14b8a6;
+    color: #f1f6fa;
+}
+QTabBar::tab:hover:!selected {
+    background: #121c27;
+    color: #a0b3c2;
+}
+QListWidget {
+    background: #0b1219;
+    border: 1px solid #203142;
+    border-radius: 4px;
+    outline: none;
+    padding: 4px;
+}
+QListWidget::item {
+    border-radius: 4px;
+    padding: 7px 10px;
+}
+QListWidget::item:selected {
+    background: #0f766e;
+    color: #ffffff;
+}
+QScrollArea {
+    background: transparent;
+    border: none;
+}
+QWidget#controlsPanel, QScrollArea QWidget#qt_scrollarea_viewport {
+    background: #0b1219;
+}
+QScrollBar:vertical {
+    background: #090e15;
+    width: 8px;
+    margin: 0;
+}
+QScrollBar::handle:vertical {
+    background: #243647;
+    border-radius: 4px;
+    min-height: 24px;
+}
+QScrollBar::handle:vertical:hover {
+    background: #334b62;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+QSplitter::handle {
+    background: #090e15;
+    width: 8px;
+}
+"""
+
+
+def _service_action(action: str) -> dict[str, str]:
+    if action not in {"start", "stop", "restart"}:
+        raise ValueError("Unsupported service action")
+    result = subprocess.run(
+        ["systemctl", "--user", action, ENGINE_SERVICE],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=20.0,
+    )
+    state = subprocess.run(
+        ["systemctl", "--user", "is-active", ENGINE_SERVICE],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=5.0,
+    ).stdout.strip()
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout).strip().splitlines()
+        raise RuntimeError(detail[-1] if detail else f"systemctl {action} failed")
+    return {"action": action, "state": state or "unknown"}
+
+
+def _number(value: Any, *, decimals: int = 1, suffix: str = "") -> str:
+    if value is None:
+        return "--"
+    return f"{float(value):.{decimals}f}{suffix}"
+
+
+def _short_camera_name(value: Any) -> str:
+    name = str(value or "waiting").strip()
+    if ":" in name:
+        name = name.split(":", 1)[0].strip()
+    if "(" in name:
+        name = name.split("(", 1)[0].strip()
+    if name.endswith(" Camera"):
+        name = name[: -len(" Camera")].strip()
+    return name or "waiting"
+
+
+def _live_exposure_control_values(exposure: dict[str, Any]) -> dict[str, Any]:
+    if not exposure.get("adaptive_exposure_enabled"):
+        return {}
+    values: dict[str, Any] = {}
+    control_name = str(exposure.get("adaptive_exposure_control_name") or "")
+    shutter_name = str(
+        exposure.get("adaptive_exposure_shutter_control_name") or ""
+    )
+    control_value = exposure.get("adaptive_exposure_exposure")
+    shutter_value = exposure.get("adaptive_exposure_shutter_exposure")
+    if control_name and control_value is not None:
+        values[control_name] = control_value
+    if shutter_name and shutter_value is not None:
+        values[shutter_name] = shutter_value
+    return values
+
+
+def _mib(value: Any) -> float | None:
+    return None if value is None else float(value) / (1024 * 1024)
+
+
+def _duration(seconds: Any) -> str:
+    if seconds is None:
+        return "--"
+    total = max(0, int(float(seconds)))
+    hours, remainder = divmod(total, 3600)
+    minutes, _ = divmod(remainder, 60)
+    return f"{hours}h {minutes:02d}m"
+
+
+def _tcp_port_has_established_client(port: int) -> bool:
+    """Return whether Linux reports an established local TCP connection.
+
+    The detached operator is visible only through x11vnc on localhost:5901.
+    Polling /proc avoids spawning ``ss`` once a second just to decide whether
+    rendering ten previews per second would be visible to anyone.
+    """
+
+    expected_port = f"{int(port):04X}"
+    for table_path in (Path("/proc/net/tcp"), Path("/proc/net/tcp6")):
+        try:
+            lines = table_path.read_text(encoding="ascii").splitlines()[1:]
+        except OSError:
+            continue
+        for line in lines:
+            fields = line.split()
+            if len(fields) < 4 or fields[3] != "01":  # TCP_ESTABLISHED
+                continue
+            try:
+                local_port = fields[1].rsplit(":", 1)[1].upper()
+            except (IndexError, ValueError):
+                continue
+            if local_port == expected_port:
+                return True
+    return False
+
+
+class OperatorWindow(QMainWindow):
+    def __init__(
+        self,
+        *,
+        ipc_dir: Path,
+        remote_url: str | None = None,
+        remote_token: str = "",
+    ) -> None:
+        super().__init__()
+        self.ipc_dir = ipc_dir
+        self.remote = (
+            None
+            if remote_url is None
+            else RemoteOperatorClient(remote_url, token=remote_token)
+        )
+        self.local_resource_sampler = HostResourceSampler() if self.remote is None else None
+        self.control_path = ipc_dir / "control.sock"
+        self.readers = self._create_preview_readers()
+        self.sequences: dict[str, int | None] = {"A": None, "B": None}
+        self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="operator-io")
+        self.tasks: list[
+            tuple[
+                str,
+                Future[Any],
+                Callable[[Any], None] | None,
+                Callable[[Exception], None] | None,
+            ]
+        ] = []
+        self.last_status: dict[str, Any] | None = None
+        self.engine_pid: int | None = None
+        self.pending_controls: dict[str, dict[str, Any]] = {"A": {}, "B": {}}
+        self.auto_control_pending: dict[str, dict[str, Any]] = {"A": {}, "B": {}}
+        # Status polling can observe the old engine state while an exposure
+        # toggle is waiting in the debounce timer or in IPC. Keep the user's
+        # requested state authoritative until that request is acknowledged.
+        self.exposure_toggle_pending: dict[str, bool | None] = {"A": None, "B": None}
+        self.control_cache: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
+        self.control_editors: dict[str, QWidget] = {}
+        self.controls_loading: set[str] = set()
+        self.control_retry_at: dict[str, float] = {"A": 0.0, "B": 0.0}
+        self.engine_state = "offline"
+        self.latest_previews: dict[str, PreviewFrame] = {}
+        self.lcd_dialog: QDialog | None = None
+        self.lcd_view: KioskView | None = None
+        self.setWindowTitle(
+            "SmartCampus Operator"
+            if self.remote is None
+            else f"SmartCampus Operator · {self.remote.base_url}"
+        )
+        # This is the only window on the deliberately panel-free VNC desktop.
+        # A minimized window otherwise leaves a black screen with no taskbar
+        # affordance to restore it.
+        self.setWindowFlag(Qt.WindowMinimizeButtonHint, False)
+        self.resize(1600, 900)
+        self.setStyleSheet(STYLESHEET)
+        self._build_ui()
+
+        self._interactive_refresh = False
+        self.preview_timer = QTimer(self)
+        self.preview_timer.timeout.connect(self._refresh_previews)
+        self.preview_timer.start(IDLE_PREVIEW_INTERVAL_MS)
+        self.status_timer = QTimer(self)
+        self.status_timer.timeout.connect(self._refresh_status)
+        self.status_timer.start(IDLE_STATUS_INTERVAL_MS)
+        self.viewer_timer = QTimer(self)
+        self.viewer_timer.timeout.connect(self._refresh_viewer_state)
+        self.viewer_timer.start(VIEWER_PROBE_INTERVAL_MS)
+        self.task_timer = QTimer(self)
+        self.task_timer.timeout.connect(self._poll_tasks)
+        self.control_apply_timer = QTimer(self)
+        self.control_apply_timer.setSingleShot(True)
+        self.control_apply_timer.timeout.connect(self._flush_auto_controls)
+        self.exposure_apply_timer = QTimer(self)
+        self.exposure_apply_timer.setSingleShot(True)
+        self.exposure_apply_timer.timeout.connect(self._apply_exposure_mode)
+        self._refresh_viewer_state(force=True)
+        self._refresh_status()
+
+    def _build_ui(self) -> None:
+        root = QWidget(objectName="root")
+        layout = QVBoxLayout(root)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(10)
+
+        self.error_banner = QLabel("", objectName="errorBanner")
+        self.error_banner.setWordWrap(True)
+        self.error_banner.hide()
+        layout.addWidget(self.error_banner)
+
+        content_splitter = QSplitter(Qt.Horizontal)
+        content_splitter.setChildrenCollapsible(False)
+        preview_column = QWidget()
+        preview_layout = QVBoxLayout(preview_column)
+        preview_layout.setContentsMargins(0, 0, 0, 0)
+        preview_layout.setSpacing(8)
+        self.preview_labels: dict[str, QLabel] = {}
+        self.preview_captions: dict[str, QLabel] = {}
+        for slot_id in ("A", "B"):
+            panel = QFrame(objectName="previewCard")
+            panel_layout = QVBoxLayout(panel)
+            panel_layout.setContentsMargins(10, 8, 10, 10)
+            panel_layout.setSpacing(6)
+            caption = QLabel(f"CAMERA {slot_id} · waiting")
+            caption.setObjectName("sectionTitle")
+            caption.setTextFormat(Qt.RichText)
+            frame = QLabel("Waiting for preview", objectName="preview")
+            frame.setAlignment(Qt.AlignCenter)
+            frame.setMinimumSize(480, 250)
+            panel_layout.addWidget(caption)
+            panel_layout.addWidget(frame, 1)
+            preview_layout.addWidget(panel, 1)
+            self.preview_labels[slot_id] = frame
+            self.preview_captions[slot_id] = caption
+
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self._diagnostics_tab(), "Health")
+        self.trace_tab_index = self.tabs.addTab(self._trace_tab(), "Trace")
+        self.camera_tab_index = self.tabs.addTab(self._camera_tab(), "Camera controls")
+        self.tabs.addTab(self._identity_tab(), "Enrollment")
+        self.tabs.currentChanged.connect(self._tab_changed)
+        self.tabs.setMinimumWidth(520)
+        service_controls = QWidget()
+        service_layout = QHBoxLayout(service_controls)
+        service_layout.setContentsMargins(6, 0, 0, 0)
+        service_layout.setSpacing(6)
+        lcd_preview = QPushButton("LCD preview")
+        lcd_preview.setToolTip("Open a read-only mirror of the physical 600x1024 kiosk")
+        lcd_preview.clicked.connect(self._show_lcd_preview)
+        start = QPushButton("Start")
+        start.setObjectName("primaryButton")
+        start.clicked.connect(lambda: self._run_service("start"))
+        stop = QPushButton("Stop")
+        stop.setObjectName("dangerButton")
+        stop.clicked.connect(lambda: self._run_service("stop"))
+        restart = QPushButton("Restart")
+        restart.clicked.connect(lambda: self._run_service("restart"))
+        service_layout.addWidget(lcd_preview)
+        service_layout.addWidget(start)
+        service_layout.addWidget(stop)
+        service_layout.addWidget(restart)
+        self.tabs.setCornerWidget(service_controls, Qt.TopRightCorner)
+        content_splitter.addWidget(preview_column)
+        content_splitter.addWidget(self.tabs)
+        content_splitter.setStretchFactor(0, 1)
+        content_splitter.setStretchFactor(1, 2)
+        content_splitter.setSizes([700, 900])
+        layout.addWidget(content_splitter, 1)
+        self.setCentralWidget(root)
+
+    def _diagnostics_tab(self) -> QWidget:
+        panel = QWidget()
+        self.metrics: dict[str, tuple[QLabel, QLabel]] = {}
+        layout = QHBoxLayout(panel)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(8)
+
+        # Left: inference pipeline breakdown in execution order
+        pipeline = self._diagnostic_column(
+            "Pipeline",
+            [
+                ("throughput",        "Throughput"),
+                ("stage_batch_total", "Engine Compute / Batch"),
+                ("stage_yolo",        "1 · YOLO Detect (B2 batch)"),
+                ("stage_pose",        "2 · Pose work (amortized/batch)"),
+                ("stage_tracking",    "3 · Person tracker"),
+                ("stage_crop",        "4 · Face crop & filter"),
+                ("stage_adaface",     "5 · AdaFace embed (TRT)"),
+                ("stage_matching",    "6 · Identity match"),
+                ("stage_preview",     "7 · Preview & IPC publish"),
+            ],
+            value_font_size=16,
+        )
+        # Right: hardware status – large, readable cards
+        jetson = self._diagnostic_column(
+            "Jetson",
+            [
+                ("jetson_uptime",  "Runtime & Uptime"),
+                ("jetson_memory",  "Memory & Pressure"),
+                ("jetson_thermal", "Thermals & Headroom"),
+                ("jetson_clock",   "Clocks & Throttle"),
+            ],
+            value_font_size=18,
+        )
+        self._append_live_resource_cards(jetson)
+        layout.addWidget(pipeline, 3)
+        layout.addWidget(jetson, 2)
+        return panel
+
+    def _diagnostic_column(
+        self,
+        title: str,
+        rows: list[tuple[str, str]],
+        *,
+        value_font_size: int = 16,
+    ) -> QWidget:
+        content = QWidget(objectName="controlsPanel")
+        layout = QVBoxLayout(content)
+        layout.setContentsMargins(4, 2, 4, 4)
+        layout.setSpacing(4)
+        layout.addWidget(QLabel(title, objectName="sectionTitle"))
+        for key, label in rows:
+            card = QFrame(objectName="metricCard")
+            card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(11, 7, 11, 7)
+            card_layout.setSpacing(2)
+            card_layout.addWidget(QLabel(label, objectName="metricTitle"))
+            value = QLabel("--", objectName="metricValue")
+            value.setTextFormat(Qt.RichText)
+            value.setStyleSheet(f"font-size: {value_font_size}px; font-weight: 600;")
+            detail = QLabel("--", objectName="metricDetail")
+            detail.setTextFormat(Qt.RichText)
+            detail.setWordWrap(True)
+            detail.setMinimumWidth(0)
+            card_layout.addWidget(value)
+            card_layout.addWidget(detail)
+            self.metrics[key] = (value, detail)
+            layout.addWidget(card)
+        layout.addStretch(1)
+        return content
+
+    def _trace_tab(self) -> QWidget:
+        panel = QWidget()
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(6, 6, 6, 6)
+        outer.setSpacing(6)
+
+        intro = QLabel(
+            "Current = mean over the last 2 s. p50/p95 = the last 30 s. "
+            "Rows marked WAIT are intentional cadence waits, not CPU compute.",
+            objectName="hint",
+        )
+        intro.setWordWrap(True)
+        outer.addWidget(intro)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget(objectName="controlsPanel")
+        grid = QGridLayout(content)
+        grid.setContentsMargins(8, 6, 8, 10)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(5)
+        grid.setColumnStretch(0, 2)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(2, 1)
+        grid.setColumnStretch(3, 1)
+        grid.setColumnStretch(4, 5)
+
+        self.trace_values: dict[str, tuple[QLabel, QLabel, QLabel]] = {}
+        self.trace_units: dict[str, str] = {}
+        # Absolute warning/critical boundaries only where the stage has a
+        # stable operational meaning. Deferred/background work intentionally
+        # has no generic threshold because it runs in detector-idle slots.
+        self.trace_thresholds: dict[str, tuple[float, float]] = {
+            "a_read": (40.0, 50.0),
+            "b_read": (40.0, 50.0),
+            "a_normalize": (0.5, 2.0),
+            "b_normalize": (0.5, 2.0),
+            "a_ring_publish": (2.0, 5.0),
+            "b_ring_publish": (2.0, 5.0),
+            "a_detector_prepare": (8.0, 12.0),
+            "b_detector_prepare": (8.0, 12.0),
+            "batch_wait": (30.0, 45.0),
+            "batch_total": (25.0, 33.3),
+            "yolo_pre": (3.0, 5.0),
+            "yolo_infer": (15.0, 25.0),
+            "yolo_post": (2.0, 5.0),
+            "tracking": (3.0, 8.0),
+            "recognition_prepare": (3.0, 8.0),
+            "preview": (5.0, 10.0),
+            "status": (100.0, 250.0),
+            "remote_encode_a": (8.0, 15.0),
+            "remote_encode_b": (8.0, 15.0),
+        }
+        sections: list[tuple[str, list[tuple[str, str, str, str]]]] = [
+            (
+                "CAMERA A · INSIDE",
+                [
+                    ("a_read", "Capture read / WAIT", "ms", "Mostly waiting for the next 30 FPS USB frame; ~33 ms is normal."),
+                    ("a_normalize", "Frame normalize", "ms", "Camera-format normalization in the isolated capture process."),
+                    ("a_ring_publish", "Camera ring publish", "ms", "Publish the full frame into the bounded shared camera ring."),
+                    ("a_detector_prepare", "Detector resize / letterbox", "ms", "CPU prep done before the B2 scheduler wakes YOLO; overlaps the other camera/wait time."),
+                    ("a_exposure", "Exposure observe", "ms", "Metering/control decision on the processed frame; hardware writes are asynchronous."),
+                ],
+            ),
+            (
+                "CAMERA B · OUTSIDE",
+                [
+                    ("b_read", "Capture read / WAIT", "ms", "Mostly waiting for the next 30 FPS USB frame; ~33 ms is normal."),
+                    ("b_normalize", "Frame normalize", "ms", "Camera-format normalization in the isolated capture process."),
+                    ("b_ring_publish", "Camera ring publish", "ms", "Publish the full frame into the bounded shared camera ring."),
+                    ("b_detector_prepare", "Detector resize / letterbox", "ms", "CPU prep done before the B2 scheduler wakes YOLO; overlaps the other camera/wait time."),
+                    ("b_exposure", "Exposure observe", "ms", "Metering/control decision on the processed frame; hardware writes are asynchronous."),
+                ],
+            ),
+            (
+                "PAIR + DETECTOR HOT PATH",
+                [
+                    ("batch_wait", "Fresh A+B pair / WAIT", "ms", "Scheduler sleeps until both cameras have a fresh prepared frame."),
+                    ("batch_total", "Engine compute / batch", "ms", "Main hot-path wall time after a fresh pair is dispatched."),
+                    ("yolo_pre", "YOLO CUDA input prep", "ms", "Caller wall to enqueue/upload + BGR→RGB + HWC→CHW + FP16 normalize. Queued GPU work may finish inside the following synchronous TRT bucket; resize is already done above."),
+                    ("yolo_infer", "YOLO TensorRT inference", "ms", "TensorRT detector execution for the B2 camera batch."),
+                    ("yolo_post", "YOLO result decode/filter", "ms", "Copy/filter compact end-to-end detections after TensorRT."),
+                    ("pose_decode", "Pose decode", "ms", "Pose output decode / transfer work when pose candidates exist."),
+                    ("tracking", "Person tracking", "ms", "Per-stream tracker update after detector output."),
+                ],
+            ),
+            (
+                "RECOGNITION + ACCESS",
+                [
+                    ("recognition_prepare", "Recognition prepare", "ms", "Face opportunity/crop preparation across both streams."),
+                    ("inline_adaface", "Inline AdaFace", "ms", "Synchronous/direct-path embedding; production pose mode should usually be near zero."),
+                    ("recognition_resolve", "Recognition resolve", "ms", "Resolve prepared observations into per-track recognition state."),
+                    ("deferred_adaface", "Deferred AdaFace TRT", "ms", "Low-priority face embedding batch serviced only when no fresh detector batch is ready."),
+                    ("deferred_matching", "Deferred identity match", "ms", "Identity state update after a deferred embedding batch."),
+                    ("a_face_candidate", "A · face candidate prep", "ms", "Per-camera face candidate path."),
+                    ("b_face_candidate", "B · face candidate prep", "ms", "Per-camera face candidate path."),
+                    ("a_quality", "A · face quality gate", "ms", "Per-camera recognition quality scoring."),
+                    ("b_quality", "B · face quality gate", "ms", "Per-camera recognition quality scoring."),
+                    ("passage", "Passage reconciliation", "ms", "Model-free doorway/handoff bookkeeping after recognition state."),
+                    ("enrollment", "Enrollment GPU work", "ms", "Only runs in detector-idle GPU slots when enrollment work exists."),
+                ],
+            ),
+            (
+                "PUBLISH + TELEMETRY",
+                [
+                    ("preview", "Preview render + IPC", "ms", "Background preview worker; does not sit in the detector hot path."),
+                    ("status", "Status snapshot publish", "ms", "Background JSON/status publisher; latest-only and intentionally off the hot path."),
+                ],
+            ),
+            (
+                "REMOTE VIEWER",
+                [
+                    ("remote_encode_a", "JPEG encode A", "ms", "Bridge CPU cost for one 640×360 remote frame; active only while a viewer is connected."),
+                    ("remote_encode_b", "JPEG encode B", "ms", "Dark/noisy scenes often cost more because JPEG has more high-frequency detail to encode."),
+                    ("remote_jpeg_a", "JPEG payload A", "KiB", "Compressed bytes per frame sent through Tailscale."),
+                    ("remote_jpeg_b", "JPEG payload B", "KiB", "Compressed bytes per frame sent through Tailscale."),
+                    ("remote_fps_a", "Remote output A", "FPS", "Actual encoded output cadence, not the camera-reported FPS."),
+                    ("remote_fps_b", "Remote output B", "FPS", "Actual encoded output cadence, not the camera-reported FPS."),
+                ],
+            ),
+        ]
+
+        row = 0
+        for section_name, rows in sections:
+            title = QLabel(section_name, objectName="sectionTitle")
+            grid.addWidget(title, row, 0, 1, 5)
+            row += 1
+            for column, text in enumerate(("STAGE", "CURRENT", "P50", "P95", "WHAT IT MEANS")):
+                header = QLabel(text, objectName="metricTitle")
+                if 1 <= column <= 3:
+                    header.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                grid.addWidget(header, row, column)
+            row += 1
+            for key, label_text, unit, note_text in rows:
+                label = QLabel(label_text, objectName="resourceName")
+                current = QLabel("--", objectName="resourceValue")
+                p50 = QLabel("--", objectName="resourceValue")
+                p95 = QLabel("--", objectName="resourceValue")
+                for value in (current, p50, p95):
+                    value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                    value.setMinimumWidth(62)
+                note = QLabel(note_text, objectName="metricDetail")
+                note.setWordWrap(True)
+                grid.addWidget(label, row, 0)
+                grid.addWidget(current, row, 1)
+                grid.addWidget(p50, row, 2)
+                grid.addWidget(p95, row, 3)
+                grid.addWidget(note, row, 4)
+                self.trace_values[key] = (current, p50, p95)
+                self.trace_units[key] = unit
+                row += 1
+            row += 1
+        grid.setRowStretch(row, 1)
+        scroll.setWidget(content)
+        outer.addWidget(scroll, 1)
+        return panel
+
+    @staticmethod
+    def _trace_value(value: Any, unit: str) -> str:
+        if not isinstance(value, (int, float)):
+            return "--"
+        number = float(value)
+        decimals = 2 if abs(number) < 10 else 1
+        return f"{number:.{decimals}f} {unit}"
+
+    def _set_trace_metric(self, key: str, metric: dict[str, Any] | None) -> None:
+        labels = self.trace_values.get(key)
+        if labels is None:
+            return
+        unit = self.trace_units.get(key, "ms")
+        payload = metric or {}
+        thresholds = self.trace_thresholds.get(key)
+        for label, field in zip(labels, ("current_2s", "p50_30s", "p95_30s"), strict=True):
+            value = payload.get(field)
+            label.setText(self._trace_value(value, unit))
+            style = ""
+            if thresholds is not None and isinstance(value, (int, float)):
+                warn, critical = thresholds
+                if float(value) >= critical:
+                    style = "color:#ef4444;font-weight:700;"
+                elif float(value) >= warn:
+                    style = "color:#f59e0b;font-weight:700;"
+            label.setStyleSheet(style)
+
+    def _update_trace(self, status: dict[str, Any]) -> None:
+        streams = status.get("streams") or {}
+        health = status.get("health") or {}
+        global_stages = health.get("global_stages") or {}
+
+        for slot_id, prefix in (("A", "a"), ("B", "b")):
+            stream = streams.get(slot_id) or {}
+            capture = (stream.get("capture_health") or {}).get("capture_stages") or {}
+            stages = stream.get("stages") or {}
+            self._set_trace_metric(f"{prefix}_read", capture.get("read_ms"))
+            self._set_trace_metric(f"{prefix}_normalize", capture.get("normalize_ms"))
+            self._set_trace_metric(f"{prefix}_ring_publish", capture.get("shared_publish_ms"))
+            self._set_trace_metric(f"{prefix}_detector_prepare", capture.get("detector_prepare_ms"))
+            self._set_trace_metric(f"{prefix}_exposure", stages.get("exposure_ms"))
+            self._set_trace_metric(f"{prefix}_face_candidate", stages.get("face_candidate_ms"))
+            self._set_trace_metric(f"{prefix}_quality", stages.get("quality_ms"))
+
+        for key, metric_name in (
+            ("batch_wait", "batch_wait_ms"),
+            ("batch_total", "batch_total_ms"),
+            ("yolo_pre", "yolo_preprocess_ms"),
+            ("yolo_infer", "yolo_inference_ms"),
+            ("yolo_post", "yolo_postprocess_ms"),
+            ("pose_decode", "pose_decode_ms"),
+            ("tracking", "tracking_ms"),
+            ("recognition_prepare", "recognition_prepare_ms"),
+            ("inline_adaface", "inline_adaface_ms"),
+            ("recognition_resolve", "recognition_resolve_ms"),
+            ("deferred_adaface", "deferred_adaface_ms"),
+            ("deferred_matching", "deferred_matching_ms"),
+            ("passage", "passage_ms"),
+            ("enrollment", "enrollment_ms"),
+            ("preview", "preview_ms"),
+            ("status", "status_ms"),
+        ):
+            self._set_trace_metric(key, global_stages.get(metric_name))
+
+        remote = status.get("remote_transport") or {}
+        remote_metrics = remote.get("metrics") or {}
+        self._set_trace_metric("remote_encode_a", remote_metrics.get("encode_A_ms"))
+        self._set_trace_metric("remote_encode_b", remote_metrics.get("encode_B_ms"))
+        self._set_trace_metric("remote_jpeg_a", remote_metrics.get("jpeg_A_kib"))
+        self._set_trace_metric("remote_jpeg_b", remote_metrics.get("jpeg_B_kib"))
+        output_fps = remote.get("output_fps") or {}
+        self._set_trace_metric("remote_fps_a", output_fps.get("A"))
+        self._set_trace_metric("remote_fps_b", output_fps.get("B"))
+
+    @staticmethod
+    def _resource_bar() -> QProgressBar:
+        bar = QProgressBar(objectName="resourceBar")
+        bar.setRange(0, 100)
+        bar.setValue(0)
+        bar.setTextVisible(False)
+        return bar
+
+    def _append_live_resource_cards(self, column: QWidget) -> None:
+        layout = column.layout()
+        if not isinstance(layout, QVBoxLayout):
+            return
+        insert_at = max(0, layout.count() - 1)
+
+        cpu_card = QFrame(objectName="metricCard")
+        cpu_layout = QVBoxLayout(cpu_card)
+        cpu_layout.setContentsMargins(11, 7, 11, 7)
+        cpu_layout.setSpacing(4)
+        cpu_layout.addWidget(QLabel("CPU CORES", objectName="metricTitle"))
+        self.cpu_core_bars: dict[int, QProgressBar] = {}
+        self.cpu_core_values: dict[int, QLabel] = {}
+        for core_id in range(6):
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(7)
+            name = QLabel(f"C{core_id}", objectName="resourceName")
+            name.setFixedWidth(22)
+            bar = self._resource_bar()
+            value = QLabel("--% · ---- MHz", objectName="resourceValue")
+            value.setFixedWidth(105)
+            row.addWidget(name)
+            row.addWidget(bar, 1)
+            row.addWidget(value)
+            cpu_layout.addLayout(row)
+            self.cpu_core_bars[core_id] = bar
+            self.cpu_core_values[core_id] = value
+        self.cpu_load_detail = QLabel("total --% · load -- / -- / --", objectName="metricDetail")
+        cpu_layout.addWidget(self.cpu_load_detail)
+        layout.insertWidget(insert_at, cpu_card)
+        insert_at += 1
+
+        gpu_card = QFrame(objectName="metricCard")
+        gpu_layout = QVBoxLayout(gpu_card)
+        gpu_layout.setContentsMargins(11, 7, 11, 7)
+        gpu_layout.setSpacing(4)
+        gpu_layout.addWidget(QLabel("GPU UTILIZATION", objectName="metricTitle"))
+        gpu_row = QHBoxLayout()
+        gpu_row.setSpacing(7)
+        self.gpu_util_bar = self._resource_bar()
+        self.gpu_util_value = QLabel("--%", objectName="resourceValue")
+        self.gpu_util_value.setFixedWidth(42)
+        gpu_row.addWidget(self.gpu_util_bar, 1)
+        gpu_row.addWidget(self.gpu_util_value)
+        gpu_layout.addLayout(gpu_row)
+        self.gpu_resource_detail = QLabel("clock -- MHz", objectName="metricDetail")
+        gpu_layout.addWidget(self.gpu_resource_detail)
+        layout.insertWidget(insert_at, gpu_card)
+        insert_at += 1
+
+        service_card = QFrame(objectName="metricCard")
+        service_layout = QVBoxLayout(service_card)
+        service_layout.setContentsMargins(11, 7, 11, 7)
+        service_layout.setSpacing(3)
+        service_layout.addWidget(QLabel("SMARTCAMPUS SERVICE COST · 100% = 1 CPU CORE", objectName="metricTitle"))
+        self.service_resource_values: dict[str, QLabel] = {}
+        for name, label_text in (
+            ("engine", "Engine"),
+            ("kiosk", "Kiosk"),
+            ("recorder", "Recorder"),
+            ("remote", "Remote"),
+            ("telemetry", "Telemetry"),
+        ):
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(8)
+            label = QLabel(label_text, objectName="resourceName")
+            label.setFixedWidth(62)
+            value = QLabel("--% CPU · -- MiB", objectName="resourceValue")
+            value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            row.addWidget(label)
+            row.addWidget(value, 1)
+            service_layout.addLayout(row)
+            self.service_resource_values[name] = value
+        layout.insertWidget(insert_at, service_card)
+
+    def _camera_tab(self) -> QWidget:
+        panel = QWidget()
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(12, 12, 12, 12)
+        outer.setSpacing(9)
+
+        header = QHBoxLayout()
+        self.camera_slot = QComboBox()
+        self.camera_slot.addItem("Camera A", "A")
+        self.camera_slot.addItem("Camera B", "B")
+        self.camera_slot.currentIndexChanged.connect(self._camera_changed)
+        refresh = QPushButton("Refresh")
+        refresh.clicked.connect(lambda: self._request_controls(force=True))
+        defaults = QPushButton("Restore defaults")
+        defaults.clicked.connect(self._restore_defaults)
+        header.addWidget(QLabel("Configure"))
+        header.addWidget(self.camera_slot, 1)
+        header.addWidget(refresh)
+        header.addWidget(defaults)
+        outer.addLayout(header)
+
+        exposure_card = QFrame(objectName="sectionCard")
+        exposure_layout = QHBoxLayout(exposure_card)
+        exposure_copy = QVBoxLayout()
+        exposure_title = QLabel("Adaptive exposure", objectName="sectionTitle")
+        exposure_hint = QLabel(
+            "Inside meters people, briefly rides through tracking gaps, then "
+            "returns to the room target; outside meters the background scene. "
+            "Applying a manual camera value disables this mode.",
+            objectName="hint",
+        )
+        exposure_hint.setWordWrap(True)
+        exposure_copy.addWidget(exposure_title)
+        exposure_copy.addWidget(exposure_hint)
+        self.exposure_enabled = QCheckBox("Enabled")
+        self.exposure_enabled.stateChanged.connect(self._exposure_changed)
+        exposure_layout.addLayout(exposure_copy, 1)
+        exposure_layout.addWidget(self.exposure_enabled)
+        outer.addWidget(exposure_card)
+
+        controls_header = QHBoxLayout()
+        controls_title = QLabel("Camera controls", objectName="sectionTitle")
+        self.controls_status = QLabel("Controls load automatically", objectName="hint")
+        controls_header.addWidget(controls_title)
+        controls_header.addStretch(1)
+        controls_header.addWidget(self.controls_status)
+        outer.addLayout(controls_header)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        self.controls_panel = QWidget(objectName="controlsPanel")
+        self.controls_form = QFormLayout(self.controls_panel)
+        self.controls_form.setContentsMargins(4, 3, 8, 3)
+        self.controls_form.setHorizontalSpacing(18)
+        self.controls_form.setVerticalSpacing(7)
+        self.controls_form.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        scroll.setWidget(self.controls_panel)
+        outer.addWidget(scroll, 1)
+
+        buttons = QHBoxLayout()
+        auto_apply_hint = QLabel(
+            "Numeric changes apply on Enter or when you leave the field.",
+            objectName="hint",
+        )
+        self.save_profile_button = QPushButton("Save applied values as startup profile")
+        self.save_profile_button.setEnabled(False)
+        self.save_profile_button.clicked.connect(self._save_profile)
+        buttons.addWidget(auto_apply_hint)
+        buttons.addStretch(1)
+        buttons.addWidget(self.save_profile_button)
+        outer.addLayout(buttons)
+        return panel
+
+    def _identity_tab(self) -> QWidget:
+        panel = QWidget()
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(12, 12, 12, 12)
+        outer.setSpacing(9)
+
+        header = QHBoxLayout()
+        title = QLabel("Identity registry", objectName="sectionTitle")
+        self.enrollment_state = QLabel("Enrollment sync unavailable", objectName="hint")
+        header.addWidget(title)
+        header.addStretch(1)
+        header.addWidget(self.enrollment_state)
+        outer.addLayout(header)
+
+        self.identity_list = QListWidget()
+        self.identity_list.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.identity_list.itemSelectionChanged.connect(self._select_identity)
+        outer.addWidget(self.identity_list, 1)
+
+        identity_card = QFrame(objectName="sectionCard")
+        identity_layout = QHBoxLayout(identity_card)
+        identity_layout.addWidget(QLabel("Selected identity"))
+        self.identity_name = QLineEdit()
+        self.identity_name.setPlaceholderText("Select an identity above")
+        self.identity_name.setEnabled(False)
+        identity_layout.addWidget(self.identity_name, 1)
+        self.rename_button = QPushButton("Rename")
+        self.rename_button.setEnabled(False)
+        self.rename_button.clicked.connect(self._rename_identity)
+        self.delete_button = QPushButton("Delete")
+        self.delete_button.setObjectName("dangerButton")
+        self.delete_button.setEnabled(False)
+        self.delete_button.clicked.connect(self._delete_identity)
+        identity_layout.addWidget(self.rename_button)
+        identity_layout.addWidget(self.delete_button)
+        outer.addWidget(identity_card)
+
+        retry_card = QFrame(objectName="sectionCard")
+        retry_layout = QHBoxLayout(retry_card)
+        retry_copy = QVBoxLayout()
+        retry_copy.addWidget(QLabel("Enrollment recovery", objectName="sectionTitle"))
+        retry_copy.addWidget(
+            QLabel("Retry a failed web enrollment by its session ID.", objectName="hint")
+        )
+        self.retry_session = QLineEdit()
+        self.retry_session.setPlaceholderText("Convex enrollment session ID")
+        retry = QPushButton("Retry")
+        retry.clicked.connect(self._retry_enrollment)
+        retry_layout.addLayout(retry_copy)
+        retry_layout.addWidget(self.retry_session, 1)
+        retry_layout.addWidget(retry)
+        outer.addWidget(retry_card)
+        return panel
+
+    def _refresh_viewer_state(self, *, force: bool = False) -> None:
+        interactive = self.remote is not None or _tcp_port_has_established_client(OPERATOR_VNC_PORT)
+        if not force and interactive == self._interactive_refresh:
+            return
+        self._interactive_refresh = interactive
+        self.preview_timer.setInterval(
+            ACTIVE_PREVIEW_INTERVAL_MS if interactive else IDLE_PREVIEW_INTERVAL_MS
+        )
+        self.status_timer.setInterval(
+            ACTIVE_STATUS_INTERVAL_MS if interactive else IDLE_STATUS_INTERVAL_MS
+        )
+        if interactive:
+            # A newly connected viewer should not wait for the old idle timer.
+            self._refresh_previews()
+            self._refresh_status()
+
+    def _create_preview_readers(self) -> dict[str, Any]:
+        if self.remote is None:
+            return {
+                slot: PreviewStreamReader(slot, ipc_dir=self.ipc_dir)
+                for slot in ("A", "B")
+            }
+        return {slot: self.remote.preview_reader(slot) for slot in ("A", "B")}
+
+    def _refresh_previews(self) -> None:
+        for slot_id, reader in self.readers.items():
+            item = reader.read(after_sequence=self.sequences[slot_id])
+            if item is None:
+                continue
+            self.sequences[slot_id] = item.sequence
+            self.latest_previews[slot_id] = item
+            label_size = self.preview_labels[slot_id].size()
+            if label_size.width() > 0 and label_size.height() > 0:
+                self.preview_labels[slot_id].setPixmap(
+                    self._pixmap(item.frame).scaled(
+                        label_size,
+                        Qt.KeepAspectRatio,
+                        Qt.FastTransformation,
+                    )
+                )
+        self._refresh_lcd_preview()
+
+    def _reset_previews(self) -> None:
+        self.sequences = {"A": None, "B": None}
+        self.latest_previews = {}
+        for reader in self.readers.values():
+            reader.close()
+        # Local PreviewStreamReader instances reopen their backing IPC files on
+        # the next read. Remote readers own a background long-poll thread, so a
+        # close is terminal and they must be recreated after an engine PID/state
+        # reset. Without this, status kept updating while both video panes froze.
+        if self.remote is not None:
+            self.readers = self._create_preview_readers()
+        for label in self.preview_labels.values():
+            label.clear()
+            label.setText("Waiting for preview")
+
+    def _show_lcd_preview(self) -> None:
+        """Open the same lightweight portrait view used by the physical LCD."""
+        if self.lcd_dialog is None:
+            dialog = QDialog(self)
+            dialog.setWindowTitle("SmartCampus LCD preview")
+            dialog.setModal(False)
+            layout = QVBoxLayout(dialog)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(0)
+            view = KioskView(width=LCD_MIRROR_WIDTH, height=LCD_MIRROR_HEIGHT)
+            layout.addWidget(view)
+            dialog.adjustSize()
+            dialog.setFixedSize(dialog.sizeHint())
+            self.lcd_dialog = dialog
+            self.lcd_view = view
+        self.lcd_dialog.show()
+        self.lcd_dialog.raise_()
+        self.lcd_dialog.activateWindow()
+        self._refresh_lcd_preview()
+
+    def _refresh_lcd_preview(self) -> None:
+        dialog = self.lcd_dialog
+        view = self.lcd_view
+        if dialog is None or view is None or not dialog.isVisible():
+            return
+
+        status = self.last_status
+        state = str((status or {}).get("state") or "offline")
+        engine_running = status is not None and state in {"starting", "running"}
+        if not engine_running:
+            view.set_camera_message(
+                "PIPELINE STARTING" if state == "starting" else "PIPELINE OFFLINE"
+            )
+        elif not self.latest_previews:
+            view.set_camera_message("WAITING FOR CAMERA FRAMES")
+        else:
+            for slot_id, item in self.latest_previews.items():
+                view.set_camera_frame(slot_id, item.frame)
+        view.set_status(status)
+
+    @staticmethod
+    def _pixmap(frame: np.ndarray) -> QPixmap:
+        height, width = frame.shape[:2]
+        image = QImage(
+            frame.data,
+            width,
+            height,
+            int(frame.strides[0]),
+            QImage.Format_BGR888,
+        )
+        return QPixmap.fromImage(image)
+
+    def _refresh_status(self) -> None:
+        try:
+            if self.remote is None:
+                status = read_status(
+                    ipc_dir=self.ipc_dir,
+                    max_age_seconds=ENGINE_STALE_SECONDS,
+                )
+                if status is not None and self.local_resource_sampler is not None:
+                    status = dict(status)
+                    status["host_resources"] = self.local_resource_sampler.snapshot()
+            else:
+                status = self.remote.get_status()
+        except Exception:
+            status = None
+        self.last_status = status
+        if status is None:
+            self.engine_pid = None
+            self._reset_previews()
+            self._set_engine_state("offline")
+            self.error_banner.hide()
+            self._metric(
+                "throughput",
+                "<span style='color:#ef4444;'>OFFLINE</span>",
+                "<span style='color:#ef4444;'>Engine status is unavailable</span>",
+            )
+            self._refresh_lcd_preview()
+            return
+
+        pid = int(status["pid"]) if status.get("pid") is not None else None
+        if pid != self.engine_pid:
+            self.engine_pid = pid
+            self._reset_previews()
+            self.control_cache = {"A": [], "B": []}
+            self.control_retry_at = {"A": 0.0, "B": 0.0}
+            self.exposure_toggle_pending = {"A": None, "B": None}
+            self.exposure_apply_timer.stop()
+            self.exposure_enabled.setEnabled(True)
+        state = str(status.get("state") or "unknown")
+        self._set_engine_state(state, pid)
+        error = status.get("error")
+        self.error_banner.setText(str(error or ""))
+        self.error_banner.setVisible(bool(error))
+
+        streams = status.get("streams") or {}
+        for slot_id in ("A", "B"):
+            stream = streams.get(slot_id) or {}
+            camera = stream.get("camera") or {}
+            rate = (stream.get("processed") or {}).get("current_2s")
+            capture_health = stream.get("capture_health") or {}
+            capture = capture_health.get("capture") or {}
+            freshness = capture_health.get("capture_freshness") or {}
+            camera_rate = freshness.get("current_delivered_fps")
+            if camera_rate is None:
+                camera_rate = freshness.get("delivered_fps")
+            if camera_rate is None:
+                camera_rate = capture.get("current_2s")
+            role = str(camera.get("role") or "").replace("_cam", "").upper()
+            camera_name = _short_camera_name(camera.get("name"))
+            resolution = self._stream_resolution(capture_health)
+            sep = "<span style='color:#2a3d4f;'> │ </span>"
+            self.preview_captions[slot_id].setText(
+                f"<b style='color:#e2e8f0;'>{role or 'UNASSIGNED'}</b>{sep}"
+                f"<span style='color:#94a3b8;'>{camera_name}</span>{sep}"
+                f"<span style='color:#64748b;'>{resolution}</span>"
+                f"<span style='color:#2a3d4f;'>   </span>"
+                f"<span style='color:#64748b;'>Cam:</span> <span style='color:#cbd5e1;'>{_number(camera_rate)} FPS</span>"
+                f"<span style='color:#2a3d4f;'> · </span>"
+                f"<span style='color:#64748b;'>AI:</span> <span style='color:#cbd5e1;'>{_number(rate)} FPS</span>"
+            )
+            index = 0 if slot_id == "A" else 1
+            self.camera_slot.setItemText(
+                index,
+                f"Camera {slot_id} | {role.title() or 'Unassigned'} | "
+                f"{camera.get('name', 'waiting')}",
+            )
+
+        self._update_health(status)
+        self._update_trace(status)
+        self._update_enrollment(status.get("enrollment") or {})
+        self._sync_exposure_checkbox()
+        self._sync_live_exposure_controls(streams)
+        if not self.control_cache[self._selected_slot()]:
+            self._request_controls()
+        self._refresh_lcd_preview()
+
+    @staticmethod
+    def _stream_resolution(capture_health: dict[str, Any]) -> str:
+        info = capture_health.get("capture_info") or {}
+        shape = info.get("frame_shape") or []
+        if len(shape) >= 2:
+            return f"{int(shape[1])}x{int(shape[0])}"
+        width = info.get("width")
+        height = info.get("height")
+        return f"{int(width)}x{int(height)}" if width and height else "resolution --"
+
+    def _set_engine_state(self, state: str, pid: Any = None) -> None:
+        self.engine_state = state.lower()
+
+    def _update_health(self, status: dict[str, Any]) -> None:  # noqa: C901
+        streams = status.get("streams") or {}
+        health  = status.get("health") or {}
+        stages  = health.get("global_stages") or {}
+
+        # ── colour helpers ────────────────────────────────────────────
+        W   = "#f1f5f9"   # bright near-white – primary hero value
+        SEC = "#8fa4b4"   # muted slate-blue – secondary hero context
+        DIM = "#4a5d6b"   # dark slate – separators
+        SEP = f"<span style='color:{DIM};'> · </span>"
+        def v(s: str) -> str:
+            return f"<span style='color:{W};'>{s}</span>"
+        def sec(s: str) -> str:
+            return f"<span style='color:{SEC};'>{s}</span>"
+        def amber(s: str) -> str:
+            return f"<b style='color:#f59e0b;'>{s}</b>"
+        def red(s: str) -> str:
+            return f"<b style='color:#ef4444;'>{s}</b>"
+
+        # ── per-stream helper ─────────────────────────────────────────
+        def stream_cur(key: str) -> float:
+            return max(
+                float((((streams.get(s) or {}).get("stages") or {}).get(key) or {}).get("current_2s") or 0)
+                for s in ("A", "B")
+            )
+
+        # ─── PIPELINE ────────────────────────────────────────────────
+
+        # Throughput
+        combined = sum(
+            float(((streams.get(slot) or {}).get("processed") or {}).get("current_2s") or 0)
+            for slot in ("A", "B")
+        )
+        ratio_pct      = float(health.get("batching_ratio") or 0) * 100
+        uptime         = _duration(health.get("uptime_seconds"))
+        wait_p50       = _number((stages.get("batch_wait_ms") or {}).get("p50_30s"))
+        ratio_part     = amber(f"{ratio_pct:.0f}% paired") if ratio_pct < 95 else sec(f"{ratio_pct:.0f}% paired")
+        self._metric(
+            "throughput",
+            f"{v(f'{combined:.1f} FPS')}{SEP}{ratio_part}",
+            f"batch wait {v(wait_p50)} ms{SEP}up {v(uptime)}",
+        )
+
+        # End-to-End vs 33.3 ms budget
+        bs      = stages.get("batch_total_ms") or {}
+        b_cur   = bs.get("current_2s")
+        b_p50   = bs.get("p50_30s")
+        b_p95   = bs.get("p95_30s")
+        b_val   = b_cur if b_cur is not None else b_p50
+        budget  = 33.3
+        hr      = budget - float(b_val or 0) if b_val is not None else budget
+        lv      = red(f"{_number(b_val)} ms") if hr < 0 else amber(f"{_number(b_val)} ms") if hr < 5 else v(f"{_number(b_val)} ms")
+        hr_span = red(f"{hr:.1f} ms OVER") if hr < 0 else amber(f"+{hr:.1f} ms") if hr < 5 else sec(f"+{hr:.1f} ms")
+        self._metric(
+            "stage_batch_total",
+            f"{lv}{SEP}{hr_span}",
+            f"p50 {v(_number(b_p50))} ms{SEP}p95 {v(_number(b_p95))} ms{SEP}budget 33.3 ms",
+        )
+
+        # 1 · YOLO. Stage headlines share the same per-batch accounting basis
+        # as end-to-end compute. The actual detector-call latency stays visible
+        # in the subtitle because detection runs only on scheduled batches.
+        ys       = stages.get("yolo_ms") or {}
+        y_calls  = stages.get("yolo_call_ms") or {}
+        y_call   = y_calls.get("current_2s")
+        if y_call is None:
+            y_call = y_calls.get("p50_30s")
+        y_amort  = ys.get("current_2s")
+        det      = (stages.get("detection_count") or {}).get("current_2s")
+        pre      = _number((stages.get("yolo_preprocess_ms")  or {}).get("current_2s"))
+        trt      = _number((stages.get("yolo_inference_ms")   or {}).get("current_2s"))
+        post     = _number((stages.get("yolo_postprocess_ms") or {}).get("current_2s"))
+        self._metric(
+            "stage_yolo",
+            f"{v(_number(y_amort))} ms{SEP}{sec(f'{_number(det, decimals=1)} persons/batch')}",
+            f"B2 call {v(_number(y_call))} ms · input prep {v(pre)} · inference path {v(trt)} · result {v(post)} ms",
+        )
+
+        # 2 · Pose decode
+        ps    = stages.get("pose_decode_ms") or {}
+        p_cur = ps.get("current_2s")
+        p_val = p_cur if p_cur is not None else ps.get("p50_30s")
+        self._metric(
+            "stage_pose",
+            f"{v(_number(p_val))} ms",
+            f"p50 {v(_number(ps.get('p50_30s')))} ms{SEP}p95 {v(_number(ps.get('p95_30s')))} ms",
+        )
+
+        # 3 · Person tracker
+        ts    = stages.get("tracking_ms") or {}
+        t_cur = ts.get("current_2s")
+        t_val = t_cur if t_cur is not None else ts.get("p50_30s")
+        active_value = (stages.get("tracker_active_count") or {}).get("current_2s")
+        lost_value = (stages.get("tracker_lost_count") or {}).get("current_2s")
+        act = _number(active_value, decimals=0)
+        lost = _number(lost_value, decimals=0)
+        lost_str = (
+            f" · {lost} lost"
+            if isinstance(lost_value, (int, float)) and float(lost_value) > 0.0
+            else ""
+        )
+        self._metric(
+            "stage_tracking",
+            f"{v(_number(t_val))} ms{SEP}{sec(f'{act} active{lost_str}')}",
+            f"p50 {v(_number(ts.get('p50_30s')))} ms{SEP}p95 {v(_number(ts.get('p95_30s')))} ms",
+        )
+
+        # 4 · Face crop & filter
+        pose_attempts = 0
+        pose_accepted = 0
+        for slot in ("A", "B"):
+            fp = (streams.get(slot) or {}).get("face_path") or {}
+            pose_attempts += int(fp.get("pose_attempts") or 0)
+            pose_accepted += int(fp.get("pose_accepted") or 0)
+        crop_cur = stream_cur("face_candidate_ms")
+        qual_cur = stream_cur("quality_ms")
+        crop_total = crop_cur + qual_cur
+        self._metric(
+            "stage_crop",
+            f"{v(f'{crop_total:.1f}')} ms{SEP}{sec(f'{pose_accepted} faces passed')}",
+            f"crop {v(f'{crop_cur:.1f}')} ms{SEP}quality gate {v(f'{qual_cur:.1f}')} ms{SEP}{v(str(pose_attempts))} attempted",
+        )
+
+        # 5 · AdaFace embed
+        ada_cur = stream_cur("adaface_ms")
+        ada_p50 = max(
+            float((((streams.get(s) or {}).get("stages") or {}).get("adaface_ms") or {}).get("p50_30s") or 0)
+            for s in ("A", "B")
+        )
+        self._metric(
+            "stage_adaface",
+            f"{v(f'{ada_cur:.1f}')} ms",
+            f"p50 {v(f'{ada_p50:.1f}')} ms{SEP}TensorRT FP16 (IR-101)",
+        )
+
+        # 6 · Identity match
+        match_cur   = stream_cur("matching_ms")
+        enrollment  = status.get("enrollment") or {}
+        id_count    = int(enrollment.get("identity_count") or 0)
+        passage     = status.get("passage") or {}
+        psg_pend    = passage.get("pending", 0)
+        psg_str     = f"{SEP}passage {v(f'{psg_pend} pending')}" if passage.get("enabled") and psg_pend else ""
+        self._metric(
+            "stage_matching",
+            f"{v(f'{match_cur:.1f}')} ms{SEP}{sec(f'{id_count} IDs enrolled')}",
+            f"cosine similarity matching{psg_str}",
+        )
+
+        # 7 · Preview & IPC publish
+        exp_cur  = stream_cur("exposure_ms")
+        prev_cur = float((stages.get("preview_ms") or {}).get("current_2s") or 0)
+        prev_total = exp_cur + prev_cur
+        self._metric(
+            "stage_preview",
+            f"{v(f'{prev_total:.1f}')} ms",
+            f"exposure {v(f'{exp_cur:.1f}')} ms{SEP}preview IPC {v(f'{prev_cur:.1f}')} ms",
+        )
+
+        # ─── JETSON ──────────────────────────────────────────────────
+
+        # Runtime & uptime (top card)
+        engine_st  = str(status.get("state", "unknown"))
+        restarts   = sum(
+            int(((streams.get(slot) or {}).get("capture_health") or {}).get("reader_restarts") or 0)
+            for slot in ("A", "B")
+        )
+        engine_err = status.get("error")
+        st_part    = red(engine_st.upper()) if engine_st != "running" else v(engine_st.upper())
+        rs_part    = red(f"{restarts} restarts") if restarts > 0 else sec("0 restarts")
+        err_part   = red(str(engine_err)) if engine_err else f"<span style='color:{DIM};'>no errors</span>"
+        self._metric(
+            "jetson_uptime",
+            f"{st_part}{SEP}{rs_part}",
+            f"up {v(uptime)}{SEP}PID {v(str(status.get('pid', '--')))}{SEP}{err_part}",
+        )
+
+        # Memory – alarm only when pressure != normal
+        mem_free   = _mib(health.get("memory_available_bytes"))
+        mem_total  = _mib(health.get("memory_total_bytes"))
+        mem_used   = _mib(health.get("memory_used_bytes"))
+        pressure   = str(health.get("memory_pressure", "unknown"))
+        mem_pct    = f"{mem_used / mem_total * 100:.0f}%" if mem_used and mem_total else "--"
+        rss        = _mib(health.get("process_rss_bytes"))
+        cuda_alloc = _mib(health.get("pytorch_cuda_allocated_bytes"))
+        cuda_peak  = _mib(health.get("pytorch_cuda_peak_reserved_bytes"))
+        pres_part  = red(pressure.upper()) if pressure != "normal" else sec(pressure.upper())
+        mem_pct_span = sec(f"({mem_pct} used)")
+        self._metric(
+            "jetson_memory",
+            f"{v(_number(mem_free, decimals=0))} MiB free{SEP}{pres_part} {mem_pct_span}",
+            f"used {v(_number(mem_used, decimals=0))} / {v(_number(mem_total, decimals=0))} MiB"
+            f"{SEP}RSS {v(_number(rss, decimals=0))} MiB"
+            f"{SEP}CUDA {v(_number(cuda_alloc, decimals=0))}/{v(_number(cuda_peak, decimals=0))} MiB",
+        )
+
+        # Thermals – amber > 65 °C, red > 72 °C
+        gpu_t      = health.get("gpu_temp_c")
+        cpu_t      = health.get("cpu_temp_c")
+        t_val      = float(gpu_t) if gpu_t is not None else 0.0
+        t_part     = red(f"{_number(gpu_t)} °C") if t_val >= 72 else amber(f"{_number(gpu_t)} °C") if t_val >= 65 else v(f"{_number(gpu_t)} °C")
+        hr_t       = 70.0 - t_val
+        self._metric(
+            "jetson_thermal",
+            f"GPU {t_part}{SEP}{sec(f'CPU {_number(cpu_t)} °C')}",
+            f"thermal headroom {v(f'{hr_t:+.1f}')} °C (target < 70 °C)",
+        )
+
+        # Clocks & throttle – OC3 shown as plain info, no alarm colouring
+        gpu_clock  = health.get("gpu_clock_hz")
+        oc3_raw    = health.get("oc3_count", "--")
+        swap_used  = _mib(health.get("swap_used_bytes"))
+        swap_total = _mib(health.get("swap_total_bytes"))
+        swap_pct   = f"{swap_used / swap_total * 100:.0f}%" if swap_used and swap_total else "0%"
+        self._metric(
+            "jetson_clock",
+            f"{v(_number(float(gpu_clock) / 1_000_000 if gpu_clock else None, decimals=0))} MHz{SEP}{sec(f'OC3 {oc3_raw}')}",
+            f"swap {v(_number(swap_used, decimals=0))} / {v(_number(swap_total, decimals=0))} MiB ({swap_pct} used)",
+        )
+        self._update_live_resources(status.get("host_resources") or {})
+
+    def _update_live_resources(self, resources: dict[str, Any]) -> None:
+        cpu = resources.get("cpu") or {}
+        seen_cores: set[int] = set()
+        for item in cpu.get("cores") or []:
+            try:
+                core_id = int(item.get("id"))
+            except (TypeError, ValueError):
+                continue
+            bar = self.cpu_core_bars.get(core_id)
+            value = self.cpu_core_values.get(core_id)
+            if bar is None or value is None:
+                continue
+            seen_cores.add(core_id)
+            util = item.get("util_percent")
+            frequency = item.get("frequency_mhz")
+            bar.setValue(0 if util is None else max(0, min(100, round(float(util)))))
+            util_text = "--" if util is None else f"{float(util):.0f}"
+            freq_text = "----" if frequency is None else f"{float(frequency):.0f}"
+            value.setText(f"{util_text:>2}% · {freq_text:>4} MHz")
+        for core_id in set(self.cpu_core_bars) - seen_cores:
+            self.cpu_core_bars[core_id].setValue(0)
+            self.cpu_core_values[core_id].setText("--% · ---- MHz")
+
+        overall = cpu.get("overall_percent")
+        overall_text = "--" if overall is None else f"{float(overall):.0f}"
+        load_values = [cpu.get("load1"), cpu.get("load5"), cpu.get("load15")]
+        load_text = " / ".join(
+            "--" if value is None else f"{float(value):.2f}"
+            for value in load_values
+        )
+        self.cpu_load_detail.setText(f"total {overall_text}% · load {load_text}")
+
+        gpu = resources.get("gpu") or {}
+        gpu_util = gpu.get("util_percent")
+        gpu_clock = gpu.get("clock_mhz")
+        self.gpu_util_bar.setValue(
+            0 if gpu_util is None else max(0, min(100, round(float(gpu_util))))
+        )
+        self.gpu_util_value.setText(
+            "--%" if gpu_util is None else f"{float(gpu_util):.0f}%"
+        )
+        self.gpu_resource_detail.setText(
+            "clock -- MHz"
+            if gpu_clock is None
+            else f"clock {float(gpu_clock):.0f} MHz · TensorRT/CUDA engine owner"
+        )
+
+        services = resources.get("services") or {}
+        for name, label in self.service_resource_values.items():
+            item = services.get(name) or {}
+            if item.get("active") is False:
+                label.setText("off")
+                continue
+            cpu_percent = item.get("cpu_percent")
+            memory_mib = item.get("memory_mib")
+            tasks = item.get("tasks")
+            cpu_text = "--" if cpu_percent is None else f"{float(cpu_percent):.1f}"
+            memory_text = "--" if memory_mib is None else f"{float(memory_mib):.0f}"
+            task_text = "" if tasks is None else f" · {int(tasks)}t"
+            label.setText(f"{cpu_text}% CPU · {memory_text} MiB{task_text}")
+
+    def _update_enrollment(self, enrollment: dict[str, Any]) -> None:
+        count = int(enrollment.get("identity_count") or 0)
+        result = str(enrollment.get("last_result") or enrollment.get("state") or "unknown")
+        self.enrollment_state.setText(f"Sync {result} | {count} identities")
+        labels = [str(value) for value in enrollment.get("identities") or []]
+        existing = [self.identity_list.item(index).text() for index in range(self.identity_list.count())]
+        if labels != existing:
+            selected = self.identity_name.text() if self.identity_list.selectedItems() else None
+            self.identity_list.clear()
+            self.identity_list.addItems(labels)
+            if selected in labels:
+                matches = self.identity_list.findItems(selected, Qt.MatchExactly)
+                if matches:
+                    self.identity_list.setCurrentItem(matches[0])
+
+    def _metric(self, key: str, value: str, detail: str) -> None:
+        value_label, detail_label = self.metrics[key]
+        value_label.setText(value)
+        detail_label.setText(detail)
+
+    def _tab_changed(self, index: int) -> None:
+        if index == self.camera_tab_index:
+            self._request_controls()
+
+    def _camera_changed(self, _index: int) -> None:
+        slot_id = self._selected_slot()
+        if self.control_cache[slot_id]:
+            self._render_controls(self.control_cache[slot_id])
+        else:
+            self._clear_control_form()
+            self.controls_status.setText("Loading controls…")
+        self._sync_exposure_checkbox()
+        self._request_controls()
+
+    def _sync_live_exposure_controls(self, streams: dict[str, Any]) -> None:
+        if self.tabs.currentIndex() != self.camera_tab_index:
+            return
+        slot_id = self._selected_slot()
+        exposure = (streams.get(slot_id) or {}).get("exposure") or {}
+        focus = QApplication.focusWidget()
+        for name, value in _live_exposure_control_values(exposure).items():
+            editor = self.control_editors.get(name)
+            if editor is None or name in self.auto_control_pending[slot_id]:
+                continue
+            if editor.hasFocus() or (focus is not None and editor.isAncestorOf(focus)):
+                continue
+            editor.blockSignals(True)
+            self._set_editor_value(editor, value)
+            editor.blockSignals(False)
+
+    def _selected_slot(self) -> str:
+        return str(self.camera_slot.currentData() or "A")
+
+    def _request_controls(self, *, force: bool = False) -> None:
+        if self.last_status is None:
+            self.controls_status.setText("Engine is offline")
+            return
+        slot_id = self._selected_slot()
+        if slot_id in self.controls_loading:
+            return
+        if not force and time.monotonic() < self.control_retry_at[slot_id]:
+            return
+        if self.control_cache[slot_id] and not force and self.tabs.currentIndex() != self.camera_tab_index:
+            return
+        self.controls_loading.add(slot_id)
+        self.controls_status.setText(f"Loading camera {slot_id} controls…")
+
+        def loaded(result: dict[str, Any]) -> None:
+            self.controls_loading.discard(slot_id)
+            self.control_retry_at[slot_id] = 0.0
+            controls = list(result.get("controls") or [])
+            self.control_cache[slot_id] = controls
+            if self._selected_slot() == slot_id:
+                self._render_controls(controls)
+                self.controls_status.setText(f"{len(controls)} controls · live readback")
+
+        def failed(_error: Exception) -> None:
+            self.controls_loading.discard(slot_id)
+            self.control_retry_at[slot_id] = time.monotonic() + 1.0
+            if self._selected_slot() == slot_id:
+                self.controls_status.setText("Camera is starting; controls will retryâ€¦")
+                QTimer.singleShot(1000, self._request_controls)
+
+        self._control(
+            "camera.controls.get",
+            {"slot_id": slot_id},
+            loaded,
+            error_callback=failed,
+            label=f"Load camera {slot_id} controls",
+        )
+
+    def _render_controls(self, controls: list[dict[str, Any]]) -> None:
+        self._clear_control_form()
+        for control in controls:
+            name = str(control.get("name") or "")
+            label = str(control.get("label") or name.replace("_", " ").title())
+            editor = self._control_editor(control, name)
+            self.control_editors[name] = editor
+
+            field = QWidget()
+            field_layout = QHBoxLayout(field)
+            field_layout.setContentsMargins(0, 0, 0, 0)
+            field_layout.setSpacing(10)
+            field_layout.addWidget(editor, 1)
+            minimum = control.get("minimum")
+            maximum = control.get("maximum")
+            default = control.get("default")
+            if minimum is not None and maximum is not None:
+                hint_text = f"{minimum}–{maximum} · default {default}"
+            elif default is not None:
+                hint_text = f"default {default}"
+            else:
+                hint_text = ""
+            if control.get("inactive"):
+                hint_text = f"{hint_text} · inactive".strip(" ·")
+            hint = QLabel(hint_text, objectName="hint")
+            hint.setMinimumWidth(190)
+            field_layout.addWidget(hint)
+            self.controls_form.addRow(label, field)
+        self._update_save_profile_button()
+
+    def _control_editor(self, control: dict[str, Any], name: str) -> QWidget:
+        control_type = str(control.get("type") or "int")
+        value = control.get("value")
+        if control_type == "bool":
+            editor = QCheckBox("Enabled")
+            editor.setChecked(bool(value))
+            editor.stateChanged.connect(
+                lambda _state, control_name=name, widget=editor:
+                self._camera_control_changed(control_name, widget)
+            )
+        elif control_type in {"menu", "integer_menu"}:
+            editor = QComboBox()
+            for option in control.get("options") or []:
+                editor.addItem(str(option.get("label") or option.get("value")), option.get("value"))
+            selected = editor.findData(value)
+            if selected >= 0:
+                editor.setCurrentIndex(selected)
+            editor.currentIndexChanged.connect(
+                lambda _index, control_name=name, widget=editor:
+                self._camera_control_changed(control_name, widget)
+            )
+        else:
+            editor = QSpinBox()
+            editor.setRange(
+                int(control.get("minimum") if control.get("minimum") is not None else -2_147_483_647),
+                int(control.get("maximum") if control.get("maximum") is not None else 2_147_483_647),
+            )
+            editor.setSingleStep(max(1, int(control.get("step") or 1)))
+            editor.setValue(int(value or 0))
+            editor.setGroupSeparatorShown(True)
+            # Defer parsing until Enter or focus-out. Qt then emits valueChanged
+            # only when the committed value actually differs, so merely
+            # visiting a field cannot disable adaptive exposure.
+            editor.setKeyboardTracking(False)
+            editor.valueChanged.connect(
+                lambda _value, control_name=name, widget=editor:
+                self._camera_control_changed(control_name, widget)
+            )
+        editor.setEnabled(not bool(control.get("inactive") or control.get("read_only")))
+        return editor
+
+    def _clear_control_form(self) -> None:
+        while self.controls_form.rowCount():
+            self.controls_form.removeRow(0)
+        self.control_editors.clear()
+        self._update_save_profile_button()
+
+    @staticmethod
+    def _editor_value(editor: QWidget) -> Any:
+        if isinstance(editor, QCheckBox):
+            return 1 if editor.isChecked() else 0
+        if isinstance(editor, QComboBox):
+            return editor.currentData()
+        if isinstance(editor, QSpinBox):
+            return editor.value()
+        raise TypeError(f"Unsupported camera control editor: {type(editor).__name__}")
+
+    def _update_save_profile_button(self) -> None:
+        self.save_profile_button.setEnabled(bool(self.pending_controls[self._selected_slot()]))
+
+    def _camera_control_changed(self, name: str, editor: QWidget) -> None:
+        if not editor.isEnabled():
+            return
+        slot_id = self._selected_slot()
+        self.auto_control_pending[slot_id][name] = self._editor_value(editor)
+        self.controls_status.setText("Applying camera change...")
+        self.control_apply_timer.start(25)
+
+    def _flush_auto_controls(self) -> None:
+        pending = {
+            slot: dict(values)
+            for slot, values in self.auto_control_pending.items()
+            if values
+        }
+        for values in self.auto_control_pending.values():
+            values.clear()
+        for slot_id, changes in pending.items():
+            def apply_all(changes=changes, slot_id=slot_id) -> dict[str, Any]:
+                readbacks: dict[str, Any] = {}
+                for name, value in changes.items():
+                    result = self._send_control(
+                        "camera.controls.set",
+                        {"slot_id": slot_id, "name": name, "value": value},
+                    )
+                    readbacks[name] = result["readback"]
+                return readbacks
+
+            def applied(readbacks: dict[str, Any], slot_id=slot_id) -> None:
+                self.pending_controls[slot_id].update(readbacks)
+                self.exposure_toggle_pending[slot_id] = None
+                if self._selected_slot() == slot_id:
+                    self.exposure_apply_timer.stop()
+                if self._selected_slot() == slot_id:
+                    self.exposure_enabled.blockSignals(True)
+                    self.exposure_enabled.setChecked(False)
+                    self.exposure_enabled.blockSignals(False)
+                    self.exposure_enabled.setEnabled(True)
+                    self.controls_status.setText(
+                        f"Applied {len(readbacks)} control(s); adaptive exposure disabled"
+                    )
+                    self._request_controls(force=True)
+                self._update_save_profile_button()
+
+            self._submit(f"Apply camera {slot_id} controls", apply_all, applied)
+
+    def _restore_defaults(self) -> None:
+        controls = self.control_cache[self._selected_slot()]
+        if not controls:
+            return
+        answer = QMessageBox.question(
+            self,
+            "Restore camera defaults",
+            "Restore every writable camera control to its driver default?",
+        )
+        if answer != QMessageBox.Yes:
+            return
+        slot_id = self._selected_slot()
+        for control in controls:
+            name = str(control.get("name") or "")
+            default = control.get("default")
+            editor = self.control_editors.get(name)
+            if editor is None or not editor.isEnabled() or default is None:
+                continue
+            editor.blockSignals(True)
+            self._set_editor_value(editor, default)
+            editor.blockSignals(False)
+            self.auto_control_pending[slot_id][name] = self._editor_value(editor)
+        self.controls_status.setText("Restoring driver defaults...")
+        self.control_apply_timer.start(50)
+
+    @staticmethod
+    def _set_editor_value(editor: QWidget, value: Any) -> None:
+        if isinstance(editor, QCheckBox):
+            editor.setChecked(bool(value))
+        elif isinstance(editor, QComboBox):
+            index = editor.findData(value)
+            if index >= 0:
+                editor.setCurrentIndex(index)
+        elif isinstance(editor, QSpinBox):
+            editor.setValue(int(value))
+
+    def _sync_exposure_checkbox(self) -> None:
+        if self.last_status is None:
+            return
+        slot_id = self._selected_slot()
+        pending = self.exposure_toggle_pending.get(slot_id)
+        if pending is not None:
+            enabled = pending
+        else:
+            stream = ((self.last_status.get("streams") or {}).get(slot_id) or {})
+            enabled = bool(
+                (stream.get("exposure") or {}).get("adaptive_exposure_enabled", False)
+            )
+        self.exposure_enabled.blockSignals(True)
+        self.exposure_enabled.setChecked(enabled)
+        self.exposure_enabled.blockSignals(False)
+
+    def _exposure_changed(self, _state: int) -> None:
+        if self.last_status is not None:
+            slot_id = self._selected_slot()
+            self.exposure_toggle_pending[slot_id] = self.exposure_enabled.isChecked()
+            self.controls_status.setText("Pending exposure mode; applying shortly...")
+            self.exposure_apply_timer.start(350)
+
+    def _apply_exposure_mode(self) -> None:
+        slot_id = self._selected_slot()
+        desired = self.exposure_toggle_pending.get(slot_id)
+        if desired is None:
+            desired = self.exposure_enabled.isChecked()
+        desired = bool(desired)
+        self.exposure_toggle_pending[slot_id] = desired
+        if self._selected_slot() == slot_id:
+            self.exposure_enabled.setEnabled(False)
+
+        def applied(result: dict[str, Any], slot_id=slot_id, desired=desired) -> None:
+            # A newer toggle cannot normally arrive while the checkbox is
+            # disabled, but do not discard it if a future caller changes the
+            # selection or queues another request during IPC.
+            if self.exposure_toggle_pending.get(slot_id) != desired:
+                return
+            self.exposure_toggle_pending[slot_id] = None
+            acknowledged = bool(result.get("enabled", desired))
+            if self._selected_slot() == slot_id:
+                self.exposure_enabled.blockSignals(True)
+                self.exposure_enabled.setChecked(acknowledged)
+                self.exposure_enabled.blockSignals(False)
+                self.exposure_enabled.setEnabled(True)
+                mode = "enabled" if acknowledged else "disabled"
+                self.controls_status.setText(f"Adaptive exposure {mode}")
+
+        def failed(error: Exception, slot_id=slot_id, desired=desired) -> None:
+            if self.exposure_toggle_pending.get(slot_id) != desired:
+                return
+            self.exposure_toggle_pending[slot_id] = None
+            if self._selected_slot() == slot_id:
+                self.exposure_enabled.setEnabled(True)
+                self._sync_exposure_checkbox()
+                self.controls_status.setText(f"Exposure mode failed: {error}")
+
+        self._control(
+            "camera.exposure.set_enabled",
+            {"slot_id": slot_id, "enabled": desired},
+            applied,
+            error_callback=failed,
+            label=f"Set camera {slot_id} exposure mode",
+        )
+
+    def _save_profile(self) -> None:
+        slot_id = self._selected_slot()
+        controls = dict(self.pending_controls[slot_id])
+        if not controls:
+            return
+
+        def saved(_result: dict[str, Any]) -> None:
+            self.pending_controls[slot_id].clear()
+            self.controls_status.setText("Applied values saved to the startup profile")
+            self._update_save_profile_button()
+
+        self._control(
+            "camera.profile.save",
+            {"slot_id": slot_id, "controls": controls},
+            saved,
+            label=f"Save camera {slot_id} profile",
+        )
+
+    def _select_identity(self) -> None:
+        items = self.identity_list.selectedItems()
+        selected = bool(items)
+        self.identity_name.setEnabled(selected)
+        self.rename_button.setEnabled(selected)
+        self.delete_button.setEnabled(selected)
+        self.identity_name.setText(items[0].text() if selected else "")
+
+    def _rename_identity(self) -> None:
+        items = self.identity_list.selectedItems()
+        new_label = self.identity_name.text().strip()
+        if not items:
+            return
+        if not new_label:
+            self._error("Identity name cannot be empty")
+            return
+        self._control(
+            "identity.rename",
+            {"old_label": items[0].text(), "new_label": new_label},
+            label="Rename identity",
+        )
+
+    def _delete_identity(self) -> None:
+        items = self.identity_list.selectedItems()
+        if not items:
+            return
+        label = items[0].text()
+        answer = QMessageBox.question(
+            self,
+            "Delete identity",
+            f"Delete “{label}” from this device?\n\n"
+            "The deletion is tombstoned so enrollment sync will not restore it.",
+        )
+        if answer == QMessageBox.Yes:
+            self._control("identity.delete", {"label": label}, label="Delete identity")
+
+    def _retry_enrollment(self) -> None:
+        session_id = self.retry_session.text().strip()
+        if not session_id:
+            self._error("Enter the failed enrollment session ID")
+            return
+        self._control(
+            "enrollment.retry",
+            {"session_id": session_id},
+            label="Retry enrollment",
+        )
+
+    def _run_service(self, action: str) -> None:
+        self._submit(
+            f"Engine {action}",
+            lambda: (
+                _service_action(action)
+                if self.remote is None
+                else self.remote.service_action(action)
+            ),
+            lambda result: self._set_engine_state(str(result["state"])),
+        )
+
+    def _send_control(self, action: str, params: dict[str, Any]) -> dict[str, Any]:
+        if self.remote is not None:
+            return self.remote.send_control(action, params)
+        response = send_control_request(
+            self.control_path,
+            ControlRequest.create(action, params),
+            timeout=35.0 if action.startswith("identity.") else 8.0,
+        )
+        if not response.ok:
+            raise RuntimeError(response.error or "Control request failed")
+        return response.result or {}
+
+    def _control(
+        self,
+        action: str,
+        params: dict[str, Any],
+        callback: Callable[[dict[str, Any]], None] | None = None,
+        *,
+        error_callback: Callable[[Exception], None] | None = None,
+        label: str | None = None,
+    ) -> None:
+        self._submit(
+            label or action,
+            lambda: self._send_control(action, params),
+            callback,
+            error_callback,
+        )
+
+    def _submit(
+        self,
+        label: str,
+        operation: Callable[[], Any],
+        callback: Callable[[Any], None] | None = None,
+        error_callback: Callable[[Exception], None] | None = None,
+    ) -> None:
+        self.tasks.append((label, self.executor.submit(operation), callback, error_callback))
+        if not self.task_timer.isActive():
+            self.task_timer.start(100)
+
+    def _poll_tasks(self) -> None:
+        pending: list[
+            tuple[
+                str,
+                Future[Any],
+                Callable[[Any], None] | None,
+                Callable[[Exception], None] | None,
+            ]
+        ] = []
+        for label, task, callback, error_callback in self.tasks:
+            if not task.done():
+                pending.append((label, task, callback, error_callback))
+                continue
+            try:
+                result = task.result()
+                if callback is not None:
+                    callback(result)
+            except Exception as exc:
+                if error_callback is not None:
+                    error_callback(exc)
+                else:
+                    self._error(f"{label}: {exc}")
+        self.tasks = pending
+        if not pending:
+            self.task_timer.stop()
+
+    def _error(self, message: str) -> None:
+        QMessageBox.warning(self, "SmartCampus", str(message))
+
+    def changeEvent(self, event: Any) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.WindowStateChange and self.isMinimized():
+            QTimer.singleShot(0, self._restore_from_minimize)
+
+    def _restore_from_minimize(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def closeEvent(self, event: Any) -> None:
+        self.preview_timer.stop()
+        self.status_timer.stop()
+        self.viewer_timer.stop()
+        self.task_timer.stop()
+        for reader in self.readers.values():
+            reader.close()
+        self.executor.shutdown(wait=False, cancel_futures=True)
+        event.accept()
+
+
+def run_operator(
+    *,
+    ipc_dir: Path | None = None,
+    remote_url: str | None = None,
+    remote_token: str = "",
+) -> int:
+    app = QApplication.instance() or QApplication(sys.argv)
+    window = OperatorWindow(
+        ipc_dir=default_ipc_dir() if ipc_dir is None else ipc_dir,
+        remote_url=remote_url,
+        remote_token=remote_token,
+    )
+    window.showMaximized()
+    return app.exec()

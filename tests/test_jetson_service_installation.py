@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
-    installer = (ROOT / "jetson/tools/install_jetson_kiosk_services.sh").read_text(
+    installer = (ROOT / "jetson/deploy/install_services.sh").read_text(
         encoding="utf-8"
     )
 
@@ -19,9 +19,9 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
     assert "IOWeight=1" in installer
     assert "UMask=0077" in installer
     assert "export PYTHONPATH=" in installer
-    assert "pipeline/run.py --config .codex/jetson_production_config.json" in installer
-    assert "desktop/kiosk.py" in installer
-    assert "desktop/operator.py" in installer
+    assert "-m smartcampus.edge.run --config config.json" in installer
+    assert "-m client.kiosk" in installer
+    assert "-m client.operator" in installer
     assert "tools/run_production_engine.py" not in installer
     assert "tools/run_kiosk_display.py" not in installer
     assert "tools/run_operator.py" not in installer
@@ -30,7 +30,7 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
 
 
 def test_dedicated_kiosk_session_avoids_unused_desktop_background_work() -> None:
-    installer = (ROOT / "jetson/tools/install_jetson_kiosk_services.sh").read_text(
+    installer = (ROOT / "jetson/deploy/install_services.sh").read_text(
         encoding="utf-8"
     )
 
@@ -51,7 +51,7 @@ def test_dedicated_kiosk_session_avoids_unused_desktop_background_work() -> None
 
 
 def test_panel_free_operator_cannot_be_stranded_minimized() -> None:
-    operator = (ROOT / "pipeline/src/smartcampus/edge/operator.py").read_text(
+    operator = (ROOT / "src/smartcampus/edge/operator.py").read_text(
         encoding="utf-8"
     )
     assert "setWindowFlag(Qt.WindowMinimizeButtonHint, False)" in operator
@@ -61,7 +61,7 @@ def test_panel_free_operator_cannot_be_stranded_minimized() -> None:
 
 
 def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
-    installer = (ROOT / "jetson/tools/install_jetson_kiosk_services.sh").read_text(
+    installer = (ROOT / "jetson/deploy/install_services.sh").read_text(
         encoding="utf-8"
     )
 
@@ -83,8 +83,37 @@ def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
     assert "SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=1800" in installer
 
 
+def test_remote_operator_bridge_replaces_always_on_vnc_without_removing_fallback() -> None:
+    installer = (ROOT / "jetson/deploy/install_services.sh").read_text(
+        encoding="utf-8"
+    )
+    vnc = (ROOT / "jetson/remote/vnc.ps1").read_text(encoding="utf-8")
+
+    assert "smartcampus-remote.service" in installer
+    assert "smartcampus.edge.remote_server" in installer
+    assert "SMARTCAMPUS_REMOTE_HOST=tailscale" in installer
+    assert "SMARTCAMPUS_REMOTE_PREVIEW_FPS=30" in installer
+    assert "SMARTCAMPUS_KIOSK_REFRESH_FPS=30" in installer
+    assert "MemoryMax=256M" in installer
+    assert "CPUQuota=100%" in installer
+    assert "smartcampus-operator-display.service" in installer
+    assert "smartcampus-operator.service" in installer
+    enable_block = installer.split("systemctl --user enable \\\n", 1)[1].split(
+        "systemctl --user restart smartcampus-telemetry.service", 1
+    )[0]
+    assert "smartcampus-remote.service" in enable_block
+    assert "smartcampus-operator-display.service" not in enable_block
+    assert "smartcampus-operator.service" not in enable_block
+    assert "systemctl --user disable --now \\\n  smartcampus-operator.service" in installer
+    assert "systemctl --user reset-failed \\\n  smartcampus-operator.service" in installer
+    assert (
+        "systemctl --user start smartcampus-operator-display.service smartcampus-operator.service"
+        in vnc
+    )
+
+
 def test_health_probe_requires_current_running_telemetry() -> None:
-    probe = (ROOT / "jetson/tools/probe_stack.sh").read_text(encoding="utf-8")
+    probe = (ROOT / "jetson/services/probe_stack.sh").read_text(encoding="utf-8")
 
     assert 'get("availability") != "fresh"' in probe
     assert 'get("state") != "running"' in probe
@@ -96,19 +125,19 @@ def test_health_probe_requires_current_running_telemetry() -> None:
 
 
 def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:
-    sync_script = (ROOT / "jetson/tools/jetson_sync.ps1").read_text(encoding="utf-8")
+    sync_script = (ROOT / "jetson/deploy/jetson_sync.ps1").read_text(encoding="utf-8")
 
     assert "[System.IO.File]::WriteAllText($fileList" in sync_script
     assert '-join "`n") + "`n"' in sync_script
-    assert 'Invoke-JetsonNative "tar" @("--force-local", "-czf", $archive, "-T", $fileList)' in sync_script
-    assert "--force-local" in sync_script
+    assert 'Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList)' in sync_script
+    assert "--force-local" not in sync_script
     assert "Set-Content -LiteralPath $fileList" not in sync_script
     assert '        "web/.vercel/",' in sync_script
 
 
 def test_remote_commands_stream_over_one_ssh_session() -> None:
-    environment = (ROOT / "jetson/tools/jetson_env.ps1").read_text(encoding="utf-8")
-    executor = (ROOT / "jetson/tools/jetson_exec.ps1").read_text(encoding="utf-8")
+    environment = (ROOT / "jetson/deploy/jetson_env.ps1").read_text(encoding="utf-8")
+    executor = (ROOT / "jetson/deploy/jetson_exec.ps1").read_text(encoding="utf-8")
 
     assert "function Invoke-JetsonSshScript" in environment
     assert "RedirectStandardInput = $true" in environment
@@ -120,7 +149,7 @@ def test_remote_commands_stream_over_one_ssh_session() -> None:
 
 
 def test_windows_selective_sync_is_non_destructive() -> None:
-    sync_script = (ROOT / "jetson/tools/jetson_sync.ps1").read_text(encoding="utf-8")
+    sync_script = (ROOT / "jetson/deploy/jetson_sync.ps1").read_text(encoding="utf-8")
 
     assert "function Test-SyncIncluded" in sync_script
     assert '[string[]]$Only = @()' in sync_script
@@ -130,25 +159,25 @@ def test_windows_selective_sync_is_non_destructive() -> None:
 
 
 def test_windows_sync_never_copies_or_deletes_environment_files() -> None:
-    sync_script = (ROOT / "jetson/tools/jetson_sync.ps1").read_text(encoding="utf-8")
+    sync_script = (ROOT / "jetson/deploy/jetson_sync.ps1").read_text(encoding="utf-8")
 
     assert "if ($path -match '(^|/)\\.env($|\\.)') { return $true }" in sync_script
     assert '        ".env*",' in sync_script
-    assert '$deleteProtect += "/pipeline/models/"' in sync_script
+    assert '$deleteProtect += "/models/"' in sync_script
+    assert '$deleteProtect += "/bench/models/"' in sync_script
     assert '        "/*.engine.json",' in sync_script
-    assert '$deleteProtect += "/models/"' not in sync_script
 
 
 def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardware() -> None:
-    deploy = (ROOT / "jetson/tools/jetson.ps1").read_text(encoding="utf-8")
+    deploy = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
 
     sync = deploy.index("Syncing the safe default code payload")
     service_refresh = deploy.index("Refreshing systemd service launchers")
     hardware = deploy.index("Verifying acceleration and attached cameras")
     assert sync < service_refresh < hardware
-    assert "install_jetson_kiosk_services.sh --engine-only" in deploy
-    assert "prepare_production_models.sh" in deploy
-    assert "pipeline/src" in deploy
+    assert "install_services.sh --engine-only" in deploy
+    assert "prepare_models.sh" in deploy
+    assert "RemotePath)/src" in deploy
     assert '[string[]]$ForwardArgs = @()' in deploy
     assert '[string[]]$Args' not in deploy
     assert "$RestartClients" not in deploy
@@ -156,61 +185,59 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert 'Invoke-TimedStep "Remote deployment"' in deploy
     assert "$remoteDeploy" in deploy
     assert "Migrating any legacy device-local model drawer" not in deploy
-    assert "models/person/*.pt pipeline/models/person/" not in deploy
-    assert "models/face/*.pt pipeline/models/face/" not in deploy
-    assert "elif [ -d '$($JetsonDefaults.RemotePath)/src'" not in deploy
+    assert "model drawer" not in deploy
 
 
 def test_jetson_front_door_owns_qualification_and_diagnostic_harnesses() -> None:
-    front_door = (ROOT / "jetson/tools/jetson.ps1").read_text(encoding="utf-8")
+    front_door = (ROOT / "jetson/deploy/jetson.ps1").read_text(encoding="utf-8")
 
     assert '"diagnose"' in front_door
     assert '"soak"' in front_door
     assert '"profile"' in front_door
     assert '"verify-restarts"' in front_door
-    assert "diagnose_stack_resources.sh" in front_door
-    assert "soak_jetson_kiosk_stack.py" in front_door
-    assert "pipeline/evaluation/profile.py" in front_door
+    assert "diagnose_resources.sh" in front_door
+    assert "jetson/services/soak.py" in front_door
+    assert "bench/profile.py" in front_door
     assert "verify_restart_isolation.sh" in front_door
 
 
 def test_stale_duplicate_jetson_harnesses_are_not_tracked() -> None:
-    for relative in (
-        "jetson/tools/analyze_engine_health.sh",
-        "jetson/tools/probe_stack_details.sh",
-        "jetson/tools/soak_probe.sh",
-        "jetson/tools/test_engine_restart.sh",
-        "jetson/tools/test_restart_isolation.sh",
-        "jetson/tools/install_calibration_launcher_probe.sh",
-        "jetson/tools/install_jetson_desktop_service.sh",
-        "jetson/tools/probe_current_config.sh",
-        "jetson/tools/probe_vnc.sh",
-        "jetson/tools/service_exit_probe.sh",
+    for name in (
+        "analyze_engine_health.sh",
+        "probe_stack_details.sh",
+        "soak_probe.sh",
+        "test_engine_restart.sh",
+        "test_restart_isolation.sh",
+        "install_calibration_launcher_probe.sh",
+        "install_jetson_desktop_service.sh",
+        "probe_current_config.sh",
+        "probe_vnc.sh",
+        "service_exit_probe.sh",
     ):
-        assert not (ROOT / relative).exists()
+        assert not any(ROOT.rglob(name))
 
 
 def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() -> None:
-    prepare = (ROOT / "jetson/tools/prepare_production_models.sh").read_text(
+    prepare = (ROOT / "jetson/deploy/prepare_models.sh").read_text(
         encoding="utf-8"
     )
 
     assert "systemctl --user stop" in prepare
     assert "trap restore_service EXIT" in prepare
     assert "systemctl --user start" in prepare
-    assert "jetson_prepare_adaface_engine.py" in prepare
-    assert "jetson_prepare_yolo_engine.py" in prepare
-    assert "pipeline/models/person/yolo26n.pt" in prepare
-    assert "pipeline/models/person/rtmpose-t-body7-256x192.onnx" in prepare
+    assert "prepare_adaface_engine.py" in prepare
+    assert "prepare_yolo_engine.py" in prepare
+    assert "models/person/yolo26n.pt" in prepare
+    assert "models/person/rtmpose-t-body7-256x192.onnx" in prepare
     assert "a6c2f6a3896a4d51131d14d7a80a3d08b50f559af5a58a45d5b098aef510a70f" in prepare
     assert "sha256sum --check --status" in prepare
-    assert "pipeline/models/face/adaface_ir101_webface12m.pt" in prepare
+    assert "models/face/adaface_ir101_webface12m.pt" in prepare
     assert "--task detect" in prepare
     assert "--output yolo26n.engine" in prepare
 
 
 def test_smoke_test_checks_required_canonical_models() -> None:
-    smoke = (ROOT / "jetson/tools/jetson_smoke_test.py").read_text(encoding="utf-8")
+    smoke = (ROOT / "jetson/services/smoke_test.py").read_text(encoding="utf-8")
 
     assert "CANONICAL_ADAFACE_MODEL_SOURCE" in smoke
     assert "CANONICAL_TOPDOWN_POSE_MODEL_SOURCE" in smoke

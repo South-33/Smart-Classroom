@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from jetson.tools import migrate_adaface_webface12m as migration
+from jetson.maintenance import migrate_adaface_webface12m as migration
 from smartcampus.identity import EnrollmentRegistry, EnrollmentStore
 
 
