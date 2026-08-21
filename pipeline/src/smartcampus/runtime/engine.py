@@ -840,7 +840,6 @@ class ProductionEngine:
                     stream.stage_metrics.add(metric_name, metric_value)
                 stream.stage_metrics.add("quality_ms", item.quality_ms)
 
-            any_person = False
             batch_exposure_ms = 0.0
             batch_preview_submit_ms = 0.0
             batch_recording_hotpath_ms = 0.0
@@ -880,7 +879,6 @@ class ProductionEngine:
                 stream.latest_captured_at = packet.captured_at
                 stream.latest_frame_size = (packet.frame.shape[1], packet.frame.shape[0])
                 stream.processed_rate.mark()
-                any_person = any_person or bool(snapshots)
                 assert self.preview is not None
                 preview_frame = packet.frame
                 preview_scale = 1.0
@@ -957,7 +955,6 @@ class ProductionEngine:
                 batch_recording_hotpath_ms,
             )
             passage_ms = self._service_passage(prepared)
-            self.performance.notify_person_activity(any_person)
             self._release_inflight_packets()
             batch_total_ms = (time.perf_counter() - batch_started) * 1000.0
             batch_accounted_ms = (

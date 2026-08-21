@@ -640,9 +640,6 @@ class CameraReaderProcess:
                 self._clear_reserved_slot(slot)
         return copied, sequence, captured_at
 
-    def poll_frame(self, last_seq: int) -> tuple[np.ndarray | None, int, float]:
-        return self._copy_latest(last_seq)
-
     def wait_frame(
         self,
         last_seq: int,
