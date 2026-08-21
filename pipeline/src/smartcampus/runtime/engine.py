@@ -1358,6 +1358,11 @@ class ProductionEngine:
             "target_pair_fps": (
                 None if self.scheduler is None else self.scheduler.target_pair_fps
             ),
+            "preview_overlays": (
+                {"boxes": True, "pose": True, "labels": True}
+                if self.preview is None
+                else self.preview.overlay_options()
+            ),
             "recording_source_fps": RECORDING_SOURCE_FPS,
             "recording_source_max_size": [RECORDING_MAX_WIDTH, RECORDING_MAX_HEIGHT],
             "recording_source_error": (
@@ -1457,6 +1462,15 @@ class ProductionEngine:
 
     def _dispatch_control(self, request: ControlRequest) -> dict[str, Any]:
         params = request.params
+        if request.action == "preview.overlay.set":
+            if self.preview is None:
+                raise RuntimeError("preview publisher is not running")
+            name = str(params.get("name") or "").strip().lower()
+            if not isinstance(params.get("enabled"), bool):
+                raise ValueError("enabled must be a boolean")
+            options = self.preview.set_overlay_enabled(name, bool(params["enabled"]))
+            self._request_status("running")
+            return {"name": name, "enabled": options[name], "overlays": options}
         if request.action.startswith("camera."):
             slot_id = str(params.get("slot_id") or "").upper()
             if slot_id not in self.streams:

@@ -75,18 +75,13 @@ def resize_preview(
     return cv2.resize(frame, size, interpolation=cv2.INTER_AREA), scale
 
 
-def _rects_overlap(
+def _rect_overlap_area(
     first: tuple[int, int, int, int],
     second: tuple[int, int, int, int],
-    *,
-    gap: int = 2,
-) -> bool:
-    return not (
-        first[2] + gap <= second[0]
-        or second[2] + gap <= first[0]
-        or first[3] + gap <= second[1]
-        or second[3] + gap <= first[1]
-    )
+) -> int:
+    width = max(0, min(first[2], second[2]) - max(first[0], second[0]))
+    height = max(0, min(first[3], second[3]) - max(first[1], second[1]))
+    return width * height
 
 
 def _place_preview_badge(
@@ -99,54 +94,46 @@ def _place_preview_badge(
     frame_height: int,
     occupied: list[tuple[int, int, int, int]],
 ) -> tuple[int, int, int, int]:
-    """Place a badge near its track without covering another badge.
-
-    Dense doorway scenes often put several box tops on almost the same row.
-    Keep the label horizontally tied to its track, but promote colliding labels
-    into progressively higher lanes. If the frame edge leaves no room above,
-    fall back to lanes below the anchor.
-    """
+    """Keep a badge close to its track while only gently reducing overlap."""
     badge_width = min(max(1, int(width)), max(1, int(frame_width)))
     badge_height = min(max(1, int(height)), max(1, int(frame_height)))
-    x1 = min(max(0, int(anchor_x)), max(0, frame_width - badge_width))
-    lane_step = badge_height + 2
-    preferred_bottom = min(max(badge_height, int(anchor_y)), frame_height)
+    max_x = max(0, frame_width - badge_width)
+    base_x = min(max(0, int(anchor_x)), max_x)
+    base_bottom = min(max(badge_height, int(anchor_y)), frame_height)
+    base_top = base_bottom - badge_height
+    if base_top < 0:
+        base_top = min(max(0, int(anchor_y) + 2), max(0, frame_height - badge_height))
+        base_bottom = base_top + badge_height
 
-    max_lanes = max(1, frame_height // max(1, lane_step) + 2)
-    for lane in range(max_lanes):
-        bottom = preferred_bottom - lane * lane_step
-        top = bottom - badge_height
-        if top < 0:
-            break
-        candidate = (x1, top, x1 + badge_width, bottom)
-        if not any(_rects_overlap(candidate, other) for other in occupied):
-            return candidate
-
-    preferred_top = min(max(0, int(anchor_y) + 2), max(0, frame_height - badge_height))
-    for lane in range(max_lanes):
-        top = preferred_top + lane * lane_step
-        bottom = top + badge_height
-        if bottom > frame_height:
-            break
-        candidate = (x1, top, x1 + badge_width, bottom)
-        if not any(_rects_overlap(candidate, other) for other in occupied):
-            return candidate
-
-    # Extremely crowded fallback: preserve the track anchor and stay on-frame.
-    return (
-        x1,
-        max(0, min(frame_height - badge_height, preferred_bottom - badge_height)),
-        x1 + badge_width,
-        max(badge_height, min(frame_height, preferred_bottom)),
+    # Do not build a staircase. Search only a few nearby positions and accept
+    # some overlap when that keeps the badge spatially attached to the person.
+    shift_x = min(24, max(8, badge_width // 4))
+    lift_y = min(8, max(3, badge_height // 3))
+    offsets = (
+        (0, 0),
+        (-shift_x, 0),
+        (shift_x, 0),
+        (0, -lift_y),
+        (-shift_x, -lift_y),
+        (shift_x, -lift_y),
     )
+    candidates: list[tuple[int, int, int, int]] = []
+    for dx, dy in offsets:
+        x1 = min(max(0, base_x + dx), max_x)
+        y1 = min(max(0, base_top + dy), max(0, frame_height - badge_height))
+        candidates.append((x1, y1, x1 + badge_width, y1 + badge_height))
 
+    def score(candidate: tuple[int, int, int, int]) -> tuple[int, int]:
+        overlap = sum(_rect_overlap_area(candidate, other) for other in occupied)
+        movement = abs(candidate[0] - base_x) + 2 * abs(candidate[1] - base_top)
+        return overlap, movement
 
-def _preview_label(snapshot: RecognitionSnapshot) -> str:
-    """Return the compact identity text shown over a tracked person."""
+    return min(candidates, key=score)
+
+def _preview_label(snapshot: RecognitionSnapshot) -> str | None:
+    """Return a known identity label; anonymous tracks stay visually quiet."""
     label = str(snapshot.label or "").strip()
-    if snapshot.is_known and label:
-        return label
-    return "Unknown"
+    return label if snapshot.is_known and label else None
 
 
 def _badge_connector(
@@ -169,6 +156,9 @@ def annotate_preview(
     *,
     scale: float,
     copy: bool = True,
+    show_boxes: bool = True,
+    show_pose: bool = True,
+    show_labels: bool = True,
 ) -> np.ndarray:
     items = list(snapshots)
     if not items:
@@ -182,7 +172,7 @@ def annotate_preview(
     # another person's box cannot paint over a previously rendered label.
     for snapshot in items:
         keypoints = snapshot.pose_keypoints
-        if keypoints is not None:
+        if show_pose and keypoints is not None:
             scaled_points = [
                 (
                     int(round(point[0] * scale)),
@@ -215,12 +205,14 @@ def annotate_preview(
             for value in snapshot.bbox
         )
         color = (70, 220, 120) if snapshot.is_known else (0, 190, 255)
-        cv2.rectangle(rendered, (x1, y1), (x2, y2), color, 1)
+        if show_boxes:
+            cv2.rectangle(rendered, (x1, y1), (x2, y2), color, 1)
 
-        # Keep preview labels about identity only. Track IDs and pose direction
-        # belong in diagnostics; removing them makes crowded live views much
-        # easier to scan while leaving room for a larger, clearer name.
-        label_text = _preview_label(snapshot)
+        # Anonymous tracks already have box/pose context. Only a resolved known
+        # identity earns a text badge, which keeps crowded scenes much calmer.
+        label_text = _preview_label(snapshot) if show_labels else None
+        if label_text is None:
+            continue
         font_scale = 0.62
         text_thickness = 2
         (text_w, text_h), _baseline = cv2.getTextSize(
@@ -234,8 +226,8 @@ def annotate_preview(
         )
 
     occupied: list[tuple[int, int, int, int]] = []
-    # Stable spatial order makes the lane assignment deterministic frame to
-    # frame, avoiding labels randomly swapping vertical positions in crowds.
+    # Stable spatial order keeps the small overlap adjustments deterministic
+    # frame to frame without sending labels into distant collision-free lanes.
     prepared_badges.sort(key=lambda item: (item[1][1], item[1][0], item[1][2]))
     for label_text, bbox, color, text_w, text_h, vertical_padding in prepared_badges:
         x1, y1, _x2, _y2 = bbox
@@ -300,6 +292,8 @@ class PreviewPublisher:
         self.max_width = int(max_width)
         self.max_height = int(max_height)
         self.timing_callback = timing_callback
+        self._overlay_lock = threading.Lock()
+        self._overlay_options = {"boxes": True, "pose": True, "labels": True}
         self.writers = {
             slot_id: PreviewStreamWriter(
                 slot_id,
@@ -321,6 +315,17 @@ class PreviewPublisher:
 
     def start(self) -> None:
         self._thread.start()
+
+    def overlay_options(self) -> dict[str, bool]:
+        with self._overlay_lock:
+            return dict(self._overlay_options)
+
+    def set_overlay_enabled(self, name: str, enabled: bool) -> dict[str, bool]:
+        if name not in self._overlay_options:
+            raise ValueError("overlay must be boxes, pose, or labels")
+        with self._overlay_lock:
+            self._overlay_options[name] = bool(enabled)
+            return dict(self._overlay_options)
 
     def submit(self, item: PreviewItem) -> None:
         with self._condition:
@@ -387,6 +392,7 @@ class PreviewPublisher:
                 self._latest = {}
             started = time.perf_counter()
             try:
+                overlays = self.overlay_options()
                 for item in items.values():
                     try:
                         preview, resize_scale = resize_preview(
@@ -399,6 +405,9 @@ class PreviewPublisher:
                             item.snapshots,
                             scale=item.annotation_scale * resize_scale,
                             copy=False,
+                            show_boxes=overlays["boxes"],
+                            show_pose=overlays["pose"],
+                            show_labels=overlays["labels"],
                         )
                         self.writers[item.slot_id].publish(
                             preview,

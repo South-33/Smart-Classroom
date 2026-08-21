@@ -44,6 +44,46 @@ def test_live_exposure_readback_does_not_replace_manual_controls() -> None:
     ) == {}
 
 
+def test_preview_overlay_toggle_sends_render_only_control(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = DesktopWindow(ipc_dir=tmp_path / "ipc")
+    calls: list[tuple[str, dict[str, object]]] = []
+    try:
+        window._control = lambda action, params, *_args, **_kwargs: calls.append((action, params))
+        window.preview_overlay_checks["pose"].setChecked(False)
+        assert calls == [("preview.overlay.set", {"name": "pose", "enabled": False})]
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def test_preview_overlay_pending_state_ignores_stale_status(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = DesktopWindow(ipc_dir=tmp_path / "ipc")
+    try:
+        checkbox = window.preview_overlay_checks["pose"]
+        window.preview_overlay_pending["pose"] = False
+        checkbox.setChecked(False)
+        checkbox.setEnabled(False)
+
+        window._sync_preview_overlays(
+            {"health": {"preview_overlays": {"boxes": True, "pose": True, "labels": True}}}
+        )
+        assert checkbox.isChecked() is False
+        assert checkbox.isEnabled() is False
+        assert window.preview_overlay_pending["pose"] is False
+
+        window._sync_preview_overlays(
+            {"health": {"preview_overlays": {"boxes": True, "pose": False, "labels": True}}}
+        )
+        assert checkbox.isChecked() is False
+        assert checkbox.isEnabled() is True
+        assert window.preview_overlay_pending["pose"] is None
+    finally:
+        window.close()
+        app.processEvents()
+
+
 def test_identity_checkbox_sends_one_non_destructive_toggle(tmp_path: Path) -> None:
     app = QApplication.instance() or QApplication([])
     window = DesktopWindow(ipc_dir=tmp_path / "ipc")

@@ -444,6 +444,11 @@ class DesktopWindow(QMainWindow):
         # toggle is waiting in the debounce timer or in IPC. Keep the user's
         # requested state authoritative until that request is acknowledged.
         self.exposure_toggle_pending: dict[str, bool | None] = {"A": None, "B": None}
+        self.preview_overlay_pending: dict[str, bool | None] = {
+            "boxes": None,
+            "pose": None,
+            "labels": None,
+        }
         self.identity_toggle_pending: dict[str, bool] = {}
         self.control_cache: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
         self.control_editors: dict[str, QWidget] = {}
@@ -504,6 +509,24 @@ class DesktopWindow(QMainWindow):
         preview_layout = QVBoxLayout(preview_column)
         preview_layout.setContentsMargins(0, 0, 0, 0)
         preview_layout.setSpacing(8)
+        overlay_row = QWidget()
+        overlay_layout = QHBoxLayout(overlay_row)
+        overlay_layout.setContentsMargins(2, 0, 2, 0)
+        overlay_layout.setSpacing(10)
+        overlay_layout.addWidget(QLabel("OVERLAYS", objectName="metricTitle"))
+        self.preview_overlay_checks: dict[str, QCheckBox] = {}
+        for name, label_text in (("boxes", "Boxes"), ("pose", "Pose"), ("labels", "Names")):
+            checkbox = QCheckBox(label_text)
+            checkbox.setToolTip("Preview rendering only; inference keeps running")
+            checkbox.setChecked(True)
+            checkbox.stateChanged.connect(
+                lambda _state, overlay=name: self._preview_overlay_changed(overlay)
+            )
+            overlay_layout.addWidget(checkbox)
+            self.preview_overlay_checks[name] = checkbox
+        overlay_layout.addStretch(1)
+        preview_layout.addWidget(overlay_row)
+
         self.preview_labels: dict[str, QLabel] = {}
         self.preview_captions: dict[str, QLabel] = {}
         for slot_id in ("A", "B"):
@@ -1268,8 +1291,15 @@ class DesktopWindow(QMainWindow):
             self.control_cache = {"A": [], "B": []}
             self.control_retry_at = {"A": 0.0, "B": 0.0}
             self.exposure_toggle_pending = {"A": None, "B": None}
+            self.preview_overlay_pending = {
+                "boxes": None,
+                "pose": None,
+                "labels": None,
+            }
             self.exposure_apply_timer.stop()
             self.exposure_enabled.setEnabled(True)
+            for checkbox in self.preview_overlay_checks.values():
+                checkbox.setEnabled(True)
         state = str(status.get("state") or "unknown")
         self._set_engine_state(state, pid)
         error = status.get("error")
@@ -1309,6 +1339,7 @@ class DesktopWindow(QMainWindow):
                 f"{camera.get('name', 'waiting')}",
             )
 
+        self._sync_preview_overlays(status)
         self._update_health(status)
         self._update_trace(status)
         self._update_enrollment(status.get("enrollment") or {})
@@ -2174,6 +2205,48 @@ class DesktopWindow(QMainWindow):
                 else self.remote.service_action(action)
             ),
             lambda result: self._set_engine_state(str(result["state"])),
+        )
+
+    def _sync_preview_overlays(self, status: dict[str, Any]) -> None:
+        options = ((status.get("health") or {}).get("preview_overlays") or {})
+        for name, checkbox in self.preview_overlay_checks.items():
+            reported = bool(options.get(name, True))
+            pending = self.preview_overlay_pending.get(name)
+            if pending is not None and reported == pending:
+                self.preview_overlay_pending[name] = None
+                pending = None
+            enabled = reported if pending is None else pending
+            checkbox.blockSignals(True)
+            checkbox.setChecked(enabled)
+            checkbox.blockSignals(False)
+            checkbox.setEnabled(pending is None)
+
+    def _preview_overlay_changed(self, name: str) -> None:
+        checkbox = self.preview_overlay_checks[name]
+        desired = checkbox.isChecked()
+        self.preview_overlay_pending[name] = desired
+        checkbox.setEnabled(False)
+
+        def applied(result: dict[str, Any], name=name, desired=desired) -> None:
+            option = bool((result.get("overlays") or {}).get(name, desired))
+            self.preview_overlay_pending[name] = option
+            target = self.preview_overlay_checks[name]
+            target.blockSignals(True)
+            target.setChecked(option)
+            target.blockSignals(False)
+
+        def failed(_error: Exception, name=name) -> None:
+            self.preview_overlay_pending[name] = None
+            self.preview_overlay_checks[name].setEnabled(True)
+            if self.last_status is not None:
+                self._sync_preview_overlays(self.last_status)
+
+        self._control(
+            "preview.overlay.set",
+            {"name": name, "enabled": desired},
+            applied,
+            error_callback=failed,
+            label=f"Set {name} overlay",
         )
 
     def _send_control(self, action: str, params: dict[str, Any]) -> dict[str, Any]:

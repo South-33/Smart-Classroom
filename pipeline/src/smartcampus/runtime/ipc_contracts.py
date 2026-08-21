@@ -15,6 +15,7 @@ CONTROL_ACTIONS = frozenset(
         "camera.controls.set",
         "camera.exposure.set_enabled",
         "camera.profile.save",
+        "preview.overlay.set",
         "enrollment.retry",
         "identity.rename",
         "identity.delete",

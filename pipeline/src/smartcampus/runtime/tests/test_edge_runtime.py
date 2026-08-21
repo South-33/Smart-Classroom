@@ -37,6 +37,13 @@ def _production_payload() -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def test_preview_overlay_control_is_part_of_the_ipc_contract() -> None:
+    request = ControlRequest.create(
+        "preview.overlay.set", {"name": "pose", "enabled": False}
+    )
+    assert request.action == "preview.overlay.set"
+
+
 def test_control_request_rejects_unknown_action() -> None:
     with pytest.raises(ValueError, match="Unsupported control action"):
         ControlRequest.create("engine.erase_everything")
@@ -505,7 +512,27 @@ def test_preview_label_shows_only_identity_name() -> None:
     unknown = SimpleNamespace(is_known=False, label="Unknown-97", track_id=97, pose_direction="BACK")
 
     assert _preview_label(known) == "Alice"
-    assert _preview_label(unknown) == "Unknown"
+    assert _preview_label(unknown) is None
+
+
+def test_preview_can_hide_each_overlay_without_changing_inference_data() -> None:
+    frame = np.zeros((180, 320, 3), dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        pose_keypoints=None,
+        bbox=(40, 50, 120, 160),
+        is_known=True,
+        label="Alice",
+    )
+    rendered = annotate_preview(
+        frame.copy(),
+        (snapshot,),
+        scale=1.0,
+        copy=False,
+        show_boxes=False,
+        show_pose=False,
+        show_labels=False,
+    )
+    assert not np.any(rendered)
 
 
 def test_displaced_preview_badge_has_box_connector() -> None:
@@ -515,7 +542,7 @@ def test_displaced_preview_badge_has_box_connector() -> None:
     assert _badge_connector(bbox, (100, 96, 165, 120)) is None
 
 
-def test_preview_badges_stack_upward_when_neighbor_labels_overlap() -> None:
+def test_preview_badges_make_only_small_adjustments_when_labels_overlap() -> None:
     occupied: list[tuple[int, int, int, int]] = []
     first = _place_preview_badge(
         anchor_x=100,
@@ -538,10 +565,11 @@ def test_preview_badges_stack_upward_when_neighbor_labels_overlap() -> None:
     )
 
     assert first == (100, 96, 250, 120)
-    assert second == (180, 70, 330, 94)
+    assert second == (204, 88, 354, 112)
+    assert second[1] >= first[1] - 8
 
 
-def test_preview_badge_falls_below_anchor_when_top_lanes_are_full() -> None:
+def test_preview_badge_stays_close_to_anchor_when_top_is_crowded() -> None:
     occupied = [(20, 0, 220, 24)]
     badge = _place_preview_badge(
         anchor_x=40,
@@ -553,7 +581,7 @@ def test_preview_badge_falls_below_anchor_when_top_lanes_are_full() -> None:
         occupied=occupied,
     )
 
-    assert badge == (40, 48, 160, 72)
+    assert badge == (16, 0, 136, 24)
 
 
 def test_capture_worker_frame_index_survives_child_sequence_reset() -> None:
