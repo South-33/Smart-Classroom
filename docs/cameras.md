@@ -53,9 +53,9 @@ Current policy:
 | Gain range | `0..100` |
 | Normal shutter target | `100` or 10 ms |
 | Emergency shutter ceiling | `200` or 20 ms |
-| Face luma target | `105` |
-| Person luma target | `95` |
-| Empty-room p25 target | `115` |
+| Face luma target | `115` |
+| Person luma target | `105` |
+| Empty-room p25 target | `125` |
 | Meter interval | `0.2 s` |
 | Subject hold | `2.0 s` |
 | Post-write settle | `1.2 s` |
