@@ -51,6 +51,7 @@ Current policy:
 | --- | ---: |
 | Startup shutter / gain | `100 / 0` from `config.json` controls |
 | Gain range | `0..100` |
+| Saturation | `128`, the control's maximum, kept pinned |
 | Normal shutter target | `100` or 10 ms |
 | Extended shutter bound | `150` or 15 ms, spent before gain |
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
