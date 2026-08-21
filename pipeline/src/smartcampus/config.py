@@ -118,6 +118,10 @@ class AdaptiveExposureConfig:
     shutter_control_name: str | None = "exposure_time_absolute"
     min_shutter_exposure: int | None = None
     target_shutter_exposure: int | None = None
+    # Optional middle shutter bound for dual-control cameras. When set, the
+    # controller spends this extra motion-tolerated shutter range before
+    # touching gain; the range above it stays reserved until gain is exhausted.
+    extended_shutter_exposure: int | None = None
     max_shutter_exposure: int | None = None
     immediate_subject_shutter_restore: bool = True
     metering_mode: str = "subject_priority"
@@ -273,6 +277,7 @@ def _convert_scalar(current: Any, raw: Any, *, name: str) -> Any:
         if name in {
             "min_shutter_exposure",
             "target_shutter_exposure",
+            "extended_shutter_exposure",
             "max_shutter_exposure",
         }:
             return int(raw)

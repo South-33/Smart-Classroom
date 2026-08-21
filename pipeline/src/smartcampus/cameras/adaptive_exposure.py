@@ -114,9 +114,21 @@ class AdaptiveExposureController:
             if self.config.max_shutter_exposure is not None
             else (100 if self.config.firmware_low_light_available else 667)
         )
+        # Optional middle bound: shutter may climb this far before gain is
+        # spent. Unset means the target itself is the gain-first boundary.
+        self._extended_shutter_exposure = min(
+            self._max_shutter_exposure,
+            self.config.extended_shutter_exposure
+            if self.config.extended_shutter_exposure is not None
+            else self._target_shutter_exposure,
+        )
         configured_shutter = profile.uvc_controls.get(self._shutter_control_name)
         self._shutter_exposure = int(round(float(configured_shutter if configured_shutter is not None else self._target_shutter_exposure)))
         self._shutter_exposure = _clamp_int(self._shutter_exposure, self._min_shutter_exposure, self._max_shutter_exposure)
+        # UVC controls persist on the device across engine restarts while the
+        # configured startup values do not. The engine calls sync_from_device()
+        # once capture can answer control reads so this shadow model starts
+        # matching the hardware.
 
         self._last_metered_at = float("-inf")
         self._last_subject_at = float("-inf")
@@ -506,6 +518,37 @@ class AdaptiveExposureController:
         self._queue_latest(None)
         self._writer.join(timeout=1.0)
 
+    def _read_control_if_possible(self, name: str | None) -> int | None:
+        if name is None:
+            return None
+        try:
+            return int(round(float(self._getter(self.camera_index, name))))
+        except Exception:
+            return None
+
+    def sync_from_device(self) -> None:
+        """Adopt control values persisted on the device across restarts.
+
+        The engine calls this once its capture worker can answer control
+        reads. Without it, the shadow model would trust configured startup
+        values while the hardware is still at whatever the previous run left.
+        """
+        shutter = self._read_control_if_possible(self._shutter_control_name)
+        if shutter is not None:
+            self._shutter_exposure = _clamp_int(
+                shutter,
+                self._min_shutter_exposure,
+                self._max_shutter_exposure,
+            )
+            with self._lock:
+                self._telemetry.shutter_exposure = self._shutter_exposure
+        gain = self._read_control_if_possible(self.config.control_name)
+        if gain is not None:
+            self._exposure = _clamp_int(gain, self._min_exposure, self._max_exposure)
+            with self._lock:
+                self._telemetry.exposure = self._exposure
+                self._telemetry.requested_exposure = self._exposure
+
     def _initial_firmware_low_light_state(self, profile: CameraProfile) -> bool:
         if not self.config.firmware_low_light_available:
             return False
@@ -553,8 +596,12 @@ class AdaptiveExposureController:
             and self._shutter_exposure > self._min_shutter_exposure
             and overexposed
         )
+        # Brightening ladder: shutter first up to the extended motion-tolerated
+        # bound (shutter adds photons, gain only amplifies noise), then gain,
+        # then the emergency range above the extended bound once gain is
+        # exhausted.
         shutter_needs_scale_up = dual_control and underexposed and (
-            self._shutter_exposure < self._target_shutter_exposure
+            self._shutter_exposure < self._extended_shutter_exposure
             or (self._exposure >= self._max_exposure and self._shutter_exposure < self._max_shutter_exposure)
         )
 
@@ -607,16 +654,16 @@ class AdaptiveExposureController:
                 if shutter_needs_scale_down
                 else math.ceil(scaled_shutter)
             )
-            # A large underexposure ratio must not jump across the normal
-            # motion-safe shutter boundary. Reach that boundary first, spend
-            # gain, and permit the emergency shutter range only after gain is
-            # already exhausted.
+            # A large underexposure ratio must not jump across the extended
+            # motion-tolerated shutter boundary. Reach that boundary first,
+            # spend gain, and permit the emergency shutter range only after
+            # gain is already exhausted.
             shutter_upper_bound = self._max_shutter_exposure
             if (
                 shutter_needs_scale_up
-                and self._shutter_exposure < self._target_shutter_exposure
+                and self._shutter_exposure < self._extended_shutter_exposure
             ):
-                shutter_upper_bound = self._target_shutter_exposure
+                shutter_upper_bound = self._extended_shutter_exposure
             target_shutter = _clamp_int(
                 quantized_shutter,
                 self._min_shutter_exposure,

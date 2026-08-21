@@ -640,6 +640,18 @@ class ProductionEngine:
         self.control.start()
         for stream in self.streams.values():
             stream.capture.start()
+        # UVC controls persist on the device across restarts. Once each reader
+        # is delivering frames, adopt its actual gain/shutter into the
+        # exposure controller instead of trusting configured startup values.
+        for stream in self.streams.values():
+            if stream.capture.ready.wait(timeout=15.0):
+                stream.exposure.sync_from_device()
+            else:
+                logger.warning(
+                    "Camera %s did not become ready in time to sync persisted "
+                    "exposure controls; the controller keeps configured values",
+                    stream.capture.slot_id,
+                )
         if self.enrollment is not None:
             self.enrollment.start()
         self._request_status("starting")

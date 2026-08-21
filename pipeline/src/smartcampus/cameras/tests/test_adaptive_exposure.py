@@ -429,6 +429,52 @@ def test_inside_camera_spends_motion_safe_shutter_then_gain_before_emergency_shu
     assert 100 < writes[2][2] <= 200
 
 
+def test_inside_camera_spends_extended_shutter_before_gain() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=1,
+        target_shutter_exposure=100,
+        extended_shutter_exposure=150,
+        max_shutter_exposure=200,
+        scene_target_luma=115,
+        filter_speed=1.0,
+        min_step_ratio=0.05,
+        max_step_ratio=20.0,
+        control_response_offset=63.0,
+        post_write_settle_seconds=0.0,
+    )
+    profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 80}
+    controller = AdaptiveExposureController(
+        0, profile, setter=lambda *args: writes.append(args)
+    )
+    dark = np.full((180, 320, 3), 10, dtype=np.uint8)
+
+    controller.observe(dark, [], now=1.0)
+    _wait_for_write(writes)
+    # Shutter climbs straight past the old motion-safe target to the extended
+    # bound before any gain is spent.
+    assert writes == [(0, "exposure_time_absolute", 150)]
+
+    controller.set_current_control("exposure_time_absolute", 150)
+    controller.observe(dark, [], now=2.0)
+    _wait_for_write(writes, 2)
+    assert writes[1] == (0, "gain", 100)
+
+    controller.set_current_control("gain", 100)
+    controller.observe(dark, [], now=3.0)
+    _wait_for_write(writes, 3)
+    controller.close()
+
+    # Only after gain is exhausted may the shutter enter the emergency range.
+    assert writes[2][1] == "exposure_time_absolute"
+    assert 150 < writes[2][2] <= 200
+
+
 def test_post_write_settle_window_ignores_stale_frame() -> None:
     clock = [1.0]
     writes: list[tuple[int, str, int]] = []

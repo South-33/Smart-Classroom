@@ -52,9 +52,10 @@ Current policy:
 | Startup shutter / gain | `100 / 0` from `config.json` controls |
 | Gain range | `0..100` |
 | Normal shutter target | `100` or 10 ms |
-| Emergency shutter ceiling | `200` or 20 ms |
-| Face luma target | `115` |
-| Person luma target | `105` |
+| Extended shutter bound | `150` or 15 ms, spent before gain |
+| Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
+| Face luma target | `130` |
+| Person luma target | `120` |
 | Empty-room p25 target | `125` |
 | Meter interval | `0.2 s` |
 | Subject hold | `2.0 s` |
@@ -62,6 +63,8 @@ Current policy:
 | Direction reversal hold | `2.5 s` |
 
 The inside gain response is close to linear with `gain + 63`, so the controller uses an offset of `63` instead of walking gain upward one integer at a time.
+
+Brightening order is shutter to the extended bound first, then gain, then the emergency range. Shutter adds photons while gain only amplifies sensor noise, and at the doorway geometry the extended bound costs about 7 px of worst-case lateral smear for a 1.5 m/s walker at 3 m versus about 10 px at the emergency ceiling. Darkening keeps the reverse order (gain down before shutter) so the resting shutter stays short.
 
 The empty-room meter uses p25 because a bright window can make the room average look acceptable while a person in the seating area remains too dark for detection. Once a face or person exists, the controller switches to the subject target and applies the stronger face clipping guard.
 
