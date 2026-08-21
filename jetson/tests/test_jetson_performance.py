@@ -380,7 +380,7 @@ def test_jetson_lease_releases_itself_after_new_overcurrent_event(monkeypatch, t
     assert calls[-1][-1] == "--all"
 
 
-def test_turbo_lease_falls_back_to_816_on_first_oc3_then_restores_on_second(
+def test_turbo_lease_steps_918_to_816_to_612_before_restore(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
@@ -414,13 +414,26 @@ def test_turbo_lease_falls_back_to_816_on_first_oc3_then_restores_on_second(
 
     assert lease.acquired is True
     assert lease._oc3_fallback_active is True
+    assert lease.oc3_fallback_mhz == 816
     assert [call[3] for call in calls[:3]] == ["activate", "gpu-set", "boost"]
 
     counter.write_text("6\n", encoding="utf-8")
+    balanced_deadline = time.monotonic() + 1.0
+    while not lease._oc3_balanced_fallback_active and time.monotonic() < balanced_deadline:
+        time.sleep(0.01)
+
+    assert lease.acquired is True
+    assert lease._oc3_balanced_fallback_active is True
+    assert lease.oc3_fallback_mhz == 612
+    assert calls[-1][3] == "gpu-set"
+    assert calls[-1][-2:] == ["--mhz", "612"]
+
+    counter.write_text("7\n", encoding="utf-8")
     restore_deadline = time.monotonic() + 1.0
     while lease.acquired and time.monotonic() < restore_deadline:
         time.sleep(0.01)
 
     assert lease.acquired is False
+    assert lease.oc3_fallback_mhz is None
     assert calls[-1][3] == "restore"
     assert calls[-1][-1] == "--all"

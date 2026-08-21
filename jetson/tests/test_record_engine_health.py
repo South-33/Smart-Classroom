@@ -38,9 +38,12 @@ def _status(*, published_at_ns: int) -> dict[str, object]:
             "pytorch_cuda_reserved_bytes": 463_000_000,
             "cpu_temp_c": 60.0,
             "gpu_temp_c": 58.5,
+            "board_power_w": 11.25,
             "gpu_clock_hz": 816_000_000,
             "emc_clock_hz": 3_199_000_000,
             "oc3_count": 18,
+            "performance_profile_active": True,
+            "performance_oc3_fallback_mhz": 816,
         },
         "streams": {
             "A": {
@@ -106,6 +109,8 @@ def test_health_record_is_useful_and_excludes_identity_data() -> None:
     assert record["pipeline"]["detector_p50_ms_30s"] == 14.5
     assert record["pipeline"]["detector_p95_ms_30s"] == 18.0
     assert record["resources"]["oc3_count"] == 18
+    assert record["resources"]["board_power_w"] == 11.25
+    assert record["resources"]["performance_oc3_fallback_mhz"] == 816
     assert record["streams"]["A"]["ring_no_free_slots"] == 0
     assert set(record) == {
         "schema_version",

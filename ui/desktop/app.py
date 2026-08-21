@@ -1607,11 +1607,20 @@ class DesktopWindow(QMainWindow):
         emc_clock  = health.get("emc_clock_hz")
         board_power = health.get("board_power_w")
         oc3_raw    = health.get("oc3_count", "--")
+        fallback_mhz = health.get("performance_oc3_fallback_mhz")
+        performance_active = bool(health.get("performance_profile_active"))
+        if fallback_mhz is not None:
+            clock_state = amber(f"safety {int(fallback_mhz)} MHz")
+        elif performance_active:
+            clock_state = sec("performance lease")
+        else:
+            clock_state = amber("DVFS / lease off")
         self._metric(
             "jetson_clock",
-            f"{v(_number(float(gpu_clock) / 1_000_000 if gpu_clock else None, decimals=0))} MHz{SEP}{sec(f'OC3 {oc3_raw}')}",
+            f"{v(_number(float(gpu_clock) / 1_000_000 if gpu_clock else None, decimals=0))} MHz"
+            f"{SEP}{sec(f'OC3 {oc3_raw}')}",
             f"EMC {v(_number(float(emc_clock) / 1_000_000 if emc_clock else None, decimals=0))} MHz"
-            f"{SEP}board {v(_number(board_power))} W",
+            f"{SEP}board {v(_number(board_power))} W{SEP}{clock_state}",
         )
         self._update_live_resources(status.get("host_resources") or {})
 

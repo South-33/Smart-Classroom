@@ -81,6 +81,7 @@ class JetsonPerformanceLease:
         self._monitor_thread: threading.Thread | None = None
         self._boosted = False
         self._oc3_fallback_active = False
+        self._oc3_balanced_fallback_active = False
         self._lock = threading.RLock()
 
     def acquire(self) -> bool:
@@ -108,6 +109,7 @@ class JetsonPerformanceLease:
             self.acquired = True
             self._boosted = False
             self._oc3_fallback_active = False
+            self._oc3_balanced_fallback_active = False
             if self.initial_gpu_profile == "boosted":
                 boosted = self._run("boost")
                 if boosted is None or boosted.returncode != 0:
@@ -219,6 +221,7 @@ class JetsonPerformanceLease:
             self.acquired = False
             self._boosted = False
             self._oc3_fallback_active = False
+            self._oc3_balanced_fallback_active = False
         logger.info("Jetson CPU/GPU/EMC inference profile released for pid %s", self.owner_pid)
         return True
 
@@ -226,6 +229,15 @@ class JetsonPerformanceLease:
     def boosted(self) -> bool:
         with self._lock:
             return self._boosted
+
+    @property
+    def oc3_fallback_mhz(self) -> int | None:
+        with self._lock:
+            if self._oc3_balanced_fallback_active:
+                return GPU_PROFILE_MHZ["balanced"]
+            if self._oc3_fallback_active:
+                return GPU_PROFILE_MHZ["boosted"]
+            return None
 
     def notify_person_activity(self, active: bool) -> None:
         """Compatibility hook; the qualified production GPU clock is fixed while leased."""
@@ -270,11 +282,34 @@ class JetsonPerformanceLease:
                         else (completed.stderr.strip() or completed.stdout.strip())
                     )
                     logger.error("Jetson 816 MHz OC3 fallback failed: %s", fallback_detail)
+                if (
+                    kind == "oc3"
+                    and self.initial_gpu_profile in {"turbo", *GPU_PROFILE_RANGES}
+                    and self._oc3_fallback_active
+                    and not self._oc3_balanced_fallback_active
+                ):
+                    completed = self._run_gpu_set(GPU_PROFILE_MHZ["balanced"])
+                    if completed is not None and completed.returncode == 0:
+                        self._overcurrent_baseline = self._read_overcurrent_count()
+                        self._boosted = False
+                        self._oc3_balanced_fallback_active = True
+                        logger.warning(
+                            "Jetson GPU fell back to the qualified 612 MHz profile after a second OC3; "
+                            "CPU/EMC lease remains active"
+                        )
+                        continue
+                    fallback_detail = (
+                        "helper unavailable"
+                        if completed is None
+                        else (completed.stderr.strip() or completed.stdout.strip())
+                    )
+                    logger.error("Jetson 612 MHz OC3 fallback failed: %s", fallback_detail)
                 completed = self._restore_all()
                 if completed is not None and completed.returncode == 0:
                     self.acquired = False
                     self._boosted = False
                     self._oc3_fallback_active = False
+                    self._oc3_balanced_fallback_active = False
                     logger.warning(
                         "Jetson performance lease restored the pre-lease clock state after a safety limit"
                     )
@@ -290,17 +325,23 @@ class JetsonPerformanceLease:
     def _safety_violation(self) -> tuple[str, str] | None:
         current = self._read_overcurrent_count()
         baseline = self._overcurrent_baseline
-        if current is not None and baseline is not None and current > baseline:
-            return "oc3", f"OC3 event count increased from {baseline} to {current}"
         power = jetson_power_snapshot().get("board_power_w")
-        if isinstance(power, (int, float)) and float(power) > MAX_BOARD_POWER_W:
-            return "power", f"board input power reached {float(power):.3f} W"
         thermal = jetson_thermal_snapshot()
         temperatures = [
             float(value)
             for value in (thermal.get("cpu_temp_c"), thermal.get("gpu_temp_c"))
             if isinstance(value, (int, float))
         ]
+        if current is not None and baseline is not None and current > baseline:
+            context: list[str] = []
+            if isinstance(power, (int, float)):
+                context.append(f"sampled board {float(power):.3f} W")
+            if temperatures:
+                context.append(f"sampled max temp {max(temperatures):.1f} C")
+            suffix = "" if not context else "; " + ", ".join(context)
+            return "oc3", f"OC3 event count increased from {baseline} to {current}{suffix}"
+        if isinstance(power, (int, float)) and float(power) > MAX_BOARD_POWER_W:
+            return "power", f"board input power reached {float(power):.3f} W"
         if temperatures and max(temperatures) >= MAX_TEMPERATURE_C:
             return "thermal", f"device temperature reached {max(temperatures):.1f} C"
         return None
