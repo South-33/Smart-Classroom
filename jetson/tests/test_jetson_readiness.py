@@ -6,7 +6,8 @@ from jetson.services.check_readiness import _missing_model_files
 def test_missing_model_files_reports_only_absent_required_models() -> None:
     models = {
         "canonical_yolo_detect": {"exists": True},
-        "canonical_rtmpose_t": {"exists": True},
+        "canonical_yolo_pose": {"exists": True},
+        "canonical_yolo_pose_engine": {"exists": True},
         "adaface_ir101_webface12m": {"exists": False},
     }
 

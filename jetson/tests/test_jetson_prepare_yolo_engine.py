@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-from jetson.deploy.prepare_yolo_engine import parse_args
+from jetson.deploy.prepare_yolo_engine import _current, parse_args
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +19,20 @@ def test_engine_builder_only_builds_artifacts(monkeypatch) -> None:
     assert args.imgsz == 800
     assert not hasattr(args, "write_config")
     assert not hasattr(args, "config_output")
+
+
+def test_engine_without_matching_manifest_is_rebuilt(tmp_path: Path) -> None:
+    engine = tmp_path / "pose.engine"
+    engine.write_bytes(b"engine")
+    expected = {"task": "pose", "imgsz": 640, "batch": 1, "dynamic": False}
+
+    assert _current(engine, expected) is False
+
+    engine.with_suffix(".engine.json").write_text(
+        json.dumps(expected),
+        encoding="utf-8",
+    )
+    assert _current(engine, expected) is True
 
 
 def test_tracked_config_owns_the_live_jetson_camera_policy() -> None:
@@ -54,5 +68,9 @@ def test_tracked_config_declares_optional_jetson_runtime_artifacts() -> None:
 
     assert model["yolo_model"] == "pipeline/src/smartcampus/person/models/yolo26n.pt"
     assert model["yolo_engine_path"] == "yolo26n.engine"
+    assert model["topdown_pose_backend"] == "yolo_atlas"
+    assert model["topdown_pose_model"] == "pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
+    assert model["topdown_pose_engine_path"] == "yolo26n-pose.engine"
+    assert model["topdown_pose_input"] == [640, 640]
     assert model["adaface_model_path"] == "pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt"
     assert model["adaface_engine_path"] == "adaface_ir101_webface12m_fp16.engine"

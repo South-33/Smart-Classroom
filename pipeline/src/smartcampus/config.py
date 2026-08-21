@@ -13,7 +13,9 @@ from .pipeline_contract import (
     CANONICAL_FACE_PATH_MODE,
     CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
     CANONICAL_TOPDOWN_DETECT_EVERY,
+    CANONICAL_TOPDOWN_POSE_BACKEND,
     CANONICAL_TOPDOWN_POSE_CACHE_FRAMES,
+    CANONICAL_TOPDOWN_POSE_ENGINE,
     CANONICAL_TOPDOWN_POSE_INPUT,
     CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
     CANONICAL_TOPDOWN_POSE_SCHEDULE,
@@ -42,7 +44,9 @@ class ModelConfig:
     detector_iou: float = 0.78
     detector_max_side: int = CANONICAL_DETECTOR_MAX_SIDE
     track_bbox_smoothing_beta: float = 0.45
+    topdown_pose_backend: str = CANONICAL_TOPDOWN_POSE_BACKEND
     topdown_pose_model: str | None = CANONICAL_TOPDOWN_POSE_MODEL_SOURCE
+    topdown_pose_engine_path: str | None = CANONICAL_TOPDOWN_POSE_ENGINE
     topdown_pose_input: tuple[int, int] = CANONICAL_TOPDOWN_POSE_INPUT
     topdown_detect_every: int = CANONICAL_TOPDOWN_DETECT_EVERY
     topdown_pose_schedule: str = CANONICAL_TOPDOWN_POSE_SCHEDULE
@@ -322,6 +326,12 @@ def _parse_model(payload: Mapping[str, Any]) -> ModelConfig:
         raw_topdown_pose_model = payload["topdown_pose_model"]
     else:
         raw_topdown_pose_model = default.topdown_pose_model if yolo_task == "detect" else None
+    if "topdown_pose_engine_path" in payload:
+        raw_topdown_pose_engine_path = payload["topdown_pose_engine_path"]
+    else:
+        raw_topdown_pose_engine_path = (
+            default.topdown_pose_engine_path if raw_topdown_pose_model is not None else None
+        )
     return ModelConfig(
         yolo_model=str(payload.get("yolo_model", default.yolo_model)),
         yolo_engine_path=(
@@ -337,8 +347,16 @@ def _parse_model(payload: Mapping[str, Any]) -> ModelConfig:
         track_bbox_smoothing_beta=float(
             payload.get("track_bbox_smoothing_beta", default.track_bbox_smoothing_beta)
         ),
+        topdown_pose_backend=str(
+            payload.get("topdown_pose_backend", default.topdown_pose_backend)
+        ).strip().lower(),
         topdown_pose_model=(
             None if raw_topdown_pose_model is None else str(raw_topdown_pose_model)
+        ),
+        topdown_pose_engine_path=(
+            None
+            if raw_topdown_pose_engine_path is None
+            else str(raw_topdown_pose_engine_path)
         ),
         topdown_pose_input=tuple(
             int(value)
@@ -547,6 +565,10 @@ def _resolve_paths(config: AppConfig, base_dir: Path) -> None:
         base_dir,
         preserve_alias=True,
     )
+    config.model.topdown_pose_engine_path = _resolve_path(
+        config.model.topdown_pose_engine_path,
+        base_dir,
+    )
     config.model.adaface_model_path = _resolve_path(
         config.model.adaface_model_path,
         base_dir,
@@ -569,6 +591,8 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("model.detector_max_side must be >= 32")
     if not 0.0 < model.track_bbox_smoothing_beta <= 1.0:
         raise ValueError("model.track_bbox_smoothing_beta must be in (0, 1]")
+    if model.topdown_pose_backend not in {"rtmpose", "yolo_atlas"}:
+        raise ValueError("model.topdown_pose_backend must be 'rtmpose' or 'yolo_atlas'")
     if len(model.topdown_pose_input) != 2 or min(model.topdown_pose_input) < 32:
         raise ValueError("model.topdown_pose_input must contain two values >= 32")
     if model.topdown_detect_every < 1:
@@ -577,6 +601,18 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("model.topdown_pose_schedule must be 'all' or 'skip'")
     if model.topdown_pose_cache_frames < 0:
         raise ValueError("model.topdown_pose_cache_frames must be >= 0")
+    if (
+        model.topdown_pose_backend == "yolo_atlas"
+        and model.yolo_task == "detect"
+        and model.topdown_pose_model is None
+    ):
+        raise ValueError("model.topdown_pose_model is required for yolo_atlas")
+    if (
+        model.topdown_pose_backend == "yolo_atlas"
+        and model.topdown_pose_model is not None
+        and model.topdown_pose_input[0] != model.topdown_pose_input[1]
+    ):
+        raise ValueError("model.topdown_pose_input must be square for yolo_atlas")
     if model.topdown_pose_model is not None and model.yolo_task != "detect":
         raise ValueError("model.topdown_pose_model requires model.yolo_task='detect'")
     if model.face_backend != "adaface":

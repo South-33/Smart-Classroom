@@ -3,9 +3,9 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 service=smartcampus-engine.service
-rtmpose_model="pipeline/src/smartcampus/person/models/rtmpose-t-body7-256x192.onnx"
-rtmpose_sha256="a6c2f6a3896a4d51131d14d7a80a3d08b50f559af5a58a45d5b098aef510a70f"
-rtmpose_archive_url="https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-t_simcc-body7_pt-body7_420e-256x192-026a1439_20230504.zip"
+yolo_pose_model="pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
+yolo_pose_sha256="eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9"
+yolo_pose_url="https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n-pose.pt"
 scrfd_batch_model="pipeline/src/smartcampus/face/models/scrfd_10g_320_batch.onnx"
 scrfd_batch_sha256="875763ba0b0725de5097f2bf2900fb3690667f53ab0f642a0ad31f94581483f8"
 # Pin the exact upstream repository revision as well as the file SHA so model
@@ -37,33 +37,27 @@ test -f pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt || {
   exit 32
 }
 
-ensure_rtmpose_model() {
-  if [[ -f "$rtmpose_model" ]]; then
-    echo "$rtmpose_sha256  $rtmpose_model" | sha256sum --check --status || {
-      echo "Existing RTMPose artifact failed SHA-256 verification: $rtmpose_model" >&2
+ensure_yolo_pose_model() {
+  if [[ -f "$yolo_pose_model" ]]; then
+    echo "$yolo_pose_sha256  $yolo_pose_model" | sha256sum --check --status || {
+      echo "Existing YOLO pose artifact failed SHA-256 verification: $yolo_pose_model" >&2
       exit 33
     }
     return
   fi
 
-  local temp_dir archive source
-  temp_dir="$(mktemp -d)"
-  archive="$temp_dir/rtmpose.zip"
-  echo "Downloading verified RTMPose-T production artifact"
-  curl --fail --location --silent --show-error "$rtmpose_archive_url" --output "$archive"
-  unzip -q "$archive" -d "$temp_dir/extracted"
-  source="$(find "$temp_dir/extracted" -type f -name end2end.onnx -print -quit)"
-  test -n "$source" || {
-    echo "RTMPose archive did not contain end2end.onnx" >&2
+  local temp_file
+  mkdir -p "$(dirname "$yolo_pose_model")"
+  temp_file="$(mktemp "$(dirname "$yolo_pose_model")/.yolo-pose.XXXXXX")"
+  echo "Downloading verified YOLO26n-pose production artifact"
+  curl --fail --location --silent --show-error "$yolo_pose_url" --output "$temp_file"
+  echo "$yolo_pose_sha256  $temp_file" | sha256sum --check --status || {
+    rm -f "$temp_file"
+    echo "Downloaded YOLO pose artifact failed SHA-256 verification" >&2
     exit 34
   }
-  echo "$rtmpose_sha256  $source" | sha256sum --check --status || {
-    echo "Downloaded RTMPose artifact failed SHA-256 verification" >&2
-    exit 35
-  }
-  mkdir -p "$(dirname "$rtmpose_model")"
-  install -m 0644 "$source" "$rtmpose_model"
-  rm -rf "$temp_dir"
+  install -m 0644 "$temp_file" "$yolo_pose_model"
+  rm -f "$temp_file"
 }
 
 ensure_scrfd_batch_model() {
@@ -89,12 +83,19 @@ ensure_scrfd_batch_model() {
   rm -f "$temp_file"
 }
 
-ensure_rtmpose_model
+ensure_yolo_pose_model
 ensure_scrfd_batch_model
 .venv/bin/python jetson/deploy/prepare_adaface_engine.py
 .venv/bin/python jetson/deploy/prepare_yolo_engine.py \
   --task detect \
   --output yolo26n.engine
+.venv/bin/python jetson/deploy/prepare_yolo_engine.py \
+  --task pose \
+  --model "$yolo_pose_model" \
+  --imgsz 640 \
+  --batch 1 \
+  --static \
+  --output yolo26n-pose.engine
 
 trap - EXIT
 restore_service

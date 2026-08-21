@@ -197,9 +197,9 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     if args.topdown_pose_model is not None:
         if detector_task != "detect":
             raise ValueError("--topdown-pose-model requires --detector-task detect")
-        from smartcampus.person.rtmpose_topdown import RTMPoseTopDownTracker
+        from smartcampus.person.rtmpose_topdown import TopDownPoseTracker
 
-        tracker = RTMPoseTopDownTracker(
+        tracker = TopDownPoseTracker(
             tracker,
             pose_model=args.topdown_pose_model.expanduser().resolve(),
             pose_input=(int(args.topdown_pose_input[0]), int(args.topdown_pose_input[1])),

@@ -260,21 +260,28 @@ def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() ->
     assert "prepare_adaface_engine.py" in prepare
     assert "prepare_yolo_engine.py" in prepare
     assert "pipeline/src/smartcampus/person/models/yolo26n.pt" in prepare
-    assert "pipeline/src/smartcampus/person/models/rtmpose-t-body7-256x192.onnx" in prepare
-    assert "a6c2f6a3896a4d51131d14d7a80a3d08b50f559af5a58a45d5b098aef510a70f" in prepare
+    assert "pipeline/src/smartcampus/person/models/yolo26n-pose.pt" in prepare
+    assert "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9" in prepare
     assert "sha256sum --check --status" in prepare
     assert "pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt" in prepare
     assert "--task detect" in prepare
     assert "--output yolo26n.engine" in prepare
+    assert "--task pose" in prepare
+    assert "--imgsz 640" in prepare
+    assert "--batch 1" in prepare
+    assert "--static" in prepare
+    assert "--output yolo26n-pose.engine" in prepare
 
 
 def test_readiness_check_checks_required_canonical_models() -> None:
     readiness = (ROOT / "jetson/services/check_readiness.py").read_text(encoding="utf-8")
 
     assert "CANONICAL_ADAFACE_MODEL_SOURCE" in readiness
+    assert "CANONICAL_TOPDOWN_POSE_ENGINE" in readiness
     assert "CANONICAL_TOPDOWN_POSE_MODEL_SOURCE" in readiness
     assert 'ROOT_DIR / CANONICAL_ADAFACE_MODEL_SOURCE' in readiness
     assert 'ROOT_DIR / CANONICAL_TOPDOWN_POSE_MODEL_SOURCE' in readiness
+    assert 'ROOT_DIR / CANONICAL_TOPDOWN_POSE_ENGINE' in readiness
     assert 'ROOT_DIR / "models" / "face"' not in readiness
     assert '_missing_model_files(report["models"])' in readiness
     assert '"model_failures": model_failures' in readiness

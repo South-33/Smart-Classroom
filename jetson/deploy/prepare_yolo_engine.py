@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 from pathlib import Path
 import shutil
 import sys
@@ -33,6 +35,47 @@ def _positive_int(value: str) -> int:
     return parsed
 
 
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _manifest(args: argparse.Namespace, model_path: Path) -> dict[str, Any]:
+    import ultralytics
+
+    try:
+        import tensorrt as trt
+
+        tensorrt_version = trt.__version__
+    except ImportError:
+        tensorrt_version = None
+    return {
+        "schema_version": 1,
+        "task": str(args.task),
+        "source_sha256": _sha256(model_path),
+        "imgsz": int(args.imgsz),
+        "batch": int(args.batch),
+        "dynamic": bool(args.dynamic),
+        "precision": "fp16",
+        "ultralytics_version": str(ultralytics.__version__),
+        "tensorrt_version": tensorrt_version,
+    }
+
+
+def _current(output_path: Path, expected: dict[str, Any]) -> bool:
+    manifest_path = output_path.with_suffix(output_path.suffix + ".json")
+    if not output_path.is_file() or not manifest_path.is_file():
+        return False
+    try:
+        actual = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return all(actual.get(key) == value for key, value in expected.items())
+
+
 def _export_engine(args: argparse.Namespace) -> Path:
     try:
         from ultralytics import YOLO
@@ -51,9 +94,11 @@ def _export_engine(args: argparse.Namespace) -> Path:
     if not output_path.is_absolute():
         output_path = ROOT_DIR / output_path
 
-    if output_path.exists() and not args.force:
-        print(f"engine already exists: {output_path}")
-        print("pass --force to rebuild it")
+    if not model_path.is_file():
+        raise FileNotFoundError(f"YOLO source model is missing: {model_path}")
+    expected = _manifest(args, model_path)
+    if not args.force and _current(output_path, expected):
+        print(f"TensorRT engine already current: {output_path}")
         return output_path
 
     model = YOLO(str(model_path), task=args.task)
@@ -77,6 +122,18 @@ def _export_engine(args: argparse.Namespace) -> Path:
         if output_path.exists():
             output_path.unlink()
         shutil.move(str(exported), str(output_path))
+    manifest_path = output_path.with_suffix(output_path.suffix + ".json")
+    manifest_path.write_text(
+        json.dumps(
+            {
+                **expected,
+                "engine_bytes": output_path.stat().st_size,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     print(f"engine ready: {output_path}")
     return output_path
 
@@ -84,7 +141,7 @@ def _export_engine(args: argparse.Namespace) -> Path:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Build a Jetson-local TensorRT detector artifact. Production policy "
+            "Build a Jetson-local TensorRT YOLO artifact. Production policy "
             "always comes from tracked config.json; this command never rewrites it."
         )
     )
@@ -92,7 +149,7 @@ def parse_args() -> argparse.Namespace:
         "--task",
         choices=("detect", "pose"),
         default=CANONICAL_YOLO_TASK,
-        help="Ultralytics task. Pose is an explicit experiment/rollback artifact.",
+        help="Ultralytics task.",
     )
     parser.add_argument("--model", help="Source YOLO .pt model path. Defaults from --task.")
     parser.add_argument("--output", help="Destination .engine path. Defaults beside the source model.")

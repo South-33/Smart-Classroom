@@ -46,6 +46,7 @@ from ..face.identity import EnrollmentRegistry
 from ..jetson_performance import JetsonPerformanceLease
 from ..pipeline_contract import (
     CANONICAL_FACE_PATH_MODE,
+    CANONICAL_TOPDOWN_POSE_BACKEND,
     CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
     CANONICAL_YOLO_TASK,
 )
@@ -1259,6 +1260,11 @@ class ProductionEngine:
             }
         assert self._status_metric_cache is not None
         model_config = None if self.config is None else self.config.model
+        configured_pose_backend = (
+            CANONICAL_TOPDOWN_POSE_BACKEND
+            if model_config is None
+            else model_config.topdown_pose_backend
+        )
         streams: dict[str, Any] = {}
         for slot_id, stream in self.streams.items():
             cached_stream = self._status_metric_cache["streams"][slot_id]
@@ -1315,14 +1321,23 @@ class ProductionEngine:
                 else getattr(self.tracker, "detector_runtime_artifact", None)
             ),
             "human_pose_backend": (
-                "rtmpose_topdown"
-                if model_config is None or model_config.topdown_pose_model is not None
-                else "yolo_pose"
+                configured_pose_backend
+                if self.tracker is None
+                else getattr(
+                    self.tracker,
+                    "pose_backend",
+                    "yolo_pose" if getattr(self.tracker, "task", None) == "pose" else None,
+                )
             ),
             "topdown_pose_model": (
                 CANONICAL_TOPDOWN_POSE_MODEL_SOURCE
                 if model_config is None
                 else model_config.topdown_pose_model
+            ),
+            "topdown_pose_runtime_artifact": (
+                None
+                if self.tracker is None or not hasattr(self.tracker, "pose")
+                else getattr(self.tracker.pose, "runtime_artifact", None)
             ),
             "pose_gate_floor_ratio_by_slot": (
                 None

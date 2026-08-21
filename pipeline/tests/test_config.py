@@ -21,8 +21,10 @@ def test_empty_payload_uses_production_defaults() -> None:
     assert config.model.yolo_task == "detect"
     assert config.model.tracker == "pipeline/src/smartcampus/person/fasttrack.yaml"
     assert config.model.detector_max_side == 640
-    assert config.model.topdown_pose_model == "pipeline/src/smartcampus/person/models/rtmpose-t-body7-256x192.onnx"
-    assert config.model.topdown_pose_input == (192, 256)
+    assert config.model.topdown_pose_backend == "yolo_atlas"
+    assert config.model.topdown_pose_model == "pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
+    assert config.model.topdown_pose_engine_path == "yolo26n-pose.engine"
+    assert config.model.topdown_pose_input == (640, 640)
     assert config.model.topdown_detect_every == 1
     assert config.model.topdown_pose_schedule == "all"
     assert config.model.topdown_pose_cache_frames == 2
@@ -55,6 +57,7 @@ def test_topdown_pose_is_an_explicit_detect_task_opt_in() -> None:
                 "yolo_model": "yolo26n-detect.engine",
                 "yolo_task": "detect",
                 "tracker": "custom/tracker.yaml",
+                "topdown_pose_backend": "rtmpose",
                 "topdown_pose_model": "rtmpose-t.onnx",
                 "topdown_pose_input": [192, 256],
                 "topdown_detect_every": 2,
@@ -83,6 +86,7 @@ def test_load_config_resolves_model_paths_but_preserves_ultralytics_aliases(
                 "model": {
                     "yolo_model": "yolo26n.engine",
                     "tracker": "configs/tracker.yaml",
+                    "topdown_pose_backend": "rtmpose",
                     "topdown_pose_model": "models/pose/rtmpose-t.onnx",
                     "yolo_task": "detect",
                     "adaface_model_path": "custom/face/adaface.pt",

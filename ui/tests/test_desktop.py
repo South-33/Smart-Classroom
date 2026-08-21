@@ -57,6 +57,22 @@ def test_preview_overlay_toggle_sends_render_only_control(tmp_path: Path) -> Non
         app.processEvents()
 
 
+def test_preview_overlay_controls_live_in_tab_toolbar(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = DesktopWindow(ipc_dir=tmp_path / "ipc")
+    try:
+        window.resize(1600, 900)
+        window.show()
+        app.processEvents()
+        corner = window.tabs.cornerWidget(Qt.TopRightCorner)
+        assert corner is not None
+        assert all(corner.isAncestorOf(checkbox) for checkbox in window.preview_overlay_checks.values())
+        assert window.tabs.tabBar().width() >= window.tabs.tabBar().sizeHint().width()
+    finally:
+        window.close()
+        app.processEvents()
+
+
 def test_preview_overlay_pending_state_ignores_stale_status(tmp_path: Path) -> None:
     app = QApplication.instance() or QApplication([])
     window = DesktopWindow(ipc_dir=tmp_path / "ipc")
@@ -175,6 +191,7 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
                 "streams": {"A": stream, "B": stream},
                 "health": {
                     "global_stages": stages,
+                    "human_pose_backend": "yolo_atlas",
                     "batching_ratio": 1.0,
                     "target_pair_fps": 30.0,
                     "uptime_seconds": 60.0,
@@ -217,7 +234,7 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
 
         model_value, model_detail = window.metrics["stage_model"]
         assert "9.2 ms" in model_value.text()
-        assert "RTMPose" in model_detail.text()
+        assert "YOLO pose atlas" in model_detail.text()
         assert "other" in model_detail.text()
 
         recording_value, recording_detail = window.metrics["stage_recording"]

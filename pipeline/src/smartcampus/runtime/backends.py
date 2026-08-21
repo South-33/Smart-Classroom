@@ -45,15 +45,30 @@ def create_person_tracker(
 
     from ..person.rtmpose_topdown import (
         INSIDE_POSE_BOTTOM_EDGE_RATIO,
-        RTMPoseTopDownTracker,
+        TopDownPoseTracker,
     )
 
     pose_gate_floor_ratios = {
         int(index): INSIDE_POSE_BOTTOM_EDGE_RATIO for index in inside_stream_indices
     }
-    return RTMPoseTopDownTracker(
+    pose_runner = None
+    pose_model = config.model.topdown_pose_model
+    if config.model.topdown_pose_backend == "yolo_atlas":
+        from ..person.yolo_pose_atlas import YoloPoseAtlasRunner
+
+        pose_runner = YoloPoseAtlasRunner(
+            preferred_runtime_artifact(
+                config.model.topdown_pose_model,
+                config.model.topdown_pose_engine_path,
+            ),
+            input_size=config.model.topdown_pose_input,
+        )
+        pose_model = None
+
+    return TopDownPoseTracker(
         base,
-        pose_model=config.model.topdown_pose_model,
+        pose_model=pose_model,
+        pose_runner=pose_runner,
         pose_input=config.model.topdown_pose_input,
         detect_every=config.model.topdown_detect_every,
         pose_schedule=config.model.topdown_pose_schedule,

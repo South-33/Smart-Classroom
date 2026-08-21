@@ -12,7 +12,9 @@ from smartcampus.pipeline_contract import (
     CANONICAL_FACE_PATH_MODE,
     CANONICAL_TOPDOWN_ADAPTIVE_CONFIRM,
     CANONICAL_TOPDOWN_DETECT_EVERY,
+    CANONICAL_TOPDOWN_POSE_BACKEND,
     CANONICAL_TOPDOWN_POSE_CACHE_FRAMES,
+    CANONICAL_TOPDOWN_POSE_ENGINE,
     CANONICAL_TOPDOWN_POSE_INPUT,
     CANONICAL_TOPDOWN_POSE_MODEL_NAME,
     CANONICAL_TOPDOWN_POSE_SCHEDULE,
@@ -22,6 +24,7 @@ from smartcampus.pipeline_contract import (
     canonical_pipeline_issues,
     check_config_payload,
     detector_model_matches_contract,
+    topdown_pose_engine_matches_contract,
     topdown_pose_model_matches_contract,
     tracker_config_matches_contract,
 )
@@ -33,7 +36,9 @@ def _canonical_kwargs() -> dict[str, object]:
         "yolo_task": CANONICAL_YOLO_TASK,
         "detector_max_side": CANONICAL_DETECTOR_MAX_SIDE,
         "tracker": CANONICAL_TRACKER_CONFIG,
+        "topdown_pose_backend": CANONICAL_TOPDOWN_POSE_BACKEND,
         "topdown_pose_model": f"pipeline/src/smartcampus/person/models/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}",
+        "topdown_pose_engine_path": CANONICAL_TOPDOWN_POSE_ENGINE,
         "topdown_pose_input": CANONICAL_TOPDOWN_POSE_INPUT,
         "topdown_detect_every": CANONICAL_TOPDOWN_DETECT_EVERY,
         "topdown_pose_schedule": CANONICAL_TOPDOWN_POSE_SCHEDULE,
@@ -59,7 +64,9 @@ def test_contract_accepts_portable_and_jetson_artifacts() -> None:
     assert topdown_pose_model_matches_contract(
         f"/home/jetson/SmartCampus/pipeline/src/smartcampus/person/models/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}"
     )
-    assert not topdown_pose_model_matches_contract("rtmpose-s-body7-256x192.onnx")
+    assert not topdown_pose_model_matches_contract("rtmpose-t-body7-256x192.onnx")
+    assert topdown_pose_engine_matches_contract("/home/jetson/SmartCampus/yolo26n-pose.engine")
+    assert not topdown_pose_engine_matches_contract("/home/jetson/SmartCampus/yolo26n-pose-416.engine")
     assert adaface_model_matches_contract(CANONICAL_ADAFACE_MODEL_SOURCE)
     assert not adaface_model_matches_contract(
         "pipeline/src/smartcampus/face/models/adaface_ir101_ms1mv2.pt"
@@ -103,7 +110,9 @@ def test_old_pose_pipeline_is_reported_as_noncanonical() -> None:
         yolo_model="pipeline/src/smartcampus/person/models/yolo26n-pose.pt",
         yolo_task="pose",
         tracker="pipeline/src/smartcampus/person/archive/tracker_configs/bytetrack.yaml",
+        topdown_pose_backend="rtmpose",
         topdown_pose_model=None,
+        topdown_pose_engine_path=None,
     )
 
     issues = canonical_pipeline_issues(**kwargs)
@@ -111,7 +120,9 @@ def test_old_pose_pipeline_is_reported_as_noncanonical() -> None:
     assert any("detector model" in issue for issue in issues)
     assert any("yolo task" in issue for issue in issues)
     assert any("tracker" in issue for issue in issues)
+    assert any("topdown_pose_backend" in issue for issue in issues)
     assert any("topdown pose model" in issue for issue in issues)
+    assert any("topdown pose engine" in issue for issue in issues)
 
 
 def test_topdown_schedule_regression_is_reported_as_noncanonical() -> None:

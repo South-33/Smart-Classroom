@@ -164,10 +164,10 @@ Do not use `torch.cuda.empty_cache()` or full garbage collection in the frame lo
 The live path is:
 
 ```text
-YOLO26n Detect -> FastTracker -> RTMPose-T -> pose face crop -> AdaFace
+YOLO26n Detect -> FastTracker -> 640x640 YOLO26n-pose atlas -> pose face crop -> AdaFace
 ```
 
-`jetson/deploy/prepare_models.sh` prepares the device-local model artifacts used by root `config.json`. It must not create another production config.
+`jetson/deploy/prepare_models.sh` prepares the device-local model artifacts used by root `config.json`, including the static B1 TensorRT `yolo26n-pose.engine`. It must not create another production config.
 
 Phone enrollment uses SCRFD only for the seven guided enrollment frames. The browser uploads a source JPEG and a max-720px processing copy. R2 verifies the source before enrollment can commit. The Jetson normally downloads the small derivative and retries from the verified source when needed.
 

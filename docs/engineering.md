@@ -23,7 +23,7 @@ Do not add FIFO buffering or wait across camera ticks to fill larger model batch
 The live human path is:
 
 ```text
-YOLO26n Detect -> FastTracker -> doorway-local RTMPose-T -> face opportunity -> deferred AdaFace
+YOLO26n Detect -> FastTracker -> doorway-local YOLO26n-pose atlas -> face opportunity -> deferred AdaFace
 ```
 
 The inside pose gate belongs after tracking. Filtering people before FastTracker reduced the rear-person overlap result on session4 from 11 of 13 exact two-person frames to 5 of 13. The earlier broad overlap-neighbor expansion reached 6 of 13 and still was not good enough; keep any rear-person expansion narrow and non-transitive.
@@ -32,17 +32,17 @@ The inside direct pose gate requires the tracked box to reach the bottom ~1% of 
 
 Detector side `640` is intentional. `608` lost the rear overlap track.
 
-### RTMPose runs on original camera pixels
+### The pose atlas runs on original camera pixels
 
-Pose crops come from the 1920x1080 decoded frame, not the detector resize.
+Pose crops come from the 1920x1080 decoded frame, not the detector resize. The detector/tracker owns person existence and track identity; YOLO-pose only supplies landmarks for those known tracks.
 
-RTMPose-T uses fixed CUDA graph runners for B1, B2, B4, and B8, then greedily chunks whatever work is ready. Do not delay a camera pair to fill a pose batch. Larger exact graph sets worked but made startup and memory noticeably worse.
+Eligible boxes from both cameras are packed immediately into one fixed 640x640 atlas, with 5% context, 6 px gutters, aspect-preserving resize, and deterministic grids up to 16 people. The Jetson uses a static B1 TensorRT `yolo26n-pose.engine`. Do not delay a camera pair to fill the atlas; if a pathological tick exceeds 16 pose jobs, process the next bounded atlas immediately rather than queueing camera work.
 
-Do not switch RTMPose to TensorRT EP FP16. Same-crop checks produced large landmark errors. TensorRT EP FP32 was correct but did not produce a useful speed gain. Dynamic ORT batching also had severe latency spikes.
+YOLO-pose runs at detector confidence `0.01` because the upstream YOLO26n/FastTracker result already establishes that each tile is a person. Pose-model boxes are used only to choose the best result inside a tile and never replace the tracked person box. The downstream landmark confidence floor remains `0.45` for face geometry.
 
 ### Recognition waits for observation slack
 
-RTMPose first produces a cheap face opportunity. Each track keeps its best pending opportunity. AdaFace drains at most one ready B2 batch when no fresher A+B pair is waiting.
+The pose atlas first produces a cheap face opportunity. Each track keeps its best pending opportunity. AdaFace drains at most one ready B2 batch when no fresher A+B pair is waiting.
 
 AdaFace B2 is the live sweet spot. B3 and B4 improve per-face throughput but take too much hard-scene slack. B1 remains the fallback for one face.
 
@@ -99,7 +99,8 @@ Person-height reporting uses original-frame buckets `>400`, `250-400`, `150-250`
 
 - Cached session4 detections with the locked FastTracker produced 11 of 13 exact two-person overlap frames. TrackTrack was slower and worse on the same boxes.
 - Current FastTracker and ByteTrack usually keep an ID through roughly 0.5 to 1.0 seconds of controlled detector dropout. Both usually fail around 2 seconds with their normal buffers.
-- RTMPose B8 measured about 25.9 ms p95 for eight crops versus about 28.4 ms as B4+B4, with negligible checked landmark differences.
+- On the labelled crowded eight-person pose subset, the 640 atlas reached about 98.3% visible-face PCK@5% versus about 95.6% for the RTMPose-T reference. On session2 identity replay it produced 121 accepted target frames versus 122 for RTMPose-T, with first acceptance one frame later.
+- On the final static-TensorRT integrated mixed high-crowd replay, the 640 atlas kept cycle p95 at about 28.1 ms where RTMPose-T had reached about 49.1 ms. The intentionally extreme two-camera crowd measured about 39.6 ms p95; pose itself was only about 12.4 ms p95 there, so that hard-limit miss is now mostly detector/tracker work rather than pose scaling.
 - AdaFace device p50 was about 8.95, 10.36, 16.09, and 17.45 ms for B1 through B4. That is why live recognition stops at B2.
 - The prepared YOLO B2 path removed host stacking and conversion allocations. Canonical B2 measured about 7.83 ms p50 and 8.17 ms p95 with about 0.95 ms of prepared-input work.
 - The clean 960x540 recording resize is the current quality and cost compromise. Integrated resize was about 1.1 ms p50 and 1.7 ms p95 per camera. 1280x720 cost several milliseconds per camera.
@@ -122,6 +123,8 @@ Absolute benchmark numbers age. Rerun the current validation command before maki
 | Parallel A/B tracker thread pool | Not promoted. Tails were noisy and median did not improve. | The tracker implementation changes materially. |
 | YOLO temporal B4 | Not promoted. Small compute saving for more buffering and ordering state. | A larger measured gain justifies the extra state. |
 | Detector side 608 | Rejected. Rear overlap person regressed. | Detector behavior changes and the overlap dataset passes. |
+| 416 pose atlas | Not promoted. It was cheaper per forward but needed another forward sooner; 640 with up to 16 known tracks gave the better integrated crowd tail. | A different pose model changes the size/capacity trade. |
+| YOLO-pose AdaFace crop retune | Not promoted. A 15-point crop-scale/vertical-offset sweep found only tiny aggregate gains and no cross-session winner; the strongest aggregate candidate hurt the session2 low-score tail versus the canonical ArcFace geometry. | Multi-identity held-out evidence shows a consistent score/margin gain. |
 | Hardware `nvjpegdec` for the ELP | Rejected on current hardware. The physical stream did not negotiate reliably. | A new camera or Jetson image changes that boundary. |
 | OpenCV V4L2 MJPEG capture | Rejected. Physical A/B cadence was lower than GStreamer. | The camera stack changes. |
 | RTMPose TensorRT EP FP16 | Rejected. Landmark error tails were unacceptable. | A new runtime or export proves same-crop parity. |

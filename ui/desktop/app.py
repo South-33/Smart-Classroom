@@ -232,6 +232,25 @@ QCheckBox::indicator:checked {
     background: #14b8a6;
     border-color: #14b8a6;
 }
+QWidget#overlayControls {
+    background: #0d151e;
+    border: 1px solid #1c2b3a;
+    border-radius: 4px;
+}
+QCheckBox#overlayToggle {
+    color: #a8bac7;
+    spacing: 3px;
+    font-size: 11px;
+}
+QCheckBox#overlayToggle::indicator {
+    height: 12px;
+    width: 12px;
+}
+QPushButton[toolbar="true"] {
+    min-height: 26px;
+    padding: 1px 5px;
+    font-size: 11.5px;
+}
 QTabWidget::pane {
     background: #0b1219;
     border: 1px solid #1c2b3a;
@@ -242,8 +261,8 @@ QTabBar::tab {
     background: #0f1721;
     border: 1px solid #1c2b3a;
     color: #718797;
-    min-width: 95px;
-    padding: 8px 14px;
+    min-width: 70px;
+    padding: 8px 8px;
     font-weight: 600;
 }
 QTabBar::tab:selected {
@@ -349,6 +368,17 @@ def _short_camera_name(value: Any) -> str:
     if name.endswith(" Camera"):
         name = name[: -len(" Camera")].strip()
     return name or "waiting"
+
+
+def _pose_backend_label(value: Any) -> str:
+    backend = str(value or "").strip().lower()
+    if backend == "yolo_atlas":
+        return "YOLO pose atlas"
+    if backend in {"rtmpose", "rtmpose_topdown"}:
+        return "RTMPose"
+    if backend == "yolo_pose":
+        return "YOLO pose"
+    return "Pose"
 
 
 def _live_exposure_control_values(exposure: dict[str, Any]) -> dict[str, Any]:
@@ -509,23 +539,7 @@ class DesktopWindow(QMainWindow):
         preview_layout = QVBoxLayout(preview_column)
         preview_layout.setContentsMargins(0, 0, 0, 0)
         preview_layout.setSpacing(8)
-        overlay_row = QWidget()
-        overlay_layout = QHBoxLayout(overlay_row)
-        overlay_layout.setContentsMargins(2, 0, 2, 0)
-        overlay_layout.setSpacing(10)
-        overlay_layout.addWidget(QLabel("OVERLAYS", objectName="metricTitle"))
         self.preview_overlay_checks: dict[str, QCheckBox] = {}
-        for name, label_text in (("boxes", "Boxes"), ("pose", "Pose"), ("labels", "Names")):
-            checkbox = QCheckBox(label_text)
-            checkbox.setToolTip("Preview rendering only; inference keeps running")
-            checkbox.setChecked(True)
-            checkbox.stateChanged.connect(
-                lambda _state, overlay=name: self._preview_overlay_changed(overlay)
-            )
-            overlay_layout.addWidget(checkbox)
-            self.preview_overlay_checks[name] = checkbox
-        overlay_layout.addStretch(1)
-        preview_layout.addWidget(overlay_row)
 
         self.preview_labels: dict[str, QLabel] = {}
         self.preview_captions: dict[str, QLabel] = {}
@@ -549,15 +563,29 @@ class DesktopWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.addTab(self._diagnostics_tab(), "Health")
         self.trace_tab_index = self.tabs.addTab(self._trace_tab(), "Trace")
-        self.camera_tab_index = self.tabs.addTab(self._camera_tab(), "Camera controls")
+        self.camera_tab_index = self.tabs.addTab(self._camera_tab(), "Cameras")
         self.tabs.addTab(self._identity_tab(), "Enrollment")
         self.tabs.currentChanged.connect(self._tab_changed)
         self.tabs.setMinimumWidth(520)
-        service_controls = QWidget()
-        service_layout = QHBoxLayout(service_controls)
-        service_layout.setContentsMargins(6, 0, 0, 0)
-        service_layout.setSpacing(6)
-        terminal_preview = QPushButton("Terminal preview")
+        overlay_controls = QWidget(objectName="overlayControls")
+        overlay_layout = QHBoxLayout(overlay_controls)
+        overlay_layout.setContentsMargins(4, 2, 4, 2)
+        overlay_layout.setSpacing(4)
+        for name, label_text in (("boxes", "Boxes"), ("pose", "Pose"), ("labels", "Names")):
+            checkbox = QCheckBox(label_text, objectName="overlayToggle")
+            checkbox.setToolTip("Preview rendering only; inference keeps running")
+            checkbox.setChecked(True)
+            checkbox.stateChanged.connect(
+                lambda _state, overlay=name: self._preview_overlay_changed(overlay)
+            )
+            overlay_layout.addWidget(checkbox)
+            self.preview_overlay_checks[name] = checkbox
+        top_controls = QWidget()
+        top_layout = QHBoxLayout(top_controls)
+        top_layout.setContentsMargins(4, 0, 0, 0)
+        top_layout.setSpacing(4)
+        top_layout.addWidget(overlay_controls)
+        terminal_preview = QPushButton("LCD")
         terminal_preview.setToolTip("Open a read-only mirror of the physical 600x1024 terminal")
         terminal_preview.clicked.connect(self._show_terminal_preview)
         start = QPushButton("Start")
@@ -568,11 +596,15 @@ class DesktopWindow(QMainWindow):
         stop.clicked.connect(lambda: self._run_service("stop"))
         restart = QPushButton("Restart")
         restart.clicked.connect(lambda: self._run_service("restart"))
-        service_layout.addWidget(terminal_preview)
-        service_layout.addWidget(start)
-        service_layout.addWidget(stop)
-        service_layout.addWidget(restart)
-        self.tabs.setCornerWidget(service_controls, Qt.TopRightCorner)
+        for button in (terminal_preview, start, stop, restart):
+            button.setProperty("toolbar", True)
+        for button, width in ((terminal_preview, 38), (start, 50), (stop, 50), (restart, 62)):
+            button.setFixedWidth(width)
+        top_layout.addWidget(terminal_preview)
+        top_layout.addWidget(start)
+        top_layout.addWidget(stop)
+        top_layout.addWidget(restart)
+        self.tabs.setCornerWidget(top_controls, Qt.TopRightCorner)
         content_splitter.addWidget(preview_column)
         content_splitter.addWidget(self.tabs)
         content_splitter.setStretchFactor(0, 1)
@@ -753,12 +785,12 @@ class DesktopWindow(QMainWindow):
                     ("yolo_pre", "YOLO CUDA input prep", "ms", "Caller wall to enqueue/upload + BGR→RGB + HWC→CHW + FP16 normalize. Queued GPU work may finish inside the following synchronous TRT bucket; resize is already done above."),
                     ("yolo_infer", "YOLO TensorRT inference", "ms", "TensorRT detector execution for the B2 camera batch."),
                     ("yolo_post", "YOLO result decode/filter", "ms", "Copy/filter compact end-to-end detections after TensorRT."),
-                    ("pose_decode", "RTMPose total", "ms", "Total top-down pose contribution including preprocess, accelerator inference, postprocess, and base result decode."),
-                    ("pose_pre", "RTMPose preprocess", "ms", "Crop/warp/input preparation for fresh pose instances."),
-                    ("pose_infer", "RTMPose accelerator", "ms", "CUDA/ONNX pose inference for fresh instances."),
-                    ("pose_post", "RTMPose postprocess", "ms", "Pose output decode/mapping after accelerator execution."),
-                    ("pose_fresh", "RTMPose fresh instances", "count", "Fresh person crops sent through RTMPose in the batch."),
-                    ("pose_cached", "RTMPose cached instances", "count", "Tracks reusing a recent pose result instead of another accelerator call."),
+                    ("pose_decode", "Pose total", "ms", "Total top-down pose contribution including preprocess, accelerator inference, postprocess, and base result decode."),
+                    ("pose_pre", "Pose preprocess", "ms", "Atlas/crop/input preparation for fresh pose instances."),
+                    ("pose_infer", "Pose accelerator", "ms", "Accelerator inference for fresh pose instances."),
+                    ("pose_post", "Pose postprocess", "ms", "Pose output decode and mapping back to tracked people."),
+                    ("pose_fresh", "Fresh pose instances", "count", "Tracked people sent through the active pose backend in the batch."),
+                    ("pose_cached", "Cached pose instances", "count", "Tracks reusing a recent pose result instead of another accelerator call."),
                     ("tracking", "Person tracking", "ms", "Per-stream tracker update after detector output."),
                     ("recognition_prepare", "Recognition prepare", "ms", "Face opportunity/crop preparation across both streams."),
                     ("inline_adaface", "Inline AdaFace", "ms", "Synchronous/direct-path embedding; production pose mode should usually be near zero."),
@@ -1469,10 +1501,11 @@ class DesktopWindow(QMainWindow):
         det_cur = metric_value("detection_count")
         pose_fresh = metric_value("pose_fresh_count")
         pose_cached = metric_value("pose_cached_count")
+        pose_backend = _pose_backend_label(health.get("human_pose_backend"))
         self._metric(
             "stage_model",
             f"{v(f'{model_cur:.1f} ms')}{SEP}{sec(f'{det_cur:.1f} persons/batch')}",
-            f"YOLO {v(f'{yolo_cur:.1f}')} + RTMPose {v(f'{pose_cur:.1f}')} ({pose_fresh:.0f} fresh/{pose_cached:.0f} cached) + "
+            f"YOLO {v(f'{yolo_cur:.1f}')} + {pose_backend} {v(f'{pose_cur:.1f}')} ({pose_fresh:.0f} fresh/{pose_cached:.0f} cached) + "
             f"tracker {v(f'{tracking_cur:.1f}')} + rec prep {v(f'{rec_prepare_cur:.1f}')} + AdaFace {v(f'{inline_ada_cur:.1f}')} + "
             f"resolve {v(f'{rec_resolve_cur:.1f}')} + other {v(f'{model_other_cur:.1f}')} ms",
         )

@@ -619,8 +619,8 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
     assert status["health"]["yolo_runtime"] is None
     assert status["health"]["yolo_runtime_artifact"] is None
     assert status["health"]["board_power_w"] is None
-    assert status["health"]["human_pose_backend"] == "rtmpose_topdown"
-    assert status["health"]["topdown_pose_model"] == "pipeline/src/smartcampus/person/models/rtmpose-t-body7-256x192.onnx"
+    assert status["health"]["human_pose_backend"] == "yolo_atlas"
+    assert status["health"]["topdown_pose_model"] == "pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
     assert status["passage"]["enabled"] is False
 
 

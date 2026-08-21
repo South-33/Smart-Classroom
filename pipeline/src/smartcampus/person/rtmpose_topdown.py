@@ -46,6 +46,8 @@ class RTMPoseCudaRunner:
     come from the original decoded camera frame.
     """
 
+    backend_name = "rtmpose_topdown"
+
     def __init__(
         self,
         model_path: str | Path,
@@ -331,8 +333,8 @@ POSE_GATE_NEIGHBOR_MARGIN_RATIO = 0.15
 POSE_GATE_FRONT_TOP_BAND_RATIO = 0.25
 
 
-class RTMPoseTopDownTracker:
-    """Canonical detector/tracker adapter plus batched RTMPose-T.
+class TopDownPoseTracker:
+    """Detector/tracker adapter plus a gated top-down pose runner.
 
     Detection cadence and pose cadence remain configurable for experiments.
     Production runs both every pair. Only doorway-relevant ROIs are posed on
@@ -343,7 +345,8 @@ class RTMPoseTopDownTracker:
         self,
         base_tracker: UltralyticsBatchedByteTracker,
         *,
-        pose_model: str | Path,
+        pose_model: str | Path | None = None,
+        pose_runner: Any | None = None,
         pose_input: tuple[int, int] = (192, 256),
         detect_every: int = 2,
         pose_schedule: str = "skip",
@@ -352,7 +355,7 @@ class RTMPoseTopDownTracker:
         pose_gate_floor_ratios: dict[int, float | None] | None = None,
     ) -> None:
         if getattr(base_tracker, "task", None) != "detect":
-            raise ValueError("RTMPoseTopDownTracker requires a detect-task base tracker")
+            raise ValueError("TopDownPoseTracker requires a detect-task base tracker")
         if detect_every < 1:
             raise ValueError("detect_every must be positive")
         if pose_schedule not in {"all", "skip"}:
@@ -360,7 +363,14 @@ class RTMPoseTopDownTracker:
         if pose_cache_frames < 0:
             raise ValueError("pose_cache_frames must be non-negative")
         self.base = base_tracker
-        self.pose = RTMPoseCudaRunner(pose_model, input_size=pose_input)
+        if pose_runner is not None and pose_model is not None:
+            raise ValueError("provide pose_runner or pose_model, not both")
+        if pose_runner is None:
+            if pose_model is None:
+                raise ValueError("pose_model is required when pose_runner is not provided")
+            pose_runner = RTMPoseCudaRunner(pose_model, input_size=pose_input)
+        self.pose = pose_runner
+        self.pose_backend = str(getattr(self.pose, "backend_name", "rtmpose"))
         self.detect_every = int(detect_every)
         self.pose_schedule = pose_schedule
         self.pose_cache_frames = int(pose_cache_frames)
@@ -580,7 +590,7 @@ class RTMPoseTopDownTracker:
         saved_detections: list[list[list[float]]] | None = None,
     ) -> list[BatchedTrackResult]:
         if suppress_detections or saved_detections is not None:
-            raise ValueError("benchmark detection overrides are unsupported by RTMPoseTopDownTracker")
+            raise ValueError("benchmark detection overrides are unsupported by TopDownPoseTracker")
         if not frames:
             return []
         if stream_indices is None:
@@ -668,6 +678,8 @@ class RTMPoseTopDownTracker:
                 fresh_keypoints,
                 strict=True,
             ):
+                if keypoints is None:
+                    continue
                 key = (stream_index, track_id)
                 fresh_poses[key] = keypoints
                 self._pose_cache[key] = _PoseCacheEntry(

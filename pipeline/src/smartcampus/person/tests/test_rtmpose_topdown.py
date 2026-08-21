@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from smartcampus.person.rtmpose_topdown import RTMPoseCudaRunner, RTMPoseTopDownTracker
+from smartcampus.person.rtmpose_topdown import RTMPoseCudaRunner, TopDownPoseTracker
 
 
 def test_cached_pose_remaps_with_track_bbox() -> None:
@@ -11,7 +11,7 @@ def test_cached_pose_remaps_with_track_bbox() -> None:
         (50.0, 50.0, 0.8),
         (90.0, 80.0, 0.7),
     )
-    remapped = RTMPoseTopDownTracker._remap_keypoints(
+    remapped = TopDownPoseTracker._remap_keypoints(
         keypoints,
         (0.0, 0.0, 100.0, 100.0),
         (100.0, 200.0, 300.0, 500.0),
@@ -25,7 +25,7 @@ def test_cached_pose_remaps_with_track_bbox() -> None:
 
 def test_cached_pose_preserves_confidence() -> None:
     keypoints = ((5.0, 5.0, 0.456),)
-    remapped = RTMPoseTopDownTracker._remap_keypoints(
+    remapped = TopDownPoseTracker._remap_keypoints(
         keypoints,
         (0.0, 0.0, 10.0, 10.0),
         (10.0, 20.0, 30.0, 40.0),
@@ -34,7 +34,7 @@ def test_cached_pose_preserves_confidence() -> None:
 
 
 def test_pose_gate_keeps_bottom_edge_and_direct_top_quarter_neighbor_only() -> None:
-    tracker = object.__new__(RTMPoseTopDownTracker)
+    tracker = object.__new__(TopDownPoseTracker)
     tracker.pose_gate_floor_ratios = {0: 0.99}
     rois = {
         1: ((700.0, 300.0, 1000.0, 1075.0), 0.9),  # touches bottom edge
@@ -62,3 +62,32 @@ def test_rtmpose_batch_plan_uses_fixed_graph_sizes() -> None:
     assert RTMPoseCudaRunner._batch_plan(10) == (8, 2)
     assert RTMPoseCudaRunner._batch_plan(11) == (8, 2, 1)
     assert RTMPoseCudaRunner._batch_plan(16) == (8, 8)
+
+
+def test_topdown_tracker_accepts_an_injected_pose_runner() -> None:
+    class Base:
+        task = "detect"
+        trackers = []
+        tracker_type = "fasttrack"
+        frame_rates = (30, 30)
+        appearance_encoder = None
+
+    class PoseRunner:
+        backend_name = "yolo_atlas"
+        forensic_trace_enabled = False
+        last_timeline = None
+        last_preprocess_worker_timelines = []
+
+        def close(self) -> None:
+            pass
+
+    runner = PoseRunner()
+    tracker = TopDownPoseTracker(
+        Base(),
+        pose_runner=runner,
+        detect_every=1,
+        pose_schedule="all",
+    )
+
+    assert tracker.pose is runner
+    assert tracker.pose_backend == "yolo_atlas"

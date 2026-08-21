@@ -11,11 +11,13 @@ CANONICAL_DETECTOR_SOURCE = "pipeline/src/smartcampus/person/models/yolo26n.pt"
 CANONICAL_YOLO_TASK = "detect"
 CANONICAL_DETECTOR_MAX_SIDE = 640
 CANONICAL_TRACKER_CONFIG = "pipeline/src/smartcampus/person/fasttrack.yaml"
-CANONICAL_TOPDOWN_POSE_MODEL_NAME = "rtmpose-t-body7-256x192.onnx"
+CANONICAL_TOPDOWN_POSE_BACKEND = "yolo_atlas"
+CANONICAL_TOPDOWN_POSE_MODEL_NAME = "yolo26n-pose.pt"
 CANONICAL_TOPDOWN_POSE_MODEL_SOURCE = (
     f"pipeline/src/smartcampus/person/models/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}"
 )
-CANONICAL_TOPDOWN_POSE_INPUT = (192, 256)
+CANONICAL_TOPDOWN_POSE_ENGINE = "yolo26n-pose.engine"
+CANONICAL_TOPDOWN_POSE_INPUT = (640, 640)
 CANONICAL_TOPDOWN_DETECT_EVERY = 1
 CANONICAL_TOPDOWN_POSE_SCHEDULE = "all"
 CANONICAL_TOPDOWN_POSE_CACHE_FRAMES = 2
@@ -47,6 +49,12 @@ def topdown_pose_model_matches_contract(model_path: str | Path | None) -> bool:
     return Path(str(model_path)).name.lower() == CANONICAL_TOPDOWN_POSE_MODEL_NAME.lower()
 
 
+def topdown_pose_engine_matches_contract(engine_path: str | Path | None) -> bool:
+    if engine_path is None:
+        return False
+    return Path(str(engine_path)).name.lower() == CANONICAL_TOPDOWN_POSE_ENGINE.lower()
+
+
 def adaface_model_matches_contract(model_path: str | Path | None) -> bool:
     if model_path is None:
         return False
@@ -59,7 +67,9 @@ def canonical_pipeline_issues(
     yolo_task: str | None,
     detector_max_side: int | None,
     tracker: str | Path | None,
+    topdown_pose_backend: str | None,
     topdown_pose_model: str | Path | None,
+    topdown_pose_engine_path: str | Path | None,
     topdown_pose_input: tuple[int, int] | list[int] | None,
     topdown_detect_every: int | None,
     topdown_pose_schedule: str | None,
@@ -81,8 +91,12 @@ def canonical_pipeline_issues(
         issues.append(f"detector_max_side must be {CANONICAL_DETECTOR_MAX_SIDE}")
     if not tracker_config_matches_contract(tracker):
         issues.append(f"tracker must be {CANONICAL_TRACKER_CONFIG!r}")
+    if str(topdown_pose_backend or "").strip().lower() != CANONICAL_TOPDOWN_POSE_BACKEND:
+        issues.append(f"topdown_pose_backend must be {CANONICAL_TOPDOWN_POSE_BACKEND!r}")
     if not topdown_pose_model_matches_contract(topdown_pose_model):
         issues.append(f"topdown pose model must be {CANONICAL_TOPDOWN_POSE_MODEL_NAME!r}")
+    if not topdown_pose_engine_matches_contract(topdown_pose_engine_path):
+        issues.append(f"topdown pose engine must be {CANONICAL_TOPDOWN_POSE_ENGINE!r}")
     if tuple(int(value) for value in (topdown_pose_input or ())) != CANONICAL_TOPDOWN_POSE_INPUT:
         issues.append(f"topdown_pose_input must be {list(CANONICAL_TOPDOWN_POSE_INPUT)}")
     if int(topdown_detect_every or 0) != CANONICAL_TOPDOWN_DETECT_EVERY:
@@ -112,7 +126,9 @@ def contract_payload() -> dict[str, Any]:
         },
         "tracking_pose": {
             "tracker": CANONICAL_TRACKER_CONFIG,
+            "pose_backend": CANONICAL_TOPDOWN_POSE_BACKEND,
             "pose_model": CANONICAL_TOPDOWN_POSE_MODEL_SOURCE,
+            "pose_engine": CANONICAL_TOPDOWN_POSE_ENGINE,
             "pose_input": list(CANONICAL_TOPDOWN_POSE_INPUT),
             "detect_every": CANONICAL_TOPDOWN_DETECT_EVERY,
             "pose_schedule": CANONICAL_TOPDOWN_POSE_SCHEDULE,
@@ -125,7 +141,7 @@ def contract_payload() -> dict[str, Any]:
         "recognition": {
             "embedding_model": CANONICAL_ADAFACE_MODEL_SOURCE,
             "face_path_mode": CANONICAL_FACE_PATH_MODE,
-            "note": "RTMPose supplies the production face crop; SCRFD is reserved for guided enrollment.",
+            "note": "The known-box YOLO pose atlas supplies the production face crop; SCRFD is reserved for guided enrollment.",
         },
     }
 
@@ -146,7 +162,9 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         yolo_task=model.get("yolo_task"),
         detector_max_side=model.get("detector_max_side"),
         tracker=model.get("tracker"),
+        topdown_pose_backend=model.get("topdown_pose_backend"),
         topdown_pose_model=model.get("topdown_pose_model"),
+        topdown_pose_engine_path=model.get("topdown_pose_engine_path"),
         topdown_pose_input=model.get("topdown_pose_input"),
         topdown_detect_every=model.get("topdown_detect_every"),
         topdown_pose_schedule=model.get("topdown_pose_schedule"),
@@ -164,7 +182,9 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
             "yolo_task": model.get("yolo_task"),
             "detector_max_side": model.get("detector_max_side"),
             "tracker": model.get("tracker"),
+            "topdown_pose_backend": model.get("topdown_pose_backend"),
             "topdown_pose_model": model.get("topdown_pose_model"),
+            "topdown_pose_engine_path": model.get("topdown_pose_engine_path"),
             "topdown_pose_input": model.get("topdown_pose_input"),
             "topdown_detect_every": model.get("topdown_detect_every"),
             "topdown_pose_schedule": model.get("topdown_pose_schedule"),
