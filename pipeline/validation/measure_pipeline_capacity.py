@@ -1194,7 +1194,10 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
     embedder: AdaFaceEmbedder | None = None
     try:
         base = UltralyticsBatchedByteTracker(
-            model_name=config.model.yolo_model,
+            model_name=preferred_runtime_artifact(
+                config.model.yolo_model,
+                config.model.yolo_engine_path,
+            ),
             tracker_name=config.model.tracker,
             confidence=config.model.person_confidence,
             task=config.model.yolo_task,
@@ -1564,7 +1567,10 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
         if "detector" in stages or "tracker" in stages:
             started = time.perf_counter()
             base = UltralyticsBatchedByteTracker(
-                model_name=config.model.yolo_model,
+                model_name=preferred_runtime_artifact(
+                config.model.yolo_model,
+                config.model.yolo_engine_path,
+            ),
                 tracker_name=config.model.tracker,
                 confidence=config.model.person_confidence,
                 task=config.model.yolo_task,
