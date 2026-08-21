@@ -296,3 +296,38 @@ def test_handoff_transition_detector_rejects_small_edge_track() -> None:
 
     assert detector.observe([small], timestamp_ms=1_000) == ()
     assert detector.flush(2_000) == ()
+
+
+def test_event_history_stays_bounded() -> None:
+    reconciler = _reconciler()
+
+    for index in range(600):
+        base_ms = 1_000.0 + index * 10_000.0
+        reconciler.observe(
+            _evidence("outside", "approach_handoff", base_ms, track_id=index * 2)
+        )
+        reconciler.observe(
+            _evidence("inside", "emerge_handoff", base_ms + 500, track_id=index * 2 + 1)
+        )
+
+    events = reconciler.events
+    assert len(events) == 500
+    # The oldest crossings were dropped; the newest are intact.
+    assert events[-1].timestamp_ms == 1_000.0 + 599 * 10_000.0 + 500
+    assert all(event.status == "confirmed" for event in events)
+
+
+def test_repeated_identity_resolution_does_not_rewalk_history() -> None:
+    reconciler = _reconciler(shadow_only=True)
+
+    reconciler.observe(_evidence("outside", "approach_handoff", 1_000))
+    reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=4))
+
+    assert reconciler.resolve_identity("A", 4, "John", timestamp_ms=1_700)
+    history_after_first = reconciler.events
+    assert history_after_first[0].identity_label == "John"
+
+    # The engine repeats this call for every accepted snapshot while the
+    # person stays visible; a repeat must be a cheap no-op.
+    assert not reconciler.resolve_identity("A", 4, "John", timestamp_ms=1_800)
+    assert reconciler.events == history_after_first

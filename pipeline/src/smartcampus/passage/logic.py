@@ -17,6 +17,11 @@ MotionState = Literal[
 PassageDirection = Literal["entry", "exit"]
 PassageStatus = Literal["pending", "confirmed", "expired", "ambiguous"]
 
+# Bounded passage history. Status shows the last 20 events and identity
+# backfill only needs recent crossings, so an appliance running for weeks must
+# not accumulate every event ever confirmed.
+MAX_EVENT_HISTORY = 500
+
 
 def doorway_position_from_image(
     bbox: Sequence[int | float],
@@ -633,7 +638,7 @@ class PassageReconciler:
             else (matched.source, evidence)
         )
         event = self._confirm(matched, source, arrival)
-        self._events.append(event)
+        self._record_event(event)
         self._recently_consumed[(source.slot_id, source.track_id)] = (
             event.timestamp_ms,
             source.state,
@@ -677,11 +682,18 @@ class PassageReconciler:
             normalized,
             timestamp_ms,
         )
-        pending = [self._enrich_event(event) for event in self._pending]
-        events = [self._enrich_event(event) for event in self._events]
-        history_changed = pending != self._pending or events != self._events
-        self._pending = pending
-        self._events = events
+        history_changed = False
+        if remembered:
+            # A track gaining its label is the only time saved history can
+            # change: observe() enriches later evidence at creation time. The
+            # engine calls resolve_identity for every accepted snapshot while a
+            # locked person stays visible, so repeat calls must not re-walk the
+            # whole history.
+            pending = [self._enrich_event(event) for event in self._pending]
+            events = [self._enrich_event(event) for event in self._events]
+            history_changed = pending != self._pending or events != self._events
+            self._pending = pending
+            self._events = events
         occupancy_changed = False
         if not self.policy.shadow_only:
             occupancy_changed = self.occupancy.resolve_identity(slot_id, track_id, normalized)
@@ -856,6 +868,12 @@ class PassageReconciler:
             candidates.append((time_cost + lateral_cost + identity_cost, pending))
         return None if not candidates else min(candidates, key=lambda item: item[0])[1]
 
+    def _record_event(self, event: PassageEvent) -> None:
+        """Append one finished event and keep the history bounded."""
+        self._events.append(event)
+        if len(self._events) > MAX_EVENT_HISTORY:
+            del self._events[: len(self._events) - MAX_EVENT_HISTORY]
+
     def _confirm(
         self,
         pending: PassageEvent,
@@ -892,7 +910,7 @@ class PassageReconciler:
                 reason="no compatible opposite-camera evidence before expiry",
                 source=pending.source,
             )
-            self._events.append(event)
+            self._record_event(event)
             expired.append(event)
         self._pending = retained
         self._recently_consumed = {
