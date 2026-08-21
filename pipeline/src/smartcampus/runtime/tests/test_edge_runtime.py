@@ -19,7 +19,9 @@ from smartcampus.runtime.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGp
 from smartcampus.runtime.preview_publish import (
     PreviewItem,
     PreviewPublisher,
+    _badge_connector,
     _place_preview_badge,
+    _preview_label,
     annotate_preview,
     prepared_detector_content,
 )
@@ -496,6 +498,21 @@ def test_preview_annotation_can_reuse_its_owned_frame_buffer() -> None:
 
     assert rendered is frame
     assert np.any(frame)
+
+
+def test_preview_label_shows_only_identity_name() -> None:
+    known = SimpleNamespace(is_known=True, label="Alice", track_id=91, pose_direction="FRONT")
+    unknown = SimpleNamespace(is_known=False, label="Unknown-97", track_id=97, pose_direction="BACK")
+
+    assert _preview_label(known) == "Alice"
+    assert _preview_label(unknown) == "Unknown"
+
+
+def test_displaced_preview_badge_has_box_connector() -> None:
+    bbox = (100, 120, 180, 260)
+
+    assert _badge_connector(bbox, (100, 70, 165, 94)) == ((100, 120), (100, 94))
+    assert _badge_connector(bbox, (100, 96, 165, 120)) is None
 
 
 def test_preview_badges_stack_upward_when_neighbor_labels_overlap() -> None:

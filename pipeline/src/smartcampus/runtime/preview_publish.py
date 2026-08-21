@@ -141,6 +141,28 @@ def _place_preview_badge(
     )
 
 
+def _preview_label(snapshot: RecognitionSnapshot) -> str:
+    """Return the compact identity text shown over a tracked person."""
+    label = str(snapshot.label or "").strip()
+    if snapshot.is_known and label:
+        return label
+    return "Unknown"
+
+
+def _badge_connector(
+    bbox: tuple[int, int, int, int],
+    badge: tuple[int, int, int, int],
+) -> tuple[tuple[int, int], tuple[int, int]] | None:
+    """Connect a displaced badge back to the top-left edge of its box."""
+    x1, y1, _x2, _y2 = bbox
+    badge_x1, badge_y1, _badge_x2, badge_y2 = badge
+    if badge_y2 < y1 - 1:
+        return (x1, y1), (badge_x1, badge_y2)
+    if badge_y1 > y1 + 1:
+        return (x1, y1), (badge_x1, badge_y1)
+    return None
+
+
 def annotate_preview(
     frame: np.ndarray,
     snapshots: Iterable[RecognitionSnapshot],
@@ -193,22 +215,22 @@ def annotate_preview(
             for value in snapshot.bbox
         )
         color = (70, 220, 120) if snapshot.is_known else (0, 190, 255)
-        cv2.rectangle(rendered, (x1, y1), (x2, y2), color, 2)
+        cv2.rectangle(rendered, (x1, y1), (x2, y2), color, 1)
 
-        label_text = (
-            f"{snapshot.label} #{snapshot.track_id}"
-            if snapshot.pose_direction is None
-            else f"{snapshot.label} #{snapshot.track_id} | {snapshot.pose_direction}"
-        )
-        font_scale = 0.54
+        # Keep preview labels about identity only. Track IDs and pose direction
+        # belong in diagnostics; removing them makes crowded live views much
+        # easier to scan while leaving room for a larger, clearer name.
+        label_text = _preview_label(snapshot)
+        font_scale = 0.62
+        text_thickness = 2
         (text_w, text_h), _baseline = cv2.getTextSize(
             label_text,
             cv2.FONT_HERSHEY_SIMPLEX,
             font_scale,
-            1,
+            text_thickness,
         )
         prepared_badges.append(
-            (label_text, (x1, y1, x2, y2), color, text_w, text_h, 10)
+            (label_text, (x1, y1, x2, y2), color, text_w, text_h, 6)
         )
 
     occupied: list[tuple[int, int, int, int]] = []
@@ -220,7 +242,7 @@ def annotate_preview(
         rect = _place_preview_badge(
             anchor_x=x1,
             anchor_y=y1,
-            width=text_w + 12,
+            width=text_w + 10,
             height=text_h + vertical_padding,
             frame_width=rendered.shape[1],
             frame_height=rendered.shape[0],
@@ -229,7 +251,12 @@ def annotate_preview(
         occupied.append(rect)
         badge_x1, badge_y1, badge_x2, badge_y2 = rect
 
-        # High-contrast background badge with 2px border for outdoor/sun visibility.
+        connector = _badge_connector(bbox, rect)
+        if connector is not None:
+            cv2.line(rendered, connector[0], connector[1], color, 1, cv2.LINE_AA)
+
+        # Compact dark badge: the name is the high-salience element, while the
+        # box/border stay thin so they do not obscure people in dense scenes.
         cv2.rectangle(
             rendered,
             (badge_x1, badge_y1),
@@ -242,16 +269,16 @@ def annotate_preview(
             (badge_x1, badge_y1),
             (badge_x2, badge_y2),
             color,
-            2,
+            1,
         )
         cv2.putText(
             rendered,
             label_text,
-            (badge_x1 + 6, badge_y2 - 5),
+            (badge_x1 + 5, badge_y2 - 3),
             cv2.FONT_HERSHEY_SIMPLEX,
-            0.54,
+            0.62,
             (255, 255, 255),
-            1,
+            2,
             cv2.LINE_AA,
         )
     return rendered
