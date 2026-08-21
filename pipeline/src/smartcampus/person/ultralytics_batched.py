@@ -60,6 +60,7 @@ class UltralyticsBatchedByteTracker:
             from ultralytics.trackers.bot_sort import BOTSORT
             from ultralytics.trackers.byte_tracker import BYTETracker
             from ultralytics.trackers.fast_tracker import FASTTracker
+            from ultralytics.trackers.oc_sort import OCSORT
             from ultralytics.trackers.track import YAML, check_yaml
             from ultralytics.utils import IterableSimpleNamespace
         except ImportError as exc:
@@ -101,6 +102,7 @@ class UltralyticsBatchedByteTracker:
             "bytetrack": BYTETracker,
             "botsort": BOTSORT,
             "fasttrack": FASTTracker,
+            "ocsort": OCSORT,
         }
         if tracker_type not in tracker_types:
             raise ValueError(
@@ -531,11 +533,13 @@ class UltralyticsBatchedByteTracker:
                     tracking_started = time.perf_counter()
                     # Only BoT-SORT consumes image pixels for GMC/ReID. ByteTrack
                     # and FastTracker are pure detection/state association here.
+                    # OC-SORT ignores pixels but receives them for parity with
+                    # the tracker-comparison harness seam.
                     tracked = tracker.update(
                         boxes,
                         img=(
                             model_frame
-                            if getattr(self, "tracker_type", "bytetrack") == "botsort"
+                            if getattr(self, "tracker_type", "bytetrack") in ("botsort", "ocsort")
                             else None
                         ),
                     )
