@@ -11,7 +11,7 @@ CANONICAL_DETECTOR_SOURCE = "pipeline/src/smartcampus/person/models/yolo26n.pt"
 CANONICAL_YOLO_TASK = "detect"
 CANONICAL_DETECTOR_MAX_SIDE = 640
 CANONICAL_TRACKER_CONFIG = "pipeline/src/smartcampus/person/fasttrack.yaml"
-CANONICAL_TOPDOWN_POSE_BACKEND = "yolo_atlas"
+CANONICAL_TOPDOWN_POSE_BACKEND = "yolo_pose_grid"
 CANONICAL_TOPDOWN_POSE_MODEL_NAME = "yolo26n-pose.pt"
 CANONICAL_TOPDOWN_POSE_MODEL_SOURCE = (
     f"pipeline/src/smartcampus/person/models/{CANONICAL_TOPDOWN_POSE_MODEL_NAME}"
@@ -141,7 +141,7 @@ def contract_payload() -> dict[str, Any]:
         "recognition": {
             "embedding_model": CANONICAL_ADAFACE_MODEL_SOURCE,
             "face_path_mode": CANONICAL_FACE_PATH_MODE,
-            "note": "The known-box YOLO pose atlas supplies the production face crop; SCRFD is reserved for guided enrollment.",
+            "note": "The known-box YOLO pose grid supplies the production face crop; SCRFD is reserved for guided enrollment.",
         },
     }
 

@@ -68,7 +68,7 @@ def test_tracked_config_declares_optional_jetson_runtime_artifacts() -> None:
 
     assert model["yolo_model"] == "pipeline/src/smartcampus/person/models/yolo26n.pt"
     assert model["yolo_engine_path"] == "yolo26n.engine"
-    assert model["topdown_pose_backend"] == "yolo_atlas"
+    assert model["topdown_pose_backend"] == "yolo_pose_grid"
     assert model["topdown_pose_model"] == "pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
     assert model["topdown_pose_engine_path"] == "yolo26n-pose.engine"
     assert model["topdown_pose_input"] == [640, 640]

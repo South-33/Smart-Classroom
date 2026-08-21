@@ -73,7 +73,7 @@ def test_topdown_tracker_accepts_an_injected_pose_runner() -> None:
         appearance_encoder = None
 
     class PoseRunner:
-        backend_name = "yolo_atlas"
+        backend_name = "yolo_pose_grid"
         forensic_trace_enabled = False
         last_timeline = None
         last_preprocess_worker_timelines = []
@@ -90,4 +90,4 @@ def test_topdown_tracker_accepts_an_injected_pose_runner() -> None:
     )
 
     assert tracker.pose is runner
-    assert tracker.pose_backend == "yolo_atlas"
+    assert tracker.pose_backend == "yolo_pose_grid"

@@ -21,7 +21,7 @@ def test_empty_payload_uses_production_defaults() -> None:
     assert config.model.yolo_task == "detect"
     assert config.model.tracker == "pipeline/src/smartcampus/person/fasttrack.yaml"
     assert config.model.detector_max_side == 640
-    assert config.model.topdown_pose_backend == "yolo_atlas"
+    assert config.model.topdown_pose_backend == "yolo_pose_grid"
     assert config.model.topdown_pose_model == "pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
     assert config.model.topdown_pose_engine_path == "yolo26n-pose.engine"
     assert config.model.topdown_pose_input == (640, 640)

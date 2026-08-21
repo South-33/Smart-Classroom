@@ -191,7 +191,7 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
                 "streams": {"A": stream, "B": stream},
                 "health": {
                     "global_stages": stages,
-                    "human_pose_backend": "yolo_atlas",
+                    "human_pose_backend": "yolo_pose_grid",
                     "batching_ratio": 1.0,
                     "target_pair_fps": 30.0,
                     "uptime_seconds": 60.0,
@@ -234,7 +234,7 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
 
         model_value, model_detail = window.metrics["stage_model"]
         assert "9.2 ms" in model_value.text()
-        assert "YOLO pose atlas" in model_detail.text()
+        assert "YOLO26n-pose grid" in model_detail.text()
         assert "other" in model_detail.text()
 
         recording_value, recording_detail = window.metrics["stage_recording"]

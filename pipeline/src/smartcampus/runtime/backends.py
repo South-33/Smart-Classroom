@@ -53,10 +53,10 @@ def create_person_tracker(
     }
     pose_runner = None
     pose_model = config.model.topdown_pose_model
-    if config.model.topdown_pose_backend == "yolo_atlas":
-        from ..person.yolo_pose_atlas import YoloPoseAtlasRunner
+    if config.model.topdown_pose_backend == "yolo_pose_grid":
+        from ..person.yolo_pose_grid import YoloPoseGridRunner
 
-        pose_runner = YoloPoseAtlasRunner(
+        pose_runner = YoloPoseGridRunner(
             preferred_runtime_artifact(
                 config.model.topdown_pose_model,
                 config.model.topdown_pose_engine_path,

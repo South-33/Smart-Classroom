@@ -372,8 +372,8 @@ def _short_camera_name(value: Any) -> str:
 
 def _pose_backend_label(value: Any) -> str:
     backend = str(value or "").strip().lower()
-    if backend == "yolo_atlas":
-        return "YOLO pose atlas"
+    if backend == "yolo_pose_grid":
+        return "YOLO26n-pose grid"
     if backend in {"rtmpose", "rtmpose_topdown"}:
         return "RTMPose"
     if backend == "yolo_pose":
@@ -786,7 +786,7 @@ class DesktopWindow(QMainWindow):
                     ("yolo_infer", "YOLO TensorRT inference", "ms", "TensorRT detector execution for the B2 camera batch."),
                     ("yolo_post", "YOLO result decode/filter", "ms", "Copy/filter compact end-to-end detections after TensorRT."),
                     ("pose_decode", "Pose total", "ms", "Total top-down pose contribution including preprocess, accelerator inference, postprocess, and base result decode."),
-                    ("pose_pre", "Pose preprocess", "ms", "Atlas/crop/input preparation for fresh pose instances."),
+                    ("pose_pre", "Pose preprocess", "ms", "Crop/grid input preparation for fresh pose instances."),
                     ("pose_infer", "Pose accelerator", "ms", "Accelerator inference for fresh pose instances."),
                     ("pose_post", "Pose postprocess", "ms", "Pose output decode and mapping back to tracked people."),
                     ("pose_fresh", "Fresh pose instances", "count", "Tracked people sent through the active pose backend in the batch."),

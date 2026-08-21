@@ -591,8 +591,8 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("model.detector_max_side must be >= 32")
     if not 0.0 < model.track_bbox_smoothing_beta <= 1.0:
         raise ValueError("model.track_bbox_smoothing_beta must be in (0, 1]")
-    if model.topdown_pose_backend not in {"rtmpose", "yolo_atlas"}:
-        raise ValueError("model.topdown_pose_backend must be 'rtmpose' or 'yolo_atlas'")
+    if model.topdown_pose_backend not in {"rtmpose", "yolo_pose_grid"}:
+        raise ValueError("model.topdown_pose_backend must be 'rtmpose' or 'yolo_pose_grid'")
     if len(model.topdown_pose_input) != 2 or min(model.topdown_pose_input) < 32:
         raise ValueError("model.topdown_pose_input must contain two values >= 32")
     if model.topdown_detect_every < 1:
@@ -602,17 +602,17 @@ def _validate(config: AppConfig) -> None:
     if model.topdown_pose_cache_frames < 0:
         raise ValueError("model.topdown_pose_cache_frames must be >= 0")
     if (
-        model.topdown_pose_backend == "yolo_atlas"
+        model.topdown_pose_backend == "yolo_pose_grid"
         and model.yolo_task == "detect"
         and model.topdown_pose_model is None
     ):
-        raise ValueError("model.topdown_pose_model is required for yolo_atlas")
+        raise ValueError("model.topdown_pose_model is required for yolo_pose_grid")
     if (
-        model.topdown_pose_backend == "yolo_atlas"
+        model.topdown_pose_backend == "yolo_pose_grid"
         and model.topdown_pose_model is not None
         and model.topdown_pose_input[0] != model.topdown_pose_input[1]
     ):
-        raise ValueError("model.topdown_pose_input must be square for yolo_atlas")
+        raise ValueError("model.topdown_pose_input must be square for yolo_pose_grid")
     if model.topdown_pose_model is not None and model.yolo_task != "detect":
         raise ValueError("model.topdown_pose_model requires model.yolo_task='detect'")
     if model.face_backend != "adaface":
