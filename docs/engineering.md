@@ -26,9 +26,9 @@ The live human path is:
 YOLO26n Detect -> FastTracker -> doorway-local RTMPose-T -> face opportunity -> deferred AdaFace
 ```
 
-The inside pose gate belongs after tracking. Filtering people before FastTracker reduced the rear-person overlap result on session4 from 11 of 13 exact two-person frames to 5 of 13. Direct neighbor expansion reached 6 of 13 and still was not good enough.
+The inside pose gate belongs after tracking. Filtering people before FastTracker reduced the rear-person overlap result on session4 from 11 of 13 exact two-person frames to 5 of 13. The earlier broad overlap-neighbor expansion reached 6 of 13 and still was not good enough; keep any rear-person expansion narrow and non-transitive.
 
-The inside direct pose gate uses `bbox.bottom / frame_height >= 0.76` or an image-edge-clipped track. A nearby direct neighbor may be included. Do not use transitive neighbor expansion because a chain of boxes can pull the room into pose processing.
+The inside direct pose gate requires the tracked box to reach the bottom ~1% of the image (`bbox.bottom / frame_height >= 0.99`). A rear person is also eligible only when its box directly intersects the top 25% of one of those bottom-edge boxes. Side/top clipping alone is not enough, and expansion is never transitive, so a chain of boxes cannot pull the room into pose processing.
 
 Detector side `640` is intentional. `608` lost the rear overlap track.
 

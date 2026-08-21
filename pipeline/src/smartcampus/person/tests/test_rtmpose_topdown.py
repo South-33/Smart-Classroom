@@ -33,19 +33,19 @@ def test_cached_pose_preserves_confidence() -> None:
     assert remapped[0][2] == 0.456
 
 
-def test_pose_gate_keeps_near_edge_and_direct_overlap_only() -> None:
+def test_pose_gate_keeps_bottom_edge_and_direct_top_quarter_neighbor_only() -> None:
     tracker = object.__new__(RTMPoseTopDownTracker)
-    tracker.pose_gate_floor_ratios = {0: 0.76}
+    tracker.pose_gate_floor_ratios = {0: 0.99}
     rois = {
-        1: ((700.0, 400.0, 1000.0, 900.0), 0.9),  # near
-        2: ((1005.0, 430.0, 1100.0, 730.0), 0.8),  # near-contact neighbor
-        3: ((1080.0, 450.0, 1220.0, 700.0), 0.7),  # overlaps 2 only
-        4: ((0.0, 420.0, 120.0, 720.0), 0.6),  # edge clipped
-        5: ((1300.0, 350.0, 1450.0, 700.0), 0.5),  # far
+        1: ((700.0, 300.0, 1000.0, 1075.0), 0.9),  # touches bottom edge
+        2: ((760.0, 250.0, 930.0, 430.0), 0.8),  # overlaps direct top quarter
+        3: ((780.0, 520.0, 950.0, 700.0), 0.7),  # overlaps lower body only
+        4: ((0.0, 420.0, 120.0, 720.0), 0.6),  # side edge alone is irrelevant
+        5: ((820.0, 180.0, 900.0, 300.0), 0.5),  # touches neighbor 2 only
     }
     frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
 
-    assert tracker._pose_eligible_track_ids(0, frame, rois) == {1, 2, 4}
+    assert tracker._pose_eligible_track_ids(0, frame, rois) == {1, 2}
     assert tracker._pose_eligible_track_ids(1, frame, rois) == set(rois)
 
 

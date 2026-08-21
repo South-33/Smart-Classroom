@@ -44,12 +44,12 @@ def create_person_tracker(
         return base
 
     from ..person.rtmpose_topdown import (
-        INSIDE_POSE_NEAR_FLOOR_RATIO,
+        INSIDE_POSE_BOTTOM_EDGE_RATIO,
         RTMPoseTopDownTracker,
     )
 
     pose_gate_floor_ratios = {
-        int(index): INSIDE_POSE_NEAR_FLOOR_RATIO for index in inside_stream_indices
+        int(index): INSIDE_POSE_BOTTOM_EDGE_RATIO for index in inside_stream_indices
     }
     return RTMPoseTopDownTracker(
         base,

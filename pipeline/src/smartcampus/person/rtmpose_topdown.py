@@ -326,9 +326,9 @@ class RTMPoseCudaRunner:
         return keypoints[0], preprocess_ms, inference_ms, postprocess_ms
 
 
-INSIDE_POSE_NEAR_FLOOR_RATIO = 0.76
-POSE_GATE_EDGE_MARGIN_RATIO = 0.01
+INSIDE_POSE_BOTTOM_EDGE_RATIO = 0.99
 POSE_GATE_NEIGHBOR_MARGIN_RATIO = 0.15
+POSE_GATE_FRONT_TOP_BAND_RATIO = 0.25
 
 
 class RTMPoseTopDownTracker:
@@ -475,44 +475,43 @@ class RTMPoseTopDownTracker:
         frame: np.ndarray,
         rois: dict[int, tuple[tuple[float, float, float, float], float]],
     ) -> set[int]:
-        """Keep near/edge tracks plus one directly overlapping rear neighbor."""
+        """Pose bottom-edge tracks plus direct rear people touching their top quarter."""
         ratio = self.pose_gate_floor_ratios.get(int(stream_index))
         if ratio is None:
             return set(rois)
         if not rois:
             return set()
 
-        height, width = frame.shape[:2]
-        floor_y = float(height) * ratio
-        margin_x = max(1.0, float(width) * POSE_GATE_EDGE_MARGIN_RATIO)
-        margin_y = max(1.0, float(height) * POSE_GATE_EDGE_MARGIN_RATIO)
+        height = float(frame.shape[0])
+        floor_y = height * ratio
         direct = {
             track_id
             for track_id, (bbox, _score) in rois.items()
-            if (
-                bbox[3] >= floor_y
-                or bbox[0] <= margin_x
-                or bbox[1] <= margin_y
-                or bbox[2] >= float(width) - margin_x
-                or bbox[3] >= float(height) - margin_y
-            )
+            if bbox[3] >= floor_y
         }
         selected = set(direct)
+
+        # A rear person can be partly hidden by a front person whose box reaches
+        # the bottom edge. Include only that *direct* rear neighbor when its box
+        # intersects the front person's top 25%; never expand transitively.
         for track_id, (bbox, _score) in rois.items():
             if track_id in selected:
                 continue
             x1, y1, x2, y2 = bbox
-            width = max(1.0, x2 - x1)
+            candidate_width = max(1.0, x2 - x1)
             for direct_id in direct:
                 sx1, sy1, sx2, sy2 = rois[direct_id][0]
+                direct_width = max(1.0, sx2 - sx1)
                 neighbor_margin = POSE_GATE_NEIGHBOR_MARGIN_RATIO * min(
-                    width, max(1.0, sx2 - sx1)
+                    candidate_width, direct_width
                 )
-                if (
+                top_band_bottom = sy1 + (sy2 - sy1) * POSE_GATE_FRONT_TOP_BAND_RATIO
+                horizontal_contact = (
                     min(x2 + neighbor_margin, sx2 + neighbor_margin)
                     > max(x1 - neighbor_margin, sx1 - neighbor_margin)
-                    and min(y2, sy2) > max(y1, sy1)
-                ):
+                )
+                top_band_contact = min(y2, top_band_bottom) > max(y1, sy1)
+                if horizontal_contact and top_band_contact:
                     selected.add(track_id)
                     break
         return selected
