@@ -62,12 +62,43 @@ def attendance_labels(status: dict[str, Any] | None) -> tuple[str, ...]:
     return tuple(labels)
 
 
+def inside_count(status: dict[str, Any] | None) -> int:
+    """Return the best current room count for the terminal headline.
+
+    Passage occupancy is authoritative once crossings have been observed, but
+    it starts at zero after an engine restart. The inside camera is useful as
+    an immediate lower bound, so never display fewer people than are visibly
+    tracked in that view.
+    """
+    payload = status or {}
+    passage = payload.get("passage") or {}
+    occupancy = passage.get("occupancy") or {}
+    passage_total = max(0, int(occupancy.get("total") or 0))
+
+    visible_inside = 0
+    for stream in (payload.get("streams") or {}).values():
+        if not isinstance(stream, Mapping):
+            continue
+        camera = stream.get("camera") or {}
+        if not isinstance(camera, Mapping):
+            continue
+        role = str(camera.get("role") or "").casefold()
+        profile_id = str(camera.get("profile_id") or "").casefold()
+        if "inside" not in role and "inside" not in profile_id:
+            continue
+        tracks = stream.get("tracks") or ()
+        if isinstance(tracks, (list, tuple)):
+            visible_inside = max(visible_inside, len(tracks))
+
+    return max(passage_total, visible_inside)
+
+
 def attendance_signature(status: dict[str, Any] | None) -> tuple[Any, ...]:
     """Return only fields that can change the visible terminal attendance panel."""
     passage = (status or {}).get("passage") or {}
     occupancy = passage.get("occupancy") or {}
     return (
-        int(occupancy.get("total") or 0),
+        inside_count(status),
         attendance_labels(status),
         int(occupancy.get("anonymous") or 0),
     )
@@ -156,15 +187,14 @@ def attendance_canvas(
     profile_images: Mapping[str, np.ndarray | None] | None = None,
 ) -> np.ndarray:
     """Render a high-contrast, sun-readable attendance panel for the physical LCD."""
-    canvas = np.full((height, width, 3), (12, 18, 26), dtype=np.uint8)
+    canvas = np.zeros((height, width, 3), dtype=np.uint8)
     border = max(2, round(min(width, height) / 220.0))
-    cv2.rectangle(canvas, (0, 0), (width - 1, height - 1), (30, 55, 75), border)
-    # Bright top accent line separating video from attendance
-    cv2.line(canvas, (0, 0), (width - 1, 0), (56, 189, 248), border + 1)
+    cv2.rectangle(canvas, (0, 0), (width - 1, height - 1), (32, 32, 32), border)
+    cv2.line(canvas, (0, 0), (width - 1, 0), (80, 80, 80), border + 1)
 
     passage = (status or {}).get("passage") or {}
     occupancy = passage.get("occupancy") or {}
-    total = int(occupancy.get("total") or 0)
+    total = inside_count(status)
     anonymous = int(occupancy.get("anonymous") or 0)
     labels = attendance_labels(status)
     scale = max(0.85, min(1.15, width / 600.0, height / 312.0))
@@ -194,7 +224,7 @@ def attendance_canvas(
     divider_y = min(height - 1, round(66 * scale))
     # Big, bold, bright pure white occupancy count
     put(f"{total} INSIDE", padding, count_y, (255, 255, 255), 1.15 * scale, thick=2)
-    cv2.line(canvas, (padding, divider_y), (width - padding, divider_y), (40, 75, 95), 2)
+    cv2.line(canvas, (padding, divider_y), (width - padding, divider_y), (64, 64, 64), 2)
 
     row_top = divider_y + max(10, round(10 * scale))
     footer_y = height - max(12, round(16 * scale))
@@ -234,14 +264,14 @@ def attendance_canvas(
         if extra > 0:
             secondary = f"+ {extra} more"
     elif total == 0:
-        put("Room is empty", padding, row_top + round(32 * scale), (210, 230, 240), 0.85 * scale, thick=2)
+        put("Room is empty", padding, row_top + round(32 * scale), (220, 220, 220), 0.85 * scale, thick=2)
     else:
-        put("No identified names", padding, row_top + round(32 * scale), (210, 230, 240), 0.85 * scale, thick=2)
+        put("No identified names", padding, row_top + round(32 * scale), (220, 220, 220), 0.85 * scale, thick=2)
 
     if anonymous:
         secondary = f"+ {anonymous} unconfirmed"
     if secondary:
-        put(secondary, padding, footer_y, (56, 189, 248), 0.65 * scale, thick=2)
+        put(secondary, padding, footer_y, (180, 180, 180), 0.65 * scale, thick=2)
 
     return canvas
 
@@ -250,6 +280,7 @@ __all__ = [
     "attendance_canvas",
     "attendance_labels",
     "attendance_signature",
+    "inside_count",
     "TERMINAL_HEIGHT",
     "TERMINAL_WIDTH",
     "portrait_attendance_height",
