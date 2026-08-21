@@ -157,6 +157,8 @@ The runtime lease restores the exact previous CPU state when it exits. OC3 handl
 
 Do not use the MAXN_SUPER-only 1020 MHz GPU point in production. It was faster on ordinary hard replay but added six OC3 events in the 30-track, 12-pose, 6-face hard-limit stress. Fixed 918 MHz completed the same 100-iteration stress without a new OC3.
 
+Real production has still tripped OC3 at fixed 918 MHz even while sampled board power was only about 12 W and thermals were moderate, so the trigger is transient rail current, not sustained load. Canonical replay and the hard-limit capacity stress never reproduce it; only live traffic has. Each trip latches the engine to 816 MHz until the next engine restart, which is accepted: after the prepared pose grid input path, 816 MHz still meets every throughput and latency gate. Auto-recovery from the latch was considered and rejected for now; see the decision table in `docs/engineering.md`.
+
 Do not use `torch.cuda.empty_cache()` or full garbage collection in the frame loop as a memory fix.
 
 ## Models and enrollment
@@ -164,7 +166,7 @@ Do not use `torch.cuda.empty_cache()` or full garbage collection in the frame lo
 The live path is:
 
 ```text
-YOLO26n Detect -> FastTracker -> 640x640 YOLO26n-pose atlas -> pose face crop -> AdaFace
+YOLO26n Detect -> FastTracker -> 640x640 YOLO26n-pose grid -> pose face crop -> AdaFace
 ```
 
 `jetson/deploy/prepare_models.sh` prepares the device-local model artifacts used by root `config.json`, including the static B1 TensorRT `yolo26n-pose.engine`. It must not create another production config.
