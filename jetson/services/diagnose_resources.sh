@@ -5,9 +5,9 @@ units=(
   smartcampus-telemetry.service
   smartcampus-engine.service
   smartcampus-recorder.service
-  smartcampus-kiosk.service
-  smartcampus-operator-display.service
-  smartcampus-operator.service
+  smartcampus-terminal.service
+  smartcampus-desktop-display.service
+  smartcampus-desktop-ui.service
 )
 
 echo '=== deep stack/resource diagnostic ==='
@@ -93,9 +93,9 @@ journalctl --user \
   -u smartcampus-telemetry.service \
   -u smartcampus-engine.service \
   -u smartcampus-recorder.service \
-  -u smartcampus-kiosk.service \
-  -u smartcampus-operator-display.service \
-  -u smartcampus-operator.service \
+  -u smartcampus-terminal.service \
+  -u smartcampus-desktop-display.service \
+  -u smartcampus-desktop-ui.service \
   --since '4 hours ago' --no-pager -o short-iso | tail -240 || true
 
 echo '=== kernel faults ==='

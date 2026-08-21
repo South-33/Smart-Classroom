@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 from smartcampus.runtime.control_ipc import ControlServer
-from ui.remote.client import RemoteOperatorClient, normalize_remote_url
-from smartcampus.runtime.remote_server import RemoteOperatorServer
+from ui.remote.client import RemoteClient, normalize_remote_url
+from smartcampus.runtime.remote_server import RemoteServer
 from smartcampus.runtime.preview_ipc import PreviewStreamWriter, write_status
 
 
@@ -43,7 +43,7 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         if hasattr(socket, "AF_UNIX")
         else None
     )
-    server = RemoteOperatorServer(
+    server = RemoteServer(
         host="127.0.0.1",
         port=0,
         ipc_dir=tmp_path,
@@ -73,7 +73,7 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
         writer.publish(frame, frame_index=7)
         server_thread.start()
 
-        client = RemoteOperatorClient(
+        client = RemoteClient(
             f"http://127.0.0.1:{server.httpd.server_port}"
         )
         status = client.get_status()
@@ -121,7 +121,7 @@ def test_remote_bridge_reuses_preview_status_and_control_ipc(tmp_path) -> None:
 
 
 def test_remote_bridge_token_is_enforced(tmp_path) -> None:
-    server = RemoteOperatorServer(
+    server = RemoteServer(
         host="127.0.0.1",
         port=0,
         ipc_dir=tmp_path,
@@ -132,9 +132,9 @@ def test_remote_bridge_token_is_enforced(tmp_path) -> None:
         write_status({"state": "running", "pid": 1, "streams": {}}, ipc_dir=tmp_path)
         server_thread.start()
         base_url = f"http://127.0.0.1:{server.httpd.server_port}"
-        assert RemoteOperatorClient(base_url, token="secret-token").get_status() is not None
+        assert RemoteClient(base_url, token="secret-token").get_status() is not None
         with pytest.raises(RuntimeError, match="unauthorized"):
-            RemoteOperatorClient(base_url, token="wrong-token").get_status()
+            RemoteClient(base_url, token="wrong-token").get_status()
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()

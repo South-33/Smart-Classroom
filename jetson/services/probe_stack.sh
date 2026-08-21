@@ -7,11 +7,11 @@ units=(
   smartcampus-engine.service
   smartcampus-recorder.service
   smartcampus-remote.service
-  smartcampus-kiosk.service
+  smartcampus-terminal.service
 )
 optional_units=(
-  smartcampus-operator-display.service
-  smartcampus-operator.service
+  smartcampus-desktop-display.service
+  smartcampus-desktop-ui.service
 )
 service_failures=0
 status_failures=0
@@ -62,7 +62,7 @@ printf 'OpenSSH: '
 systemctl is-active ssh 2>/dev/null || systemctl is-active sshd 2>/dev/null || true
 printf 'remote bridge port: '
 ss -ltn '( sport = :8765 )' 2>/dev/null | tail -n +2 | grep -q . && echo listening || echo unavailable
-printf 'fallback operator VNC port: '
+printf 'fallback desktop VNC port: '
 ss -ltn '( sport = :5901 )' 2>/dev/null | tail -n +2 | grep -q . && echo listening || echo stopped
 echo '--- IPC ---'
 ls -lh /dev/shm/smartcampus 2>/dev/null || true
@@ -134,7 +134,7 @@ if [[ "$?" -ne 0 ]]; then
   status_failures=1
 fi
 echo '--- processes ---'
-ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'smartcampus.runtime.run|automatic_recording|remote_server|ui.desktop.kiosk|ui.desktop.operator|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
+ps -eo pid,rss,%cpu,cmd --sort=-rss | grep -E 'smartcampus.runtime.run|automatic_recording|remote_server|ui.terminal.app|ui.desktop.app|Xvfb :1|x11vnc -display :1|xfce4-session' | grep -v grep || true
 echo '--- memory ---'
 free -h
 
@@ -236,12 +236,12 @@ if [[ "$?" -ne 0 ]]; then
 fi
 echo '--- recent remote bridge log ---'
 print_recent_logs smartcampus-remote.service 20
-echo '--- recent kiosk log ---'
-print_recent_logs smartcampus-kiosk.service 15
-echo '--- recent operator-display log ---'
-print_recent_logs smartcampus-operator-display.service 15
-echo '--- recent operator log ---'
-print_recent_logs smartcampus-operator.service 20
+echo '--- recent terminal log ---'
+print_recent_logs smartcampus-terminal.service 15
+echo '--- recent desktop-display log ---'
+print_recent_logs smartcampus-desktop-display.service 15
+echo '--- recent desktop UI log ---'
+print_recent_logs smartcampus-desktop-ui.service 20
 echo '--- summary ---'
 if (( service_failures == 0 && status_failures == 0 && telemetry_failures == 0 && recorder_failures == 0 )); then
   echo 'health: PASS (core services active, engine running, remote bridge available, telemetry and recorder current)'

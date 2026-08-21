@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "smartcampus-edge"
 version = "1.0.0"
-description = "Jetson edge identity engine with isolated operator and kiosk clients."
+description = "Jetson edge identity engine with isolated desktop and terminal clients."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []

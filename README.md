@@ -17,7 +17,7 @@ Outside camera ─┘                                 └> face crop -> AdaFace
 - Runs YOLO26n, FastTracker, RTMPose-T, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Supports guided browser enrollment with React, Convex, SCRFD, and AdaFace.
-- Keeps one production inference implementation. The kiosk, recorder, operator, remote viewer, and replay tools reuse it instead of growing separate pipelines.
+- Keeps one production inference implementation. The terminal UI, recorder, desktop UI, remote viewer, and replay tools reuse it instead of growing separate pipelines.
 
 ## Stack
 
@@ -41,7 +41,7 @@ pnpm --dir web install
 .\dev.ps1 test
 ```
 
-Run `.\dev.ps1 help` for local validation, the operator UI, web builds, and Jetson commands.
+Run `.\dev.ps1 help` for local validation, the desktop UI, web builds, and Jetson commands.
 
 ## More detail
 

@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-from ui.desktop.operator import OperatorWindow, _live_exposure_control_values
+from ui.desktop.app import DesktopWindow, _live_exposure_control_values
 
 
 def test_live_exposure_readback_maps_controller_values_to_camera_controls() -> None:
@@ -46,7 +46,7 @@ def test_live_exposure_readback_does_not_replace_manual_controls() -> None:
 
 def test_identity_checkbox_sends_one_non_destructive_toggle(tmp_path: Path) -> None:
     app = QApplication.instance() or QApplication([])
-    window = OperatorWindow(ipc_dir=tmp_path / "ipc")
+    window = DesktopWindow(ipc_dir=tmp_path / "ipc")
     calls: list[tuple[str, dict[str, object]]] = []
     try:
         window._update_enrollment(
@@ -73,7 +73,7 @@ def test_identity_checkbox_sends_one_non_destructive_toggle(tmp_path: Path) -> N
 
 def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path: Path) -> None:
     app = QApplication.instance() or QApplication([])
-    window = OperatorWindow(ipc_dir=tmp_path / "ipc")
+    window = DesktopWindow(ipc_dir=tmp_path / "ipc")
 
     def metric(current: float, p50: float | None = None, p95: float | None = None):
         return {

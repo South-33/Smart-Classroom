@@ -40,24 +40,24 @@ if ! /usr/bin/xrandr --query | grep -Eq "^${output}[[:space:]]+connected"; then
 fi
 
 settings_dir="$HOME/.config/smartcampus"
-settings_path="$settings_dir/kiosk.env"
+settings_path="$settings_dir/terminal.env"
 mkdir -p "$settings_dir"
-temporary="$(mktemp "$settings_dir/kiosk.env.XXXXXX")"
+temporary="$(mktemp "$settings_dir/terminal.env.XXXXXX")"
 cleanup() { rm -f -- "$temporary"; }
 trap cleanup EXIT
 cat >"$temporary" <<EOF
-# Managed by jetson/deploy/configure_kiosk_display.sh.
-SMARTCAMPUS_KIOSK_WIDTH=$width
-SMARTCAMPUS_KIOSK_HEIGHT=$height
-SMARTCAMPUS_KIOSK_REFRESH_FPS=$refresh_fps
-SMARTCAMPUS_KIOSK_OUTPUT=$output
-SMARTCAMPUS_KIOSK_OUTPUT_ROTATION=$rotation
+# Managed by jetson/deploy/configure_terminal_display.sh.
+SMARTCAMPUS_TERMINAL_WIDTH=$width
+SMARTCAMPUS_TERMINAL_HEIGHT=$height
+SMARTCAMPUS_TERMINAL_REFRESH_FPS=$refresh_fps
+SMARTCAMPUS_TERMINAL_OUTPUT=$output
+SMARTCAMPUS_TERMINAL_OUTPUT_ROTATION=$rotation
 EOF
 chmod 0644 "$temporary"
 mv -f -- "$temporary" "$settings_path"
 trap - EXIT
 
 if ((restart_service)); then
-  systemctl --user restart smartcampus-kiosk.service
+  systemctl --user restart smartcampus-terminal.service
 fi
-echo "Configured $output rotation=$rotation with a ${width}x${height} kiosk canvas at ${refresh_fps} FPS."
+echo "Configured $output rotation=$rotation with a ${width}x${height} terminal canvas at ${refresh_fps} FPS."

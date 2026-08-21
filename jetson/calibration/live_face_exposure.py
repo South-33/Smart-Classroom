@@ -80,7 +80,7 @@ class FaceDetectionResult:
 
 
 class ManagedDesktopService(AbstractContextManager["ManagedDesktopService"]):
-    """Stop the kiosk only when necessary and restore its prior state."""
+    """Stop the terminal UI only when necessary and restore its prior state."""
 
     def __init__(self, *, enabled: bool = True) -> None:
         self.enabled = bool(enabled and platform.system() == "Linux")

@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-Open the independent SmartCampus operator desktop through a secure SSH tunnel.
+Open the independent SmartCampus desktop UI through a secure SSH tunnel.
 
 .DESCRIPTION
-The fallback operator session is a stable 1920x1080 virtual desktop on Jetson
+The fallback desktop session is a stable 1920x1080 virtual desktop on Jetson
 port 5901 and local port 5904. It is started on demand so Xvfb/x11vnc do not
 consume resources during normal remote-client use. `screen` opens the physical
 display mirror on Jetson port 5900 through the legacy local port 5902.
@@ -104,7 +104,7 @@ if ($Mode -eq "status") {
             Write-Host ("VNC autostart: {0}; last exit code {1}" -f $task.State, $info.LastTaskResult)
         }
     }
-    Write-Host ("Operator tunnel : {0}" -f $(if (Test-LocalVncPort -Port 5904) { "ready" } else { "not ready" }))
+    Write-Host ("Desktop tunnel : {0}" -f $(if (Test-LocalVncPort -Port 5904) { "ready" } else { "not ready" }))
     Write-Host ("Physical tunnel : {0}" -f $(if (Test-LocalVncPort -Port 5902) { "ready" } else { "not ready" }))
     exit 0
 }
@@ -120,7 +120,7 @@ if ($Mode -eq "open" -and -not (Test-VncTunnelTaskCurrent)) {
 
 $localPort = if ($Mode -eq "screen") { 5902 } else { 5904 }
 $remotePort = if ($Mode -eq "screen") { 5900 } else { 5901 }
-$sessionLabel = if ($Mode -eq "screen") { "physical screen" } else { "operator desktop" }
+$sessionLabel = if ($Mode -eq "screen") { "physical screen" } else { "desktop UI" }
 
 if ($Mode -eq "open") {
     & ssh.exe -T `
@@ -128,9 +128,9 @@ if ($Mode -eq "open") {
         -o ConnectTimeout=7 `
         -o StrictHostKeyChecking=accept-new `
         "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)" `
-        "systemctl --user start smartcampus-operator-display.service smartcampus-operator.service"
+        "systemctl --user start smartcampus-desktop-display.service smartcampus-desktop-ui.service"
     if ($LASTEXITCODE -ne 0) {
-        throw "Could not start the fallback SmartCampus operator desktop on the Jetson."
+        throw "Could not start the fallback SmartCampus desktop UI on the Jetson."
     }
 }
 

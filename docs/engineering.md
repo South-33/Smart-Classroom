@@ -8,7 +8,7 @@ Camera facts live in [`cameras.md`](cameras.md). Jetson operation and hardware l
 
 ### One inference owner
 
-The production engine owns both cameras and all live models. Kiosk, operator, recorder, remote access, and telemetry use IPC. Running a second camera or model owner on the Orin has caused allocator and contention failures even when each process fits by itself.
+The production engine owns both cameras and all live models. Terminal UI, desktop UI, recorder, remote access, and telemetry use IPC. Running a second camera or model owner on the Orin has caused allocator and contention failures even when each process fits by itself.
 
 Replay and serious validation reuse the production code under `pipeline/src/smartcampus/`. A reference implementation can screen an idea, but it does not prove production behavior.
 

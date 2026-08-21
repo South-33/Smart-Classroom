@@ -8,5 +8,5 @@ $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 . (Join-Path $repoRoot "jetson\deploy\jetson_env.ps1")
 
 $dev = Join-Path $repoRoot "dev.ps1"
-& $dev client --remote $JetsonDefaults.HostName @ForwardArgs
+& $dev desktop --remote $JetsonDefaults.HostName @ForwardArgs
 exit $LASTEXITCODE

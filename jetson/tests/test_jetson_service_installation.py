@@ -21,11 +21,11 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
     assert "UMask=0077" in installer
     assert "export PYTHONPATH=" in installer
     assert "-m smartcampus.runtime.run --config config.json" in installer
-    assert "-m ui.desktop.kiosk" in installer
-    assert "-m ui.desktop.operator" in installer
+    assert "-m ui.terminal.app" in installer
+    assert "-m ui.desktop.app" in installer
     assert "tools/run_production_engine.py" not in installer
-    assert "tools/run_kiosk_display.py" not in installer
-    assert "tools/run_operator.py" not in installer
+    assert "tools/run_terminal_display.py" not in installer
+    assert "tools/run_desktop.py" not in installer
     assert "Environment=SMARTCAMPUS_JETSON_PERFORMANCE=1" in installer
     assert "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD" not in installer
     assert "--engine-only" in installer
@@ -33,7 +33,21 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
     assert 'if [[ "$restart_clients" -eq 1 ]]' in installer
 
 
-def test_dedicated_kiosk_session_avoids_unused_desktop_background_work() -> None:
+def test_ui_service_rename_migrates_terminal_settings_and_retires_legacy_units() -> None:
+    installer = (ROOT / "jetson/deploy/install_services.sh").read_text(encoding="utf-8")
+
+    assert '"$settings_dir/kiosk.env" >"$settings_dir/terminal.env"' in installer
+    assert "SMARTCAMPUS_KIOSK_" in installer
+    assert "SMARTCAMPUS_TERMINAL_" in installer
+    assert "smartcampus-terminal.service" in installer
+    assert "smartcampus-desktop-display.service" in installer
+    assert "smartcampus-desktop-ui.service" in installer
+    assert "smartcampus-kiosk.service" in installer
+    assert "smartcampus-operator-display.service" in installer
+    assert "smartcampus-operator.service" in installer
+
+
+def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> None:
     installer = (ROOT / "jetson/deploy/install_services.sh").read_text(
         encoding="utf-8"
     )
@@ -54,14 +68,14 @@ def test_dedicated_kiosk_session_avoids_unused_desktop_background_work() -> None
     assert "tailscaled" in installer
 
 
-def test_panel_free_operator_cannot_be_stranded_minimized() -> None:
-    operator = (ROOT / "ui/desktop/operator.py").read_text(
+def test_panel_free_desktop_ui_cannot_be_stranded_minimized() -> None:
+    desktop_app = (ROOT / "ui/desktop/app.py").read_text(
         encoding="utf-8"
     )
-    assert "setWindowFlag(Qt.WindowMinimizeButtonHint, False)" in operator
-    assert "QEvent.WindowStateChange" in operator
-    assert "QTimer.singleShot(0, self._restore_from_minimize)" in operator
-    assert "window.showMaximized()" in operator
+    assert "setWindowFlag(Qt.WindowMinimizeButtonHint, False)" in desktop_app
+    assert "QEvent.WindowStateChange" in desktop_app
+    assert "QTimer.singleShot(0, self._restore_from_minimize)" in desktop_app
+    assert "window.showMaximized()" in desktop_app
 
 
 def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
@@ -89,7 +103,7 @@ def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:
     assert "SMARTCAMPUS_RECORDING_RETENTION_CHECK_SECONDS=1800" in installer
 
 
-def test_remote_operator_bridge_replaces_always_on_vnc_without_removing_fallback() -> None:
+def test_remote_ui_bridge_replaces_always_on_vnc_without_removing_fallback() -> None:
     installer = (ROOT / "jetson/deploy/install_services.sh").read_text(
         encoding="utf-8"
     )
@@ -99,21 +113,21 @@ def test_remote_operator_bridge_replaces_always_on_vnc_without_removing_fallback
     assert "smartcampus.runtime.remote_server" in installer
     assert "SMARTCAMPUS_REMOTE_HOST=tailscale" in installer
     assert "SMARTCAMPUS_REMOTE_PREVIEW_FPS=30" in installer
-    assert "SMARTCAMPUS_KIOSK_REFRESH_FPS=30" in installer
+    assert "SMARTCAMPUS_TERMINAL_REFRESH_FPS=30" in installer
     assert "MemoryMax=256M" in installer
     assert "CPUQuota=100%" in installer
-    assert "smartcampus-operator-display.service" in installer
-    assert "smartcampus-operator.service" in installer
+    assert "smartcampus-desktop-display.service" in installer
+    assert "smartcampus-desktop-ui.service" in installer
     enable_block = installer.split("systemctl --user enable \\\n", 1)[1].split(
         "systemctl --user restart smartcampus-telemetry.service", 1
     )[0]
     assert "smartcampus-remote.service" in enable_block
-    assert "smartcampus-operator-display.service" not in enable_block
-    assert "smartcampus-operator.service" not in enable_block
-    assert "systemctl --user disable --now \\\n  smartcampus-operator.service" in installer
-    assert "systemctl --user reset-failed \\\n  smartcampus-operator.service" in installer
+    assert "smartcampus-desktop-display.service" not in enable_block
+    assert "smartcampus-desktop-ui.service" not in enable_block
+    assert "systemctl --user disable --now \\\n  smartcampus-desktop-ui.service" in installer
+    assert "systemctl --user reset-failed \\\n  smartcampus-desktop-ui.service" in installer
     assert (
-        "systemctl --user start smartcampus-operator-display.service smartcampus-operator.service"
+        "systemctl --user start smartcampus-desktop-display.service smartcampus-desktop-ui.service"
         in vnc
     )
 

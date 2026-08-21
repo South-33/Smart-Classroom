@@ -20,7 +20,7 @@ Machine-specific connection settings belong in ignored `.codex/jetson.env`. Star
 3. validates root `config.json` and prepares local TensorRT artifacts;
 4. refreshes SmartCampus user services;
 5. runs readiness, acceleration, and physical-camera checks;
-6. waits for the engine to become healthy, then reloads the kiosk and remote bridge.
+6. waits for the engine to become healthy, then reloads the terminal UI and remote bridge.
 
 Normal deploys reuse existing model artifacts. A blank device or intentional model refresh can transfer models with `-WithModels -ForceLarge`.
 
@@ -42,29 +42,29 @@ The normal appliance runs these user services:
 | `smartcampus-telemetry.service` | bounded health history only |
 | `smartcampus-engine.service` | cameras, inference, enrollment sync, passage state, IPC |
 | `smartcampus-recorder.service` | low-priority automatic recording from engine IPC |
-| `smartcampus-remote.service` | Tailscale operator bridge |
-| `smartcampus-kiosk.service` | physical 1024x600 kiosk |
+| `smartcampus-remote.service` | Tailscale UI bridge |
+| `smartcampus-terminal.service` | physical 1024x600 terminal UI |
 
 Two VNC services are installed but normally stopped:
 
 | Service | Job |
 | --- | --- |
-| `smartcampus-operator-display.service` | fallback Xvfb and x11vnc desktop |
-| `smartcampus-operator.service` | fallback PySide operator inside that desktop |
+| `smartcampus-desktop-display.service` | fallback Xvfb and x11vnc desktop display |
+| `smartcampus-desktop-ui.service` | fallback PySide desktop UI on that display |
 
-The engine is the only process allowed to own cameras or live models. Remote access, the kiosk, recording, and telemetry are clients.
+The engine is the only process allowed to own cameras or live models. Remote access, the terminal UI, recording, and telemetry are clients.
 
 Install the laptop launcher once:
 
 ```powershell
-powershell -File ui/terminal/install_command.ps1
+powershell -File ui/remote/install_command.ps1
 smartcampus
 ```
 
 The repo-local equivalent is:
 
 ```powershell
-.\dev.ps1 client --remote <jetson-tailscale-ip-or-name>
+.\dev.ps1 desktop --remote <jetson-tailscale-ip-or-name>
 ```
 
 Optional remote bridge settings live in `~/.config/smartcampus/remote.env`. `SMARTCAMPUS_REMOTE_TOKEN` adds a bearer token on top of tailnet access.
@@ -75,7 +75,7 @@ For VNC debugging:
 .\dev.ps1 jetson vnc
 .\dev.ps1 jetson vnc screen
 .\dev.ps1 jetson desktop status
-.\dev.ps1 jetson desktop stop-operator
+.\dev.ps1 jetson desktop stop
 ```
 
 ## Health and logs
@@ -248,18 +248,18 @@ journalctl --user -u smartcampus-engine.service -n 200 --no-pager
 
 Do not start a second camera or model process beside a sick engine. Inspect the failure first.
 
-The remote bridge and kiosk can restart without changing model ownership:
+The remote bridge and terminal UI can restart without changing model ownership:
 
 ```bash
 systemctl --user restart smartcampus-remote.service
-systemctl --user restart smartcampus-kiosk.service
+systemctl --user restart smartcampus-terminal.service
 ```
 
 Fallback VNC services can also start or stop independently:
 
 ```bash
-systemctl --user start smartcampus-operator-display.service smartcampus-operator.service
-systemctl --user stop smartcampus-operator.service smartcampus-operator-display.service
+systemctl --user start smartcampus-desktop-display.service smartcampus-desktop-ui.service
+systemctl --user stop smartcampus-desktop-ui.service smartcampus-desktop-display.service
 ```
 
 For remote access, prefer a direct Tailscale path. `tailscale ping <host>` reports `via <public-ip>:41641` for a direct peer and `via DERP(...)` for a relay.

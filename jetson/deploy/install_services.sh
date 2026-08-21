@@ -20,7 +20,7 @@ if [[ ! -x "$python" ]]; then
 fi
 for command in Xvfb x11vnc xfwm4 dbus-run-session xdpyinfo; do
   if ! command -v "$command" >/dev/null 2>&1; then
-    echo "Required kiosk/operator command is missing: $command" >&2
+    echo "Required terminal/desktop UI command is missing: $command" >&2
     exit 3
   fi
 done
@@ -28,7 +28,7 @@ done
 mkdir -p "$bin_dir" "$unit_dir" "$settings_dir"
 
 # This Jetson is a dedicated SmartCampus appliance, not a general GNOME
-# workstation. Keep the graphical session used by the physical kiosk and keep
+# workstation. Keep the graphical session used by the physical terminal and keep
 # manual apt/update capability, but do not auto-start desktop/background
 # services that consume unified memory, CPU, or swap while hidden behind it.
 autostart_dir="$HOME/.config/autostart"
@@ -49,7 +49,7 @@ pkill -f '^/usr/libexec/evolution-data-server/evolution-alarm-notify$' 2>/dev/nu
 # Qualified on the dedicated 8 GiB Orin Nano appliance on 2026-08-18. None of
 # these services had an active SmartCampus role (no Docker containers,
 # Bluetooth devices, modem, or printer/discovery dependency). Stopping them
-# recovered unified-memory headroom without changing kiosk, SSH/Tailscale,
+# recovered unified-memory headroom without changing terminal UI, SSH/Tailscale,
 # camera throughput, or the validated Jetson clock state. Keep NetworkManager,
 # ssh, tailscaled, GDM/Xorg, and the SmartCampus units untouched here.
 if sudo -n true >/dev/null 2>&1; then
@@ -119,25 +119,25 @@ exec $(printf '%q' "$python") -m smartcampus.runtime.remote_server \\
   --jpeg-quality "\${SMARTCAMPUS_REMOTE_JPEG_QUALITY:-72}"
 EOF
 
-cat >"$bin_dir/smartcampus-kiosk" <<EOF
+cat >"$bin_dir/smartcampus-terminal" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
 export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
-settings="\$HOME/.config/smartcampus/kiosk.env"
+settings="\$HOME/.config/smartcampus/terminal.env"
 [[ ! -f "\$settings" ]] || source "\$settings"
-output="\${SMARTCAMPUS_KIOSK_OUTPUT:-}"
-output_rotation="\${SMARTCAMPUS_KIOSK_OUTPUT_ROTATION:-normal}"
+output="\${SMARTCAMPUS_TERMINAL_OUTPUT:-}"
+output_rotation="\${SMARTCAMPUS_TERMINAL_OUTPUT_ROTATION:-normal}"
 if [[ -n "\$output" ]]; then
   /usr/bin/xrandr --output "\$output" --rotate "\$output_rotation"
 fi
-exec $(printf '%q' "$python") -m ui.desktop.kiosk \\
-  --width "\${SMARTCAMPUS_KIOSK_WIDTH:-600}" \\
-  --height "\${SMARTCAMPUS_KIOSK_HEIGHT:-1024}" \\
-  --refresh-fps "\${SMARTCAMPUS_KIOSK_REFRESH_FPS:-30}"
+exec $(printf '%q' "$python") -m ui.terminal.app \\
+  --width "\${SMARTCAMPUS_TERMINAL_WIDTH:-600}" \\
+  --height "\${SMARTCAMPUS_TERMINAL_HEIGHT:-1024}" \\
+  --refresh-fps "\${SMARTCAMPUS_TERMINAL_REFRESH_FPS:-30}"
 EOF
 
-cat >"$bin_dir/smartcampus-operator-display" <<'EOF'
+cat >"$bin_dir/smartcampus-desktop-display" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 display=:1
@@ -156,10 +156,10 @@ for _attempt in $(seq 1 50); do
   sleep 0.1
 done
 if ! DISPLAY="$display" /usr/bin/xdpyinfo >/dev/null 2>&1; then
-  echo "Virtual operator display $display did not become ready" >&2
+  echo "Virtual desktop display $display did not become ready" >&2
   exit 4
 fi
-# The operator is a single full desktop application. A panel, desktop-icons
+# The desktop UI is a single full-screen application. A panel, desktop-icons
 # process, power plugin, notification plugin, and audio panel only consume RAM
 # and wakeups on this headless VNC display. Keep just a lightweight window
 # manager so the Qt app remains movable/resizable when connected remotely.
@@ -169,22 +169,22 @@ DISPLAY="$display" /usr/bin/dbus-run-session -- /bin/bash -c '
 ' &
 /usr/bin/x11vnc -display "$display" -localhost -rfbport 5901 -forever -shared -repeat -noxdamage -nopw -wait 100 -defer 50 &
 wait -n
-echo "A virtual operator display component exited unexpectedly" >&2
+echo "A virtual desktop display component exited unexpectedly" >&2
 exit 5
 EOF
 
-cat >"$bin_dir/smartcampus-operator" <<EOF
+cat >"$bin_dir/smartcampus-desktop-ui" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 cd $(printf '%q' "$repo_root")
 export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
 for _attempt in \$(seq 1 50); do
   if DISPLAY=:1 /usr/bin/xdpyinfo >/dev/null 2>&1; then
-    exec $(printf '%q' "$python") -m ui.desktop.operator
+    exec $(printf '%q' "$python") -m ui.desktop.app
   fi
   sleep 0.1
 done
-echo 'Virtual operator display :1 is unavailable' >&2
+echo 'Virtual desktop display :1 is unavailable' >&2
 exit 4
 EOF
 
@@ -193,9 +193,9 @@ chmod 0755 \
   "$bin_dir/smartcampus-engine" \
   "$bin_dir/smartcampus-recorder" \
   "$bin_dir/smartcampus-remote" \
-  "$bin_dir/smartcampus-kiosk" \
-  "$bin_dir/smartcampus-operator-display" \
-  "$bin_dir/smartcampus-operator"
+  "$bin_dir/smartcampus-terminal" \
+  "$bin_dir/smartcampus-desktop-display" \
+  "$bin_dir/smartcampus-desktop-ui"
 
 if [[ ! -f "$settings_dir/recorder.env" ]]; then
   cat >"$settings_dir/recorder.env" <<'EOF'
@@ -245,21 +245,27 @@ sed -i \
   -e 's/^SMARTCAMPUS_REMOTE_PREVIEW_FPS=18$/SMARTCAMPUS_REMOTE_PREVIEW_FPS=30/' \
   "$settings_dir/remote.env"
 
-if [[ ! -f "$settings_dir/kiosk.env" ]]; then
-  cat >"$settings_dir/kiosk.env" <<'EOF'
+if [[ ! -f "$settings_dir/terminal.env" && -f "$settings_dir/kiosk.env" ]]; then
+  sed 's/^SMARTCAMPUS_KIOSK_/SMARTCAMPUS_TERMINAL_/' \
+    "$settings_dir/kiosk.env" >"$settings_dir/terminal.env"
+fi
+rm -f "$settings_dir/kiosk.env"
+
+if [[ ! -f "$settings_dir/terminal.env" ]]; then
+  cat >"$settings_dir/terminal.env" <<'EOF'
 # Logical application canvas. With xrandr output rotation=right, a 1024x600
 # panel normally becomes a 600x1024 logical screen.
-SMARTCAMPUS_KIOSK_WIDTH=600
-SMARTCAMPUS_KIOSK_HEIGHT=1024
-SMARTCAMPUS_KIOSK_REFRESH_FPS=30
+SMARTCAMPUS_TERMINAL_WIDTH=600
+SMARTCAMPUS_TERMINAL_HEIGHT=1024
+SMARTCAMPUS_TERMINAL_REFRESH_FPS=30
 # Set these after `xrandr --query` confirms the physical LCD output name.
-SMARTCAMPUS_KIOSK_OUTPUT=
-SMARTCAMPUS_KIOSK_OUTPUT_ROTATION=normal
+SMARTCAMPUS_TERMINAL_OUTPUT=
+SMARTCAMPUS_TERMINAL_OUTPUT_ROTATION=normal
 EOF
 fi
 sed -i \
-  -e 's/^SMARTCAMPUS_KIOSK_REFRESH_FPS=24$/SMARTCAMPUS_KIOSK_REFRESH_FPS=30/' \
-  "$settings_dir/kiosk.env"
+  -e 's/^SMARTCAMPUS_TERMINAL_REFRESH_FPS=24$/SMARTCAMPUS_TERMINAL_REFRESH_FPS=30/' \
+  "$settings_dir/terminal.env"
 
 cat >"$unit_dir/smartcampus-telemetry.service" <<EOF
 [Unit]
@@ -347,7 +353,7 @@ EOF
 
 cat >"$unit_dir/smartcampus-remote.service" <<EOF
 [Unit]
-Description=SmartCampus Tailscale operator bridge
+Description=SmartCampus Tailscale UI bridge
 After=network-online.target smartcampus-engine.service
 Wants=network-online.target smartcampus-engine.service
 StartLimitIntervalSec=0
@@ -372,16 +378,16 @@ Environment=MALLOC_ARENA_MAX=2
 WantedBy=default.target
 EOF
 
-cat >"$unit_dir/smartcampus-kiosk.service" <<EOF
+cat >"$unit_dir/smartcampus-terminal.service" <<EOF
 [Unit]
-Description=SmartCampus physical LCD kiosk client
+Description=SmartCampus physical terminal UI
 After=graphical-session.target smartcampus-engine.service
 Wants=smartcampus-engine.service
 PartOf=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=$bin_dir/smartcampus-kiosk
+ExecStart=$bin_dir/smartcampus-terminal
 Restart=always
 RestartSec=2
 TimeoutStopSec=5
@@ -398,15 +404,15 @@ Environment=PYTHONUNBUFFERED=1
 WantedBy=graphical-session.target
 EOF
 
-cat >"$unit_dir/smartcampus-operator-display.service" <<EOF
+cat >"$unit_dir/smartcampus-desktop-display.service" <<EOF
 [Unit]
-Description=SmartCampus independent 1920x1080 TigerVNC-compatible operator desktop
+Description=SmartCampus independent 1920x1080 TigerVNC-compatible desktop display
 After=default.target
 StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-ExecStart=$bin_dir/smartcampus-operator-display
+ExecStart=$bin_dir/smartcampus-desktop-display
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=10
@@ -420,16 +426,16 @@ CPUWeight=10
 WantedBy=default.target
 EOF
 
-cat >"$unit_dir/smartcampus-operator.service" <<EOF
+cat >"$unit_dir/smartcampus-desktop-ui.service" <<EOF
 [Unit]
-Description=SmartCampus detached operator application
-After=smartcampus-operator-display.service smartcampus-engine.service
-Requires=smartcampus-operator-display.service
+Description=SmartCampus detached desktop UI
+After=smartcampus-desktop-display.service smartcampus-engine.service
+Requires=smartcampus-desktop-display.service
 Wants=smartcampus-engine.service
 
 [Service]
 Type=simple
-ExecStart=$bin_dir/smartcampus-operator
+ExecStart=$bin_dir/smartcampus-desktop-ui
 Restart=always
 RestartSec=3
 TimeoutStopSec=10
@@ -445,28 +451,42 @@ Environment=PYTHONUNBUFFERED=1
 WantedBy=default.target
 EOF
 
-systemctl --user disable --now smartcampus-desktop.service 2>/dev/null || true
+# Retire pre-reorganization UI unit/binary names after the new files are in place.
+systemctl --user disable --now \
+  smartcampus-kiosk.service \
+  smartcampus-operator-display.service \
+  smartcampus-operator.service \
+  smartcampus-desktop.service 2>/dev/null || true
+rm -f \
+  "$unit_dir/smartcampus-kiosk.service" \
+  "$unit_dir/smartcampus-operator-display.service" \
+  "$unit_dir/smartcampus-operator.service" \
+  "$unit_dir/smartcampus-desktop.service" \
+  "$bin_dir/smartcampus-kiosk" \
+  "$bin_dir/smartcampus-operator-display" \
+  "$bin_dir/smartcampus-operator" \
+  "$bin_dir/smartcampus-desktop"
 systemctl --user daemon-reload
 # The VNC desktop remains installed for fallback/debugging, but it is no longer
 # part of the always-on appliance. Start it on demand with `dev.ps1 jetson vnc`.
 systemctl --user disable --now \
-  smartcampus-operator.service \
-  smartcampus-operator-display.service 2>/dev/null || true
+  smartcampus-desktop-ui.service \
+  smartcampus-desktop-display.service 2>/dev/null || true
 systemctl --user reset-failed \
-  smartcampus-operator.service \
-  smartcampus-operator-display.service 2>/dev/null || true
+  smartcampus-desktop-ui.service \
+  smartcampus-desktop-display.service 2>/dev/null || true
 systemctl --user enable \
   smartcampus-telemetry.service \
   smartcampus-engine.service \
   smartcampus-recorder.service \
   smartcampus-remote.service \
-  smartcampus-kiosk.service
+  smartcampus-terminal.service
 systemctl --user restart smartcampus-telemetry.service
 systemctl --user restart smartcampus-engine.service
 systemctl --user restart smartcampus-recorder.service
 systemctl --user restart smartcampus-remote.service
 if [[ "$restart_clients" -eq 1 ]]; then
-  systemctl --user restart smartcampus-kiosk.service
+  systemctl --user restart smartcampus-terminal.service
 fi
 
 echo "Installed the detached SmartCampus stack."
@@ -474,6 +494,6 @@ echo "Telemetry: systemctl --user status smartcampus-telemetry.service"
 echo "Engine:    systemctl --user status smartcampus-engine.service"
 echo "Recorder:  systemctl --user status smartcampus-recorder.service"
 echo "Remote:    systemctl --user status smartcampus-remote.service"
-echo "Kiosk:     systemctl --user status smartcampus-kiosk.service"
-echo "Operator:  fallback only; systemctl --user start smartcampus-operator.service"
+echo "Terminal:  systemctl --user status smartcampus-terminal.service"
+echo "Desktop:   fallback only; systemctl --user start smartcampus-desktop-ui.service"
 echo "VNC:       fallback only; use .\\dev.ps1 jetson vnc from Windows"

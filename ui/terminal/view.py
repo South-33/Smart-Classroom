@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
-from .kiosk_layout import (
+from .layout import (
     PORTRAIT_CAMERA_ORDER,
     attendance_canvas,
     attendance_labels,
@@ -19,8 +19,8 @@ from .kiosk_layout import (
 from smartcampus.face.profile_images import load_profile_images, profile_image_directory_signature
 
 
-class KioskView(QWidget):
-    """Shared lightweight portrait view used by the LCD and operator mirror."""
+class TerminalView(QWidget):
+    """Shared lightweight portrait view used by the LCD and desktop mirror."""
 
     def __init__(self, *, width: int, height: int, parent: QWidget | None = None) -> None:
         super().__init__(parent)

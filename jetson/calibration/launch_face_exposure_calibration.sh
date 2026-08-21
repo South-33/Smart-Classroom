@@ -15,7 +15,7 @@ else
   status=$?
 fi
 
-# The user may close the kiosk before launching this shortcut. The Python
+# The user may close the terminal UI before launching this shortcut. The Python
 # manager restores a service it stopped itself; this also covers the already-
 # inactive case and is harmless if the service is running.
 if ! systemctl --user start smartcampus-engine.service; then

@@ -1,7 +1,7 @@
-"""Shared, low-cost renderer for the physical kiosk and its operator mirror.
+"""Shared, low-cost renderer for the physical terminal and its desktop mirror.
 
 The engine never imports this module. Both display clients consume the same
-already-annotated shared preview frames and status snapshot, so the operator
+already-annotated shared preview frames and status snapshot, so the desktop UI
 mirror cannot affect capture or inference.
 """
 from __future__ import annotations
@@ -12,23 +12,23 @@ from typing import Any
 import cv2
 import numpy as np
 
-KIOSK_WIDTH = 600
-KIOSK_HEIGHT = 1024
+TERMINAL_WIDTH = 600
+TERMINAL_HEIGHT = 1024
 # The physical LCD is a portrait display. Camera B is the outside Arducam;
 # keep it in the top pane so the doorway view is immediately visible.
 PORTRAIT_CAMERA_ORDER = ("B", "A")
 
 
 
-def portrait_pane_height(height: int, width: int = KIOSK_WIDTH) -> int:
-    """Use one uncropped 16:9 camera pane within the portrait kiosk."""
+def portrait_pane_height(height: int, width: int = TERMINAL_WIDTH) -> int:
+    """Use one uncropped 16:9 camera pane within the portrait terminal."""
     if min(width, height) <= 0:
         return 0
     ideal_height = max(1, round(width * 9.0 / 16.0))
     return min(ideal_height, max(1, height // 2))
 
 
-def portrait_attendance_height(height: int, width: int = KIOSK_WIDTH) -> int:
+def portrait_attendance_height(height: int, width: int = TERMINAL_WIDTH) -> int:
     return max(0, height - 2 * portrait_pane_height(height, width))
 
 
@@ -63,7 +63,7 @@ def attendance_labels(status: dict[str, Any] | None) -> tuple[str, ...]:
 
 
 def attendance_signature(status: dict[str, Any] | None) -> tuple[Any, ...]:
-    """Return only fields that can change the visible kiosk attendance panel."""
+    """Return only fields that can change the visible terminal attendance panel."""
     passage = (status or {}).get("passage") or {}
     occupancy = passage.get("occupancy") or {}
     return (
@@ -250,8 +250,8 @@ __all__ = [
     "attendance_canvas",
     "attendance_labels",
     "attendance_signature",
-    "KIOSK_HEIGHT",
-    "KIOSK_WIDTH",
+    "TERMINAL_HEIGHT",
+    "TERMINAL_WIDTH",
     "portrait_attendance_height",
     "PORTRAIT_CAMERA_ORDER",
     "portrait_pane_height",

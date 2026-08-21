@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ui.desktop.kiosk_layout import (
+from ui.terminal.layout import (
     attendance_canvas,
     attendance_signature,
     portrait_attendance_height,

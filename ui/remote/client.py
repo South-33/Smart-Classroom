@@ -36,7 +36,7 @@ def normalize_remote_url(value: str) -> str:
     return f"{parsed.scheme}://{host}:{port}"
 
 
-class RemoteOperatorClient:
+class RemoteClient:
     def __init__(self, base_url: str, *, token: str = "") -> None:
         self.base_url = normalize_remote_url(base_url)
         self.token = str(token or "")

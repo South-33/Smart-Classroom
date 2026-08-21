@@ -752,7 +752,7 @@ class ProductionEngine:
             model_ms = (time.perf_counter() - model_started) * 1000.0
             # YOLO must describe model prediction only. track_frames also
             # performs pose transfer and tracking; timing that entire call
-            # here double-counted tracking in the operator diagnostics.
+            # here double-counted tracking in the desktop diagnostics.
             self.global_metrics.add("yolo_ms", self.tracker.last_predict_ms)
             if self.tracker.last_predict_breakdown_ms:
                 self.global_metrics.add("yolo_call_ms", self.tracker.last_predict_ms)
@@ -832,7 +832,7 @@ class ProductionEngine:
                 # ``scrfd_ms`` is retained in the internal replay contract for
                 # compatibility, but in pose mode it measures cheap candidate
                 # preparation rather than SCRFD. Publish an honestly named
-                # status metric for operator-facing diagnostics.
+                # status metric for desktop-facing diagnostics.
                 stream.stage_metrics.add("scrfd_ms", item.scrfd_ms)
                 stream.stage_metrics.add("face_candidate_ms", item.scrfd_ms)
                 for metric_name, metric_value in item.face_path_metrics.items():

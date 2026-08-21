@@ -10,7 +10,7 @@ from typing import Any
 MIB = 1024 * 1024
 SMARTCAMPUS_UNITS = {
     "engine": "smartcampus-engine.service",
-    "kiosk": "smartcampus-kiosk.service",
+    "terminal": "smartcampus-terminal.service",
     "recorder": "smartcampus-recorder.service",
     "remote": "smartcampus-remote.service",
     "telemetry": "smartcampus-telemetry.service",
@@ -78,7 +78,7 @@ def _cgroup_cpu_usage_usec(path: Path) -> int | None:
 
 
 class HostResourceSampler:
-    """Cheap delta sampler for operator-only Linux resource telemetry.
+    """Cheap delta sampler for desktop-only Linux resource telemetry.
 
     The sampler reads procfs/sysfs/cgroup counters only. It intentionally avoids
     tegrastats, systemctl, psutil, or subprocesses so the monitoring UI cannot

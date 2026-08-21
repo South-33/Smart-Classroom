@@ -41,8 +41,8 @@ from PySide6.QtWidgets import (
 
 from smartcampus.runtime.ipc_contracts import ControlRequest
 from smartcampus.runtime.control_ipc import send_control_request
-from .kiosk_view import KioskView
-from ui.remote.client import RemoteOperatorClient
+from ui.terminal.view import TerminalView
+from ui.remote.client import RemoteClient
 from smartcampus.runtime.remote_resources import HostResourceSampler
 from smartcampus.runtime.recorder_status import read_recorder_status
 from smartcampus.runtime.preview_ipc import PreviewFrame, PreviewStreamReader, default_ipc_dir, read_status
@@ -50,9 +50,9 @@ from smartcampus.runtime.preview_ipc import PreviewFrame, PreviewStreamReader, d
 
 ENGINE_SERVICE = "smartcampus-engine.service"
 ENGINE_STALE_SECONDS = 3.0
-LCD_MIRROR_WIDTH = 600
-LCD_MIRROR_HEIGHT = 1024
-OPERATOR_VNC_PORT = 5901
+TERMINAL_MIRROR_WIDTH = 600
+TERMINAL_MIRROR_HEIGHT = 1024
+DESKTOP_VNC_PORT = 5901
 ACTIVE_PREVIEW_INTERVAL_MS = 42
 IDLE_PREVIEW_INTERVAL_MS = 5000
 ACTIVE_STATUS_INTERVAL_MS = 500
@@ -384,7 +384,7 @@ def _duration(seconds: Any) -> str:
 def _tcp_port_has_established_client(port: int) -> bool:
     """Return whether Linux reports an established local TCP connection.
 
-    The detached operator is visible only through x11vnc on localhost:5901.
+    The detached desktop UI is visible only through x11vnc on localhost:5901.
     Polling /proc avoids spawning ``ss`` once a second just to decide whether
     rendering ten previews per second would be visible to anyone.
     """
@@ -408,7 +408,7 @@ def _tcp_port_has_established_client(port: int) -> bool:
     return False
 
 
-class OperatorWindow(QMainWindow):
+class DesktopWindow(QMainWindow):
     def __init__(
         self,
         *,
@@ -421,13 +421,13 @@ class OperatorWindow(QMainWindow):
         self.remote = (
             None
             if remote_url is None
-            else RemoteOperatorClient(remote_url, token=remote_token)
+            else RemoteClient(remote_url, token=remote_token)
         )
         self.local_resource_sampler = HostResourceSampler() if self.remote is None else None
         self.control_path = ipc_dir / "control.sock"
         self.readers = self._create_preview_readers()
         self.sequences: dict[str, int | None] = {"A": None, "B": None}
-        self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="operator-io")
+        self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="desktop-io")
         self.tasks: list[
             tuple[
                 str,
@@ -451,12 +451,12 @@ class OperatorWindow(QMainWindow):
         self.control_retry_at: dict[str, float] = {"A": 0.0, "B": 0.0}
         self.engine_state = "offline"
         self.latest_previews: dict[str, PreviewFrame] = {}
-        self.lcd_dialog: QDialog | None = None
-        self.lcd_view: KioskView | None = None
+        self.terminal_dialog: QDialog | None = None
+        self.terminal_view: TerminalView | None = None
         self.setWindowTitle(
-            "SmartCampus Operator"
+            "SmartCampus Desktop"
             if self.remote is None
-            else f"SmartCampus Operator · {self.remote.base_url}"
+            else f"SmartCampus Desktop · {self.remote.base_url}"
         )
         # This is the only window on the deliberately panel-free VNC desktop.
         # A minimized window otherwise leaves a black screen with no taskbar
@@ -534,9 +534,9 @@ class OperatorWindow(QMainWindow):
         service_layout = QHBoxLayout(service_controls)
         service_layout.setContentsMargins(6, 0, 0, 0)
         service_layout.setSpacing(6)
-        lcd_preview = QPushButton("LCD preview")
-        lcd_preview.setToolTip("Open a read-only mirror of the physical 600x1024 kiosk")
-        lcd_preview.clicked.connect(self._show_lcd_preview)
+        terminal_preview = QPushButton("Terminal preview")
+        terminal_preview.setToolTip("Open a read-only mirror of the physical 600x1024 terminal")
+        terminal_preview.clicked.connect(self._show_terminal_preview)
         start = QPushButton("Start")
         start.setObjectName("primaryButton")
         start.clicked.connect(lambda: self._run_service("start"))
@@ -545,7 +545,7 @@ class OperatorWindow(QMainWindow):
         stop.clicked.connect(lambda: self._run_service("stop"))
         restart = QPushButton("Restart")
         restart.clicked.connect(lambda: self._run_service("restart"))
-        service_layout.addWidget(lcd_preview)
+        service_layout.addWidget(terminal_preview)
         service_layout.addWidget(start)
         service_layout.addWidget(stop)
         service_layout.addWidget(restart)
@@ -968,7 +968,7 @@ class OperatorWindow(QMainWindow):
         self.service_resource_values: dict[str, QLabel] = {}
         for name, label_text in (
             ("engine", "Engine"),
-            ("kiosk", "Kiosk"),
+            ("terminal", "Terminal"),
             ("recorder", "Recorder"),
             ("remote", "Remote"),
             ("telemetry", "Telemetry"),
@@ -1122,7 +1122,7 @@ class OperatorWindow(QMainWindow):
         return panel
 
     def _refresh_viewer_state(self, *, force: bool = False) -> None:
-        interactive = self.remote is not None or _tcp_port_has_established_client(OPERATOR_VNC_PORT)
+        interactive = self.remote is not None or _tcp_port_has_established_client(DESKTOP_VNC_PORT)
         if not force and interactive == self._interactive_refresh:
             return
         self._interactive_refresh = interactive
@@ -1161,7 +1161,7 @@ class OperatorWindow(QMainWindow):
                         Qt.FastTransformation,
                     )
                 )
-        self._refresh_lcd_preview()
+        self._refresh_terminal_preview()
 
     def _reset_previews(self) -> None:
         self.sequences = {"A": None, "B": None}
@@ -1178,29 +1178,29 @@ class OperatorWindow(QMainWindow):
             label.clear()
             label.setText("Waiting for preview")
 
-    def _show_lcd_preview(self) -> None:
+    def _show_terminal_preview(self) -> None:
         """Open the same lightweight portrait view used by the physical LCD."""
-        if self.lcd_dialog is None:
+        if self.terminal_dialog is None:
             dialog = QDialog(self)
-            dialog.setWindowTitle("SmartCampus LCD preview")
+            dialog.setWindowTitle("SmartCampus Terminal preview")
             dialog.setModal(False)
             layout = QVBoxLayout(dialog)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(0)
-            view = KioskView(width=LCD_MIRROR_WIDTH, height=LCD_MIRROR_HEIGHT)
+            view = TerminalView(width=TERMINAL_MIRROR_WIDTH, height=TERMINAL_MIRROR_HEIGHT)
             layout.addWidget(view)
             dialog.adjustSize()
             dialog.setFixedSize(dialog.sizeHint())
-            self.lcd_dialog = dialog
-            self.lcd_view = view
-        self.lcd_dialog.show()
-        self.lcd_dialog.raise_()
-        self.lcd_dialog.activateWindow()
-        self._refresh_lcd_preview()
+            self.terminal_dialog = dialog
+            self.terminal_view = view
+        self.terminal_dialog.show()
+        self.terminal_dialog.raise_()
+        self.terminal_dialog.activateWindow()
+        self._refresh_terminal_preview()
 
-    def _refresh_lcd_preview(self) -> None:
-        dialog = self.lcd_dialog
-        view = self.lcd_view
+    def _refresh_terminal_preview(self) -> None:
+        dialog = self.terminal_dialog
+        view = self.terminal_view
         if dialog is None or view is None or not dialog.isVisible():
             return
 
@@ -1258,7 +1258,7 @@ class OperatorWindow(QMainWindow):
                 "<span style='color:#ef4444;'>OFFLINE</span>",
                 "<span style='color:#ef4444;'>Engine status is unavailable</span>",
             )
-            self._refresh_lcd_preview()
+            self._refresh_terminal_preview()
             return
 
         pid = int(status["pid"]) if status.get("pid") is not None else None
@@ -1316,7 +1316,7 @@ class OperatorWindow(QMainWindow):
         self._sync_live_exposure_controls(streams)
         if not self.control_cache[self._selected_slot()]:
             self._request_controls()
-        self._refresh_lcd_preview()
+        self._refresh_terminal_preview()
 
     @staticmethod
     def _stream_resolution(capture_health: dict[str, Any]) -> str:
@@ -2256,14 +2256,14 @@ class OperatorWindow(QMainWindow):
         event.accept()
 
 
-def run_operator(
+def run_desktop(
     *,
     ipc_dir: Path | None = None,
     remote_url: str | None = None,
     remote_token: str = "",
 ) -> int:
     app = QApplication.instance() or QApplication(sys.argv)
-    window = OperatorWindow(
+    window = DesktopWindow(
         ipc_dir=default_ipc_dir() if ipc_dir is None else ipc_dir,
         remote_url=remote_url,
         remote_token=remote_token,
@@ -2273,7 +2273,7 @@ def run_operator(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run the SmartCampus operator")
+    parser = argparse.ArgumentParser(description="Run the SmartCampus desktop UI")
     parser.add_argument("--ipc-dir", type=Path, default=default_ipc_dir())
     parser.add_argument(
         "--remote",
@@ -2285,7 +2285,7 @@ def main() -> None:
     )
     args = parser.parse_args()
     raise SystemExit(
-        run_operator(
+        run_desktop(
             ipc_dir=args.ipc_dir.expanduser().resolve(),
             remote_url=args.remote,
             remote_token=args.remote_token,

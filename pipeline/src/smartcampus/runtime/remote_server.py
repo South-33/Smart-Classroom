@@ -190,7 +190,7 @@ class RemotePreviewEncoder:
             self._stop.wait(poll_seconds if not encoded_any else min(0.002, poll_seconds))
 
 
-class RemoteOperatorServer:
+class RemoteServer:
     def __init__(
         self,
         *,
@@ -270,7 +270,7 @@ class RemoteOperatorServer:
                     if status is None:
                         self._send_json(503, {"error": "engine status unavailable or stale"})
                     else:
-                        # Operator-only host telemetry is sampled in this
+                        # Desktop-only host telemetry is sampled in this
                         # low-priority bridge, never in the inference engine.
                         status = dict(status)
                         status["host_resources"] = owner.resources.snapshot()
@@ -441,7 +441,7 @@ def resolve_bind_host(value: str) -> str:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Expose SmartCampus operator IPC over the Jetson Tailscale interface."
+        description="Expose SmartCampus UI IPC over the Jetson Tailscale interface."
     )
     parser.add_argument("--host", default="tailscale")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -455,7 +455,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     host = resolve_bind_host(args.host)
-    server = RemoteOperatorServer(
+    server = RemoteServer(
         host=host,
         port=args.port,
         ipc_dir=args.ipc_dir.expanduser().resolve(),

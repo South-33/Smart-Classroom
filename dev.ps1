@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "doctor", "check", "validate", "client", "test", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "doctor", "check", "validate", "desktop", "client", "test", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -38,9 +38,9 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate record ...     Record synchronized doorway cameras"
     Write-Host "  .\dev.ps1 validate passage ...    Replay raw video through passage logic"
     Write-Host "  .\dev.ps1 validate inspect ...    Build the synchronized replay viewer"
-    Write-Host "  .\dev.ps1 client              Launch the operator against local IPC"
-    Write-Host "  smartcampus                    Launch the configured Jetson operator globally (after ui/terminal/install_command.ps1)"
-    Write-Host "  .\dev.ps1 client --remote <tailscale-ip-or-name>  Repo-local remote operator"
+    Write-Host "  .\dev.ps1 desktop             Launch the desktop UI against local IPC"
+    Write-Host "  smartcampus                    Launch the configured Jetson desktop UI globally (after ui/remote/install_command.ps1)"
+    Write-Host "  .\dev.ps1 desktop --remote <tailscale-ip-or-name>  Repo-local remote desktop UI"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
     Write-Host "  .\dev.ps1 web-build           Build the hosted enrollment web app"
     Write-Host "  .\dev.ps1 clean               Remove disposable caches and build output"
@@ -56,9 +56,9 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput and long-run stability"
     Write-Host "  .\dev.ps1 jetson profile      Run canonical replay regression gates on the Jetson (args optional)"
     Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"
-    Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/client restart isolation"
+    Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host "  .\dev.ps1 jetson desktop status  Inspect the detached Jetson services"
-    Write-Host "  .\dev.ps1 jetson vnc          Start/open the fallback 1920x1080 operator desktop"
+    Write-Host "  .\dev.ps1 jetson vnc          Start/open the fallback 1920x1080 desktop UI"
     Write-Host "  .\dev.ps1 jetson vnc screen   Open the physical LCD mirror"
     Write-Host "  .\dev.ps1 jetson vnc install  Keep its SSH tunnel alive after Windows logon"
     Write-Host "  .\dev.ps1 jetson help         Show all Jetson commands"
@@ -280,9 +280,14 @@ try {
             }
             Invoke-NativeChecked $venvPython (@($validationScript) + $validationArgs) "Validation command failed"
         }
-        "client" {
+        "desktop" {
             Require-VenvPython
-            Invoke-NativeChecked $venvPython (@("-m", "ui.desktop.operator") + $ActionArgs) "Operator client failed"
+            Invoke-NativeChecked $venvPython (@("-m", "ui.desktop.app") + $ActionArgs) "Desktop UI failed"
+        }
+        "client" {
+            # Compatibility alias for older local scripts; `desktop` is canonical.
+            Require-VenvPython
+            Invoke-NativeChecked $venvPython (@("-m", "ui.desktop.app") + $ActionArgs) "Desktop UI failed"
         }
         "test" {
             Require-VenvPython

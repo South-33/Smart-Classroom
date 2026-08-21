@@ -29,7 +29,7 @@ from smartcampus.runtime.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.person.body_pose import estimate_pose_direction
 from smartcampus.cameras.frame_lease import FrameLease
 from smartcampus.face.identity import EnrollmentRegistry, EnrollmentStore
-from jetson.services import soak as soak_jetson_kiosk_stack
+from jetson.services import soak as soak_jetson_stack
 
 
 def _production_payload() -> dict:
@@ -79,9 +79,9 @@ def test_soak_monitor_reads_user_unit_logs_from_the_system_journal(monkeypatch) 
             stderr="",
         )
 
-    monkeypatch.setattr(soak_jetson_kiosk_stack.subprocess, "run", run)
+    monkeypatch.setattr(soak_jetson_stack.subprocess, "run", run)
 
-    failures, error = soak_jetson_kiosk_stack._journal_failures(123.0)
+    failures, error = soak_jetson_stack._journal_failures(123.0)
 
     assert "_SYSTEMD_USER_UNIT=smartcampus-engine.service" in captured
     assert "--user" not in captured
@@ -100,9 +100,9 @@ def test_soak_samples_each_service_with_one_systemd_query(monkeypatch) -> None:
             stderr="",
         )
 
-    monkeypatch.setattr(soak_jetson_kiosk_stack.subprocess, "run", run)
+    monkeypatch.setattr(soak_jetson_stack.subprocess, "run", run)
 
-    assert soak_jetson_kiosk_stack._service_snapshot("example.service") == (
+    assert soak_jetson_stack._service_snapshot("example.service") == (
         42,
         3,
         1048576,
@@ -114,8 +114,8 @@ def test_soak_samples_each_service_with_one_systemd_query(monkeypatch) -> None:
 
 
 def test_soak_comparison_windows_do_not_overlap() -> None:
-    quick_initial, quick_final = soak_jetson_kiosk_stack._comparison_windows(120.0, 20.0)
-    long_initial, long_final = soak_jetson_kiosk_stack._comparison_windows(
+    quick_initial, quick_final = soak_jetson_stack._comparison_windows(120.0, 20.0)
+    long_initial, long_final = soak_jetson_stack._comparison_windows(
         18 * 3600.0,
         20.0,
     )
@@ -128,8 +128,8 @@ def test_soak_comparison_windows_do_not_overlap() -> None:
 
 
 def test_soak_counter_gate_detects_only_changes_during_the_run() -> None:
-    unchanged = soak_jetson_kiosk_stack._counter_summary([7, 7, 7])
-    changed = soak_jetson_kiosk_stack._counter_summary([7, 8, 8])
+    unchanged = soak_jetson_stack._counter_summary([7, 7, 7])
+    changed = soak_jetson_stack._counter_summary([7, 8, 8])
 
     assert unchanged == {
         "start": 7,

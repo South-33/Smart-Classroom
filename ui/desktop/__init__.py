@@ -1,1 +1,1 @@
-"""Desktop operator and kiosk UI."""
+"""SmartCampus desktop monitoring and control UI."""

@@ -1,1 +1,1 @@
-"""SmartCampus operator and kiosk client entrypoints."""
+"""SmartCampus desktop, terminal, and remote UI entrypoints."""

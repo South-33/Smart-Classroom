@@ -14,7 +14,7 @@ if ($Uninstall) {
 }
 
 New-Item -ItemType Directory -Path $binDir -Force | Out-Null
-$remoteScript = Join-Path $repoRoot "ui\terminal\remote.ps1"
+$remoteScript = Join-Path $repoRoot "ui\remote\launch.ps1"
 $payload = "@echo off`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$remoteScript`" %*`r`n"
 [System.IO.File]::WriteAllText(
     $target,

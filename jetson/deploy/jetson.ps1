@@ -94,16 +94,16 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson check        Verify the current remote code and hardware"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and checkout setup"
     Write-Host "  .\dev.ps1 jetson desktop status  Inspect the core services and fallback VNC units"
-    Write-Host "  .\dev.ps1 jetson desktop operator  Start the fallback X11/VNC operator desktop"
-    Write-Host "  .\dev.ps1 jetson desktop stop-operator  Stop the fallback X11/VNC operator desktop"
+    Write-Host "  .\dev.ps1 jetson desktop start     Start the fallback X11/VNC desktop UI"
+    Write-Host "  .\dev.ps1 jetson desktop stop      Stop the fallback X11/VNC desktop UI"
     Write-Host "  .\dev.ps1 jetson health       Summarize engine, IPC, remote bridge, SSH, and Tailscale health"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
     Write-Host "  .\dev.ps1 jetson profile      Run canonical recorded workloads with regression gates (args optional)"
     Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"
-    Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/client restart isolation"
+    Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
-    Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 operator desktop"
+    Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 desktop UI"
     Write-Host "  .\dev.ps1 jetson vnc screen   Open the physical LCD mirror"
     Write-Host ""
     Write-Host "Advanced commands: plan, sync, shell, exec, script, readiness, and vnc install|status|uninstall"
@@ -232,9 +232,9 @@ echo '[4/$phaseCount] Refreshing systemd service launchers'
 bash jetson/deploy/install_services.sh --engine-only
 echo '[5/$phaseCount] Verifying acceleration and attached cameras'
 $checkScript
-echo '[6/$phaseCount] Reloading kiosk and Tailscale operator bridge'
-systemctl --user restart smartcampus-kiosk.service smartcampus-remote.service
-systemctl --user is-active --quiet smartcampus-kiosk.service
+echo '[6/$phaseCount] Reloading terminal and Tailscale UI bridge'
+systemctl --user restart smartcampus-terminal.service smartcampus-remote.service
+systemctl --user is-active --quiet smartcampus-terminal.service
 systemctl --user is-active --quiet smartcampus-remote.service
 "@
         Invoke-TimedStep "Remote deployment" {
@@ -299,22 +299,22 @@ systemctl --user is-active --quiet smartcampus-remote.service
         Invoke-Doctor
     }
     "desktop" {
-        $desktopAction = if ($ForwardArgs.Count) { $ForwardArgs[0].ToLowerInvariant() } else { "operator" }
-        $allUnits = "smartcampus-telemetry.service smartcampus-engine.service smartcampus-recorder.service smartcampus-remote.service smartcampus-kiosk.service smartcampus-operator-display.service smartcampus-operator.service"
-        $coreUnits = "smartcampus-telemetry.service smartcampus-engine.service smartcampus-recorder.service smartcampus-remote.service smartcampus-kiosk.service"
+        $desktopAction = if ($ForwardArgs.Count) { $ForwardArgs[0].ToLowerInvariant() } else { "start" }
+        $allUnits = "smartcampus-telemetry.service smartcampus-engine.service smartcampus-recorder.service smartcampus-remote.service smartcampus-terminal.service smartcampus-desktop-display.service smartcampus-desktop-ui.service"
+        $coreUnits = "smartcampus-telemetry.service smartcampus-engine.service smartcampus-recorder.service smartcampus-remote.service smartcampus-terminal.service"
         switch ($desktopAction) {
-            "operator" {
+            "start" {
                 Invoke-HelperDirect "jetson_exec.ps1" @{
                     NoCd = $true
                     NoVenv = $true
-                    Command = "systemctl --user restart smartcampus-operator-display.service smartcampus-operator.service"
+                    Command = "systemctl --user restart smartcampus-desktop-display.service smartcampus-desktop-ui.service"
                 }
             }
-            "stop-operator" {
+            "stop" {
                 Invoke-HelperDirect "jetson_exec.ps1" @{
                     NoCd = $true
                     NoVenv = $true
-                    Command = "systemctl --user stop smartcampus-operator.service smartcampus-operator-display.service"
+                    Command = "systemctl --user stop smartcampus-desktop-ui.service smartcampus-desktop-display.service"
                 }
             }
             "install" {
@@ -338,18 +338,18 @@ systemctl --user is-active --quiet smartcampus-remote.service
                 Invoke-HelperDirect "jetson_exec.ps1" @{
                     NoCd = $true
                     NoVenv = $true
-                    Command = "journalctl --user --no-pager -n 200 -u smartcampus-telemetry.service -u smartcampus-engine.service -u smartcampus-recorder.service -u smartcampus-remote.service -u smartcampus-kiosk.service -u smartcampus-operator-display.service -u smartcampus-operator.service"
+                    Command = "journalctl --user --no-pager -n 200 -u smartcampus-telemetry.service -u smartcampus-engine.service -u smartcampus-recorder.service -u smartcampus-remote.service -u smartcampus-terminal.service -u smartcampus-desktop-display.service -u smartcampus-desktop-ui.service"
                 }
             }
             "uninstall" {
                 Invoke-HelperDirect "jetson_exec.ps1" @{
                     NoCd = $true
                     NoVenv = $true
-                    Command = "systemctl --user disable --now $allUnits 2>/dev/null || true; rm -f ~/.config/systemd/user/smartcampus-{telemetry,engine,recorder,remote,kiosk,operator-display,operator}.service ~/.local/bin/smartcampus-{telemetry,engine,recorder,remote,kiosk,operator-display,operator}; systemctl --user daemon-reload"
+                    Command = "systemctl --user disable --now $allUnits 2>/dev/null || true; rm -f ~/.config/systemd/user/smartcampus-{telemetry,engine,recorder,remote,terminal,desktop-display,desktop-ui,kiosk,operator-display,operator,desktop}.service ~/.local/bin/smartcampus-{telemetry,engine,recorder,remote,terminal,desktop-display,desktop-ui,kiosk,operator-display,operator,desktop}; systemctl --user daemon-reload"
                 }
             }
             default {
-                throw "Unknown desktop action '$desktopAction'. Use operator, stop-operator, install, status, restart, logs, or uninstall."
+                throw "Unknown desktop action '$desktopAction'. Use start, stop, install, status, restart, logs, or uninstall."
             }
         }
     }

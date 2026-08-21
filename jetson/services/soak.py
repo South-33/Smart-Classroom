@@ -22,7 +22,7 @@ SERVICES = {
     "engine": "smartcampus-engine.service",
     "recorder": "smartcampus-recorder.service",
     "remote": "smartcampus-remote.service",
-    "kiosk": "smartcampus-kiosk.service",
+    "terminal": "smartcampus-terminal.service",
 }
 
 
@@ -398,7 +398,7 @@ def run_soak(
         "engine": 256.0,
         "recorder": 64.0,
         "remote": 96.0,
-        "kiosk": 128.0,
+        "terminal": 128.0,
     }
     service_memory_growth_ok = all(
         isinstance(service_memory_summary.get(name), dict)
