@@ -19,6 +19,7 @@ from smartcampus.runtime.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGp
 from smartcampus.runtime.preview_publish import (
     PreviewItem,
     PreviewPublisher,
+    _place_preview_badge,
     annotate_preview,
     prepared_detector_content,
 )
@@ -495,6 +496,47 @@ def test_preview_annotation_can_reuse_its_owned_frame_buffer() -> None:
 
     assert rendered is frame
     assert np.any(frame)
+
+
+def test_preview_badges_stack_upward_when_neighbor_labels_overlap() -> None:
+    occupied: list[tuple[int, int, int, int]] = []
+    first = _place_preview_badge(
+        anchor_x=100,
+        anchor_y=120,
+        width=150,
+        height=24,
+        frame_width=640,
+        frame_height=360,
+        occupied=occupied,
+    )
+    occupied.append(first)
+    second = _place_preview_badge(
+        anchor_x=180,
+        anchor_y=120,
+        width=150,
+        height=24,
+        frame_width=640,
+        frame_height=360,
+        occupied=occupied,
+    )
+
+    assert first == (100, 96, 250, 120)
+    assert second == (180, 70, 330, 94)
+
+
+def test_preview_badge_falls_below_anchor_when_top_lanes_are_full() -> None:
+    occupied = [(20, 0, 220, 24)]
+    badge = _place_preview_badge(
+        anchor_x=40,
+        anchor_y=20,
+        width=120,
+        height=24,
+        frame_width=320,
+        frame_height=180,
+        occupied=occupied,
+    )
+
+    assert badge == (40, 48, 160, 72)
 
 
 def test_capture_worker_frame_index_survives_child_sequence_reset() -> None:

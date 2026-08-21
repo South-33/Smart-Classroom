@@ -75,6 +75,72 @@ def resize_preview(
     return cv2.resize(frame, size, interpolation=cv2.INTER_AREA), scale
 
 
+def _rects_overlap(
+    first: tuple[int, int, int, int],
+    second: tuple[int, int, int, int],
+    *,
+    gap: int = 2,
+) -> bool:
+    return not (
+        first[2] + gap <= second[0]
+        or second[2] + gap <= first[0]
+        or first[3] + gap <= second[1]
+        or second[3] + gap <= first[1]
+    )
+
+
+def _place_preview_badge(
+    *,
+    anchor_x: int,
+    anchor_y: int,
+    width: int,
+    height: int,
+    frame_width: int,
+    frame_height: int,
+    occupied: list[tuple[int, int, int, int]],
+) -> tuple[int, int, int, int]:
+    """Place a badge near its track without covering another badge.
+
+    Dense doorway scenes often put several box tops on almost the same row.
+    Keep the label horizontally tied to its track, but promote colliding labels
+    into progressively higher lanes. If the frame edge leaves no room above,
+    fall back to lanes below the anchor.
+    """
+    badge_width = min(max(1, int(width)), max(1, int(frame_width)))
+    badge_height = min(max(1, int(height)), max(1, int(frame_height)))
+    x1 = min(max(0, int(anchor_x)), max(0, frame_width - badge_width))
+    lane_step = badge_height + 2
+    preferred_bottom = min(max(badge_height, int(anchor_y)), frame_height)
+
+    max_lanes = max(1, frame_height // max(1, lane_step) + 2)
+    for lane in range(max_lanes):
+        bottom = preferred_bottom - lane * lane_step
+        top = bottom - badge_height
+        if top < 0:
+            break
+        candidate = (x1, top, x1 + badge_width, bottom)
+        if not any(_rects_overlap(candidate, other) for other in occupied):
+            return candidate
+
+    preferred_top = min(max(0, int(anchor_y) + 2), max(0, frame_height - badge_height))
+    for lane in range(max_lanes):
+        top = preferred_top + lane * lane_step
+        bottom = top + badge_height
+        if bottom > frame_height:
+            break
+        candidate = (x1, top, x1 + badge_width, bottom)
+        if not any(_rects_overlap(candidate, other) for other in occupied):
+            return candidate
+
+    # Extremely crowded fallback: preserve the track anchor and stay on-frame.
+    return (
+        x1,
+        max(0, min(frame_height - badge_height, preferred_bottom - badge_height)),
+        x1 + badge_width,
+        max(badge_height, min(frame_height, preferred_bottom)),
+    )
+
+
 def annotate_preview(
     frame: np.ndarray,
     snapshots: Iterable[RecognitionSnapshot],
@@ -86,6 +152,12 @@ def annotate_preview(
     if not items:
         return frame
     rendered = frame.copy() if copy else frame
+    prepared_badges: list[
+        tuple[str, tuple[int, int, int, int], tuple[int, int, int], int, int, int]
+    ] = []
+
+    # Draw geometry first. Badges are laid out and rendered in a second pass so
+    # another person's box cannot paint over a previously rendered label.
     for snapshot in items:
         keypoints = snapshot.pose_keypoints
         if keypoints is not None:
@@ -129,18 +201,35 @@ def annotate_preview(
             else f"{snapshot.label} #{snapshot.track_id} | {snapshot.pose_direction}"
         )
         font_scale = 0.54
-        (text_w, text_h), baseline = cv2.getTextSize(
+        (text_w, text_h), _baseline = cv2.getTextSize(
             label_text,
             cv2.FONT_HERSHEY_SIMPLEX,
             font_scale,
             1,
         )
-        badge_x1 = max(0, x1)
-        badge_y2 = max(text_h + 10, y1)
-        badge_y1 = max(0, badge_y2 - text_h - 10)
-        badge_x2 = min(rendered.shape[1], badge_x1 + text_w + 12)
+        prepared_badges.append(
+            (label_text, (x1, y1, x2, y2), color, text_w, text_h, 10)
+        )
 
-        # High-contrast background badge with 2px border for outdoor/sun visibility
+    occupied: list[tuple[int, int, int, int]] = []
+    # Stable spatial order makes the lane assignment deterministic frame to
+    # frame, avoiding labels randomly swapping vertical positions in crowds.
+    prepared_badges.sort(key=lambda item: (item[1][1], item[1][0], item[1][2]))
+    for label_text, bbox, color, text_w, text_h, vertical_padding in prepared_badges:
+        x1, y1, _x2, _y2 = bbox
+        rect = _place_preview_badge(
+            anchor_x=x1,
+            anchor_y=y1,
+            width=text_w + 12,
+            height=text_h + vertical_padding,
+            frame_width=rendered.shape[1],
+            frame_height=rendered.shape[0],
+            occupied=occupied,
+        )
+        occupied.append(rect)
+        badge_x1, badge_y1, badge_x2, badge_y2 = rect
+
+        # High-contrast background badge with 2px border for outdoor/sun visibility.
         cv2.rectangle(
             rendered,
             (badge_x1, badge_y1),
@@ -160,7 +249,7 @@ def annotate_preview(
             label_text,
             (badge_x1 + 6, badge_y2 - 5),
             cv2.FONT_HERSHEY_SIMPLEX,
-            font_scale,
+            0.54,
             (255, 255, 255),
             1,
             cv2.LINE_AA,
