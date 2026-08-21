@@ -77,7 +77,7 @@ from smartcampus.face.pose_face_crop import (  # noqa: E402
 from smartcampus.person.rtmpose_topdown import RTMPoseCudaRunner  # noqa: E402
 from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
-from smartcampus.config import AppConfig, load_config  # noqa: E402
+from smartcampus.config import AppConfig, load_config, preferred_runtime_artifact  # noqa: E402
 from smartcampus.face.face_quality import FaceQualityGate  # noqa: E402
 from smartcampus.face.identity import EnrollmentSnapshot  # noqa: E402
 from smartcampus.jetson_performance import JetsonPerformanceLease, is_jetson  # noqa: E402
@@ -97,6 +97,41 @@ STAGE_ALIASES = {
     "id": "match",
     "identity": "match",
 }
+
+
+def _build_pose_runner(config: AppConfig):
+    """Build the configured production top-down pose backend.
+
+    Capacity results must exercise the same pose implementation as the live
+    engine, so the backend choice comes from config instead of being hardcoded.
+    """
+    if config.model.topdown_pose_backend == "yolo_pose_grid":
+        from smartcampus.person.yolo_pose_grid import GRID_MAX_PEOPLE, YoloPoseGridRunner
+
+        return YoloPoseGridRunner(
+            preferred_runtime_artifact(
+                config.model.topdown_pose_model,
+                config.model.topdown_pose_engine_path,
+            ),
+            input_size=config.model.topdown_pose_input,
+        )
+    return RTMPoseCudaRunner(
+        config.model.topdown_pose_model,
+        input_size=config.model.topdown_pose_input,
+    )
+
+
+def _pose_batch_plan(pose_runner: Any, count: int) -> list[int]:
+    """Report how one pose workload is chunked into accelerator calls."""
+    if isinstance(pose_runner, RTMPoseCudaRunner):
+        return list(pose_runner._batch_plan(count))
+    from smartcampus.person.yolo_pose_grid import GRID_MAX_PEOPLE
+
+    full, remainder = divmod(max(0, int(count)), GRID_MAX_PEOPLE)
+    plan = [GRID_MAX_PEOPLE] * full
+    if remainder:
+        plan.append(remainder)
+    return plan
 
 
 def _percentile(values: list[float], percentile: float) -> float | None:
@@ -948,7 +983,7 @@ def _benchmark_pose(
         results.append(
             {
                 "people": count,
-                "batch_plan": list(runner._batch_plan(count)),
+                "batch_plan": _pose_batch_plan(runner, count),
                 "metrics": metrics,
                 "scaling": _scaling(metrics, count),
             }
@@ -1155,7 +1190,7 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
     records = _distribute_boxes(people, streams, width, height)
 
     base: UltralyticsBatchedByteTracker | None = None
-    pose_runner: RTMPoseCudaRunner | None = None
+    pose_runner: Any = None
     embedder: AdaFaceEmbedder | None = None
     try:
         base = UltralyticsBatchedByteTracker(
@@ -1169,10 +1204,7 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
             frame_rate=30,
             frame_rates=[30] * streams,
         )
-        pose_runner = RTMPoseCudaRunner(
-            config.model.topdown_pose_model,
-            input_size=config.model.topdown_pose_input,
-        )
+        pose_runner = _build_pose_runner(config)
         if requested_adaface_faces > 0:
             embedder = AdaFaceEmbedder(
                 det_size=config.model.face_det_size,
@@ -1431,7 +1463,7 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                 {
                     "people": people,
                     "pose_people": pose_count,
-                    "pose_batch_plan": list(pose_runner._batch_plan(pose_count)),
+                    "pose_batch_plan": _pose_batch_plan(pose_runner, pose_count),
                     "face_candidates": active_faces,
                     "adaface_faces": adaface_faces,
                     "serial_core": serial_core_metrics,
@@ -1523,7 +1555,7 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
     textured_frames = [textured_frame for _ in range(streams)]
 
     base: UltralyticsBatchedByteTracker | None = None
-    pose_runner: RTMPoseCudaRunner | None = None
+    pose_runner: Any = None
     embedder: AdaFaceEmbedder | None = None
     output: dict[str, object] = {}
     initialization_ms: dict[str, float] = {}
@@ -1547,11 +1579,8 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
             if not config.model.topdown_pose_model:
                 raise ValueError("pose stage requested but config has no top-down pose model")
             started = time.perf_counter()
-            pose_runner = RTMPoseCudaRunner(
-                config.model.topdown_pose_model,
-                input_size=config.model.topdown_pose_input,
-            )
-            initialization_ms["rtmpose"] = (time.perf_counter() - started) * 1000.0
+            pose_runner = _build_pose_runner(config)
+            initialization_ms["pose_backend"] = (time.perf_counter() - started) * 1000.0
         if "adaface" in stages:
             started = time.perf_counter()
             embedder = AdaFaceEmbedder(
