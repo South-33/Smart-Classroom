@@ -307,6 +307,8 @@ class PreviewPublisher:
         self._latest: dict[str, PreviewItem] = {}
         self._condition = threading.Condition()
         self._stop = False
+        self._error: str | None = None
+        self._error_lock = threading.Lock()
         self._thread = threading.Thread(
             target=self._run,
             name="preview-publisher",
@@ -315,6 +317,15 @@ class PreviewPublisher:
 
     def start(self) -> None:
         self._thread.start()
+
+    @property
+    def error(self) -> str | None:
+        with self._error_lock:
+            return self._error
+
+    def _record_error(self, exc: Exception) -> None:
+        with self._error_lock:
+            self._error = f"{type(exc).__name__}: {exc}"
 
     def overlay_options(self) -> dict[str, bool]:
         with self._overlay_lock:
@@ -393,33 +404,36 @@ class PreviewPublisher:
             started = time.perf_counter()
             try:
                 overlays = self.overlay_options()
-                for item in items.values():
-                    try:
-                        preview, resize_scale = resize_preview(
-                            item.frame,
-                            max_width=self.max_width,
-                            max_height=self.max_height,
-                        )
-                        preview = annotate_preview(
-                            preview,
-                            item.snapshots,
-                            scale=item.annotation_scale * resize_scale,
-                            copy=False,
-                            show_boxes=overlays["boxes"],
-                            show_pose=overlays["pose"],
-                            show_labels=overlays["labels"],
-                        )
-                        self.writers[item.slot_id].publish(
-                            preview,
-                            frame_index=item.frame_index,
-                            captured_at_ns=int(item.captured_at * 1_000_000_000),
-                        )
-                        self.last_frame_indices[item.slot_id] = item.frame_index
-                    finally:
-                        item.release()
-            except Exception:
+            except Exception as exc:
+                self._record_error(exc)
                 for item in items.values():
                     item.release()
-                raise
+                continue
+            for item in items.values():
+                try:
+                    preview, resize_scale = resize_preview(
+                        item.frame,
+                        max_width=self.max_width,
+                        max_height=self.max_height,
+                    )
+                    preview = annotate_preview(
+                        preview,
+                        item.snapshots,
+                        scale=item.annotation_scale * resize_scale,
+                        copy=False,
+                        show_boxes=overlays["boxes"],
+                        show_pose=overlays["pose"],
+                        show_labels=overlays["labels"],
+                    )
+                    self.writers[item.slot_id].publish(
+                        preview,
+                        frame_index=item.frame_index,
+                        captured_at_ns=int(item.captured_at * 1_000_000_000),
+                    )
+                    self.last_frame_indices[item.slot_id] = item.frame_index
+                except Exception as exc:
+                    self._record_error(exc)
+                finally:
+                    item.release()
             if self.timing_callback is not None:
                 self.timing_callback((time.perf_counter() - started) * 1000.0)

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import socket
 import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -13,7 +14,12 @@ from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker
 from smartcampus.runtime.ipc_contracts import ControlRequest, ControlResponse
 from smartcampus.config import load_production_config
 from smartcampus.runtime.control_ipc import ControlServer, send_control_request
-from smartcampus.runtime.engine import CaptureWorker, ProductionEngine, _passage_camera_role
+from smartcampus.runtime.engine import (
+    CaptureWorker,
+    ProductionEngine,
+    _passage_camera_role,
+    _sync_exposure_if_capture_changed,
+)
 from smartcampus.runtime.runtime_metrics import RollingMetric
 from smartcampus.runtime.gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
 from smartcampus.runtime.preview_publish import (
@@ -35,6 +41,21 @@ from jetson.services import soak as soak_jetson_stack
 def _production_payload() -> dict:
     path = Path(__file__).resolve().parents[5] / "config.json"
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_exposure_resyncs_once_per_capture_state() -> None:
+    synced: list[None] = []
+    stream = SimpleNamespace(
+        capture=SimpleNamespace(restart_count=0, reconnect_count=0),
+        exposure=SimpleNamespace(sync_from_device=lambda: synced.append(None)),
+        exposure_capture_state=None,
+    )
+
+    assert _sync_exposure_if_capture_changed(stream)
+    assert not _sync_exposure_if_capture_changed(stream)
+    stream.capture.reconnect_count += 1
+    assert _sync_exposure_if_capture_changed(stream)
+    assert len(synced) == 2
 
 
 def test_preview_overlay_control_is_part_of_the_ipc_contract() -> None:
@@ -479,6 +500,47 @@ def test_preview_can_take_ownership_of_prepared_frame_without_copy(tmp_path: Pat
         publisher.close()
 
 
+def test_preview_recovers_after_publish_error(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        max_width=8,
+        max_height=8,
+    )
+    writer = publisher.writers["A"]
+    published: list[int] = []
+
+    def publish(_frame, *, frame_index, captured_at_ns):
+        if not published:
+            published.append(-1)
+            raise OSError("preview unavailable")
+        published.append(frame_index)
+
+    writer.publish = publish  # type: ignore[method-assign]
+    publisher.start()
+    try:
+        for frame_index in (1, 2):
+            publisher.submit(
+                PreviewItem(
+                    slot_id="A",
+                    frame_index=frame_index,
+                    captured_at=1.0,
+                    frame=np.zeros((4, 6, 3), dtype=np.uint8),
+                    snapshots=(),
+                )
+            )
+            deadline = time.monotonic() + 1.0
+            while len(published) < frame_index and time.monotonic() < deadline:
+                time.sleep(0.01)
+
+        assert publisher.error == "OSError: preview unavailable"
+        assert published == [-1, 2]
+        assert publisher.last_frame_indices["A"] == 2
+        assert publisher._thread.is_alive()
+    finally:
+        publisher.close()
+
+
 def test_prepared_detector_content_removes_letterbox_without_cropping_camera() -> None:
     detector = np.full((384, 640, 3), 114, dtype=np.uint8)
     detector[12:372] = 23
@@ -731,6 +793,32 @@ def test_enrollment_gpu_proxy_runs_only_when_engine_services_the_queue() -> None
     worker.join(timeout=1.0)
 
     assert result == [(42, None)]
+
+
+def test_enrollment_gpu_queue_close_unblocks_pending_call() -> None:
+    gpu_queue = LowPriorityGpuQueue()
+    errors: list[BaseException] = []
+
+    def call() -> None:
+        try:
+            gpu_queue.call("detect_best", 41)
+        except BaseException as exc:
+            errors.append(exc)
+
+    worker = threading.Thread(target=call)
+    worker.start()
+    deadline = time.monotonic() + 1.0
+    while gpu_queue._queue.empty() and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    gpu_queue.close()
+    worker.join(timeout=1.0)
+
+    assert not worker.is_alive()
+    assert len(errors) == 1
+    assert str(errors[0]) == "GPU request queue closed"
+    with pytest.raises(RuntimeError, match="GPU request queue is closed"):
+        gpu_queue.call("detect_best", 42)
 
 
 def test_enrollment_gpu_proxy_batches_embeddings_on_the_engine_thread() -> None:

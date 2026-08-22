@@ -7,6 +7,7 @@ import numpy as np
 
 from smartcampus.cameras.adaptive_exposure import (
     AdaptiveExposureController,
+    _nose_patch_bbox,
     _weighted_quantile,
     create_adaptive_exposure_controller,
 )
@@ -18,7 +19,6 @@ def _profile(**overrides: object) -> CameraProfile:
         "enabled": True,
         "update_interval_seconds": 0.0,
         "subject_hold_seconds": 0.0,
-        "decision_log_enabled": False,
         **overrides,
     }
     config = AdaptiveExposureConfig(**values)
@@ -1503,28 +1503,15 @@ def test_low_confidence_nose_falls_back_to_face_box() -> None:
     assert telemetry["adaptive_exposure_measured_luma"] > 50
 
 
-def test_decision_log_rotates_and_disables_on_error(tmp_path) -> None:
-    from pathlib import Path
+def test_nose_patch_rejects_landmark_outside_person_box() -> None:
+    person = (80, 25, 200, 195)
+    keypoints = (
+        (220.0, 100.0, 0.9),
+        (136.0, 86.0, 0.9),
+        (164.0, 86.0, 0.9),
+    )
 
-    from smartcampus.cameras.adaptive_exposure import _DecisionLog
-
-    log = _DecisionLog(7, directory=Path(tmp_path))
-    for index in range(4):
-        log.log({"ts": index, "source": "scene"})
-    assert log.path.exists()
-    assert len(log.path.read_text(encoding="utf-8").splitlines()) == 4
-    assert not Path(str(log.path) + ".old").exists()
-
-    log.MAX_BYTES = 1  # type: ignore[misc]
-    log.log({"ts": 99, "source": "scene"})
-    rotated = Path(str(log.path) + ".old")
-    assert rotated.exists()
-
-    broken = _DecisionLog(8, directory=Path(tmp_path / "not-a-dir" / "file.txt"))
-    (tmp_path / "not-a-dir").write_text("blocker", encoding="utf-8")
-    broken.log({"ts": 1})
-    assert broken._disabled is True
-    broken.log({"ts": 2})  # must stay silent, never raise
+    assert _nose_patch_bbox(person, keypoints, width=300, height=200) is None
 
 
 def test_underexposed_scene_with_highlight_bloom_never_inverts_to_darker() -> None:

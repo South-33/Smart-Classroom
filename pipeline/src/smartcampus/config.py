@@ -170,9 +170,6 @@ class AdaptiveExposureConfig:
     face_meter_inset_ratio: float = 0.20
     head_width_ratio: float = 0.62
     head_height_ratio: float = 0.38
-    # Bounded per-camera JSONL trace of exposure decisions used to measure
-    # loop stability. Contains only luma/actuator numbers, never identities.
-    decision_log_enabled: bool = True
 
 
 @dataclass(slots=True)

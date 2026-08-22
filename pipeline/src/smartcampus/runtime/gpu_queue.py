@@ -23,12 +23,14 @@ class LowPriorityGpuQueue:
     def __init__(self) -> None:
         self._queue: queue.Queue[GpuRequest] = queue.Queue(maxsize=1)
         self._closed = threading.Event()
+        self._state_lock = threading.Lock()
 
     def call(self, method: str, *args: Any, timeout: float = 120.0) -> Any:
-        if self._closed.is_set():
-            raise RuntimeError("GPU request queue is closed")
         request = GpuRequest(method=method, args=args)
-        self._queue.put(request, timeout=min(5.0, timeout))
+        with self._state_lock:
+            if self._closed.is_set():
+                raise RuntimeError("GPU request queue is closed")
+            self._queue.put(request, timeout=min(5.0, timeout))
         if not request.completed.wait(timeout):
             raise TimeoutError(f"Enrollment GPU call '{method}' timed out")
         if request.error is not None:
@@ -56,11 +58,12 @@ class LowPriorityGpuQueue:
         return request.method
 
     def close(self) -> None:
-        self._closed.set()
-        try:
-            request = self._queue.get_nowait()
-        except queue.Empty:
-            return
+        with self._state_lock:
+            self._closed.set()
+            try:
+                request = self._queue.get_nowait()
+            except queue.Empty:
+                return
         request.error = RuntimeError("GPU request queue closed")
         request.completed.set()
 

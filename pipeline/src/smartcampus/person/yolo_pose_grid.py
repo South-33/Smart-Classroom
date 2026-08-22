@@ -387,8 +387,8 @@ class YoloPoseGridRunner:
 
     def _predict_prepared(
         self,
-    ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-        """Run one end-to-end pose forward and decode it without Results plumbing.
+    ) -> Any | None:
+        """Run and synchronize one qualified end-to-end pose forward.
 
         Returns ``None`` when the loaded backend stops matching the qualified
         contract so callers can permanently fall back to ``model.predict``.
@@ -403,19 +403,14 @@ class YoloPoseGridRunner:
             if len(prediction) != 1:
                 return None
             prediction = prediction[0]
-        if not isinstance(prediction, torch.Tensor) or prediction.ndim != 3:
+        if (
+            not isinstance(prediction, torch.Tensor)
+            or prediction.ndim != 3
+            or prediction.shape[0] != 1
+        ):
             return None
-        rows_by_batch = prediction.detach().cpu().numpy()
-        if rows_by_batch.shape[0] != 1:
-            return None
-        try:
-            return decode_end2end_pose_rows(
-                rows_by_batch[0],
-                confidence=GRID_PERSON_CONFIDENCE,
-                max_detections=GRID_MAX_DETECTIONS,
-            )
-        except ValueError:
-            return None
+        torch.cuda.synchronize(prediction.device)
+        return prediction
 
     def close(self) -> None:
         self._prepared = None
@@ -462,21 +457,32 @@ class YoloPoseGridRunner:
                 self._prepared_model_input()
                 preprocess_ms += (time.perf_counter() - upload_started) * 1000.0
                 call_started = time.perf_counter()
-                decoded = self._predict_prepared()
+                prediction = self._predict_prepared()
                 call_ms = (time.perf_counter() - call_started) * 1000.0
-                if decoded is not None:
-                    # Honest buckets: the prepared path has no Ultralytics
-                    # speed dict, so inference is exactly the forward+sync and
-                    # the device-to-host decode belongs to postprocess.
+                if prediction is not None:
                     inference_ms += call_ms
                     mark(f"chunk{chunk_index}_inference_end")
                     map_started = time.perf_counter()
-                    box_xyxy, box_conf, points = decoded
-                    mapped = map_pose_grid_arrays(box_xyxy, box_conf, points, transforms)
-                    postprocess_ms += (time.perf_counter() - map_started) * 1000.0
-                    output.extend(mapped)
-                    mark(f"chunk{chunk_index}_postprocess_end")
-                    continue
+                    try:
+                        rows = prediction.detach().cpu().numpy()[0]
+                        box_xyxy, box_conf, points = decode_end2end_pose_rows(
+                            rows,
+                            confidence=GRID_PERSON_CONFIDENCE,
+                            max_detections=GRID_MAX_DETECTIONS,
+                        )
+                    except ValueError:
+                        self._prepared = None
+                    else:
+                        mapped = map_pose_grid_arrays(
+                            box_xyxy,
+                            box_conf,
+                            points,
+                            transforms,
+                        )
+                        postprocess_ms += (time.perf_counter() - map_started) * 1000.0
+                        output.extend(mapped)
+                        mark(f"chunk{chunk_index}_postprocess_end")
+                        continue
                 # The backend stopped matching the qualified end-to-end
                 # contract; drop the prepared slots and use generic predict.
                 self._prepared = None

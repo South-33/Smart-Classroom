@@ -1,16 +1,13 @@
 from __future__ import annotations
 
-import json
 import logging
 import math
-import os
 from dataclasses import asdict, dataclass
 from functools import lru_cache
-from pathlib import Path
 import queue
 import threading
 import time
-from typing import Any, Callable, Protocol, Sequence
+from typing import Callable, Protocol, Sequence
 
 import numpy as np
 
@@ -110,9 +107,14 @@ def _nose_patch_bbox(
             2,
             min(_NOSE_PATCH_PROFILE_MAX_RADIUS_PX, round(person_height * 0.05)),
         )
-    centre_x = min(max(int(round(float(nose_x))), person[0]), person[2])
-    centre_y = min(max(int(round(float(nose_y))), person[1]), person[3])
-    if not (0 <= centre_x < width and 0 <= centre_y < height):
+    centre_x = int(round(float(nose_x)))
+    centre_y = int(round(float(nose_y)))
+    if not (
+        0 <= centre_x < width
+        and 0 <= centre_y < height
+        and person[0] <= centre_x < person[2]
+        and person[1] <= centre_y < person[3]
+    ):
         return None
     return (
         max(0, centre_x - radius),
@@ -120,40 +122,6 @@ def _nose_patch_bbox(
         min(width, centre_x + radius + 1),
         min(height, centre_y + radius + 1),
     )
-
-
-class _DecisionLog:
-    """Append-only JSONL trace of exposure decisions for loop-stability work.
-
-    Records luma readings and actuator values only — never identities, track
-    IDs, or frames. Bounded by size with one backup file; any write failure
-    disables the log permanently rather than risking the control path.
-    """
-
-    MAX_BYTES = 1_000_000
-
-    def __init__(self, camera_index: int, directory: Path | None = None) -> None:
-        base = directory or Path.home() / ".local" / "state" / "smartcampus" / "exposure"
-        self.path = base / f"adaptive-decisions-{camera_index}.jsonl"
-        self._disabled = False
-
-    def log(self, record: dict[str, Any]) -> None:
-        if self._disabled:
-            return
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            if self.path.exists() and self.path.stat().st_size > self.MAX_BYTES:
-                self.path.replace(self.path.with_name(self.path.name + ".old"))
-            line = json.dumps(record, separators=(",", ":"), sort_keys=True, allow_nan=False)
-            descriptor = os.open(
-                self.path,
-                os.O_WRONLY | os.O_CREAT | os.O_APPEND,
-                0o600,
-            )
-            with os.fdopen(descriptor, "a", encoding="utf-8") as handle:
-                handle.write(line + "\n")
-        except OSError:
-            self._disabled = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -269,7 +237,6 @@ class AdaptiveExposureController:
         self._meter_lock = threading.Lock()
         self._last_source = "idle"
         self._has_subject_metering = False
-        self._decision_log = _DecisionLog(camera_index) if self.config.decision_log_enabled else None
         self._writer = threading.Thread(
             target=self._writer_loop,
             name=f"adaptive-exposure-{self.camera_index}",
@@ -540,26 +507,6 @@ class AdaptiveExposureController:
                 else "hold"
             )
             self._telemetry.stale_frames = self._stale_frames
-        if self._decision_log is not None:
-            self._decision_log.log(
-                {
-                    "ts": round(time.time(), 3),
-                    "source": source,
-                    "measured_luma": round(measured_luma, 2),
-                    "target_luma": target_luma,
-                    "scene_luma": round(scene_luma, 2),
-                    "gain": self._exposure,
-                    "shutter_exposure": self._shutter_exposure,
-                    "requested_gain": requested,
-                    "direction": (
-                        "brighter"
-                        if requested > self._exposure
-                        else "darker"
-                        if requested < self._exposure
-                        else "hold"
-                    ),
-                }
-            )
         if commands:
             self._queue_latest(commands)
 

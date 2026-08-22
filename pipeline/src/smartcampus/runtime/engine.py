@@ -82,6 +82,7 @@ class StreamRuntime:
     latest_frame_index: int = -1
     latest_captured_at: float = 0.0
     latest_frame_size: tuple[int, int] | None = None
+    exposure_capture_state: tuple[int, int] | None = None
     stage_metrics: MetricSet = field(
         default_factory=lambda: MetricSet(
             (
@@ -100,6 +101,18 @@ class StreamRuntime:
             )
         )
     )
+
+
+def _sync_exposure_if_capture_changed(stream: StreamRuntime) -> bool:
+    capture_state = (
+        stream.capture.restart_count,
+        stream.capture.reconnect_count,
+    )
+    if capture_state == stream.exposure_capture_state:
+        return False
+    stream.exposure.sync_from_device()
+    stream.exposure_capture_state = capture_state
+    return True
 
 
 class CaptureWorker:
@@ -645,7 +658,7 @@ class ProductionEngine:
         # exposure controller instead of trusting configured startup values.
         for stream in self.streams.values():
             if stream.capture.ready.wait(timeout=15.0):
-                stream.exposure.sync_from_device()
+                _sync_exposure_if_capture_changed(stream)
             else:
                 logger.warning(
                     "Camera %s did not become ready in time to sync persisted "
@@ -873,6 +886,7 @@ class ProductionEngine:
                     )
                 if item.match_ms > 0.0:
                     stream.stage_metrics.add("matching_ms", item.match_ms)
+                _sync_exposure_if_capture_changed(stream)
                 exposure_started = time.perf_counter()
                 stream.exposure.update(
                     packet.frame,
@@ -1391,6 +1405,9 @@ class ProductionEngine:
             "recording_source_max_size": [RECORDING_MAX_WIDTH, RECORDING_MAX_HEIGHT],
             "recording_source_error": (
                 None if self.recording_preview is None else self.recording_preview.error
+            ),
+            "preview_source_error": (
+                None if self.preview is None else self.preview.error
             ),
             "global_stages": self._status_metric_cache["global_stages"],
             "board_power_w": jetson_power.get("board_power_w"),

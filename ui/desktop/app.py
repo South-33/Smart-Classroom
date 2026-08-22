@@ -52,12 +52,8 @@ ENGINE_SERVICE = "smartcampus-engine.service"
 ENGINE_STALE_SECONDS = 3.0
 TERMINAL_MIRROR_WIDTH = 600
 TERMINAL_MIRROR_HEIGHT = 1024
-DESKTOP_VNC_PORT = 5901
 ACTIVE_PREVIEW_INTERVAL_MS = 42
-IDLE_PREVIEW_INTERVAL_MS = 5000
 ACTIVE_STATUS_INTERVAL_MS = 500
-IDLE_STATUS_INTERVAL_MS = 5000
-VIEWER_PROBE_INTERVAL_MS = 1000
 
 STYLESHEET = """
 QMainWindow, QWidget#root {
@@ -411,33 +407,6 @@ def _duration(seconds: Any) -> str:
     return f"{hours}h {minutes:02d}m"
 
 
-def _tcp_port_has_established_client(port: int) -> bool:
-    """Return whether Linux reports an established local TCP connection.
-
-    The detached desktop UI is visible only through x11vnc on localhost:5901.
-    Polling /proc avoids spawning ``ss`` once a second just to decide whether
-    rendering ten previews per second would be visible to anyone.
-    """
-
-    expected_port = f"{int(port):04X}"
-    for table_path in (Path("/proc/net/tcp"), Path("/proc/net/tcp6")):
-        try:
-            lines = table_path.read_text(encoding="ascii").splitlines()[1:]
-        except OSError:
-            continue
-        for line in lines:
-            fields = line.split()
-            if len(fields) < 4 or fields[3] != "01":  # TCP_ESTABLISHED
-                continue
-            try:
-                local_port = fields[1].rsplit(":", 1)[1].upper()
-            except (IndexError, ValueError):
-                continue
-            if local_port == expected_port:
-                return True
-    return False
-
-
 class DesktopWindow(QMainWindow):
     def __init__(
         self,
@@ -497,16 +466,12 @@ class DesktopWindow(QMainWindow):
         self.setStyleSheet(STYLESHEET)
         self._build_ui()
 
-        self._interactive_refresh = False
         self.preview_timer = QTimer(self)
         self.preview_timer.timeout.connect(self._refresh_previews)
-        self.preview_timer.start(IDLE_PREVIEW_INTERVAL_MS)
+        self.preview_timer.start(ACTIVE_PREVIEW_INTERVAL_MS)
         self.status_timer = QTimer(self)
         self.status_timer.timeout.connect(self._refresh_status)
-        self.status_timer.start(IDLE_STATUS_INTERVAL_MS)
-        self.viewer_timer = QTimer(self)
-        self.viewer_timer.timeout.connect(self._refresh_viewer_state)
-        self.viewer_timer.start(VIEWER_PROBE_INTERVAL_MS)
+        self.status_timer.start(ACTIVE_STATUS_INTERVAL_MS)
         self.task_timer = QTimer(self)
         self.task_timer.timeout.connect(self._poll_tasks)
         self.control_apply_timer = QTimer(self)
@@ -515,7 +480,7 @@ class DesktopWindow(QMainWindow):
         self.exposure_apply_timer = QTimer(self)
         self.exposure_apply_timer.setSingleShot(True)
         self.exposure_apply_timer.timeout.connect(self._apply_exposure_mode)
-        self._refresh_viewer_state(force=True)
+        self._refresh_previews()
         self._refresh_status()
 
     def _build_ui(self) -> None:
@@ -1171,22 +1136,6 @@ class DesktopWindow(QMainWindow):
         retry_layout.addWidget(retry)
         outer.addWidget(retry_card)
         return panel
-
-    def _refresh_viewer_state(self, *, force: bool = False) -> None:
-        interactive = self.remote is not None or _tcp_port_has_established_client(DESKTOP_VNC_PORT)
-        if not force and interactive == self._interactive_refresh:
-            return
-        self._interactive_refresh = interactive
-        self.preview_timer.setInterval(
-            ACTIVE_PREVIEW_INTERVAL_MS if interactive else IDLE_PREVIEW_INTERVAL_MS
-        )
-        self.status_timer.setInterval(
-            ACTIVE_STATUS_INTERVAL_MS if interactive else IDLE_STATUS_INTERVAL_MS
-        )
-        if interactive:
-            # A newly connected viewer should not wait for the old idle timer.
-            self._refresh_previews()
-            self._refresh_status()
 
     def _create_preview_readers(self) -> dict[str, Any]:
         if self.remote is None:
@@ -2349,7 +2298,6 @@ class DesktopWindow(QMainWindow):
     def closeEvent(self, event: Any) -> None:
         self.preview_timer.stop()
         self.status_timer.stop()
-        self.viewer_timer.stop()
         self.task_timer.stop()
         for reader in self.readers.values():
             reader.close()
