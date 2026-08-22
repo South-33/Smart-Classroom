@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from pathlib import Path
 import threading
 import time
-from typing import Any, Callable
+from typing import Callable
 
 import numpy as np
 
+from .recognition import RecognitionSnapshot
 from .recording_ipc import RecordingStreamWriter
 
 
@@ -17,7 +18,8 @@ class RecordingPublishItem:
     frame_index: int
     captured_at: float
     frame: np.ndarray
-    metadata: dict[str, Any]
+    source_frame_size: tuple[int, int]
+    snapshots: tuple[RecognitionSnapshot, ...]
 
 
 class RecordingPublisher:
@@ -102,7 +104,10 @@ class RecordingPublisher:
                         item.frame,
                         frame_index=item.frame_index,
                         captured_at_ns=int(item.captured_at * 1_000_000_000),
-                        metadata=item.metadata,
+                        metadata={
+                            "source_frame_size": list(item.source_frame_size),
+                            "tracks": [snapshot.payload() for snapshot in item.snapshots],
+                        },
                     )
                 except Exception as exc:
                     with self._error_lock:

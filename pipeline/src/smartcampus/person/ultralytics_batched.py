@@ -466,6 +466,7 @@ class UltralyticsBatchedByteTracker:
         ):
             tracker = self.trackers[min(int(stream_index), len(self.trackers) - 1)]
             decoded_boxes = None
+            decoded_records: np.ndarray | None = None
             if len(result.boxes):
                 # Decode the GPU Results box wrapper once. The same NumPy-backed
                 # Boxes object is consumed by ByteTrack below; a second
@@ -482,6 +483,7 @@ class UltralyticsBatchedByteTracker:
                             record[:4] = detector_to_original_xyxy(
                                 record[:4], detector_shape, original_shape
                             )
+                    decoded_records = records
                     detection_records.append(records.tolist())
                 else:
                     # Test doubles and alternate tracker wrappers may expose
@@ -494,11 +496,34 @@ class UltralyticsBatchedByteTracker:
             detection_count = 0 if suppress_detections else len(result.boxes)
             detection_counts.append(detection_count)
             empty_scene = detection_count == 0
+            has_live_state = self._tracker_has_live_state(tracker)
+            new_track_threshold = getattr(
+                getattr(tracker, "args", None),
+                "new_track_thresh",
+                None,
+            )
+            below_new_track_threshold = bool(
+                not suppress_detections
+                and not has_live_state
+                and getattr(self, "tracker_type", "bytetrack") == "fasttrack"
+                and new_track_threshold is not None
+                and decoded_records is not None
+                and len(decoded_records)
+                and np.all(decoded_records[:, 4] < float(new_track_threshold))
+            )
             stream_tracking_ms = 0.0
-            if empty_scene and not self._tracker_has_live_state(tracker):
+            if empty_scene and not has_live_state:
                 # An empty update is useful only while ByteTrack has a tracked or
                 # lost object to age. Avoid the CPU transfer and tracker machinery
                 # for the common empty-scene case.
+                tracked = np.empty((0, 7), dtype=np.float32)
+                pose_data = None
+            elif below_new_track_threshold:
+                # With no tracked/lost state, FastTrack cannot create a track
+                # from detections below ``new_track_thresh``. Its only durable
+                # effect would be advancing frame_id, so preserve that clock
+                # without running masks, Kalman prediction, or association.
+                tracker.frame_id += 1
                 tracked = np.empty((0, 7), dtype=np.float32)
                 pose_data = None
             else:

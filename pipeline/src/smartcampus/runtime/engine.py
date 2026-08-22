@@ -965,10 +965,8 @@ class ProductionEngine:
                         frame_index=packet.frame_index,
                         captured_at=packet.captured_at,
                         frame=recording_frame,
-                        metadata={
-                            "source_frame_size": [packet.frame.shape[1], packet.frame.shape[0]],
-                            "tracks": [snapshot.payload() for snapshot in snapshots],
-                        },
+                        source_frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
+                        snapshots=tuple(snapshots),
                     )
                 )
                 batch_recording_hotpath_ms += (

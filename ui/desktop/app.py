@@ -1444,14 +1444,17 @@ class DesktopWindow(QMainWindow):
         rec_resolve_cur = metric_value("recognition_resolve_ms")
         model_other_cur = metric_value("batch_model_residual_ms")
         det_cur = metric_value("detection_count")
+        tracker_active_cur = metric_value("tracker_active_count")
+        tracker_lost_cur = metric_value("tracker_lost_count")
         pose_fresh = metric_value("pose_fresh_count")
         pose_cached = metric_value("pose_cached_count")
         pose_backend = _pose_backend_label(health.get("human_pose_backend"))
         self._metric(
             "stage_model",
-            f"{v(f'{model_cur:.1f} ms')}{SEP}{sec(f'{det_cur:.1f} persons/batch')}",
+            f"{v(f'{model_cur:.1f} ms')}{SEP}{sec(f'{det_cur:.1f} raw detections/batch')}",
             f"YOLO {v(f'{yolo_cur:.1f}')} + {pose_backend} {v(f'{pose_cur:.1f}')} ({pose_fresh:.0f} fresh/{pose_cached:.0f} cached) + "
-            f"tracker {v(f'{tracking_cur:.1f}')} + rec prep {v(f'{rec_prepare_cur:.1f}')} + AdaFace {v(f'{inline_ada_cur:.1f}')} + "
+            f"tracker {v(f'{tracking_cur:.1f}')} ({tracker_active_cur:.1f} active/{tracker_lost_cur:.1f} lost) + "
+            f"rec prep {v(f'{rec_prepare_cur:.1f}')} + AdaFace {v(f'{inline_ada_cur:.1f}')} + "
             f"resolve {v(f'{rec_resolve_cur:.1f}')} + other {v(f'{model_other_cur:.1f}')} ms",
         )
 

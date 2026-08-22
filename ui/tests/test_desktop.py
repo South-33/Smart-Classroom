@@ -171,6 +171,8 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
         "pose_fresh_count": metric(0.0),
         "pose_cached_count": metric(0.0),
         "tracking_ms": metric(0.4),
+        "tracker_active_count": metric(0.2),
+        "tracker_lost_count": metric(0.1),
         "recognition_prepare_ms": metric(0.1),
         "inline_adaface_ms": metric(0.0),
         "recognition_resolve_ms": metric(0.1),
@@ -234,7 +236,9 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
 
         model_value, model_detail = window.metrics["stage_model"]
         assert "9.2 ms" in model_value.text()
+        assert "raw detections/batch" in model_value.text()
         assert "YOLO26n-pose grid" in model_detail.text()
+        assert "0.2 active/0.1 lost" in model_detail.text()
         assert "other" in model_detail.text()
 
         recording_value, recording_detail = window.metrics["stage_recording"]

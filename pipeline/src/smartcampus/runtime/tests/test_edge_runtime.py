@@ -31,6 +31,7 @@ from smartcampus.runtime.preview_publish import (
     annotate_preview,
     prepared_detector_content,
 )
+from smartcampus.runtime.recording_publish import RecordingPublishItem, RecordingPublisher
 from smartcampus.runtime.scheduler import FramePacket, LatestFrameScheduler
 from smartcampus.person.body_pose import estimate_pose_direction
 from smartcampus.cameras.frame_lease import FrameLease
@@ -537,6 +538,49 @@ def test_preview_recovers_after_publish_error(tmp_path: Path) -> None:
         assert published == [-1, 2]
         assert publisher.last_frame_indices["A"] == 2
         assert publisher._thread.is_alive()
+    finally:
+        publisher.close()
+
+
+def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None:
+    publisher = RecordingPublisher(("A",), ipc_dir=tmp_path)
+    published: list[dict[str, object]] = []
+    caller_thread = threading.get_ident()
+    payload_threads: list[int] = []
+    snapshot = SimpleNamespace(
+        payload=lambda: (
+            payload_threads.append(threading.get_ident())
+            or {"track_id": 7}
+        )
+    )
+
+    def publish(_frame, *, frame_index, captured_at_ns, metadata):
+        published.append(metadata)
+
+    publisher.writers["A"].publish = publish  # type: ignore[method-assign]
+    publisher.start()
+    try:
+        publisher.submit(
+            RecordingPublishItem(
+                slot_id="A",
+                frame_index=1,
+                captured_at=1.0,
+                frame=np.zeros((4, 6, 3), dtype=np.uint8),
+                source_frame_size=(1920, 1080),
+                snapshots=(snapshot,),
+            )
+        )
+        deadline = time.monotonic() + 1.0
+        while not published and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+        assert published == [
+            {
+                "source_frame_size": [1920, 1080],
+                "tracks": [{"track_id": 7}],
+            }
+        ]
+        assert payload_threads and payload_threads[0] != caller_thread
     finally:
         publisher.close()
 
