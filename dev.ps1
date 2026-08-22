@@ -57,10 +57,6 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson profile      Run canonical replay regression gates on the Jetson (args optional)"
     Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
-    Write-Host "  .\dev.ps1 jetson desktop status  Inspect the detached Jetson services"
-    Write-Host "  .\dev.ps1 jetson vnc          Start/open the fallback 1920x1080 desktop UI"
-    Write-Host "  .\dev.ps1 jetson vnc screen   Open the physical LCD mirror"
-    Write-Host "  .\dev.ps1 jetson vnc install  Keep its SSH tunnel alive after Windows logon"
     Write-Host "  .\dev.ps1 jetson help         Show all Jetson commands"
 }
 

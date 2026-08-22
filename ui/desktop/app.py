@@ -10,7 +10,7 @@ import time
 from typing import Any, Callable
 
 import numpy as np
-from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -493,12 +493,6 @@ class DesktopWindow(QMainWindow):
             if self.remote is None
             else f"SmartCampus Desktop · {self.remote.base_url}"
         )
-        # Local mode is the only window on the deliberately panel-free VNC
-        # desktop: a minimized window leaves a black screen with no taskbar
-        # affordance to restore it, so minimizing stays disabled there.
-        # Remote mode runs on a normal desktop OS with a taskbar.
-        if self.remote is None:
-            self.setWindowFlag(Qt.WindowMinimizeButtonHint, False)
         self.resize(1600, 900)
         self.setStyleSheet(STYLESHEET)
         self._build_ui()
@@ -2351,20 +2345,6 @@ class DesktopWindow(QMainWindow):
 
     def _error(self, message: str) -> None:
         QMessageBox.warning(self, "SmartCampus", str(message))
-
-    def changeEvent(self, event: Any) -> None:
-        super().changeEvent(event)
-        if (
-            self.remote is None
-            and event.type() == QEvent.WindowStateChange
-            and self.isMinimized()
-        ):
-            QTimer.singleShot(0, self._restore_from_minimize)
-
-    def _restore_from_minimize(self) -> None:
-        self.showNormal()
-        self.raise_()
-        self.activateWindow()
 
     def closeEvent(self, event: Any) -> None:
         self.preview_timer.stop()

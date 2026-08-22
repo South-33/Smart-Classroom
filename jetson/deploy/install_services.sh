@@ -18,12 +18,6 @@ if [[ ! -x "$python" ]]; then
   echo "SmartCampus virtual environment is missing: $python" >&2
   exit 2
 fi
-for command in Xvfb x11vnc xfwm4 dbus-run-session xdpyinfo; do
-  if ! command -v "$command" >/dev/null 2>&1; then
-    echo "Required terminal/desktop UI command is missing: $command" >&2
-    exit 3
-  fi
-done
 
 mkdir -p "$bin_dir" "$unit_dir" "$settings_dir"
 
@@ -137,65 +131,12 @@ exec $(printf '%q' "$python") -m ui.terminal.app \\
   --refresh-fps "\${SMARTCAMPUS_TERMINAL_REFRESH_FPS:-30}"
 EOF
 
-cat >"$bin_dir/smartcampus-desktop-display" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-display=:1
-cleanup() {
-  trap - EXIT INT TERM
-  jobs -pr | xargs -r kill 2>/dev/null || true
-  wait || true
-}
-trap cleanup EXIT INT TERM
-unset SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY
-/usr/bin/Xvfb "$display" -screen 0 1920x1080x24 -nolisten tcp -noreset &
-for _attempt in $(seq 1 50); do
-  if DISPLAY="$display" /usr/bin/xdpyinfo >/dev/null 2>&1; then
-    break
-  fi
-  sleep 0.1
-done
-if ! DISPLAY="$display" /usr/bin/xdpyinfo >/dev/null 2>&1; then
-  echo "Virtual desktop display $display did not become ready" >&2
-  exit 4
-fi
-# The desktop UI is a single full-screen application. A panel, desktop-icons
-# process, power plugin, notification plugin, and audio panel only consume RAM
-# and wakeups on this headless VNC display. Keep just a lightweight window
-# manager so the Qt app remains movable/resizable when connected remotely.
-DISPLAY="$display" /usr/bin/dbus-run-session -- /bin/bash -c '
-  set -e
-  exec /usr/bin/xfwm4 --replace
-' &
-/usr/bin/x11vnc -display "$display" -localhost -rfbport 5901 -forever -shared -repeat -noxdamage -nopw -wait 100 -defer 50 &
-wait -n
-echo "A virtual desktop display component exited unexpectedly" >&2
-exit 5
-EOF
-
-cat >"$bin_dir/smartcampus-desktop-ui" <<EOF
-#!/usr/bin/env bash
-set -euo pipefail
-cd $(printf '%q' "$repo_root")
-export PYTHONPATH=$(printf '%q' "$repo_root/pipeline/src:$repo_root")
-for _attempt in \$(seq 1 50); do
-  if DISPLAY=:1 /usr/bin/xdpyinfo >/dev/null 2>&1; then
-    exec $(printf '%q' "$python") -m ui.desktop.app
-  fi
-  sleep 0.1
-done
-echo 'Virtual desktop display :1 is unavailable' >&2
-exit 4
-EOF
-
 chmod 0755 \
   "$bin_dir/smartcampus-telemetry" \
   "$bin_dir/smartcampus-engine" \
   "$bin_dir/smartcampus-recorder" \
   "$bin_dir/smartcampus-remote" \
-  "$bin_dir/smartcampus-terminal" \
-  "$bin_dir/smartcampus-desktop-display" \
-  "$bin_dir/smartcampus-desktop-ui"
+  "$bin_dir/smartcampus-terminal"
 
 if [[ ! -f "$settings_dir/recorder.env" ]]; then
   cat >"$settings_dir/recorder.env" <<'EOF'
@@ -404,77 +345,30 @@ Environment=PYTHONUNBUFFERED=1
 WantedBy=graphical-session.target
 EOF
 
-cat >"$unit_dir/smartcampus-desktop-display.service" <<EOF
-[Unit]
-Description=SmartCampus independent 1920x1080 TigerVNC-compatible desktop display
-After=default.target
-StartLimitIntervalSec=0
-
-[Service]
-Type=simple
-ExecStart=$bin_dir/smartcampus-desktop-display
-Restart=on-failure
-RestartSec=3
-TimeoutStopSec=10
-KillMode=control-group
-MemoryHigh=256M
-MemoryMax=384M
-Nice=10
-CPUWeight=10
-
-[Install]
-WantedBy=default.target
-EOF
-
-cat >"$unit_dir/smartcampus-desktop-ui.service" <<EOF
-[Unit]
-Description=SmartCampus detached desktop UI
-After=smartcampus-desktop-display.service smartcampus-engine.service
-Requires=smartcampus-desktop-display.service
-Wants=smartcampus-engine.service
-
-[Service]
-Type=simple
-ExecStart=$bin_dir/smartcampus-desktop-ui
-Restart=always
-RestartSec=3
-TimeoutStopSec=10
-MemoryHigh=384M
-MemoryMax=512M
-Nice=10
-CPUWeight=10
-Environment=DISPLAY=:1
-Environment=QT_QPA_PLATFORM=xcb
-Environment=PYTHONUNBUFFERED=1
-
-[Install]
-WantedBy=default.target
-EOF
-
 # Retire pre-reorganization UI unit/binary names after the new files are in place.
+# The TigerVNC-era desktop display/UI units retired with it: live video and
+# status now stream over Tailscale to the desktop app on a real computer.
 systemctl --user disable --now \
   smartcampus-kiosk.service \
   smartcampus-operator-display.service \
   smartcampus-operator.service \
-  smartcampus-desktop.service 2>/dev/null || true
+  smartcampus-desktop.service \
+  smartcampus-desktop-ui.service \
+  smartcampus-desktop-display.service 2>/dev/null || true
 rm -f \
   "$unit_dir/smartcampus-kiosk.service" \
   "$unit_dir/smartcampus-operator-display.service" \
   "$unit_dir/smartcampus-operator.service" \
   "$unit_dir/smartcampus-desktop.service" \
+  "$unit_dir/smartcampus-desktop-ui.service" \
+  "$unit_dir/smartcampus-desktop-display.service" \
   "$bin_dir/smartcampus-kiosk" \
   "$bin_dir/smartcampus-operator-display" \
   "$bin_dir/smartcampus-operator" \
-  "$bin_dir/smartcampus-desktop"
+  "$bin_dir/smartcampus-desktop" \
+  "$bin_dir/smartcampus-desktop-ui" \
+  "$bin_dir/smartcampus-desktop-display"
 systemctl --user daemon-reload
-# The VNC desktop remains installed for fallback/debugging, but it is no longer
-# part of the always-on appliance. Start it on demand with `dev.ps1 jetson vnc`.
-systemctl --user disable --now \
-  smartcampus-desktop-ui.service \
-  smartcampus-desktop-display.service 2>/dev/null || true
-systemctl --user reset-failed \
-  smartcampus-desktop-ui.service \
-  smartcampus-desktop-display.service 2>/dev/null || true
 systemctl --user enable \
   smartcampus-telemetry.service \
   smartcampus-engine.service \
@@ -495,5 +389,3 @@ echo "Engine:    systemctl --user status smartcampus-engine.service"
 echo "Recorder:  systemctl --user status smartcampus-recorder.service"
 echo "Remote:    systemctl --user status smartcampus-remote.service"
 echo "Terminal:  systemctl --user status smartcampus-terminal.service"
-echo "Desktop:   fallback only; systemctl --user start smartcampus-desktop-ui.service"
-echo "VNC:       fallback only; use .\\dev.ps1 jetson vnc from Windows"

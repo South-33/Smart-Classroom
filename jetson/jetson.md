@@ -45,13 +45,6 @@ The normal appliance runs these user services:
 | `smartcampus-remote.service` | Tailscale UI bridge |
 | `smartcampus-terminal.service` | physical 1024x600 terminal UI |
 
-Two VNC services are installed but normally stopped:
-
-| Service | Job |
-| --- | --- |
-| `smartcampus-desktop-display.service` | fallback Xvfb and x11vnc desktop display |
-| `smartcampus-desktop-ui.service` | fallback PySide desktop UI on that display |
-
 The engine is the only process allowed to own cameras or live models. Remote access, the terminal UI, recording, and telemetry are clients.
 
 Install the laptop launcher once:
@@ -69,14 +62,7 @@ The repo-local equivalent is:
 
 Optional remote bridge settings live in `~/.config/smartcampus/remote.env`. `SMARTCAMPUS_REMOTE_TOKEN` adds a bearer token on top of tailnet access.
 
-For VNC debugging:
-
-```powershell
-.\dev.ps1 jetson vnc
-.\dev.ps1 jetson vnc screen
-.\dev.ps1 jetson desktop status
-.\dev.ps1 jetson desktop stop
-```
+The TigerVNC desktop and its services were removed: live video and status stream over Tailscale to the desktop app instead. `install_services.sh` retires any leftover units on the next deploy.
 
 ## Health and logs
 
@@ -255,13 +241,6 @@ The remote bridge and terminal UI can restart without changing model ownership:
 ```bash
 systemctl --user restart smartcampus-remote.service
 systemctl --user restart smartcampus-terminal.service
-```
-
-Fallback VNC services can also start or stop independently:
-
-```bash
-systemctl --user start smartcampus-desktop-display.service smartcampus-desktop-ui.service
-systemctl --user stop smartcampus-desktop-ui.service smartcampus-desktop-display.service
 ```
 
 For remote access, prefer a direct Tailscale path. `tailscale ping <host>` reports `via <public-ip>:41641` for a direct peer and `via DERP(...)` for a relay.

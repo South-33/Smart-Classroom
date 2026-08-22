@@ -6,8 +6,6 @@ units=(
   smartcampus-engine.service
   smartcampus-recorder.service
   smartcampus-terminal.service
-  smartcampus-desktop-display.service
-  smartcampus-desktop-ui.service
 )
 
 for unit in "${units[@]}"; do
@@ -68,8 +66,6 @@ PY
 engine_before=$(service_pid smartcampus-engine.service)
 recorder_before=$(service_pid smartcampus-recorder.service)
 terminal_before=$(service_pid smartcampus-terminal.service)
-display_before=$(service_pid smartcampus-desktop-display.service)
-desktop_ui_before=$(service_pid smartcampus-desktop-ui.service)
 
 systemctl --user restart smartcampus-engine.service
 wait_engine_ready
@@ -77,15 +73,11 @@ engine_after=$(service_pid smartcampus-engine.service)
 [[ "$engine_after" != 0 && "$engine_after" != "$engine_before" ]]
 [[ "$(service_pid smartcampus-recorder.service)" == "$recorder_before" ]]
 [[ "$(service_pid smartcampus-terminal.service)" == "$terminal_before" ]]
-[[ "$(service_pid smartcampus-desktop-display.service)" == "$display_before" ]]
-[[ "$(service_pid smartcampus-desktop-ui.service)" == "$desktop_ui_before" ]]
 echo "PASS: engine restarted $engine_before->$engine_after without restarting clients"
 
 frame_before=$(frame_total)
 for unit in \
-  smartcampus-terminal.service \
-  smartcampus-desktop-ui.service \
-  smartcampus-desktop-display.service; do
+  smartcampus-terminal.service; do
   systemctl --user restart "$unit"
   sleep 3
   systemctl --user is-active --quiet "$unit"

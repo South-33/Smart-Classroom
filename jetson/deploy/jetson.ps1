@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File jetson\deploy\jetson.ps1 plan
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("deploy", "check", "doctor", "desktop", "calibrate", "vnc", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
+    [ValidateSet("deploy", "check", "doctor", "calibrate", "health", "diagnose", "soak", "profile", "capacity", "verify-restarts", "shell", "plan", "sync", "exec", "script", "run", "readiness", "help")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -93,9 +93,6 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload the full service stack"
     Write-Host "  .\dev.ps1 jetson check        Verify the current remote code and hardware"
     Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and checkout setup"
-    Write-Host "  .\dev.ps1 jetson desktop status  Inspect the core services and fallback VNC units"
-    Write-Host "  .\dev.ps1 jetson desktop start     Start the fallback X11/VNC desktop UI"
-    Write-Host "  .\dev.ps1 jetson desktop stop      Stop the fallback X11/VNC desktop UI"
     Write-Host "  .\dev.ps1 jetson health       Summarize engine, IPC, remote bridge, SSH, and Tailscale health"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
@@ -103,10 +100,8 @@ function Show-Help {
     Write-Host "  .\dev.ps1 jetson capacity ... Run synthetic pipeline capacity checks"
     Write-Host "  .\dev.ps1 jetson verify-restarts  Verify engine/UI restart isolation"
     Write-Host "  .\dev.ps1 jetson calibrate    Run the guided physical face-lighting sweep"
-    Write-Host "  .\dev.ps1 jetson vnc          Open the independent 1920x1080 desktop UI"
-    Write-Host "  .\dev.ps1 jetson vnc screen   Open the physical LCD mirror"
     Write-Host ""
-    Write-Host "Advanced commands: plan, sync, shell, exec, script, readiness, and vnc install|status|uninstall"
+    Write-Host "Advanced commands: plan, sync, shell, exec, script, and readiness"
     Write-Host "Run plan before intentionally syncing large model assets."
     Write-Host "  connection settings live in ignored .codex\jetson.env; see jetson\env.example."
 }
@@ -298,61 +293,6 @@ systemctl --user is-active --quiet smartcampus-remote.service
     "doctor" {
         Invoke-Doctor
     }
-    "desktop" {
-        $desktopAction = if ($ForwardArgs.Count) { $ForwardArgs[0].ToLowerInvariant() } else { "start" }
-        $allUnits = "smartcampus-telemetry.service smartcampus-engine.service smartcampus-recorder.service smartcampus-remote.service smartcampus-terminal.service smartcampus-desktop-display.service smartcampus-desktop-ui.service"
-        $coreUnits = "smartcampus-telemetry.service smartcampus-engine.service smartcampus-recorder.service smartcampus-remote.service smartcampus-terminal.service"
-        switch ($desktopAction) {
-            "start" {
-                Invoke-HelperDirect "jetson_exec.ps1" @{
-                    NoCd = $true
-                    NoVenv = $true
-                    Command = "systemctl --user restart smartcampus-desktop-display.service smartcampus-desktop-ui.service"
-                }
-            }
-            "stop" {
-                Invoke-HelperDirect "jetson_exec.ps1" @{
-                    NoCd = $true
-                    NoVenv = $true
-                    Command = "systemctl --user stop smartcampus-desktop-ui.service smartcampus-desktop-display.service"
-                }
-            }
-            "install" {
-                Invoke-HelperDirect "jetson_exec.ps1" @{ Command = "bash jetson/deploy/install_services.sh" }
-            }
-            "status" {
-                Invoke-HelperDirect "jetson_exec.ps1" @{
-                    NoCd = $true
-                    NoVenv = $true
-                    Command = "systemctl --user --no-pager status $allUnits"
-                }
-            }
-            "restart" {
-                Invoke-HelperDirect "jetson_exec.ps1" @{
-                    NoCd = $true
-                    NoVenv = $true
-                    Command = "systemctl --user restart $coreUnits"
-                }
-            }
-            "logs" {
-                Invoke-HelperDirect "jetson_exec.ps1" @{
-                    NoCd = $true
-                    NoVenv = $true
-                    Command = "journalctl --user --no-pager -n 200 -u smartcampus-telemetry.service -u smartcampus-engine.service -u smartcampus-recorder.service -u smartcampus-remote.service -u smartcampus-terminal.service -u smartcampus-desktop-display.service -u smartcampus-desktop-ui.service"
-                }
-            }
-            "uninstall" {
-                Invoke-HelperDirect "jetson_exec.ps1" @{
-                    NoCd = $true
-                    NoVenv = $true
-                    Command = "systemctl --user disable --now $allUnits 2>/dev/null || true; rm -f ~/.config/systemd/user/smartcampus-{telemetry,engine,recorder,remote,terminal,desktop-display,desktop-ui,kiosk,operator-display,operator,desktop}.service ~/.local/bin/smartcampus-{telemetry,engine,recorder,remote,terminal,desktop-display,desktop-ui,kiosk,operator-display,operator,desktop}; systemctl --user daemon-reload"
-                }
-            }
-            default {
-                throw "Unknown desktop action '$desktopAction'. Use start, stop, install, status, restart, logs, or uninstall."
-            }
-        }
-    }
     "calibrate" {
         . $PSScriptRoot\jetson_env.ps1
         Assert-JetsonClientTools
@@ -367,10 +307,6 @@ systemctl --user is-active --quiet smartcampus-remote.service
             "$($JetsonDefaults.User)@$($JetsonDefaults.HostName)",
             $command
         ) "Jetson face-lighting calibration failed"
-    }
-    "vnc" {
-        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "..\remote\vnc.ps1") @ForwardArgs
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     "help" {
         Show-Help
