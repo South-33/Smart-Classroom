@@ -69,6 +69,7 @@ import torch  # noqa: E402
 
 from validation.run_workload_profile import _EngineGuard  # noqa: E402
 from smartcampus.face.adaface_embedder import AdaFaceEmbedder, _FaceDetection  # noqa: E402
+from smartcampus.face.anti_spoof import MiniFasRunner  # noqa: E402
 from smartcampus.face.pose_face_crop import (  # noqa: E402
     PoseFaceCalibration,
     pose_face_detection,
@@ -77,7 +78,12 @@ from smartcampus.face.pose_face_crop import (  # noqa: E402
 from smartcampus.person.rtmpose_topdown import RTMPoseCudaRunner  # noqa: E402
 from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker  # noqa: E402
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
-from smartcampus.config import AppConfig, load_config, preferred_runtime_artifact  # noqa: E402
+from smartcampus.config import (  # noqa: E402
+    AppConfig,
+    load_config,
+    load_production_config,
+    preferred_runtime_artifact,
+)
 from smartcampus.face.face_quality import FaceQualityGate  # noqa: E402
 from smartcampus.face.identity import EnrollmentSnapshot  # noqa: E402
 from smartcampus.jetson_performance import JetsonPerformanceLease, is_jetson  # noqa: E402
@@ -87,6 +93,7 @@ from smartcampus.types import PersonTrack  # noqa: E402
 DEFAULT_COUNTS = (0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 24, 32, 36)
 DEFAULT_IDENTITY_COUNTS = (1, 8, 32, 64, 128, 256)
 DEFAULT_STAGES = ("detector", "tracker", "pose", "face", "adaface", "match")
+SUPPORTED_STAGES = DEFAULT_STAGES + ("anti_spoof",)
 STAGE_ALIASES = {
     "yolo": "detector",
     "fasttrack": "tracker",
@@ -94,6 +101,9 @@ STAGE_ALIASES = {
     "face_crop": "face",
     "face-crop": "face",
     "quality": "face",
+    "pad": "anti_spoof",
+    "liveness": "anti_spoof",
+    "anti-spoof": "anti_spoof",
     "id": "match",
     "identity": "match",
 }
@@ -192,9 +202,9 @@ def _parse_stages(raw: str) -> tuple[str, ...]:
         if not name:
             continue
         name = STAGE_ALIASES.get(name, name)
-        if name not in DEFAULT_STAGES:
+        if name not in SUPPORTED_STAGES:
             raise ValueError(
-                f"unknown stage {token!r}; choose from {', '.join(DEFAULT_STAGES)}"
+                f"unknown stage {token!r}; choose from {', '.join(SUPPORTED_STAGES)}"
             )
         if name not in requested:
             requested.append(name)
@@ -1102,6 +1112,50 @@ def _benchmark_adaface(
     return results
 
 
+def _benchmark_anti_spoof(
+    runner: MiniFasRunner,
+    runtime: str,
+    counts: tuple[int, ...],
+    warmup: int,
+    iterations: int,
+) -> list[dict[str, object]]:
+    y, x = np.indices((80, 80), dtype=np.uint16)
+    crop = np.stack(
+        [
+            ((x * 3 + y * 5) % 256).astype(np.uint8),
+            ((x * 7 + y * 2 + 31) % 256).astype(np.uint8),
+            ((x * 5 + y * 11 + 79) % 256).astype(np.uint8),
+        ],
+        axis=2,
+    )
+    results: list[dict[str, object]] = []
+    supported_counts = tuple(
+        count
+        for count in counts
+        if 1 <= count <= runner.max_batch_size
+    )
+    if not supported_counts:
+        supported_counts = tuple(range(1, runner.max_batch_size + 1))
+    for count in supported_counts:
+        crops = [crop] * count
+
+        def operation() -> None:
+            runner.predict_batch(crops)
+            return None
+
+        metrics = _measure(operation, warmup=warmup, iterations=iterations)
+        results.append(
+            {
+                "faces": count,
+                "runtime": runtime,
+                "runtime_name": runner.runtime_name,
+                "metrics": metrics,
+                "scaling": _scaling(metrics, count),
+            }
+        )
+    return results
+
+
 def _normalized_vector(rng: np.random.Generator) -> np.ndarray:
     value = rng.standard_normal(512).astype(np.float32)
     norm = float(np.linalg.norm(value))
@@ -1176,6 +1230,11 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
     people = max(0, int(args.people))
     face_candidates = max(0, int(args.face_candidates))
     requested_adaface_faces = max(0, int(args.adaface_faces))
+    requested_anti_spoof_faces = max(0, int(args.anti_spoof_faces))
+    requested_anti_spoof_batch_sizes = parse_counts(
+        args.anti_spoof_batch_sizes,
+        minimum=1,
+    )
     width, height = _parse_frame_size(args.frame_size)
     streams = max(1, int(args.streams))
     if streams != 2:
@@ -1192,6 +1251,7 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
     base: UltralyticsBatchedByteTracker | None = None
     pose_runner: Any = None
     embedder: AdaFaceEmbedder | None = None
+    anti_spoof_runner: MiniFasRunner | None = None
     try:
         base = UltralyticsBatchedByteTracker(
             model_name=preferred_runtime_artifact(
@@ -1216,6 +1276,28 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                 engine_path=config.model.adaface_engine_path,
                 face_config=config.face,
             )
+        if requested_anti_spoof_faces > 0:
+            production_config = load_production_config(args.config)
+            policy = production_config.anti_spoof
+            anti_spoof_model = (
+                Path(args.anti_spoof_model).expanduser().resolve()
+                if args.anti_spoof_model is not None
+                else Path(str(policy.model_path)).expanduser().resolve()
+            )
+            anti_spoof_engine = (
+                Path(args.anti_spoof_engine).expanduser().resolve()
+                if args.anti_spoof_engine is not None
+                else (
+                    None
+                    if policy.engine_path is None
+                    else Path(policy.engine_path).expanduser().resolve()
+                )
+            )
+            anti_spoof_runner = MiniFasRunner(
+                anti_spoof_model,
+                runtime=str(args.anti_spoof_runtime),
+                engine_path=anti_spoof_engine,
+            )
 
         gate = FaceQualityGate(config.face_quality)
         calibration = PoseFaceCalibration()
@@ -1223,6 +1305,7 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
             _synthetic_face_detection(index)
             for index in range(requested_adaface_faces)
         ]
+        anti_spoof_crop = _synthetic_texture(80, 80)
 
         def detector_once() -> None:
             base.predict_prepared_frames(detector_frames)
@@ -1244,6 +1327,7 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
             ]
             adaface_faces = min(requested_adaface_faces, active_faces)
             selected_detections = fixed_detections[:adaface_faces]
+            anti_spoof_faces = min(requested_anti_spoof_faces, active_faces)
 
             def pose_once() -> None:
                 if pose_samples:
@@ -1398,6 +1482,60 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
             overlap_background_face_metrics = measure_background_face(face_once)
             overlap_background_harvest_metrics = measure_background_face(face_harvest_once)
 
+            anti_spoof_batch_results: list[dict[str, object]] = []
+            if anti_spoof_runner is not None and anti_spoof_faces > 0:
+                for requested_batch_size in requested_anti_spoof_batch_sizes:
+                    batch_size = min(
+                        int(requested_batch_size),
+                        anti_spoof_faces,
+                        anti_spoof_runner.max_batch_size,
+                    )
+                    if batch_size < 1:
+                        continue
+                    if any(
+                        int(item["batch_size"]) == batch_size
+                        for item in anti_spoof_batch_results
+                    ):
+                        continue
+                    selected_pad_crops = [anti_spoof_crop] * batch_size
+                    base.reset()
+                    with ThreadPoolExecutor(
+                        max_workers=1,
+                        thread_name_prefix="synthetic-pad-core",
+                    ) as worker:
+                        detector_once()
+
+                        def overlap_core_with_pad() -> dict[str, float]:
+                            started = time.perf_counter()
+                            tracker_future = worker.submit(tracker_once)
+                            detector_once()
+                            tracker_future.result()
+                            pose_once()
+                            face_harvest_once()
+                            core_ms = (time.perf_counter() - started) * 1000.0
+
+                            pad_started = time.perf_counter()
+                            anti_spoof_runner.predict_batch(selected_pad_crops)
+                            pad_ms = (time.perf_counter() - pad_started) * 1000.0
+                            return {
+                                "core_with_face_harvest_ms": core_ms,
+                                "anti_spoof_ms": pad_ms,
+                            }
+
+                        pad_metrics = _measure(
+                            overlap_core_with_pad,
+                            warmup=args.warmup,
+                            iterations=args.iterations,
+                        )
+                    anti_spoof_batch_results.append(
+                        {
+                            "batch_size": batch_size,
+                            "pending_faces": anti_spoof_faces,
+                            "calls_to_drain": math.ceil(anti_spoof_faces / batch_size),
+                            "metrics": pad_metrics,
+                        }
+                    )
+
             def serial_full() -> dict[str, float]:
                 started = time.perf_counter()
                 detector_once()
@@ -1474,6 +1612,7 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                     "overlap_core": overlap_core_metrics,
                     "overlap_core_with_background_face_prep": overlap_background_face_metrics,
                     "overlap_core_with_background_face_harvest": overlap_background_harvest_metrics,
+                    "overlap_core_with_anti_spoof": anti_spoof_batch_results,
                     "serial_with_recognition_stress": serial_full_metrics,
                     "overlap_with_recognition_stress": overlap_full_metrics,
                 }
@@ -1489,6 +1628,8 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                 "pose_counts": list(pose_counts),
                 "face_candidates": face_candidates,
                 "requested_adaface_faces": requested_adaface_faces,
+                "requested_anti_spoof_faces": requested_anti_spoof_faces,
+                "requested_anti_spoof_batch_sizes": list(requested_anti_spoof_batch_sizes),
                 "frame_size": [width, height],
             },
             "method": {
@@ -1508,10 +1649,13 @@ def _scenario(args: argparse.Namespace) -> dict[str, object]:
                 "This is a compute/throughput benchmark, not an accuracy benchmark.",
                 "YOLO runs on synthetic empty frames, so object-dependent NMS/postprocess cost is not represented by the detector result itself; tracker load is injected separately.",
                 "The recognition-stress path intentionally prepares every requested face candidate and embeds the requested AdaFace batch every cycle; current production recognition is usually lighter.",
+                "The PAD stress path runs one immediate MiniFAS batch after the hard core and face-harvest work, then reports how many scheduler opportunities are needed to drain the requested pending faces; it never waits to fill a batch.",
                 "The overlap path is benchmark-only and does not change production scheduling.",
             ],
         }
     finally:
+        if anti_spoof_runner is not None:
+            anti_spoof_runner.close()
         if pose_runner is not None:
             pose_runner.close()
         if embedder is not None:
@@ -1560,6 +1704,7 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
     base: UltralyticsBatchedByteTracker | None = None
     pose_runner: Any = None
     embedder: AdaFaceEmbedder | None = None
+    anti_spoof_runners: list[MiniFasRunner] = []
     output: dict[str, object] = {}
     initialization_ms: dict[str, float] = {}
 
@@ -1597,6 +1742,62 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
                 face_config=config.face,
             )
             initialization_ms["adaface_owner"] = (time.perf_counter() - started) * 1000.0
+        if "anti_spoof" in stages:
+            production_config = load_production_config(args.config)
+            policy = production_config.anti_spoof
+            model_path = (
+                Path(args.anti_spoof_model).expanduser().resolve()
+                if args.anti_spoof_model is not None
+                else Path(str(policy.model_path)).expanduser().resolve()
+            )
+            engine_path = (
+                Path(args.anti_spoof_engine).expanduser().resolve()
+                if args.anti_spoof_engine is not None
+                else (
+                    None
+                    if policy.engine_path is None
+                    else Path(policy.engine_path).expanduser().resolve()
+                )
+            )
+            anti_spoof_points: list[dict[str, object]] = []
+            for runtime in tuple(
+                token.strip().lower()
+                for token in str(args.anti_spoof_runtimes).split(",")
+                if token.strip()
+            ):
+                if runtime not in {"cpu", "tensorrt"}:
+                    raise ValueError("--anti-spoof-runtimes supports cpu,tensorrt only")
+                started = time.perf_counter()
+                try:
+                    runner = MiniFasRunner(
+                        model_path,
+                        runtime=runtime,
+                        engine_path=engine_path,
+                    )
+                except Exception as exc:
+                    anti_spoof_points.append(
+                        {
+                            "faces": None,
+                            "runtime": runtime,
+                            "supported": False,
+                            "error": f"{type(exc).__name__}: {exc}",
+                        }
+                    )
+                    continue
+                anti_spoof_runners.append(runner)
+                initialization_ms[f"anti_spoof_{runtime}"] = (
+                    time.perf_counter() - started
+                ) * 1000.0
+                anti_spoof_points.extend(
+                    _benchmark_anti_spoof(
+                        runner,
+                        runtime,
+                        counts,
+                        args.warmup,
+                        args.iterations,
+                    )
+                )
+            output["anti_spoof"] = anti_spoof_points
 
         if torch.cuda.is_available():
             torch.cuda.synchronize()
@@ -1654,6 +1855,8 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
                 args.warmup,
                 args.iterations,
             )
+        # Anti-spoof is measured during runner initialization above so CPU and
+        # TensorRT can be compared in one exclusive model-owner benchmark.
         if "match" in stages:
             output["match"] = _benchmark_match(
                 config,
@@ -1673,6 +1876,11 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
                 "rtmpose": config.model.topdown_pose_model,
                 "adaface_model": config.model.adaface_model_path,
                 "adaface_engine": config.model.adaface_engine_path,
+                "anti_spoof_model": (
+                    None
+                    if "anti_spoof" not in stages
+                    else str(load_production_config(args.config).anti_spoof.model_path)
+                ),
             },
             "inputs": {
                 "real_video_or_identity_data": False,
@@ -1705,7 +1913,7 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
                 "These curves measure compute/runtime behavior, not detection, pose, face-quality, or identity accuracy.",
                 "YOLO uses the exact production pre-letterboxed detector-input seam. Its model kernel cost is representative, but object-dependent postprocessing/NMS cost can still differ on real content.",
                 "Synthetic boxes isolate tracker association scaling without requiring detector semantics.",
-                "RTMPose and AdaFace use the real production runners; synthetic pixel content is used only because semantic correctness is irrelevant to timing.",
+                "Pose, MiniFAS PAD, and AdaFace use the real production runners; synthetic pixel content is used only because semantic correctness is irrelevant to timing.",
                 "The planner adds isolated stage percentiles as a conservative first-order serial model; final production changes still require one integrated replay/live qualification.",
             ],
         }
@@ -1714,6 +1922,8 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
             pose_runner.close()
         if embedder is not None:
             embedder.close()
+        for anti_spoof_runner in anti_spoof_runners:
+            anti_spoof_runner.close()
         if base is not None:
             base.reset()
 
@@ -1937,6 +2147,13 @@ def _benchmark_parser(subparsers: Any) -> None:
     parser.add_argument("--pose-model", type=Path)
     parser.add_argument("--adaface-model", type=Path)
     parser.add_argument("--adaface-engine", type=Path)
+    parser.add_argument("--anti-spoof-model", type=Path)
+    parser.add_argument("--anti-spoof-engine", type=Path)
+    parser.add_argument(
+        "--anti-spoof-runtimes",
+        default="cpu,tensorrt",
+        help="Comma-separated MiniFAS runtimes to compare when --stages includes anti_spoof.",
+    )
     parser.set_defaults(command="benchmark")
 
 
@@ -1965,6 +2182,25 @@ def _scenario_parser(subparsers: Any) -> None:
     parser.add_argument("--pose-counts")
     parser.add_argument("--face-candidates", type=int)
     parser.add_argument("--adaface-faces", type=int)
+    parser.add_argument(
+        "--anti-spoof-faces",
+        type=int,
+        default=0,
+        help=(
+            "Pending PAD candidates to model after the hard core. Zero preserves the "
+            "historical scenario; use six with hard-limit to stress the PAD drain."
+        ),
+    )
+    parser.add_argument(
+        "--anti-spoof-batch-sizes",
+        default="1,2,3,4",
+        help="Immediate no-wait PAD batch caps to compare when --anti-spoof-faces is nonzero.",
+    )
+    parser.add_argument(
+        "--anti-spoof-runtime",
+        choices=("cpu", "tensorrt"),
+        default="tensorrt",
+    )
     parser.add_argument("--streams", type=int, default=2)
     parser.add_argument("--frame-size", default="1920x1080")
     parser.add_argument("--warmup", type=int, default=8)
@@ -2003,6 +2239,8 @@ def _scenario_parser(subparsers: Any) -> None:
     parser.add_argument("--pose-model", type=Path)
     parser.add_argument("--adaface-model", type=Path)
     parser.add_argument("--adaface-engine", type=Path)
+    parser.add_argument("--anti-spoof-model", type=Path)
+    parser.add_argument("--anti-spoof-engine", type=Path)
     parser.set_defaults(command="scenario")
 
 
@@ -2070,6 +2308,7 @@ def _print_benchmark_summary(result: dict[str, object]) -> None:
         ("pose", "people", "people"),
         ("face", "people", "candidates"),
         ("adaface", "faces", "faces"),
+        ("anti_spoof", "faces", "faces"),
         ("match", "identities", "identities"),
     )
     print("\nSynthetic production compute curves (wall time)")
@@ -2082,8 +2321,13 @@ def _print_benchmark_summary(result: dict[str, object]) -> None:
             if not isinstance(point, dict):
                 continue
             count = point.get(count_key)
+            runtime = point.get("runtime")
+            runtime_prefix = "" if runtime is None else f"{runtime} "
             if point.get("supported") is False:
-                print(f"  {count_label}={count}: unsupported ({point.get('error')})")
+                print(
+                    f"  {runtime_prefix}{count_label}={count}: "
+                    f"unsupported ({point.get('error')})"
+                )
                 continue
             metrics = point.get("metrics")
             wall = metrics.get("wall_ms") if isinstance(metrics, dict) else None
@@ -2095,7 +2339,7 @@ def _print_benchmark_summary(result: dict[str, object]) -> None:
             if not all(isinstance(value, (int, float)) for value in (p50, p95, p99)):
                 continue
             print(
-                f"  {count_label}={count}: "
+                f"  {runtime_prefix}{count_label}={count}: "
                 f"p50={float(p50):.3f} ms  "
                 f"p95={float(p95):.3f} ms  "
                 f"p99={float(p99):.3f} ms"
@@ -2145,6 +2389,23 @@ def _print_scenario_summary(result: dict[str, object]) -> None:
                 f"p95={float(p95):.3f} ms  p99={float(p99):.3f} ms  "
                 f"mean_capacity={capacity:.2f} pairs/s{suffix}"
             )
+        pad_points = point.get("overlap_core_with_anti_spoof")
+        if isinstance(pad_points, list) and pad_points:
+            print("  PAD no-wait drain:")
+            for pad_point in pad_points:
+                if not isinstance(pad_point, dict):
+                    continue
+                metrics = pad_point.get("metrics")
+                wall = metrics.get("wall_ms") if isinstance(metrics, dict) else None
+                pad = metrics.get("anti_spoof_ms") if isinstance(metrics, dict) else None
+                if not isinstance(wall, dict) or not isinstance(pad, dict):
+                    continue
+                print(
+                    f"    B{int(pad_point['batch_size'])}: "
+                    f"cycle_p95={float(wall['p95_ms']):.3f} ms  "
+                    f"pad_p95={float(pad['p95_ms']):.3f} ms  "
+                    f"drain_calls={int(pad_point['calls_to_drain'])}"
+                )
 
 
 def _run_benchmark_command(args: argparse.Namespace) -> int:

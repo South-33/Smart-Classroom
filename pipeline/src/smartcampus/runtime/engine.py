@@ -12,10 +12,12 @@ from typing import Any
 
 from .cameras import CameraDevice, discover_linux_cameras, select_two_cameras
 from .inference_batch import (
+    DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
     build_model_batch_contract,
     build_model_batch_input_manifest,
+    pop_pending_anti_spoof_batch,
     pop_pending_recognition_batch,
     process_model_batch,
     sha256_file,
@@ -82,6 +84,7 @@ class StreamRuntime:
     latest_frame_index: int = -1
     latest_captured_at: float = 0.0
     latest_frame_size: tuple[int, int] | None = None
+    latest_auxiliary_detections: list[dict[str, Any]] = field(default_factory=list)
     exposure_capture_state: tuple[int, int] | None = None
     stage_metrics: MetricSet = field(
         default_factory=lambda: MetricSet(
@@ -95,6 +98,10 @@ class StreamRuntime:
                 "scrfd_fallbacks",
                 "scrfd_fallback_recovered",
                 "quality_ms",
+                "anti_spoof_prepare_ms",
+                "anti_spoof_ms",
+                "anti_spoof_live_score",
+                "anti_spoof_spoof_score",
                 "adaface_ms",
                 "matching_ms",
                 "exposure_ms",
@@ -374,10 +381,19 @@ class ProductionEngine:
         self.registry: EnrollmentRegistry | None = None
         self.enrollment_store = None
         self.face_embedder = None
+        self.anti_spoof = None
         self.tracker = None
         self.scheduler: LatestFrameScheduler | None = None
         self.streams: dict[str, StreamRuntime] = {}
+        self._next_anti_spoof_stream_index = 0
         self._next_recognition_stream_index = 0
+        self._anti_spoof_status_counts: dict[str, int] = {
+            "live": 0,
+            "suspicious": 0,
+            "spoof": 0,
+            "ambiguous": 0,
+            "unavailable": 0,
+        }
         self.preview: PreviewPublisher | None = None
         self.recording_preview: RecordingPublisher | None = None
         self.control: ControlServer | None = None
@@ -398,6 +414,8 @@ class ProductionEngine:
                 "recognition_prepare_ms",
                 "inline_adaface_ms",
                 "recognition_resolve_ms",
+                "anti_spoof_ms",
+                "anti_spoof_batch_size",
                 "deferred_adaface_ms",
                 "deferred_matching_ms",
                 "detection_count",
@@ -554,6 +572,16 @@ class ProductionEngine:
             inside_stream_indices=inside_stream_indices,
         )
         self.face_embedder = create_face_embedder(self.config)
+        anti_spoof_policy = self.production_config.anti_spoof
+        if anti_spoof_policy.enabled:
+            from ..face.anti_spoof import MiniFasRunner
+
+            assert anti_spoof_policy.model_path is not None
+            self.anti_spoof = MiniFasRunner(
+                anti_spoof_policy.model_path,
+                runtime=anti_spoof_policy.runtime,
+                engine_path=anti_spoof_policy.engine_path,
+            )
         self.registry = EnrollmentRegistry.load(self.registry_path)
         self.enrollment_store = self.registry.get_store(self.face_embedder.backend_id)
         self.enrollment = EdgeEnrollmentService.from_env(
@@ -606,6 +634,7 @@ class ProductionEngine:
                 self.config,
                 self.enrollment_store,
                 recognition_face_embedder,
+                anti_spoof_policy=self.production_config.anti_spoof,
             )
             exposure = AdaptiveExposureController(
                 device.index,
@@ -736,9 +765,7 @@ class ProductionEngine:
             packets, waited = self.scheduler.next_batch(stop_event=self.stop_event)
             if not packets:
                 if not self.scheduler.has_ready_batch():
-                    self._service_recognition_gpu()
-                if not self.scheduler.has_ready_batch():
-                    self._service_enrollment_gpu()
+                    self._service_one_slack_unit()
                 now = time.monotonic()
                 if now - last_status_at >= STATUS_INTERVAL_SECONDS:
                     self._publish_status_timed("starting")
@@ -847,13 +874,23 @@ class ProductionEngine:
             prepared: list[tuple[FramePacket, PreparedRecognition]] = list(
                 zip(packets, processed.prepared, strict=True)
             )
-            for packet, item, tracking_ms in zip(
+            for packet, item, tracked_result, tracking_ms in zip(
                 packets,
                 processed.prepared,
+                processed.tracked,
                 self.tracker.last_tracking_ms_by_stream,
                 strict=True,
             ):
                 stream = self.streams[packet.slot_id]
+                stream.latest_auxiliary_detections = [
+                    {
+                        "bbox": [int(value) for value in auxiliary.bbox],
+                        "confidence": float(auxiliary.confidence),
+                        "class_id": int(auxiliary.class_id),
+                        "class_name": str(auxiliary.class_name),
+                    }
+                    for auxiliary in getattr(tracked_result, "auxiliary_detections", ())
+                ]
                 stream.stage_metrics.add("tracking_ms", tracking_ms)
                 # ``scrfd_ms`` is retained in the internal replay contract for
                 # compatibility, but in pose mode it measures cheap candidate
@@ -999,9 +1036,7 @@ class ProductionEngine:
                 max(0.0, batch_total_ms - batch_accounted_ms),
             )
             if not self.scheduler.has_ready_batch():
-                self._service_recognition_gpu()
-            if not self.scheduler.has_ready_batch():
-                self._service_enrollment_gpu()
+                self._service_one_slack_unit()
 
             now = time.monotonic()
             if now - last_status_at >= STATUS_INTERVAL_SECONDS:
@@ -1039,6 +1074,58 @@ class ProductionEngine:
         self._inflight_packets = []
         for packet in packets:
             packet.release()
+
+    def _service_one_slack_unit(self) -> bool:
+        """Run at most one bounded ancillary model unit before rechecking capture."""
+        assert self.scheduler is not None
+        if self.scheduler.has_ready_batch():
+            return False
+        if self._service_anti_spoof():
+            return True
+        if self.scheduler.has_ready_batch():
+            return False
+        if self._service_recognition_gpu():
+            return True
+        if self.scheduler.has_ready_batch():
+            return False
+        return self._service_enrollment_gpu()
+
+    def _service_anti_spoof(self) -> bool:
+        """Use one observation-slack slot for at most one no-wait MiniFAS B6 batch."""
+        if self.anti_spoof is None or self.production_config is None or not self.streams:
+            return False
+        policy = self.production_config.anti_spoof
+        slot_ids = list(SLOT_IDS)
+        popped, self._next_anti_spoof_stream_index = pop_pending_anti_spoof_batch(
+            [self.streams[slot_id].recognition for slot_id in slot_ids],
+            batch_size=min(policy.max_batch_size, DEFERRED_ANTI_SPOOF_BATCH_SIZE),
+            start_index=self._next_anti_spoof_stream_index,
+        )
+        work = [
+            (slot_ids[index], self.streams[slot_ids[index]], candidate)
+            for index, candidate in popped
+        ]
+        if not work:
+            return False
+        started = time.perf_counter()
+        results = self.anti_spoof.predict_batch(
+            [candidate.crop for _slot_id, _stream, candidate in work]
+        )
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        self.global_metrics.add("anti_spoof_ms", elapsed_ms)
+        self.global_metrics.add("anti_spoof_batch_size", len(work))
+        if len(results) != len(work):
+            raise RuntimeError("MiniFAS did not return one PAD result per pending face")
+        share_ms = elapsed_ms / len(work)
+        for (_slot_id, stream, candidate), result in zip(work, results, strict=True):
+            status = stream.recognition.resolve_anti_spoof(candidate, result)
+            stream.stage_metrics.add("anti_spoof_ms", share_ms)
+            stream.stage_metrics.add("anti_spoof_live_score", result.live_score)
+            stream.stage_metrics.add("anti_spoof_spoof_score", result.spoof_score)
+            self._anti_spoof_status_counts[status] = (
+                self._anti_spoof_status_counts.get(status, 0) + 1
+            )
+        return True
 
     def _service_recognition_gpu(self) -> bool:
         """Use an idle GPU slot for at most one measured-sweet-spot B2 face batch."""
@@ -1119,19 +1206,20 @@ class ProductionEngine:
                 arrival_track_id=track_id,
             )
 
-    def _service_enrollment_gpu(self) -> None:
+    def _service_enrollment_gpu(self) -> bool:
         if self.face_embedder is None:
-            return
+            return False
         started = time.perf_counter()
         method = self.gpu_queue.process_one(self.face_embedder)
         if method is None:
-            return
+            return False
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         self.global_metrics.add("enrollment_ms", elapsed_ms)
         if method in {"detect_best", "forward_prepared_detection_batch"}:
             self.global_metrics.add("enrollment_scrfd_ms", elapsed_ms)
         elif method in {"embed_detection", "embed_detections_batch"}:
             self.global_metrics.add("enrollment_adaface_ms", elapsed_ms)
+        return True
 
     def _service_passage(
         self,
@@ -1304,6 +1392,9 @@ class ProductionEngine:
                     else {"mode": "scrfd"}
                 ),
                 "tracks": [snapshot.payload() for snapshot in stream.latest_snapshots],
+                "anti_spoof_auxiliary_detections": list(
+                    stream.latest_auxiliary_detections
+                ),
                 "frame_index": stream.latest_frame_index,
                 "frame_size": stream.latest_frame_size,
                 # Exposure metering stays on the current camera frame, but
@@ -1378,6 +1469,66 @@ class ProductionEngine:
                 None
                 if self.face_embedder is None
                 else getattr(self.face_embedder, "embedding_runtime", "pytorch")
+            ),
+            "anti_spoof": (
+                {"enabled": False, "mode": "shadow", "runtime": None}
+                if self.production_config is None
+                else {
+                    "enabled": self.production_config.anti_spoof.enabled,
+                    "mode": self.production_config.anti_spoof.mode,
+                    "model": self.production_config.anti_spoof.model,
+                    "live_threshold": self.production_config.anti_spoof.live_threshold,
+                    "spoof_threshold": self.production_config.anti_spoof.spoof_threshold,
+                    "confirm_spoof_hits": self.production_config.anti_spoof.confirm_spoof_hits,
+                    "retry_ms": self.production_config.anti_spoof.retry_ms,
+                    "runtime": (
+                        None
+                        if self.anti_spoof is None
+                        else getattr(self.anti_spoof, "runtime_name", None)
+                    ),
+                    "max_batch_size": self.production_config.anti_spoof.max_batch_size,
+                    "pending": sum(
+                        stream.recognition.pending_anti_spoof_count()
+                        for stream in self.streams.values()
+                    ),
+                    "approved_for_id": sum(
+                        stream.recognition.approved_face_count()
+                        for stream in self.streams.values()
+                    ),
+                    "status_counts": dict(self._anti_spoof_status_counts),
+                    "track_states": {
+                        state: sum(
+                            snapshot.pad_status == state
+                            for stream in self.streams.values()
+                            for snapshot in stream.latest_snapshots
+                        )
+                        for state in (
+                            "untested",
+                            "live",
+                            "suspicious",
+                            "spoof",
+                            "ambiguous",
+                            "unavailable",
+                        )
+                    },
+                    "display_overlap_tracks": sum(
+                        snapshot.pad_device_overlap > 0.0
+                        for stream in self.streams.values()
+                        for snapshot in stream.latest_snapshots
+                    ),
+                    "auxiliary_display_detections": sum(
+                        len(stream.latest_auxiliary_detections)
+                        for stream in self.streams.values()
+                    ),
+                    "max_display_overlap": max(
+                        (
+                            snapshot.pad_device_overlap
+                            for stream in self.streams.values()
+                            for snapshot in stream.latest_snapshots
+                        ),
+                        default=0.0,
+                    ),
+                }
             ),
             "enrollment_scrfd_batch_max": (
                 None
@@ -1657,6 +1808,9 @@ class ProductionEngine:
             tracker_close()
         if self.face_embedder is not None:
             self.face_embedder.close()
+        if self.anti_spoof is not None:
+            self.anti_spoof.close()
+            self.anti_spoof = None
         self.performance.release()
         if self.streams:
             try:

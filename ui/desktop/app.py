@@ -762,6 +762,14 @@ class DesktopWindow(QMainWindow):
             (
                 "RECOGNITION + ACCESS",
                 [
+                    ("a_pad_prepare", "A · PAD crop prep", "ms", "Source-space 2.7× face expansion + 80×80 resize. Only performed when a PAD sample can actually replace pending work."),
+                    ("b_pad_prepare", "B · PAD crop prep", "ms", "Source-space 2.7× face expansion + 80×80 resize. Decided tracks skip this work."),
+                    ("anti_spoof", "PAD MiniFAS", "ms", "Passive anti-spoof batch. It runs only in camera slack and returns to the camera scheduler before AdaFace."),
+                    ("anti_spoof_batch", "PAD batch size", "count", "B1/B2 only; the scheduler never waits for a second face."),
+                    ("a_pad_live", "A · bona-fide score", "score", "MiniFAS class-1 probability for the inside camera. Policy thresholds are shown on Health."),
+                    ("a_pad_spoof", "A · spoof score", "score", "Maximum attack-class probability for the inside camera."),
+                    ("b_pad_live", "B · bona-fide score", "score", "MiniFAS class-1 probability for the outside camera."),
+                    ("b_pad_spoof", "B · spoof score", "score", "Maximum attack-class probability for the outside camera."),
                     ("deferred_adaface", "Deferred AdaFace TRT", "ms", "Low-priority face embedding batch serviced only when no fresh detector batch is ready."),
                     ("deferred_matching", "Deferred identity match", "ms", "Identity state update after a deferred embedding batch."),
                     ("a_face_candidate", "A · face candidate prep", "ms", "Per-camera face candidate path."),
@@ -871,6 +879,9 @@ class DesktopWindow(QMainWindow):
             self._set_trace_metric(f"{prefix}_exposure", stages.get("exposure_ms"))
             self._set_trace_metric(f"{prefix}_face_candidate", stages.get("face_candidate_ms"))
             self._set_trace_metric(f"{prefix}_quality", stages.get("quality_ms"))
+            self._set_trace_metric(f"{prefix}_pad_prepare", stages.get("anti_spoof_prepare_ms"))
+            self._set_trace_metric(f"{prefix}_pad_live", stages.get("anti_spoof_live_score"))
+            self._set_trace_metric(f"{prefix}_pad_spoof", stages.get("anti_spoof_spoof_score"))
 
         for key, metric_name in (
             ("cycle_wall", "batch_cycle_ms"),
@@ -896,6 +907,8 @@ class DesktopWindow(QMainWindow):
             ("inline_adaface", "inline_adaface_ms"),
             ("recognition_resolve", "recognition_resolve_ms"),
             ("model_residual", "batch_model_residual_ms"),
+            ("anti_spoof", "anti_spoof_ms"),
+            ("anti_spoof_batch", "anti_spoof_batch_size"),
             ("deferred_adaface", "deferred_adaface_ms"),
             ("deferred_matching", "deferred_matching_ms"),
             ("passage", "passage_ms"),
@@ -1499,17 +1512,62 @@ class DesktopWindow(QMainWindow):
         crop_cur = stream_cur("face_candidate_ms")
         qual_cur = stream_cur("quality_ms")
         match_cur = stream_cur("matching_ms")
+        pad_health = health.get("anti_spoof") or {}
+        pad_enabled = bool(pad_health.get("enabled"))
+        pad_mode = str(pad_health.get("mode") or "shadow").upper()
+        pad_runtime = str(pad_health.get("runtime") or "--")
+        pad_prepare_cur = stream_cur("anti_spoof_prepare_ms")
+        pad_cur = metric_value("anti_spoof_ms")
+        pad_batch_cur = metric_value("anti_spoof_batch_size")
+        pad_states = pad_health.get("track_states") or {}
+        pad_status_counts = pad_health.get("status_counts") or {}
+        pad_pending = int(pad_health.get("pending") or 0)
+        pad_display_tracks = int(pad_health.get("display_overlap_tracks") or 0)
+        pad_display_detections = int(
+            pad_health.get("auxiliary_display_detections") or 0
+        )
+        pad_max_display_overlap = float(pad_health.get("max_display_overlap") or 0.0)
+        pad_live_threshold = pad_health.get("live_threshold")
+        pad_spoof_threshold = pad_health.get("spoof_threshold")
+        pad_confirm_hits = int(pad_health.get("confirm_spoof_hits") or 0)
         deferred_ada_cur = metric_value("deferred_adaface_ms")
         deferred_match_cur = metric_value("deferred_matching_ms")
         enrollment = status.get("enrollment") or {}
         id_count = int(enrollment.get("identity_count") or 0)
         active_ids = int(enrollment.get("enabled_identity_count", id_count) or 0)
+        if pad_enabled:
+            pad_state_text = (
+                f"live {int(pad_states.get('live') or 0)} / "
+                f"sus {int(pad_states.get('suspicious') or 0)} / "
+                f"spoof {int(pad_states.get('spoof') or 0)} / "
+                f"amb {int(pad_states.get('ambiguous') or 0)}"
+            )
+            pad_threshold_text = (
+                f"live≥{float(pad_live_threshold):.3f} · spoof≥{float(pad_spoof_threshold):.3f}×{pad_confirm_hits}"
+                if isinstance(pad_live_threshold, (int, float))
+                and isinstance(pad_spoof_threshold, (int, float))
+                else "thresholds --"
+            )
+            pad_primary = sec(f"PAD {pad_mode}")
+            pad_detail = (
+                f"PAD prep {v(f'{pad_prepare_cur:.2f}')} ms/cam · infer {v(f'{pad_cur:.1f}')} ms · "
+                f"B{v(f'{pad_batch_cur:.1f}')} · {sec(pad_runtime)} · "
+                f"{pad_state_text} · pending {pad_pending} · {pad_threshold_text} · "
+                f"display detections {pad_display_detections} · overlap tracks {pad_display_tracks} "
+                f"(max {pad_max_display_overlap:.2f}) · "
+                f"checks live/sus/spoof {int(pad_status_counts.get('live') or 0)}/"
+                f"{int(pad_status_counts.get('suspicious') or 0)}/"
+                f"{int(pad_status_counts.get('spoof') or 0)}"
+            )
+        else:
+            pad_primary = sec("PAD OFF")
+            pad_detail = "PAD disabled by production policy"
         self._metric(
             "stage_recognition",
-            f"{v(str(pose_accepted))} faces passed{SEP}{sec(f'{active_ids}/{id_count} IDs active')}",
+            f"{v(str(pose_accepted))} faces passed{SEP}{sec(f'{active_ids}/{id_count} IDs active')}{SEP}{pad_primary}",
             f"candidate {v(f'{crop_cur:.1f}')} · quality {v(f'{qual_cur:.1f}')} · inline Ada {v(f'{inline_ada_cur:.1f}')} · "
             f"deferred Ada {v(f'{deferred_ada_cur:.1f}')} · deferred match {v(f'{deferred_match_cur:.1f}')} · live match {v(f'{match_cur:.1f}')} ms"
-            f"{SEP}{pose_attempts} face attempts",
+            f"{SEP}{pose_attempts} face attempts{SEP}{pad_detail}",
         )
 
         recorder = status.get("recorder") or {}

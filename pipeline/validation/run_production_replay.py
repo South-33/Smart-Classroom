@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 from collections import deque
+from dataclasses import replace
 from datetime import datetime, timezone
 import hashlib
 import importlib.metadata
@@ -42,6 +43,7 @@ configure_inference_process_environment()
 import cv2  # noqa: E402
 
 from smartcampus.runtime.backends import create_face_embedder, create_person_tracker  # noqa: E402
+from smartcampus.face.anti_spoof import MiniFasRunner  # noqa: E402
 from smartcampus.face.pose_face_crop import (  # noqa: E402
     PoseFaceCalibration,
     PoseKeypointFaceEmbedder,
@@ -53,11 +55,13 @@ from smartcampus.person.rtmpose_topdown import (  # noqa: E402
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
 from smartcampus.runtime.inference_batch import (  # noqa: E402
+    DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
     RecognitionWorkScheduler,
     build_model_batch_contract,
     build_model_batch_input_manifest,
+    pop_pending_anti_spoof_batch,
     pop_pending_recognition_batch,
     process_model_batch,
     sha256_file,
@@ -1161,6 +1165,19 @@ def _summary(values: _ReservoirSamples) -> dict[str, float | int | None]:
     }
 
 
+def _value_summary(values: _ReservoirSamples) -> dict[str, float | int | None]:
+    """Summarize dimensionless values without misleading ``*_ms`` field names."""
+    return {
+        "count": values.seen,
+        "p50": _percentile(values, 50.0),
+        "p90": _percentile(values, 90.0),
+        "p95": _percentile(values, 95.0),
+        "p99": _percentile(values, 99.0),
+        "max": max(values) if values else None,
+        "mean": statistics.fmean(values) if values else None,
+    }
+
+
 def _read_sampled(capture: cv2.VideoCapture, sample_every: int, *, loop: bool):
     def advance() -> bool:
         if capture.grab():
@@ -1265,7 +1282,7 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument(
         "--topdown-detect-every",
         type=int,
-        choices=(1, 2, 3, 4),
+        choices=tuple(range(1, 7)),
         default=None,
         help="Optional detector cadence override; defaults to the loaded production config.",
     )
@@ -1374,6 +1391,37 @@ def _arguments() -> argparse.Namespace:
         help=(
             "Deferred pose-face AdaFace batch size used after each production-order model batch. "
             "The default matches the live engine B2 scheduler; use 0 only to disable the simulated live drain."
+        ),
+    )
+    parser.add_argument(
+        "--anti-spoof",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Validation-only PAD override. By default replay follows anti_spoof.enabled "
+            "from the production config without modifying config.json."
+        ),
+    )
+    parser.add_argument(
+        "--anti-spoof-mode",
+        choices=("shadow", "enforce"),
+        default=None,
+        help="Validation-only PAD policy override; defaults to production config.",
+    )
+    parser.add_argument(
+        "--anti-spoof-runtime",
+        choices=("cpu", "tensorrt"),
+        default=None,
+        help="Validation-only MiniFAS runtime override for CPU/GPU comparison.",
+    )
+    parser.add_argument(
+        "--anti-spoof-max-batch-size",
+        type=int,
+        choices=(1, 2, 3, 4),
+        default=None,
+        help=(
+            "Validation-only PAD batch cap. The live scheduler still runs at most one "
+            "ancillary call per opportunity and never waits to fill the selected batch."
         ),
     )
     parser.add_argument(
@@ -1532,6 +1580,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     _assert_engine_stopped()
     started_wall_time = time.time()
     config = load_config(args.config)
+    production_config = load_production_config(args.config)
     if args.detector_model is not None:
         config.model.yolo_model = str(args.detector_model.expanduser().resolve())
     if args.detector_task is not None:
@@ -1558,9 +1607,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         else Path(config.model.topdown_pose_model).expanduser().resolve()
     )
     args.requested_face_path = args.face_path
-    production_config = None
     if args.face_path == "production":
-        production_config = load_production_config(args.config)
         args.face_path = _resolve_face_path(args.face_path, production_config)
         if args.face_path in {"pose", "hybrid"}:
             if (
@@ -1576,6 +1623,23 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             args.pose_max_calibration_disagreement_ratio = (
                 production_config.recognition.pose_max_calibration_disagreement_ratio
             )
+    anti_spoof_policy = production_config.anti_spoof
+    if args.anti_spoof is not None:
+        anti_spoof_policy = replace(anti_spoof_policy, enabled=bool(args.anti_spoof))
+    if args.anti_spoof_mode is not None:
+        anti_spoof_policy = replace(anti_spoof_policy, mode=str(args.anti_spoof_mode))
+    if args.anti_spoof_runtime is not None:
+        anti_spoof_policy = replace(
+            anti_spoof_policy,
+            runtime=str(args.anti_spoof_runtime),
+        )
+    if args.anti_spoof_max_batch_size is not None:
+        anti_spoof_policy = replace(
+            anti_spoof_policy,
+            max_batch_size=int(args.anti_spoof_max_batch_size),
+        )
+    if anti_spoof_policy.enabled and args.face_path != "pose":
+        raise ValueError("anti-spoof replay requires the production pose face path")
     captures = [cv2.VideoCapture(str(path)) for path in (args.video_a, args.video_b)]
     if not all(capture.isOpened() for capture in captures):
         for capture in captures:
@@ -1609,6 +1673,14 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     tracker.set_forensic_trace(args.pair_log is not None)
     source_embedder = create_face_embedder(config)
     source_embedder.set_forensic_trace(args.pair_log is not None)
+    anti_spoof_runner: MiniFasRunner | None = None
+    if anti_spoof_policy.enabled:
+        assert anti_spoof_policy.model_path is not None
+        anti_spoof_runner = MiniFasRunner(
+            anti_spoof_policy.model_path,
+            runtime=anti_spoof_policy.runtime,
+            engine_path=anti_spoof_policy.engine_path,
+        )
     calibration = (
         PoseFaceCalibration.from_json(
             args.calibration_json,
@@ -1653,7 +1725,12 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             f"enrollment backend '{source_embedder.backend_id}'. Available: {available}"
         )
     pipelines = [
-        RecognitionPipeline(config, store, pipeline_embedders[index])
+        RecognitionPipeline(
+            config,
+            store,
+            pipeline_embedders[index],
+            anti_spoof_policy=anti_spoof_policy,
+        )
         for index in range(2)
     ]
     recognition_scheduler = (
@@ -1677,6 +1754,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     synchronous_embed_times = samples()
     synchronous_match_times = samples()
     deferred_batch_sizes = samples()
+    anti_spoof_times = samples()
+    anti_spoof_batch_sizes = samples()
+    anti_spoof_live_scores = [samples(), samples()]
+    anti_spoof_spoof_scores = [samples(), samples()]
     cadence_overrun_times = samples()
     tracker_times = samples()
     prepare_times = samples()
@@ -1701,8 +1782,17 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     accepted_label_frames: dict[str, int] = {}
     candidate_label_frames: dict[str, int] = {}
     deferred_recognition_start_index = 0
+    deferred_anti_spoof_start_index = 0
     cadence_overrun_count = 0
     deferred_recognition_pairs = 0
+    anti_spoof_pairs = 0
+    anti_spoof_status_counts = {
+        "live": 0,
+        "suspicious": 0,
+        "spoof": 0,
+        "ambiguous": 0,
+    }
+    peak_pending_anti_spoof = 0
     peak_pending_faces = 0
     identity_timeline: list[dict[str, object]] = []
     timed_pairs = 0
@@ -1749,8 +1839,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         ),
         reset_policy="fresh subprocess per run; one explicit reset after warmup",
         synchronization_policy=(
-            "decoded A+B pair calls process_model_batch synchronously, then one shared "
-            "deferred-recognition batch is serviced and checked against the source cadence budget"
+            "decoded A+B pair calls process_model_batch synchronously, then at most one "
+            "ancillary batch is serviced inside remaining source cadence: MiniFAS PAD first "
+            "when enabled, otherwise deferred AdaFace; no waiting occurs to fill B2"
         ),
     )
     validate_model_batch_contract(
@@ -1781,7 +1872,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     tegrastats_capture.start()
 
     def reset_policies() -> None:
-        nonlocal pipelines, deferred_recognition_start_index
+        nonlocal pipelines, deferred_recognition_start_index, deferred_anti_spoof_start_index
         tracker.reset()
         if recognition_scheduler is not None:
             recognition_scheduler.reset()
@@ -1789,12 +1880,102 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             if isinstance(pipeline_embedder, PoseKeypointFaceEmbedder):
                 pipeline_embedder.reset_path_metrics()
         pipelines = [
-            RecognitionPipeline(config, store, pipeline_embedders[index])
+            RecognitionPipeline(
+                config,
+                store,
+                pipeline_embedders[index],
+                anti_spoof_policy=anti_spoof_policy,
+            )
             for index in range(2)
         ]
         deferred_recognition_start_index = 0
+        deferred_anti_spoof_start_index = 0
 
-    def service_deferred_recognition(*, allow: bool = True) -> dict[str, object]:
+    def service_deferred_anti_spoof(*, allow: bool = True) -> dict[str, object]:
+        nonlocal deferred_anti_spoof_start_index
+        pending_before = [pipeline.pending_anti_spoof_count() for pipeline in pipelines]
+        result: dict[str, object] = {
+            "batch_size": 0,
+            "batch_count_by_stream": [0 for _pipeline in pipelines],
+            "anti_spoof_ms": 0.0,
+            "pending_before_by_stream": pending_before,
+            "pending_after_by_stream": pending_before,
+            "skipped_for_ready_pair": bool(not allow and any(pending_before)),
+            "statuses": [],
+            "samples": [],
+        }
+        if (
+            not allow
+            or anti_spoof_runner is None
+            or not any(pending_before)
+        ):
+            return result
+        popped, deferred_anti_spoof_start_index = pop_pending_anti_spoof_batch(
+            pipelines,
+            batch_size=min(
+                anti_spoof_policy.max_batch_size,
+                DEFERRED_ANTI_SPOOF_BATCH_SIZE,
+            ),
+            start_index=deferred_anti_spoof_start_index,
+        )
+        if not popped:
+            result["pending_after_by_stream"] = [
+                pipeline.pending_anti_spoof_count() for pipeline in pipelines
+            ]
+            return result
+        started = time.perf_counter()
+        pad_results = anti_spoof_runner.predict_batch(
+            [candidate.crop for _index, candidate in popped]
+        )
+        anti_spoof_ms = (time.perf_counter() - started) * 1000.0
+        if len(pad_results) != len(popped):
+            raise RuntimeError("deferred MiniFAS did not return one result per PAD candidate")
+        batch_count_by_stream = [0 for _pipeline in pipelines]
+        statuses: list[str] = []
+        score_samples: list[dict[str, object]] = []
+        for (pipeline_index, candidate), pad_result in zip(
+            popped,
+            pad_results,
+            strict=True,
+        ):
+            status = pipelines[pipeline_index].resolve_anti_spoof(candidate, pad_result)
+            statuses.append(status)
+            anti_spoof_live_scores[pipeline_index].append(pad_result.live_score)
+            anti_spoof_spoof_scores[pipeline_index].append(pad_result.spoof_score)
+            score_samples.append(
+                {
+                    "stream": pipeline_index,
+                    "track_id": int(candidate.track.track_id),
+                    "frame_index": int(candidate.pending.frame_index),
+                    "timestamp_ms": float(candidate.pending.timestamp_ms),
+                    "status": status,
+                    "live_score": float(pad_result.live_score),
+                    "spoof_score": float(pad_result.spoof_score),
+                    "predicted_class": int(pad_result.predicted_class),
+                    "display_overlap": float(candidate.evidence.pad_device_overlap),
+                    "display_class": candidate.evidence.pad_device_class,
+                }
+            )
+            batch_count_by_stream[pipeline_index] += 1
+        result.update(
+            {
+                "batch_size": len(popped),
+                "batch_count_by_stream": batch_count_by_stream,
+                "anti_spoof_ms": anti_spoof_ms,
+                "pending_after_by_stream": [
+                    pipeline.pending_anti_spoof_count() for pipeline in pipelines
+                ],
+                "statuses": statuses,
+                "samples": score_samples,
+            }
+        )
+        return result
+
+    def service_deferred_recognition(
+        *,
+        allow: bool = True,
+        skipped_for_anti_spoof: bool = False,
+    ) -> dict[str, object]:
         nonlocal deferred_recognition_start_index
         pending_before = [pipeline.pending_face_count() for pipeline in pipelines]
         result: dict[str, object] = {
@@ -1804,7 +1985,12 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "matching_ms": 0.0,
             "pending_before_by_stream": pending_before,
             "pending_after_by_stream": pending_before,
-            "skipped_for_ready_pair": bool(not allow and any(pending_before)),
+            "skipped_for_ready_pair": bool(
+                not allow and any(pending_before) and not skipped_for_anti_spoof
+            ),
+            "skipped_for_anti_spoof": bool(
+                skipped_for_anti_spoof and any(pending_before)
+            ),
             "timeline": None,
             "model_timeline": None,
         }
@@ -1989,8 +2175,16 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             prepare_ms = processed.prepare_ms
             embed_ms = processed.adaface_ms
             resolve_match_ms = processed.matching_ms
-            deferred = service_deferred_recognition(
+            anti_spoof = service_deferred_anti_spoof(
                 allow=core_cycle_ms < cadence_budget_ms
+            )
+            mark_pair("deferred_anti_spoof_end")
+            deferred = service_deferred_recognition(
+                allow=(
+                    core_cycle_ms < cadence_budget_ms
+                    and int(anti_spoof["batch_size"]) == 0
+                ),
+                skipped_for_anti_spoof=int(anti_spoof["batch_size"]) > 0,
             )
             mark_pair("deferred_recognition_end")
             production_cycle_ms = (time.perf_counter() - cycle_started) * 1000.0
@@ -2008,6 +2202,16 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 cadence_overrun_count += 1
             if int(deferred["batch_size"]) > 0:
                 deferred_recognition_pairs += 1
+            if int(anti_spoof["batch_size"]) > 0:
+                anti_spoof_pairs += 1
+            for status in anti_spoof["statuses"]:
+                anti_spoof_status_counts[str(status)] = (
+                    anti_spoof_status_counts.get(str(status), 0) + 1
+                )
+            peak_pending_anti_spoof = max(
+                peak_pending_anti_spoof,
+                sum(int(value) for value in anti_spoof["pending_before_by_stream"]),
+            )
             peak_pending_faces = max(
                 peak_pending_faces,
                 sum(int(value) for value in deferred["pending_before_by_stream"]),
@@ -2017,6 +2221,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             deferred_embed_times.append(float(deferred["adaface_ms"]))
             deferred_match_times.append(float(deferred["matching_ms"]))
             deferred_batch_sizes.append(float(deferred["batch_size"]))
+            anti_spoof_times.append(float(anti_spoof["anti_spoof_ms"]))
+            anti_spoof_batch_sizes.append(float(anti_spoof["batch_size"]))
             cadence_overrun_times.append(cadence_overrun_ms)
             tracker_times.append(tracker_ms)
             prepare_times.append(prepare_ms)
@@ -2055,6 +2261,12 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                                 "face_checks": snapshot.face_checks,
                                 "face_quality_score": snapshot.face_quality_score,
                                 "face_rejection_reason": snapshot.face_rejection_reason,
+                                "pad_status": snapshot.pad_status,
+                                "pad_checks": snapshot.pad_checks,
+                                "pad_live_score": snapshot.pad_live_score,
+                                "pad_spoof_score": snapshot.pad_spoof_score,
+                                "pad_device_overlap": snapshot.pad_device_overlap,
+                                "pad_device_class": snapshot.pad_device_class,
                             }
                         )
                     if snapshot.candidate_label is not None:
@@ -2171,10 +2383,24 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 "adaface_embed_ms": round(embed_ms + float(deferred["adaface_ms"]), 3),
                 "matching_ms": round(resolve_match_ms + float(deferred["matching_ms"]), 3),
                 "synchronous_adaface_embed_ms": round(embed_ms, 3),
+                "anti_spoof": {
+                    "enabled": bool(anti_spoof_policy.enabled),
+                    "mode": anti_spoof_policy.mode,
+                    "runtime": anti_spoof_policy.runtime,
+                    "batch_size": int(anti_spoof["batch_size"]),
+                    "batch_count_by_stream": anti_spoof["batch_count_by_stream"],
+                    "anti_spoof_ms": round(float(anti_spoof["anti_spoof_ms"]), 3),
+                    "statuses": anti_spoof["statuses"],
+                    "samples": anti_spoof["samples"],
+                    "skipped_for_ready_pair": bool(anti_spoof["skipped_for_ready_pair"]),
+                    "pending_before_by_stream": anti_spoof["pending_before_by_stream"],
+                    "pending_after_by_stream": anti_spoof["pending_after_by_stream"],
+                },
                 "deferred_recognition": {
                     "batch_size": int(deferred["batch_size"]),
                     "batch_count_by_stream": deferred["batch_count_by_stream"],
                     "skipped_for_ready_pair": bool(deferred["skipped_for_ready_pair"]),
+                    "skipped_for_anti_spoof": bool(deferred["skipped_for_anti_spoof"]),
                     "adaface_ms": round(float(deferred["adaface_ms"]), 3),
                     "matching_ms": round(float(deferred["matching_ms"]), 3),
                     "pending_before_by_stream": deferred["pending_before_by_stream"],
@@ -2195,6 +2421,27 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                             else None
                         ),
                         "track_count": len(result.person_tracks),
+                        "anti_spoof_auxiliary_detections": [
+                            {
+                                "bbox": [int(value) for value in auxiliary.bbox],
+                                "confidence": round(float(auxiliary.confidence), 5),
+                                "class_id": int(auxiliary.class_id),
+                                "class_name": str(auxiliary.class_name),
+                            }
+                            for auxiliary in getattr(result, "auxiliary_detections", ())
+                        ],
+                        "pad_tracks": [
+                            {
+                                "track_id": int(snapshot.track_id),
+                                "status": snapshot.pad_status,
+                                "checks": int(snapshot.pad_checks),
+                                "live_score": snapshot.pad_live_score,
+                                "spoof_score": snapshot.pad_spoof_score,
+                                "display_overlap": snapshot.pad_device_overlap,
+                                "display_class": snapshot.pad_device_class,
+                            }
+                            for snapshot in snapshots_by_stream[index]
+                        ],
                         "tracks": [
                             {
                                 "track_id": int(track.track_id),
@@ -2213,6 +2460,15 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                         "candidate_count": len(item.candidates),
                         "deferred_candidate_count": int(
                             deferred["batch_count_by_stream"][index]
+                        ),
+                        "anti_spoof_candidate_count": int(
+                            anti_spoof["batch_count_by_stream"][index]
+                        ),
+                        "pending_anti_spoof_before": int(
+                            anti_spoof["pending_before_by_stream"][index]
+                        ),
+                        "pending_anti_spoof_after": int(
+                            anti_spoof["pending_after_by_stream"][index]
                         ),
                         "pending_face_count_before_deferred": int(
                             deferred["pending_before_by_stream"][index]
@@ -2334,6 +2590,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             ) and _gpu_timed_interval_verified(gpu_profile_state)
         for capture in captures:
             capture.release()
+        if anti_spoof_runner is not None:
+            anti_spoof_runner.close()
         source_embedder.close()
         tracker.reset()
         tracker_close = getattr(tracker, "close", None)
@@ -2404,6 +2662,33 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "target_label": args.target_label,
         "videos": [str(args.video_a), str(args.video_b)],
         "face_path": args.face_path,
+        "anti_spoof": {
+            "enabled": bool(anti_spoof_policy.enabled),
+            "mode": anti_spoof_policy.mode,
+            "runtime": anti_spoof_policy.runtime,
+            "runtime_name": (
+                None
+                if anti_spoof_runner is None
+                else getattr(anti_spoof_runner, "runtime_name", None)
+            ),
+            "max_batch_size": anti_spoof_policy.max_batch_size,
+            "live_threshold": anti_spoof_policy.live_threshold,
+            "spoof_threshold": anti_spoof_policy.spoof_threshold,
+            "confirm_spoof_hits": anti_spoof_policy.confirm_spoof_hits,
+            "retry_ms": anti_spoof_policy.retry_ms,
+            "active_pair_count": anti_spoof_pairs,
+            "active_pair_ratio": anti_spoof_pairs / max(1, timed_pairs),
+            "status_counts": anti_spoof_status_counts,
+            "live_score_by_stream": [
+                _value_summary(anti_spoof_live_scores[index]) for index in range(2)
+            ],
+            "spoof_score_by_stream": [
+                _value_summary(anti_spoof_spoof_scores[index]) for index in range(2)
+            ],
+            "batch_size": _summary(anti_spoof_batch_sizes),
+            "anti_spoof_ms": _summary(anti_spoof_times),
+            "peak_pending": peak_pending_anti_spoof,
+        },
         "workload": {
             "scene_name": args.scene_name,
             "scene_class": args.scene_class,
@@ -2413,6 +2698,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "warmup_pairs_requested": args.warmup_pairs,
             "max_pairs_requested": args.max_pairs,
             "deferred_recognition_batch_size": args.deferred_recognition_batch_size,
+            "anti_spoof_enabled": bool(anti_spoof_policy.enabled),
         },
         "run_metadata": runtime_metadata,
         "pose_calibration": {
@@ -2451,6 +2737,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "deferred_adaface": len(deferred_embed_times),
             "deferred_matching": len(deferred_match_times),
             "deferred_batch_size": len(deferred_batch_sizes),
+            "anti_spoof": len(anti_spoof_times),
+            "anti_spoof_batch_size": len(anti_spoof_batch_sizes),
             "cadence_overrun": len(cadence_overrun_times),
             "full_pair": len(full_pair_times),
             "read_stream_a": len(read_times_by_stream[0]),
@@ -2494,8 +2782,10 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "scrfd_ms": _summary(scrfd_times),
         "timing_semantics": {
             "cycle_ms": (
-                "Production-order compute cycle: shared model batch plus one deferred pose-face "
-                "AdaFace service opportunity. Compare this with cadence.budget_ms."
+                "Production-order compute cycle: shared camera model batch plus at most one "
+                "ancillary service opportunity. PAD has priority over deferred AdaFace when "
+                "enabled; the replay never chains PAD and AdaFace inside one cadence gap. "
+                "Compare this with cadence.budget_ms."
             ),
             "core_cycle_ms": "Shared tracker/pose/recognition-preparation cycle before deferred AdaFace.",
             "adaface_embed_ms": "Total synchronous plus deferred AdaFace time for the cycle.",

@@ -46,6 +46,16 @@ The pose grid first produces a cheap face opportunity. Each track keeps its best
 
 AdaFace B2 is the live sweet spot. B3 and B4 improve per-face throughput but take too much hard-scene slack. B1 remains the fallback for one face.
 
+Passive presentation-attack detection (PAD) is inserted between the pose face opportunity and AdaFace, but it does not become another camera-tick model. The qualified candidate is MiniFASNetV2 with its original 2.7x source-space crop at 80x80. Jetson compute qualification has passed at both the 918 MHz production clock and the accepted 816 MHz fallback. The root production policy still keeps PAD `enabled=false` and `mode=shadow`; exact-camera phone replay data is the remaining promotion gate.
+
+When PAD is enabled for validation, the ancillary priority is camera -> PAD -> AdaFace -> enrollment. Service at most one ancillary model call per scheduler opportunity, then re-enter the camera scheduler. Never chain PAD and AdaFace merely because no pair was ready before PAD started, never wait to fill a PAD batch, and never run PAD concurrently with the detector/pose CUDA work on another stream. The qualified PAD cap is B6: whatever is ready (B1-B6) runs immediately, so the cap adds no wait-to-fill behavior.
+
+PAD uses the raw expanded camera crop, not the 112x112 aligned AdaFace image. Once a track reaches a decisive PAD state, stop preparing new PAD crops for it. A strong bona-fide sample can mark the track live immediately; one strong spoof sample is only suspicious and a second independent high-score sample is required before `spoof`. Ambiguous or unavailable evidence is never called spoof. In shadow mode identity still resolves so score distributions can be measured without changing recognition decisions.
+
+The detector's already-produced TensorRT rows may retain `cell phone`, `laptop`, and `tv` boxes as bounded auxiliary evidence before person-only filtering. Device overlap can prioritize which PAD candidate runs first, but it is not itself a rejection rule.
+
+PAD telemetry must keep preparation and model cost separate. `anti_spoof_prepare_ms` is per-camera crop preparation on the observation path; `anti_spoof_ms` is deferred model execution. Desktop Health shows policy/state summaries, while Trace and replay pair logs expose bounded score/timing evidence. Persistent health history may contain only aggregate PAD health, never identity, frame pixels, or track-level history.
+
 SCRFD is for guided enrollment and reference evaluation. A resident live pose-to-SCRFD fallback increased tail latency without improving accepted target identity in the checked identity recording.
 
 The live pose face geometry floor is 20 px eye separation with the current confidence, span, and nose-offset checks. Raising it to 24 or 28 px lost useful identity frames without saving meaningful compute.
@@ -102,6 +112,7 @@ Person-height reporting uses original-frame buckets `>400`, `250-400`, `150-250`
 - On the labelled crowded eight-person pose subset, the 640 grid reached about 98.3% visible-face PCK@5% versus about 95.6% for the RTMPose-T reference. On session2 identity replay it produced 121 accepted target frames versus 122 for RTMPose-T, with first acceptance one frame later.
 - On the final static-TensorRT integrated mixed high-crowd replay, the 640 grid kept cycle p95 at about 28.1 ms where RTMPose-T had reached about 49.1 ms. The intentionally extreme two-camera crowd measured about 39.6 ms p95; pose itself was only about 12.4 ms p95 there, so that hard-limit miss is now mostly detector/tracker work rather than pose scaling.
 - AdaFace device p50 was about 8.95, 10.36, 16.09, and 17.45 ms for B1 through B4. That is why live recognition stops at B2.
+- MiniFAS PAD is different: the final max-B6 TensorRT profile measured p95 about 1.49/1.32/1.46/1.55/1.80 ms for B1/B2/B3/B4/B6 at 918 MHz and 1.61/1.42/1.56/1.66/1.94 ms at the accepted 816 MHz fallback. In the six-face hard-limit PAD drain, B6 cleared the full backlog in one scheduler opportunity with cycle p95 about 25.35 ms at 918 and 25.87 ms at 816, versus B4 needing two opportunities. A max-B8 profile was not kept because it gave no benefit to the canonical six-face hard workload and worsened the common B1 tail.
 - The prepared YOLO B2 path removed host stacking and conversion allocations. Canonical B2 measured about 7.83 ms p50 and 8.17 ms p95 with about 0.95 ms of prepared-input work.
 - The clean 960x540 recording resize is the current quality and cost compromise. Integrated resize was about 1.1 ms p50 and 1.7 ms p95 per camera. 1280x720 cost several milliseconds per camera.
 - The low-priority recorder sustained about 15 FPS event capture with zero checked drops while the engine held 30 paired FPS.
@@ -120,6 +131,7 @@ Absolute benchmark numbers age. Rerun the current validation command before maki
 | Async or pinned detector staging | Not promoted. Direct reusable CUDA slots left almost no gain. | Detector preparation becomes material again. |
 | `detect_every=2` with pose skip | Not promoted. Faster, but reduced track and face observations and increased unique IDs. | A new use case accepts that quality trade. |
 | AdaFace B3/B4 live drain | Not promoted. Calls are too long for hard-scene slack. | Upstream pose cost drops enough to create measured room. |
+| MiniFAS PAD B8 cap | Not promoted. B6 already drains the canonical six-face hard backlog in one no-wait call; widening the engine to B8 increased B1 tail without reducing hard-workload scheduler opportunities. | A qualified workload regularly has more than six simultaneous PAD candidates and a wider profile preserves B1/B2 latency. |
 | Manual CPU affinity | Not promoted. Forensic traces showed little harmful migration. | New traces show migration correlated with latency. |
 | Parallel A/B tracker thread pool | Not promoted. Tails were noisy and median did not improve. | The tracker implementation changes materially. |
 | YOLO temporal B4 | Not promoted. Small compute saving for more buffering and ordering state. | A larger measured gain justifies the extra state. |

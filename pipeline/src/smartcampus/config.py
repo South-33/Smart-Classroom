@@ -711,6 +711,7 @@ PRODUCTION_SECTIONS = frozenset(
         "face_quality",
         "camera",
         "recognition",
+        "anti_spoof",
         "engine",
         "preview",
         "enrollment",
@@ -753,6 +754,49 @@ class RecognitionPolicy:
         ):
             if value is not None and value < 0.0:
                 raise ValueError(f"recognition {name} must be non-negative")
+
+
+@dataclass(frozen=True, slots=True)
+class AntiSpoofPolicy:
+    enabled: bool = False
+    mode: str = "shadow"
+    model: str = "minifas_v2"
+    model_path: str | None = None
+    runtime: str = "tensorrt"
+    engine_path: str | None = None
+    crop_scale: float = 2.7
+    input_size: tuple[int, int] = (80, 80)
+    max_batch_size: int = 6
+    live_threshold: float = 0.95
+    spoof_threshold: float = 0.995
+    confirm_spoof_hits: int = 2
+    retry_ms: float = 150.0
+
+    def __post_init__(self) -> None:
+        if self.mode not in {"shadow", "enforce"}:
+            raise ValueError("anti_spoof.mode must be 'shadow' or 'enforce'")
+        if self.model != "minifas_v2":
+            raise ValueError("anti_spoof.model must be 'minifas_v2'")
+        if self.runtime not in {"cpu", "tensorrt"}:
+            raise ValueError("anti_spoof.runtime must be 'cpu' or 'tensorrt'")
+        if self.enabled and not self.model_path:
+            raise ValueError("enabled anti-spoof requires anti_spoof.model_path")
+        if self.enabled and self.runtime == "tensorrt" and not self.engine_path:
+            raise ValueError("MiniFAS TensorRT anti-spoof requires anti_spoof.engine_path")
+        if self.crop_scale < 1.0:
+            raise ValueError("anti_spoof.crop_scale must be >= 1")
+        if self.input_size != (80, 80):
+            raise ValueError("MiniFAS anti-spoof input_size must be [80, 80]")
+        if not 1 <= self.max_batch_size <= 6:
+            raise ValueError("anti_spoof.max_batch_size must be between 1 and 6")
+        if not 0.5 <= self.live_threshold <= 1.0:
+            raise ValueError("anti_spoof.live_threshold must be in [0.5, 1]")
+        if not 0.5 <= self.spoof_threshold <= 1.0:
+            raise ValueError("anti_spoof.spoof_threshold must be in [0.5, 1]")
+        if self.confirm_spoof_hits < 2:
+            raise ValueError("anti_spoof.confirm_spoof_hits must be >= 2")
+        if self.retry_ms < 0.0:
+            raise ValueError("anti_spoof.retry_ms must be non-negative")
 
 
 @dataclass(frozen=True, slots=True)
@@ -808,6 +852,7 @@ class ProductionConfig:
     app: AppConfig
     raw: dict[str, Any]
     recognition: RecognitionPolicy
+    anti_spoof: AntiSpoofPolicy
     engine: EnginePolicy
     preview: PreviewPolicy
     enrollment: EnrollmentPolicy
@@ -872,6 +917,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
 
     engine = _production_section(payload, "engine")
     recognition = _production_section(payload, "recognition")
+    anti_spoof = _production_section(payload, "anti_spoof")
     preview = _production_section(payload, "preview")
     enrollment = _production_section(payload, "enrollment")
     passage = _production_section(payload, "passage")
@@ -920,10 +966,66 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             f"{recognition_policy.pose_calibration_path}"
         )
 
+    anti_spoof_policy = AntiSpoofPolicy(
+        enabled=bool(anti_spoof.get("enabled", False)),
+        mode=str(anti_spoof.get("mode", "shadow")).strip().lower(),
+        model=str(anti_spoof.get("model", "minifas_v2")).strip().lower(),
+        model_path=_optional_config_path(
+            config_path,
+            anti_spoof.get(
+                "model_path",
+                "pipeline/src/smartcampus/face/models/minifasnetv2.onnx",
+            ),
+        ),
+        runtime=str(anti_spoof.get("runtime", "tensorrt")).strip().lower(),
+        engine_path=_optional_config_path(
+            config_path,
+            anti_spoof.get("engine_path", "minifasnetv2_fp16.engine"),
+        ),
+        crop_scale=float(anti_spoof.get("crop_scale", 2.7)),
+        input_size=tuple(int(value) for value in anti_spoof.get("input_size", (80, 80))),
+        max_batch_size=_bounded_int(
+            anti_spoof,
+            "max_batch_size",
+            6,
+            minimum=1,
+            maximum=6,
+        ),
+        live_threshold=_bounded_float(
+            anti_spoof,
+            "live_threshold",
+            0.95,
+            minimum=0.5,
+            maximum=1.0,
+        ),
+        spoof_threshold=_bounded_float(
+            anti_spoof,
+            "spoof_threshold",
+            0.995,
+            minimum=0.5,
+            maximum=1.0,
+        ),
+        confirm_spoof_hits=_bounded_int(
+            anti_spoof,
+            "confirm_spoof_hits",
+            2,
+            minimum=2,
+            maximum=8,
+        ),
+        retry_ms=_bounded_float(
+            anti_spoof,
+            "retry_ms",
+            150.0,
+            minimum=0.0,
+            maximum=5_000.0,
+        ),
+    )
+
     return ProductionConfig(
         app=app,
         raw=payload,
         recognition=recognition_policy,
+        anti_spoof=anti_spoof_policy,
         engine=EnginePolicy(
             pair_rate_fraction=_bounded_float(
                 engine, "pair_rate_fraction", 1.0, minimum=0.5, maximum=1.0

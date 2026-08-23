@@ -6,7 +6,8 @@ from typing import Any
 
 import numpy as np
 
-from ..config import AppConfig
+from ..config import AntiSpoofPolicy, AppConfig
+from ..face.anti_spoof import AntiSpoofResult, expanded_face_crop
 from ..face.face_quality import FaceQualityGate
 from ..face.identity import EnrollmentStore
 from ..person.body_pose import PoseKeypoints
@@ -40,6 +41,14 @@ class IdentityEvidence:
     last_second_score: float | None = None
     last_match_margin: float | None = None
     last_match_status: str = "no_sample"
+    pad_status: str = "untested"
+    pad_checks: int = 0
+    pad_last_live_score: float | None = None
+    pad_last_spoof_score: float | None = None
+    pad_last_timestamp_ms: float | None = None
+    pad_spoof_hits: int = 0
+    pad_device_overlap: float = 0.0
+    pad_device_class: str | None = None
     # Pose-first hybrid can defer an expensive SCRFD recovery to the next
     # normal recognition opportunity when the pose crop looked visually usable
     # but AdaFace itself could not produce a strong identity match.
@@ -72,6 +81,12 @@ class RecognitionSnapshot:
     face_quality_score: float | None
     face_rejection_reason: str | None
     face_checks: int
+    pad_status: str
+    pad_checks: int
+    pad_live_score: float | None
+    pad_spoof_score: float | None
+    pad_device_overlap: float
+    pad_device_class: str | None
     pose_keypoints: PoseKeypoints | None
     pose_direction: str | None
 
@@ -103,6 +118,12 @@ class RecognitionSnapshot:
             "face_quality_score": self.face_quality_score,
             "face_rejection_reason": self.face_rejection_reason,
             "face_checks": self.face_checks,
+            "pad_status": self.pad_status,
+            "pad_checks": self.pad_checks,
+            "pad_live_score": self.pad_live_score,
+            "pad_spoof_score": self.pad_spoof_score,
+            "pad_device_overlap": self.pad_device_overlap,
+            "pad_device_class": self.pad_device_class,
             "pose_keypoints": self.pose_keypoints,
             "pose_direction": self.pose_direction,
         }
@@ -125,6 +146,16 @@ class PendingFace:
     opportunity: Any
     frame_index: int
     timestamp_ms: float
+    anti_spoof_crop: np.ndarray | None = None
+    anti_spoof_priority: float = 0.0
+
+
+@dataclass(slots=True)
+class AntiSpoofCandidate:
+    track: PersonTrack
+    evidence: IdentityEvidence
+    pending: PendingFace
+    crop: np.ndarray
 
 
 @dataclass(slots=True)
@@ -202,10 +233,12 @@ class RecognitionPipeline:
         config: AppConfig,
         enrollment_store: EnrollmentStore,
         face_embedder: Any,
+        anti_spoof_policy: AntiSpoofPolicy | None = None,
     ) -> None:
         self.config = config
         self.enrollment_store = enrollment_store
         self.face_embedder = face_embedder
+        self.anti_spoof_policy = anti_spoof_policy or AntiSpoofPolicy()
         self.quality_gate = FaceQualityGate(config.face_quality)
         self.states: dict[int, IdentityEvidence] = {}
         self.last_boxes: dict[int, tuple[int, int, int, int]] = {}
@@ -215,7 +248,9 @@ class RecognitionPipeline:
         self._matcher = enrollment_store.snapshot()
         self._store_revision = self._matcher.revision
         self._last_attempted_track_id: int | None = None
+        self._last_pad_track_id: int | None = None
         self._pending_faces: dict[int, PendingFace] = {}
+        self._approved_faces: dict[int, PendingFace] = {}
 
     def _new_state(self) -> IdentityEvidence:
         state = IdentityEvidence(unknown_label=f"Unknown-{self._next_unknown}")
@@ -237,13 +272,12 @@ class RecognitionPipeline:
             state = self._new_state()
         else:
             _lost_at, _old_box, state = self._retired.pop(best_index)
-            for pending_track_id, pending in tuple(self._pending_faces.items()):
-                if pending.evidence is not state or pending_track_id == track.track_id:
-                    continue
-                self._pending_faces[track.track_id] = self._pending_faces.pop(
-                    pending_track_id
-                )
-                break
+            for pending_faces in (self._pending_faces, self._approved_faces):
+                for pending_track_id, pending in tuple(pending_faces.items()):
+                    if pending.evidence is not state or pending_track_id == track.track_id:
+                        continue
+                    pending_faces[track.track_id] = pending_faces.pop(pending_track_id)
+                    break
         self.states[track.track_id] = state
         return state
 
@@ -256,6 +290,7 @@ class RecognitionPipeline:
         }
         self._retired.clear()
         self._pending_faces.clear()
+        self._approved_faces.clear()
         self._matcher = self.enrollment_store.snapshot()
         self._store_revision = self._matcher.revision
 
@@ -333,6 +368,7 @@ class RecognitionPipeline:
         frame_index: int,
         timestamp_ms: float,
         face_attempt_budget: int | None = None,
+        auxiliary_detections: Any = (),
     ) -> PreparedRecognition:
         started_at = time.perf_counter()
         self._sequence += 1
@@ -349,6 +385,7 @@ class RecognitionPipeline:
             "pose_candidates": 0.0,
             "scrfd_fallbacks": 0.0,
             "scrfd_fallback_recovered": 0.0,
+            "anti_spoof_prepare_ms": 0.0,
         }
 
         def record_face_path_call(*, include_pose: bool = True) -> None:
@@ -408,7 +445,15 @@ class RecognitionPipeline:
         if getattr(self.face_embedder, "mode", None) == "pose" and harvest_for_track is not None:
             for track in tracks:
                 state = self.states[track.track_id]
-                if state.locked_label is not None or track.pose_keypoints is None:
+                shadow_pad_needs_sample = bool(
+                    self.anti_spoof_policy.enabled
+                    and self.anti_spoof_policy.mode == "shadow"
+                    and state.pad_status not in {"live", "spoof"}
+                )
+                if (
+                    (state.locked_label is not None and not shadow_pad_needs_sample)
+                    or track.pose_keypoints is None
+                ):
                     continue
                 harvest_started = time.perf_counter()
                 opportunity, rejection = harvest_for_track(frame, track)
@@ -420,6 +465,49 @@ class RecognitionPipeline:
                         state.last_face_rejection = rejection
                     continue
                 face_path_metrics["pose_candidates"] += 1.0
+                anti_spoof_crop = None
+                anti_spoof_priority = 0.0
+                if self.anti_spoof_policy.enabled:
+                    for auxiliary in auxiliary_detections or ():
+                        auxiliary_bbox = getattr(auxiliary, "bbox", None)
+                        if auxiliary_bbox is None:
+                            continue
+                        overlap = _intersection_over_smaller(
+                            opportunity.bbox,
+                            tuple(int(value) for value in auxiliary_bbox),
+                        )
+                        if overlap <= anti_spoof_priority:
+                            continue
+                        anti_spoof_priority = overlap
+                        if overlap > state.pad_device_overlap:
+                            state.pad_device_overlap = overlap
+                            state.pad_device_class = str(
+                                getattr(auxiliary, "class_name", "display")
+                            )
+                    pad_needs_sample = state.pad_status not in {"live", "spoof"}
+                    existing_pad = self._pending_faces.get(track.track_id)
+                    should_prepare_pad = bool(
+                        pad_needs_sample
+                        and (
+                            existing_pad is None
+                            or state.pad_status == "suspicious"
+                            or opportunity.score > existing_pad.opportunity.score
+                            or anti_spoof_priority > existing_pad.anti_spoof_priority
+                        )
+                    )
+                    if pad_needs_sample and not should_prepare_pad:
+                        continue
+                    if should_prepare_pad:
+                        pad_prepare_started = time.perf_counter()
+                        anti_spoof_crop = expanded_face_crop(
+                            frame,
+                            opportunity.bbox,
+                            scale=self.anti_spoof_policy.crop_scale,
+                            output_size=self.anti_spoof_policy.input_size,
+                        )
+                        face_path_metrics["anti_spoof_prepare_ms"] += (
+                            time.perf_counter() - pad_prepare_started
+                        ) * 1000.0
                 self._store_pending_face(
                     track.track_id,
                     PendingFace(
@@ -428,6 +516,8 @@ class RecognitionPipeline:
                         opportunity=opportunity,
                         frame_index=frame_index,
                         timestamp_ms=timestamp_ms,
+                        anti_spoof_crop=anti_spoof_crop,
+                        anti_spoof_priority=anti_spoof_priority,
                     ),
                 )
             return PreparedRecognition(
@@ -586,30 +676,182 @@ class RecognitionPipeline:
             face_attempts=face_attempts,
         )
 
-    def _store_pending_face(self, track_id: int, pending: PendingFace) -> None:
-        existing = self._pending_faces.get(track_id)
+    @staticmethod
+    def _store_best_face(
+        target: dict[int, PendingFace],
+        track_id: int,
+        pending: PendingFace,
+    ) -> None:
+        existing = target.get(track_id)
         if existing is not None:
             if pending.opportunity.score > existing.opportunity.score:
-                self._pending_faces[track_id] = pending
+                target[track_id] = pending
             return
-        if len(self._pending_faces) >= MAX_PENDING_FACES_PER_STREAM:
+        if len(target) >= MAX_PENDING_FACES_PER_STREAM:
             worst_track_id, worst = min(
-                self._pending_faces.items(),
+                target.items(),
                 key=lambda item: item[1].opportunity.score,
             )
             if pending.opportunity.score <= worst.opportunity.score:
                 return
-            self._pending_faces.pop(worst_track_id, None)
-        self._pending_faces[track_id] = pending
+            target.pop(worst_track_id, None)
+        target[track_id] = pending
+
+    def _store_pending_face(self, track_id: int, pending: PendingFace) -> None:
+        policy = self.anti_spoof_policy
+        if not policy.enabled:
+            self._store_best_face(self._pending_faces, track_id, pending)
+            return
+        state = pending.evidence
+        if state.pad_status == "live" or (state.pad_status == "spoof" and policy.mode == "shadow"):
+            self._store_best_face(self._approved_faces, track_id, pending)
+            return
+        if state.pad_status == "spoof" and policy.mode == "enforce":
+            return
+        if pending.anti_spoof_crop is None:
+            # A clipped/tiny source patch must never become an implicit spoof
+            # decision.  Record that PAD was unavailable and fail open to the
+            # existing identity quality gate.
+            state.pad_status = "unavailable"
+            self._store_best_face(self._approved_faces, track_id, pending)
+            return
+        if state.pad_status == "suspicious":
+            # The confirmation must be a later presentation sample. Keeping
+            # only the visually best crop can strand a too-early sample in the
+            # retry window forever if every later frame has a lower face score.
+            existing = self._pending_faces.get(track_id)
+            if existing is None or pending.timestamp_ms > existing.timestamp_ms:
+                self._pending_faces[track_id] = pending
+            return
+        self._store_best_face(self._pending_faces, track_id, pending)
 
     def pending_face_count(self) -> int:
-        return len(self._pending_faces)
+        return len(self._pending_faces) + len(self._approved_faces)
+
+    def pending_anti_spoof_count(self) -> int:
+        return len(self._pending_faces) if self.anti_spoof_policy.enabled else 0
+
+    def approved_face_count(self) -> int:
+        return len(self._approved_faces) if self.anti_spoof_policy.enabled else len(self._pending_faces)
+
+    def pop_pending_anti_spoof_candidate(self) -> AntiSpoofCandidate | None:
+        policy = self.anti_spoof_policy
+        if not policy.enabled or not self._pending_faces:
+            return None
+        track_ids = list(self._pending_faces)
+        maximum_priority = max(
+            self._pending_faces[track_id].anti_spoof_priority
+            for track_id in track_ids
+        )
+        if maximum_priority > 0.0:
+            track_ids = [
+                track_id
+                for track_id in track_ids
+                if self._pending_faces[track_id].anti_spoof_priority == maximum_priority
+            ]
+        if self._last_pad_track_id in track_ids:
+            start = track_ids.index(self._last_pad_track_id) + 1
+            track_ids = track_ids[start:] + track_ids[:start]
+        for track_id in track_ids:
+            pending = self._pending_faces.get(track_id)
+            if pending is None:
+                continue
+            state = pending.evidence
+            if (
+                state.locked_label is not None
+                and not (
+                    policy.mode == "shadow"
+                    and state.pad_status not in {"live", "spoof"}
+                )
+            ):
+                self._pending_faces.pop(track_id, None)
+                continue
+            if state.pad_status == "spoof" and policy.mode == "enforce":
+                self._pending_faces.pop(track_id, None)
+                continue
+            if (
+                state.pad_status == "suspicious"
+                and state.pad_last_timestamp_ms is not None
+                and pending.timestamp_ms - state.pad_last_timestamp_ms < policy.retry_ms
+            ):
+                continue
+            crop = pending.anti_spoof_crop
+            self._pending_faces.pop(track_id, None)
+            if crop is None:
+                state.pad_status = "unavailable"
+                self._store_best_face(self._approved_faces, track_id, pending)
+                continue
+            self._last_pad_track_id = track_id
+            return AntiSpoofCandidate(
+                track=pending.track,
+                evidence=state,
+                pending=pending,
+                crop=crop,
+            )
+        return None
+
+    def resolve_anti_spoof(
+        self,
+        candidate: AntiSpoofCandidate,
+        result: AntiSpoofResult,
+    ) -> str:
+        """Update per-presentation PAD state and return the resulting status.
+
+        The policy is intentionally asymmetric. One strong spoof sample only
+        creates a temporary suspicious state; a second independent high-score
+        sample is required to classify the presentation as spoof. Ambiguous or
+        unavailable PAD evidence never becomes a hard rejection.
+        """
+
+        policy = self.anti_spoof_policy
+        if not policy.enabled:
+            raise RuntimeError("anti-spoof result supplied while PAD is disabled")
+        state = candidate.evidence
+        state.pad_checks += 1
+        state.pad_last_live_score = float(result.live_score)
+        state.pad_last_spoof_score = float(result.spoof_score)
+        state.pad_last_timestamp_ms = float(candidate.pending.timestamp_ms)
+        strong_live = result.live_score >= policy.live_threshold
+        strong_spoof = result.spoof_score >= policy.spoof_threshold
+
+        if strong_live and result.live_score >= result.spoof_score:
+            state.pad_status = "live"
+            state.pad_spoof_hits = 0
+        elif strong_spoof and result.spoof_score > result.live_score:
+            state.pad_spoof_hits += 1
+            state.pad_status = (
+                "spoof"
+                if state.pad_spoof_hits >= policy.confirm_spoof_hits
+                else "suspicious"
+            )
+        else:
+            # Do not let one old suspicious sample combine with unrelated weak
+            # evidence much later and become a false hard rejection.
+            state.pad_status = "ambiguous"
+            state.pad_spoof_hits = 0
+
+        allow_identity = (
+            policy.mode == "shadow"
+            or state.pad_status in {"live", "ambiguous", "unavailable"}
+        )
+        if allow_identity:
+            self._store_best_face(
+                self._approved_faces,
+                candidate.track.track_id,
+                candidate.pending,
+            )
+        return state.pad_status
 
     def pop_pending_candidate(self) -> FaceCandidate | None:
         """Materialize one due best-face opportunity without retaining its source frame."""
-        if not self._pending_faces:
+        pending_faces = (
+            self._approved_faces
+            if self.anti_spoof_policy.enabled
+            else self._pending_faces
+        )
+        if not pending_faces:
             return None
-        track_ids = list(self._pending_faces)
+        track_ids = list(pending_faces)
         if self._last_attempted_track_id in track_ids:
             start = track_ids.index(self._last_attempted_track_id) + 1
             track_ids = track_ids[start:] + track_ids[:start]
@@ -617,16 +859,16 @@ class RecognitionPipeline:
         if materialize is None:
             return None
         for track_id in track_ids:
-            pending = self._pending_faces.get(track_id)
+            pending = pending_faces.get(track_id)
             if pending is None:
                 continue
             state = pending.evidence
             if not self._should_check(state):
                 if state.locked_label is not None:
-                    self._pending_faces.pop(track_id, None)
+                    pending_faces.pop(track_id, None)
                 continue
             self._last_attempted_track_id = track_id
-            self._pending_faces.pop(track_id, None)
+            pending_faces.pop(track_id, None)
             detection = materialize(pending.opportunity)
             quality = self.quality_gate.evaluate(
                 frame=pending.opportunity.crop,
@@ -805,6 +1047,12 @@ class RecognitionPipeline:
             face_quality_score=state.last_face_quality,
             face_rejection_reason=state.last_face_rejection,
             face_checks=state.face_checks,
+            pad_status=state.pad_status,
+            pad_checks=state.pad_checks,
+            pad_live_score=state.pad_last_live_score,
+            pad_spoof_score=state.pad_last_spoof_score,
+            pad_device_overlap=state.pad_device_overlap,
+            pad_device_class=state.pad_device_class,
             pose_keypoints=track.pose_keypoints,
             pose_direction=track.pose_direction,
         )
@@ -812,3 +1060,5 @@ class RecognitionPipeline:
     def close(self) -> None:
         self.states.clear()
         self._retired.clear()
+        self._pending_faces.clear()
+        self._approved_faces.clear()

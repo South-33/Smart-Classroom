@@ -21,10 +21,52 @@ from ..timing_trace import stage_marker
 from ..types import PersonTrack
 
 
+AUXILIARY_DISPLAY_CLASSES = {
+    62: "tv",
+    63: "laptop",
+    67: "cell phone",
+}
+
+
+def split_prepared_end2end_rows(
+    rows: np.ndarray,
+    *,
+    confidence: float,
+    person_limit: int = 50,
+    auxiliary_limit: int = 12,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Split the tiny copied TRT output into person and display evidence.
+
+    The detector forward is unchanged. Phone/laptop/TV rows are retained only
+    as auxiliary PAD-routing evidence and are never sent to the person tracker.
+    """
+
+    values = np.asarray(rows, dtype=np.float32).reshape(-1, 6)
+    filtered = values[values[:, 4] > float(confidence)]
+    class_ids = filtered[:, 5].astype(np.int32)
+    auxiliary = filtered[
+        np.isin(class_ids, tuple(AUXILIARY_DISPLAY_CLASSES))
+    ][: max(0, int(auxiliary_limit))]
+    people = filtered[class_ids == 0][: max(0, int(person_limit))]
+    return (
+        np.asarray(people, dtype=np.float32),
+        np.asarray(auxiliary, dtype=np.float32),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class AuxiliaryDetection:
+    bbox: tuple[int, int, int, int]
+    confidence: float
+    class_id: int
+    class_name: str
+
+
 @dataclass(slots=True)
 class BatchedTrackResult:
     person_tracks: list[PersonTrack]
     detector_imgsz: tuple[int, int] | None
+    auxiliary_detections: tuple[AuxiliaryDetection, ...] = ()
 
 
 def common_detector_imgsz(
@@ -304,14 +346,17 @@ class UltralyticsBatchedByteTracker:
         rows_by_frame = prediction.detach().cpu().numpy()
         results: list[SimpleNamespace] = []
         for frame, rows in zip(model_frames, rows_by_frame, strict=True):
-            filtered = rows[rows[:, 4] > float(self.confidence)]
-            filtered = filtered[filtered[:, 5] == 0.0][:50]
-            compact = np.asarray(filtered, dtype=np.float32)
+            people, auxiliary = split_prepared_end2end_rows(
+                rows,
+                confidence=float(self.confidence),
+            )
+            compact = np.asarray(people, dtype=np.float32)
             results.append(
                 SimpleNamespace(
                     boxes=Boxes(compact, orig_shape=frame.shape[:2]),
                     keypoints=None,
                     names={0: PERSON_CLASS_NAME},
+                    auxiliary_rows=np.asarray(auxiliary, dtype=np.float32),
                     speed={},
                 )
             )
@@ -583,6 +628,35 @@ class UltralyticsBatchedByteTracker:
                 if getattr(t, "is_activated", True)
             }
             person_tracks: list[PersonTrack] = []
+            auxiliary_detections: list[AuxiliaryDetection] = []
+            for auxiliary_row in np.asarray(
+                getattr(result, "auxiliary_rows", np.empty((0, 6), dtype=np.float32)),
+                dtype=np.float32,
+            ).reshape(-1, 6):
+                ax1, ay1, ax2, ay2, auxiliary_score, auxiliary_class = auxiliary_row
+                if use_prepared_detector_frames:
+                    ax1, ay1, ax2, ay2 = detector_to_original_xyxy(
+                        (ax1, ay1, ax2, ay2),
+                        tuple(int(value) for value in model_frame.shape[:2]),
+                        tuple(int(value) for value in frame.shape[:2]),
+                    )
+                class_index = int(auxiliary_class)
+                class_name = AUXILIARY_DISPLAY_CLASSES.get(class_index)
+                if class_name is None:
+                    continue
+                auxiliary_detections.append(
+                    AuxiliaryDetection(
+                        bbox=(
+                            int(round(ax1)),
+                            int(round(ay1)),
+                            int(round(ax2)),
+                            int(round(ay2)),
+                        ),
+                        confidence=float(auxiliary_score),
+                        class_id=class_index,
+                        class_name=class_name,
+                    )
+                )
             for row in tracked:
                 x1, y1, x2, y2, track_id, score, class_id = row[:7]
                 if active_track_ids and int(track_id) not in active_track_ids:
@@ -623,6 +697,7 @@ class UltralyticsBatchedByteTracker:
                 BatchedTrackResult(
                     person_tracks=person_tracks,
                     detector_imgsz=detector_imgsz,
+                    auxiliary_detections=tuple(auxiliary_detections),
                 )
             )
         self.last_pose_decode_ms = output_decode_ms

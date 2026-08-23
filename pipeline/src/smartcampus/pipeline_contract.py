@@ -28,6 +28,21 @@ CANONICAL_ADAFACE_MODEL_SOURCE = (
 )
 CANONICAL_FACE_DET_SIZE = (320, 320)
 CANONICAL_FACE_PATH_MODE = "pose"
+CANONICAL_ANTI_SPOOF_ENABLED = False
+CANONICAL_ANTI_SPOOF_MODE = "shadow"
+CANONICAL_ANTI_SPOOF_MODEL = "minifas_v2"
+CANONICAL_ANTI_SPOOF_MODEL_SOURCE = (
+    "pipeline/src/smartcampus/face/models/minifasnetv2.onnx"
+)
+CANONICAL_ANTI_SPOOF_RUNTIME = "tensorrt"
+CANONICAL_ANTI_SPOOF_ENGINE = "minifasnetv2_fp16.engine"
+CANONICAL_ANTI_SPOOF_CROP_SCALE = 2.7
+CANONICAL_ANTI_SPOOF_INPUT_SIZE = (80, 80)
+CANONICAL_ANTI_SPOOF_MAX_BATCH = 6
+CANONICAL_ANTI_SPOOF_LIVE_THRESHOLD = 0.95
+CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD = 0.995
+CANONICAL_ANTI_SPOOF_CONFIRM_HITS = 2
+CANONICAL_ANTI_SPOOF_RETRY_MS = 150.0
 
 
 def detector_model_matches_contract(model_path: str | Path | None) -> bool:
@@ -59,6 +74,59 @@ def adaface_model_matches_contract(model_path: str | Path | None) -> bool:
     if model_path is None:
         return False
     return Path(str(model_path)).name.lower() == CANONICAL_ADAFACE_MODEL_NAME
+
+
+def anti_spoof_model_matches_contract(model_path: str | Path | None) -> bool:
+    if model_path is None:
+        return False
+    return Path(str(model_path)).name.lower() == Path(
+        CANONICAL_ANTI_SPOOF_MODEL_SOURCE
+    ).name.lower()
+
+
+def anti_spoof_engine_matches_contract(engine_path: str | Path | None) -> bool:
+    if engine_path is None:
+        return False
+    return Path(str(engine_path)).name.lower() == CANONICAL_ANTI_SPOOF_ENGINE.lower()
+
+
+def canonical_anti_spoof_issues(section: Mapping[str, Any]) -> list[str]:
+    """Validate the intentionally conservative pre-promotion PAD contract."""
+
+    issues: list[str] = []
+    if bool(section.get("enabled", CANONICAL_ANTI_SPOOF_ENABLED)) is not CANONICAL_ANTI_SPOOF_ENABLED:
+        issues.append("anti_spoof.enabled must remain false until PAD qualification is promoted")
+    if str(section.get("mode", CANONICAL_ANTI_SPOOF_MODE)).strip().lower() != CANONICAL_ANTI_SPOOF_MODE:
+        issues.append(f"anti_spoof.mode must be {CANONICAL_ANTI_SPOOF_MODE!r}")
+    if str(section.get("model", CANONICAL_ANTI_SPOOF_MODEL)).strip().lower() != CANONICAL_ANTI_SPOOF_MODEL:
+        issues.append(f"anti_spoof.model must be {CANONICAL_ANTI_SPOOF_MODEL!r}")
+    if not anti_spoof_model_matches_contract(
+        section.get("model_path", CANONICAL_ANTI_SPOOF_MODEL_SOURCE)
+    ):
+        issues.append(
+            f"anti-spoof model must be {Path(CANONICAL_ANTI_SPOOF_MODEL_SOURCE).name!r}"
+        )
+    if str(section.get("runtime", CANONICAL_ANTI_SPOOF_RUNTIME)).strip().lower() != CANONICAL_ANTI_SPOOF_RUNTIME:
+        issues.append(f"anti_spoof.runtime must be {CANONICAL_ANTI_SPOOF_RUNTIME!r}")
+    if not anti_spoof_engine_matches_contract(
+        section.get("engine_path", CANONICAL_ANTI_SPOOF_ENGINE)
+    ):
+        issues.append(f"anti-spoof engine must be {CANONICAL_ANTI_SPOOF_ENGINE!r}")
+    if float(section.get("crop_scale", CANONICAL_ANTI_SPOOF_CROP_SCALE)) != CANONICAL_ANTI_SPOOF_CROP_SCALE:
+        issues.append(f"anti_spoof.crop_scale must be {CANONICAL_ANTI_SPOOF_CROP_SCALE}")
+    if tuple(int(value) for value in section.get("input_size", CANONICAL_ANTI_SPOOF_INPUT_SIZE)) != CANONICAL_ANTI_SPOOF_INPUT_SIZE:
+        issues.append(f"anti_spoof.input_size must be {list(CANONICAL_ANTI_SPOOF_INPUT_SIZE)}")
+    if int(section.get("max_batch_size", CANONICAL_ANTI_SPOOF_MAX_BATCH)) != CANONICAL_ANTI_SPOOF_MAX_BATCH:
+        issues.append(f"anti_spoof.max_batch_size must be {CANONICAL_ANTI_SPOOF_MAX_BATCH}")
+    if float(section.get("live_threshold", CANONICAL_ANTI_SPOOF_LIVE_THRESHOLD)) != CANONICAL_ANTI_SPOOF_LIVE_THRESHOLD:
+        issues.append(f"anti_spoof.live_threshold must be {CANONICAL_ANTI_SPOOF_LIVE_THRESHOLD}")
+    if float(section.get("spoof_threshold", CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD)) != CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD:
+        issues.append(f"anti_spoof.spoof_threshold must be {CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD}")
+    if int(section.get("confirm_spoof_hits", CANONICAL_ANTI_SPOOF_CONFIRM_HITS)) != CANONICAL_ANTI_SPOOF_CONFIRM_HITS:
+        issues.append(f"anti_spoof.confirm_spoof_hits must be {CANONICAL_ANTI_SPOOF_CONFIRM_HITS}")
+    if float(section.get("retry_ms", CANONICAL_ANTI_SPOOF_RETRY_MS)) != CANONICAL_ANTI_SPOOF_RETRY_MS:
+        issues.append(f"anti_spoof.retry_ms must be {CANONICAL_ANTI_SPOOF_RETRY_MS}")
+    return issues
 
 
 def canonical_pipeline_issues(
@@ -143,6 +211,22 @@ def contract_payload() -> dict[str, Any]:
             "face_path_mode": CANONICAL_FACE_PATH_MODE,
             "note": "The known-box YOLO pose grid supplies the production face crop; SCRFD is reserved for guided enrollment.",
         },
+        "anti_spoof": {
+            "enabled": CANONICAL_ANTI_SPOOF_ENABLED,
+            "mode": CANONICAL_ANTI_SPOOF_MODE,
+            "model": CANONICAL_ANTI_SPOOF_MODEL,
+            "model_path": CANONICAL_ANTI_SPOOF_MODEL_SOURCE,
+            "runtime": CANONICAL_ANTI_SPOOF_RUNTIME,
+            "engine_path": CANONICAL_ANTI_SPOOF_ENGINE,
+            "crop_scale": CANONICAL_ANTI_SPOOF_CROP_SCALE,
+            "input_size": list(CANONICAL_ANTI_SPOOF_INPUT_SIZE),
+            "max_batch_size": CANONICAL_ANTI_SPOOF_MAX_BATCH,
+            "live_threshold": CANONICAL_ANTI_SPOOF_LIVE_THRESHOLD,
+            "spoof_threshold": CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD,
+            "confirm_spoof_hits": CANONICAL_ANTI_SPOOF_CONFIRM_HITS,
+            "retry_ms": CANONICAL_ANTI_SPOOF_RETRY_MS,
+            "note": "PAD stays disabled/shadow until exact-camera phone replay data justifies promotion; Jetson compute qualification has passed.",
+        },
     }
 
 
@@ -156,6 +240,7 @@ def _read_config(path: Path) -> Mapping[str, Any]:
 def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
     model = payload.get("model") if isinstance(payload.get("model"), Mapping) else {}
     recognition = payload.get("recognition") if isinstance(payload.get("recognition"), Mapping) else {}
+    anti_spoof = payload.get("anti_spoof") if isinstance(payload.get("anti_spoof"), Mapping) else {}
     face_path_mode = recognition.get("face_path_mode", CANONICAL_FACE_PATH_MODE)
     issues = canonical_pipeline_issues(
         yolo_model=model.get("yolo_model"),
@@ -174,6 +259,7 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
         face_det_size=model.get("face_det_size"),
         face_path_mode=face_path_mode,
     )
+    issues.extend(canonical_anti_spoof_issues(anti_spoof))
     return {
         "canonical": not issues,
         "issues": issues,
@@ -193,6 +279,7 @@ def check_config_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
             "adaface_model_path": model.get("adaface_model_path"),
             "face_det_size": model.get("face_det_size"),
             "face_path_mode": face_path_mode,
+            "anti_spoof": dict(anti_spoof),
         },
         "expected": contract_payload(),
     }

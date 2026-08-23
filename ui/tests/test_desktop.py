@@ -151,6 +151,8 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
             "face_candidate_ms": metric(0.1),
             "quality_ms": metric(0.2),
             "matching_ms": metric(0.1),
+            "anti_spoof_live_score": metric(0.97),
+            "anti_spoof_spoof_score": metric(0.02),
         },
         "face_path": {"pose_attempts": 10, "pose_accepted": 8},
     }
@@ -183,11 +185,12 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
         "status_ms": metric(0.2),
         "deferred_adaface_ms": metric(0.0),
         "deferred_matching_ms": metric(0.0),
+        "anti_spoof_ms": metric(1.4),
+        "anti_spoof_batch_size": metric(1.5),
         "enrollment_ms": metric(0.0),
     }
     try:
-        window._update_health(
-            {
+        status = {
                 "pid": 123,
                 "state": "running",
                 "streams": {"A": stream, "B": stream},
@@ -200,6 +203,29 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
                     "system_uptime_seconds": 7200.0,
                     "recording_source_max_size": [960, 540],
                     "recording_source_fps": 30.0,
+                    "anti_spoof": {
+                        "enabled": True,
+                        "mode": "shadow",
+                        "runtime": "tensorrt-fp16/10.3",
+                        "live_threshold": 0.95,
+                        "spoof_threshold": 0.995,
+                        "confirm_spoof_hits": 2,
+                        "pending": 1,
+                        "track_states": {
+                            "live": 2,
+                            "suspicious": 1,
+                            "spoof": 0,
+                            "ambiguous": 0,
+                        },
+                        "status_counts": {
+                            "live": 12,
+                            "suspicious": 2,
+                            "spoof": 0,
+                        },
+                        "auxiliary_display_detections": 2,
+                        "display_overlap_tracks": 1,
+                        "max_display_overlap": 0.72,
+                    },
                 },
                 "enrollment": {
                     "identity_count": 1,
@@ -212,7 +238,8 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
                     "source_age_seconds": 0.03,
                 },
             }
-        )
+        window._update_health(status)
+        window._update_trace(status)
 
         cycle_value, cycle_detail = window.metrics["throughput"]
         assert "33.3 ms wall" in cycle_value.text()
@@ -248,6 +275,21 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
 
         _background_value, background_detail = window.metrics["stage_background"]
         assert "off hot path" in background_detail.text()
+
+        recognition_value, recognition_detail = window.metrics["stage_recognition"]
+        assert "PAD SHADOW" in recognition_value.text()
+        assert "tensorrt-fp16/10.3" in recognition_detail.text()
+        assert "live 2 / sus 1 / spoof 0" in recognition_detail.text()
+        assert "display detections 2" in recognition_detail.text()
+        assert "overlap tracks 1" in recognition_detail.text()
+        assert "spoof≥0.995×2" in recognition_detail.text()
+
+        pad_current, pad_p50, pad_p95 = window.trace_values["anti_spoof"]
+        assert "1.40 ms" in pad_current.text()
+        assert "1.40 ms" in pad_p50.text()
+        assert "1.40 ms" in pad_p95.text()
+        a_live_current, _a_live_p50, _a_live_p95 = window.trace_values["a_pad_live"]
+        assert "0.97 score" in a_live_current.text()
     finally:
         window.close()
         app.processEvents()

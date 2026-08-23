@@ -63,6 +63,21 @@
     "pose_max_nose_offset_ratio": 0.58,
     "pose_max_calibration_disagreement_ratio": null
   },
+  "anti_spoof": {
+    "enabled": false,
+    "mode": "shadow",
+    "model": "minifas_v2",
+    "model_path": "pipeline/src/smartcampus/face/models/minifasnetv2.onnx",
+    "runtime": "tensorrt",
+    "engine_path": "minifasnetv2_fp16.engine",
+    "crop_scale": 2.7,
+    "input_size": [80, 80],
+    "max_batch_size": 6,
+    "live_threshold": 0.95,
+    "spoof_threshold": 0.995,
+    "confirm_spoof_hits": 2,
+    "retry_ms": 150.0
+  },
   "camera": {
     "profiles": {
       "inside": {

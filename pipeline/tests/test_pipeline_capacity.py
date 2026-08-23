@@ -64,7 +64,29 @@ def test_hard_limit_scenario_preset_matches_rare_overload(monkeypatch) -> None:
     assert args.pose_counts == "12"
     assert args.face_candidates == 6
     assert args.adaface_faces == 6
+    assert args.anti_spoof_faces == 0
+    assert args.anti_spoof_batch_sizes == "1,2,3,4"
     assert args.gpu_profile == "turbo"
+
+
+def test_anti_spoof_benchmark_uses_requested_supported_batch_sizes() -> None:
+    class Runner:
+        max_batch_size = 6
+        runtime_name = "fake"
+
+        @staticmethod
+        def predict_batch(crops):
+            return [None] * len(crops)
+
+    points = pipeline_capacity._benchmark_anti_spoof(
+        Runner(),
+        "tensorrt",
+        (1, 2, 3, 4, 6, 8, 12),
+        warmup=0,
+        iterations=1,
+    )
+
+    assert [point["faces"] for point in points] == [1, 2, 3, 4, 6]
 
 
 def test_synthetic_box_distribution_preserves_total_and_balances_streams() -> None:

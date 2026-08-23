@@ -21,6 +21,9 @@ from smartcampus.pipeline_contract import (
     CANONICAL_TRACKER_CONFIG,
     CANONICAL_YOLO_TASK,
     adaface_model_matches_contract,
+    anti_spoof_engine_matches_contract,
+    anti_spoof_model_matches_contract,
+    canonical_anti_spoof_issues,
     canonical_pipeline_issues,
     check_config_payload,
     detector_model_matches_contract,
@@ -70,6 +73,12 @@ def test_contract_accepts_portable_and_jetson_artifacts() -> None:
     assert adaface_model_matches_contract(CANONICAL_ADAFACE_MODEL_SOURCE)
     assert not adaface_model_matches_contract(
         "pipeline/src/smartcampus/face/models/adaface_ir101_ms1mv2.pt"
+    )
+    assert anti_spoof_model_matches_contract(
+        "pipeline/src/smartcampus/face/models/minifasnetv2.onnx"
+    )
+    assert anti_spoof_engine_matches_contract(
+        "/home/jetson/SmartCampus2/minifasnetv2_fp16.engine"
     )
 
 
@@ -151,3 +160,26 @@ def test_wrong_adaface_checkpoint_is_reported_as_noncanonical() -> None:
     issues = canonical_pipeline_issues(**kwargs)
 
     assert issues == ["AdaFace model must be 'adaface_ir101_webface12m.pt'"]
+
+
+def test_pad_cannot_be_accidentally_promoted_by_config_only() -> None:
+    issues = canonical_anti_spoof_issues(
+        {
+            "enabled": True,
+            "mode": "enforce",
+            "model": "minifas_v2",
+            "model_path": "pipeline/src/smartcampus/face/models/minifasnetv2.onnx",
+            "runtime": "tensorrt",
+            "engine_path": "minifasnetv2_fp16.engine",
+            "crop_scale": 2.7,
+            "input_size": [80, 80],
+            "max_batch_size": 6,
+            "live_threshold": 0.95,
+            "spoof_threshold": 0.995,
+            "confirm_spoof_hits": 2,
+            "retry_ms": 150.0,
+        }
+    )
+
+    assert any("enabled" in issue for issue in issues)
+    assert any("mode" in issue for issue in issues)

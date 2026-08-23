@@ -186,6 +186,36 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.recognition.face_path_mode == "pose"
     assert config.recognition.pose_calibration_path is None
     assert config.recognition.pose_max_nose_offset_ratio == 0.58
+    assert config.anti_spoof.enabled is False
+    assert config.anti_spoof.mode == "shadow"
+    assert config.anti_spoof.runtime == "tensorrt"
+    assert config.anti_spoof.max_batch_size == 6
+    assert config.anti_spoof.confirm_spoof_hits == 2
+
+
+def test_production_config_rejects_single_hit_spoof_policy(tmp_path: Path) -> None:
+    payload = _production_payload()
+    payload["anti_spoof"]["confirm_spoof_hits"] = 1
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="confirm_spoof_hits"):
+        load_production_config(path)
+
+
+def test_slack_scheduler_runs_only_one_ancillary_unit() -> None:
+    engine = ProductionEngine(
+        config_path=Path("config.json"),
+        registry_path=Path("registry.json"),
+    )
+    calls: list[str] = []
+    engine.scheduler = SimpleNamespace(has_ready_batch=lambda: False)
+    engine._service_anti_spoof = lambda: calls.append("pad") or True
+    engine._service_recognition_gpu = lambda: calls.append("adaface") or True
+    engine._service_enrollment_gpu = lambda: calls.append("enrollment") or True
+
+    assert engine._service_one_slack_unit() is True
+    assert calls == ["pad"]
 
 
 def test_production_config_rejects_noncanonical_live_face_paths(tmp_path: Path) -> None:

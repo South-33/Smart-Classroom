@@ -26,6 +26,7 @@ from .recognition import PreparedRecognition, RecognitionPipeline, RecognitionSn
 
 PRODUCTION_BATCH_EXECUTION_CONTRACT = "tracker.observe.recognize/v2"
 DEFERRED_RECOGNITION_BATCH_SIZE = 2
+DEFERRED_ANTI_SPOOF_BATCH_SIZE = 6
 MODEL_BATCH_CONTRACT_LIVE_ONLY_EDGES = (
     "camera_capture_and_latest_frame_scheduling",
     "exposure_control_and_camera_writes",
@@ -268,6 +269,43 @@ def pop_pending_recognition_batch(
     return work, next_start
 
 
+def pop_pending_anti_spoof_batch(
+    recognition_pipelines: Sequence[RecognitionPipeline],
+    *,
+    batch_size: int = DEFERRED_ANTI_SPOOF_BATCH_SIZE,
+    start_index: int = 0,
+) -> tuple[list[tuple[int, Any]], int]:
+    """Pop one fair PAD batch without waiting for work to accumulate.
+
+    This mirrors deferred AdaFace ordering but consumes the earlier PAD queue.
+    The engine invokes it only after checking that no fresh camera batch is
+    ready, and returns to the scheduler after this single bounded unit of work.
+    """
+
+    if batch_size < 1:
+        raise ValueError("deferred anti-spoof batch_size must be positive")
+    count = len(recognition_pipelines)
+    if count == 0:
+        return [], 0
+    start = int(start_index) % count
+    ordered = [(start + offset) % count for offset in range(count)]
+    next_start = (start + 1) % count
+    work: list[tuple[int, Any]] = []
+    for _round in range(batch_size):
+        added = False
+        for index in ordered:
+            candidate = recognition_pipelines[index].pop_pending_anti_spoof_candidate()
+            if candidate is None:
+                continue
+            work.append((index, candidate))
+            added = True
+            if len(work) >= batch_size:
+                break
+        if len(work) >= batch_size or not added:
+            break
+    return work, next_start
+
+
 def process_model_batch(
     tracker: Any,
     frames: Sequence[np.ndarray],
@@ -349,6 +387,9 @@ def process_model_batch(
             "frame_index": int(frame_indices[index]),
             "timestamp_ms": float(timestamps_ms[index]),
         }
+        auxiliary_detections = getattr(tracked[index], "auxiliary_detections", ())
+        if auxiliary_detections:
+            prepare_kwargs["auxiliary_detections"] = auxiliary_detections
         if recognition_scheduler is not None:
             prepare_kwargs["face_attempt_budget"] = remaining_attempts
         item = pipeline.prepare(

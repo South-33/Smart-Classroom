@@ -6,9 +6,10 @@ from types import SimpleNamespace
 import numpy as np
 
 import smartcampus.face.pose_face_crop as pose_face_crop
+from smartcampus.face.anti_spoof import AntiSpoofResult
 from smartcampus.face.adaface_embedder import _FaceDetection
 from smartcampus.face.pose_face_crop import PoseFaceCalibration, PoseKeypointFaceEmbedder
-from smartcampus.config import default_app_config
+from smartcampus.config import AntiSpoofPolicy, default_app_config
 from smartcampus.runtime.recognition import RecognitionPipeline
 from smartcampus.face.face_quality import FaceQualityResult
 from smartcampus.face.identity import EnrollmentStore
@@ -459,6 +460,100 @@ def test_pose_mode_harvests_only_tracks_with_pose_and_defers_adaface() -> None:
     assert candidate is not None
     assert candidate.track.track_id == 8
     assert source.detect_calls == 0
+
+
+def _anti_spoof_pipeline(*, mode: str) -> RecognitionPipeline:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    embedder = PoseKeypointFaceEmbedder(source, mode="pose")
+    config = default_app_config()
+    config.face.face_check_interval = 1
+    return RecognitionPipeline(
+        config,
+        EnrollmentStore(),
+        embedder,
+        anti_spoof_policy=AntiSpoofPolicy(
+            enabled=True,
+            mode=mode,
+            runtime="cpu",
+            model_path="unused-in-policy-test.onnx",
+            retry_ms=150.0,
+        ),
+    )
+
+
+def test_anti_spoof_one_strong_live_sample_approves_identity() -> None:
+    pipeline = _anti_spoof_pipeline(mode="enforce")
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    candidate = pipeline.pop_pending_anti_spoof_candidate()
+
+    assert candidate is not None
+    status = pipeline.resolve_anti_spoof(
+        candidate,
+        AntiSpoofResult(live_score=0.99, spoof_score=0.005, predicted_class=1),
+    )
+    assert status == "live"
+    assert pipeline.states[7].pad_checks == 1
+    assert pipeline.approved_face_count() == 1
+
+
+def test_anti_spoof_enforce_requires_later_second_strong_spoof_sample() -> None:
+    pipeline = _anti_spoof_pipeline(mode="enforce")
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    first = pipeline.pop_pending_anti_spoof_candidate()
+    assert first is not None
+    assert pipeline.resolve_anti_spoof(
+        first,
+        AntiSpoofResult(live_score=0.001, spoof_score=0.998, predicted_class=0),
+    ) == "suspicious"
+    assert pipeline.approved_face_count() == 0
+
+    # This observation is too soon to be independent confirmation and remains
+    # pending instead of being sent to AdaFace.
+    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=100.0)
+    assert pipeline.pop_pending_anti_spoof_candidate() is None
+
+    # A later observation must replace that too-early crop even when its face
+    # opportunity score is no better, otherwise the retry window can deadlock.
+    pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=250.0)
+    second = pipeline.pop_pending_anti_spoof_candidate()
+    assert second is not None
+    assert second.pending.timestamp_ms == 250.0
+    assert pipeline.resolve_anti_spoof(
+        second,
+        AntiSpoofResult(live_score=0.001, spoof_score=0.999, predicted_class=2),
+    ) == "spoof"
+    assert pipeline.states[7].pad_spoof_hits == 2
+    assert pipeline.approved_face_count() == 0
+
+
+def test_anti_spoof_shadow_continues_confirmation_after_identity_lock() -> None:
+    pipeline = _anti_spoof_pipeline(mode="shadow")
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    first = pipeline.pop_pending_anti_spoof_candidate()
+    assert first is not None
+    assert pipeline.resolve_anti_spoof(
+        first,
+        AntiSpoofResult(live_score=0.001, spoof_score=0.998, predicted_class=0),
+    ) == "suspicious"
+    assert pipeline.approved_face_count() == 1
+
+    # Shadow PAD must keep collecting its second independent sample even if
+    # normal AdaFace policy locks the track in the meantime.
+    pipeline.states[7].locked_label = "Known"
+    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=250.0)
+    second = pipeline.pop_pending_anti_spoof_candidate()
+    assert second is not None
+    assert pipeline.resolve_anti_spoof(
+        second,
+        AntiSpoofResult(live_score=0.001, spoof_score=0.999, predicted_class=0),
+    ) == "spoof"
+    assert pipeline.states[7].pad_checks == 2
 
 
 def test_saved_pose_face_survives_track_disappearance_until_adaface_runs() -> None:
