@@ -40,6 +40,18 @@ test -f pipeline/src/smartcampus/face/models/adaface_ir101_webface12m.pt || {
   exit 32
 }
 
+prepare_anti_spoof="${SMARTCAMPUS_PREPARE_ANTI_SPOOF:-}"
+if [[ -z "$prepare_anti_spoof" ]]; then
+  prepare_anti_spoof=$(
+    .venv/bin/python -c \
+      'import json; print("1" if json.load(open("config.json", encoding="utf-8"))["anti_spoof"]["enabled"] else "0")'
+  )
+fi
+if [[ "$prepare_anti_spoof" != 0 && "$prepare_anti_spoof" != 1 ]]; then
+  echo "SMARTCAMPUS_PREPARE_ANTI_SPOOF must be 0 or 1" >&2
+  exit 40
+fi
+
 ensure_yolo_pose_model() {
   if [[ -f "$yolo_pose_model" ]]; then
     echo "$yolo_pose_sha256  $yolo_pose_model" | sha256sum --check --status || {
@@ -111,9 +123,13 @@ ensure_minifas_model() {
 
 ensure_yolo_pose_model
 ensure_scrfd_batch_model
-ensure_minifas_model
 .venv/bin/python jetson/deploy/prepare_adaface_engine.py
-.venv/bin/python jetson/deploy/prepare_minifas_engine.py
+if [[ "$prepare_anti_spoof" == 1 ]]; then
+  ensure_minifas_model
+  .venv/bin/python jetson/deploy/prepare_minifas_engine.py
+else
+  echo "Skipping disabled MiniFAS anti-spoof artifacts"
+fi
 .venv/bin/python jetson/deploy/prepare_yolo_engine.py \
   --task detect \
   --output yolo26n.engine

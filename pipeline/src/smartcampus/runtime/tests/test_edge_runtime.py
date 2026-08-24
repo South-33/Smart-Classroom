@@ -757,6 +757,7 @@ def test_engine_can_publish_starting_status_before_config_is_loaded(
     assert status["health"]["board_power_w"] is None
     assert status["health"]["human_pose_backend"] == "yolo_pose_grid"
     assert status["health"]["topdown_pose_model"] == "pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
+    assert status["health"]["topdown_pose_runtime"] is None
     assert status["passage"]["enabled"] is False
 
 

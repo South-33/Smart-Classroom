@@ -53,6 +53,25 @@ if sudo -n true >/dev/null 2>&1; then
     avahi-daemon.service avahi-daemon.socket \
     power-profiles-daemon.service >/dev/null 2>&1 || true
   sudo -n systemctl mask --now packagekit.service fwupd.service >/dev/null 2>&1 || true
+  # Retire the root-owned physical-desktop VNC bridge that predated the
+  # bounded Tailscale remote client. These exact units and launchers are not
+  # part of the production appliance and otherwise survive user-unit cleanup.
+  sudo -n systemctl disable --now \
+    jetson-screen-vnc.service \
+    jetson-screen-novnc.service \
+    jetson-clipboard.service >/dev/null 2>&1 || true
+  sudo -n rm -f \
+    /etc/systemd/system/jetson-screen-vnc.service \
+    /etc/systemd/system/jetson-screen-novnc.service \
+    /etc/systemd/system/jetson-clipboard.service \
+    /usr/local/bin/start-jetson-screen-novnc \
+    /usr/local/bin/start-jetson-clipboard
+  rm -f "$HOME/bin/start-monitor-vnc"
+  sudo -n systemctl daemon-reload
+  sudo -n systemctl reset-failed \
+    jetson-screen-vnc.service \
+    jetson-screen-novnc.service \
+    jetson-clipboard.service >/dev/null 2>&1 || true
   # Keep the root-owned clock/power helper in lockstep with the synced source.
   # This also refreshes its narrow sudoers rule, which is required by recorded
   # power-mode experiments without granting the engine arbitrary root access.

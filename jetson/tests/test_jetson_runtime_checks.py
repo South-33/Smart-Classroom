@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+from copy import deepcopy
+from pathlib import Path
+
+from jetson.services.check_production_runtime import evaluate_runtime
+from jetson.services.check_runtime_environment import compare_environment
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _healthy_status() -> dict:
+    stream = {
+        "camera": {"name": "camera"},
+        "frame_index": 100,
+        "capture_health": {"capture": {"current_2s": 30.0}},
+        "processed": {"current_2s": 29.8},
+    }
+    return {
+        "state": "running",
+        "age_seconds": 0.1,
+        "health": {
+            "yolo_runtime": "tensorrt",
+            "topdown_pose_runtime": "tensorrt",
+            "adaface_runtime": "tensorrt-fp16/10.3.0",
+            "anti_spoof": {"enabled": False, "runtime": None},
+            "target_pair_fps": 29.4,
+            "recording_source_error": None,
+            "board_power_w": 12.0,
+            "cpu_temp_c": 60.0,
+            "gpu_temp_c": 59.0,
+        },
+        "streams": {"A": deepcopy(stream), "B": deepcopy(stream)},
+    }
+
+
+def _healthy_recorder() -> dict:
+    return {
+        "mode": "background",
+        "health_allowed": True,
+        "health_reasons": [],
+        "source_age_seconds": 0.1,
+        "last_error": None,
+        "age_seconds": 0.1,
+        "effective_fps": 2.0,
+        "writer_drops": 0,
+    }
+
+
+def test_production_runtime_accepts_only_complete_accelerated_stack() -> None:
+    report = evaluate_runtime(_healthy_status(), _healthy_recorder())
+
+    assert report["status"] == "ok"
+    assert report["failures"] == []
+
+
+def test_production_runtime_rejects_fallback_and_stale_clients() -> None:
+    status = _healthy_status()
+    status["health"]["topdown_pose_runtime"] = "pytorch"
+    status["streams"]["B"]["processed"]["current_2s"] = 20.0
+    recorder = _healthy_recorder()
+    recorder["mode"] = "suspended"
+    recorder["health_allowed"] = False
+
+    report = evaluate_runtime(status, recorder)
+
+    assert report["status"] == "failed"
+    assert any("top-down pose runtime" in failure for failure in report["failures"])
+    assert any("slot B processed rate" in failure for failure in report["failures"])
+    assert any("recorder mode" in failure for failure in report["failures"])
+
+
+def test_production_runtime_requires_accelerated_pad_only_when_enabled() -> None:
+    status = _healthy_status()
+    status["health"]["anti_spoof"] = {"enabled": True, "runtime": "CPUExecutionProvider"}
+
+    report = evaluate_runtime(status, _healthy_recorder())
+
+    assert any("anti-spoof runtime" in failure for failure in report["failures"])
+
+
+def test_runtime_environment_contract_compares_qualified_boundaries() -> None:
+    contract = {
+        "machine": "aarch64",
+        "python": "3.10.12",
+        "l4t_release": "36.4.7",
+        "project": {"distribution": "smartcampus-edge", "version": "1.0.0"},
+        "forbidden_distributions": ["smartcampus-doorway"],
+        "cuda": {"torch_available": True, "torch_version": "12.6"},
+        "packages": {"torch": "2.8.0"},
+        "opencv": {
+            "version": "4.8.0",
+            "path_prefix": "/usr/lib/python3.10/dist-packages/",
+            "gstreamer": "1.20.3",
+        },
+        "required_onnxruntime_providers": ["CUDAExecutionProvider"],
+    }
+    actual = {
+        "machine": "aarch64",
+        "python": "3.10.12",
+        "in_virtualenv": True,
+        "l4t_release": "36.4.7",
+        "project_version": "1.0.0",
+        "forbidden_distributions": {},
+        "cuda": {"torch_available": True, "torch_version": "12.6"},
+        "packages": {"torch": "2.8.0"},
+        "opencv": {
+            "version": "4.8.0",
+            "path": "/usr/lib/python3.10/dist-packages/cv2/__init__.py",
+            "gstreamer": "1.20.3",
+        },
+        "onnxruntime_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"],
+        "errors": {},
+    }
+
+    assert compare_environment(actual, contract) == []
+
+    actual["opencv"]["path"] = "/tmp/pip/cv2/__init__.py"
+    actual["onnxruntime_providers"] = ["CPUExecutionProvider"]
+    failures = compare_environment(actual, contract)
+
+    assert any("opencv path" in failure for failure in failures)
+    assert any("CUDAExecutionProvider" in failure for failure in failures)
+
+    actual["forbidden_distributions"] = {"smartcampus-doorway": "0.1.0"}
+    assert any(
+        "legacy distribution smartcampus-doorway" in failure
+        for failure in compare_environment(actual, contract)
+    )
+
+
+def test_bringup_requires_qualified_gpu_stack() -> None:
+    bringup = (ROOT / "jetson/services/check_bringup.py").read_text(encoding="utf-8")
+    contract = (ROOT / "jetson/runtime-contract.json").read_text(encoding="utf-8")
+
+    assert "check_runtime_environment.py" in bringup
+    assert "check_acceleration.py" not in bringup
+    assert '"torch_available": true' in contract
+    assert '"torch_version": "12.6"' in contract

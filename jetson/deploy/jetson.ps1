@@ -91,9 +91,9 @@ function Show-Help {
     Write-Host ""
     Write-Host "Everyday commands:"
     Write-Host "  .\dev.ps1 jetson deploy       Sync, verify hardware, and reload the full service stack"
-    Write-Host "  .\dev.ps1 jetson check        Verify the current remote code and hardware"
-    Write-Host "  .\dev.ps1 jetson doctor       Diagnose SSH and checkout setup"
-    Write-Host "  .\dev.ps1 jetson health       Summarize engine, IPC, remote bridge, SSH, and Tailscale health"
+    Write-Host "  .\dev.ps1 jetson check        Full runtime/camera check; briefly restarts the engine"
+    Write-Host "  .\dev.ps1 jetson doctor       Quick, read-only SSH and checkout setup check"
+    Write-Host "  .\dev.ps1 jetson health       Read-only live production health summary"
     Write-Host "  .\dev.ps1 jetson diagnose     Capture a deep read-only resource/stack snapshot"
     Write-Host "  .\dev.ps1 jetson soak ...     Qualify live throughput, resources, and service stability"
     Write-Host "  .\dev.ps1 jetson profile      Run canonical recorded workloads with regression gates (args optional)"
@@ -124,33 +124,11 @@ restore_service() {
   fi
 }
 trap restore_service EXIT
-python jetson/services/check_bringup.py
+python jetson/services/check_bringup.py --concise
 trap - EXIT
 restore_service
 if [ "$was_active" = 1 ]; then
-  deadline=$((SECONDS + 120))
-  ready_state=waiting
-  while (( SECONDS < deadline )); do
-    ready_state=$(python - <<'PY'
-from smartcampus.runtime.preview_ipc import read_status
-status = read_status(max_age_seconds=5) or {}
-print(status.get("state") or "missing")
-PY
-)
-    if [ "$ready_state" = running ]; then
-      echo "Engine readiness: running"
-      break
-    fi
-    if ! systemctl --user is-active --quiet "$service" 2>/dev/null; then
-      echo "Engine readiness: service is not active (state=$ready_state)" >&2
-      exit 1
-    fi
-    sleep 1
-  done
-  if [ "$ready_state" != running ]; then
-    echo "Engine readiness timed out (state=$ready_state)" >&2
-    exit 1
-  fi
+  python jetson/services/check_production_runtime.py --wait-seconds 120 --summary
   restart_after=$(systemctl --user show "$service" -p NRestarts --value 2>/dev/null || echo 0)
   if [[ "$restart_before" =~ ^[0-9]+$ && "$restart_after" =~ ^[0-9]+$ ]] && (( restart_after > restart_before )); then
     echo "Engine auto-restarted during hardware verification ($restart_before -> $restart_after)" >&2
@@ -210,7 +188,7 @@ export PYTHONPATH='$($JetsonDefaults.RemotePath)/pipeline/src:$($JetsonDefaults.
 
 switch ($Action) {
     "deploy" {
-        $phaseCount = 6
+        $phaseCount = 7
         Write-Host "[1/$phaseCount] Checking the Jetson connection"
         Invoke-TimedStep "Jetson connection" { Invoke-Doctor }
         Write-Host "[2/$phaseCount] Syncing the safe default code payload"
@@ -220,14 +198,17 @@ switch ($Action) {
         Invoke-TimedStep "Source sync" { Invoke-Helper "jetson_sync.ps1" $ForwardArgs }
         $checkScript = Get-CheckScript
         $remoteDeploy = @"
-echo '[3/$phaseCount] Preparing device-local runtime artifacts from config.json'
+echo '[3/$phaseCount] Refreshing qualified project metadata'
+.venv/bin/python -m pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway >/dev/null 2>&1 || true
+.venv/bin/python -m pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable .
+echo '[4/$phaseCount] Preparing device-local runtime artifacts from config.json'
 # Prepare the canonical detector, top-down pose, and face runtime artifacts.
 bash jetson/deploy/prepare_models.sh
-echo '[4/$phaseCount] Refreshing systemd service launchers'
+echo '[5/$phaseCount] Refreshing systemd service launchers'
 bash jetson/deploy/install_services.sh --engine-only
-echo '[5/$phaseCount] Verifying acceleration and attached cameras'
+echo '[6/$phaseCount] Verifying runtime contract, acceleration, and attached cameras'
 $checkScript
-echo '[6/$phaseCount] Reloading terminal and Tailscale UI bridge'
+echo '[7/$phaseCount] Reloading terminal and Tailscale UI bridge'
 systemctl --user restart smartcampus-terminal.service smartcampus-remote.service
 systemctl --user is-active --quiet smartcampus-terminal.service
 systemctl --user is-active --quiet smartcampus-remote.service

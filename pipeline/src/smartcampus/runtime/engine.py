@@ -1451,6 +1451,11 @@ class ProductionEngine:
                 if self.tracker is None or not hasattr(self.tracker, "pose")
                 else getattr(self.tracker.pose, "runtime_artifact", None)
             ),
+            "topdown_pose_runtime": (
+                None
+                if self.tracker is None or not hasattr(self.tracker, "pose")
+                else getattr(self.tracker.pose, "runtime", None)
+            ),
             "pose_gate_floor_ratio_by_slot": (
                 None
                 if self.tracker is None or not hasattr(self.tracker, "pose_gate_floor_ratios")

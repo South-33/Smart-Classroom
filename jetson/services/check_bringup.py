@@ -35,7 +35,14 @@ def _safe_step_name(name: str) -> str:
     return "".join(char if char.isalnum() or char in {"-", "_"} else "_" for char in name)
 
 
-def _run_step(name: str, command: list[str], *, dry_run: bool, output_dir: Path) -> dict[str, Any]:
+def _run_step(
+    name: str,
+    command: list[str],
+    *,
+    dry_run: bool,
+    concise: bool,
+    output_dir: Path,
+) -> dict[str, Any]:
     started = datetime.now()
     if dry_run:
         print(f"[{_timestamp()}] dry-run {name}: {_command_to_text(command)}")
@@ -56,9 +63,10 @@ def _run_step(name: str, command: list[str], *, dry_run: bool, output_dir: Path)
     print(f"[{_timestamp()}] running {name}: {_command_to_text(command)}")
     result = subprocess.run(command, cwd=ROOT_DIR, text=True, capture_output=True)
     finished = datetime.now()
-    if result.stdout:
+    show_output = not concise or result.returncode != 0
+    if show_output and result.stdout:
         print(result.stdout, end="" if result.stdout.endswith("\n") else "\n")
-    if result.stderr:
+    if show_output and result.stderr:
         print(result.stderr, end="" if result.stderr.endswith("\n") else "\n", file=sys.stderr)
     print(f"[{_timestamp()}] {name} exit={result.returncode}")
     stdout_path = output_dir / f"{_safe_step_name(name)}.stdout.txt"
@@ -150,7 +158,7 @@ def write_markdown_report(summary: dict[str, Any], report_path: Path) -> None:
                 "## Next Checks",
                 "",
                 "- Open the first failed step above and inspect its stderr/stdout file.",
-                "- If acceleration failed on Jetson, verify JetPack-matched PyTorch and ONNX Runtime before changing SmartCampus code.",
+                "- If the runtime contract failed, verify JetPack-matched PyTorch and ONNX Runtime before changing SmartCampus code.",
                 "- If camera checks failed, verify `v4l2-ctl --list-devices`, negotiated format, USB bandwidth, and power.",
                 "",
             ]
@@ -175,14 +183,11 @@ def build_steps(args: argparse.Namespace) -> list[tuple[str, list[str]]]:
             ],
         ),
         (
-            "acceleration",
+            "runtime-environment",
             [
                 python,
-                "jetson/hardware/check_acceleration.py",
-                "--allow-cpu",
+                "jetson/services/check_runtime_environment.py",
                 "--json",
-                "--json-output",
-                str(output_dir / "acceleration.json"),
             ],
         ),
     ]
@@ -253,6 +258,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--camera-warmup-frames", type=int, default=5)
     parser.add_argument("--camera-log-every", type=int, default=15)
     parser.add_argument("--keep-going", action="store_true", help="Continue after a failed step.")
+    parser.add_argument(
+        "--concise",
+        action="store_true",
+        help="Hide successful step output; complete output is still saved in the report directory.",
+    )
     parser.add_argument("--dry-run", action="store_true", help="Print and summarize commands without running them.")
     return parser.parse_args()
 
@@ -263,7 +273,13 @@ def main() -> int:
 
     step_results: list[dict[str, Any]] = []
     for name, command in build_steps(args):
-        result = _run_step(name, command, dry_run=args.dry_run, output_dir=args.output_dir)
+        result = _run_step(
+            name,
+            command,
+            dry_run=args.dry_run,
+            concise=args.concise,
+            output_dir=args.output_dir,
+        )
         step_results.append(result)
         if result["returncode"] != 0 and not args.keep_going:
             break

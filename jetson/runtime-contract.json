@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "machine": "aarch64",
+  "python": "3.10.12",
+  "l4t_release": "36.4.7",
+  "project": {
+    "distribution": "smartcampus-edge",
+    "version": "1.0.0"
+  },
+  "forbidden_distributions": [
+    "smartcampus-doorway"
+  ],
+  "cuda": {
+    "torch_available": true,
+    "torch_version": "12.6"
+  },
+  "packages": {
+    "insightface": "1.0.1",
+    "lap": "0.5.13",
+    "numpy": "1.26.4",
+    "onnxruntime": "1.24.0",
+    "PySide6": "6.8.0.2",
+    "scipy": "1.15.3",
+    "tensorrt": "10.3.0",
+    "torch": "2.8.0",
+    "torchvision": "0.23.0",
+    "ultralytics": "8.4.87"
+  },
+  "opencv": {
+    "version": "4.8.0",
+    "path_prefix": "/usr/lib/python3.10/dist-packages/",
+    "gstreamer": "1.20.3"
+  },
+  "required_onnxruntime_providers": [
+    "TensorrtExecutionProvider",
+    "CUDAExecutionProvider",
+    "CPUExecutionProvider"
+  ]
+}

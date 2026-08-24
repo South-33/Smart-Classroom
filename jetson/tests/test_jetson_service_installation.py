@@ -66,6 +66,12 @@ def test_vnc_desktop_units_are_fully_retired() -> None:
     ) in installer
     assert '"$unit_dir/smartcampus-desktop-display.service"' in installer
     assert '"$unit_dir/smartcampus-desktop-ui.service"' in installer
+    assert "jetson-screen-vnc.service" in installer
+    assert "jetson-screen-novnc.service" in installer
+    assert "jetson-clipboard.service" in installer
+    assert "/usr/local/bin/start-jetson-screen-novnc" in installer
+    assert "/usr/local/bin/start-jetson-clipboard" in installer
+    assert '"$HOME/bin/start-monitor-vnc"' in installer
 
 
 def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> None:
@@ -147,20 +153,24 @@ def test_remote_ui_bridge_replaced_vnc_entirely() -> None:
 
 def test_health_probe_requires_current_running_telemetry() -> None:
     probe = (ROOT / "jetson/services/probe_stack.sh").read_text(encoding="utf-8")
+    checker = (ROOT / "jetson/services/check_production_runtime.py").read_text(
+        encoding="utf-8"
+    )
 
     assert 'get("availability") != "fresh"' in probe
     assert 'get("state") != "running"' in probe
     assert "age_seconds > 30.0" in probe
-    assert "AdaFace acceleration inactive" in probe
-    assert "tensorrt-fp16/" in probe
-    assert "YOLO acceleration inactive" in probe
-    assert "yolo_runtime" in probe
-    assert "board power exceeds qualification limit" in probe
-    assert "temperature exceeds qualification limit" in probe
+    assert "check_production_runtime.py" in probe
+    assert "AdaFace runtime" in checker
+    assert "top-down pose runtime" in checker
+    assert "YOLO runtime" in checker
+    assert "tensorrt-fp16/" in checker
+    assert "board power" in checker
+    assert "temperature" in checker
     assert "smartcampus-recorder.service" in probe
-    assert "recorder_not_ready" in probe
-    assert "recording_source_error" in probe
-    assert "source_age_seconds" in probe
+    assert "production_not_ready" in probe
+    assert "recording_source_error" in checker
+    assert "source_age_seconds" in checker
 
 
 def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:
@@ -212,7 +222,7 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
 
     sync = deploy.index("Syncing the safe default code payload")
     service_refresh = deploy.index("Refreshing systemd service launchers")
-    hardware = deploy.index("Verifying acceleration and attached cameras")
+    hardware = deploy.index("Verifying runtime contract, acceleration, and attached cameras")
     assert sync < service_refresh < hardware
     assert "install_services.sh --engine-only" in deploy
     assert "prepare_models.sh" in deploy
@@ -220,7 +230,11 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert '[string[]]$ForwardArgs = @()' in deploy
     assert '[string[]]$Args' not in deploy
     assert "$RestartClients" not in deploy
-    assert "$phaseCount = 6" in deploy
+    assert "$phaseCount = 7" in deploy
+    assert "pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway" in deploy
+    assert "pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable ." in deploy
+    assert "check_production_runtime.py --wait-seconds 120" in deploy
+    assert "check_bringup.py --concise" in deploy
     assert 'Invoke-TimedStep "Remote deployment"' in deploy
     assert "$remoteDeploy" in deploy
     assert "Migrating any legacy device-local model drawer" not in deploy
@@ -271,6 +285,9 @@ def test_model_preparation_has_exclusive_cuda_ownership_and_restores_engine() ->
     assert "trap restore_service EXIT" in prepare
     assert "systemctl --user start" in prepare
     assert "prepare_adaface_engine.py" in prepare
+    assert "SMARTCAMPUS_PREPARE_ANTI_SPOOF" in prepare
+    assert 'if [[ "$prepare_anti_spoof" == 1 ]]' in prepare
+    assert "Skipping disabled MiniFAS anti-spoof artifacts" in prepare
     assert "prepare_yolo_engine.py" in prepare
     assert "pipeline/src/smartcampus/person/models/yolo26n.pt" in prepare
     assert "pipeline/src/smartcampus/person/models/yolo26n-pose.pt" in prepare

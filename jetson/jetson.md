@@ -15,12 +15,13 @@ Machine-specific connection settings belong in ignored `.codex/jetson.env`. Star
 
 `jetson deploy` does the normal work in one path:
 
-1. checks SSH, the remote checkout, the Python environment, and package imports;
+1. checks SSH, the remote checkout, virtualenv, and package import;
 2. syncs tracked source while preserving device-local models and credentials;
-3. validates root `config.json` and prepares local TensorRT artifacts;
-4. refreshes SmartCampus user services;
-5. runs readiness, acceleration, and physical-camera checks;
-6. waits for the engine to become healthy, then reloads the terminal UI and remote bridge.
+3. refreshes the installed project metadata without resolving dependencies;
+4. validates root `config.json` and prepares the enabled local TensorRT artifacts;
+5. refreshes SmartCampus user services;
+6. runs the runtime-contract, acceleration, and physical-camera checks;
+7. requires TensorRT models, fresh full-rate cameras, and a healthy recorder before reloading the terminal UI and remote bridge. Successful checks stay concise; complete step output is preserved under `output/jetson_bringup/`.
 
 Normal deploys reuse existing model artifacts. A blank device or intentional model refresh can transfer models with `-WithModels -ForceLarge`.
 
@@ -72,7 +73,7 @@ Start with:
 .\dev.ps1 jetson health
 ```
 
-It checks service state, engine IPC, telemetry freshness, remote access, process memory, and recent failures.
+It checks service state, engine IPC, TensorRT runtimes, camera throughput, recorder attachment, telemetry freshness, remote access, and process memory. Recent logs print only when a check fails; use `jetson diagnose` for the full resource snapshot. Deployment and health use the same production-runtime acceptance check, so a CPU fallback cannot pass one path while failing the other.
 
 Useful direct checks:
 
@@ -126,6 +127,10 @@ python jetson/hardware/check_acceleration.py
 python jetson/hardware/camera_diagnostics.py --config config.json
 ```
 
+`jetson doctor` is the quick, non-disruptive connection/setup check. `jetson health` is read-only live acceptance. `jetson check` briefly restarts the engine because it gives the camera diagnostics exclusive ownership; use it after hardware or runtime changes rather than as a routine status command.
+
+`jetson/runtime-contract.json` pins the complete software boundary qualified on the appliance, including L4T, Python, system OpenCV with GStreamer, NVIDIA runtimes, and application packages. An intentional platform or package upgrade must update that file only after the normal camera, replay, capacity, and soak gates pass; do not repair a mismatch by installing generic PyPI OpenCV or ONNX Runtime wheels.
+
 The qualified production profile is:
 
 | Setting | Value |
@@ -155,7 +160,7 @@ The live path is:
 YOLO26n Detect -> FastTracker -> 640x640 YOLO26n-pose grid -> pose face crop -> AdaFace
 ```
 
-`jetson/deploy/prepare_models.sh` prepares the device-local model artifacts used by root `config.json`, including the static B1 TensorRT `yolo26n-pose.engine`. It must not create another production config.
+`jetson/deploy/prepare_models.sh` prepares the device-local model artifacts enabled by root `config.json`, including the static B1 TensorRT `yolo26n-pose.engine`. Disabled MiniFAS artifacts are skipped during normal deploy; set `SMARTCAMPUS_PREPARE_ANTI_SPOOF=1` only when explicitly preparing PAD validation. The script must not create another production config.
 
 Phone enrollment uses SCRFD only for the seven guided enrollment frames. The browser uploads a source JPEG and a max-720px processing copy. R2 verifies the source before enrollment can commit. The Jetson normally downloads the small derivative and retries from the verified source when needed.
 
