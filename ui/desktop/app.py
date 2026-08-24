@@ -846,10 +846,9 @@ class DesktopWindow(QMainWindow):
             QLabel("2 · WHEN SOMEONE RETURNS", objectName="automationStepTitle")
         )
         self.room_arrival_trigger = QComboBox()
-        self.room_arrival_trigger.addItem("Anyone appears inside", "presence")
-        self.room_arrival_trigger.addItem("Anyone enters through the door", "entry")
+        self.room_arrival_trigger.addItem("Anyone is inside or enters", "presence")
         self.room_arrival_trigger.addItem(
-            "A recognized person appears or enters", "known"
+            "A recognized person is inside or enters", "known"
         )
         self.room_arrival_action = QComboBox()
         self.room_arrival_action.addItem("Leave devices unchanged", "none")
@@ -2803,13 +2802,10 @@ class DesktopWindow(QMainWindow):
         trigger = str(self.room_arrival_trigger.currentData() or "presence")
         trigger_message = {
             "presence": (
-                "Uses live inside-camera occupancy. Choose this when any person in the room should count."
-            ),
-            "entry": (
-                "Uses a confirmed doorway crossing, so it can react before the inside camera sees a face."
+                "Counts anyone: a live inside-camera track or someone still held in the passage occupancy ledger."
             ),
             "known": (
-                "Only enrolled people count. Recognition can come from the inside view or identity attached to an entry."
+                "Counts enrolled people recognized inside or still named in the passage occupancy ledger. Losing their camera track does not make them leave."
             ),
         }[trigger]
         if action == "none":
@@ -2845,9 +2841,8 @@ class DesktopWindow(QMainWindow):
             empty_sentence = "Do not change devices when the room becomes empty."
 
         trigger_text = {
-            "presence": "anyone appears inside",
-            "entry": "anyone enters through the door",
-            "known": "a recognized person appears inside or enters",
+            "presence": "anyone is inside or enters",
+            "known": "a recognized person is inside or enters",
         }[trigger]
         action_text = {
             "none": "Do nothing automatically when someone returns.",

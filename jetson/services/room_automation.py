@@ -10,7 +10,7 @@ import time
 from typing import Any, Callable
 
 
-ARRIVAL_TRIGGERS = {"presence", "entry", "known"}
+ARRIVAL_TRIGGERS = {"presence", "known"}
 ARRIVAL_ACTIONS = {"none", "lights", "lights_ac", "restore"}
 PRESENCE_DEBOUNCE_SECONDS = 3.0
 
@@ -22,6 +22,14 @@ class AutomationPolicy:
     empty_minutes: int = 15
     arrival_trigger: str = "presence"
     arrival_action: str = "none"
+
+
+@dataclass(frozen=True, slots=True)
+class InsideObservation:
+    occupied: bool
+    known_inside: bool
+    latest_entry_id: str | None
+    latest_known_entry_key: str | None
 
 
 class RoomAutomation:
@@ -117,7 +125,10 @@ class RoomAutomation:
             if observation is None:
                 self._state = "camera unavailable — automation paused"
                 return
-            occupied, known_inside, latest_entry_id, latest_known_entry_key = observation
+            occupied = observation.occupied
+            known_inside = observation.known_inside
+            latest_entry_id = observation.latest_entry_id
+            latest_known_entry_key = observation.latest_known_entry_key
             if self._baseline_needed:
                 self._baseline_needed = False
                 self._last_event_id = latest_entry_id
@@ -178,10 +189,8 @@ class RoomAutomation:
                     self._known_presence_armed = True
 
             trigger = (
-                presence_arrived
+                presence_arrived or self._pending_entry
                 if self.policy.arrival_trigger == "presence"
-                else self._pending_entry
-                if self.policy.arrival_trigger == "entry"
                 else known_presence_arrived or self._pending_known_entry
             )
             if trigger:
@@ -292,13 +301,18 @@ def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
     shutdown = payload.get("shutdown_when_empty", True)
     minutes = payload.get("empty_minutes", 15)
     trigger = str(payload.get("arrival_trigger", "presence")).strip().lower()
+    # The old UI exposed entry-only as a separate option. Anyone entering is
+    # one way for the room to become occupied, so preserve old saved policies
+    # by migrating them to the combined anyone-inside-or-entered rule.
+    if trigger == "entry":
+        trigger = "presence"
     action = str(payload.get("arrival_action", "none")).strip().lower()
     if type(enabled) is not bool or type(shutdown) is not bool:
         raise ValueError("automation switches must be booleans")
     if type(minutes) is not int or minutes not in range(0, 241):
         raise ValueError("empty timeout must be 0 to 240 minutes")
     if trigger not in ARRIVAL_TRIGGERS:
-        raise ValueError("arrival trigger must be 'presence', 'entry', or 'known'")
+        raise ValueError("arrival trigger must be 'presence' or 'known'")
     if action not in ARRIVAL_ACTIONS:
         raise ValueError(
             "arrival action must be 'none', 'lights', 'lights_ac', or 'restore'"
@@ -319,7 +333,7 @@ def _empty_timeout_seconds(policy: AutomationPolicy) -> float:
 
 def _inside_observation(
     status: dict[str, Any] | None,
-) -> tuple[bool, bool, str | None, str | None] | None:
+) -> InsideObservation | None:
     if not status or status.get("state") not in {"starting", "running"}:
         return None
     inside = next(
@@ -333,16 +347,43 @@ def _inside_observation(
     if inside is None or inside.get("frame_index") is None:
         return None
     tracks = inside.get("tracks") or []
-    occupied = bool(tracks)
-    known_inside = any(
+    live_occupied = bool(tracks)
+    live_known_inside = any(
         bool(track.get("is_known")) and bool(str(track.get("label") or "").strip())
         for track in tracks
     )
-    latest = (status.get("passage") or {}).get("last_event") or {}
-    entry_id = str(latest.get("event_id") or "") if latest.get("direction") == "entry" else ""
+
+    passage = status.get("passage") or {}
+    ledger_available = bool(passage.get("enabled")) and not bool(
+        passage.get("shadow_only", True)
+    )
+    occupancy = passage.get("occupancy") or {}
+    ledger_total = max(0, int(occupancy.get("total") or 0)) if ledger_available else 0
+    ledger_named = {
+        str(label).strip()
+        for label in (occupancy.get("named") or [])
+        if str(label).strip()
+    }
+
+    latest = next(
+        (
+            event
+            for event in reversed(passage.get("events") or [])
+            if event.get("direction") == "entry"
+            and event.get("status") == "confirmed"
+            and str(event.get("event_id") or "").strip()
+        ),
+        None,
+    ) or {}
+    entry_id = str(latest.get("event_id") or "").strip()
     identity_label = str(latest.get("identity_label") or "").strip()
     known_entry_key = f"{entry_id}:{identity_label}" if entry_id and identity_label else ""
-    return occupied, known_inside, entry_id or None, known_entry_key or None
+    return InsideObservation(
+        occupied=live_occupied or ledger_total > 0,
+        known_inside=live_known_inside or bool(ledger_named),
+        latest_entry_id=entry_id or None,
+        latest_known_entry_key=known_entry_key or None,
+    )
 
 
 def _arrival_actions(

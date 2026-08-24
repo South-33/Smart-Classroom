@@ -82,6 +82,8 @@ Production passage detection uses `HandoffTransitionDetector` and `PassageReconc
 
 Current camera presence corrects stale presentation state for known people: an accepted inside sighting ensures that exact name is present, while an accepted outside sighting removes only that exact name. The physical terminal uses current inside-camera tracks for its live count and names; passage occupancy is only its fallback when the inside stream is unavailable.
 
+Room energy automation has a different safety boundary from the terminal display: empty means both no current inside track and an empty non-shadow passage ledger. A confirmed entrant therefore remains present through tracker loss or time off-screen until a confirmed exit removes an occupant; an accepted outside identity may remove only that exact named occupant. Arrival policy has only two meanings: anyone inside/entered, or a recognized person inside/entered. An entry is an early durable-presence signal, not a separate class of arrival, and expired passage events never count.
+
 Identity may resolve after a track leaves the frame. Passage identity attaches to the saved `(slot_id, track_id, timestamp)` endpoint. Do not replace that with nearest-person or nearest-time relabeling.
 
 ### Preview, recording, and telemetry stay off the hot path

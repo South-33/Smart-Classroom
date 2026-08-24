@@ -56,8 +56,11 @@ than about half a second. A restore or shutdown batches both light data points
 into one panel request and sends one complete AC scene, avoiding serial cloud
 round trips.
 
-Empty-room shutdown is based only on current tracks from `inside_cam`. Any live
-person track refreshes occupancy, whether recognized or not. Stale/missing
+Empty-room shutdown uses the union of current `inside_cam` tracks and the
+non-shadow passage occupancy ledger. Any live person track counts, whether
+recognized or not. A confirmed entrant remains inside after going off-screen
+or losing their tracker ID; only reconciled exit evidence (including the exact
+known person being seen outside) removes that durable presence. Stale/missing
 engine or inside-camera status pauses automation; it must never be interpreted
 as an empty room.
 
@@ -65,13 +68,15 @@ Arrival triggers are deliberately different:
 
 | Trigger | Fires when |
 | --- | --- |
-| Any person detected inside | The inside camera changes from continuously empty to at least one person track |
-| Any confirmed entry | Passage logic emits a new entry event; it can fire before the inside camera creates a track |
-| Known person inside or entered | A recognized enrolled person appears inside, or identity is attached to a confirmed entry event |
+| Anyone is inside or enters | Live inside presence or a new confirmed entry makes the durable room state occupied |
+| Recognized person is inside or enters | An enrolled person is recognized inside, remains named in the occupancy ledger, or gains identity on a confirmed entry |
 
-The known-entry key includes both passage event ID and identity. This matters
-because recognition can backfill an initially anonymous entry; the same event
-fires once when its identity becomes available.
+The old entry-only policy is migrated to the combined anyone rule. Entry is not
+a different kind of person; it is an earlier signal that the same durable
+inside state has begun. Only `confirmed` passage events count. The known-entry
+key includes both passage event ID and identity because recognition can
+backfill an initially anonymous entry; the same event fires once when its
+identity becomes available.
 
 Three continuous seconds of absence rearms presence-based arrivals. An empty
 timeout of `0 min` is quick-test mode and also requires three continuous

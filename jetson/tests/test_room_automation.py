@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from jetson.services.room_automation import RoomAutomation
+from jetson.services.room_automation import RoomAutomation, _validated_policy
 
 
 class FakeController:
@@ -30,12 +30,27 @@ def status(
     event_id: str = "",
     direction: str = "entry",
     identity_label: str = "",
+    event_status: str = "confirmed",
+    ledger_total: int = 0,
+    ledger_named: tuple[str, ...] = (),
+    later_events: tuple[dict, ...] = (),
 ):
     track = {
         "track_id": 1,
         "is_known": known_inside,
         "label": "Alice" if known_inside else "Unknown",
     }
+    events = []
+    if event_id:
+        events.append(
+            {
+                "event_id": event_id,
+                "direction": direction,
+                "status": event_status,
+                "identity_label": identity_label or None,
+            }
+        )
+    events.extend(later_events)
     return {
         "state": "running",
         "streams": {
@@ -46,15 +61,13 @@ def status(
             }
         },
         "passage": {
-            "last_event": (
-                {
-                    "event_id": event_id,
-                    "direction": direction,
-                    "identity_label": identity_label or None,
-                }
-                if event_id
-                else None
-            )
+            "enabled": True,
+            "shadow_only": False,
+            "events": events,
+            "occupancy": {
+                "total": ledger_total,
+                "named": list(ledger_named),
+            },
         },
     }
 
@@ -208,6 +221,120 @@ def test_known_trigger_accepts_inside_recognition_or_identified_entry(tmp_path) 
         {"target": "light", "load": "front", "state": True},
         {"target": "light", "load": "back", "state": True},
     ]
+
+
+def test_passage_ledger_keeps_room_occupied_after_tracks_go_offscreen(tmp_path) -> None:
+    current = status(occupied=True, ledger_total=1)
+    controller = FakeController()
+    automation = RoomAutomation(
+        controller,
+        status_reader=lambda: current,
+        config_path=tmp_path / "policy.json",
+    )
+    automation.update_policy({"enabled": True, "empty_minutes": 0})
+    automation.tick(now=0)
+
+    current = status(occupied=False, ledger_total=1)
+    automation.tick(now=100)
+
+    assert controller.actions == []
+    assert automation.snapshot()["state"] == "occupied"
+
+
+def test_named_ledger_occupant_triggers_known_arrival_without_live_label(tmp_path) -> None:
+    current = status(occupied=False)
+    controller = FakeController()
+    automation = RoomAutomation(
+        controller,
+        status_reader=lambda: current,
+        config_path=tmp_path / "policy.json",
+    )
+    automation.update_policy(
+        {"enabled": True, "arrival_trigger": "known", "arrival_action": "lights"}
+    )
+    automation.tick(now=0)
+
+    current = status(
+        occupied=False,
+        event_id="entry-1",
+        identity_label="Alice",
+        ledger_total=1,
+        ledger_named=("Alice",),
+    )
+    automation.tick(now=1)
+
+    assert controller.actions == [
+        {"target": "light", "load": "front", "state": True},
+        {"target": "light", "load": "back", "state": True},
+    ]
+    controller.actions.clear()
+    current = status(
+        occupied=False,
+        ledger_total=1,
+        ledger_named=("Alice",),
+    )
+    automation.tick(now=100)
+    assert controller.actions == []
+    assert automation.snapshot()["state"] == "occupied"
+
+
+def test_anyone_rule_accepts_confirmed_entry_even_if_newer_event_expired(tmp_path) -> None:
+    current = status(occupied=False)
+    controller = FakeController()
+    automation = RoomAutomation(
+        controller,
+        status_reader=lambda: current,
+        config_path=tmp_path / "policy.json",
+    )
+    automation.update_policy(
+        {"enabled": True, "arrival_trigger": "presence", "arrival_action": "lights"}
+    )
+    automation.tick(now=0)
+
+    current = status(
+        occupied=False,
+        event_id="entry-confirmed",
+        ledger_total=1,
+        later_events=(
+            {
+                "event_id": "entry-expired",
+                "direction": "entry",
+                "status": "expired",
+                "identity_label": None,
+            },
+        ),
+    )
+    automation.tick(now=1)
+
+    assert controller.actions == [
+        {"target": "light", "load": "front", "state": True},
+        {"target": "light", "load": "back", "state": True},
+    ]
+
+
+def test_expired_entry_does_not_trigger_arrival(tmp_path) -> None:
+    current = status(occupied=False)
+    controller = FakeController()
+    automation = RoomAutomation(
+        controller,
+        status_reader=lambda: current,
+        config_path=tmp_path / "policy.json",
+    )
+    automation.update_policy(
+        {"enabled": True, "arrival_trigger": "presence", "arrival_action": "lights"}
+    )
+    automation.tick(now=0)
+    current = status(
+        occupied=False,
+        event_id="entry-expired",
+        event_status="expired",
+    )
+    automation.tick(now=1)
+    assert controller.actions == []
+
+
+def test_legacy_entry_only_policy_migrates_to_combined_anyone_rule() -> None:
+    assert _validated_policy({"arrival_trigger": "entry"}).arrival_trigger == "presence"
 
 
 def test_restore_arrival_replays_exact_setup_saved_before_shutdown(tmp_path) -> None:
