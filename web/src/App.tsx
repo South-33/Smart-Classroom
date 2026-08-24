@@ -18,6 +18,7 @@ import {
   isEnrollmentWaitingForWorker,
   userFacingEnrollmentError,
 } from "./enrollment/domain";
+import { requestCameraStream, waitForFirstCameraFrame } from "./enrollment/camera";
 import { shouldAnalyzeMediaFrame } from "./enrollment/framePacing";
 
 type CoverageBucket = {
@@ -162,45 +163,6 @@ const API_BASE = inferApiBase();
 const CONVEX_URL = cleanEnvValue(import.meta.env.VITE_CONVEX_URL);
 const ENROLLMENT_STORAGE = cleanEnvValue(import.meta.env.VITE_ENROLLMENT_STORAGE);
 const convexClient = CONVEX_URL ? new ConvexReactClient(CONVEX_URL) : null;
-const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
-  // These are preferences, not requirements. Browsers can select the best
-  // supported resolution and frame rate for each phone or webcam.
-  video: {
-    facingMode: "user",
-    width: { ideal: 1920 },
-    height: { ideal: 1080 },
-    frameRate: { ideal: 60 },
-  },
-  audio: false,
-};
-
-type FrameAwareVideo = HTMLVideoElement & {
-  requestVideoFrameCallback?: (callback: () => void) => number;
-};
-
-function waitForFirstCameraFrame(video: HTMLVideoElement): Promise<void> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolve();
-    };
-    const paintFallback = () => window.requestAnimationFrame(() => window.requestAnimationFrame(finish));
-    const fallbackId = window.setTimeout(paintFallback, 250);
-    const frameVideo = video as FrameAwareVideo;
-    if (frameVideo.requestVideoFrameCallback) {
-      frameVideo.requestVideoFrameCallback(() => {
-        window.clearTimeout(fallbackId);
-        finish();
-      });
-    } else {
-      window.clearTimeout(fallbackId);
-      paintFallback();
-    }
-  });
-}
-
 const ENROLLMENT_JPEG_QUALITY = 0.96;
 const ENROLLMENT_PROCESSING_MAX_SIDE = 720;
 const ENROLLMENT_PROCESSING_JPEG_QUALITY = 0.96;
@@ -882,6 +844,7 @@ function StudentCapture({
   const trackerWarmedRef = useRef(false);
   const [onboardingVideoEnded, setOnboardingVideoEnded] = useState(false);
   const [guideVideoReady, setGuideVideoReady] = useState(false);
+  const [guideVideoFailed, setGuideVideoFailed] = useState(false);
   const [sweepCapturedBuckets, setSweepCapturedBuckets] = useState<PoseBucket[]>([]);
   const [sweepLiveBucket, setSweepLiveBucket] = useState<PoseBucket | null>(null);
   const [sweepOnboardingStarted, setSweepOnboardingStarted] = useState(false);
@@ -922,6 +885,9 @@ function StudentCapture({
     setSession(null);
     onHostedSessionReset?.();
     setSweepOnboardingStarted(false);
+    setOnboardingVideoEnded(false);
+    setGuideVideoReady(false);
+    setGuideVideoFailed(false);
     setError(null);
     setAcceptedFrameCount(0);
     setUploadProgress({
@@ -931,6 +897,7 @@ function StudentCapture({
       total: TARGET_FRAME_COUNT,
     });
     void startCamera();
+    if (!landmarkerRef.current) void startTrackerModel();
   }
   const [cameraMode, setCameraMode] = useState<string>("Camera starting");
   const [modelReady, setModelReady] = useState(false);
@@ -1071,13 +1038,17 @@ function StudentCapture({
           : modelReady
             ? "ready"
             : "idle";
-  const entryReady = cameraReady
-    && modelReady
-    && trackerWarmed
-    && (ux !== "sweep" || guideVideoReady);
+  const preparationReady = cameraReady && modelReady && trackerWarmed;
+  const preparationLabel = !cameraReady
+    ? "Preparing camera…"
+    : !modelReady
+      ? "Loading face tracker…"
+      : !trackerWarmed
+        ? "Starting face tracker…"
+        : "Ready to continue";
 
   function confirmName() {
-    if (!studentId.trim() || !entryReady) return;
+    if (!studentId.trim()) return;
     setNameConfirmed(true);
     setError(null);
     if (ux === "sweep" && onboardingVideoRef.current) {
@@ -1091,51 +1062,33 @@ function StudentCapture({
     const video = videoRef.current;
     const landmarker = landmarkerRef.current;
     if (!video || !landmarker) return;
-    let canceled = false;
-    let retryId: number | null = null;
-    let idleId: number | null = null;
-
-    const warm = () => {
-      if (canceled) return;
-      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) {
-        retryId = window.setTimeout(schedule, 50);
-        return;
-      }
+    const rafId = window.requestAnimationFrame(() => {
       try {
         landmarker.detectForVideo(video, performance.now());
         trackerWarmedRef.current = true;
         setTrackerWarmed(true);
       } catch (cause) {
-        setModelReady(false);
         setError(cause instanceof Error ? `Tracker warm-up failed: ${cause.message}` : "Tracker warm-up failed.");
       }
-    };
-    const schedule = () => {
-      if (typeof window.requestIdleCallback === "function") {
-        idleId = window.requestIdleCallback(warm, { timeout: 800 });
-      } else {
-        retryId = Number(globalThis.setTimeout(warm, 0));
-      }
-    };
-    schedule();
-    return () => {
-      canceled = true;
-      if (retryId !== null) window.clearTimeout(retryId);
-      if (idleId !== null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
-    };
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, [cameraReady, modelReady]);
+
+  async function startTrackerModel() {
+    setModelReady(false);
+    try {
+      const landmarker = await promiseWithTimeout(loadFaceLandmarker(), 20_000, "Face tracker download");
+      landmarkerRef.current = landmarker;
+      setModelReady(true);
+    } catch (cause) {
+      landmarkerRef.current = null;
+      setError(cause instanceof Error ? `Face guidance model failed to load: ${cause.message}` : "Face guidance model failed to load.");
+    }
+  }
 
   useEffect(() => {
     void startCamera();
-    void loadFaceLandmarker()
-      .then((landmarker) => {
-        landmarkerRef.current = landmarker;
-        setModelReady(true);
-      })
-      .catch((exc) => {
-        setModelReady(false);
-        setError(exc instanceof Error ? `Face guidance model failed to load: ${exc.message}` : "Face guidance model failed to load.");
-      });
+    void startTrackerModel();
     return () => {
       stopGuidanceLoop();
       clearCaptureFlash();
@@ -1162,7 +1115,7 @@ function StudentCapture({
     setTrackerWarmed(false);
     setCameraMode("Camera starting");
     try {
-      acquiredStream = await navigator.mediaDevices.getUserMedia(ENROLLMENT_CAMERA_CONSTRAINTS);
+      acquiredStream = await requestCameraStream();
       if (requestId !== cameraRequestIdRef.current) {
         acquiredStream.getTracks().forEach((track) => track.stop());
         return;
@@ -1180,7 +1133,6 @@ function StudentCapture({
       const [videoTrack] = stream.getVideoTracks();
       setCameraMode(videoTrack ? formatCameraMode(videoTrack.getSettings(), videoRef.current) : "Camera ready");
       setCameraReady(true);
-      setError(null);
     } catch (exc) {
       if (requestId !== cameraRequestIdRef.current) {
         acquiredStream?.getTracks().forEach((track) => track.stop());
@@ -1843,12 +1795,12 @@ function StudentCapture({
                   autoFocus
                 />
               </label>
-              <p className={`camera-prep-status ${entryReady ? "ready" : "loading"}`} role="status">
+              <p className={`camera-prep-status ${preparationReady ? "ready" : "loading"}`} role="status">
                 <i aria-hidden="true" />
-                {entryReady ? "Ready to continue" : "Preparing enrollment…"}
+                {preparationLabel}
               </p>
-              <button type="submit" disabled={!studentId.trim() || !entryReady}>
-                {entryReady ? "Continue" : "Preparing…"}
+              <button type="submit" disabled={!studentId.trim()}>
+                Continue
               </button>
             </form>
           </div>
@@ -1864,10 +1816,19 @@ function StudentCapture({
                 preload="auto"
                 muted
                 playsInline
-                onLoadedData={() => setGuideVideoReady(true)}
-                onCanPlayThrough={() => setGuideVideoReady(true)}
+                onCanPlay={(event) => {
+                  setGuideVideoReady(true);
+                  if (nameConfirmed) void event.currentTarget.play().catch(() => {});
+                }}
+                onPlaying={() => setGuideVideoReady(true)}
+                onError={() => setGuideVideoFailed(true)}
                 onEnded={handleVideoEnded}
               />
+              {!guideVideoReady ? (
+                <div className="sweep-guide-loading" role="status">
+                  {guideVideoFailed ? "Guide unavailable — follow the pose map" : "Loading guide…"}
+                </div>
+              ) : null}
               {onboardingVideoEnded && (
                 <div className="sweep-video-done-overlay">
                   <div className="done-icon">✓</div>
@@ -1877,17 +1838,13 @@ function StudentCapture({
             </div>
             <button
               className="sweep-ready-btn"
-              disabled={!cameraReady || !modelReady || !trackerWarmed || !guideVideoReady}
+              disabled={!cameraReady || !modelReady || !trackerWarmed}
               onClick={() => {
                 armCaptureFeedback();
                 setSweepOnboardingStarted(true);
               }}
             >
-              {!guideVideoReady
-                ? "Loading guide..."
-                : !cameraReady || !modelReady || !trackerWarmed
-                  ? "Preparing camera..."
-                  : "I'm Ready"}
+              {preparationReady ? "I'm Ready" : preparationLabel}
             </button>
           </div>
         ) : null}

@@ -231,7 +231,13 @@ export async function loadFaceLandmarker(): Promise<FaceLandmarker> {
       });
     })();
   }
-  return landmarkerPromise;
+  try {
+    return await landmarkerPromise;
+  } catch (cause) {
+    // A transient CDN/WASM failure must not poison every later retry.
+    landmarkerPromise = null;
+    throw cause;
+  }
 }
 
 export function makeTargetPoints(target: PoseTarget): GuidePoint[] {

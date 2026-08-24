@@ -66,6 +66,8 @@ Hosted enrollment captures seven guided poses in the browser. The browser writes
 
 Browser guidance is latest-only: preload the guide, warm MediaPipe before enabling capture, keep preview video at the camera's negotiated rate, and target at most 30 distinct camera frames per second for MediaPipe to avoid phone heat and throttling. Sweep capture adds no pose-hold timer or inference queue. The saved source must be the same frozen canvas the tracker evaluated; never apply an analysis result to a later live video frame.
 
+Media preload events are hints, not enrollment gates. Name submission remains immediate; only starting capture waits for a composited camera frame and a warmed tracker. Camera permission and model download have bounded, visible failure paths, and late camera streams are stopped.
+
 The browser down-pose target is intentionally a mild -20 to -14 degrees; the Jetson SCRFD plausibility band remains -34 to -10 degrees because the same frame can shift several degrees across MediaPipe and SCRFD runtimes.
 
 Convex and R2 verify source media before the local identity store changes. If the processing derivative is missing, corrupt, unsupported, or fails enrollment quality, the Jetson retries once from the verified source image.
