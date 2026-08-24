@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Small, dependency-free Tuya IR air-conditioner controller for the Jetson."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import time
+from typing import Any
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+
+DEFAULT_ENV_FILE = Path("~/.config/smartcampus/tuya.env").expanduser()
+EMPTY_BODY_SHA256 = hashlib.sha256(b"").hexdigest()
+MODE_CODES = {"cool": 0, "heat": 1, "auto": 2, "fan": 3, "dry": 4}
+FAN_CODES = {"auto": 0, "low": 1, "medium": 2, "high": 3}
+
+
+class TuyaError(RuntimeError):
+    pass
+
+
+def load_env_file(path: Path) -> None:
+    if not path.exists():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        os.environ.setdefault(name.strip(), value.strip())
+
+
+def require_env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise TuyaError(f"Missing required setting: {name}")
+    return value
+
+
+class TuyaClient:
+    def __init__(self, endpoint: str, client_id: str, client_secret: str) -> None:
+        self.endpoint = endpoint.rstrip("/")
+        self.client_id = client_id
+        self.client_secret = client_secret
+        self.access_token = ""
+
+    def _signature(self, method: str, path: str, body: bytes, timestamp: str) -> str:
+        body_hash = hashlib.sha256(body).hexdigest() if body else EMPTY_BODY_SHA256
+        string_to_sign = f"{method}\n{body_hash}\n\n{path}"
+        payload = f"{self.client_id}{self.access_token}{timestamp}{string_to_sign}"
+        return hmac.new(
+            self.client_secret.encode(), payload.encode(), hashlib.sha256
+        ).hexdigest().upper()
+
+    def request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+        encoded_body = b"" if body is None else json.dumps(body, separators=(",", ":")).encode()
+        timestamp = str(int(time.time() * 1000))
+        headers = {
+            "client_id": self.client_id,
+            "sign": self._signature(method, path, encoded_body, timestamp),
+            "sign_method": "HMAC-SHA256",
+            "t": timestamp,
+            "lang": "en",
+        }
+        if self.access_token:
+            headers["access_token"] = self.access_token
+        if encoded_body:
+            headers["Content-Type"] = "application/json"
+        request = Request(
+            f"{self.endpoint}{path}",
+            data=encoded_body or None,
+            headers=headers,
+            method=method,
+        )
+        try:
+            with urlopen(request, timeout=10) as response:
+                payload = json.load(response)
+        except HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")
+            raise TuyaError(f"Tuya HTTP {error.code}: {detail}") from error
+        if not payload.get("success"):
+            raise TuyaError(
+                f"Tuya API error {payload.get('code', 'unknown')}: "
+                f"{payload.get('msg', 'unknown error')}"
+            )
+        return payload.get("result")
+
+    def authenticate(self) -> None:
+        result = self.request("GET", "/v1.0/token?grant_type=1")
+        self.access_token = result["access_token"]
+
+
+def get_status(client: TuyaClient, infrared_id: str, remote_id: str) -> dict[str, int]:
+    result = client.request(
+        "GET", f"/v2.0/infrareds/{infrared_id}/remotes/{remote_id}/ac/status"
+    )
+    return {name: int(value) for name, value in result.items()}
+
+
+def send_state(
+    client: TuyaClient, infrared_id: str, remote_id: str, state: dict[str, int]
+) -> None:
+    result = client.request(
+        "POST",
+        f"/v2.0/infrareds/{infrared_id}/air-conditioners/{remote_id}/scenes/command",
+        state,
+    )
+    if result is not True:
+        raise TuyaError(f"Tuya did not confirm the IR command: {result!r}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE)
+    subparsers = parser.add_subparsers(dest="action", required=True)
+    subparsers.add_parser("status", help="Read Tuya's current virtual AC state")
+    set_parser = subparsers.add_parser("set", help="Transmit a complete AC state over IR")
+    set_parser.add_argument("--power", choices=("on", "off"))
+    set_parser.add_argument("--mode", choices=tuple(MODE_CODES))
+    set_parser.add_argument("--temperature", type=int, choices=range(16, 31), metavar="16..30")
+    set_parser.add_argument("--fan", choices=tuple(FAN_CODES))
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    load_env_file(args.env_file.expanduser())
+    client = TuyaClient(
+        require_env("TUYA_ENDPOINT"),
+        require_env("TUYA_CLIENT_ID"),
+        require_env("TUYA_CLIENT_SECRET"),
+    )
+    infrared_id = require_env("TUYA_IR_DEVICE_ID")
+    remote_id = require_env("TUYA_AC_REMOTE_ID")
+    client.authenticate()
+    state = get_status(client, infrared_id, remote_id)
+
+    if args.action == "status":
+        print(json.dumps(state, sort_keys=True))
+        return 0
+
+    if args.power is not None:
+        state["power"] = int(args.power == "on")
+    if args.mode is not None:
+        state["mode"] = MODE_CODES[args.mode]
+    if args.temperature is not None:
+        state["temp"] = args.temperature
+    if args.fan is not None:
+        state["wind"] = FAN_CODES[args.fan]
+    send_state(client, infrared_id, remote_id, state)
+    print(json.dumps(state, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except TuyaError as error:
+        raise SystemExit(str(error)) from error
