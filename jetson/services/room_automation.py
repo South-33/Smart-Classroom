@@ -69,7 +69,7 @@ class RoomAutomation:
             if self._empty_since is not None and self.policy.shutdown_when_empty:
                 remaining = max(
                     0,
-                    int(self.policy.empty_minutes * 60 - (now - self._empty_since)),
+                    int(_empty_timeout_seconds(self.policy) - (now - self._empty_since)),
                 )
             return {
                 "policy": asdict(self.policy),
@@ -160,7 +160,7 @@ class RoomAutomation:
                 if (
                     self.policy.shutdown_when_empty
                     and not self._empty_action_done
-                    and elapsed >= self.policy.empty_minutes * 60
+                    and elapsed >= _empty_timeout_seconds(self.policy)
                 ):
                     actions.extend(_shutdown_actions())
                     capture_before_shutdown = True
@@ -246,8 +246,8 @@ def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
     action = str(payload.get("arrival_action", "none")).strip().lower()
     if type(enabled) is not bool or type(shutdown) is not bool:
         raise ValueError("automation switches must be booleans")
-    if type(minutes) is not int or minutes not in range(1, 241):
-        raise ValueError("empty timeout must be 1 to 240 minutes")
+    if type(minutes) is not int or minutes not in range(0, 241):
+        raise ValueError("empty timeout must be 0 to 240 minutes")
     if trigger not in ARRIVAL_TRIGGERS:
         raise ValueError("arrival trigger must be 'presence' or 'entry'")
     if action not in ARRIVAL_ACTIONS:
@@ -255,6 +255,13 @@ def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
             "arrival action must be 'none', 'lights', 'lights_ac', or 'restore'"
         )
     return AutomationPolicy(enabled, shutdown, minutes, trigger, action)
+
+
+def _empty_timeout_seconds(policy: AutomationPolicy) -> float:
+    # Zero is an intentional quick-test mode, but a single 2 Hz status sample
+    # without a track must not black out an occupied room. Require the same
+    # continuous ten-second absence used to rearm presence arrivals.
+    return 10.0 if policy.empty_minutes == 0 else float(policy.empty_minutes * 60)
 
 
 def _inside_observation(

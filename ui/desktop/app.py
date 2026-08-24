@@ -717,7 +717,7 @@ class DesktopWindow(QMainWindow):
         self.room_automation_enabled = QCheckBox("Run these rules automatically")
         self.room_shutdown_enabled = QCheckBox("Turn everything off when empty")
         self.room_empty_minutes = QSpinBox()
-        self.room_empty_minutes.setRange(1, 240)
+        self.room_empty_minutes.setRange(0, 240)
         self.room_empty_minutes.setValue(15)
         self.room_empty_minutes.setSuffix(" min")
         self.room_empty_minutes.setButtonSymbols(QAbstractSpinBox.NoButtons)

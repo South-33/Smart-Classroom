@@ -62,6 +62,28 @@ def test_empty_room_shutdown_runs_once_after_configured_timeout(tmp_path) -> Non
     ]
 
 
+def test_zero_minute_timeout_keeps_ten_second_detection_debounce(tmp_path) -> None:
+    current = status(occupied=False)
+    controller = FakeController()
+    automation = RoomAutomation(
+        controller,
+        status_reader=lambda: current,
+        config_path=tmp_path / "policy.json",
+    )
+    automation.update_policy({"enabled": True, "empty_minutes": 0})
+
+    automation.tick(now=0)
+    automation.tick(now=9.9)
+    assert controller.actions == []
+    automation.tick(now=10)
+
+    assert controller.actions == [
+        {"target": "light", "load": "front", "state": False},
+        {"target": "light", "load": "back", "state": False},
+        {"target": "ac", "power": False},
+    ]
+
+
 def test_presence_arrival_can_turn_on_lights_and_ac(tmp_path) -> None:
     current = status(occupied=False)
     controller = FakeController()

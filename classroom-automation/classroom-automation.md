@@ -124,7 +124,7 @@ readback.
 Optional automation runs in the Jetson bridge even after the desktop closes.
 It is disabled by default and supports:
 
-- turning both lights and the AC off after 1-240 configurable empty minutes;
+- turning both lights and the AC off after 0-240 configurable empty minutes;
 - triggering an arrival preset from either live inside-camera person presence
   or a confirmed doorway entry;
 - arrival presets of no action, both lights, both lights plus AC, or restoring
@@ -136,6 +136,10 @@ visible track, including a stationary person, refreshes presence. Ten seconds
 of continuous absence rearms arrival to prevent detector flicker from repeatedly
 turning devices on. Missing/stale engine or inside-camera status pauses
 automation instead of treating a camera failure as an empty room.
+
+An empty timeout of `0 min` is quick-test mode. It acts after ten continuous
+seconds without an inside-camera track, rather than on one missing detector
+sample, so a single YOLO flicker cannot black out an occupied room.
 
 The live policy is stored locally at
 `~/.config/smartcampus/room-automation.json`. Keep automation disabled until the
