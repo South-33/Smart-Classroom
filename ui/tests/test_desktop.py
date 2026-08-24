@@ -140,6 +140,7 @@ def test_room_tab_renders_verified_devices_and_automation_policy(tmp_path: Path)
         assert window.room_ac_fan.currentData() == "high"
         assert window.room_automation_enabled.isChecked() is True
         assert window.room_empty_minutes.minimum() == 0
+        assert window.room_arrival_trigger.findData("known") >= 0
         assert window.room_arrival_action.currentData() == "lights_ac"
         assert "2:05" in window.room_status_label.text()
     finally:

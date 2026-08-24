@@ -25,8 +25,8 @@ class FakeTuyaClient:
             self.ac = dict(body or {})
             return True
         if path.endswith("/commands"):
-            command = (body or {})["commands"][0]
-            self.relays[command["code"]] = command["value"]
+            for command in (body or {})["commands"]:
+                self.relays[command["code"]] = command["value"]
             return True
         raise AssertionError(path)
 
@@ -85,5 +85,35 @@ def test_ac_control_merges_and_validates_complete_ir_state() -> None:
         "fan": "low",
     }
     assert client.ac == {"power": 1, "mode": 4, "temp": 25, "wind": 1}
+    assert not any(path.endswith("/ac/status") for path, _body in client.commands)
     with pytest.raises(ValueError, match="16 to 30"):
         room.control({"target": "ac", "temperature": 31})
+
+
+def test_room_batch_sends_both_lights_together_and_complete_ac_without_readback() -> None:
+    room, client = controller()
+
+    room.control_many(
+        [
+            {"target": "light", "load": "front", "state": True},
+            {"target": "light", "load": "back", "state": False},
+            {
+                "target": "ac",
+                "power": True,
+                "temperature": 24,
+                "mode": "cool",
+                "fan": "high",
+            },
+        ]
+    )
+
+    panel_calls = [body for path, body in client.commands if path.endswith("/commands")]
+    assert panel_calls == [
+        {
+            "commands": [
+                {"code": "switch_1", "value": True},
+                {"code": "switch_2", "value": False},
+            ]
+        }
+    ]
+    assert not any(path.endswith("/ac/status") for path, _body in client.commands)

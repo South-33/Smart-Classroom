@@ -49,3 +49,5 @@ Run `.\dev.ps1 help` for local validation, the desktop UI, web builds, and Jetso
 - [`docs/engineering.md`](docs/engineering.md) for engineering decisions and measured constraints.
 - [`docs/cameras.md`](docs/cameras.md) for camera setup and exposure policy.
 - [`jetson/jetson.md`](jetson/jetson.md) for deployment, health checks, and recovery.
+- [`classroom-automation/classroom-automation.md`](classroom-automation/classroom-automation.md)
+  for verified Room 5 device mappings, automation semantics, and gateway recovery.

@@ -18,7 +18,7 @@ from jetson.services.tuya_ac import (
     require_env,
     send_state as send_ac_state,
 )
-from jetson.services.tuya_panel import LOAD_CODES, get_relays, set_relay
+from jetson.services.tuya_panel import LOAD_CODES, get_relays, set_relay, set_relays
 
 
 MODE_NAMES = {value: name for name, value in MODE_CODES.items()}
@@ -79,6 +79,48 @@ class RoomController:
             return self._set_ac(payload)
         raise ValueError("target must be 'light' or 'ac'")
 
+    def control_many(self, payloads: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        light_states: dict[str, bool] = {}
+        ac_payloads: list[dict[str, Any]] = []
+        for payload in payloads:
+            target = str(payload.get("target") or "").strip().lower()
+            if target == "light":
+                load = str(payload.get("load") or "").strip().lower()
+                state = payload.get("state")
+                if load not in LOAD_CODES:
+                    raise ValueError("light load must be 'front' or 'back'")
+                if type(state) is not bool:
+                    raise ValueError("light state must be a boolean")
+                light_states[load] = state
+            elif target == "ac":
+                ac_payloads.append(payload)
+            else:
+                raise ValueError("target must be 'light' or 'ac'")
+        if len(ac_payloads) > 1:
+            raise ValueError("a room batch may contain only one AC command")
+
+        results: list[dict[str, Any]] = []
+        with self._lock:
+            self.client.ensure_authenticated()
+            if light_states:
+                set_relays(self.client, self.panel_id, light_states)
+                results.extend(
+                    {
+                        "accepted": True,
+                        "target": "light",
+                        "load": load,
+                        "state": state,
+                    }
+                    for load, state in light_states.items()
+                )
+            if ac_payloads:
+                state = self._ac_state_for_payload(ac_payloads[0])
+                send_ac_state(self.client, self.infrared_id, self.remote_id, state)
+                results.append(
+                    {"accepted": True, "target": "ac", "ac": _public_ac_state(state)}
+                )
+        return results
+
     def _set_light(self, payload: dict[str, Any]) -> dict[str, Any]:
         load = str(payload.get("load") or "").strip().lower()
         if load not in LOAD_CODES:
@@ -96,28 +138,37 @@ class RoomController:
     def _set_ac(self, payload: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
             self.client.ensure_authenticated()
-            state = get_ac_status(self.client, self.infrared_id, self.remote_id)
-            if "power" in payload:
-                if type(payload["power"]) is not bool:
-                    raise ValueError("AC power must be a boolean")
-                state["power"] = int(payload["power"])
-            if "mode" in payload:
-                mode = str(payload["mode"]).strip().lower()
-                if mode not in MODE_CODES:
-                    raise ValueError(f"unsupported AC mode: {mode}")
-                state["mode"] = MODE_CODES[mode]
-            if "temperature" in payload:
-                temperature = payload["temperature"]
-                if type(temperature) is not int or temperature not in range(16, 31):
-                    raise ValueError("AC temperature must be an integer from 16 to 30")
-                state["temp"] = temperature
-            if "fan" in payload:
-                fan = str(payload["fan"]).strip().lower()
-                if fan not in FAN_CODES:
-                    raise ValueError(f"unsupported AC fan setting: {fan}")
-                state["wind"] = FAN_CODES[fan]
+            state = self._ac_state_for_payload(payload)
             send_ac_state(self.client, self.infrared_id, self.remote_id, state)
         return {"accepted": True, "target": "ac", "ac": _public_ac_state(state)}
+
+    def _ac_state_for_payload(self, payload: dict[str, Any]) -> dict[str, int]:
+        complete = {"power", "mode", "temperature", "fan"} <= payload.keys()
+        state = (
+            {}
+            if complete
+            else get_ac_status(self.client, self.infrared_id, self.remote_id)
+        )
+        if "power" in payload:
+            if type(payload["power"]) is not bool:
+                raise ValueError("AC power must be a boolean")
+            state["power"] = int(payload["power"])
+        if "mode" in payload:
+            mode = str(payload["mode"]).strip().lower()
+            if mode not in MODE_CODES:
+                raise ValueError(f"unsupported AC mode: {mode}")
+            state["mode"] = MODE_CODES[mode]
+        if "temperature" in payload:
+            temperature = payload["temperature"]
+            if type(temperature) is not int or temperature not in range(16, 31):
+                raise ValueError("AC temperature must be an integer from 16 to 30")
+            state["temp"] = temperature
+        if "fan" in payload:
+            fan = str(payload["fan"]).strip().lower()
+            if fan not in FAN_CODES:
+                raise ValueError(f"unsupported AC fan setting: {fan}")
+            state["wind"] = FAN_CODES[fan]
+        return state
 
 
 def _public_ac_state(state: dict[str, int]) -> dict[str, Any]:

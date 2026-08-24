@@ -51,10 +51,21 @@ def get_relays(client: TuyaClient, panel_id: str) -> dict[str, bool]:
 
 
 def set_relay(client: TuyaClient, panel_id: str, load: str, state: bool) -> None:
+    set_relays(client, panel_id, {load: state})
+
+
+def set_relays(client: TuyaClient, panel_id: str, states: dict[str, bool]) -> None:
+    if not states:
+        return
     client.request(
         "POST",
         f"/v1.0/iot-03/devices/{panel_id}/commands",
-        {"commands": [{"code": load_code(load), "value": state}]},
+        {
+            "commands": [
+                {"code": load_code(load), "value": state}
+                for load, state in states.items()
+            ]
+        },
     )
 
 

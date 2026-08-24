@@ -1,176 +1,165 @@
 # Classroom automation
 
-This folder is the single reference for integrating the existing NUM Room 5
-Smart Life installation with the SmartCampus Jetson. The executable controller
-remains in [`../jetson/services/tuya_ac.py`](../jetson/services/tuya_ac.py)
-because Jetson deployment code is owned by `jetson/`.
+Operational reference for the NUM Room 5 Smart Life integration. Code lives in
+`jetson/services/`; this folder holds site-specific facts, the prior handoff,
+and ignored credentials.
 
-## Confirmed architecture
+## System boundary
 
 ```text
-Jetson -> Tuya Singapore cloud -> IR 5 Wi-Fi hub -> Panasonic AC
-
-Smart Life -> GW006 Zigbee gateway -> F3 Pro panel / presence sensor / smart breaker
-                                      -> panel's four wired room circuits
+Desktop Room tab
+  -> authenticated SmartCampus remote bridge on the Jetson
+  -> Jetson-side room controller and automation policy
+  -> Tuya Singapore cloud
+       -> GW006 Zigbee gateway -> F3 Pro -> wired front/back lights
+       -> IR 5 Wi-Fi hub -> Panasonic AC (one-way infrared)
 ```
 
-The AC path is independent of GW006. Earlier on 2026-08-24, `Air` and `IR 5`
-were online while GW006 and its Zigbee children were offline. The Jetson still
-authenticated, read the AC state, and successfully transmitted the unchanged
-state through the dedicated Tuya IR API. After GW006 was physically restarted,
-the gateway and F3 Pro returned online and cloud relay commands worked again.
+The laptop never receives Tuya credentials and is not required after a policy
+is saved. The production engine remains the only camera/model owner; room
+automation reads its bounded `status.json` output rather than opening cameras
+or running another detector.
 
-The F3 Pro panel's physical controls continue to work without cloud access
-because its room circuits are directly wired. Programmatic light control still
-depends on restoring GW006 or deliberately replacing the Zigbee coordinator.
-The SET and arrow buttons on the recloser are local protection/configuration
-controls; they are not a Jetson API.
+The AC path does not use GW006. If the gateway is offline, the lights are
+unavailable through Tuya but AC control can still work through IR 5. The wall
+panel's physical buttons still operate its wired circuits while the cloud path
+is down.
 
-## Device inventory
+## Verified control surface
 
-| Smart Life name | Role | Observed state on 2026-08-24 |
+| UI control | Tuya path | Verified mapping or constraint |
 | --- | --- | --- |
-| Air | Virtual Panasonic AC remote | Online |
-| IR 5 | Wi-Fi IR/RF hub for the AC | Online |
-| WIFI smart door lock WRB1 | Existing Wi-Fi lock | Online; outside current scope |
-| GW006 | Zigbee coordinator | Online after physical restart |
-| Multifunction control panel | F3 Pro wired/Zigbee wall panel | Online after gateway restart |
-| Human Presence Sensor | Zigbee presence sensor | Offline |
-| Security Camera | Smart Life camera | Offline |
+| Front lights | F3 Pro `switch_1` | Wired front light circuit |
+| Back lights | F3 Pro `switch_2` | Wired back light circuit |
+| AC | IR scene command through `IR 5` | Power; 16-30 C; cool/heat/auto/fan/dry; auto/low/medium/high fan |
 
-Exact device IDs, the linked Smart Life account UID, LAN observations, and
-other operational identifiers are in ignored `private/device-inventory.md`.
+F3 Pro `switch_3` and `switch_4` are intentionally blocked because no working
+room loads were verified on them. The Human Presence Sensor is not an
+automation input; it was offline during integration and has not been qualified.
+The recloser's SET/arrow buttons configure local protection and are not a
+Jetson control interface.
 
-## Tuya project and APIs
+A successful F3 command is returned optimistically; Tuya's follow-up relay
+status has been observed to trail it by roughly three seconds. Do not diagnose
+the circuit with short on/off pulses or treat one immediate stale refresh as a
+failed command.
 
-- Project: `SmartCampus2 Classroom Control`
-- Industry: Education/Campus
-- Data center: Singapore
-- Smart Life association: Automatic Link, 7/7 devices
-- Cloud endpoint: `https://openapi-sg.iotbing.com`
-- Authorized services:
-  - IoT Core
-  - Authorization Token Management
-  - Smart Home Basic Service
-  - IR Control Hub Open Service
+IR has no physical readback. The AC state shown in the desktop is the last
+virtual state accepted by Tuya, not proof that the indoor unit received the IR
+signal. Keep IR 5 powered with line of sight to the AC.
 
-The generic device-command endpoint exposes misleading AC functions but rejects
-commands for this virtual `infrared_ac` device. Use the dedicated IR endpoint:
+## Automation behavior
+
+The Jetson polls production status every 0.5 seconds. Tuya commands add
+cloud/gateway latency after a trigger; local polling should contribute no more
+than about half a second. A restore or shutdown batches both light data points
+into one panel request and sends one complete AC scene, avoiding serial cloud
+round trips.
+
+Empty-room shutdown is based only on current tracks from `inside_cam`. Any live
+person track refreshes occupancy, whether recognized or not. Stale/missing
+engine or inside-camera status pauses automation; it must never be interpreted
+as an empty room.
+
+Arrival triggers are deliberately different:
+
+| Trigger | Fires when |
+| --- | --- |
+| Any person detected inside | The inside camera changes from continuously empty to at least one person track |
+| Any confirmed entry | Passage logic emits a new entry event; it can fire before the inside camera creates a track |
+| Known person inside or entered | A recognized enrolled person appears inside, or identity is attached to a confirmed entry event |
+
+The known-entry key includes both passage event ID and identity. This matters
+because recognition can backfill an initially anonymous entry; the same event
+fires once when its identity becomes available.
+
+Three continuous seconds of absence rearms presence-based arrivals. An empty
+timeout of `0 min` is quick-test mode and also requires three continuous
+seconds without an inside track. Normal minute values use the configured time.
+This debounce prevents one missed detector sample from turning the room off or
+repeatedly firing an arrival preset.
+
+Before an automatic empty shutdown, the Jetson captures both light states and
+the complete virtual AC setup. `Restore last room setup` replays that snapshot
+on the next selected arrival. No valid snapshot exists until the first
+successful automatic shutdown, so restore initially has nothing to apply.
+Manual controls always work when the cloud devices are online; the automation
+master switch controls only whether saved empty/arrival rules run afterward.
+
+Policy and restore state are Jetson-local:
+
+```text
+~/.config/smartcampus/room-automation.json
+~/.config/smartcampus/room-last-state.json
+```
+
+## Tuya protocol details
+
+Use the dedicated AC endpoint; the generic device-command endpoint exposes
+misleading functions for the virtual `infrared_ac` device but rejects them:
 
 ```text
 POST /v2.0/infrareds/{infrared_id}/air-conditioners/{remote_id}/scenes/command
 ```
 
-Tuya's official references are [IR Control Hub Open Service](https://developer.tuya.com/en/docs/cloud/ir-control-hub-open-service?id=Kb3oe2mk8ya72),
+Partial manual AC edits are merged with Tuya's virtual state before sending a
+complete scene. Automation already owns a complete captured state and skips
+that read. Light restores use one generic device-command request containing
+both Boolean switch commands.
+
+Tuya project requirements: Singapore data center, the Smart Life account linked
+to the project, and IoT Core, Authorization Token Management, Smart Home Basic
+Service, plus IR Control Hub Open Service. Official references:
+[IR Control Hub Open Service](https://developer.tuya.com/en/docs/cloud/ir-control-hub-open-service?id=Kb3oe2mk8ya72),
 [AC multi-key control](https://developer.tuya.com/en/docs/cloud/358c1fb2c3?id=Kb3oe9fia05y7),
 and [request signing](https://developer.tuya.com/en/docs/iot/new-singnature?id=Kbw0q34cs2e5g).
 
-## AC controls
+## Verification and recovery
 
-The confirmed state after testing was power on, cooling, 23 C, and medium fan.
-Supported values are:
-
-| Control | Values |
-| --- | --- |
-| Power | on, off |
-| Mode | cool, heat, auto, fan, dry |
-| Temperature | 16-30 C |
-| Fan | auto, low, medium, high |
-
-The controller first reads the virtual state, merges requested changes, and
-transmits a complete state. This avoids resetting unspecified mode or fan
-settings.
+Read state before sending commands, and use an idempotent command when testing
+connectivity so the occupied room does not unexpectedly change:
 
 ```powershell
-.\dev.ps1 jetson exec "python jetson/services/tuya_ac.py status"
-.\dev.ps1 jetson exec "python jetson/services/tuya_ac.py set --power on"
-.\dev.ps1 jetson exec "python jetson/services/tuya_ac.py set --temperature 22"
-.\dev.ps1 jetson exec "python jetson/services/tuya_ac.py set --mode cool --fan high"
-.\dev.ps1 jetson exec "python jetson/services/tuya_ac.py set --power off"
-```
-
-IR is one-way: a successful API response confirms that the hub accepted and
-transmitted the command, not that the physical AC received it. The IR hub needs
-power and line of sight to the indoor AC unit.
-
-## F3 Pro relay controls
-
-The restored panel exposes four Boolean data points: `switch_1` through
-`switch_4`. Physical testing established that `switch_1` is the front light
-circuit and `switch_2` is the back light circuit. Channels 3 and 4 are not
-working room loads and the Jetson controller deliberately refuses to command
-them. A cloud relay change takes roughly three seconds to appear in a follow-up
-status read; do not use very short on/off pulses as a physical test.
-
-```powershell
+.\dev.ps1 jetson health
 .\dev.ps1 jetson exec "python jetson/services/tuya_panel.py status"
-.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load front --state on"
-.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load front --state off"
-.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load back --state on"
-.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load back --state off"
+.\dev.ps1 jetson exec "python jetson/services/tuya_ac.py status"
 ```
 
-Restarting GW006 is currently required after the gateway loses power and fails
-to reconnect by itself.
+Targeted manual commands:
 
-## Desktop control and automation
+```powershell
+.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load front --state on"
+.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load back --state off"
+.\dev.ps1 jetson exec "python jetson/services/tuya_ac.py set --temperature 22 --mode cool --fan medium"
+```
 
-The desktop app's **Room** tab talks to the authenticated Jetson remote bridge;
-Tuya credentials remain on the Jetson. It exposes only the confirmed front and
-back lights plus AC power, temperature, mode, and fan. The AC display is Tuya's
-last virtual/transmitted state because the infrared path has no physical
-readback.
+If lights disappear from Smart Life while `Air` remains online, check GW006
+first. Its observed failure mode is remaining offline after power returns; a
+physical gateway restart restored the F3 Pro and relay commands. If an AC API
+call succeeds but the unit does not react, check IR 5 power and line of sight.
 
-Optional automation runs in the Jetson bridge even after the desktop closes.
-It is disabled by default and supports:
+After changing controller or automation code, deploy through `dev.ps1`, run the
+targeted Jetson tests, and restart only the remote bridge; the inference engine
+does not need a restart:
 
-- turning both lights and the AC off after 0-240 configurable empty minutes;
-- triggering an arrival preset from either live inside-camera person presence
-  or a confirmed doorway entry;
-- arrival presets of no action, both lights, both lights plus AC, or restoring
-  the exact light and AC setup captured immediately before the last automatic
-  empty-room shutdown.
+```powershell
+.\dev.ps1 jetson sync -Only "jetson/services/room_automation.py,jetson/services/room_control.py,jetson/services/tuya_panel.py"
+.\dev.ps1 jetson exec ".venv/bin/python -m pytest jetson/tests/test_room_automation.py jetson/tests/test_room_control.py jetson/tests/test_tuya_panel.py -q"
+.\dev.ps1 jetson exec "systemctl --user restart smartcampus-remote.service && systemctl --user is-active smartcampus-remote.service"
+```
 
-The empty timer uses live YOLO tracks from the configured `inside_cam`. Any
-visible track, including a stationary person, refreshes presence. Ten seconds
-of continuous absence rearms arrival to prevent detector flicker from repeatedly
-turning devices on. Missing/stale engine or inside-camera status pauses
-automation instead of treating a camera failure as an empty room.
+## Private material and original handoff
 
-An empty timeout of `0 min` is quick-test mode. It acts after ten continuous
-seconds without an inside-camera track, rather than on one missing detector
-sample, so a single YOLO flicker cannot black out an occupied room.
+Real credentials and identifiers stay out of Git:
 
-The live policy is stored locally at
-`~/.config/smartcampus/room-automation.json`. Keep automation disabled until the
-inside camera view and the chosen arrival behavior have been checked in the
-physical room.
+- laptop staging: `classroom-automation/private/tuya.env`;
+- Jetson runtime: `~/.config/smartcampus/tuya.env`, mode `0600`;
+- device IDs/account UID: `classroom-automation/private/device-inventory.md`;
+- site/Wi-Fi notes: `classroom-automation/private/site.env`.
 
-The restore snapshot is stored separately at
-`~/.config/smartcampus/room-last-state.json`. "Automation enabled" means the
-rules run continuously on the in-room Jetson, including while the laptop
-desktop app is closed; it does not enable or power-cycle the Jetson itself.
+[`tuya.env.example`](tuya.env.example) documents variable names. Never copy
+values into root config, tracked Markdown, `AGENTS.md`, or Git history.
 
-## Credentials
-
-Real values are deliberately excluded from Git:
-
-- Laptop: `classroom-automation/private/tuya.env`
-- Jetson: `~/.config/smartcampus/tuya.env` with mode `0600`
-- Site/Wi-Fi notes: `classroom-automation/private/site.env`
-
-Use [`tuya.env.example`](tuya.env.example) for the required variable names.
-Do not move secrets into this Markdown file, the root config, `AGENTS.md`, or
-Git history.
-
-## Original handoff PDF
-
-The prior team's document is preserved as
-[`reference/smart-classroom-num-veal-sbov.pdf`](reference/smart-classroom-num-veal-sbov.pdf).
-
-- Pages: 13
-- Size: 4,447,109 bytes
-- SHA-256: `17cd32436a99a26af462aa139a3412503a6656cbbfa88f79615e1dc2987f43bb`
-
-The first and last pages were rendered after the move to verify that the PDF is
-readable and complete.
+The prior team's 13-page handoff is preserved at
+[`reference/smart-classroom-num-veal-sbov.pdf`](reference/smart-classroom-num-veal-sbov.pdf)
+(SHA-256 `17cd32436a99a26af462aa139a3412503a6656cbbfa88f79615e1dc2987f43bb`).

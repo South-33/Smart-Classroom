@@ -737,6 +737,7 @@ class DesktopWindow(QMainWindow):
         self.room_arrival_trigger = QComboBox()
         self.room_arrival_trigger.addItem("Inside person detected", "presence")
         self.room_arrival_trigger.addItem("Confirmed doorway entry", "entry")
+        self.room_arrival_trigger.addItem("Known person inside or entered", "known")
         self.room_arrival_action = QComboBox()
         self.room_arrival_action.addItem("Do nothing", "none")
         self.room_arrival_action.addItem("Restore last room setup", "restore")
@@ -813,6 +814,7 @@ class DesktopWindow(QMainWindow):
             else:
                 widget.currentIndexChanged.connect(self._mark_room_automation_dirty)
         self.room_arrival_action.currentIndexChanged.connect(self._update_arrival_hint)
+        self.room_arrival_trigger.currentIndexChanged.connect(self._update_arrival_hint)
         self._update_arrival_hint()
         return panel
 
@@ -2622,6 +2624,7 @@ class DesktopWindow(QMainWindow):
 
     def _update_arrival_hint(self, *_args: Any) -> None:
         action = str(self.room_arrival_action.currentData() or "none")
+        trigger = str(self.room_arrival_trigger.currentData() or "presence")
         messages = {
             "none": "Arrival detection is observed, but it will not change any device.",
             "restore": (
@@ -2630,7 +2633,14 @@ class DesktopWindow(QMainWindow):
             "lights": "Arrival turns both verified light circuits on; AC is left unchanged.",
             "lights_ac": "Arrival turns both lights on and resumes the AC's last Tuya setting.",
         }
-        self.room_arrival_hint.setText(messages[action])
+        trigger_message = {
+            "presence": "Triggers for any person tracked by the inside camera. ",
+            "entry": "Triggers for any confirmed doorway entry. ",
+            "known": (
+                "Triggers only when the inside camera recognizes an enrolled person or a confirmed entry gains a known identity. "
+            ),
+        }[trigger]
+        self.room_arrival_hint.setText(trigger_message + messages[action])
 
     def _mark_room_ac_dirty(self, *_args: Any) -> None:
         if self.room_syncing:

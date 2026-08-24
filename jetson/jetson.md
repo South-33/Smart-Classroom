@@ -74,6 +74,11 @@ the Jetson. Store them in `~/.config/smartcampus/tuya.env` with mode `0600`.
 The desktop's Room tab saves its automation policy to
 `~/.config/smartcampus/room-automation.json`; automation continues when the
 desktop closes and pauses whenever the production inside-camera status is stale.
+The quick-test `0 min` timeout still requires three continuous empty seconds.
+Known-person arrival can use either a recognized inside track or identity
+attached to a confirmed entry. See
+[`../classroom-automation/classroom-automation.md`](../classroom-automation/classroom-automation.md)
+for verified mappings, trigger semantics, and gateway recovery.
 
 The TigerVNC desktop and its services were removed: live video and status stream over Tailscale to the desktop app instead. `install_services.sh` retires any leftover units on the next deploy.
 
