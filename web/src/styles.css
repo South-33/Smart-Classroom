@@ -77,90 +77,6 @@ button:focus-visible, input:focus-visible {
   word-break: break-word;
 }
 
-.pilot-gate-shell {
-  min-height: 100svh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background:
-    radial-gradient(circle at top left, rgba(100, 242, 140, .12), transparent 36%),
-    radial-gradient(circle at bottom right, rgba(120, 199, 255, .12), transparent 38%),
-    #070909;
-}
-.pilot-gate {
-  width: min(620px, 100%);
-  display: grid;
-  gap: 16px;
-  padding: clamp(24px, 5vw, 46px);
-  border: 1px solid rgba(245, 242, 234, .14);
-  border-radius: 24px;
-  background: rgba(17, 21, 20, .94);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, .36);
-}
-.pilot-gate h1 {
-  margin: 0;
-  color: #fffaf0;
-  font-size: clamp(34px, 7vw, 58px);
-  line-height: .98;
-}
-.pilot-lede, .pilot-notice-list {
-  color: rgba(245, 242, 234, .78);
-  line-height: 1.55;
-}
-.pilot-lede { margin: 0; }
-.pilot-notice-list {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding-left: 20px;
-}
-.pilot-gate-form {
-  display: grid;
-  gap: 13px;
-  margin-top: 4px;
-}
-.pilot-gate-form label:not(.pilot-check) {
-  display: grid;
-  gap: 7px;
-}
-.pilot-gate-form label > span {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-.pilot-gate-form input[type="password"] {
-  min-height: 48px;
-  border: 1px solid rgba(255,255,255,.16);
-  border-radius: 12px;
-  padding: 0 14px;
-  color: #f5f2ea;
-  background: rgba(255,255,255,.08);
-}
-.pilot-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  color: rgba(245, 242, 234, .82);
-  line-height: 1.4;
-}
-.pilot-check input {
-  flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
-  margin: 1px 0 0;
-  accent-color: var(--green);
-}
-.pilot-decline {
-  min-height: 42px;
-  border: 1px solid rgba(245,242,234,.15);
-  border-radius: 999px;
-  color: rgba(245,242,234,.8);
-  background: transparent;
-  cursor: pointer;
-  font-weight: 850;
-}
 .header-actions, .hero-side {
   display: flex;
   gap: 10px;
@@ -1624,4 +1540,3 @@ button:focus-visible, input:focus-visible {
   50% { transform: scale(1.15); }
   100% { transform: scale(1); opacity: 1; }
 }
-

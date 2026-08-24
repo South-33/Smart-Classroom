@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { canReuseHostedEnrollmentSession } from "./sessionPolicy";
 import {
   classifyEnrollmentError,
-  isCapabilityUsable,
   isEnrollmentTerminal,
   isEnrollmentWaitingForWorker,
   userFacingEnrollmentError,
@@ -16,14 +15,8 @@ describe("enrollment domain", () => {
     expect(isEnrollmentWaitingForWorker("failed")).toBe(false);
   });
 
-  it("requires useful lifetime for a capability", () => {
-    expect(isCapabilityUsable(15_000, 10_000)).toBe(false);
-    expect(isCapabilityUsable(15_006, 10_000)).toBe(true);
-    expect(isCapabilityUsable(Number.NaN, 10_000)).toBe(false);
-  });
-
   it("classifies retryable and trust-boundary failures", () => {
-    expect(classifyEnrollmentError("Invalid or expired pilot access grant")).toBe("access");
+    expect(classifyEnrollmentError("Invalid or expired enrollment session capability")).toBe("access");
     expect(classifyEnrollmentError("Upload failed for photo 2")).toBe("network");
     expect(classifyEnrollmentError("Enrollment processing failed")).toBe("processing");
     expect(userFacingEnrollmentError("Upload failed for photo 2", "fallback")).toContain("connection");
@@ -36,19 +29,16 @@ describe("enrollment domain", () => {
       sessionTokenExpiresAt: 100_000,
       studentId: "student-1",
       targetCount: 7,
-      noticeVersion: "school-pilot-v1",
     };
     expect(canReuseHostedEnrollmentSession(existing, {
       sessionTokenHash: "hash",
       studentId: "student-1",
       targetCount: 7,
-      noticeVersion: "school-pilot-v1",
     })).toBe(true);
     expect(canReuseHostedEnrollmentSession(existing, {
       sessionTokenHash: "hash",
       studentId: "student-1",
       targetCount: 8,
-      noticeVersion: "school-pilot-v1",
     })).toBe(false);
   });
 });

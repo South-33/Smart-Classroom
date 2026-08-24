@@ -3,14 +3,12 @@ export type EnrollmentReuseCandidate = {
   sessionTokenExpiresAt?: number;
   studentId: string;
   targetCount: number;
-  noticeVersion?: string;
 };
 
 export type EnrollmentReuseRequest = {
   sessionTokenHash: string;
   studentId: string;
   targetCount: number;
-  noticeVersion: string;
 };
 
 export function canReuseHostedEnrollmentSession(
@@ -20,6 +18,5 @@ export function canReuseHostedEnrollmentSession(
   return existing.sessionTokenHash === requested.sessionTokenHash
     && typeof existing.sessionTokenExpiresAt === "number"
     && existing.studentId === requested.studentId
-    && existing.targetCount === requested.targetCount
-    && existing.noticeVersion === requested.noticeVersion;
+    && existing.targetCount === requested.targetCount;
 }

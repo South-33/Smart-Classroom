@@ -85,8 +85,8 @@ export default defineSchema({
 
   enrollmentSessions: defineTable({
     studentId: v.string(),
-    // Optional for legacy sessions created before pilot access hardening. New
-    // hosted sessions always populate and validate these capability fields.
+    // Optional because sessions created before browser capabilities remain in
+    // the retained enrollment history. New hosted sessions always populate it.
     sessionTokenHash: v.optional(v.string()),
     sessionTokenExpiresAt: v.optional(v.number()),
     noticeVersion: v.optional(v.string()),
@@ -118,6 +118,7 @@ export default defineSchema({
     sourceMediaLastAuditAt: v.optional(v.number()),
     sourceMediaLastError: v.optional(v.string()),
   })
+    .index("by_session_token_hash", ["sessionTokenHash"])
     .index("by_status", ["status"])
     .index("by_status_processing_started_at", ["status", "processingStartedAt"])
     .index("by_student", ["studentId"]),

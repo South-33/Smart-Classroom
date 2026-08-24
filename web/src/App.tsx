@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type Dispatch, type FormEvent, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from "react";
 import { ConvexProvider, ConvexReactClient, useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
@@ -14,7 +14,6 @@ import {
   type GuidePath,
 } from "./faceGuidance";
 import {
-  isCapabilityUsable,
   isEnrollmentTerminal,
   isEnrollmentWaitingForWorker,
   userFacingEnrollmentError,
@@ -127,56 +126,8 @@ type EnrollmentUploadPlan = {
   }>;
 };
 type CaptureUx = "standard" | "nose-match" | "sweep";
-type PilotAccess = {
-  token: string;
-  expiresAt: number;
-  noticeVersion: string;
-  noticeAcknowledgedAt: number;
-};
-
-const PILOT_NOTICE_VERSION = "school-pilot-v1";
-const PILOT_ACCESS_STORAGE_KEY = "smartcampus.pilot-access.v1";
-const PILOT_ACCESS_MIN_LIFETIME_MS = 60_000;
-const PILOT_NOTICE_MAX_AGE_MS = 15 * 60_000;
-
 function browserCapability(): string {
   return `${crypto.randomUUID()}${crypto.randomUUID()}`;
-}
-
-function readPilotAccess(): PilotAccess | null {
-  try {
-    const raw = window.sessionStorage.getItem(PILOT_ACCESS_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PilotAccess>;
-    const now = Date.now();
-    if (
-      typeof parsed.token !== "string"
-      || parsed.token.length < 32
-      || typeof parsed.expiresAt !== "number"
-      || !isCapabilityUsable(parsed.expiresAt, now, PILOT_ACCESS_MIN_LIFETIME_MS)
-      || parsed.noticeVersion !== PILOT_NOTICE_VERSION
-      || typeof parsed.noticeAcknowledgedAt !== "number"
-      || !Number.isFinite(parsed.noticeAcknowledgedAt)
-      || parsed.noticeAcknowledgedAt > now + 60_000
-      || parsed.noticeAcknowledgedAt < now - PILOT_NOTICE_MAX_AGE_MS
-    ) {
-      window.sessionStorage.removeItem(PILOT_ACCESS_STORAGE_KEY);
-      return null;
-    }
-    return parsed as PilotAccess;
-  } catch {
-    return null;
-  }
-}
-
-function writePilotAccess(access: PilotAccess | null): void {
-  try {
-    if (access) window.sessionStorage.setItem(PILOT_ACCESS_STORAGE_KEY, JSON.stringify(access));
-    else window.sessionStorage.removeItem(PILOT_ACCESS_STORAGE_KEY);
-  } catch {
-    // Session storage can be unavailable in privacy-restricted browsers; the
-    // in-memory gate still protects the current page session.
-  }
 }
 
 function inferApiBase(): string {
@@ -676,106 +627,11 @@ function HostedConfigError() {
   );
 }
 
-function PilotAccessGate({ onAuthorize }: { onAuthorize: (accessCode: string, noticeAcknowledgedAt: number) => Promise<void> }) {
-  const [accessCode, setAccessCode] = useState("");
-  const [acknowledged, setAcknowledged] = useState(false);
-  const [noticeAcknowledgedAt, setNoticeAcknowledgedAt] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [declined, setDeclined] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!acknowledged || !noticeAcknowledgedAt || !accessCode.trim() || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onAuthorize(accessCode.trim(), noticeAcknowledgedAt);
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "";
-      setError(
-        userFacingEnrollmentError(
-          message,
-          "We could not verify pilot access. Check your connection and try again.",
-        ),
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (declined) {
-    return (
-      <main className="pilot-gate-shell">
-        <section className="pilot-gate" aria-labelledby="pilot-declined-title">
-          <p className="eyebrow">School pilot</p>
-          <h1 id="pilot-declined-title">No enrollment started</h1>
-          <p>You can close this page. No camera access or enrollment media was requested.</p>
-        </section>
-      </main>
-    );
-  }
-
-  return (
-    <main className="pilot-gate-shell">
-      <section className="pilot-gate" aria-labelledby="pilot-gate-title">
-        <p className="eyebrow">School pilot</p>
-        <h1 id="pilot-gate-title">Before you enroll</h1>
-        <p className="pilot-lede">
-          This pilot uses a short face-enrollment capture to create a biometric template for the school system.
-          Enrollment is optional and should only be completed when the school has authorized it for you.
-        </p>
-        <ul className="pilot-notice-list">
-          <li>Your camera is used only after you continue and grant permission.</li>
-          <li>The captured frames are uploaded for enrollment processing. The school pilot controls whether source media is retained or purged after processing.</li>
-          <li>Do not continue if you are unsure whether you are authorized to enroll.</li>
-        </ul>
-        <form onSubmit={submit} className="pilot-gate-form">
-          <label className="pilot-check">
-            <input
-              type="checkbox"
-              checked={acknowledged}
-              onChange={(event) => {
-                const checked = event.target.checked;
-                setAcknowledged(checked);
-                setNoticeAcknowledgedAt(checked ? Date.now() : null);
-              }}
-            />
-            <span>I have read this notice and am authorized to take part in this pilot.</span>
-          </label>
-          <label>
-            <span>Pilot access code</span>
-            <input
-              type="password"
-              value={accessCode}
-              onChange={(event) => setAccessCode(event.target.value)}
-              autoComplete="one-time-code"
-              inputMode="text"
-              spellCheck={false}
-              aria-describedby={error ? "pilot-gate-error" : undefined}
-              placeholder="Enter the code from your school"
-            />
-          </label>
-          {error ? <p id="pilot-gate-error" className="student-error" role="alert">{error}</p> : null}
-          <button className="student-primary" type="submit" disabled={!acknowledged || !noticeAcknowledgedAt || !accessCode.trim() || busy}>
-            {busy ? "Verifying access…" : "Continue to camera setup"}
-          </button>
-          <button className="pilot-decline" type="button" onClick={() => setDeclined(true)}>
-            Do not enroll
-          </button>
-        </form>
-      </section>
-    </main>
-  );
-}
-
 function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
-  const redeemPilotAccessCode = useMutation(api.enrollment.redeemPilotAccessCode);
   const createSession = useMutation(api.enrollment.createSession);
   const createUploadUrls = useAction(api.r2.createFrameUploadUrls);
   const markFramesUploaded = useMutation(api.enrollment.markFramesUploaded);
 
-  const [pilotAccess, setPilotAccess] = useState<PilotAccess | null>(() => readPilotAccess());
   const [activeSessionId, setActiveSessionId] = useState<Id<"enrollmentSessions"> | null>(null);
   const [activeSessionToken, setActiveSessionToken] = useState<string | null>(null);
   const sessionTokenRef = useRef<string | null>(null);
@@ -787,7 +643,8 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
   const prepareHostedRetry = useCallback(() => {
     setActiveSessionId(null);
     setActiveSessionToken(null);
-    // Keep the capability so a transient upload failure can resume the same session.
+    // Reuse an unfinished server session after a transient upload failure.
+    // Terminal sessions already clear this token through resetHostedSession.
   }, []);
   const liveSession = useQuery(
     api.enrollment.getSessionStatus,
@@ -795,29 +652,6 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       ? { sessionId: activeSessionId, sessionToken: activeSessionToken }
       : "skip",
   ) as HostedSessionStatus | null | undefined;
-
-  useEffect(() => {
-    if (pilotAccess && pilotAccess.expiresAt <= Date.now()) {
-      writePilotAccess(null);
-      setPilotAccess(null);
-    }
-  }, [pilotAccess]);
-
-  const authorizePilot = useCallback(async (accessCode: string, noticeAcknowledgedAt: number): Promise<void> => {
-    const result = await promiseWithTimeout(
-      redeemPilotAccessCode({ accessCode }),
-      20_000,
-      "Checking pilot access...",
-    ) as { accessToken: string; expiresAt: number };
-    const access: PilotAccess = {
-      token: result.accessToken,
-      expiresAt: result.expiresAt,
-      noticeVersion: PILOT_NOTICE_VERSION,
-      noticeAcknowledgedAt,
-    };
-    writePilotAccess(access);
-    setPilotAccess(access);
-  }, [redeemPilotAccessCode]);
 
   async function uploadFrames(
     frames: CapturedFrame[],
@@ -831,10 +665,7 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
     const session = await promiseWithTimeout(
       createSession({
         studentId: label,
-        pilotAccessToken: pilotAccess?.token ?? "",
         sessionToken,
-        noticeVersion: pilotAccess?.noticeVersion ?? PILOT_NOTICE_VERSION,
-        noticeAcknowledgedAt: pilotAccess?.noticeAcknowledgedAt ?? Date.now(),
         sourceName: "Student web app",
         deviceLabel: navigator.userAgent.slice(0, 120),
         targetCount: TARGET_FRAME_COUNT,
@@ -959,10 +790,6 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       current: frames.length,
       total: frames.length,
     });
-  }
-
-  if (!pilotAccess) {
-    return <PilotAccessGate onAuthorize={authorizePilot} />;
   }
 
   return (
@@ -1879,11 +1706,11 @@ function StudentCapture({
         {!nameConfirmed ? (
           <div className="name-gate">
             <div>
-              <span>Student ID</span>
+              <span>Name</span>
               <input
                 value={studentId}
                 onChange={(event) => setStudentId(event.target.value)}
-                placeholder="Type your ID"
+                placeholder="Enter your name"
                 autoComplete="name"
                 autoFocus
               />

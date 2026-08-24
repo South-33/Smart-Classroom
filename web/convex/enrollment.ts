@@ -4,14 +4,11 @@ import type { Id } from "./_generated/dataModel";
 import { canReuseHostedEnrollmentSession } from "../src/enrollment/sessionPolicy";
 
 const PROCESSING_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
-const PILOT_ACCESS_GRANT_TTL_MS = 15 * 60 * 1000;
 const SESSION_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_TARGET_COUNT = 7;
 const MAX_TARGET_COUNT = 64;
 const MAX_LABEL_LENGTH = 128;
 const MAX_METADATA_LENGTH = 256;
-const MAX_NOTICE_VERSION_LENGTH = 64;
-const MAX_AUTHORIZATION_REFERENCE_LENGTH = 128;
 const MAX_ENROLLMENT_FRAME_BYTES = 16 * 1024 * 1024;
 const MAX_PROCESSING_FRAME_BYTES = 2 * 1024 * 1024;
 
@@ -20,47 +17,12 @@ type SessionCapability = {
   expiresAt: number;
 };
 
-function randomCapability(): string {
-  return `${crypto.randomUUID()}${crypto.randomUUID()}`;
-}
-
 async function hashCapability(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function requireNoticeVersion(value: string): string {
-  const noticeVersion = value.trim();
-  if (!noticeVersion || noticeVersion.length > MAX_NOTICE_VERSION_LENGTH) {
-    throw new Error(`Notice version must be 1-${MAX_NOTICE_VERSION_LENGTH} characters`);
-  }
-  return noticeVersion;
-}
-
-function optionalAuthorizationReference(value: string | undefined): string | undefined {
-  const reference = value?.trim();
-  if (reference && reference.length > MAX_AUTHORIZATION_REFERENCE_LENGTH) {
-    throw new Error(`Authorization reference must be at most ${MAX_AUTHORIZATION_REFERENCE_LENGTH} characters`);
-  }
-  return reference || undefined;
-}
-
-function requirePilotAccessCode(accessCode: string): void {
-  const expectedCode = process.env.PILOT_ACCESS_CODE?.trim();
-  if (!expectedCode || accessCode.trim() !== expectedCode) {
-    throw new Error("Invalid or unavailable pilot access code");
-  }
-}
-
 type ReadCtx = Pick<QueryCtx, "db">;
-
-async function readGrant(ctx: ReadCtx, token: string) {
-  const tokenHash = await hashCapability(token);
-  return await ctx.db
-    .query("pilotAccessGrants")
-    .withIndex("by_token_hash", (q: any) => q.eq("tokenHash", tokenHash))
-    .unique();
-}
 
 async function requireSessionCapability(ctx: ReadCtx, sessionId: Id<"enrollmentSessions">, sessionToken: string) {
   const session = await ctx.db.get("enrollmentSessions", sessionId);
@@ -93,10 +55,12 @@ function optionalMetadata(value: string | undefined, field: string): string | un
 export const createSession = mutation({
   args: {
     studentId: v.string(),
-    pilotAccessToken: v.string(),
     sessionToken: v.string(),
-    noticeVersion: v.string(),
-    noticeAcknowledgedAt: v.number(),
+    // Optional rollout compatibility for browsers with the previous gate
+    // still cached. These fields no longer authorize or alter enrollment.
+    pilotAccessToken: v.optional(v.string()),
+    noticeVersion: v.optional(v.string()),
+    noticeAcknowledgedAt: v.optional(v.number()),
     authorizationReference: v.optional(v.string()),
     sourceName: v.optional(v.string()),
     deviceLabel: v.optional(v.string()),
@@ -105,31 +69,24 @@ export const createSession = mutation({
   handler: async (ctx, args) => {
     const studentId = args.studentId.trim();
     if (!studentId || studentId.length > MAX_LABEL_LENGTH) {
-      throw new Error(`Student ID must be 1-${MAX_LABEL_LENGTH} characters`);
+      throw new Error(`Name must be 1-${MAX_LABEL_LENGTH} characters`);
     }
     const targetCount = args.targetCount ?? DEFAULT_TARGET_COUNT;
     if (!Number.isInteger(targetCount) || targetCount < 1 || targetCount > MAX_TARGET_COUNT) {
       throw new Error(`Target count must be an integer between 1 and ${MAX_TARGET_COUNT}`);
     }
     if (args.sessionToken.trim().length < 32) throw new Error("Invalid enrollment session capability");
-    const noticeVersion = requireNoticeVersion(args.noticeVersion);
     const now = Date.now();
-    if (!Number.isFinite(args.noticeAcknowledgedAt)
-      || args.noticeAcknowledgedAt > now + 60_000
-      || args.noticeAcknowledgedAt < now - 15 * 60_000) {
-      throw new Error("Enrollment notice acknowledgement is invalid or expired");
-    }
-    const grant = await readGrant(ctx, args.pilotAccessToken);
-    if (!grant || grant.expiresAt <= now) throw new Error("Invalid or expired pilot access grant");
     const sessionTokenHash = await hashCapability(args.sessionToken);
-    if (grant.sessionId) {
-      const existing = await ctx.db.get("enrollmentSessions", grant.sessionId);
-      if (!existing) throw new Error("Pilot access grant has already been used");
-      if (typeof existing.sessionTokenExpiresAt === "number" && canReuseHostedEnrollmentSession(existing, {
+    const existing = await ctx.db
+      .query("enrollmentSessions")
+      .withIndex("by_session_token_hash", (q) => q.eq("sessionTokenHash", sessionTokenHash))
+      .first();
+    if (existing) {
+      if (existing.sessionTokenExpiresAt && existing.sessionTokenExpiresAt > now && canReuseHostedEnrollmentSession(existing, {
         sessionTokenHash,
         studentId,
         targetCount,
-        noticeVersion,
       })) {
         return {
           sessionId: existing._id,
@@ -137,18 +94,12 @@ export const createSession = mutation({
           expiresAt: existing.sessionTokenExpiresAt,
         } satisfies SessionCapability & { sessionId: typeof existing._id };
       }
-      if (existing.status !== "failed" && existing.status !== "canceled") {
-        throw new Error("Pilot access grant has already been used");
-      }
+      throw new Error("Enrollment session capability has already been used");
     }
     const sessionId = await ctx.db.insert("enrollmentSessions", {
       studentId,
       sessionTokenHash,
       sessionTokenExpiresAt: now + SESSION_TOKEN_TTL_MS,
-      noticeVersion,
-      noticeAcknowledgedAt: args.noticeAcknowledgedAt,
-      noticeAcknowledgedAtServer: now,
-      authorizationReference: optionalAuthorizationReference(args.authorizationReference),
       status: "created",
       sourceName: optionalMetadata(args.sourceName, "Source name"),
       deviceLabel: optionalMetadata(args.deviceLabel, "Device label"),
@@ -164,27 +115,11 @@ export const createSession = mutation({
       createdAt: now,
       updatedAt: now,
     });
-    await ctx.db.patch(grant._id, { consumedAt: now, sessionId });
     return {
       sessionId,
       sessionToken: args.sessionToken,
       expiresAt: now + SESSION_TOKEN_TTL_MS,
     } satisfies SessionCapability & { sessionId: typeof sessionId };
-  },
-});
-
-export const redeemPilotAccessCode = mutation({
-  args: { accessCode: v.string() },
-  handler: async (ctx, args) => {
-    requirePilotAccessCode(args.accessCode);
-    const now = Date.now();
-    const accessToken = randomCapability();
-    await ctx.db.insert("pilotAccessGrants", {
-      tokenHash: await hashCapability(accessToken),
-      expiresAt: now + PILOT_ACCESS_GRANT_TTL_MS,
-      createdAt: now,
-    });
-    return { accessToken, expiresAt: now + PILOT_ACCESS_GRANT_TTL_MS };
   },
 });
 
