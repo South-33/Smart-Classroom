@@ -20,6 +20,7 @@ import {
   userFacingEnrollmentRejection,
 } from "./enrollment/domain";
 import { requestCameraStream, waitForFirstCameraFrame } from "./enrollment/camera";
+import { isSweepFrameStable } from "./enrollment/capturePolicy";
 import { shouldAnalyzeMediaFrame } from "./enrollment/framePacing";
 
 type CoverageBucket = {
@@ -319,6 +320,7 @@ function sweepFrameQualityOk(result: FaceGuidanceResult): boolean {
     && result.brightnessMean <= 215
     && result.brightnessStd >= 18
     && result.blurScore >= SWEEP_MIN_BLUR_SCORE
+    && isSweepFrameStable(result.stability)
     && result.scale >= scaleRange[0]
     && result.scale <= scaleRange[1]
     && result.centerOffset < 0.22;
@@ -347,9 +349,9 @@ function sweepPoseMatches(result: FaceGuidanceResult): SweepPoseMatch[] {
     },
     {
       bucket: "left_34" as const,
-      match: yaw >= -30 && yaw <= -20 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
+      match: yaw >= -30 && yaw <= -14 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
       poseScore: weightedPoseScore(
-        [centeredRangeCloseness(yaw, [-30, -20]), 0.65],
+        [centeredRangeCloseness(yaw, [-30, -14]), 0.65],
         [neutralAxisCloseness(pitch, 16), 0.25],
         [neutralAxisCloseness(roll, 12), 0.1],
       ),
@@ -365,9 +367,9 @@ function sweepPoseMatches(result: FaceGuidanceResult): SweepPoseMatch[] {
     },
     {
       bucket: "right_34" as const,
-      match: yaw >= 20 && yaw <= 30 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
+      match: yaw >= 14 && yaw <= 30 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
       poseScore: weightedPoseScore(
-        [centeredRangeCloseness(yaw, [20, 30]), 0.65],
+        [centeredRangeCloseness(yaw, [14, 30]), 0.65],
         [neutralAxisCloseness(pitch, 16), 0.25],
         [neutralAxisCloseness(roll, 12), 0.1],
       ),
@@ -1026,6 +1028,8 @@ function StudentCapture({
       } else if (guidance.brightnessMean > 215) {
         guidanceLabel = { primary: "Less glare", secondary: "" };
       } else if (guidance.blurScore < SWEEP_MIN_BLUR_SCORE) {
+        guidanceLabel = { primary: "Move a little slower", secondary: "" };
+      } else if (!isSweepFrameStable(guidance.stability)) {
         guidanceLabel = { primary: "Move a little slower", secondary: "" };
       } else {
         guidanceLabel = { primary: "", secondary: "" };
