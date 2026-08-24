@@ -135,14 +135,38 @@ def test_room_tab_renders_verified_devices_and_automation_policy(tmp_path: Path)
         assert window.room_ac_power.isChecked() is True
         assert window.room_ac_power.text() == "AC power · ON"
         assert window.room_ac_power.width() <= 180
-        assert "Run these rules automatically" in window.room_automation_enabled.text()
+        assert window.room_automation_enabled.text() == "Automation on"
         assert window.room_ac_temperature.value() == 24
         assert window.room_ac_fan.currentData() == "high"
         assert window.room_automation_enabled.isChecked() is True
         assert window.room_empty_minutes.minimum() == 0
         assert window.room_arrival_trigger.findData("known") >= 0
         assert window.room_arrival_action.currentData() == "lights_ac"
+        assert "When anyone appears inside" in window.room_automation_summary.text()
         assert "2:05" in window.room_status_label.text()
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def test_room_automation_explains_quick_test_and_known_arrivals(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = DesktopWindow(ipc_dir=tmp_path / "ipc")
+    try:
+        window.room_syncing = True
+        window.room_automation_enabled.setChecked(True)
+        window.room_shutdown_enabled.setChecked(True)
+        window.room_empty_minutes.setValue(0)
+        window._select_combo_data(window.room_arrival_trigger, "known")
+        window._select_combo_data(window.room_arrival_action, "restore")
+        window.room_syncing = False
+        window._update_arrival_hint()
+
+        assert window.room_empty_minutes.specialValueText() == "Quick test · 3 sec"
+        assert "After the room stays empty for 3 seconds" in window.room_automation_summary.text()
+        assert "When a recognized person appears inside or enters" in window.room_automation_summary.text()
+        assert "Only enrolled people count" in window.room_arrival_hint.text()
+        assert "first automatic empty shutdown" in window.room_arrival_hint.text()
     finally:
         window.close()
         app.processEvents()
