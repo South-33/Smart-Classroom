@@ -56,47 +56,53 @@ than about half a second. A restore or shutdown batches both light data points
 into one panel request and sends one complete AC scene, avoiding serial cloud
 round trips.
 
-Empty-room shutdown uses the union of current `inside_cam` tracks and the
-non-shadow passage occupancy ledger. Any live person track counts, whether
-recognized or not. A confirmed entrant remains inside after going off-screen
-or losing their tracker ID; only reconciled exit evidence (including the exact
-known person being seen outside) removes that durable presence. Stale/missing
-engine or inside-camera status pauses automation; it must never be interpreted
-as an empty room.
+The inside state is shared with the LCD. Current `inside_cam` tracks cover a
+missed crossing while visible; the non-shadow passage ledger preserves a
+confirmed entrant after they go off-screen or lose their tracker ID. These are
+overlapping observations, so the displayed total is their maximum, not their
+sum. A recognized person leaves only through a confirmed exit or recognition
+of that exact identity outside. An anonymous confirmed exit removes an
+anonymous occupant. Stale/missing engine or inside-camera status pauses
+automation and never means empty.
 
-Arrival triggers are deliberately different:
+The Desktop exposes three room power modes:
 
-| Trigger | Fires when |
+| Mode | Power remains active while |
 | --- | --- |
-| Anyone is inside or enters | Live inside presence or a new confirmed entry makes the durable room state occupied |
-| Recognized person is inside or enters | An enrolled person is recognized inside, remains named in the occupancy ledger, or gains identity on a confirmed entry |
+| Open room | Anyone is inside, recognized or unknown |
+| Recognized people only | At least one enabled enrolled identity remains inside; unknown people alone do not qualify |
+| Recognized host + guests | A recognized person has started the current occupied session; their unknown guests stay permitted until everyone in that session leaves |
 
-The old entry-only policy is migrated to the combined anyone rule. Entry is not
-a different kind of person; it is an earlier signal that the same durable
-inside state has begun. Only `confirmed` passage events count. The known-entry
-key includes both passage event ID and identity because recognition can
-backfill an initially anonymous entry; the same event fires once when its
-identity becomes available.
+“Recognized” currently means any enabled enrolled identity. The finished lock
+integration should replace that predicate with a room-specific allowlist. Open
+mode can admit anyone; the other two modes unlock only for an allowed identity.
+Hosted-guest mode differs after the host exits: current guests keep power until
+the room fully empties, but a later unknown arrival cannot inherit that ended
+session.
 
-Three continuous seconds of absence rearms presence-based arrivals. An empty
-timeout of `0 min` is quick-test mode and also requires three continuous
-seconds without an inside track. Normal minute values use the configured time.
-This debounce prevents one missed detector sample from turning the room off or
-repeatedly firing an arrival preset.
+Only a matched cross-camera handoff becomes a confirmed entry or exit. Pending
+evidence that cannot be paired expires and changes no state. Identity can be
+attached from either endpoint or backfilled later from the exact arrival track.
 
-Before an automatic empty shutdown, the Jetson captures both light states and
-the complete virtual AC setup. `Restore last room setup` replays that snapshot
-on the next selected arrival. No valid snapshot exists until the first
-successful automatic shutdown, so restore initially has nothing to apply.
-Manual controls always work when the cloud devices are online; the automation
-master switch controls only whether saved empty/arrival rules run afterward.
+An empty timeout of `0 min` is quick-test mode and requires three continuous
+seconds without permitted occupancy. Normal minute values use the configured
+time. Before every automatic shutdown, the Jetson captures both light states
+and the complete virtual AC setup. It restores that exact snapshot when the
+selected mode becomes active again. No valid snapshot exists until the first
+successful automatic shutdown. Manual controls always work when cloud devices
+are online; the master switch controls only the saved policy.
 
 Policy and restore state are Jetson-local:
 
 ```text
 ~/.config/smartcampus/room-automation.json
 ~/.config/smartcampus/room-last-state.json
+~/.config/smartcampus/room-session-state.json
 ```
+
+The session file stores only the hosted-guest latch, never identity or track
+history, so a remote-bridge restart does not revoke guests while the room is
+still occupied.
 
 ## Tuya protocol details
 

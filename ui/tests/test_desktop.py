@@ -117,12 +117,11 @@ def test_room_tab_renders_verified_devices_and_automation_policy(tmp_path: Path)
                 "automation": {
                     "state": "empty countdown",
                     "empty_seconds_remaining": 125,
+                    "inside": {"total": 0, "named": [], "anonymous": 0},
                     "policy": {
                         "enabled": True,
-                        "shutdown_when_empty": True,
                         "empty_minutes": 15,
-                        "arrival_trigger": "presence",
-                        "arrival_action": "lights_ac",
+                        "access_mode": "open",
                     },
                 },
             }
@@ -141,36 +140,35 @@ def test_room_tab_renders_verified_devices_and_automation_policy(tmp_path: Path)
         assert window.room_ac_fan.currentData() == "high"
         assert window.room_automation_enabled.isChecked() is True
         assert window.room_empty_minutes.minimum() == 0
-        assert window.room_arrival_trigger.findData("known") >= 0
-        assert window.room_arrival_trigger.findData("entry") == -1
-        assert window.room_arrival_trigger.count() == 2
-        assert window.room_arrival_action.currentData() == "lights_ac"
-        assert "When anyone is inside or enters" in window.room_automation_summary.text()
+        assert window.room_access_mode.findData("open") >= 0
+        assert window.room_access_mode.findData("recognized_only") >= 0
+        assert window.room_access_mode.findData("hosted_guests") >= 0
+        assert window.room_access_mode.count() == 3
+        assert "anyone inside is permitted" in window.room_automation_summary.text()
+        assert "save the room setup" in window.room_automation_summary.text()
         assert "2:05" in window.room_status_label.text()
     finally:
         window.close()
         app.processEvents()
 
 
-def test_room_automation_explains_quick_test_and_known_arrivals(tmp_path: Path) -> None:
+def test_room_automation_explains_quick_test_and_hosted_guests(tmp_path: Path) -> None:
     app = QApplication.instance() or QApplication([])
     window = DesktopWindow(ipc_dir=tmp_path / "ipc")
     try:
         window.room_syncing = True
         window.room_automation_enabled.setChecked(True)
-        window.room_shutdown_enabled.setChecked(True)
         window.room_empty_minutes.setValue(0)
-        window._select_combo_data(window.room_arrival_trigger, "known")
-        window._select_combo_data(window.room_arrival_action, "restore")
+        window._select_combo_data(window.room_access_mode, "hosted_guests")
         window.room_syncing = False
-        window._update_arrival_hint()
+        window._update_access_hint()
 
         assert window.room_empty_minutes.specialValueText() == "Quick test · 3 sec"
-        assert "After the room stays empty for 3 seconds" in window.room_automation_summary.text()
-        assert "When a recognized person is inside or enters" in window.room_automation_summary.text()
-        assert "Counts enrolled people" in window.room_arrival_hint.text()
-        assert "does not make them leave" in window.room_arrival_hint.text()
-        assert "first automatic empty shutdown" in window.room_arrival_hint.text()
+        assert "After 3 seconds without permitted occupancy" in window.room_automation_summary.text()
+        assert "recognized host permits the occupied session" in window.room_automation_summary.text()
+        assert "unknown guests remain permitted" in window.room_access_hint.text()
+        assert "until everyone" in window.room_access_hint.text()
+        assert "first automatic shutdown" in window.room_access_hint.text()
     finally:
         window.close()
         app.processEvents()

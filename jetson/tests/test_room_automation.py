@@ -5,7 +5,7 @@ from jetson.services.room_automation import RoomAutomation, _validated_policy
 
 class FakeController:
     def __init__(self) -> None:
-        self.actions = []
+        self.actions: list[dict] = []
 
     def control(self, payload):
         self.actions.append(payload)
@@ -25,45 +25,32 @@ class FakeController:
 
 def status(
     *,
-    occupied: bool,
-    known_inside: bool = False,
-    event_id: str = "",
-    direction: str = "entry",
-    identity_label: str = "",
-    event_status: str = "confirmed",
+    live_total: int = 0,
+    live_known: tuple[str, ...] = (),
     ledger_total: int = 0,
     ledger_named: tuple[str, ...] = (),
-    later_events: tuple[dict, ...] = (),
 ):
-    track = {
-        "track_id": 1,
-        "is_known": known_inside,
-        "label": "Alice" if known_inside else "Unknown",
-    }
-    events = []
-    if event_id:
-        events.append(
-            {
-                "event_id": event_id,
-                "direction": direction,
-                "status": event_status,
-                "identity_label": identity_label or None,
-            }
-        )
-    events.extend(later_events)
+    tracks = [
+        {
+            "track_id": index + 1,
+            "is_known": index < len(live_known),
+            "label": live_known[index] if index < len(live_known) else f"Unknown-{index}",
+        }
+        for index in range(live_total)
+    ]
     return {
         "state": "running",
         "streams": {
             "A": {
                 "camera": {"role": "inside_cam"},
                 "frame_index": 10,
-                "tracks": ([track] if occupied else []),
+                "tracks": tracks,
             }
         },
         "passage": {
             "enabled": True,
             "shadow_only": False,
-            "events": events,
+            "events": [],
             "occupancy": {
                 "total": ledger_total,
                 "named": list(ledger_named),
@@ -72,21 +59,18 @@ def status(
     }
 
 
-def test_empty_room_shutdown_runs_once_after_configured_timeout(tmp_path) -> None:
-    current = status(occupied=False)
-    controller = FakeController()
-    automation = RoomAutomation(
+def automation(tmp_path, controller, current, **policy):
+    room = RoomAutomation(
         controller,
-        status_reader=lambda: current,
+        status_reader=lambda: current["value"],
         config_path=tmp_path / "policy.json",
     )
-    automation.update_policy({"enabled": True, "empty_minutes": 1})
+    room.update_policy({"enabled": True, **policy})
+    return room
 
-    automation.tick(now=0)
-    automation.tick(now=61)
-    automation.tick(now=120)
 
-    assert controller.actions == [
+def shutdown_actions() -> list[dict]:
+    return [
         {"target": "light", "load": "front", "state": False},
         {"target": "light", "load": "back", "state": False},
         {
@@ -99,277 +83,8 @@ def test_empty_room_shutdown_runs_once_after_configured_timeout(tmp_path) -> Non
     ]
 
 
-def test_zero_minute_timeout_keeps_three_second_detection_debounce(tmp_path) -> None:
-    current = status(occupied=False)
-    controller = FakeController()
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: current,
-        config_path=tmp_path / "policy.json",
-    )
-    automation.update_policy({"enabled": True, "empty_minutes": 0})
-
-    automation.tick(now=0)
-    automation.tick(now=2.9)
-    assert controller.actions == []
-    automation.tick(now=3)
-
-    assert controller.actions == [
-        {"target": "light", "load": "front", "state": False},
-        {"target": "light", "load": "back", "state": False},
-        {
-            "target": "ac",
-            "power": False,
-            "temperature": 22,
-            "mode": "cool",
-            "fan": "medium",
-        },
-    ]
-
-
-def test_presence_arrival_can_turn_on_lights_and_ac(tmp_path) -> None:
-    current = status(occupied=False)
-    controller = FakeController()
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: current,
-        config_path=tmp_path / "policy.json",
-    )
-    automation.update_policy(
-        {
-            "enabled": True,
-            "arrival_trigger": "presence",
-            "arrival_action": "lights_ac",
-        }
-    )
-    automation.tick(now=0)
-    automation.tick(now=11)
-    current = status(occupied=True)
-    automation.tick(now=12)
-
-    assert controller.actions == [
-        {"target": "light", "load": "front", "state": True},
-        {"target": "light", "load": "back", "state": True},
-        {"target": "ac", "power": True},
-    ]
-
-
-def test_camera_outage_pauses_instead_of_declaring_room_empty(tmp_path) -> None:
-    controller = FakeController()
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: None,
-        config_path=tmp_path / "policy.json",
-    )
-    automation.update_policy({"enabled": True, "empty_minutes": 1})
-
-    automation.tick(now=0)
-    automation.tick(now=600)
-
-    assert controller.actions == []
-    assert "paused" in automation.snapshot()["state"]
-
-
-def test_confirmed_entry_triggers_before_inside_presence_arrives(tmp_path) -> None:
-    current = status(occupied=False)
-    controller = FakeController()
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: current,
-        config_path=tmp_path / "policy.json",
-    )
-    automation.update_policy(
-        {"enabled": True, "arrival_trigger": "entry", "arrival_action": "lights"}
-    )
-    automation.tick(now=0)
-    current = status(occupied=False, event_id="entry-1")
-    automation.tick(now=1)
-
-    assert controller.actions == [
-        {"target": "light", "load": "front", "state": True},
-        {"target": "light", "load": "back", "state": True},
-    ]
-
-
-def test_known_trigger_accepts_inside_recognition_or_identified_entry(tmp_path) -> None:
-    current = status(occupied=True, known_inside=False)
-    controller = FakeController()
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: current,
-        config_path=tmp_path / "policy.json",
-    )
-    automation.update_policy(
-        {"enabled": True, "arrival_trigger": "known", "arrival_action": "lights"}
-    )
-    automation.tick(now=0)
-    current = status(occupied=True, known_inside=True)
-    automation.tick(now=1)
-    assert len(controller.actions) == 2
-
-    controller.actions.clear()
-    current = status(occupied=False, event_id="entry-2")
-    automation.tick(now=20)
-    assert controller.actions == []
-    current = status(
-        occupied=False,
-        event_id="entry-2",
-        identity_label="Alice",
-    )
-    automation.tick(now=20.5)
-    assert controller.actions == [
-        {"target": "light", "load": "front", "state": True},
-        {"target": "light", "load": "back", "state": True},
-    ]
-
-
-def test_passage_ledger_keeps_room_occupied_after_tracks_go_offscreen(tmp_path) -> None:
-    current = status(occupied=True, ledger_total=1)
-    controller = FakeController()
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: current,
-        config_path=tmp_path / "policy.json",
-    )
-    automation.update_policy({"enabled": True, "empty_minutes": 0})
-    automation.tick(now=0)
-
-    current = status(occupied=False, ledger_total=1)
-    automation.tick(now=100)
-
-    assert controller.actions == []
-    assert automation.snapshot()["state"] == "occupied"
-
-
-def test_named_ledger_occupant_triggers_known_arrival_without_live_label(tmp_path) -> None:
-    current = status(occupied=False)
-    controller = FakeController()
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: current,
-        config_path=tmp_path / "policy.json",
-    )
-    automation.update_policy(
-        {"enabled": True, "arrival_trigger": "known", "arrival_action": "lights"}
-    )
-    automation.tick(now=0)
-
-    current = status(
-        occupied=False,
-        event_id="entry-1",
-        identity_label="Alice",
-        ledger_total=1,
-        ledger_named=("Alice",),
-    )
-    automation.tick(now=1)
-
-    assert controller.actions == [
-        {"target": "light", "load": "front", "state": True},
-        {"target": "light", "load": "back", "state": True},
-    ]
-    controller.actions.clear()
-    current = status(
-        occupied=False,
-        ledger_total=1,
-        ledger_named=("Alice",),
-    )
-    automation.tick(now=100)
-    assert controller.actions == []
-    assert automation.snapshot()["state"] == "occupied"
-
-
-def test_anyone_rule_accepts_confirmed_entry_even_if_newer_event_expired(tmp_path) -> None:
-    current = status(occupied=False)
-    controller = FakeController()
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: current,
-        config_path=tmp_path / "policy.json",
-    )
-    automation.update_policy(
-        {"enabled": True, "arrival_trigger": "presence", "arrival_action": "lights"}
-    )
-    automation.tick(now=0)
-
-    current = status(
-        occupied=False,
-        event_id="entry-confirmed",
-        ledger_total=1,
-        later_events=(
-            {
-                "event_id": "entry-expired",
-                "direction": "entry",
-                "status": "expired",
-                "identity_label": None,
-            },
-        ),
-    )
-    automation.tick(now=1)
-
-    assert controller.actions == [
-        {"target": "light", "load": "front", "state": True},
-        {"target": "light", "load": "back", "state": True},
-    ]
-
-
-def test_expired_entry_does_not_trigger_arrival(tmp_path) -> None:
-    current = status(occupied=False)
-    controller = FakeController()
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: current,
-        config_path=tmp_path / "policy.json",
-    )
-    automation.update_policy(
-        {"enabled": True, "arrival_trigger": "presence", "arrival_action": "lights"}
-    )
-    automation.tick(now=0)
-    current = status(
-        occupied=False,
-        event_id="entry-expired",
-        event_status="expired",
-    )
-    automation.tick(now=1)
-    assert controller.actions == []
-
-
-def test_legacy_entry_only_policy_migrates_to_combined_anyone_rule() -> None:
-    assert _validated_policy({"arrival_trigger": "entry"}).arrival_trigger == "presence"
-
-
-def test_restore_arrival_replays_exact_setup_saved_before_shutdown(tmp_path) -> None:
-    current = status(occupied=False)
-    controller = FakeController()
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: current,
-        config_path=tmp_path / "policy.json",
-    )
-    automation.update_policy(
-        {
-            "enabled": True,
-            "empty_minutes": 1,
-            "arrival_trigger": "presence",
-            "arrival_action": "restore",
-        }
-    )
-    automation.tick(now=0)
-    automation.tick(now=61)
-    assert automation.snapshot()["has_saved_room_state"] is True
-    controller.actions.clear()
-
-    automation = RoomAutomation(
-        controller,
-        status_reader=lambda: current,
-        config_path=tmp_path / "policy.json",
-    )
-    assert automation.snapshot()["has_saved_room_state"] is True
-    automation.tick(now=70)
-    automation.tick(now=81)
-    current = status(occupied=True)
-    automation.tick(now=82)
-
-    assert controller.actions == [
+def restore_actions() -> list[dict]:
+    return [
         {"target": "light", "load": "front", "state": True},
         {"target": "light", "load": "back", "state": False},
         {
@@ -380,4 +95,211 @@ def test_restore_arrival_replays_exact_setup_saved_before_shutdown(tmp_path) -> 
             "fan": "medium",
         },
     ]
-    assert automation.snapshot()["last_action"] == "last room setup restored"
+
+
+def test_inactive_room_shuts_down_once_after_timeout(tmp_path) -> None:
+    current = {"value": status()}
+    controller = FakeController()
+    room = automation(tmp_path, controller, current, empty_minutes=1)
+
+    room.tick(now=0)
+    room.tick(now=61)
+    room.tick(now=120)
+
+    assert controller.actions == shutdown_actions()
+    assert room.snapshot()["has_saved_room_state"] is True
+
+
+def test_zero_minute_quick_test_requires_three_continuous_seconds(tmp_path) -> None:
+    current = {"value": status()}
+    controller = FakeController()
+    room = automation(tmp_path, controller, current, empty_minutes=0)
+
+    room.tick(now=0)
+    room.tick(now=2.9)
+    assert controller.actions == []
+    room.tick(now=3)
+
+    assert controller.actions == shutdown_actions()
+
+
+def test_camera_outage_pauses_instead_of_declaring_room_inactive(tmp_path) -> None:
+    current = {"value": None}
+    controller = FakeController()
+    room = automation(tmp_path, controller, current, empty_minutes=0)
+
+    room.tick(now=0)
+    room.tick(now=600)
+
+    assert controller.actions == []
+    assert "paused" in room.snapshot()["state"]
+
+
+def test_open_mode_restores_saved_setup_for_any_inside_presence(tmp_path) -> None:
+    current = {"value": status()}
+    controller = FakeController()
+    room = automation(
+        tmp_path,
+        controller,
+        current,
+        empty_minutes=0,
+        access_mode="open",
+    )
+    room.tick(now=0)
+    room.tick(now=3)
+    controller.actions.clear()
+
+    current["value"] = status(live_total=1)
+    room.tick(now=4)
+
+    assert controller.actions == restore_actions()
+    assert room.snapshot()["eligible"] is True
+
+
+def test_passage_ledger_keeps_room_active_after_tracks_go_offscreen(tmp_path) -> None:
+    current = {"value": status(live_total=1, ledger_total=1)}
+    controller = FakeController()
+    room = automation(
+        tmp_path,
+        controller,
+        current,
+        empty_minutes=0,
+        access_mode="open",
+    )
+    room.tick(now=0)
+
+    current["value"] = status(ledger_total=1)
+    room.tick(now=100)
+
+    assert controller.actions == []
+    assert room.snapshot()["state"] == "access active"
+    assert room.snapshot()["inside"] == {"total": 1, "named": [], "anonymous": 1}
+
+
+def test_recognized_only_ignores_unknowns_and_survives_known_track_loss(tmp_path) -> None:
+    current = {"value": status(live_total=1)}
+    controller = FakeController()
+    room = automation(
+        tmp_path,
+        controller,
+        current,
+        empty_minutes=0,
+        access_mode="recognized_only",
+    )
+    room.tick(now=0)
+    room.tick(now=3)
+    assert controller.actions == shutdown_actions()
+    controller.actions.clear()
+
+    current["value"] = status(
+        live_total=2,
+        live_known=("Alice",),
+        ledger_total=2,
+        ledger_named=("Alice",),
+    )
+    room.tick(now=4)
+    assert controller.actions == restore_actions()
+    controller.actions.clear()
+
+    # Alice is no longer a current camera label, but her durable ledger entry
+    # keeps strict recognized access active until exit/outside evidence clears it.
+    current["value"] = status(live_total=1, ledger_total=2, ledger_named=("Alice",))
+    room.tick(now=100)
+    assert controller.actions == []
+    assert room.snapshot()["eligible"] is True
+
+    # Once Alice is cleared, an unknown person alone does not keep power active.
+    current["value"] = status(live_total=1, ledger_total=1)
+    room.tick(now=101)
+    room.tick(now=104)
+    assert controller.actions == shutdown_actions()
+
+
+def test_hosted_guests_remain_allowed_until_the_occupied_session_ends(tmp_path) -> None:
+    current = {"value": status(live_total=1, ledger_total=1)}
+    controller = FakeController()
+    room = automation(
+        tmp_path,
+        controller,
+        current,
+        empty_minutes=0,
+        access_mode="hosted_guests",
+    )
+    room.tick(now=0)
+    room.tick(now=3)
+    assert controller.actions == shutdown_actions()
+    controller.actions.clear()
+
+    # A recognized host starts the session and restores the saved room setup.
+    current["value"] = status(
+        live_total=2,
+        live_known=("Alice",),
+        ledger_total=2,
+        ledger_named=("Alice",),
+    )
+    room.tick(now=4)
+    assert controller.actions == restore_actions()
+    controller.actions.clear()
+
+    # Alice leaves, but her guest remains entitled for this occupied session.
+    current["value"] = status(live_total=1, ledger_total=1)
+    room.tick(now=20)
+    assert controller.actions == []
+    assert room.snapshot()["hosted_session_active"] is True
+    assert room.snapshot()["eligible"] is True
+
+    # The guest leaves: the session ends and normal shutdown applies.
+    current["value"] = status()
+    room.tick(now=21)
+    room.tick(now=24)
+    assert controller.actions == shutdown_actions()
+    controller.actions.clear()
+
+    # A later unknown entrant does not inherit the previous hosted session.
+    current["value"] = status(live_total=1, ledger_total=1)
+    room.tick(now=25)
+    assert controller.actions == []
+    assert room.snapshot()["eligible"] is False
+
+
+def test_hosted_guest_session_survives_remote_service_restart(tmp_path) -> None:
+    current = {
+        "value": status(
+            live_total=2,
+            live_known=("Alice",),
+            ledger_total=2,
+            ledger_named=("Alice",),
+        )
+    }
+    controller = FakeController()
+    room = automation(
+        tmp_path,
+        controller,
+        current,
+        empty_minutes=0,
+        access_mode="hosted_guests",
+    )
+    room.tick(now=0)
+    current["value"] = status(live_total=1, ledger_total=1)
+    room.tick(now=1)
+    assert room.snapshot()["hosted_session_active"] is True
+
+    restarted = RoomAutomation(
+        controller,
+        status_reader=lambda: current["value"],
+        config_path=tmp_path / "policy.json",
+    )
+    restarted.tick(now=2)
+
+    assert restarted.snapshot()["hosted_session_active"] is True
+    assert restarted.snapshot()["eligible"] is True
+    assert controller.actions == []
+
+
+def test_old_arrival_policies_migrate_to_access_modes() -> None:
+    assert _validated_policy({"arrival_trigger": "presence"}).access_mode == "open"
+    assert _validated_policy({"arrival_trigger": "entry"}).access_mode == "open"
+    assert (
+        _validated_policy({"arrival_trigger": "known"}).access_mode
+        == "recognized_only"
+    )

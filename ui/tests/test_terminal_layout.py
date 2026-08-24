@@ -79,7 +79,7 @@ def test_inside_count_uses_visible_inside_tracks_as_immediate_lower_bound() -> N
     assert attendance_signature(status)[0] == 3
 
 
-def test_inside_count_prefers_current_camera_over_stale_passage_occupancy() -> None:
+def test_inside_count_preserves_passage_occupants_when_tracks_are_lost() -> None:
     status = {
         "streams": {
             "A": {
@@ -90,7 +90,7 @@ def test_inside_count_prefers_current_camera_over_stale_passage_occupancy() -> N
         "passage": {"occupancy": {"total": 4}},
     }
 
-    assert inside_count(status) == 1
+    assert inside_count(status) == 4
 
 
 def test_inside_count_falls_back_to_passage_when_inside_stream_is_absent() -> None:
@@ -99,7 +99,7 @@ def test_inside_count_falls_back_to_passage_when_inside_stream_is_absent() -> No
     assert inside_count(status) == 4
 
 
-def test_attendance_uses_inside_track_names_and_derives_unconfirmed_count() -> None:
+def test_attendance_unions_live_names_with_durable_passage_roster() -> None:
     status = {
         "streams": {
             "A": {
@@ -119,7 +119,7 @@ def test_attendance_uses_inside_track_names_and_derives_unconfirmed_count() -> N
         },
     }
 
-    assert attendance_signature(status) == (2, ("Alice",), 1)
+    assert attendance_signature(status) == (5, ("Alice", "Stale name"), 3)
 
 
 def test_attendance_canvas_renders_names_without_profile_images() -> None:

@@ -54,28 +54,29 @@ def _inside_tracks(status: dict[str, Any] | None) -> list[dict[str, Any]] | None
 
 
 def _attendance_details(status: dict[str, Any] | None) -> list[dict[str, Any]]:
-    inside_tracks = _inside_tracks(status)
-    if inside_tracks is not None:
-        return [
-            {"label": str(track.get("label") or ""), "confidence": track.get("decision_score")}
-            for track in inside_tracks
-            if track.get("is_known") and str(track.get("label") or "").strip()
-        ]
     passage = (status or {}).get("passage") or {}
     occupancy = passage.get("occupancy") or {}
     raw_details = occupancy.get("named_details") or ()
-    details = [
-        item
+    details_by_label = {
+        str(item.get("label") or "").strip(): dict(item)
         for item in raw_details
         if isinstance(item, dict) and str(item.get("label") or "").strip()
-    ]
-    if details:
-        return details
-    return [
-        {"label": str(label), "confidence": None}
-        for label in occupancy.get("named", ())
-        if str(label).strip()
-    ]
+    }
+    for label in occupancy.get("named", ()):
+        normalized = str(label).strip()
+        if normalized:
+            details_by_label.setdefault(
+                normalized,
+                {"label": normalized, "confidence": None},
+            )
+    for track in _inside_tracks(status) or ():
+        label = str(track.get("label") or "").strip()
+        if track.get("is_known") and label:
+            details_by_label[label] = {
+                "label": label,
+                "confidence": track.get("decision_score"),
+            }
+    return [details_by_label[label] for label in sorted(details_by_label, key=str.casefold)]
 
 
 def attendance_labels(status: dict[str, Any] | None) -> tuple[str, ...]:
@@ -91,31 +92,24 @@ def attendance_labels(status: dict[str, Any] | None) -> tuple[str, ...]:
 def inside_count(status: dict[str, Any] | None) -> int:
     """Return the best current room count for the terminal headline.
 
-    The live inside camera is authoritative while its stream is present: one
-    current tracker means one person on the screen. Passage occupancy is only
-    a fallback when that stream is absent, never an extra count added on top.
+    Current tracks cover a missed crossing while the person is visible. The
+    passage ledger preserves confirmed occupants after track loss. They refer
+    to overlapping people, so take the largest credible count rather than
+    adding them and double-counting the room.
     """
     payload = status or {}
-    inside_tracks = _inside_tracks(payload)
-    if inside_tracks is not None:
-        return len(inside_tracks)
-
+    live_total = len(_inside_tracks(payload) or ())
     passage = payload.get("passage") or {}
     occupancy = passage.get("occupancy") or {}
-    return max(0, int(occupancy.get("total") or 0))
+    ledger_total = max(0, int(occupancy.get("total") or 0))
+    return max(live_total, ledger_total, len(_attendance_details(payload)))
 
 
 def attendance_signature(status: dict[str, Any] | None) -> tuple[Any, ...]:
     """Return only fields that can change the visible terminal attendance panel."""
-    passage = (status or {}).get("passage") or {}
-    occupancy = passage.get("occupancy") or {}
     total = inside_count(status)
     labels = attendance_labels(status)
-    anonymous = (
-        max(0, total - len(labels))
-        if _inside_tracks(status) is not None
-        else int(occupancy.get("anonymous") or 0)
-    )
+    anonymous = max(0, total - len(labels))
     return (total, labels, anonymous)
 
 

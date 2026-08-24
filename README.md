@@ -18,7 +18,7 @@ Outside camera ─┘                                 └> face crop -> MiniFAS 
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Runs passive presentation-attack detection (PAD) in a non-blocking shadow mode, with live scores and decisions visible in the desktop diagnostics.
 - Supports guided browser enrollment with React, Convex, SCRFD, and AdaFace.
-- Controls the classroom's verified front/back light circuits and IR air conditioner from the remote desktop, with optional Jetson-side empty-room and arrival automation.
+- Controls the classroom's verified front/back light circuits and IR air conditioner from the remote desktop, with Jetson-side open, recognized-only, or hosted-guest room power policy.
 - Keeps one production inference implementation. The terminal UI, recorder, desktop UI, remote viewer, and replay tools reuse it instead of growing separate pipelines.
 
 ## Stack

@@ -790,19 +790,19 @@ class DesktopWindow(QMainWindow):
         automation_header_layout.addWidget(self.room_automation_enabled)
         automation_layout.addWidget(automation_header)
 
-        steps = QWidget()
-        steps_layout = QHBoxLayout(steps)
-        steps_layout.setContentsMargins(0, 0, 0, 0)
-        steps_layout.setSpacing(8)
-
-        empty_step = QFrame(objectName="automationStep")
-        empty_layout = QVBoxLayout(empty_step)
-        empty_layout.setContentsMargins(10, 8, 10, 9)
-        empty_layout.setSpacing(6)
-        empty_layout.addWidget(
-            QLabel("1 · WHEN THE ROOM IS EMPTY", objectName="automationStepTitle")
+        behavior = QFrame(objectName="automationStep")
+        behavior_layout = QVBoxLayout(behavior)
+        behavior_layout.setContentsMargins(10, 8, 10, 9)
+        behavior_layout.setSpacing(8)
+        behavior_layout.addWidget(
+            QLabel("ROOM POWER POLICY", objectName="automationStepTitle")
         )
-        self.room_shutdown_enabled = QCheckBox("Turn lights and AC off")
+
+        timeout_row = QWidget()
+        timeout_row_layout = QHBoxLayout(timeout_row)
+        timeout_row_layout.setContentsMargins(0, 0, 0, 0)
+        timeout_row_layout.setSpacing(8)
+        timeout_row_layout.addWidget(QLabel("Switch lights and AC off after"))
         self.room_empty_minutes = QSpinBox()
         self.room_empty_minutes.setRange(0, 240)
         self.room_empty_minutes.setValue(15)
@@ -822,64 +822,36 @@ class DesktopWindow(QMainWindow):
         timeout_layout.addWidget(self.room_empty_minutes, 1)
         timeout_layout.addWidget(self.room_timeout_down)
         timeout_layout.addWidget(self.room_timeout_up)
-        empty_controls = QWidget()
-        empty_controls_layout = QHBoxLayout(empty_controls)
-        empty_controls_layout.setContentsMargins(0, 0, 0, 0)
-        empty_controls_layout.setSpacing(8)
-        empty_controls_layout.addWidget(self.room_shutdown_enabled)
-        empty_controls_layout.addStretch(1)
-        empty_controls_layout.addWidget(QLabel("After", objectName="roomFieldLabel"))
-        empty_controls_layout.addWidget(timeout_control, 1)
-        empty_layout.addWidget(empty_controls)
-        empty_layout.addWidget(
+        timeout_row_layout.addWidget(timeout_control, 1)
+        timeout_row_layout.addWidget(QLabel("without permitted occupancy"))
+        behavior_layout.addWidget(timeout_row)
+
+        mode_row = QWidget()
+        mode_layout = QHBoxLayout(mode_row)
+        mode_layout.setContentsMargins(0, 0, 0, 0)
+        mode_layout.setSpacing(8)
+        mode_layout.addWidget(QLabel("Who may keep the room active"))
+        self.room_access_mode = QComboBox()
+        self.room_access_mode.addItem("Open room · anyone inside", "open")
+        self.room_access_mode.addItem(
+            "Recognized people only", "recognized_only"
+        )
+        self.room_access_mode.addItem(
+            "Recognized host + guests", "hosted_guests"
+        )
+        mode_layout.addWidget(self.room_access_mode, 1)
+        behavior_layout.addWidget(mode_row)
+
+        self.room_access_hint = QLabel("", objectName="hint")
+        self.room_access_hint.setWordWrap(True)
+        behavior_layout.addWidget(self.room_access_hint)
+        behavior_layout.addWidget(
             QLabel(
-                "The timer pauses if the inside camera becomes unavailable.",
+                "When access becomes active, the Jetson restores the setup saved before its last automatic shutdown. Camera outages pause the timer.",
                 objectName="hint",
             )
         )
-
-        arrival_step = QFrame(objectName="automationStep")
-        arrival_layout = QVBoxLayout(arrival_step)
-        arrival_layout.setContentsMargins(10, 8, 10, 9)
-        arrival_layout.setSpacing(6)
-        arrival_layout.addWidget(
-            QLabel("2 · WHEN SOMEONE RETURNS", objectName="automationStepTitle")
-        )
-        self.room_arrival_trigger = QComboBox()
-        self.room_arrival_trigger.addItem("Anyone is inside or enters", "presence")
-        self.room_arrival_trigger.addItem(
-            "A recognized person is inside or enters", "known"
-        )
-        self.room_arrival_action = QComboBox()
-        self.room_arrival_action.addItem("Leave devices unchanged", "none")
-        self.room_arrival_action.addItem(
-            "Restore the setup from before shutdown", "restore"
-        )
-        self.room_arrival_action.addItem("Turn both lights on", "lights")
-        self.room_arrival_action.addItem("Turn both lights and AC on", "lights_ac")
-        arrival_fields = QWidget()
-        arrival_fields_layout = QGridLayout(arrival_fields)
-        arrival_fields_layout.setContentsMargins(0, 0, 0, 0)
-        arrival_fields_layout.setHorizontalSpacing(7)
-        arrival_fields_layout.setVerticalSpacing(3)
-        arrival_fields_layout.addWidget(
-            QLabel("Who triggers it", objectName="roomFieldLabel"), 0, 0
-        )
-        arrival_fields_layout.addWidget(
-            QLabel("What happens", objectName="roomFieldLabel"), 0, 1
-        )
-        arrival_fields_layout.addWidget(self.room_arrival_trigger, 1, 0)
-        arrival_fields_layout.addWidget(self.room_arrival_action, 1, 1)
-        arrival_fields_layout.setColumnStretch(0, 1)
-        arrival_fields_layout.setColumnStretch(1, 1)
-        arrival_layout.addWidget(arrival_fields)
-        self.room_arrival_hint = QLabel("", objectName="hint")
-        self.room_arrival_hint.setWordWrap(True)
-        arrival_layout.addWidget(self.room_arrival_hint)
-
-        steps_layout.addWidget(empty_step, 1)
-        steps_layout.addWidget(arrival_step, 1)
-        automation_layout.addWidget(steps)
+        automation_layout.addWidget(behavior)
 
         self.room_automation_summary = QLabel("", objectName="ruleSummary")
         self.room_automation_summary.setWordWrap(True)
@@ -911,10 +883,8 @@ class DesktopWindow(QMainWindow):
             self.room_temperature_up,
             self.room_ac_apply,
             self.room_automation_enabled,
-            self.room_shutdown_enabled,
             self.room_empty_minutes,
-            self.room_arrival_trigger,
-            self.room_arrival_action,
+            self.room_access_mode,
             self.room_timeout_down,
             self.room_timeout_up,
             self.room_automation_apply,
@@ -934,10 +904,8 @@ class DesktopWindow(QMainWindow):
         self.room_ac_fan.currentIndexChanged.connect(self._mark_room_ac_dirty)
         for widget in (
             self.room_automation_enabled,
-            self.room_shutdown_enabled,
             self.room_empty_minutes,
-            self.room_arrival_trigger,
-            self.room_arrival_action,
+            self.room_access_mode,
         ):
             if isinstance(widget, QCheckBox):
                 widget.stateChanged.connect(self._mark_room_automation_dirty)
@@ -945,12 +913,10 @@ class DesktopWindow(QMainWindow):
                 widget.valueChanged.connect(self._mark_room_automation_dirty)
             else:
                 widget.currentIndexChanged.connect(self._mark_room_automation_dirty)
-        self.room_arrival_action.currentIndexChanged.connect(self._update_arrival_hint)
-        self.room_arrival_trigger.currentIndexChanged.connect(self._update_arrival_hint)
-        self.room_shutdown_enabled.toggled.connect(self._update_room_automation_summary)
+        self.room_access_mode.currentIndexChanged.connect(self._update_access_hint)
         self.room_automation_enabled.toggled.connect(self._update_room_automation_summary)
         self.room_empty_minutes.valueChanged.connect(self._update_room_automation_summary)
-        self._update_arrival_hint()
+        self._update_access_hint()
         return panel
 
     def _diagnostics_tab(self) -> QWidget:
@@ -2689,16 +2655,23 @@ class DesktopWindow(QMainWindow):
         policy = automation.get("policy") or {}
         automation_enabled = bool(policy.get("enabled", False))
         self.room_has_saved_state = bool(automation.get("has_saved_room_state", False))
+        inside = automation.get("inside") or {}
+        inside_total = max(0, int(inside.get("total") or 0))
+        named_total = len(inside.get("named") or [])
 
         normalized_state = runtime_state.casefold()
         if not automation_enabled:
             detail = "Manual control"
             runtime_label = "Paused"
-        elif normalized_state == "occupied":
-            detail = "Occupied"
+        elif normalized_state == "access active":
+            detail = f"{inside_total} inside · {named_total} recognized · access active"
             runtime_label = "Running on Jetson"
-        elif normalized_state == "empty countdown":
-            detail = "Empty"
+        elif "countdown" in normalized_state:
+            detail = (
+                "Empty"
+                if inside_total == 0
+                else f"{inside_total} inside · no permitted occupant"
+            )
             runtime_label = "Running on Jetson"
         elif "paused" in normalized_state or "unavailable" in normalized_state:
             detail = runtime_state
@@ -2751,34 +2724,25 @@ class DesktopWindow(QMainWindow):
 
             policy_widgets = (
                 self.room_automation_enabled,
-                self.room_shutdown_enabled,
                 self.room_empty_minutes,
-                self.room_arrival_trigger,
-                self.room_arrival_action,
+                self.room_access_mode,
             )
             if (
                 not self.room_automation_dirty
                 and not any(widget.hasFocus() for widget in policy_widgets)
             ):
                 self.room_automation_enabled.setChecked(bool(policy.get("enabled", False)))
-                self.room_shutdown_enabled.setChecked(
-                    bool(policy.get("shutdown_when_empty", True))
-                )
                 self.room_empty_minutes.setValue(int(policy.get("empty_minutes", 15)))
                 self._select_combo_data(
-                    self.room_arrival_trigger,
-                    str(policy.get("arrival_trigger") or "presence"),
-                )
-                self._select_combo_data(
-                    self.room_arrival_action,
-                    str(policy.get("arrival_action") or "none"),
+                    self.room_access_mode,
+                    str(policy.get("access_mode") or "open"),
                 )
                 self.room_automation_apply.setText("Saved")
                 self.room_automation_apply.setEnabled(False)
                 self.room_automation_save_state.setText("Saved on Jetson")
         finally:
             self.room_syncing = False
-        self._update_arrival_hint()
+        self._update_access_hint()
 
     @staticmethod
     def _select_combo_data(combo: QComboBox, value: str) -> None:
@@ -2797,67 +2761,47 @@ class DesktopWindow(QMainWindow):
         separator = " · " if single_line else "\n"
         button.setText(f"{title}{separator}{'ON' if enabled else 'OFF'}")
 
-    def _update_arrival_hint(self, *_args: Any) -> None:
-        action = str(self.room_arrival_action.currentData() or "none")
-        trigger = str(self.room_arrival_trigger.currentData() or "presence")
-        trigger_message = {
-            "presence": (
-                "Counts anyone: a live inside-camera track or someone still held in the passage occupancy ledger."
+    def _update_access_hint(self, *_args: Any) -> None:
+        mode = str(self.room_access_mode.currentData() or "open")
+        message = {
+            "open": (
+                "Anyone inside keeps room power active, recognized or not."
             ),
-            "known": (
-                "Counts enrolled people recognized inside or still named in the passage occupancy ledger. Losing their camera track does not make them leave."
+            "recognized_only": (
+                "Only a recognized enrolled occupant keeps power active. Unknown people alone do not. A lost camera track does not remove a recognized person from the inside ledger."
             ),
-        }[trigger]
-        if action == "none":
-            trigger_message = "Arrival actions are off; devices stay as they are."
-        elif action == "restore" and not self.room_has_saved_state:
-            trigger_message += " The first automatic empty shutdown will learn the setup to restore."
-        self.room_arrival_hint.setText(trigger_message)
+            "hosted_guests": (
+                "A recognized person starts the room session. Their unknown guests remain permitted after the host leaves, until everyone from that occupied session has left."
+            ),
+        }[mode]
+        if not self.room_has_saved_state:
+            message += " The first automatic shutdown will learn the setup to restore."
+        self.room_access_hint.setText(message)
         self._update_room_automation_summary()
 
     def _update_room_automation_summary(self, *_args: Any) -> None:
         enabled = self.room_automation_enabled.isChecked()
-        shutdown = self.room_shutdown_enabled.isChecked()
         minutes = self.room_empty_minutes.value()
-        trigger = str(self.room_arrival_trigger.currentData() or "presence")
-        action = str(self.room_arrival_action.currentData() or "none")
+        mode = str(self.room_access_mode.currentData() or "open")
 
         available = self.remote is not None
-        timeout_enabled = available and shutdown
         for widget in (
             self.room_empty_minutes,
             self.room_timeout_down,
             self.room_timeout_up,
         ):
-            widget.setEnabled(timeout_enabled)
-        self.room_arrival_trigger.setEnabled(available and action != "none")
+            widget.setEnabled(available)
+        self.room_access_mode.setEnabled(available)
 
-        if shutdown:
-            delay = "3 seconds" if minutes == 0 else f"{minutes} minute{'s' if minutes != 1 else ''}"
-            empty_sentence = (
-                f"After the room stays empty for {delay}, turn off both lights and the AC."
-            )
-        else:
-            empty_sentence = "Do not change devices when the room becomes empty."
-
-        trigger_text = {
-            "presence": "anyone is inside or enters",
-            "known": "a recognized person is inside or enters",
-        }[trigger]
-        action_text = {
-            "none": "Do nothing automatically when someone returns.",
-            "restore": "restore the setup saved before shutdown",
-            "lights": "turn both lights on and leave the AC unchanged",
-            "lights_ac": "turn both lights and the AC on",
-        }[action]
-        arrival_sentence = (
-            action_text
-            if action == "none"
-            else f"When {trigger_text}, {action_text}."
-        )
+        delay = "3 seconds" if minutes == 0 else f"{minutes} minute{'s' if minutes != 1 else ''}"
+        mode_text = {
+            "open": "anyone inside is permitted",
+            "recognized_only": "a recognized occupant is required",
+            "hosted_guests": "a recognized host permits the occupied session",
+        }[mode]
         prefix = "ACTIVE" if enabled else "PAUSED"
         self.room_automation_summary.setText(
-            f"{prefix}  ·  {empty_sentence} {arrival_sentence}"
+            f"{prefix}  ·  {mode_text}. After {delay} without permitted occupancy, save the room setup and switch both lights and AC off; restore it when access becomes active again."
         )
 
     def _mark_room_ac_dirty(self, *_args: Any) -> None:
@@ -2960,10 +2904,8 @@ class DesktopWindow(QMainWindow):
             return
         payload = {
             "enabled": self.room_automation_enabled.isChecked(),
-            "shutdown_when_empty": self.room_shutdown_enabled.isChecked(),
             "empty_minutes": self.room_empty_minutes.value(),
-            "arrival_trigger": str(self.room_arrival_trigger.currentData()),
-            "arrival_action": str(self.room_arrival_action.currentData()),
+            "access_mode": str(self.room_access_mode.currentData()),
         }
         self.room_automation_apply.setEnabled(False)
 
