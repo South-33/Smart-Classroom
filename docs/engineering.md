@@ -68,7 +68,7 @@ Browser guidance is latest-only: preload the guide, warm MediaPipe before enabli
 
 Media preload events are hints, not enrollment gates. Name submission remains immediate; only starting capture waits for a composited camera frame and a warmed tracker. Camera permission and model download have bounded, visible failure paths, and late camera streams are stopped.
 
-The browser down-pose target is intentionally a mild -20 to -14 degrees; the Jetson SCRFD plausibility band remains -34 to -10 degrees because the same frame can shift several degrees across MediaPipe and SCRFD runtimes.
+Browser pose gates leave deliberate margin inside Jetson SCRFD acceptance because the same frame can shift several degrees across MediaPipe and SCRFD runtimes. In particular, the partial turns use ±20-30 degrees in the browser versus ±14-30 on Jetson, while the comfortable down target remains -20 to -14 in the browser versus the broader -34 to -10 Jetson plausibility band.
 
 Convex and R2 verify source media before the local identity store changes. If the processing derivative is missing, corrupt, unsupported, or fails enrollment quality, the Jetson retries once from the verified source image.
 

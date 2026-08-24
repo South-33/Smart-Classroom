@@ -180,8 +180,8 @@ const POSE_GUIDE_PATHS: Record<PoseBucket, StaticGuidePath[]> = {
 
 const POSE_TARGETS: PoseTarget[] = [
   { bucket: "frontal", title: "Look straight", instruction: "Face the guide and hold still", yaw: [-12, 12], pitch: [-14, 14], roll: [-10, 10] },
-  { bucket: "left_34", title: "Turn partly left", instruction: "Match a three-quarter left turn", yaw: [-30, -14], pitch: [-16, 16], roll: [-12, 12] },
-  { bucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn", yaw: [14, 30], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "left_34", title: "Turn partly left", instruction: "Match a three-quarter left turn", yaw: [-30, -20], pitch: [-16, 16], roll: [-12, 12] },
+  { bucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn", yaw: [20, 30], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "left", title: "Turn left", instruction: "Use a deeper left turn", yaw: [-58, -38], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "right", title: "Turn right", instruction: "Use a deeper right turn", yaw: [38, 58], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [16, 28], roll: [-12, 12] },

@@ -17,6 +17,7 @@ import {
   isEnrollmentTerminal,
   isEnrollmentWaitingForWorker,
   userFacingEnrollmentError,
+  userFacingEnrollmentRejection,
 } from "./enrollment/domain";
 import { requestCameraStream, waitForFirstCameraFrame } from "./enrollment/camera";
 import { shouldAnalyzeMediaFrame } from "./enrollment/framePacing";
@@ -346,9 +347,9 @@ function sweepPoseMatches(result: FaceGuidanceResult): SweepPoseMatch[] {
     },
     {
       bucket: "left_34" as const,
-      match: yaw >= -30 && yaw <= -14 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
+      match: yaw >= -30 && yaw <= -20 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
       poseScore: weightedPoseScore(
-        [centeredRangeCloseness(yaw, [-30, -14]), 0.65],
+        [centeredRangeCloseness(yaw, [-30, -20]), 0.65],
         [neutralAxisCloseness(pitch, 16), 0.25],
         [neutralAxisCloseness(roll, 12), 0.1],
       ),
@@ -364,9 +365,9 @@ function sweepPoseMatches(result: FaceGuidanceResult): SweepPoseMatch[] {
     },
     {
       bucket: "right_34" as const,
-      match: yaw >= 14 && yaw <= 30 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
+      match: yaw >= 20 && yaw <= 30 && pitch >= -16 && pitch <= 16 && roll >= -12 && roll <= 12,
       poseScore: weightedPoseScore(
-        [centeredRangeCloseness(yaw, [14, 30]), 0.65],
+        [centeredRangeCloseness(yaw, [20, 30]), 0.65],
         [neutralAxisCloseness(pitch, 16), 0.25],
         [neutralAxisCloseness(roll, 12), 0.1],
       ),
@@ -822,6 +823,7 @@ function StudentCapture({
   const analysisCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastAnalyzedMediaTimeRef = useRef(-1);
+  const lastGuidanceUiUpdateRef = useRef(-Infinity);
   const guidanceFailureCountRef = useRef(0);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const captureFlashTimeoutRef = useRef<number | null>(null);
@@ -966,16 +968,20 @@ function StudentCapture({
       });
       onHostedSessionReset?.();
     } else if (hostedSessionStatus.status === "failed" || hostedSessionStatus.status === "canceled") {
+      const rejectionReason = hostedSessionStatus.latestRejectionReason?.trim();
       setUploadProgress({
         phase: "failed",
         message: hostedSessionStatus.status === "canceled" ? "Enrollment was canceled" : "Couldn't finish saving",
         current: hostedSessionStatus.acceptedCount,
         total: hostedSessionStatus.targetCount,
+        detail: rejectionReason,
       });
       setError(
         hostedSessionStatus.status === "canceled"
           ? "This enrollment was canceled. Please retry saving."
-          : "We couldn't finish saving this enrollment. Please retry saving.",
+          : rejectionReason
+            ? userFacingEnrollmentRejection(rejectionReason)
+            : "We couldn't finish saving this enrollment. Please retry saving.",
       );
       onHostedSessionReset?.();
     }
@@ -1241,6 +1247,7 @@ function StudentCapture({
     previousLandmarksRef.current = null;
     stableSinceRef.current = null;
     lastAnalyzedMediaTimeRef.current = -1;
+    lastGuidanceUiUpdateRef.current = -Infinity;
     guidanceFailureCountRef.current = 0;
     setSweepLiveBucket(null);
     sweepAllCapturedSinceRef.current = null;
@@ -1394,7 +1401,12 @@ function StudentCapture({
 
     previousLandmarksRef.current = analysis.landmarks;
     stableSinceRef.current = analysis.stableSince;
-    setGuidance(analysis.result);
+    // Keep the canvas tracker at the full analysis rate without forcing React
+    // to reconcile a large landmark payload for every camera frame on phones.
+    if (now - lastGuidanceUiUpdateRef.current >= 1000 / 15) {
+      lastGuidanceUiUpdateRef.current = now;
+      setGuidance(analysis.result);
+    }
 
     if (ux === "sweep") {
       if (!uploadingRef.current) {
@@ -1859,15 +1871,19 @@ function StudentCapture({
           </div>
         )}
 
-        {/* Infrastructure/save failures preserve completed capture state so the user can retry without repeating poses. */}
+        {/* Upload failures preserve captures; deterministic pose rejections require a fresh scan. */}
         {error && (
           <div className="sweep-error-overlay">
             <div className="error-card">
               <div className="error-icon">✕</div>
-              <h2>{uploadProgress.phase === "failed" && acceptedFrameCount >= TARGET_FRAME_COUNT ? "Couldn't finish saving" : "Enrollment needs attention"}</h2>
-              <p>{uploadProgress.phase === "failed" && acceptedFrameCount >= TARGET_FRAME_COUNT ? "Your captured poses are still here. Retry saving without repeating the sweep." : error}</p>
+              <h2>{session?.latest_rejection_reason ? "One pose needs another scan" : uploadProgress.phase === "failed" && acceptedFrameCount >= TARGET_FRAME_COUNT ? "Couldn't finish saving" : "Enrollment needs attention"}</h2>
+              <p>{session?.latest_rejection_reason ? error : uploadProgress.phase === "failed" && acceptedFrameCount >= TARGET_FRAME_COUNT ? "Your captured poses are still here. Retry saving without repeating the sweep." : error}</p>
               <button
                 onClick={() => {
+                  if (session?.latest_rejection_reason) {
+                    startCapture();
+                    return;
+                  }
                   if (uploadProgress.phase === "failed" && acceptedFrameCount >= TARGET_FRAME_COUNT) {
                     setError(null);
                     setSession(null);
@@ -1881,7 +1897,7 @@ function StudentCapture({
                 }}
                 className="error-btn"
               >
-                {uploadProgress.phase === "failed" && acceptedFrameCount >= TARGET_FRAME_COUNT ? "Retry Save" : "Try Again"}
+                {session?.latest_rejection_reason ? "Retake Face Scan" : uploadProgress.phase === "failed" && acceptedFrameCount >= TARGET_FRAME_COUNT ? "Retry Save" : "Try Again"}
               </button>
             </div>
           </div>

@@ -5,6 +5,7 @@ import {
   isEnrollmentTerminal,
   isEnrollmentWaitingForWorker,
   userFacingEnrollmentError,
+  userFacingEnrollmentRejection,
 } from "./domain";
 
 describe("enrollment domain", () => {
@@ -21,6 +22,12 @@ describe("enrollment domain", () => {
     expect(classifyEnrollmentError("Enrollment processing failed")).toBe("processing");
     expect(userFacingEnrollmentError("Upload failed for photo 2", "fallback")).toContain("connection");
     expect(userFacingEnrollmentError("unexpected", "fallback")).toBe("fallback");
+  });
+
+  it("explains final pose rejection without suggesting the same upload again", () => {
+    expect(userFacingEnrollmentRejection("Turn slightly more left for left_34 prompt"))
+      .toContain("Turn slightly more left");
+    expect(userFacingEnrollmentRejection()).toContain("repeat the face scan");
   });
 
   it("does not reuse a session when an immutable request changes", () => {

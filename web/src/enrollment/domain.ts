@@ -49,3 +49,9 @@ export function userFacingEnrollmentError(message: string, fallback: string): st
       return fallback;
   }
 }
+
+export function userFacingEnrollmentRejection(reason?: string): string {
+  const detail = reason?.trim();
+  if (!detail) return "One captured pose did not pass the final check. Please repeat the face scan.";
+  return `One captured pose did not pass the final check: ${detail}. Please repeat the face scan.`;
+}
