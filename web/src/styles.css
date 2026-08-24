@@ -267,15 +267,14 @@ button:focus-visible, input:focus-visible {
 }
 .student-video {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  inset: 0;
   width: 100%;
   height: 100%;
   max-width: none;
   display: block;
   object-fit: cover;
   object-position: center;
-  transform: translate(-50%, -50%) scaleX(-1);
+  transform: scaleX(-1);
 }
 .camera-scrim {
   position: absolute;

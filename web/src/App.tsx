@@ -13,17 +13,12 @@ import {
   type PoseTarget,
   type GuidePath,
 } from "./faceGuidance";
-import { fitCameraPreview } from "./enrollment/cameraPreview";
-import {
-  advanceSweepConfirmation,
-  EMPTY_SWEEP_CONFIRMATION,
-  type SweepConfirmation,
-} from "./enrollment/sweepConfirmation";
 import {
   isEnrollmentTerminal,
   isEnrollmentWaitingForWorker,
   userFacingEnrollmentError,
 } from "./enrollment/domain";
+import { shouldAnalyzeMediaFrame } from "./enrollment/framePacing";
 
 type CoverageBucket = {
   bucket: string;
@@ -168,13 +163,14 @@ const CONVEX_URL = cleanEnvValue(import.meta.env.VITE_CONVEX_URL);
 const ENROLLMENT_STORAGE = cleanEnvValue(import.meta.env.VITE_ENROLLMENT_STORAGE);
 const convexClient = CONVEX_URL ? new ConvexReactClient(CONVEX_URL) : null;
 const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
+  // These are preferences, not requirements. Browsers can select the best
+  // supported resolution and frame rate for each phone or webcam.
   video: {
     facingMode: "user",
     width: { ideal: 1920 },
     height: { ideal: 1080 },
-    frameRate: { ideal: 30, max: 30 },
-    resizeMode: "none",
-  } as MediaTrackConstraints & { resizeMode?: "none" },
+    frameRate: { ideal: 60 },
+  },
   audio: false,
 };
 const ENROLLMENT_JPEG_QUALITY = 0.96;
@@ -197,8 +193,6 @@ const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
 const SWEEP_BUCKET_ORDER: PoseBucket[] = ["left", "left_34", "frontal", "right_34", "right", "up", "down"];
 const SWEEP_MIN_BLUR_SCORE = 55;
 const SWEEP_FINAL_SELECTION_GRACE_MS = 500;
-const GUIDANCE_INTERVAL_MS = 1000 / 15;
-const SWEEP_MAX_STABILITY = 0.014;
 const SWEEP_REPLACEMENT_SCORE_DELTA = 2_000_000;
 type SweepPoseMatch = { bucket: PoseBucket; poseScore: number };
 
@@ -837,7 +831,7 @@ function StudentCapture({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const analysisCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
-  const lastGuidanceRunRef = useRef(0);
+  const lastAnalyzedMediaTimeRef = useRef(-1);
   const guidanceFailureCountRef = useRef(0);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const captureFlashTimeoutRef = useRef<number | null>(null);
@@ -855,7 +849,6 @@ function StudentCapture({
   const sweepMetadataRef = useRef<Record<string, FaceGuidanceResult>>({});
   const sweepTimestampMsRef = useRef<Record<string, number>>({});
   const sweepAllCapturedSinceRef = useRef<number | null>(null);
-  const sweepConfirmationRef = useRef<SweepConfirmation>(EMPTY_SWEEP_CONFIRMATION);
   const audioContextRef = useRef<AudioContext | null>(null);
   const onboardingVideoRef = useRef<HTMLVideoElement | null>(null);
   const trackerWarmedRef = useRef(false);
@@ -893,7 +886,6 @@ function StudentCapture({
     sweepMetadataRef.current = {};
     sweepTimestampMsRef.current = {};
     sweepAllCapturedSinceRef.current = null;
-    sweepConfirmationRef.current = EMPTY_SWEEP_CONFIRMATION;
     setSweepCapturedBuckets([]);
     setSweepLiveBucket(null);
 
@@ -1053,28 +1045,6 @@ function StudentCapture({
             : "idle";
 
   useEffect(() => {
-    const video = videoRef.current;
-    const container = cameraRef.current;
-    if (!video || !container) return;
-
-    const fit = () => fitCameraPreview(video, container);
-    const observer = new ResizeObserver(fit);
-    observer.observe(container);
-    video.addEventListener("loadedmetadata", fit);
-    video.addEventListener("resize", fit);
-    window.addEventListener("resize", fit);
-    window.visualViewport?.addEventListener("resize", fit);
-    fit();
-    return () => {
-      observer.disconnect();
-      video.removeEventListener("loadedmetadata", fit);
-      video.removeEventListener("resize", fit);
-      window.removeEventListener("resize", fit);
-      window.visualViewport?.removeEventListener("resize", fit);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!cameraReady || !modelReady || trackerWarmedRef.current) return;
     const video = videoRef.current;
     const landmarker = landmarkerRef.current;
@@ -1159,7 +1129,6 @@ function StudentCapture({
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
-        if (cameraRef.current) fitCameraPreview(videoRef.current, cameraRef.current);
       }
       const [videoTrack] = stream.getVideoTracks();
       setCameraMode(videoTrack ? formatCameraMode(videoTrack.getSettings(), videoRef.current) : "Camera ready");
@@ -1194,11 +1163,15 @@ function StudentCapture({
     rafRef.current = window.requestAnimationFrame((displayNow) => {
       rafRef.current = null;
       if (!capturingRef.current) return;
-      if (displayNow - lastGuidanceRunRef.current < GUIDANCE_INTERVAL_MS) {
+      // Paint timing is reliable across browser pause/resume. Media time keeps
+      // inference tied to real camera frames. Keep the live video native while
+      // avoiding duplicate work above the tracker's smooth 30 FPS target.
+      const mediaTime = videoRef.current?.currentTime ?? -1;
+      if (!shouldAnalyzeMediaFrame(mediaTime, lastAnalyzedMediaTimeRef.current)) {
         scheduleGuidanceLoop();
         return;
       }
-      lastGuidanceRunRef.current = displayNow;
+      lastAnalyzedMediaTimeRef.current = mediaTime;
       void guidanceLoop(displayNow)
         .then(() => {
           if (guidanceFailureCountRef.current >= 12) setError(null);
@@ -1268,9 +1241,8 @@ function StudentCapture({
     activeStepIndexRef.current = 0;
     previousLandmarksRef.current = null;
     stableSinceRef.current = null;
-    lastGuidanceRunRef.current = 0;
+    lastAnalyzedMediaTimeRef.current = -1;
     guidanceFailureCountRef.current = 0;
-    sweepConfirmationRef.current = EMPTY_SWEEP_CONFIRMATION;
     setSweepLiveBucket(null);
     sweepAllCapturedSinceRef.current = null;
     startedAtRef.current = Date.now();
@@ -1432,15 +1404,7 @@ function StudentCapture({
         const match = matches[0] ?? null;
         setSweepLiveBucket(match?.bucket ?? null);
 
-        const confirmation = advanceSweepConfirmation(
-          sweepConfirmationRef.current,
-          match?.bucket ?? null,
-          now,
-          res.stability <= SWEEP_MAX_STABILITY,
-        );
-        sweepConfirmationRef.current = confirmation.state;
-
-        if (match && confirmation.confirmed) {
+        if (match) {
           const alreadyCaptured = Boolean(sweepMetadataRef.current[match.bucket]);
           const frameScore = sweepFrameScore(match, res);
           const currentBestScore = sweepBestScoresRef.current[match.bucket] ?? -999999;
