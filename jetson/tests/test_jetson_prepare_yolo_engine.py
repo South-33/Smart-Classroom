@@ -60,6 +60,7 @@ def test_tracked_config_owns_the_live_jetson_camera_policy() -> None:
     assert outside["uvc_controls"]["exposure_time_absolute"] == 80
     assert outside["uvc_controls"]["gain"] == 300
     assert outside["adaptive_exposure"]["max_shutter_exposure"] == 180
+    assert outside["adaptive_exposure"]["scene_target_luma"] == 235
     assert outside["adaptive_exposure"]["exposure_response_power"] == 1.639372
 
 

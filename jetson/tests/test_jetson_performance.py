@@ -198,6 +198,42 @@ def test_gpu_profile_can_be_selected_from_environment(monkeypatch, tmp_path: Pat
     assert lease.release() is True
 
 
+def test_cpu_max_can_be_selected_from_environment(monkeypatch, tmp_path: Path) -> None:
+    helper = tmp_path / "helper"
+    helper.write_text("installed", encoding="utf-8")
+    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
+    monkeypatch.setenv(jetson_performance.CPU_MAX_ENV, "1497600")
+    monkeypatch.setattr(jetson_performance, "jetson_power_snapshot", lambda: {"board_power_w": 10.0})
+    monkeypatch.setattr(jetson_performance, "jetson_thermal_snapshot", lambda: {})
+    calls: list[list[str]] = []
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(jetson_performance.subprocess, "run", fake_run)
+    lease = jetson_performance.JetsonPerformanceLease(helper=helper, enabled=True)
+
+    assert lease.cpu_max_khz == 1_497_600
+    assert lease.acquire() is True
+    assert calls[2] == [
+        "sudo", "-n", str(helper), "cpu-set", "--owner-pid", str(lease.owner_pid),
+        "--max-khz", "1497600",
+    ]
+    assert lease.release() is True
+
+
+def test_cpu_max_environment_rejects_unsupported_frequency(monkeypatch) -> None:
+    monkeypatch.setenv(jetson_performance.CPU_MAX_ENV, "1500000")
+
+    try:
+        jetson_performance.JetsonPerformanceLease(enabled=True)
+    except ValueError as error:
+        assert "supported frequencies" in str(error)
+    else:
+        raise AssertionError("unsupported CPU maximum should fail during configuration")
+
+
 def test_default_lease_holds_fixed_boost_regardless_of_person_activity(monkeypatch, tmp_path: Path) -> None:
     helper = tmp_path / "helper"
     helper.write_text("installed", encoding="utf-8")

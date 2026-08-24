@@ -18,6 +18,7 @@ DEFAULT_HELPER = Path("/usr/local/sbin/smartcampus-jetson-performance")
 HELPER_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE_HELPER"
 ENABLE_ENV = "SMARTCAMPUS_JETSON_PERFORMANCE"
 GPU_PROFILE_ENV = "SMARTCAMPUS_JETSON_GPU_PROFILE"
+CPU_MAX_ENV = "SMARTCAMPUS_JETSON_CPU_MAX_KHZ"
 _TRUE_VALUES = {"1", "true", "yes", "on"}
 DEFAULT_OC_COUNTER_ROOT = Path("/sys/class/hwmon")
 MAX_BOARD_POWER_W = 25.0
@@ -32,6 +33,14 @@ GPU_PROFILE_RANGES = {
     "adaptive": (816, 918, None),
     "adaptive-wmark": (816, 918, "tegra_wmark"),
     "adaptive-ondemand": (816, 918, "simple_ondemand"),
+}
+CPU_MAX_FREQUENCIES_KHZ = {
+    1_344_000,
+    1_420_800,
+    1_497_600,
+    1_574_400,
+    1_651_200,
+    1_728_000,
 }
 
 
@@ -74,7 +83,17 @@ class JetsonPerformanceLease:
                 "initial_gpu_profile is not a supported fixed/adaptive GPU profile"
             )
         self.initial_gpu_profile = profile
-        self.cpu_max_khz = None if cpu_max_khz is None else int(cpu_max_khz)
+        configured_cpu_max = os.environ.get(CPU_MAX_ENV, "").strip()
+        selected_cpu_max = cpu_max_khz
+        if selected_cpu_max is None and configured_cpu_max:
+            try:
+                selected_cpu_max = int(configured_cpu_max)
+            except ValueError as error:
+                raise ValueError(f"{CPU_MAX_ENV} must be an integer frequency in kHz") from error
+        if selected_cpu_max is not None and int(selected_cpu_max) not in CPU_MAX_FREQUENCIES_KHZ:
+            supported = ", ".join(str(value) for value in sorted(CPU_MAX_FREQUENCIES_KHZ))
+            raise ValueError(f"CPU max must be one of these supported frequencies in kHz: {supported}")
+        self.cpu_max_khz = None if selected_cpu_max is None else int(selected_cpu_max)
         self._overcurrent_paths = overcurrent_paths
         self._overcurrent_baseline: int | None = None
         self._monitor_stop = threading.Event()

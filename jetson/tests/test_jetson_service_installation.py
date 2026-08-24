@@ -30,6 +30,7 @@ def test_telemetry_service_is_bounded_and_precedes_engine() -> None:
     assert "SMARTCAMPUS_JETSON_PERFORMANCE_HOLD" not in installer
     assert "--engine-only" in installer
     assert "Environment=SMARTCAMPUS_JETSON_GPU_PROFILE=turbo" in installer
+    assert "Environment=SMARTCAMPUS_JETSON_CPU_MAX_KHZ=1497600" in installer
     assert 'if [[ "$restart_clients" -eq 1 ]]' in installer
 
 

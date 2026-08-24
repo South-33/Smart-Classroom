@@ -83,7 +83,7 @@ Current policy:
 | Gain range | `100..16000` |
 | Normal shutter target | `80` or 8 ms |
 | Manual shutter ceiling | `180` or 18 ms |
-| Background p25 target | `225` |
+| Background p25 target | `235` |
 | Post-write settle | `0.2 s` |
 | Background clipping brake | starts at `68%` |
 

@@ -148,7 +148,7 @@ python jetson/hardware/camera_diagnostics.py --config config.json
 
 `jetson/runtime-contract.json` pins the complete software boundary qualified on the appliance, including L4T, Python, system OpenCV with GStreamer, NVIDIA runtimes, and application packages. An intentional platform or package upgrade must update that file only after the normal camera, replay, capacity, and soak gates pass; do not repair a mismatch by installing generic PyPI OpenCV or ONNX Runtime wheels.
 
-The qualified production profile is:
+The current production profile is:
 
 | Setting | Value |
 | --- | --- |
@@ -156,16 +156,18 @@ The qualified production profile is:
 | fan | `nvfancontrol` cool profile |
 | GPU | fixed 918 MHz |
 | EMC | 3199 MHz |
-| CPU | `performance` governor with reversible 1728 MHz max while the lease is active |
+| CPU | `performance` governor with reversible 1497.6 MHz max while the lease is active |
 | engine memory | 6 GiB high, 6.5 GiB max |
 | allocator | `MALLOC_ARENA_MAX=2` |
 | PyTorch CUDA allocator | `garbage_collection_threshold:0.80,max_split_size_mb:128` |
 
-The runtime lease restores the exact previous CPU state when it exits. OC3 handling is deliberately staged so one electrical transient cannot throw the GPU back onto low DVFS clocks while the engine is still busy: the first new OC3 drops 918 -> 816 MHz, the second drops 816 -> the qualified fixed 612 MHz baseline, and a third new OC3 restores the full pre-lease clock state. CPU/EMC stay leased through the 816 and 612 MHz stages. The lease also restores immediately if sampled board input exceeds 25 W or CPU/GPU temperature reaches 70 C.
+The CPU ceiling deliberately preserves the 918 MHz GPU point that controls detector/pose/recognition latency while leaving transient rail-current headroom for CPU-side capture, tracking, IPC, and event-recording bursts. Stock 25 W mode capped the CPU at 1344 MHz; 1497.6 MHz is still above stock without combining the independently tested 1728 MHz CPU and 918 MHz GPU maxima. The runtime lease restores the exact previous CPU state when it exits.
+
+OC3 handling is deliberately staged so one electrical transient cannot throw the GPU back onto low DVFS clocks while the engine is still busy: the first new OC3 drops 918 -> 816 MHz, the second drops 816 -> the qualified fixed 612 MHz baseline, and a third new OC3 restores the full pre-lease clock state. CPU/EMC stay leased through the 816 and 612 MHz stages. The lease also restores immediately if sampled board input exceeds 25 W or CPU/GPU temperature reaches 70 C.
 
 Do not use the MAXN_SUPER-only 1020 MHz GPU point in production. It was faster on ordinary hard replay but added six OC3 events in the 30-track, 12-pose, 6-face hard-limit stress. Fixed 918 MHz completed the same 100-iteration stress without a new OC3.
 
-Real production has still tripped OC3 at fixed 918 MHz even while sampled board power was only about 12 W and thermals were moderate, so the trigger is transient rail current, not sustained load. Canonical replay and the hard-limit capacity stress never reproduce it; only live traffic has. Each trip latches the engine to 816 MHz until the next engine restart, which is accepted: after the prepared pose grid input path, 816 MHz still meets every throughput and latency gate. Auto-recovery from the latch was considered and rejected for now; see the decision table in `docs/engineering.md`.
+Real production tripped OC3 under the former 1728 MHz CPU + 918 MHz GPU profile even while sampled board power was only about 12 W and thermals were moderate, so the trigger is transient rail current, not sustained load. The two preserved live transitions align with event recording plus multi-person pose/recognition activity; canonical replay and hard-limit capacity stress never reproduced that exact overlap. The 1497.6 CPU + 918 GPU candidate completed an initial 15-minute live trial with OC3 unchanged at 33, no restart, 58.5 C maximum temperature, 12.261 W maximum sampled board power, 9.23 ms final detector-call p50, and 60 combined FPS final median. This is evidence for the balance, not a substitute for the normal long soak. If a trip recurs, the first event still latches the engine to the accepted 816 MHz fallback. Auto-recovery from that latch remains rejected; see the decision table in `docs/engineering.md`.
 
 Do not use `torch.cuda.empty_cache()` or full garbage collection in the frame loop as a memory fix.
 
