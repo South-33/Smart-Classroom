@@ -44,6 +44,26 @@ class _TerminalWindow(QWidget):
         super().keyPressEvent(event)
 
 
+def _fullscreen_size(
+    app: QApplication,
+    fallback_width: int,
+    fallback_height: int,
+) -> tuple[int, int]:
+    """Use the active X11 screen for the physical fullscreen terminal.
+
+    The panel is rotated by xrandr, so its logical Qt geometry is not the
+    unrotated mode stored in terminal.env. Falling back keeps headless and
+    unusual window-manager sessions usable.
+    """
+    screen = app.primaryScreen()
+    if screen is None:
+        return fallback_width, fallback_height
+    geometry = screen.geometry()
+    if geometry.width() <= 0 or geometry.height() <= 0:
+        return fallback_width, fallback_height
+    return geometry.width(), geometry.height()
+
+
 def run_terminal(
     *,
     ipc_dir: Path,
@@ -63,6 +83,10 @@ def run_terminal(
     window.setStyleSheet("background: black;")
     window.setFocusPolicy(Qt.StrongFocus)
 
+    requested_width, requested_height = width, height
+    if fullscreen:
+        width, height = _fullscreen_size(app, width, height)
+
     layout = QVBoxLayout(window)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(0)
@@ -78,10 +102,12 @@ def run_terminal(
     window.activateWindow()
     window.setFocus()
     logger.info(
-        "Terminal attached to %s at %dx%d; Esc or q closes only this client",
+        "Terminal attached to %s at %dx%d (requested %dx%d); Esc or q closes only this client",
         ipc_dir,
         width,
         height,
+        requested_width,
+        requested_height,
     )
 
     refresh_interval_ms = max(16, round(1000.0 / max(1.0, min(60.0, refresh_fps))))

@@ -80,6 +80,8 @@ def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> N
     )
 
     assert "gnome-software-service.desktop" in installer
+    assert "update-notifier.desktop" in installer
+    assert "ubuntu-advantage-notification.desktop" in installer
     assert "tracker-miner-fs-3.desktop" in installer
     assert "org.gnome.Evolution-alarm-notify.desktop" in installer
     assert "disable --now tracker-miner-fs-3.service" in installer
@@ -93,6 +95,8 @@ def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> N
     assert "mask --now packagekit.service fwupd.service" in installer
     assert "NetworkManager" in installer
     assert "tailscaled" in installer
+    assert "no-show-notifications true" in installer
+    assert "download-updates-notify false" in installer
 
 
 def test_desktop_app_runs_as_a_normal_window() -> None:

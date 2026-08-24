@@ -29,6 +29,8 @@ autostart_dir="$HOME/.config/autostart"
 mkdir -p "$autostart_dir"
 for desktop_entry in \
   gnome-software-service.desktop \
+  update-notifier.desktop \
+  ubuntu-advantage-notification.desktop \
   tracker-miner-fs-3.desktop \
   org.gnome.Evolution-alarm-notify.desktop; do
   cat >"$autostart_dir/$desktop_entry" <<'EOF'
@@ -39,6 +41,20 @@ done
 systemctl --user disable --now tracker-miner-fs-3.service >/dev/null 2>&1 || true
 pkill -f '^/usr/bin/gnome-software --gapplication-service$' 2>/dev/null || true
 pkill -f '^/usr/libexec/evolution-data-server/evolution-alarm-notify$' 2>/dev/null || true
+
+# Updates remain available through apt/SSH, but a kiosk should not place an
+# Ubuntu update banner over the physical terminal. Keep this scoped to the
+# update applications; other desktop notifications can still report faults.
+if command -v gsettings >/dev/null 2>&1; then
+  gsettings set com.ubuntu.update-notifier no-show-notifications true >/dev/null 2>&1 || true
+  gsettings set org.gnome.software download-updates-notify false >/dev/null 2>&1 || true
+  gsettings set \
+    org.gnome.desktop.notifications.application:/org/gnome/desktop/notifications/application/org-gnome-software/ \
+    show-banners false >/dev/null 2>&1 || true
+  gsettings set \
+    org.gnome.desktop.notifications.application:/org/gnome/desktop/notifications/application/update-manager/ \
+    show-banners false >/dev/null 2>&1 || true
+fi
 
 # Qualified on the dedicated 8 GiB Orin Nano appliance on 2026-08-18. None of
 # these services had an active SmartCampus role (no Docker containers,
@@ -213,8 +229,8 @@ rm -f "$settings_dir/kiosk.env"
 
 if [[ ! -f "$settings_dir/terminal.env" ]]; then
   cat >"$settings_dir/terminal.env" <<'EOF'
-# Logical application canvas. With xrandr output rotation=right, a 1024x600
-# panel normally becomes a 600x1024 logical screen.
+# Windowed fallback canvas. Fullscreen terminal mode derives its canvas from
+# the active rotated X11 screen, so this does not need to match the panel mode.
 SMARTCAMPUS_TERMINAL_WIDTH=600
 SMARTCAMPUS_TERMINAL_HEIGHT=1024
 SMARTCAMPUS_TERMINAL_REFRESH_FPS=30

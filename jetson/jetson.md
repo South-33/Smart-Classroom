@@ -44,9 +44,15 @@ The normal appliance runs these user services:
 | `smartcampus-engine.service` | cameras, inference, enrollment sync, passage state, IPC |
 | `smartcampus-recorder.service` | low-priority automatic recording from engine IPC |
 | `smartcampus-remote.service` | Tailscale UI bridge |
-| `smartcampus-terminal.service` | physical 1024x600 terminal UI |
+| `smartcampus-terminal.service` | physical terminal UI, auto-sized to the active rotated X11 screen |
 
 The engine is the only process allowed to own cameras or live models. Remote access, the terminal UI, recording, and telemetry are clients.
+
+The physical terminal runs fullscreen and takes its logical canvas from the
+active X11 screen after `xrandr` rotation. The width/height values in
+`~/.config/smartcampus/terminal.env` are only a windowed fallback. The deploy
+also disables Ubuntu/GNOME update banners for the kiosk session; updates are
+still available through normal `apt` maintenance over SSH.
 
 Install the laptop launcher once:
 
