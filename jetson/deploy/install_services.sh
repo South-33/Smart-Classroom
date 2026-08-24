@@ -54,6 +54,11 @@ if command -v gsettings >/dev/null 2>&1; then
   gsettings set \
     org.gnome.desktop.notifications.application:/org/gnome/desktop/notifications/application/update-manager/ \
     show-banners false >/dev/null 2>&1 || true
+  # The physical terminal is a kiosk: do not let a stale or newly introduced
+  # desktop notification paint over the application. Health remains available
+  # through SmartCampus telemetry, logs, and the remote UI.
+  gsettings set org.gnome.desktop.notifications show-banners false >/dev/null 2>&1 || true
+  gsettings set org.gnome.desktop.notifications show-in-lock-screen false >/dev/null 2>&1 || true
 fi
 
 # Qualified on the dedicated 8 GiB Orin Nano appliance on 2026-08-18. None of

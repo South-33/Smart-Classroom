@@ -97,6 +97,7 @@ def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> N
     assert "tailscaled" in installer
     assert "no-show-notifications true" in installer
     assert "download-updates-notify false" in installer
+    assert "org.gnome.desktop.notifications show-banners false" in installer
 
 
 def test_desktop_app_runs_as_a_normal_window() -> None:
