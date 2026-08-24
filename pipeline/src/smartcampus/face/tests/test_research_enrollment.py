@@ -28,7 +28,7 @@ def _guidance(bucket: str, *, trusted: bool = True) -> dict[str, object]:
         "right_34": (22.0, 0.0),
         "right": (44.0, 0.0),
         "vertical": (0.0, 22.0),
-        "down": (0.0, -22.0),
+        "down": (0.0, -17.0),
     }[bucket]
     return {
         "poseBucket": bucket,

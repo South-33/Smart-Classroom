@@ -185,7 +185,7 @@ const POSE_TARGETS: PoseTarget[] = [
   { bucket: "left", title: "Turn left", instruction: "Use a deeper left turn", yaw: [-58, -38], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "right", title: "Turn right", instruction: "Use a deeper right turn", yaw: [38, 58], pitch: [-16, 16], roll: [-12, 12] },
   { bucket: "up", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly", yaw: [-16, 16], pitch: [16, 28], roll: [-12, 12] },
-  { bucket: "down", title: "Lower chin", instruction: "Keep eyes visible with a modest chin drop", yaw: [-16, 16], pitch: [-28, -16], roll: [-12, 12] },
+  { bucket: "down", title: "Lower chin slightly", instruction: "Use a small, comfortable chin drop", yaw: [-16, 16], pitch: [-20, -14], roll: [-12, 12] },
 ];
 
 const HOLD_MS = 700;

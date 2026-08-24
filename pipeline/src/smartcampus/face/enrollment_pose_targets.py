@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-# Moderate vertical poses preserve eye visibility and remain distinct from the
-# frontal band. Keep these values aligned with web/src/faceGuidance.ts.
+# Moderate vertical poses preserve eye visibility. The downward target is
+# intentionally shallower because a deep chin tuck is uncomfortable and hides
+# more useful face geometry. Keep these values aligned with web/src/faceGuidance.ts.
 VERTICAL_PITCH_MIN_DEG = 16.0
 VERTICAL_PITCH_MAX_DEG = 28.0
-DOWN_PITCH_MIN_DEG = -VERTICAL_PITCH_MAX_DEG
-DOWN_PITCH_MAX_DEG = -VERTICAL_PITCH_MIN_DEG
+DOWN_PITCH_MIN_DEG = -20.0
+DOWN_PITCH_MAX_DEG = -14.0
 
 # Backend solvePnP pitch is intentionally a validation tolerance, not the
 # browser capture target. The exact same verified down frame measured -16.37

@@ -27,7 +27,7 @@ def _trusted_browser_guidance(bucket: str) -> dict[str, object]:
         "right_34": (22.0, 0.0),
         "right": (44.0, 0.0),
         "vertical": (0.0, 22.0),
-        "down": (0.0, -22.0),
+        "down": (0.0, -17.0),
     }[bucket]
     return {
         "poseBucket": bucket,
@@ -139,10 +139,10 @@ def test_hosted_vertical_pose_gate_uses_moderate_bounded_pitch() -> None:
         up["relativePitch"] = pitch
         assert hosted._browser_pose_metadata_trusted("vertical", up) is False
 
-    for pitch in (-28.0, -22.0, -16.0):
+    for pitch in (-20.0, -17.0, -14.0):
         down["relativePitch"] = pitch
         assert hosted._browser_pose_metadata_trusted("down", down) is True
-    for pitch in (-36.0, -28.1, -15.9):
+    for pitch in (-28.0, -20.1, -13.9):
         down["relativePitch"] = pitch
         assert hosted._browser_pose_metadata_trusted("down", down) is False
 

@@ -173,6 +173,34 @@ const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   },
   audio: false,
 };
+
+type FrameAwareVideo = HTMLVideoElement & {
+  requestVideoFrameCallback?: (callback: () => void) => number;
+};
+
+function waitForFirstCameraFrame(video: HTMLVideoElement): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const paintFallback = () => window.requestAnimationFrame(() => window.requestAnimationFrame(finish));
+    const fallbackId = window.setTimeout(paintFallback, 250);
+    const frameVideo = video as FrameAwareVideo;
+    if (frameVideo.requestVideoFrameCallback) {
+      frameVideo.requestVideoFrameCallback(() => {
+        window.clearTimeout(fallbackId);
+        finish();
+      });
+    } else {
+      window.clearTimeout(fallbackId);
+      paintFallback();
+    }
+  });
+}
+
 const ENROLLMENT_JPEG_QUALITY = 0.96;
 const ENROLLMENT_PROCESSING_MAX_SIDE = 720;
 const ENROLLMENT_PROCESSING_JPEG_QUALITY = 0.96;
@@ -187,7 +215,7 @@ const CAPTURE_STEPS: CaptureStep[] = [
   { ...POSE_TARGET_BY_BUCKET.right_34, id: "right-34-1", uploadBucket: "right_34", title: "Turn partly right", instruction: "Match a three-quarter right turn" },
   { ...POSE_TARGET_BY_BUCKET.right, id: "right-1", uploadBucket: "right", title: "Turn right", instruction: "Use a deeper right turn" },
   { ...POSE_TARGET_BY_BUCKET.up, id: "vertical-1", uploadBucket: "vertical", title: "Lift chin", instruction: "Keep eyes visible while lifting slightly" },
-  { ...POSE_TARGET_BY_BUCKET.down, id: "down-1", uploadBucket: "down", title: "Lower chin", instruction: "Keep eyes visible while lowering slightly" },
+  { ...POSE_TARGET_BY_BUCKET.down, id: "down-1", uploadBucket: "down", title: "Lower chin slightly", instruction: "Use a small, comfortable chin drop" },
 ];
 const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
 const SWEEP_BUCKET_ORDER: PoseBucket[] = ["left", "left_34", "frontal", "right_34", "right", "up", "down"];
@@ -1043,6 +1071,20 @@ function StudentCapture({
           : modelReady
             ? "ready"
             : "idle";
+  const entryReady = cameraReady
+    && modelReady
+    && trackerWarmed
+    && (ux !== "sweep" || guideVideoReady);
+
+  function confirmName() {
+    if (!studentId.trim() || !entryReady) return;
+    setNameConfirmed(true);
+    setError(null);
+    if (ux === "sweep" && onboardingVideoRef.current) {
+      onboardingVideoRef.current.currentTime = 0;
+      void onboardingVideoRef.current.play().catch(() => {});
+    }
+  }
 
   useEffect(() => {
     if (!cameraReady || !modelReady || trackerWarmedRef.current) return;
@@ -1129,6 +1171,11 @@ function StudentCapture({
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
+        await waitForFirstCameraFrame(videoRef.current);
+      }
+      if (requestId !== cameraRequestIdRef.current) {
+        acquiredStream.getTracks().forEach((track) => track.stop());
+        return;
       }
       const [videoTrack] = stream.getVideoTracks();
       setCameraMode(videoTrack ? formatCameraMode(videoTrack.getSettings(), videoRef.current) : "Camera ready");
@@ -1740,7 +1787,7 @@ function StudentCapture({
 
   return (
     <main className="student-shell">
-      <section className={`phone-camera ${captureTone}`} ref={cameraRef}>
+      <section className={`phone-camera ${captureTone} ${cameraReady ? "camera-ready" : "camera-loading"}`} ref={cameraRef}>
         <video ref={videoRef} className="student-video" muted playsInline />
         <div className="camera-scrim" />
         <div className="phone-topbar">
@@ -1777,29 +1824,33 @@ function StudentCapture({
         </div>
         {!nameConfirmed ? (
           <div className="name-gate">
-            <div>
-              <span>Name</span>
-              <input
-                value={studentId}
-                onChange={(event) => setStudentId(event.target.value)}
-                placeholder="Enter your name"
-                autoComplete="name"
-                autoFocus
-              />
-              <button
-                disabled={!studentId.trim()}
-                onClick={() => {
-                  setNameConfirmed(true);
-                  setError(null);
-                  if (ux === "sweep" && onboardingVideoRef.current) {
-                    onboardingVideoRef.current.currentTime = 0;
-                    void onboardingVideoRef.current.play().catch(() => {});
-                  }
-                }}
-              >
-                Continue
+            <form className="name-card" onSubmit={(event) => {
+              event.preventDefault();
+              confirmName();
+            }}>
+              <p className="name-brand">SmartCampus ID</p>
+              <div className="name-intro">
+                <h1>What’s your name?</h1>
+                <p>Your camera is preparing in the background so enrollment starts ready.</p>
+              </div>
+              <label>
+                <span>Name</span>
+                <input
+                  value={studentId}
+                  onChange={(event) => setStudentId(event.target.value)}
+                  placeholder="Enter your name"
+                  autoComplete="name"
+                  autoFocus
+                />
+              </label>
+              <p className={`camera-prep-status ${entryReady ? "ready" : "loading"}`} role="status">
+                <i aria-hidden="true" />
+                {entryReady ? "Ready to continue" : "Preparing enrollment…"}
+              </p>
+              <button type="submit" disabled={!studentId.trim() || !entryReady}>
+                {entryReady ? "Continue" : "Preparing…"}
               </button>
-            </div>
+            </form>
           </div>
         ) : null}
 

@@ -49,11 +49,11 @@ def test_vertical_targets_accept_moderate_pitch_and_reject_shallow_or_extreme_pi
     assert pitch_matches_vertical_target(15.9, "vertical") is False
     assert pitch_matches_vertical_target(28.1, "vertical") is False
 
-    assert pitch_matches_vertical_target(-28.0, "down") is True
-    assert pitch_matches_vertical_target(-22.0, "down") is True
-    assert pitch_matches_vertical_target(-16.0, "down") is True
-    assert pitch_matches_vertical_target(-28.1, "down") is False
-    assert pitch_matches_vertical_target(-15.9, "down") is False
+    assert pitch_matches_vertical_target(-20.0, "down") is True
+    assert pitch_matches_vertical_target(-17.0, "down") is True
+    assert pitch_matches_vertical_target(-14.0, "down") is True
+    assert pitch_matches_vertical_target(-20.1, "down") is False
+    assert pitch_matches_vertical_target(-13.9, "down") is False
 
 
 def test_backend_vertical_tolerance_contains_browser_target_without_becoming_unbounded() -> None:

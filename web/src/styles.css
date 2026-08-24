@@ -275,7 +275,9 @@ button:focus-visible, input:focus-visible {
   object-fit: cover;
   object-position: center;
   transform: scaleX(-1);
+  opacity: 0;
 }
+.phone-camera.camera-ready .student-video { opacity: 1; }
 .camera-scrim {
   position: absolute;
   inset: 0;
@@ -1079,32 +1081,56 @@ button:focus-visible, input:focus-visible {
   z-index: 6;
   inset: 0;
   display: grid;
-  place-items: end center;
+  place-items: center;
+  overflow-y: auto;
   padding:
     16px
     max(16px, env(safe-area-inset-right))
     max(16px, env(safe-area-inset-bottom))
     max(16px, env(safe-area-inset-left));
-  background: linear-gradient(180deg, rgba(0,0,0,.16), rgba(0,0,0,.82));
+  background:
+    radial-gradient(circle at 50% 0%, rgba(100, 242, 140, .10), transparent 38%),
+    #070909;
 }
-.name-gate div {
+.name-card {
   width: min(100%, 560px);
   display: grid;
-  gap: 10px;
-  padding: 14px;
+  gap: 18px;
+  padding: clamp(22px, 6vw, 34px);
   border: 1px solid rgba(255,255,255,.14);
-  border-radius: 16px;
-  background: rgba(10,10,10,.86);
-  backdrop-filter: blur(14px);
+  border-radius: 24px;
+  background: #101413;
+  box-shadow: 0 28px 80px rgba(0,0,0,.34);
 }
-.name-gate span {
+.name-brand {
+  margin: 0;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 950;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.name-intro { display: grid; gap: 8px; }
+.name-intro h1 {
+  margin: 0;
+  color: #fffaf0;
+  font-size: clamp(34px, 9vw, 52px);
+  line-height: 1;
+}
+.name-intro p {
+  margin: 0;
+  color: rgba(245,242,234,.68);
+  line-height: 1.5;
+}
+.name-card label { display: grid; gap: 8px; }
+.name-card label span {
   color: var(--muted);
   font-size: 11px;
   font-weight: 900;
   letter-spacing: .1em;
   text-transform: uppercase;
 }
-.name-gate input {
+.name-card input {
   min-height: 48px;
   border: 1px solid rgba(255,255,255,.16);
   border-radius: 12px;
@@ -1113,7 +1139,28 @@ button:focus-visible, input:focus-visible {
   background: rgba(255,255,255,.08);
   font-size: 16px;
 }
-.name-gate button {
+.camera-prep-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: -4px 0 0;
+  color: rgba(245,242,234,.62);
+  font-size: 13px;
+  font-weight: 750;
+}
+.camera-prep-status i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f5a524;
+  box-shadow: 0 0 14px rgba(245,165,36,.38);
+}
+.camera-prep-status.ready { color: rgba(223,255,230,.82); }
+.camera-prep-status.ready i {
+  background: var(--green);
+  box-shadow: 0 0 14px rgba(100,242,140,.42);
+}
+.name-card button {
   min-height: 46px;
   border: 0;
   border-radius: 999px;
@@ -1123,7 +1170,7 @@ button:focus-visible, input:focus-visible {
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-.name-gate button:disabled {
+.name-card button:disabled {
   opacity: .5;
 }
 
@@ -1162,9 +1209,7 @@ button:focus-visible, input:focus-visible {
   align-items: center;
   justify-content: space-between;
   padding: max(env(safe-area-inset-top, 24px), 24px) 24px max(env(safe-area-inset-bottom, 24px), 24px);
-  background: rgba(5, 7, 7, 0.55);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: #070909;
 }
 
 .sweep-video-wrapper {
