@@ -657,7 +657,7 @@ class DesktopWindow(QMainWindow):
         ac = QFrame(objectName="sectionCard")
         ac_layout = QFormLayout(ac)
         ac_layout.addRow(QLabel("Air conditioner", objectName="sectionTitle"))
-        self.room_ac_power = QPushButton("AC power\nOFF", objectName="roomToggle")
+        self.room_ac_power = QPushButton("AC power · OFF", objectName="roomToggle")
         self.room_ac_power.setCheckable(True)
         self.room_ac_temperature = QSpinBox()
         self.room_ac_temperature.setRange(16, 30)
@@ -712,7 +712,7 @@ class DesktopWindow(QMainWindow):
         automation = QFrame(objectName="sectionCard")
         automation_layout = QFormLayout(automation)
         automation_layout.addRow(QLabel("Energy automation", objectName="sectionTitle"))
-        self.room_automation_enabled = QCheckBox("Automation enabled")
+        self.room_automation_enabled = QCheckBox("Run these rules automatically")
         self.room_shutdown_enabled = QCheckBox("Turn everything off when empty")
         self.room_empty_minutes = QSpinBox()
         self.room_empty_minutes.setRange(1, 240)
@@ -744,7 +744,14 @@ class DesktopWindow(QMainWindow):
         self.room_arrival_hint.setWordWrap(True)
         self.room_automation_apply = QPushButton("Save automation", objectName="primaryButton")
         self.room_automation_apply.clicked.connect(self._apply_room_automation)
-        automation_layout.addRow("Automation", self.room_automation_enabled)
+        automation_layout.addRow("Master switch", self.room_automation_enabled)
+        automation_layout.addRow(
+            "",
+            QLabel(
+                "Off means manual control only. On means the Jetson runs the empty-room and arrival rules even after this app closes.",
+                objectName="hint",
+            ),
+        )
         automation_layout.addRow("Empty-room action", self.room_shutdown_enabled)
         automation_layout.addRow("Empty timeout", timeout_control)
         automation_layout.addRow("Arrival trigger", self.room_arrival_trigger)
@@ -2553,6 +2560,7 @@ class DesktopWindow(QMainWindow):
                     self.room_ac_power,
                     "AC power",
                     self.room_ac_power.isChecked(),
+                    single_line=True,
                 )
                 self.room_ac_temperature.setValue(int(ac.get("temperature", 23)))
                 self._select_combo_data(self.room_ac_mode, str(ac.get("mode") or "cool"))
@@ -2595,8 +2603,15 @@ class DesktopWindow(QMainWindow):
             combo.setCurrentIndex(index)
 
     @staticmethod
-    def _set_room_toggle_text(button: QPushButton, title: str, enabled: bool) -> None:
-        button.setText(f"{title}\n{'ON' if enabled else 'OFF'}")
+    def _set_room_toggle_text(
+        button: QPushButton,
+        title: str,
+        enabled: bool,
+        *,
+        single_line: bool = False,
+    ) -> None:
+        separator = " · " if single_line else "\n"
+        button.setText(f"{title}{separator}{'ON' if enabled else 'OFF'}")
 
     def _update_arrival_hint(self, *_args: Any) -> None:
         action = str(self.room_arrival_action.currentData() or "none")
@@ -2618,6 +2633,7 @@ class DesktopWindow(QMainWindow):
             self.room_ac_power,
             "AC power",
             self.room_ac_power.isChecked(),
+            single_line=True,
         )
         self.room_ac_apply.setText("Apply AC changes")
         self.room_status_label.setText("AC changes ready — press Apply")

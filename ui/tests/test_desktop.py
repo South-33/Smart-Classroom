@@ -131,6 +131,8 @@ def test_room_tab_renders_verified_devices_and_automation_policy(tmp_path: Path)
         assert window.room_light_checks["front"].isChecked() is True
         assert window.room_light_checks["back"].isChecked() is False
         assert window.room_ac_power.isChecked() is True
+        assert window.room_ac_power.text() == "AC power · ON"
+        assert "Run these rules automatically" in window.room_automation_enabled.text()
         assert window.room_ac_temperature.value() == 24
         assert window.room_ac_fan.currentData() == "high"
         assert window.room_automation_enabled.isChecked() is True
