@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 import math
@@ -18,6 +19,7 @@ GRID_GUTTER_PX = 6
 GRID_MAX_PEOPLE = 16
 GRID_PERSON_CONFIDENCE = 0.01
 GRID_MAX_DETECTIONS = 50
+GRID_RESIZE_WORKERS = 4
 
 
 @dataclass(slots=True)
@@ -81,6 +83,7 @@ def build_pose_grid(
     *,
     grid_size: int,
     grid: np.ndarray | None = None,
+    resize_executor: Executor | None = None,
 ) -> tuple[np.ndarray, list[PoseGridTileTransform]]:
     """Pack known-person crops from one or more camera frames into one square grid image."""
     count = len(samples)
@@ -93,6 +96,7 @@ def build_pose_grid(
     cell_width = grid_size // cols
     cell_height = grid_size // rows
     transforms: list[PoseGridTileTransform] = []
+    resize_jobs: list[tuple[np.ndarray, tuple[int, int], np.ndarray]] = []
 
     for index, (frame, box) in enumerate(samples):
         row = index // cols
@@ -126,12 +130,7 @@ def build_pose_grid(
             offset_y : offset_y + resized_height,
             offset_x : offset_x + resized_width,
         ]
-        cv2.resize(
-            crop,
-            (resized_width, resized_height),
-            dst=destination,
-            interpolation=cv2.INTER_LINEAR,
-        )
+        resize_jobs.append((crop, (resized_width, resized_height), destination))
 
         transforms.append(
             PoseGridTileTransform(
@@ -149,6 +148,23 @@ def build_pose_grid(
                 ),
             )
         )
+
+    def resize(job: tuple[np.ndarray, tuple[int, int], np.ndarray]) -> None:
+        crop, size, destination = job
+        cv2.resize(
+            crop,
+            size,
+            dst=destination,
+            interpolation=cv2.INTER_LINEAR,
+        )
+
+    if resize_executor is not None and len(resize_jobs) > 1:
+        # Tiles occupy disjoint grid regions, so their identical INTER_LINEAR
+        # resizes can run independently without changing pixels or geometry.
+        tuple(resize_executor.map(resize, resize_jobs))
+    else:
+        for job in resize_jobs:
+            resize(job)
     return grid, transforms
 
 
@@ -303,6 +319,11 @@ class YoloPoseGridRunner:
         self.input_size = (width, height)
         self.model = YOLO(self.model_path, task="pose")
         self._grid = np.empty((height, width, 3), dtype=np.uint8)
+        self._pinned_grid_tensor: Any | None = None
+        self._resize_executor: ThreadPoolExecutor | None = ThreadPoolExecutor(
+            max_workers=GRID_RESIZE_WORKERS,
+            thread_name_prefix="pose-grid",
+        )
         self.forensic_trace_enabled = False
         self.last_timeline: dict[str, dict[str, object]] | None = None
         self.last_preprocess_worker_timelines: list[dict[str, dict[str, object]]] = []
@@ -357,7 +378,7 @@ class YoloPoseGridRunner:
 
             height, width = self.input_size
             input_dtype = torch.float16 if bool(getattr(backend, "fp16", False)) else torch.float32
-            self._prepared = {
+            prepared = {
                 "uint8": torch.empty((1, height, width, 3), dtype=torch.uint8, device=device),
                 "rgb": torch.empty((1, 3, height, width), dtype=torch.uint8, device=device),
                 "input": torch.empty((1, 3, height, width), dtype=input_dtype, device=device),
@@ -366,6 +387,28 @@ class YoloPoseGridRunner:
         except Exception:
             # Any setup failure keeps production on the generic predict path.
             self._prepared = None
+            return
+        self._prepared = prepared
+        self._try_bind_pinned_grid(torch)
+
+    def _try_bind_pinned_grid(self, torch_module: Any) -> None:
+        """Use page-locked host memory for the fixed pose grid when available."""
+        if self._pinned_grid_tensor is not None:
+            return
+        height, width = self.input_size
+        try:
+            host = torch_module.empty(
+                (1, height, width, 3),
+                dtype=torch_module.uint8,
+                pin_memory=True,
+            )
+            grid = host.numpy()[0]
+        except Exception:
+            # Pinned allocation is an optimization only. Keep the existing
+            # NumPy buffer and the prepared TensorRT path if it is unavailable.
+            return
+        self._pinned_grid_tensor = host
+        self._grid = grid
 
     def _prepared_model_input(self) -> Any:
         prepared = self._prepared
@@ -373,7 +416,10 @@ class YoloPoseGridRunner:
         import torch
 
         cuda_uint8 = prepared["uint8"]
-        cuda_uint8.copy_(torch.from_numpy(self._grid), non_blocking=True)
+        host_grid = self._pinned_grid_tensor
+        if host_grid is None:
+            host_grid = torch.from_numpy(self._grid).unsqueeze(0)
+        cuda_uint8.copy_(host_grid, non_blocking=True)
         torch.index_select(
             cuda_uint8.permute(0, 3, 1, 2),
             1,
@@ -413,7 +459,12 @@ class YoloPoseGridRunner:
         return prediction
 
     def close(self) -> None:
+        if self._resize_executor is not None:
+            self._resize_executor.shutdown(wait=True, cancel_futures=True)
+            self._resize_executor = None
         self._prepared = None
+        self._grid = np.empty((0, 0, 3), dtype=np.uint8)
+        self._pinned_grid_tensor = None
         self.model = None
 
     def infer_many(
@@ -448,6 +499,7 @@ class YoloPoseGridRunner:
                 chunk,
                 grid_size=self.input_size[0],
                 grid=self._grid,
+                resize_executor=self._resize_executor,
             )
             preprocess_ms += (time.perf_counter() - build_started) * 1000.0
             mark(f"chunk{chunk_index}_grid_end")

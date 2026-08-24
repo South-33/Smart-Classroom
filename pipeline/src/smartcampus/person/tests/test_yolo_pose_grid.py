@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import numpy as np
@@ -7,6 +8,7 @@ from smartcampus.person.yolo_pose_grid import (
     GRID_MAX_DETECTIONS,
     GRID_MAX_PEOPLE,
     GRID_PERSON_CONFIDENCE,
+    YoloPoseGridRunner,
     build_pose_grid,
     decode_end2end_pose_rows,
     map_pose_grid_arrays,
@@ -40,6 +42,102 @@ def test_grid_can_reuse_a_caller_owned_buffer_without_changing_pixels() -> None:
 
     assert grid is buffer
     np.testing.assert_array_equal(grid, expected)
+
+
+def test_parallel_grid_resize_matches_serial_pixels_and_transforms() -> None:
+    height, width = 720, 1280
+    y, x = np.indices((height, width), dtype=np.uint32)
+    frame = np.empty((height, width, 3), dtype=np.uint8)
+    frame[..., 0] = ((x * 3 + y * 5) % 256).astype(np.uint8)
+    frame[..., 1] = ((x * 7 + y * 2 + 31) % 256).astype(np.uint8)
+    frame[..., 2] = ((x * 5 + y * 11 + 79) % 256).astype(np.uint8)
+    samples = [
+        (frame, (40.0, 50.0, 260.0, 690.0)),
+        (frame, (270.0, 70.0, 470.0, 670.0)),
+        (frame, (480.0, 90.0, 680.0, 650.0)),
+        (frame, (690.0, 80.0, 880.0, 660.0)),
+        (frame, (890.0, 100.0, 1070.0, 640.0)),
+        (frame, (1080.0, 70.0, 1250.0, 675.0)),
+    ]
+
+    serial_grid, serial_transforms = build_pose_grid(samples, grid_size=640)
+    parallel_buffer = np.empty_like(serial_grid)
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        parallel_grid, parallel_transforms = build_pose_grid(
+            samples,
+            grid_size=640,
+            grid=parallel_buffer,
+            resize_executor=executor,
+        )
+
+    np.testing.assert_array_equal(parallel_grid, serial_grid)
+    assert parallel_transforms == serial_transforms
+
+
+def test_pinned_grid_binding_is_optional_and_reuses_the_host_tensor() -> None:
+    class FakePinnedTensor:
+        def __init__(self, array: np.ndarray) -> None:
+            self.array = array
+
+        def numpy(self) -> np.ndarray:
+            return self.array
+
+    class FakeTorch:
+        uint8 = object()
+
+        def __init__(self, *, fail: bool = False) -> None:
+            self.fail = fail
+            self.host: FakePinnedTensor | None = None
+
+        def empty(self, shape: tuple[int, ...], *, dtype: object, pin_memory: bool) -> FakePinnedTensor:
+            assert dtype is self.uint8
+            assert pin_memory is True
+            if self.fail:
+                raise RuntimeError("pinning unavailable")
+            self.host = FakePinnedTensor(np.empty(shape, dtype=np.uint8))
+            return self.host
+
+    runner = YoloPoseGridRunner.__new__(YoloPoseGridRunner)
+    runner.input_size = (8, 8)
+    original = np.empty((8, 8, 3), dtype=np.uint8)
+    runner._grid = original
+    runner._pinned_grid_tensor = None
+
+    unavailable = FakeTorch(fail=True)
+    runner._try_bind_pinned_grid(unavailable)
+    assert runner._grid is original
+    assert runner._pinned_grid_tensor is None
+
+    available = FakeTorch()
+    runner._try_bind_pinned_grid(available)
+    assert runner._pinned_grid_tensor is available.host
+    assert np.shares_memory(runner._grid, available.host.array)
+    assert runner._grid.shape == original.shape
+
+
+def test_prepared_input_keeps_the_same_rgb_and_range_with_host_tensor() -> None:
+    runner = YoloPoseGridRunner.__new__(YoloPoseGridRunner)
+    grid = np.asarray(
+        [
+            [[0, 10, 20], [30, 40, 50]],
+            [[60, 70, 80], [90, 100, 110]],
+        ],
+        dtype=np.uint8,
+    )
+    host = torch.from_numpy(grid.copy()).unsqueeze(0)
+    runner._grid = host.numpy()[0]
+    runner._pinned_grid_tensor = host
+    runner._prepared = {
+        "uint8": torch.empty((1, 2, 2, 3), dtype=torch.uint8),
+        "rgb": torch.empty((1, 3, 2, 2), dtype=torch.uint8),
+        "input": torch.empty((1, 3, 2, 2), dtype=torch.float32),
+        "index": torch.tensor([2, 1, 0], dtype=torch.long),
+    }
+
+    model_input = runner._prepared_model_input()
+
+    expected = torch.from_numpy(grid[:, :, ::-1].copy()).permute(2, 0, 1).unsqueeze(0).float() / 255.0
+    torch.testing.assert_close(model_input, expected)
 
 
 def test_grid_maps_landmarks_back_to_the_known_source_box() -> None:
