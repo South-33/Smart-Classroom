@@ -13,6 +13,12 @@ import {
   type PoseTarget,
   type GuidePath,
 } from "./faceGuidance";
+import { fitCameraPreview } from "./enrollment/cameraPreview";
+import {
+  advanceSweepConfirmation,
+  EMPTY_SWEEP_CONFIRMATION,
+  type SweepConfirmation,
+} from "./enrollment/sweepConfirmation";
 import {
   isEnrollmentTerminal,
   isEnrollmentWaitingForWorker,
@@ -191,12 +197,10 @@ const TARGET_FRAME_COUNT = CAPTURE_STEPS.length;
 const SWEEP_BUCKET_ORDER: PoseBucket[] = ["left", "left_34", "frontal", "right_34", "right", "up", "down"];
 const SWEEP_MIN_BLUR_SCORE = 55;
 const SWEEP_FINAL_SELECTION_GRACE_MS = 500;
+const GUIDANCE_INTERVAL_MS = 1000 / 15;
+const SWEEP_MAX_STABILITY = 0.014;
+const SWEEP_REPLACEMENT_SCORE_DELTA = 2_000_000;
 type SweepPoseMatch = { bucket: PoseBucket; poseScore: number };
-type VideoFrameMetadataLike = { mediaTime?: number };
-type VideoFrameElement = HTMLVideoElement & {
-  requestVideoFrameCallback?: (callback: (now: number, metadata: VideoFrameMetadataLike) => void) => number;
-  cancelVideoFrameCallback?: (handle: number) => void;
-};
 
 function uploadPoseBucket(bucket: PoseBucket): string {
   return bucket === "up" ? "vertical" : bucket;
@@ -831,8 +835,10 @@ function StudentCapture({
   const cameraRef = useRef<HTMLElement | null>(null);
   const cameraRequestIdRef = useRef(0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const analysisCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number | null>(null);
-  const videoFrameCallbackRef = useRef<number | null>(null);
+  const lastGuidanceRunRef = useRef(0);
+  const guidanceFailureCountRef = useRef(0);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const captureFlashTimeoutRef = useRef<number | null>(null);
   const captureFlashRef = useRef<string | null>(null);
@@ -849,9 +855,12 @@ function StudentCapture({
   const sweepMetadataRef = useRef<Record<string, FaceGuidanceResult>>({});
   const sweepTimestampMsRef = useRef<Record<string, number>>({});
   const sweepAllCapturedSinceRef = useRef<number | null>(null);
+  const sweepConfirmationRef = useRef<SweepConfirmation>(EMPTY_SWEEP_CONFIRMATION);
   const audioContextRef = useRef<AudioContext | null>(null);
   const onboardingVideoRef = useRef<HTMLVideoElement | null>(null);
+  const trackerWarmedRef = useRef(false);
   const [onboardingVideoEnded, setOnboardingVideoEnded] = useState(false);
+  const [guideVideoReady, setGuideVideoReady] = useState(false);
   const [sweepCapturedBuckets, setSweepCapturedBuckets] = useState<PoseBucket[]>([]);
   const [sweepLiveBucket, setSweepLiveBucket] = useState<PoseBucket | null>(null);
   const [sweepOnboardingStarted, setSweepOnboardingStarted] = useState(false);
@@ -884,6 +893,7 @@ function StudentCapture({
     sweepMetadataRef.current = {};
     sweepTimestampMsRef.current = {};
     sweepAllCapturedSinceRef.current = null;
+    sweepConfirmationRef.current = EMPTY_SWEEP_CONFIRMATION;
     setSweepCapturedBuckets([]);
     setSweepLiveBucket(null);
 
@@ -904,6 +914,7 @@ function StudentCapture({
   }
   const [cameraMode, setCameraMode] = useState<string>("Camera starting");
   const [modelReady, setModelReady] = useState(false);
+  const [trackerWarmed, setTrackerWarmed] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [activeStepIndex, setActiveStepIndex] = useState(0);
@@ -1042,6 +1053,67 @@ function StudentCapture({
             : "idle";
 
   useEffect(() => {
+    const video = videoRef.current;
+    const container = cameraRef.current;
+    if (!video || !container) return;
+
+    const fit = () => fitCameraPreview(video, container);
+    const observer = new ResizeObserver(fit);
+    observer.observe(container);
+    video.addEventListener("loadedmetadata", fit);
+    video.addEventListener("resize", fit);
+    window.addEventListener("resize", fit);
+    window.visualViewport?.addEventListener("resize", fit);
+    fit();
+    return () => {
+      observer.disconnect();
+      video.removeEventListener("loadedmetadata", fit);
+      video.removeEventListener("resize", fit);
+      window.removeEventListener("resize", fit);
+      window.visualViewport?.removeEventListener("resize", fit);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!cameraReady || !modelReady || trackerWarmedRef.current) return;
+    const video = videoRef.current;
+    const landmarker = landmarkerRef.current;
+    if (!video || !landmarker) return;
+    let canceled = false;
+    let retryId: number | null = null;
+    let idleId: number | null = null;
+
+    const warm = () => {
+      if (canceled) return;
+      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth) {
+        retryId = window.setTimeout(schedule, 50);
+        return;
+      }
+      try {
+        landmarker.detectForVideo(video, performance.now());
+        trackerWarmedRef.current = true;
+        setTrackerWarmed(true);
+      } catch (cause) {
+        setModelReady(false);
+        setError(cause instanceof Error ? `Tracker warm-up failed: ${cause.message}` : "Tracker warm-up failed.");
+      }
+    };
+    const schedule = () => {
+      if (typeof window.requestIdleCallback === "function") {
+        idleId = window.requestIdleCallback(warm, { timeout: 800 });
+      } else {
+        retryId = Number(globalThis.setTimeout(warm, 0));
+      }
+    };
+    schedule();
+    return () => {
+      canceled = true;
+      if (retryId !== null) window.clearTimeout(retryId);
+      if (idleId !== null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
+    };
+  }, [cameraReady, modelReady]);
+
+  useEffect(() => {
     void startCamera();
     void loadFaceLandmarker()
       .then((landmarker) => {
@@ -1074,6 +1146,8 @@ function StudentCapture({
     const requestId = cameraRequestIdRef.current;
     let acquiredStream: MediaStream | null = null;
     setCameraReady(false);
+    trackerWarmedRef.current = false;
+    setTrackerWarmed(false);
     setCameraMode("Camera starting");
     try {
       acquiredStream = await navigator.mediaDevices.getUserMedia(ENROLLMENT_CAMERA_CONSTRAINTS);
@@ -1085,6 +1159,7 @@ function StudentCapture({
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
+        if (cameraRef.current) fitCameraPreview(videoRef.current, cameraRef.current);
       }
       const [videoTrack] = stream.getVideoTracks();
       setCameraMode(videoTrack ? formatCameraMode(videoTrack.getSettings(), videoRef.current) : "Camera ready");
@@ -1108,11 +1183,6 @@ function StudentCapture({
       window.cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    const video = videoRef.current as VideoFrameElement | null;
-    if (videoFrameCallbackRef.current !== null && video?.cancelVideoFrameCallback) {
-      video.cancelVideoFrameCallback(videoFrameCallbackRef.current);
-      videoFrameCallbackRef.current = null;
-    }
     if (overlayCanvasRef.current) {
       const cvs = overlayCanvasRef.current;
       cvs.getContext("2d")?.clearRect(0, 0, cvs.width, cvs.height);
@@ -1120,18 +1190,28 @@ function StudentCapture({
   }
 
   function scheduleGuidanceLoop() {
-    const video = videoRef.current as VideoFrameElement | null;
-    if (video?.requestVideoFrameCallback) {
-      videoFrameCallbackRef.current = video.requestVideoFrameCallback((displayNow, metadata) => {
-        videoFrameCallbackRef.current = null;
-        const mediaNow = Number(metadata.mediaTime);
-        void guidanceLoop(Number.isFinite(mediaNow) ? mediaNow * 1000 : displayNow);
-      });
-      return;
-    }
+    if (rafRef.current !== null) return;
     rafRef.current = window.requestAnimationFrame((displayNow) => {
       rafRef.current = null;
-      void guidanceLoop(displayNow);
+      if (!capturingRef.current) return;
+      if (displayNow - lastGuidanceRunRef.current < GUIDANCE_INTERVAL_MS) {
+        scheduleGuidanceLoop();
+        return;
+      }
+      lastGuidanceRunRef.current = displayNow;
+      void guidanceLoop(displayNow)
+        .then(() => {
+          if (guidanceFailureCountRef.current >= 12) setError(null);
+          guidanceFailureCountRef.current = 0;
+        })
+        .catch((cause) => {
+          guidanceFailureCountRef.current += 1;
+          if (guidanceFailureCountRef.current === 12) {
+            const detail = cause instanceof Error ? `: ${cause.message}` : "";
+            setError(`Face tracker is recovering${detail}`);
+          }
+          scheduleGuidanceLoop();
+        });
     });
   }
 
@@ -1188,6 +1268,9 @@ function StudentCapture({
     activeStepIndexRef.current = 0;
     previousLandmarksRef.current = null;
     stableSinceRef.current = null;
+    lastGuidanceRunRef.current = 0;
+    guidanceFailureCountRef.current = 0;
+    sweepConfirmationRef.current = EMPTY_SWEEP_CONFIRMATION;
     setSweepLiveBucket(null);
     sweepAllCapturedSinceRef.current = null;
     startedAtRef.current = Date.now();
@@ -1249,9 +1332,21 @@ function StudentCapture({
       scheduleGuidanceLoop();
       return;
     }
+    const analysisCanvas = analysisCanvasRef.current ?? document.createElement("canvas");
+    analysisCanvasRef.current = analysisCanvas;
+    if (analysisCanvas.width !== videoElement.videoWidth || analysisCanvas.height !== videoElement.videoHeight) {
+      analysisCanvas.width = videoElement.videoWidth;
+      analysisCanvas.height = videoElement.videoHeight;
+    }
+    const analysisContext = analysisCanvas.getContext("2d", { alpha: false });
+    if (!analysisContext) {
+      scheduleGuidanceLoop();
+      return;
+    }
+    analysisContext.drawImage(videoElement, 0, 0, analysisCanvas.width, analysisCanvas.height);
     const analysis = analyzeFaceFrame(
       landmarker,
-      videoElement,
+      analysisCanvas,
       target,
       previousLandmarksRef.current,
       stableSinceRef.current,
@@ -1337,21 +1432,31 @@ function StudentCapture({
         const match = matches[0] ?? null;
         setSweepLiveBucket(match?.bucket ?? null);
 
-        if (match) {
+        const confirmation = advanceSweepConfirmation(
+          sweepConfirmationRef.current,
+          match?.bucket ?? null,
+          now,
+          res.stability <= SWEEP_MAX_STABILITY,
+        );
+        sweepConfirmationRef.current = confirmation.state;
+
+        if (match && confirmation.confirmed) {
           const alreadyCaptured = Boolean(sweepMetadataRef.current[match.bucket]);
           const frameScore = sweepFrameScore(match, res);
           const currentBestScore = sweepBestScoresRef.current[match.bucket] ?? -999999;
-          if (frameScore > currentBestScore) {
+          if (!alreadyCaptured || frameScore >= currentBestScore + SWEEP_REPLACEMENT_SCORE_DELTA) {
             let canvas = sweepCanvasesRef.current[match.bucket];
             if (!canvas) {
               canvas = document.createElement("canvas");
               sweepCanvasesRef.current[match.bucket] = canvas;
             }
-            canvas.width = videoElement.videoWidth;
-            canvas.height = videoElement.videoHeight;
+            if (canvas.width !== analysisCanvas.width || canvas.height !== analysisCanvas.height) {
+              canvas.width = analysisCanvas.width;
+              canvas.height = analysisCanvas.height;
+            }
             const ctx = canvas.getContext("2d");
             if (ctx) {
-              ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+              ctx.drawImage(analysisCanvas, 0, 0);
               sweepBestScoresRef.current[match.bucket] = frameScore;
               sweepMetadataRef.current[match.bucket] = res;
               sweepTimestampMsRef.current[match.bucket] = Math.max(0, Date.now() - startedAtRef.current);
@@ -1392,7 +1497,7 @@ function StudentCapture({
     }
 
     if (analysis.result.ok && !uploadingRef.current) {
-      const captured = await captureAcceptedFrame(target, analysis.result);
+      const captured = await captureAcceptedFrame(target, analysis.result, analysisCanvas);
       if (!captured) {
         scheduleGuidanceLoop();
         return;
@@ -1410,16 +1515,19 @@ function StudentCapture({
     scheduleGuidanceLoop();
   }
 
-  async function captureAcceptedFrame(step: CaptureStep, result: FaceGuidanceResult): Promise<boolean> {
-    const video = videoRef.current;
+  async function captureAcceptedFrame(
+    step: CaptureStep,
+    result: FaceGuidanceResult,
+    analyzedFrame: HTMLCanvasElement,
+  ): Promise<boolean> {
     const canvas = canvasRef.current ?? document.createElement("canvas");
     canvasRef.current = canvas;
-    if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) return false;
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    if (!analyzedFrame.width || !analyzedFrame.height) return false;
+    canvas.width = analyzedFrame.width;
+    canvas.height = analyzedFrame.height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return false;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(analyzedFrame, 0, 0);
     let blob: Blob;
     let processingBlob: Blob;
     try {
@@ -1719,6 +1827,10 @@ function StudentCapture({
                 onClick={() => {
                   setNameConfirmed(true);
                   setError(null);
+                  if (ux === "sweep" && onboardingVideoRef.current) {
+                    onboardingVideoRef.current.currentTime = 0;
+                    void onboardingVideoRef.current.play().catch(() => {});
+                  }
                 }}
               >
                 Continue
@@ -1727,16 +1839,18 @@ function StudentCapture({
           </div>
         ) : null}
 
-        {nameConfirmed && !sweepOnboardingStarted && ux === "sweep" ? (
-          <div className="sweep-onboarding">
+        {!sweepOnboardingStarted && ux === "sweep" ? (
+          <div className="sweep-onboarding" hidden={!nameConfirmed}>
             <div className="sweep-video-wrapper">
               <video
                 ref={onboardingVideoRef}
                 className="sweep-video-preview"
                 src="/sweep-instructional.mp4"
-                autoPlay
+                preload="auto"
                 muted
                 playsInline
+                onLoadedData={() => setGuideVideoReady(true)}
+                onCanPlayThrough={() => setGuideVideoReady(true)}
                 onEnded={handleVideoEnded}
               />
               {onboardingVideoEnded && (
@@ -1748,13 +1862,17 @@ function StudentCapture({
             </div>
             <button
               className="sweep-ready-btn"
-              disabled={!cameraReady || !modelReady}
+              disabled={!cameraReady || !modelReady || !trackerWarmed || !guideVideoReady}
               onClick={() => {
                 armCaptureFeedback();
                 setSweepOnboardingStarted(true);
               }}
             >
-              {!cameraReady || !modelReady ? "Loading..." : "I'm Ready"}
+              {!guideVideoReady
+                ? "Loading guide..."
+                : !cameraReady || !modelReady || !trackerWarmed
+                  ? "Preparing camera..."
+                  : "I'm Ready"}
             </button>
           </div>
         ) : null}

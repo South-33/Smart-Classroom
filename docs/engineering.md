@@ -64,6 +64,8 @@ The live pose face geometry floor is 20 px eye separation with the current confi
 
 Hosted enrollment captures seven guided poses in the browser. The browser writes a high-quality source JPEG and a max-720px processing JPEG from the same capture canvas. The source is the provenance and rebuild copy. The smaller derivative is the normal Jetson input.
 
+Browser guidance is bounded and latest-only: preload the guide, warm MediaPipe before enabling capture, and analyze at most 15 current frames per second. A sweep pose is accepted only after three stable observations spanning at least 140 ms, and the saved source must be the same frozen canvas the tracker evaluated; never apply an analysis result to a later live video frame.
+
 Convex and R2 verify source media before the local identity store changes. If the processing derivative is missing, corrupt, unsupported, or fails enrollment quality, the Jetson retries once from the verified source image.
 
 Enrollment SCRFD and AdaFace both use B2+B2+B2+B1 for seven frames. Live camera work always wins GPU scheduling. A harder doorway scene should delay enrollment rather than create camera backlog.

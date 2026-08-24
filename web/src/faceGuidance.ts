@@ -51,6 +51,8 @@ export type FaceGuidanceResult = {
   allLandmarks: Array<{ x: number; y: number }>;
 };
 
+type FaceFrameSource = HTMLVideoElement | HTMLCanvasElement;
+
 type Landmark = { x: number; y: number; z?: number };
 type FaceQuality = {
   brightnessMean: number;
@@ -221,7 +223,7 @@ export async function loadFaceLandmarker(): Promise<FaceLandmarker> {
         },
         runningMode: "VIDEO",
         numFaces: 2,
-        outputFaceBlendshapes: true,
+        outputFaceBlendshapes: false,
         outputFacialTransformationMatrixes: true,
         minFaceDetectionConfidence: 0.5,
         minFacePresenceConfidence: 0.5,
@@ -246,13 +248,13 @@ export function makeTargetPaths(target: PoseTarget): GuidePath[] {
 
 export function analyzeFaceFrame(
   landmarker: FaceLandmarker,
-  video: HTMLVideoElement,
+  frame: FaceFrameSource,
   target: PoseTarget,
   previousLandmarks: Landmark[] | null,
   stableSince: number | null,
   now: number
 ): { result: FaceGuidanceResult; landmarks: Landmark[] | null; stableSince: number | null } {
-  const detection = landmarker.detectForVideo(video, now);
+  const detection = landmarker.detectForVideo(frame, now);
   const faceCount = detection.faceLandmarks.length;
   const targetPoints = makeTargetPoints(target);
   const targetPaths = makeTargetPaths(target);
@@ -268,7 +270,7 @@ export function analyzeFaceFrame(
   const landmarks = detection.faceLandmarks[0] as Landmark[];
   const matrix = detection.facialTransformationMatrixes?.[0];
   const { yaw, pitch, roll } = extractEulerAngles(matrix);
-  const quality = computeFaceQuality(video, landmarks);
+  const quality = computeFaceQuality(frame, landmarks);
   const livePaths = landmarkPaths(landmarks);
   const meshPaths = livePaths;
   const livePoints = trackerPoints(landmarks, yaw);
@@ -436,7 +438,13 @@ qualityCanvas.width = 180;
 qualityCanvas.height = 180;
 const qualityCtx = qualityCanvas.getContext("2d", { willReadFrequently: true });
 
-function computeFaceQuality(video: HTMLVideoElement, landmarks: Landmark[]): FaceQuality {
+function frameSize(frame: FaceFrameSource): { width: number; height: number } {
+  return frame instanceof HTMLVideoElement
+    ? { width: frame.videoWidth, height: frame.videoHeight }
+    : { width: frame.width, height: frame.height };
+}
+
+function computeFaceQuality(frame: FaceFrameSource, landmarks: Landmark[]): FaceQuality {
   if (!qualityCtx) return { brightnessMean: 0, brightnessStd: 0, blurScore: 0 };
   const width = 180;
   const height = 180;
@@ -447,11 +455,12 @@ function computeFaceQuality(video: HTMLVideoElement, landmarks: Landmark[]): Fac
   const maxX = clamp(Math.max(...xs) + 0.12, 0, 1);
   const minY = clamp(Math.min(...ys) - 0.12, 0, 1);
   const maxY = clamp(Math.max(...ys) + 0.12, 0, 1);
-  const sx = minX * video.videoWidth;
-  const sy = minY * video.videoHeight;
-  const sw = Math.max(1, (maxX - minX) * video.videoWidth);
-  const sh = Math.max(1, (maxY - minY) * video.videoHeight);
-  qualityCtx.drawImage(video, sx, sy, sw, sh, 0, 0, width, height);
+  const source = frameSize(frame);
+  const sx = minX * source.width;
+  const sy = minY * source.height;
+  const sw = Math.max(1, (maxX - minX) * source.width);
+  const sh = Math.max(1, (maxY - minY) * source.height);
+  qualityCtx.drawImage(frame, sx, sy, sw, sh, 0, 0, width, height);
 
   const { data } = qualityCtx.getImageData(0, 0, width, height);
   const luminance = new Float32Array(width * height);

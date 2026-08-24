@@ -11,6 +11,8 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body, #root { min-height: 100%; }
 body {
   margin: 0;
   min-width: 320px;
@@ -235,14 +237,17 @@ button:focus-visible, input:focus-visible {
 }
 
 .student-shell {
+  height: 100vh;
+  height: 100dvh;
   min-height: 100svh;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
   background: #050505;
 }
 .phone-camera {
   position: relative;
-  min-height: 74svh;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   background: #111;
   --capture-color: rgba(255, 255, 255, .58);
@@ -262,11 +267,15 @@ button:focus-visible, input:focus-visible {
 }
 .student-video {
   position: absolute;
-  inset: 0;
+  top: 50%;
+  left: 50%;
   width: 100%;
   height: 100%;
+  max-width: none;
+  display: block;
   object-fit: cover;
-  transform: scaleX(-1);
+  object-position: center;
+  transform: translate(-50%, -50%) scaleX(-1);
 }
 .camera-scrim {
   position: absolute;
@@ -276,9 +285,9 @@ button:focus-visible, input:focus-visible {
 .phone-topbar {
   position: absolute;
   z-index: 4;
-  top: 12px;
-  left: 14px;
-  right: 14px;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -1071,11 +1080,16 @@ button:focus-visible, input:focus-visible {
   z-index: 6;
   inset: 0;
   display: grid;
-  place-items: end stretch;
-  padding: 16px;
+  place-items: end center;
+  padding:
+    16px
+    max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
   background: linear-gradient(180deg, rgba(0,0,0,.16), rgba(0,0,0,.82));
 }
 .name-gate div {
+  width: min(100%, 560px);
   display: grid;
   gap: 10px;
   padding: 14px;
@@ -1098,6 +1112,7 @@ button:focus-visible, input:focus-visible {
   padding: 0 14px;
   color: #f5f2ea;
   background: rgba(255,255,255,.08);
+  font-size: 16px;
 }
 .name-gate button {
   min-height: 46px;
@@ -1126,12 +1141,6 @@ button:focus-visible, input:focus-visible {
 }
 
 @media (max-height: 720px) {
-  .student-shell {
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-  .phone-camera {
-    min-height: 70svh;
-  }
   .capture-frame {
     --frame-w: min(74vw, 40svh, 440px);
   }
