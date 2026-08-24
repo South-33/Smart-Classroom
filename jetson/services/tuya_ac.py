@@ -51,26 +51,49 @@ class TuyaClient:
         self.access_token = ""
         self.access_token_expires_at = 0.0
 
-    def _signature(self, method: str, path: str, body: bytes, timestamp: str) -> str:
+    def _signature(
+        self,
+        method: str,
+        path: str,
+        body: bytes,
+        timestamp: str,
+        *,
+        access_token: str | None = None,
+    ) -> str:
         body_hash = hashlib.sha256(body).hexdigest() if body else EMPTY_BODY_SHA256
         string_to_sign = f"{method}\n{body_hash}\n\n{path}"
-        payload = f"{self.client_id}{self.access_token}{timestamp}{string_to_sign}"
+        token = self.access_token if access_token is None else access_token
+        payload = f"{self.client_id}{token}{timestamp}{string_to_sign}"
         return hmac.new(
             self.client_secret.encode(), payload.encode(), hashlib.sha256
         ).hexdigest().upper()
 
-    def request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+    def request(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        *,
+        use_access_token: bool = True,
+    ) -> Any:
         encoded_body = b"" if body is None else json.dumps(body, separators=(",", ":")).encode()
         timestamp = str(int(time.time() * 1000))
+        access_token = self.access_token if use_access_token else ""
         headers = {
             "client_id": self.client_id,
-            "sign": self._signature(method, path, encoded_body, timestamp),
+            "sign": self._signature(
+                method,
+                path,
+                encoded_body,
+                timestamp,
+                access_token=access_token,
+            ),
             "sign_method": "HMAC-SHA256",
             "t": timestamp,
             "lang": "en",
         }
-        if self.access_token:
-            headers["access_token"] = self.access_token
+        if access_token:
+            headers["access_token"] = access_token
         if encoded_body:
             headers["Content-Type"] = "application/json"
         request = Request(
@@ -93,7 +116,9 @@ class TuyaClient:
         return payload.get("result")
 
     def authenticate(self) -> None:
-        result = self.request("GET", "/v1.0/token?grant_type=1")
+        result = self.request(
+            "GET", "/v1.0/token?grant_type=1", use_access_token=False
+        )
         self.access_token = result["access_token"]
         lifetime = max(60, int(result.get("expire_time", 7200)))
         self.access_token_expires_at = time.monotonic() + lifetime - 30
