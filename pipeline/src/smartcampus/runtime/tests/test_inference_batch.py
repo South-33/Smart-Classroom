@@ -7,6 +7,8 @@ from smartcampus.runtime.inference_batch import (
     RecognitionWorkScheduler,
     build_model_batch_contract,
     build_model_batch_input_manifest,
+    capture_model_batch_input_metadata,
+    finalize_model_batch_input_manifest,
     process_model_batch,
     validate_model_batch_contract,
 )
@@ -198,3 +200,23 @@ def test_model_batch_contract_records_adapter_and_exact_input_shape() -> None:
     assert next_manifest["frame_indices"] == [14, 15]
     assert next_manifest["timestamps_ms"] == [466.6, 499.9]
     assert next_manifest["input_digest"] != manifest["input_digest"]
+
+
+def test_live_batch_metadata_is_hashed_only_when_status_finalizes_it() -> None:
+    metadata = capture_model_batch_input_metadata(
+        frames=[np.zeros((4, 6, 3), dtype=np.uint8)],
+        stream_indices=(0,),
+        stream_order=("A",),
+        frame_indices=(12,),
+        timestamps_ms=(400.0,),
+        frame_rates=(30.0,),
+    )
+
+    assert "input_digest" not in metadata
+    assert not any(isinstance(value, np.ndarray) for value in metadata.values())
+
+    manifest = finalize_model_batch_input_manifest(metadata)
+
+    assert manifest["frame_indices"] == [12]
+    assert isinstance(manifest["input_digest"], str)
+    assert "input_digest" not in metadata

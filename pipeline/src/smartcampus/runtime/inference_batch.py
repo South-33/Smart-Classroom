@@ -16,7 +16,7 @@ import json
 import math
 from pathlib import Path
 import time
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 import numpy as np
 
@@ -138,7 +138,7 @@ def validate_model_batch_contract(
         raise RuntimeError("model-batch contract is missing a required code/config digest")
 
 
-def build_model_batch_input_manifest(
+def capture_model_batch_input_metadata(
     *,
     frames: Sequence[np.ndarray],
     stream_indices: Sequence[int],
@@ -147,11 +147,11 @@ def build_model_batch_input_manifest(
     timestamps_ms: Sequence[float],
     frame_rates: Sequence[float | int | None],
 ) -> dict[str, object]:
-    """Summarize the exact inputs supplied to ``process_model_batch``.
+    """Capture bounded input metadata without serializing or hashing it.
 
-    The manifest contains shapes and timing metadata, never image pixels.  It
-    is suitable for a bounded trace and makes a replay's adapter assumptions
-    inspectable beside its timings.
+    This function runs in the live inference loop. It retains no frame arrays
+    or pixels, so the status publisher can safely finalize the diagnostic
+    manifest later without extending a camera-ring lease.
     """
 
     count = len(frames)
@@ -191,10 +191,38 @@ def build_model_batch_input_manifest(
     }
     if any(not math.isfinite(value) for value in normalized["timestamps_ms"]):
         raise ValueError("model-batch timestamps must be finite")
-    return {
-        **normalized,
-        "input_digest": _contract_digest(normalized),
-    }
+    return normalized
+
+
+def finalize_model_batch_input_manifest(
+    metadata: Mapping[str, object],
+) -> dict[str, object]:
+    """Add the deterministic digest in the off-thread status path."""
+
+    normalized = dict(metadata)
+    return {**normalized, "input_digest": _contract_digest(normalized)}
+
+
+def build_model_batch_input_manifest(
+    *,
+    frames: Sequence[np.ndarray],
+    stream_indices: Sequence[int],
+    stream_order: Sequence[str],
+    frame_indices: Sequence[int],
+    timestamps_ms: Sequence[float],
+    frame_rates: Sequence[float | int | None],
+) -> dict[str, object]:
+    """Build the complete input manifest for offline replay evidence."""
+
+    metadata = capture_model_batch_input_metadata(
+        frames=frames,
+        stream_indices=stream_indices,
+        stream_order=stream_order,
+        frame_indices=frame_indices,
+        timestamps_ms=timestamps_ms,
+        frame_rates=frame_rates,
+    )
+    return finalize_model_batch_input_manifest(metadata)
 
 
 @dataclass(slots=True)

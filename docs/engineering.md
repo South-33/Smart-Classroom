@@ -117,6 +117,7 @@ Person-height reporting uses original-frame buckets `>400`, `250-400`, `150-250`
 - The clean 960x540 recording resize is the current quality and cost compromise. Integrated resize was about 1.1 ms p50 and 1.7 ms p95 per camera. 1280x720 cost several milliseconds per camera.
 - The low-priority recorder sustained about 15 FPS event capture with zero checked drops while the engine held 30 paired FPS.
 - Expanded timing accounting passed a 60-second live soak without changing production throughput or memory behavior enough to fail the existing gates.
+- Moving the diagnostic batch-input digest from the inference loop to the 2 Hz status publisher reduced immediate live quiet-scene `batch_manifest_ms` p50/p95 from about 0.277/0.332 ms to 0.153/0.230 ms while both cameras held 30 FPS. Treat this as recovered scheduler headroom, not a new crowd-capacity claim.
 - The prepared end-to-end pose grid input (one uint8 upload plus GPU channel/range conversion, direct `[1, 300, 57]` decode) removed the Ultralytics predict plumbing around the static B1 pose engine. On-device parity against Ultralytics postprocess passed for 1-16 tiles. Isolated one-person grid forwards at fixed 816 MHz fell from about 12.2 to about 8.3 ms (postprocess 2.6 to 0.1 ms); after deploy, live dispatch-to-release p50 fell from about 33.5 to about 12 ms on an empty scene and hard session4 replay kept cycle p95 at about 21 ms at 918 MHz with zero new OC3.
 
 Absolute benchmark numbers age. Rerun the current validation command before making a new performance claim.

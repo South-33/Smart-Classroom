@@ -16,7 +16,8 @@ from .inference_batch import (
     DEFERRED_RECOGNITION_BATCH_SIZE,
     PRODUCTION_BATCH_EXECUTION_CONTRACT,
     build_model_batch_contract,
-    build_model_batch_input_manifest,
+    capture_model_batch_input_metadata,
+    finalize_model_batch_input_manifest,
     pop_pending_anti_spoof_batch,
     pop_pending_recognition_batch,
     process_model_batch,
@@ -464,7 +465,7 @@ class ProductionEngine:
         self.passage: PassageReconciler | None = None
         self._inflight_packets: list[FramePacket] = []
         self.model_batch_contract: dict[str, object] = {}
-        self._last_model_batch_input: dict[str, object] | None = None
+        self._last_model_batch_input_metadata: dict[str, object] | None = None
 
     def request_stop(self, *_args: Any) -> None:
         self.stop_event.set()
@@ -774,12 +775,11 @@ class ProductionEngine:
             self._inflight_packets = packets
             batch_started = time.perf_counter()
             stream_indices = [SLOT_IDS.index(packet.slot_id) for packet in packets]
-            # This status manifest includes frame indices and capture timestamps,
-            # so it must describe the current batch rather than only refreshing
-            # when static stream shapes change. Building it is metadata-only and
-            # does not hash or copy frame pixels.
+            # Capture current batch facts without retaining frames. The status
+            # thread adds the diagnostic digest so JSON and SHA-256 work never
+            # competes with fresh camera inference.
             manifest_started = time.perf_counter()
-            self._last_model_batch_input = build_model_batch_input_manifest(
+            self._last_model_batch_input_metadata = capture_model_batch_input_metadata(
                 frames=[packet.frame for packet in packets],
                 stream_indices=stream_indices,
                 stream_order=[packet.slot_id for packet in packets],
@@ -1374,6 +1374,13 @@ class ProductionEngine:
             if model_config is None
             else model_config.topdown_pose_backend
         )
+        model_batch_input = (
+            None
+            if self._last_model_batch_input_metadata is None
+            else finalize_model_batch_input_manifest(
+                self._last_model_batch_input_metadata
+            )
+        )
         streams: dict[str, Any] = {}
         for slot_id, stream in self.streams.items():
             cached_stream = self._status_metric_cache["streams"][slot_id]
@@ -1419,7 +1426,7 @@ class ProductionEngine:
             "system_uptime_seconds": system_uptime_seconds(),
             "pipeline_execution_contract": PRODUCTION_BATCH_EXECUTION_CONTRACT,
             "model_batch_contract": self.model_batch_contract,
-            "last_model_batch_input": self._last_model_batch_input,
+            "last_model_batch_input": model_batch_input,
             "yolo_task": CANONICAL_YOLO_TASK if model_config is None else model_config.yolo_task,
             "yolo_model": None if model_config is None else model_config.yolo_model,
             "yolo_runtime": (
