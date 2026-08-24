@@ -1197,7 +1197,8 @@ class ProductionEngine:
             label,
             timestamp_ms=timestamp_ms,
         )
-        if _passage_camera_role(self.streams[slot_id].device.role) == "inside":
+        camera_role = _passage_camera_role(self.streams[slot_id].device.role)
+        if camera_role == "inside":
             self.passage.ensure_inside_identity(
                 label,
                 timestamp_ms=timestamp_ms,
@@ -1205,6 +1206,8 @@ class ProductionEngine:
                 arrival_slot_id=slot_id,
                 arrival_track_id=track_id,
             )
+        elif camera_role == "outside":
+            self.passage.ensure_outside_identity(label)
 
     def _service_enrollment_gpu(self) -> bool:
         if self.face_embedder is None:

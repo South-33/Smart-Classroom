@@ -74,6 +74,8 @@ Suspending an identity is not deletion. `enabled=false` removes it from future m
 
 Production passage detection uses `HandoffTransitionDetector` and `PassageReconciler`. It reasons from track trajectories, camera role, handoff geometry, disappear and emerge timing, and cross-camera matching.
 
+Current camera presence corrects stale presentation state for known people: an accepted inside sighting ensures that exact name is present, while an accepted outside sighting removes only that exact name. The physical terminal uses current inside-camera tracks for its live count and names; passage occupancy is only its fallback when the inside stream is unavailable.
+
 Identity may resolve after a track leaves the frame. Passage identity attaches to the saved `(slot_id, track_id, timestamp)` endpoint. Do not replace that with nearest-person or nearest-time relabeling.
 
 ### Preview, recording, and telemetry stay off the hot path
@@ -126,6 +128,7 @@ Absolute benchmark numbers age. Rerun the current validation command before maki
 
 | Idea | Result | Revisit only if |
 | --- | --- | --- |
+| Carrying accepted identity through person overlap or a replacement tracker ID | Removed after a live two-person overlap let the tracker keep the correct face lock on the wrong body. When boxes overlap by at least 15% of the smaller box, both names are withheld and their evidence is cleared; separation requires three fresh accepted face hits. A new tracker ID always begins unknown. | Labelled multi-person overlap evidence proves a less conservative association rule preserves the same wrong-name safety. |
 | Pre-tracker doorway filtering | Rejected. Session4 exact overlap fell from 11/13 to 5/13. | A method preserves association evidence. |
 | Transitive doorway-neighbor expansion | Rejected. Box chains can pull the room into pose. | A bounded method proves it cannot spread through a crowd. |
 | One-frame tracker and next-YOLO overlap | Not promoted. It adds another in-flight state boundary for a synthetic-only gain. | Sustained real crowd telemetry misses target. |

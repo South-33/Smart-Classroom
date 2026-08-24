@@ -532,6 +532,26 @@ class OccupancyLedger:
         self.total = len(self.occupants)
         return True
 
+    def remove_identity(self, label: str) -> bool:
+        """Remove one named occupant after a confident outside sighting.
+
+        Camera presence is stronger evidence about a known person's current
+        side than a stale ledger entry. Only the exact named occupant is
+        removed; an outside sighting never guesses which anonymous occupant
+        left.
+        """
+        normalized = str(label).strip()
+        matching = [
+            occupant_id
+            for occupant_id, occupant in self.occupants.items()
+            if occupant.identity_label == normalized
+        ]
+        if len(matching) != 1:
+            return False
+        self.occupants.pop(matching[0], None)
+        self.total = len(self.occupants)
+        return True
+
     def payload(self) -> dict[str, object]:
         named = sorted(
             occupant.identity_label
@@ -718,6 +738,12 @@ class PassageReconciler:
             arrival_slot_id=arrival_slot_id,
             arrival_track_id=arrival_track_id,
         )
+
+    def ensure_outside_identity(self, label: str) -> bool:
+        """Clear a stale named presence when that person is seen outside."""
+        if not self.policy.enabled or self.policy.shadow_only:
+            return False
+        return self.occupancy.remove_identity(label)
 
     def snapshot(self) -> dict[str, object]:
         events = [event.payload() for event in self._events[-20:]]

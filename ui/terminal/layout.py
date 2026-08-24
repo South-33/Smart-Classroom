@@ -34,7 +34,33 @@ def portrait_attendance_height(height: int, width: int = TERMINAL_WIDTH) -> int:
 
 
 
+def _inside_tracks(status: dict[str, Any] | None) -> list[dict[str, Any]] | None:
+    """Return current inside-camera tracks, or None when that stream is absent."""
+    for stream in ((status or {}).get("streams") or {}).values():
+        if not isinstance(stream, Mapping):
+            continue
+        camera = stream.get("camera") or {}
+        if not isinstance(camera, Mapping):
+            continue
+        role = str(camera.get("role") or "").casefold()
+        profile_id = str(camera.get("profile_id") or "").casefold()
+        if "inside" not in role and "inside" not in profile_id:
+            continue
+        tracks = stream.get("tracks")
+        if isinstance(tracks, (list, tuple)):
+            return [track for track in tracks if isinstance(track, dict)]
+        return []
+    return None
+
+
 def _attendance_details(status: dict[str, Any] | None) -> list[dict[str, Any]]:
+    inside_tracks = _inside_tracks(status)
+    if inside_tracks is not None:
+        return [
+            {"label": str(track.get("label") or ""), "confidence": track.get("decision_score")}
+            for track in inside_tracks
+            if track.get("is_known") and str(track.get("label") or "").strip()
+        ]
     passage = (status or {}).get("passage") or {}
     occupancy = passage.get("occupancy") or {}
     raw_details = occupancy.get("named_details") or ()
@@ -65,126 +91,42 @@ def attendance_labels(status: dict[str, Any] | None) -> tuple[str, ...]:
 def inside_count(status: dict[str, Any] | None) -> int:
     """Return the best current room count for the terminal headline.
 
-    Passage occupancy is authoritative once crossings have been observed, but
-    it starts at zero after an engine restart. The inside camera is useful as
-    an immediate lower bound, so never display fewer people than are visibly
-    tracked in that view.
+    The live inside camera is authoritative while its stream is present: one
+    current tracker means one person on the screen. Passage occupancy is only
+    a fallback when that stream is absent, never an extra count added on top.
     """
     payload = status or {}
+    inside_tracks = _inside_tracks(payload)
+    if inside_tracks is not None:
+        return len(inside_tracks)
+
     passage = payload.get("passage") or {}
     occupancy = passage.get("occupancy") or {}
-    passage_total = max(0, int(occupancy.get("total") or 0))
-
-    visible_inside = 0
-    for stream in (payload.get("streams") or {}).values():
-        if not isinstance(stream, Mapping):
-            continue
-        camera = stream.get("camera") or {}
-        if not isinstance(camera, Mapping):
-            continue
-        role = str(camera.get("role") or "").casefold()
-        profile_id = str(camera.get("profile_id") or "").casefold()
-        if "inside" not in role and "inside" not in profile_id:
-            continue
-        tracks = stream.get("tracks") or ()
-        if isinstance(tracks, (list, tuple)):
-            visible_inside = max(visible_inside, len(tracks))
-
-    return max(passage_total, visible_inside)
+    return max(0, int(occupancy.get("total") or 0))
 
 
 def attendance_signature(status: dict[str, Any] | None) -> tuple[Any, ...]:
     """Return only fields that can change the visible terminal attendance panel."""
     passage = (status or {}).get("passage") or {}
     occupancy = passage.get("occupancy") or {}
-    return (
-        inside_count(status),
-        attendance_labels(status),
-        int(occupancy.get("anonymous") or 0),
+    total = inside_count(status)
+    labels = attendance_labels(status)
+    anonymous = (
+        max(0, total - len(labels))
+        if _inside_tracks(status) is not None
+        else int(occupancy.get("anonymous") or 0)
     )
+    return (total, labels, anonymous)
 
 
 def _short_label(label: str, limit: int = 22) -> str:
     return label if len(label) <= limit else f"{label[: max(1, limit - 3)]}..."
 
 
-def _initials(label: str) -> str:
-    words = [word for word in label.replace("_", " ").split() if word]
-    if not words:
-        return "?"
-    if len(words) == 1:
-        return words[0][:2].upper()
-    return f"{words[0][0]}{words[-1][0]}".upper()
-
-
-def _avatar_color(label: str) -> tuple[int, int, int]:
-    palette = (
-        (180, 120, 70),
-        (70, 140, 180),
-        (140, 100, 180),
-        (80, 165, 120),
-        (170, 140, 70),
-    )
-    return palette[sum(label.encode("utf-8")) % len(palette)]
-
-
-def _draw_avatar(
-    canvas: np.ndarray,
-    label: str,
-    image: np.ndarray | None,
-    *,
-    x: int,
-    y: int,
-    size: int,
-    thickness: int,
-) -> None:
-    """Draw one bounded portrait or a deterministic initials fallback."""
-    size = max(1, size)
-    if image is None or not isinstance(image, np.ndarray) or image.size == 0:
-        center = (x + size // 2, y + size // 2)
-        cv2.circle(canvas, center, max(1, size // 2 - thickness), _avatar_color(label), -1)
-        cv2.circle(canvas, center, max(1, size // 2), (240, 245, 250), thickness)
-        text = _initials(label)
-        text_scale = max(0.42, size / 80.0)
-        text_size, baseline = cv2.getTextSize(
-            text,
-            cv2.FONT_HERSHEY_SIMPLEX,
-            text_scale,
-            2,
-        )
-        cv2.putText(
-            canvas,
-            text,
-            (center[0] - text_size[0] // 2, center[1] + (text_size[1] - baseline) // 2),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            text_scale,
-            (255, 255, 255),
-            2,
-            cv2.LINE_AA,
-        )
-    else:
-        source_height, source_width = image.shape[:2]
-        scale = min(size / max(1, source_width), size / max(1, source_height))
-        target_width = max(1, round(source_width * scale))
-        target_height = max(1, round(source_height * scale))
-        resized = cv2.resize(
-            image,
-            (target_width, target_height),
-            interpolation=cv2.INTER_AREA,
-        )
-        canvas[y : y + size, x : x + size] = (20, 30, 40)
-        left = x + (size - target_width) // 2
-        top = y + (size - target_height) // 2
-        canvas[top : top + target_height, left : left + target_width] = resized
-        cv2.rectangle(canvas, (x, y), (x + size - 1, y + size - 1), (240, 245, 250), thickness)
-
-
 def attendance_canvas(
     width: int,
     height: int,
     status: dict[str, Any] | None,
-    *,
-    profile_images: Mapping[str, np.ndarray | None] | None = None,
 ) -> np.ndarray:
     """Render a high-contrast, sun-readable attendance panel for the physical LCD."""
     canvas = np.zeros((height, width, 3), dtype=np.uint8)
@@ -195,10 +137,9 @@ def attendance_canvas(
     passage = (status or {}).get("passage") or {}
     occupancy = passage.get("occupancy") or {}
     total = inside_count(status)
-    anonymous = int(occupancy.get("anonymous") or 0)
+    anonymous = attendance_signature(status)[2]
     labels = attendance_labels(status)
-    scale = max(0.85, min(1.15, width / 600.0, height / 312.0))
-    thickness = 2
+    scale = max(0.85, min(2.0, width / 600.0, height / 348.0))
     padding = max(16, round(22 * scale))
 
     def put(
@@ -228,37 +169,26 @@ def attendance_canvas(
 
     row_top = divider_y + max(10, round(10 * scale))
     footer_y = height - max(12, round(16 * scale))
-    row_height = max(52, round(66 * scale))
-    avatar_size = max(42, round(50 * scale))
+    row_height = max(60, round(78 * scale))
     visible = max(1, (footer_y - row_top - 4) // row_height)
     secondary = ""
     if labels:
         for index, label in enumerate(labels[:visible]):
             row_y = row_top + index * row_height
-            avatar_y = row_y + max(0, (row_height - avatar_size) // 2)
-            _draw_avatar(
-                canvas,
-                label,
-                None if profile_images is None else profile_images.get(label),
-                x=padding,
-                y=avatar_y,
-                size=avatar_size,
-                thickness=thickness,
-            )
             text = _short_label(label)
             text_size, baseline = cv2.getTextSize(
                 text,
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.85 * scale,
-                2,
+                1.05 * scale,
+                3,
             )
             put(
                 text,
-                padding + avatar_size + max(14, round(16 * scale)),
+                padding,
                 row_y + (row_height + text_size[1] - baseline) // 2,
                 (255, 255, 255),
-                0.85 * scale,
-                thick=2,
+                1.05 * scale,
+                thick=3,
             )
         extra = len(labels) - visible
         if extra > 0:

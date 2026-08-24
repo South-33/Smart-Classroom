@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import time
 from typing import Any
 
 import numpy as np
@@ -11,12 +10,10 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 from .layout import (
     PORTRAIT_CAMERA_ORDER,
     attendance_canvas,
-    attendance_labels,
     attendance_signature,
     portrait_attendance_height,
     portrait_pane_height,
 )
-from smartcampus.face.profile_images import load_profile_images, profile_image_directory_signature
 
 
 class TerminalView(QWidget):
@@ -32,8 +29,6 @@ class TerminalView(QWidget):
             self.display_width,
         )
         self._attendance_signature: tuple[Any, ...] | None = None
-        self._profile_directory_signature = profile_image_directory_signature()
-        self._profile_checked_at = time.monotonic()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -88,19 +83,13 @@ class TerminalView(QWidget):
             label.setText(message)
 
     def set_status(self, status: dict[str, Any] | None) -> None:
-        now = time.monotonic()
-        if now - self._profile_checked_at >= 0.5:
-            self._profile_directory_signature = profile_image_directory_signature()
-            self._profile_checked_at = now
-        signature = (attendance_signature(status), self._profile_directory_signature)
+        signature = attendance_signature(status)
         if signature == self._attendance_signature:
             return
-        profile_images = load_profile_images(attendance_labels(status))
         frame = attendance_canvas(
             self.display_width,
             self.attendance_height,
             status,
-            profile_images=profile_images,
         )
         self.attendance_label.setPixmap(self._pixmap(frame))
         self._attendance_signature = signature

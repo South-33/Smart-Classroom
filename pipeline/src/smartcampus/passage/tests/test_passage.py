@@ -209,6 +209,35 @@ def test_inside_identity_fallback_adds_a_named_occupant_without_a_crossing() -> 
     assert occupancy["named_details"][0]["confidence"] == 0.9
 
 
+def test_outside_identity_sighting_clears_stale_named_presence() -> None:
+    reconciler = _reconciler(shadow_only=False)
+    reconciler.ensure_inside_identity(
+        "John",
+        timestamp_ms=2_000,
+        confidence=0.9,
+        arrival_slot_id="A",
+        arrival_track_id=7,
+    )
+
+    assert reconciler.ensure_outside_identity("John")
+    assert reconciler.snapshot()["occupancy"] == {
+        "total": 0,
+        "named": [],
+        "named_details": [],
+        "anonymous": 0,
+        "uncertain": [],
+    }
+
+
+def test_outside_identity_sighting_never_removes_anonymous_occupant() -> None:
+    reconciler = _reconciler(shadow_only=False)
+    reconciler.observe(_evidence("outside", "approach_handoff", 1_000))
+    reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=4))
+
+    assert not reconciler.ensure_outside_identity("John")
+    assert reconciler.snapshot()["occupancy"]["anonymous"] == 1
+
+
 def test_pending_handoff_expires_without_changing_occupancy() -> None:
     reconciler = _reconciler(shadow_only=False)
 

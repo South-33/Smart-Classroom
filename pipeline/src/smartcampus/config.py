@@ -84,6 +84,7 @@ class FaceConfig:
     match_margin: float = 0.08
     min_track_face_hits: int = 3
     face_check_interval: int = 3
+    identity_overlap_reset_ratio: float = 0.15
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
 
@@ -414,6 +415,12 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
         face_check_interval=int(
             payload.get("face_check_interval", default.face_check_interval)
         ),
+        identity_overlap_reset_ratio=float(
+            payload.get(
+                "identity_overlap_reset_ratio",
+                default.identity_overlap_reset_ratio,
+            )
+        ),
         enrollment_pose=pose,
     )
 
@@ -634,6 +641,8 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("face match policy is invalid")
     if face.face_check_interval < 1:
         raise ValueError("face.face_check_interval must be >= 1")
+    if not 0.0 <= face.identity_overlap_reset_ratio <= 1.0:
+        raise ValueError("face.identity_overlap_reset_ratio must be in [0, 1]")
     pose = face.enrollment_pose
     if pose.pose_stability_frames < 1 or min(
         pose.frontal_yaw_max_deg,

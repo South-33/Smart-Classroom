@@ -34,8 +34,9 @@
     "hold_threshold": 0.42,
     "match_threshold": 0.5,
     "match_margin": 0.06,
-    "min_track_face_hits": 2,
-    "face_check_interval": 3
+    "min_track_face_hits": 3,
+    "face_check_interval": 3,
+    "identity_overlap_reset_ratio": 0.15
   },
   "face_quality": {
     "enabled": true,

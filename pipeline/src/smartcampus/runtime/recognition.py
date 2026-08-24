@@ -53,6 +53,7 @@ class IdentityEvidence:
     # normal recognition opportunity when the pose crop looked visually usable
     # but AdaFace itself could not produce a strong identity match.
     force_scrfd_next_check: bool = False
+    association_ambiguous: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,24 +262,37 @@ class RecognitionPipeline:
         state = self.states.get(track.track_id)
         if state is not None:
             return state
-        best_index = None
-        best_overlap = 0.0
-        for index, (_lost_at, old_box, _old_state) in enumerate(self._retired):
-            overlap = _intersection_over_smaller(track.bbox, old_box)
-            if overlap >= 0.72 and overlap > best_overlap:
-                best_index = index
-                best_overlap = overlap
-        if best_index is None:
-            state = self._new_state()
-        else:
-            _lost_at, _old_box, state = self._retired.pop(best_index)
-            for pending_faces in (self._pending_faces, self._approved_faces):
-                for pending_track_id, pending in tuple(pending_faces.items()):
-                    if pending.evidence is not state or pending_track_id == track.track_id:
-                        continue
-                    pending_faces[track.track_id] = pending_faces.pop(pending_track_id)
-                    break
+        # A new tracker ID is a new identity claim. Reusing accepted face state
+        # by spatial proximity can put the previous person's name on whoever
+        # appears after an occlusion or detector dropout.
+        state = self._new_state()
         self.states[track.track_id] = state
+        return state
+
+    def _ambiguous_track_ids(self, tracks: list[PersonTrack]) -> set[int]:
+        threshold = float(self.config.face.identity_overlap_reset_ratio)
+        if threshold <= 0.0:
+            return set()
+        ambiguous: set[int] = set()
+        for index, first in enumerate(tracks):
+            for second in tracks[index + 1 :]:
+                if _intersection_over_smaller(first.bbox, second.bbox) < threshold:
+                    continue
+                ambiguous.add(first.track_id)
+                ambiguous.add(second.track_id)
+        return ambiguous
+
+    def _withhold_ambiguous_identity(self, track_id: int) -> IdentityEvidence:
+        state = self.states[track_id]
+        if not state.association_ambiguous:
+            state = IdentityEvidence(
+                unknown_label=state.unknown_label,
+                decision_reason="Identity withheld during person overlap",
+                association_ambiguous=True,
+            )
+            self.states[track_id] = state
+        self._pending_faces.pop(track_id, None)
+        self._approved_faces.pop(track_id, None)
         return state
 
     def _sync_store_revision(self) -> None:
@@ -437,7 +451,17 @@ class RecognitionPipeline:
             return quality, face_bbox
 
         for track in tracks:
-            state = self._state_for(track)
+            self._state_for(track)
+
+        ambiguous_track_ids = self._ambiguous_track_ids(tracks)
+        for track in tracks:
+            state = self.states[track.track_id]
+            if track.track_id in ambiguous_track_ids:
+                state = self._withhold_ambiguous_identity(track.track_id)
+            elif state.association_ambiguous:
+                state.association_ambiguous = False
+                state.decision_reason = "Waiting for fresh face evidence after overlap"
+                state.last_check_sequence = -1
             self.last_boxes[track.track_id] = track.bbox
             labels[track.track_id] = state.locked_label or state.unknown_label
 
@@ -451,7 +475,8 @@ class RecognitionPipeline:
                     and state.pad_status not in {"live", "spoof"}
                 )
                 if (
-                    (state.locked_label is not None and not shadow_pad_needs_sample)
+                    state.association_ambiguous
+                    or (state.locked_label is not None and not shadow_pad_needs_sample)
                     or track.pose_keypoints is None
                 ):
                     continue
@@ -542,6 +567,8 @@ class RecognitionPipeline:
         face_attempts = 0
         for track in ordered_tracks:
             state = self.states[track.track_id]
+            if state.association_ambiguous:
+                continue
             if (
                 getattr(self.face_embedder, "mode", None) == "pose"
                 and track.pose_keypoints is None

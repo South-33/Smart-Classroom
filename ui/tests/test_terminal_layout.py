@@ -79,7 +79,7 @@ def test_inside_count_uses_visible_inside_tracks_as_immediate_lower_bound() -> N
     assert attendance_signature(status)[0] == 3
 
 
-def test_inside_count_keeps_larger_passage_occupancy_when_people_leave_camera_view() -> None:
+def test_inside_count_prefers_current_camera_over_stale_passage_occupancy() -> None:
     status = {
         "streams": {
             "A": {
@@ -90,10 +90,39 @@ def test_inside_count_keeps_larger_passage_occupancy_when_people_leave_camera_vi
         "passage": {"occupancy": {"total": 4}},
     }
 
+    assert inside_count(status) == 1
+
+
+def test_inside_count_falls_back_to_passage_when_inside_stream_is_absent() -> None:
+    status = {"passage": {"occupancy": {"total": 4}}}
+
     assert inside_count(status) == 4
 
 
-def test_attendance_canvas_uses_profile_image_and_initials_fallback() -> None:
+def test_attendance_uses_inside_track_names_and_derives_unconfirmed_count() -> None:
+    status = {
+        "streams": {
+            "A": {
+                "camera": {"role": "inside_cam"},
+                "tracks": [
+                    {"track_id": 1, "label": "Alice", "is_known": True},
+                    {"track_id": 2, "label": "Unknown-2", "is_known": False},
+                ],
+            }
+        },
+        "passage": {
+            "occupancy": {
+                "total": 5,
+                "named": ["Alice", "Stale name"],
+                "anonymous": 3,
+            }
+        },
+    }
+
+    assert attendance_signature(status) == (2, ("Alice",), 1)
+
+
+def test_attendance_canvas_renders_names_without_profile_images() -> None:
     status = {
         "passage": {
             "occupancy": {
@@ -105,13 +134,10 @@ def test_attendance_canvas_uses_profile_image_and_initials_fallback() -> None:
             }
         }
     }
-    profile = np.full((80, 60, 3), (20, 140, 220), dtype=np.uint8)
-
     canvas = attendance_canvas(
         600,
         portrait_attendance_height(1024),
         status,
-        profile_images={"Alice Example": profile, "Bob": None},
     )
 
     assert canvas.shape == (portrait_attendance_height(1024), 600, 3)

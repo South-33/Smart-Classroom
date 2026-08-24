@@ -576,6 +576,88 @@ def test_saved_pose_face_survives_track_disappearance_until_adaface_runs() -> No
     assert candidate.track.track_id == 7
 
 
+def test_person_overlap_withholds_locked_identity_until_fresh_evidence() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    first = replace(_track(), track_id=144, bbox=(743, 656, 1106, 1070))
+    second = replace(_track(), track_id=152, bbox=(1066, 609, 1219, 958))
+
+    pipeline.prepare(
+        frame,
+        [first],
+        frame_index=1,
+        timestamp_ms=33.0,
+        face_attempt_budget=0,
+    )
+    state = pipeline.states[144]
+    state.locked_label = "Known"
+    state.locked_score = 0.9
+    state.face_checks = 4
+    state.scores_by_label["Known"] = [0.9, 0.91, 0.92]
+
+    overlapping = pipeline.prepare(
+        frame,
+        [first, second],
+        frame_index=2,
+        timestamp_ms=66.0,
+        face_attempt_budget=0,
+    )
+
+    assert overlapping.labels[144].startswith("Unknown-")
+    assert overlapping.labels[152].startswith("Unknown-")
+    assert pipeline.states[144].locked_label is None
+    assert pipeline.states[144].scores_by_label == {}
+    assert pipeline.states[144].association_ambiguous is True
+    assert pipeline.states[152].association_ambiguous is True
+
+    pipeline.prepare(
+        frame,
+        [first],
+        frame_index=3,
+        timestamp_ms=99.0,
+        face_attempt_budget=0,
+    )
+
+    recovered = pipeline.states[144]
+    assert recovered.association_ambiguous is False
+    assert recovered.locked_label is None
+    assert recovered.last_check_sequence == -1
+    assert recovered.decision_reason == "Waiting for fresh face evidence after overlap"
+
+
+def test_new_tracker_id_does_not_inherit_retired_identity_by_position() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    pipeline.prepare(
+        frame,
+        [_track()],
+        frame_index=1,
+        timestamp_ms=33.0,
+        face_attempt_budget=0,
+    )
+    pipeline.states[7].locked_label = "Known"
+    pipeline.states[7].locked_score = 0.9
+    pipeline.prepare(frame, [], frame_index=2, timestamp_ms=66.0, face_attempt_budget=0)
+    replacement = replace(_track(), track_id=8)
+    prepared = pipeline.prepare(
+        frame,
+        [replacement],
+        frame_index=3,
+        timestamp_ms=99.0,
+        face_attempt_budget=0,
+    )
+
+    assert pipeline.states[8].locked_label is None
+    assert prepared.labels[8].startswith("Unknown-")
+
+
 def test_face_attempt_budget_rotates_fairly_across_unlocked_tracks() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
