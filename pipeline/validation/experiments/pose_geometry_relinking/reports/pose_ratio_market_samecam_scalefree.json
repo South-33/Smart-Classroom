@@ -1,0 +1,182 @@
+{
+  "experiment": "same-camera temporal scale-free landmark-length re-identification",
+  "method": "robustly remove one global log-scale offset from common anatomical lengths, then compare residual shape; temporal halves form median templates",
+  "measurements": [
+    "eye_span",
+    "ear_span",
+    "left_eye_ear",
+    "right_eye_ear",
+    "nose_left_eye",
+    "nose_right_eye",
+    "shoulder_width",
+    "hip_width",
+    "left_upper_arm",
+    "right_upper_arm",
+    "left_forearm",
+    "right_forearm",
+    "left_torso",
+    "right_torso",
+    "left_thigh",
+    "right_thigh",
+    "left_shin",
+    "right_shin"
+  ],
+  "results": [
+    {
+      "confidence_threshold": 0.25,
+      "evaluable_same_camera_identity_groups": 2910,
+      "full_gallery_rank1": 0.049484536082474224,
+      "full_gallery_rank5": 0.11855670103092783,
+      "full_gallery_median_rank": 96.0,
+      "expected_rank1_by_candidate_set": {
+        "2": 0.7117010825034065,
+        "5": 0.4605398217681774,
+        "10": 0.33022966552301725,
+        "20": 0.2370167735073404,
+        "50": 0.15216941249512564,
+        "100": 0.1082907475764741
+      },
+      "genuine_distance_median": 0.1648796009869332,
+      "impostor_distance_median": 0.2262604145740149,
+      "common_measurements_genuine_median": 14.0,
+      "verification": {
+        "far_0.1": {
+          "threshold_log_residual": 0.12294764012416903,
+          "threshold_approx_pct": 13.082520952979415,
+          "tar": 0.30652920962199315
+        },
+        "far_0.05": {
+          "threshold_log_residual": 0.10334206815197544,
+          "threshold_approx_pct": 10.887065354381974,
+          "tar": 0.20962199312714777
+        },
+        "far_0.01": {
+          "threshold_log_residual": 0.07473314988599034,
+          "threshold_approx_pct": 7.759655575018254,
+          "tar": 0.08281786941580756
+        },
+        "far_0.001": {
+          "threshold_log_residual": 0.051948310954645,
+          "threshold_approx_pct": 5.332129593399215,
+          "tar": 0.021993127147766325
+        }
+      },
+      "per_camera": {
+        "1": {
+          "identities": 558,
+          "queries": 558,
+          "rank1": 0.053763440860215055,
+          "median_rank": 104.0
+        },
+        "2": {
+          "identities": 468,
+          "queries": 468,
+          "rank1": 0.07264957264957266,
+          "median_rank": 88.0
+        },
+        "3": {
+          "identities": 663,
+          "queries": 663,
+          "rank1": 0.03167420814479638,
+          "median_rank": 128.0
+        },
+        "4": {
+          "identities": 218,
+          "queries": 218,
+          "rank1": 0.07339449541284404,
+          "median_rank": 47.0
+        },
+        "5": {
+          "identities": 485,
+          "queries": 485,
+          "rank1": 0.049484536082474224,
+          "median_rank": 84.0
+        },
+        "6": {
+          "identities": 518,
+          "queries": 518,
+          "rank1": 0.03667953667953668,
+          "median_rank": 109.5
+        }
+      }
+    },
+    {
+      "confidence_threshold": 0.45,
+      "evaluable_same_camera_identity_groups": 2908,
+      "full_gallery_rank1": 0.040233837689133425,
+      "full_gallery_rank5": 0.11038514442916093,
+      "full_gallery_median_rank": 95.0,
+      "expected_rank1_by_candidate_set": {
+        "2": 0.7090037306535818,
+        "5": 0.45653138646170655,
+        "10": 0.32434045341705775,
+        "20": 0.2285091263713545,
+        "50": 0.1419792823692838,
+        "100": 0.09827102414290777
+      },
+      "genuine_distance_median": 0.1571373949187316,
+      "impostor_distance_median": 0.22111538060760072,
+      "common_measurements_genuine_median": 13.0,
+      "verification": {
+        "far_0.1": {
+          "threshold_log_residual": 0.11617002791489843,
+          "threshold_approx_pct": 12.318682901337308,
+          "tar": 0.2936726272352132
+        },
+        "far_0.05": {
+          "threshold_log_residual": 0.09749874109559734,
+          "threshold_approx_pct": 10.241005373358236,
+          "tar": 0.20185694635488308
+        },
+        "far_0.01": {
+          "threshold_log_residual": 0.07020032617535656,
+          "threshold_approx_pct": 7.272305423782877,
+          "tar": 0.08253094910591471
+        },
+        "far_0.001": {
+          "threshold_log_residual": 0.048667957770207035,
+          "threshold_approx_pct": 4.9871691121056605,
+          "tar": 0.020976616231086657
+        }
+      },
+      "per_camera": {
+        "1": {
+          "identities": 558,
+          "queries": 558,
+          "rank1": 0.04121863799283154,
+          "median_rank": 114.0
+        },
+        "2": {
+          "identities": 468,
+          "queries": 468,
+          "rank1": 0.0641025641025641,
+          "median_rank": 84.0
+        },
+        "3": {
+          "identities": 663,
+          "queries": 663,
+          "rank1": 0.02262443438914027,
+          "median_rank": 130.0
+        },
+        "4": {
+          "identities": 217,
+          "queries": 217,
+          "rank1": 0.059907834101382486,
+          "median_rank": 43.0
+        },
+        "5": {
+          "identities": 484,
+          "queries": 484,
+          "rank1": 0.04338842975206612,
+          "median_rank": 84.5
+        },
+        "6": {
+          "identities": 518,
+          "queries": 518,
+          "rank1": 0.02895752895752896,
+          "median_rank": 101.0
+        }
+      }
+    }
+  ]
+}

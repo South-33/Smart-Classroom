@@ -1,0 +1,196 @@
+﻿# Pose geometry re-linking research
+
+This folder preserves the useful results from the August 23, 2026 pose-geometry experiments so the idea can be understood and revisited without digging through `tmp/`, chat history, or ignored output folders.
+
+## Bottom line
+
+YOLO pose geometry is **not a reliable standalone identity system**. The strict held-out cross-camera body-measurement experiment was only about **3% Rank-1** across roughly 300 people.
+
+It is much more promising as a **cheap anonymous short-term track re-linking cue** because SmartCampus already computes YOLO pose landmarks. The best simple recipe reduced same-track geometry noise from a median **0.1815 -> 0.1084**, about a **40% reduction**, and reduced p90 from **0.3790 -> 0.2679**, about a **29% reduction**.
+
+The useful design is intentionally small:
+
+1. Keep 18 left/right anatomical measurements from COCO17 landmarks.
+2. Store lengths in log-space and remove one global scale offset when comparing shapes.
+3. Accumulate usable observations instead of waiting for one perfect full-body frame.
+4. Keep **2 coarse view buckets** using projected shoulder/hip width relative to torso.
+5. Weight each measurement by how stable it has been (MAD/reliability); current landmark confidence can be a small extra weight.
+6. Prefer **3-5 nearby query observations** when available instead of trusting one frame.
+7. If too few measurements overlap, return weak/no geometry evidence rather than forcing a match.
+8. Fuse this with tracker motion, timing/location constraints, and appearance. Do not let pose geometry alone assert identity.
+
+## What was measured
+
+### Datasets and caches
+
+- **iLIDS-VID**: 600 sequences / 300 people / two cameras. The local YOLO pose cache contains 14,328 sampled records and 597 usable camera-person sequences. The sampling design was 12 frames from the first temporal half and 12 from the second half when enough frames existed.
+- **Market-1501**: used earlier for same-camera scale-free geometry screening. It is useful for candidate-set behavior but too temporally sparse for a clean 12+12 convergence study.
+- **SmartCampus Jetson production replays**: used only for within-track repeatability/noise. They did not contain independently confirmed cross-track same-person labels, so they do not support an identification-accuracy claim.
+
+The large datasets and pose caches stay under ignored `data/` and are not copied into this archive.
+
+### Measurements
+
+The interpretable anatomical set used 18 measurements:
+
+`eye_span`, `ear_span`, `left_eye_ear`, `right_eye_ear`, `nose_left_eye`, `nose_right_eye`, `shoulder_width`, `hip_width`, `left_upper_arm`, `right_upper_arm`, `left_forearm`, `right_forearm`, `left_torso`, `right_torso`, `left_thigh`, `right_thigh`, `left_shin`, `right_shin`.
+
+Left and right should stay separate. A later experiment that merged symmetric left/right measurements was less stable in absolute terms.
+
+### Scale-free comparison
+
+For common visible measurements `k`, compare log lengths after removing one shared scale offset:
+
+```text
+s = median_k(log Q_k - log T_k)
+r_k = log Q_k - log T_k - s
+score = robust weighted average(|r_k|)
+```
+
+This is preferable to dividing everything by one fixed denominator such as shoulder width because the denominator may be missing or noisy.
+
+## Important results
+
+The compact machine-readable summary is in [`results.csv`](results.csv).
+
+### 1. Standalone identification is weak
+
+Strict held-out cross-camera tests on iLIDS showed about **3.0% Rank-1** for the learned 18-measurement body representation. Learned weights improved the baseline slightly, but did not make it a viable standalone biometric.
+
+Earlier easier same-camera tests looked better:
+
+- Market-1501 anatomical scale-free geometry: about **4.95% Rank-1** at keypoint threshold 0.25.
+- iLIDS body+face, 12 enrollment + 5 query observations: **10.89% Rank-1**, **30.82% Rank-5**.
+- iLIDS 66 arbitrary body-keypoint pair distances: **24.12% Rank-1**, **48.91% Rank-5**.
+
+The 66-distance result is **not pure anthropometry**. Distances such as wrist-to-ankle change with articulation, so this feature family also captures posture/gait-like information.
+
+Candidate narrowing is where geometry becomes much more useful. For the iLIDS 66-distance experiment with 12 enrollment + 5 query observations, expected correct Rank-1 was about **91.5% with 2 candidates**, **79.6% with 5**, **69.5% with 10**, and **58.9% with 20**. Treat these as evidence for a supporting cue, not a production identity guarantee.
+
+### 2. View-conditioned templates are a real win
+
+A single 18-measurement template had median within-track error **0.1815** and p90 **0.3790**.
+
+Three coarse view bins reduced that to **0.1489 / 0.3289** (-18.0% median, -13.2% p90). When reliability weighting was added, **2 view bins** were actually the better/simpler choice.
+
+The view proxy that worked best was projected **shoulder width + hip width relative to torso length**. Shoulder-only and hip-only were slightly worse. A shoulder-vs-hip width-gap proxy was much worse.
+
+### 3. Measurement reliability is the biggest refinement
+
+With two view buckets:
+
+- equal weights: **0.1557 median / 0.3390 p90**
+- local per-track MAD weights: **0.1150 / 0.2790**
+- global MAD weights: **0.1115 / 0.2730**
+- global MAD + current query landmark confidence: **0.1084 / 0.2679**
+
+This held up with less history. Local MAD weighting improved the median at 6, 8, 10, and 12 enrollment observations:
+
+- 6 observations: **0.1883 -> 0.1508**
+- 8 observations: **0.1773 -> 0.1371**
+- 10 observations: **0.1685 -> 0.1295**
+- 12 observations: **0.1557 -> 0.1150**
+
+YOLO landmark confidence by itself barely helped; stability/reliability mattered much more.
+
+### 4. More enrollment observations help; aggressive frame rejection does not
+
+Using the first `n` enrollment observations against later observations gave:
+
+- 1: median **0.2429**
+- 2: **0.2277**
+- 4: **0.2121**
+- 6: **0.2043**
+- 8: **0.1972**
+- 10: **0.1887**
+- 12: **0.1815**
+
+So there is no magic fixed frame count; keep accumulating useful evidence. Ten observations were already within about 4% of twelve.
+
+Trying to keep only the apparently best 4-10 enrollment frames made later geometry slightly worse. For example, quality-top-4 was **0.1925** versus **0.1815** using all 12. Do not throw away ordinary usable frames just to hit a small fixed template size.
+
+### 5. Small query bursts help
+
+With two views + reliability weighting, pooling nearby query observations improved the median:
+
+- 1 observation: **0.1150**
+- 2: **0.1073**
+- 3: **0.1039**
+- 4: **0.0998**
+- 5: **0.0971**
+- 6: **0.0971**
+
+The useful gain mostly saturates around **3-5 observations**. Longer bursts had fewer independent samples and unstable tails, so do not wait around for 8-12 frames in a live re-link decision.
+
+### 6. Partial visibility is workable but should reduce confidence
+
+In a simulated random measurement-drop experiment, the stacked view+MAD method stayed better than the plain single template:
+
+- 80% retained: **0.1553** vs plain **0.2117**
+- 65%: **0.1908** vs **0.2426**
+- 50%: **0.2248** vs **0.2700**
+- 40%: **0.2451** vs **0.2827**
+- 30%: **0.2928** vs **0.3261**
+
+At very low overlap the absolute signal is poor even if the improved method still wins. The system should expose evidence count and abstain when overlap is weak.
+
+A later evidence-gate sweep had a masking bug: it accidentally forced the random mask to retain at least the requested gate size. Those gate-threshold numbers are intentionally **discarded** and must not be cited.
+
+### 7. Real SmartCampus replay says some measurements are much noisier than others
+
+On exact Jetson production replay tracks, representative within-track repeatability was approximately:
+
+- left_torso/right_torso: median **1.1%**, p95 **3.3%**
+- eye_span/ear_span: median **1.3-1.5%**, p95 **2.9-5.1%**
+- left_thigh/right_thigh: median **1.7%**, p95 **9.7%**
+- right_upper_arm/right_torso: median **2.0%**, p95 roughly **8.9-11.0%**
+- several other ratios: median **2-5%**, p95 **10-15%**
+
+That is why uncertainty weighting is more sensible than equal weighting.
+
+## Ideas tested and rejected / deprioritized
+
+- **Tiny global feature subset (top 4/6/8/10):** inconsistent and sometimes lost coverage. Keep the broad measurement bank.
+- **Learned global feature weights:** small cross-camera improvement, not a breakthrough.
+- **Per-person uncertainty on the cross-camera ID benchmark:** mixed; useful stability weighting emerged more clearly in the anonymous within-track tests.
+- **Merge left/right symmetric limbs:** worse absolute stability.
+- **More than 2 view buckets after reliability weighting:** no useful win for the added state.
+- **Mean / 20% trimmed aggregation:** about 0.5% better than median in one sweep; too small to justify giving up median robustness.
+- **YOLO confidence alone:** negligible.
+- **Aggressively reject enrollment frames:** worse.
+- **More than ~5 query frames:** diminishing/unstable returns.
+- **One learned-weight Market run:** aborted because it was too slow; do not cite it as a completed result.
+
+## Recommended revisit point
+
+If this is picked up again, the next useful engineering question is not another synthetic ratio sweep. Implement the small anonymous cue behind an experiment flag and validate it on **labelled real tracker-drop / occlusion / handoff events**:
+
+```text
+18 log-length measurements
+    -> 2 coarse view buckets
+    -> robust medians + counts
+    -> MAD reliability per measurement
+    -> optional current landmark-confidence multiplier
+    -> 3-5 observation query burst when available
+    -> score only common measurements
+    -> explicit evidence count / abstain state
+    -> fuse with motion + time/location + appearance
+```
+
+Measure whether it improves short-gap track re-link precision/recall or reduces ID fragmentation versus the existing tracker baseline. Do not call observation counts recall without ground truth.
+
+Persistent body-biometric identity matching is outside the intended use of this archived design. The standalone-ID experiments are preserved only to document why that direction was rejected.
+
+## Files
+
+- `results.csv` - distilled numbers worth comparing quickly.
+- `reports/pose_ratio_ilids_focused.json` - focused iLIDS standalone/candidate/partial-body benchmark.
+- `reports/pose_ratio_market_samecam_scalefree.json` - Market same-camera scale-free benchmark.
+- `reports/pose_anthropometric_reid_market1501_grid16_t025_multi.json` - earlier Market multi-frame anthropometric benchmark.
+- `reports/pose_ratio_jetson_production.json` - exact SmartCampus Jetson replay repeatability evidence.
+- `probes/market_samecam_scalefree.py` - archived probe that produced the Market scale-free report.
+- `probes/jetson_replay_repeatability.sh` - archived probe for Jetson replay repeatability.
+
+Newer raw Jetson reports remain in the deployed repository's ignored `output/` directory:
+
+`pose_anthropometric_feature_selection_ilids.json`, `pose_view_stability_ilids.json`, `pose_template_filter_stability_ilids.json`, `pose_template_convergence_ilids.json`, `pose_view_convergence_ilids.json`, `anonymous_pose_idea_sweep_ilids.json`, `anonymous_pose_winner_stack_ilids.json`, and `anonymous_pose_final_robustness_ilids.json`.

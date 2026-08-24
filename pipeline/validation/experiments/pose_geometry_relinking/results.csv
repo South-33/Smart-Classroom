@@ -1,0 +1,46 @@
+﻿category,experiment,metric,value,notes
+standalone_id,ilids_cross_camera_5q_equal,rank1_pct,2.70,held-out cross-camera; 18 body measurements
+standalone_id,ilids_cross_camera_5q_learned,rank1_pct,3.04,learned global weights
+standalone_id,ilids_cross_camera_5q_learned,rank5_pct,10.47,learned global weights
+standalone_id,ilids_cross_camera_5q_learned,candidate2_pct,64.74,expected Rank-1 with 2 candidates
+standalone_id,ilids_cross_camera_5q_learned,candidate5_pct,33.66,expected Rank-1 with 5 candidates
+standalone_id,ilids_same_camera_body_face_e12q5,rank1_pct,10.8878,12 enrollment + 5 query observations
+standalone_id,ilids_same_camera_body_face_e12q5,rank5_pct,30.8208,12 enrollment + 5 query observations
+standalone_id,ilids_same_camera_pairwise66_e12q5,rank1_pct,24.1206,not pure anthropometry; contains posture/gait-like geometry
+standalone_id,ilids_same_camera_pairwise66_e12q5,candidate2_pct,91.5237,expected Rank-1
+standalone_id,ilids_same_camera_pairwise66_e12q5,candidate5_pct,79.6006,expected Rank-1
+standalone_id,ilids_same_camera_pairwise66_e12q5,candidate10_pct,69.5272,expected Rank-1
+standalone_id,ilids_same_camera_pairwise66_e12q5,candidate20_pct,58.8709,expected Rank-1
+standalone_id,market_same_camera_anatomical_t025,rank1_pct,4.9485,2910 evaluable camera-person groups
+standalone_id,market_same_camera_anatomical_t025,candidate2_pct,71.1701,expected Rank-1
+standalone_id,market_same_camera_anatomical_t025,candidate5_pct,46.0540,expected Rank-1
+standalone_id,market_same_camera_anatomical_t025,candidate10_pct,33.0230,expected Rank-1
+stability,single_template_raw18,median_error,0.1815,within-track baseline
+stability,single_template_raw18,p90_error,0.3790,within-track baseline
+stability,view3_equal,median_error,0.1489,3 coarse view bins
+stability,view3_equal,p90_error,0.3289,3 coarse view bins
+stability,view2_equal,median_error,0.1557,2 coarse view bins
+stability,view2_equal,p90_error,0.3390,2 coarse view bins
+stability,view2_local_mad,median_error,0.1150,2 views + local MAD reliability
+stability,view2_local_mad,p90_error,0.2790,2 views + local MAD reliability
+stability,view2_global_mad_query_conf,median_error,0.1084,best simple stacked result
+stability,view2_global_mad_query_conf,p90_error,0.2679,best simple stacked result
+enrollment,local_mad_n6,median_error,0.1508,6 enrollment observations
+enrollment,local_mad_n8,median_error,0.1371,8 enrollment observations
+enrollment,local_mad_n10,median_error,0.1295,10 enrollment observations
+enrollment,local_mad_n12,median_error,0.1150,12 enrollment observations
+query_burst,view2_local_mad_n1,median_error,0.1150,1 query observation
+query_burst,view2_local_mad_n2,median_error,0.1073,2 nearby query observations
+query_burst,view2_local_mad_n3,median_error,0.1039,3 nearby query observations
+query_burst,view2_local_mad_n4,median_error,0.0998,4 nearby query observations
+query_burst,view2_local_mad_n5,median_error,0.0971,5 nearby query observations
+query_burst,view2_local_mad_n6,median_error,0.0971,6 nearby query observations
+partial_visibility,stacked_keep80,median_error,0.1553,80% measurements retained
+partial_visibility,plain_keep80,median_error,0.2117,80% measurements retained
+partial_visibility,stacked_keep50,median_error,0.2248,50% measurements retained
+partial_visibility,plain_keep50,median_error,0.2700,50% measurements retained
+partial_visibility,stacked_keep30,median_error,0.2928,30% measurements retained
+partial_visibility,plain_keep30,median_error,0.3261,30% measurements retained
+frame_selection,all12,median_error,0.1815,use all 12 enrollment observations
+frame_selection,quality_top10,median_error,0.1841,slightly worse than all 12
+frame_selection,quality_top4,median_error,0.1925,worse than all 12

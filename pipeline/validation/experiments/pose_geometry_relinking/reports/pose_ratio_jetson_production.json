@@ -1,0 +1,617 @@
+﻿{
+  "source": "existing Jetson production TensorRT replay pair logs; no new inference",
+  "results": [
+    {
+      "feature": "body_pair_ratios",
+      "threshold": 0.25,
+      "dimensions": 66,
+      "min_common": 7,
+      "sessions": {
+        "session2": {
+          "tracks": {
+            "(0, 1)": {
+              "label_vote": null,
+              "usable_frames": 57,
+              "directions": {
+                "SIDE": 40,
+                "AWAY": 17
+              },
+              "frame_to_track_median_log": 0.19949315581202912,
+              "frame_to_track_p95_log": 0.5393576753511906,
+              "frame_to_track_p95_pct": 71.49049825998443,
+              "consecutive_median_pct": 7.284416519183323,
+              "early_late_log": 0.3316691895188768,
+              "early_late_pct": 39.329185671679625,
+              "early_late_common": 44
+            },
+            "(0, 3)": {
+              "label_vote": "Phanith",
+              "usable_frames": 36,
+              "directions": {
+                "FRONT": 36
+              },
+              "frame_to_track_median_log": 0.3273803020581063,
+              "frame_to_track_p95_log": 1.1873424324995576,
+              "frame_to_track_p95_pct": 227.8357164695803,
+              "consecutive_median_pct": 14.501439103232606,
+              "early_late_log": 0.2518817501882614,
+              "early_late_pct": 28.64439065405413,
+              "early_late_common": 45
+            }
+          },
+          "confirmed_same_identity_cross_track": [],
+          "confirmed_same_identity_same_direction": []
+        },
+        "session4": {
+          "tracks": {
+            "(0, 1)": {
+              "label_vote": null,
+              "usable_frames": 117,
+              "directions": {
+                "SIDE": 50,
+                "AWAY": 66,
+                "UNCERTAIN": 1
+              },
+              "frame_to_track_median_log": 0.21868557146837467,
+              "frame_to_track_p95_log": 0.6845638637371171,
+              "frame_to_track_p95_pct": 98.29068293463916,
+              "consecutive_median_pct": 11.550113246438286,
+              "early_late_log": 0.25095794700764595,
+              "early_late_pct": 28.525603433253632,
+              "early_late_common": 45
+            },
+            "(0, 9)": {
+              "label_vote": "Phanith",
+              "usable_frames": 17,
+              "directions": {
+                "FRONT": 17
+              },
+              "frame_to_track_median_log": 0.16803086123242816,
+              "frame_to_track_p95_log": 0.5751055822549542,
+              "frame_to_track_p95_pct": 77.73181702681478,
+              "consecutive_median_pct": 12.5100652780872,
+              "early_late_log": 0.20141936246903197,
+              "early_late_pct": 22.31376022897482,
+              "early_late_common": 45
+            }
+          },
+          "confirmed_same_identity_cross_track": [],
+          "confirmed_same_identity_same_direction": []
+        }
+      },
+      "most_repeatable_ratios": [
+        {
+          "ratio": "left_torso/right_torso",
+          "median_pct": 1.0652998595262364,
+          "p95_pct": 3.3240727977564166,
+          "samples": 46
+        },
+        {
+          "ratio": "left_thigh/right_thigh",
+          "median_pct": 1.6848064812089891,
+          "p95_pct": 9.679696650313673,
+          "samples": 32
+        },
+        {
+          "ratio": "right_upper_arm/right_torso",
+          "median_pct": 1.986152592329704,
+          "p95_pct": 11.016035029515603,
+          "samples": 46
+        },
+        {
+          "ratio": "left_torso/left_thigh",
+          "median_pct": 2.397904797172501,
+          "p95_pct": 15.690798500670011,
+          "samples": 32
+        },
+        {
+          "ratio": "right_upper_arm/left_torso",
+          "median_pct": 2.5904275069317473,
+          "p95_pct": 10.933516239832407,
+          "samples": 45
+        },
+        {
+          "ratio": "right_upper_arm/right_thigh",
+          "median_pct": 2.802015293581084,
+          "p95_pct": 12.077829298681642,
+          "samples": 32
+        },
+        {
+          "ratio": "right_upper_arm/left_thigh",
+          "median_pct": 2.956694857861497,
+          "p95_pct": 15.908137998046978,
+          "samples": 32
+        },
+        {
+          "ratio": "right_torso/left_thigh",
+          "median_pct": 2.9657224167360052,
+          "p95_pct": 18.493453744322764,
+          "samples": 32
+        },
+        {
+          "ratio": "shoulder_width/hip_width",
+          "median_pct": 3.087020565397447,
+          "p95_pct": 14.751183816887892,
+          "samples": 46
+        },
+        {
+          "ratio": "right_torso/right_thigh",
+          "median_pct": 3.2900962437492076,
+          "p95_pct": 14.640655500190181,
+          "samples": 32
+        },
+        {
+          "ratio": "hip_width/left_thigh",
+          "median_pct": 3.7752365354460027,
+          "p95_pct": 26.67583073349622,
+          "samples": 32
+        },
+        {
+          "ratio": "right_forearm/right_thigh",
+          "median_pct": 4.4289045003116145,
+          "p95_pct": 24.750440405798592,
+          "samples": 32
+        }
+      ]
+    },
+    {
+      "feature": "body_plus_face_pair_ratios",
+      "threshold": 0.25,
+      "dimensions": 153,
+      "min_common": 18,
+      "sessions": {
+        "session2": {
+          "tracks": {
+            "(0, 1)": {
+              "label_vote": null,
+              "usable_frames": 57,
+              "directions": {
+                "SIDE": 40,
+                "AWAY": 17
+              },
+              "frame_to_track_median_log": 0.28747526555974073,
+              "frame_to_track_p95_log": 0.5542431633113549,
+              "frame_to_track_p95_pct": 74.06231186949499,
+              "consecutive_median_pct": 9.939845494606981,
+              "early_late_log": 0.3252542420203945,
+              "early_late_pct": 38.43825694634464,
+              "early_late_common": 76
+            },
+            "(0, 3)": {
+              "label_vote": "Phanith",
+              "usable_frames": 37,
+              "directions": {
+                "FRONT": 37
+              },
+              "frame_to_track_median_log": 0.21518226974020382,
+              "frame_to_track_p95_log": 0.3901143543983499,
+              "frame_to_track_p95_pct": 47.71497027902556,
+              "consecutive_median_pct": 9.46444155203585,
+              "early_late_log": 0.2429043478903259,
+              "early_late_pct": 27.494666694740676,
+              "early_late_common": 120
+            }
+          },
+          "confirmed_same_identity_cross_track": [],
+          "confirmed_same_identity_same_direction": []
+        },
+        "session4": {
+          "tracks": {
+            "(0, 1)": {
+              "label_vote": null,
+              "usable_frames": 117,
+              "directions": {
+                "SIDE": 50,
+                "AWAY": 66,
+                "UNCERTAIN": 1
+              },
+              "frame_to_track_median_log": 0.289989820888557,
+              "frame_to_track_p95_log": 0.7419762858501839,
+              "frame_to_track_p95_pct": 110.00817779459462,
+              "consecutive_median_pct": 14.013257221052466,
+              "early_late_log": 0.342941055430619,
+              "early_late_pct": 40.90857015285976,
+              "early_late_common": 53
+            },
+            "(0, 9)": {
+              "label_vote": "Phanith",
+              "usable_frames": 21,
+              "directions": {
+                "FRONT": 21
+              },
+              "frame_to_track_median_log": 0.16755200359084346,
+              "frame_to_track_p95_log": 0.4490029038313356,
+              "frame_to_track_p95_pct": 56.674920676828734,
+              "consecutive_median_pct": 8.927203127549754,
+              "early_late_log": 0.20766294560800758,
+              "early_late_pct": 23.079825367112996,
+              "early_late_common": 120
+            }
+          },
+          "confirmed_same_identity_cross_track": [],
+          "confirmed_same_identity_same_direction": []
+        }
+      },
+      "most_repeatable_ratios": [
+        {
+          "ratio": "left_torso/right_torso",
+          "median_pct": 1.0652998595262364,
+          "p95_pct": 3.3240727977564166,
+          "samples": 46
+        },
+        {
+          "ratio": "eye_span/ear_span",
+          "median_pct": 1.5091262019461427,
+          "p95_pct": 5.108139057011574,
+          "samples": 47
+        },
+        {
+          "ratio": "left_thigh/right_thigh",
+          "median_pct": 1.6848064812089891,
+          "p95_pct": 9.679696650313673,
+          "samples": 32
+        },
+        {
+          "ratio": "left_torso/nose_left_eye",
+          "median_pct": 2.3360203023863324,
+          "p95_pct": 13.496107593203565,
+          "samples": 46
+        },
+        {
+          "ratio": "ear_span/nose_right_eye",
+          "median_pct": 2.3970204028762154,
+          "p95_pct": 8.683501537279525,
+          "samples": 47
+        },
+        {
+          "ratio": "left_torso/left_thigh",
+          "median_pct": 2.397904797172501,
+          "p95_pct": 15.690798500670011,
+          "samples": 32
+        },
+        {
+          "ratio": "left_torso/nose_right_eye",
+          "median_pct": 2.5205426120536556,
+          "p95_pct": 13.24246153783253,
+          "samples": 46
+        },
+        {
+          "ratio": "right_upper_arm/left_torso",
+          "median_pct": 2.5904275069317473,
+          "p95_pct": 10.933516239832407,
+          "samples": 45
+        },
+        {
+          "ratio": "hip_width/ear_span",
+          "median_pct": 2.5916003043725544,
+          "p95_pct": 19.98756518609128,
+          "samples": 35
+        },
+        {
+          "ratio": "eye_span/nose_left_eye",
+          "median_pct": 2.6141614424076476,
+          "p95_pct": 5.9909214609424,
+          "samples": 58
+        },
+        {
+          "ratio": "right_upper_arm/right_torso",
+          "median_pct": 2.6173476449156574,
+          "p95_pct": 10.888046274459029,
+          "samples": 47
+        },
+        {
+          "ratio": "hip_width/eye_span",
+          "median_pct": 2.665537436435028,
+          "p95_pct": 15.264636699955636,
+          "samples": 46
+        }
+      ]
+    },
+    {
+      "feature": "body_pair_ratios",
+      "threshold": 0.45,
+      "dimensions": 66,
+      "min_common": 7,
+      "sessions": {
+        "session2": {
+          "tracks": {
+            "(0, 1)": {
+              "label_vote": null,
+              "usable_frames": 57,
+              "directions": {
+                "SIDE": 40,
+                "AWAY": 17
+              },
+              "frame_to_track_median_log": 0.2036337468225446,
+              "frame_to_track_p95_log": 0.7939949961092448,
+              "frame_to_track_p95_pct": 121.22165929409339,
+              "consecutive_median_pct": 5.619935845795898,
+              "early_late_log": 0.43295210442030146,
+              "early_late_pct": 54.18023734137121,
+              "early_late_common": 28
+            },
+            "(0, 3)": {
+              "label_vote": "Phanith",
+              "usable_frames": 35,
+              "directions": {
+                "FRONT": 35
+              },
+              "frame_to_track_median_log": 0.11782024929566837,
+              "frame_to_track_p95_log": 1.3024103323491232,
+              "frame_to_track_p95_pct": 267.81515594047727,
+              "consecutive_median_pct": 8.968380898487705,
+              "early_late_log": 0.22146076124778216,
+              "early_late_pct": 24.789828128861792,
+              "early_late_common": 45
+            }
+          },
+          "confirmed_same_identity_cross_track": [],
+          "confirmed_same_identity_same_direction": []
+        },
+        "session4": {
+          "tracks": {
+            "(0, 1)": {
+              "label_vote": null,
+              "usable_frames": 117,
+              "directions": {
+                "SIDE": 50,
+                "AWAY": 66,
+                "UNCERTAIN": 1
+              },
+              "frame_to_track_median_log": 0.24050039335801962,
+              "frame_to_track_p95_log": 0.751815768099172,
+              "frame_to_track_p95_pct": 112.08474897111462,
+              "consecutive_median_pct": 11.395726448476552,
+              "early_late_log": 0.2541159811009633,
+              "early_late_pct": 28.932133250405112,
+              "early_late_common": 45
+            },
+            "(0, 9)": {
+              "label_vote": "Phanith",
+              "usable_frames": 17,
+              "directions": {
+                "FRONT": 17
+              },
+              "frame_to_track_median_log": 0.12912739338381532,
+              "frame_to_track_p95_log": 0.6402435920227397,
+              "frame_to_track_p95_pct": 89.694290318881,
+              "consecutive_median_pct": 11.08823912813046,
+              "early_late_log": 0.1927396268371229,
+              "early_late_pct": 21.25670324996034,
+              "early_late_common": 45
+            }
+          },
+          "confirmed_same_identity_cross_track": [],
+          "confirmed_same_identity_same_direction": []
+        }
+      },
+      "most_repeatable_ratios": [
+        {
+          "ratio": "left_torso/right_torso",
+          "median_pct": 1.0779897583170772,
+          "p95_pct": 3.3205867217380725,
+          "samples": 45
+        },
+        {
+          "ratio": "right_upper_arm/right_torso",
+          "median_pct": 1.986152592329704,
+          "p95_pct": 8.862953490246973,
+          "samples": 44
+        },
+        {
+          "ratio": "right_upper_arm/left_torso",
+          "median_pct": 2.5904275069317473,
+          "p95_pct": 10.321503875115635,
+          "samples": 43
+        },
+        {
+          "ratio": "shoulder_width/hip_width",
+          "median_pct": 3.2597803312415685,
+          "p95_pct": 14.903770715344189,
+          "samples": 45
+        },
+        {
+          "ratio": "left_upper_arm/right_torso",
+          "median_pct": 4.752224534341742,
+          "p95_pct": 14.116024516324789,
+          "samples": 39
+        },
+        {
+          "ratio": "left_upper_arm/left_torso",
+          "median_pct": 4.7690553353644916,
+          "p95_pct": 17.294799275180406,
+          "samples": 38
+        },
+        {
+          "ratio": "shoulder_width/left_torso",
+          "median_pct": 5.199972716169432,
+          "p95_pct": 16.855523721677066,
+          "samples": 45
+        },
+        {
+          "ratio": "shoulder_width/left_upper_arm",
+          "median_pct": 5.513952123641119,
+          "p95_pct": 21.57177525665834,
+          "samples": 45
+        },
+        {
+          "ratio": "hip_width/left_torso",
+          "median_pct": 5.5261231546561485,
+          "p95_pct": 15.196830890845604,
+          "samples": 45
+        },
+        {
+          "ratio": "left_upper_arm/right_upper_arm",
+          "median_pct": 5.605456766759098,
+          "p95_pct": 14.804784469945155,
+          "samples": 43
+        },
+        {
+          "ratio": "hip_width/right_upper_arm",
+          "median_pct": 5.618498884251699,
+          "p95_pct": 23.302145340273327,
+          "samples": 43
+        },
+        {
+          "ratio": "shoulder_width/right_torso",
+          "median_pct": 5.889861029345389,
+          "p95_pct": 16.40854548707946,
+          "samples": 46
+        }
+      ]
+    },
+    {
+      "feature": "body_plus_face_pair_ratios",
+      "threshold": 0.45,
+      "dimensions": 153,
+      "min_common": 18,
+      "sessions": {
+        "session2": {
+          "tracks": {
+            "(0, 1)": {
+              "label_vote": null,
+              "usable_frames": 54,
+              "directions": {
+                "SIDE": 40,
+                "AWAY": 14
+              },
+              "frame_to_track_median_log": 0.2864973195304237,
+              "frame_to_track_p95_log": 0.6689840832986097,
+              "frame_to_track_p95_pct": 95.22529864332212,
+              "consecutive_median_pct": 8.560017504039052,
+              "early_late_log": 0.4363610387457231,
+              "early_late_pct": 54.70672451499334,
+              "early_late_common": 53
+            },
+            "(0, 3)": {
+              "label_vote": "Phanith",
+              "usable_frames": 36,
+              "directions": {
+                "FRONT": 36
+              },
+              "frame_to_track_median_log": 0.11147152476167599,
+              "frame_to_track_p95_log": 0.4189120700376401,
+              "frame_to_track_p95_pct": 52.03066684046345,
+              "consecutive_median_pct": 6.707320773017877,
+              "early_late_log": 0.1922718357800471,
+              "early_late_pct": 21.199993713710597,
+              "early_late_common": 116
+            }
+          },
+          "confirmed_same_identity_cross_track": [],
+          "confirmed_same_identity_same_direction": []
+        },
+        "session4": {
+          "tracks": {
+            "(0, 1)": {
+              "label_vote": null,
+              "usable_frames": 112,
+              "directions": {
+                "SIDE": 50,
+                "AWAY": 61,
+                "UNCERTAIN": 1
+              },
+              "frame_to_track_median_log": 0.29943493859288617,
+              "frame_to_track_p95_log": 0.8613014192180591,
+              "frame_to_track_p95_pct": 136.62381585495345,
+              "consecutive_median_pct": 15.58485617863903,
+              "early_late_log": 0.3447301102826477,
+              "early_late_pct": 41.160888952770705,
+              "early_late_common": 52
+            },
+            "(0, 9)": {
+              "label_vote": "Phanith",
+              "usable_frames": 20,
+              "directions": {
+                "FRONT": 20
+              },
+              "frame_to_track_median_log": 0.15330062361425884,
+              "frame_to_track_p95_log": 0.49114774170133957,
+              "frame_to_track_p95_pct": 63.41907728963048,
+              "consecutive_median_pct": 8.67193266083046,
+              "early_late_log": 0.24335725582886739,
+              "early_late_pct": 27.552423119592806,
+              "early_late_common": 91
+            }
+          },
+          "confirmed_same_identity_cross_track": [],
+          "confirmed_same_identity_same_direction": []
+        }
+      },
+      "most_repeatable_ratios": [
+        {
+          "ratio": "left_torso/right_torso",
+          "median_pct": 1.0779897583170772,
+          "p95_pct": 3.3205867217380725,
+          "samples": 45
+        },
+        {
+          "ratio": "eye_span/ear_span",
+          "median_pct": 1.29762534736233,
+          "p95_pct": 2.8946419861091366,
+          "samples": 40
+        },
+        {
+          "ratio": "right_upper_arm/right_torso",
+          "median_pct": 1.986152592329704,
+          "p95_pct": 8.862953490246973,
+          "samples": 44
+        },
+        {
+          "ratio": "left_torso/nose_left_eye",
+          "median_pct": 2.2258989744959212,
+          "p95_pct": 11.18774570048522,
+          "samples": 45
+        },
+        {
+          "ratio": "ear_span/right_eye_ear",
+          "median_pct": 2.3657328864529203,
+          "p95_pct": 15.03680344440983,
+          "samples": 40
+        },
+        {
+          "ratio": "hip_width/eye_span",
+          "median_pct": 2.481619058539475,
+          "p95_pct": 15.06582619098209,
+          "samples": 45
+        },
+        {
+          "ratio": "eye_span/nose_left_eye",
+          "median_pct": 2.4896001360716458,
+          "p95_pct": 5.732121022744807,
+          "samples": 56
+        },
+        {
+          "ratio": "left_torso/nose_right_eye",
+          "median_pct": 2.491424124392072,
+          "p95_pct": 12.14008726780631,
+          "samples": 45
+        },
+        {
+          "ratio": "right_upper_arm/left_torso",
+          "median_pct": 2.5904275069317473,
+          "p95_pct": 10.321503875115635,
+          "samples": 43
+        },
+        {
+          "ratio": "shoulder_width/eye_span",
+          "median_pct": 2.604141155301498,
+          "p95_pct": 9.129953195283491,
+          "samples": 56
+        },
+        {
+          "ratio": "ear_span/nose_right_eye",
+          "median_pct": 2.639981679784653,
+          "p95_pct": 8.843308444616405,
+          "samples": 40
+        },
+        {
+          "ratio": "right_torso/nose_left_eye",
+          "median_pct": 2.829566433119024,
+          "p95_pct": 12.104463571226542,
+          "samples": 46
+        }
+      ]
+    }
+  ]
+}

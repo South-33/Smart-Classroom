@@ -1,0 +1,206 @@
+{
+  "coverage": {
+    "0.25": {
+      "all_12_body_keypoints": 0.8874571101791842,
+      "any_pose": 0.9999237514296607,
+      "at_least_4_body_keypoints": 0.9999237514296607,
+      "at_least_8_body_keypoints": 0.9988562714449104,
+      "body_keypoints_visible_mean": 11.842089210827297,
+      "body_keypoints_visible_median": 12.0,
+      "threshold": 0.25,
+      "usable_torso_scale": 0.9993137628669463
+    }
+  },
+  "dataset": {
+    "cameras": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "identities": 750,
+    "images": 13115,
+    "name": "Market-1501 test split",
+    "path": "data\\evaluation\\reid\\market1501\\Market-1501-v15.09.15\\bounding_box_test",
+    "protocol": "For each identity, enroll from the camera with the most usable pose samples; query only other cameras. Gallery contains one anthropometric template per identity."
+  },
+  "distance": "masked mean absolute log-ratio difference with a sqrt(total/common) missing-feature penalty",
+  "experiment": "static 2D YOLO pose anthropometric re-identification",
+  "normalization": "2D segment lengths divided by shoulder-to-hip torso scale, then represented in log-ratio space; this removes image scale but not perspective/foreshortening.",
+  "pose_cache": {
+    "dataset": "data\\evaluation\\reid\\market1501\\Market-1501-v15.09.15\\bounding_box_test",
+    "elapsed_s": 117.40336699999898,
+    "failed_reads": 0,
+    "grid_batch": 16,
+    "images": 13115,
+    "images_per_s": 111.7088916197788,
+    "input_size": [
+      640,
+      640
+    ],
+    "model_path": "D:\\Project\\SmartCampus2\\pipeline\\src\\smartcampus\\person\\models\\yolo26n-pose.pt",
+    "model_sha256": "eb3bb8268828aeaf515cec23a4bfafd793944a86fe9af94ba7823609c14522a9",
+    "note": "Laptop timing is informational only; SmartCampus production performance claims require Jetson measurement.",
+    "pose_outputs": 13114,
+    "runner_inference_ms": 62815.61049993252,
+    "runner_postprocess_ms": 994.5356001662731,
+    "runner_preprocess_ms": 2838.4653999419243,
+    "schema": 1
+  },
+  "results": {
+    "0.25": {
+      "body_plus_face": {
+        "dimensions": 18,
+        "protocols": {
+          "enroll_all_query_all": {
+            "chance_rank1": 0.0013333333333333333,
+            "enrollment_frames_requested": null,
+            "enrollment_frames_used_median": 5.0,
+            "evaluable_query_count": 2603,
+            "gallery_id_count": 750,
+            "gallery_identity_coverage": 1.0,
+            "genuine_distance_median": 0.18175798654556274,
+            "impostor_distance_median": 0.20518721640110016,
+            "mean_reciprocal_rank": 0.029208840195724003,
+            "median_rank": 274.0,
+            "query_frames_requested": null,
+            "query_frames_used_median": 3.0,
+            "query_template_count": 2603,
+            "rank1": 0.009988474836726853,
+            "rank10": 0.05570495582020745,
+            "rank5": 0.03495966192854399,
+            "tar_at_far_0_1pct": 0.003073376872839032,
+            "tar_at_far_1pct": 0.028044563964656165,
+            "target_incomparable": 0,
+            "target_missing": 0,
+            "threshold_far_0_1pct": 0.0544675849378109,
+            "threshold_far_1pct": 0.07661493867635727
+          }
+        },
+        "sample_feature_coverage": 0.9992375142966069
+      },
+      "pairwise_body": {
+        "dimensions": 66,
+        "protocols": {
+          "enroll_all_query_all": {
+            "chance_rank1": 0.0013333333333333333,
+            "enrollment_frames_requested": null,
+            "enrollment_frames_used_median": 5.0,
+            "evaluable_query_count": 2603,
+            "gallery_id_count": 750,
+            "gallery_identity_coverage": 1.0,
+            "genuine_distance_median": 0.16300877928733826,
+            "impostor_distance_median": 0.19084665179252625,
+            "mean_reciprocal_rank": 0.04104100015140537,
+            "median_rank": 212.0,
+            "query_frames_requested": null,
+            "query_frames_used_median": 3.0,
+            "query_template_count": 2603,
+            "rank1": 0.017671917018824434,
+            "rank10": 0.07030349596619286,
+            "rank5": 0.04917402996542451,
+            "tar_at_far_0_1pct": 0.006146753745678064,
+            "tar_at_far_1pct": 0.03803303880138302,
+            "target_incomparable": 0,
+            "target_missing": 0,
+            "threshold_far_0_1pct": 0.05588078498840332,
+            "threshold_far_1pct": 0.07540029287338257
+          }
+        },
+        "sample_feature_coverage": 0.9991612657262676
+      },
+      "segment_ratios": {
+        "dimensions": 12,
+        "protocols": {
+          "enroll_all_query_all": {
+            "chance_rank1": 0.0013333333333333333,
+            "enrollment_frames_requested": null,
+            "enrollment_frames_used_median": 5.0,
+            "evaluable_query_count": 2603,
+            "gallery_id_count": 750,
+            "gallery_identity_coverage": 1.0,
+            "genuine_distance_median": 0.14246924221515656,
+            "impostor_distance_median": 0.17079631984233856,
+            "mean_reciprocal_rank": 0.031238324670207412,
+            "median_rank": 229.0,
+            "query_frames_requested": null,
+            "query_frames_used_median": 3.0,
+            "query_template_count": 2603,
+            "rank1": 0.012293507491356128,
+            "rank10": 0.05378409527468306,
+            "rank5": 0.032654629273914715,
+            "tar_at_far_0_1pct": 0.004994237418363427,
+            "tar_at_far_1pct": 0.03495966192854399,
+            "target_incomparable": 0,
+            "target_missing": 0,
+            "threshold_far_0_1pct": 0.037297897040843964,
+            "threshold_far_1pct": 0.053960803896188736
+          }
+        },
+        "sample_feature_coverage": 0.9991612657262676
+      },
+      "summed_ratio": {
+        "dimensions": 1,
+        "protocols": {
+          "enroll_all_query_all": {
+            "chance_rank1": 0.0013333333333333333,
+            "enrollment_frames_requested": null,
+            "enrollment_frames_used_median": 5.0,
+            "evaluable_query_count": 2603,
+            "gallery_id_count": 750,
+            "gallery_identity_coverage": 1.0,
+            "genuine_distance_median": 0.2995471954345703,
+            "impostor_distance_median": 0.3807516098022461,
+            "mean_reciprocal_rank": 0.015010087577795,
+            "median_rank": 287.0,
+            "query_frames_requested": null,
+            "query_frames_used_median": 3.0,
+            "query_template_count": 2603,
+            "rank1": 0.003073376872839032,
+            "rank10": 0.021897810218978103,
+            "rank5": 0.013446023818670765,
+            "tar_at_far_0_1pct": 0.002689204763734153,
+            "tar_at_far_1pct": 0.012677679600461006,
+            "target_incomparable": 0,
+            "target_missing": 0,
+            "threshold_far_0_1pct": 0.0007147789001464844,
+            "threshold_far_1pct": 0.007044792175292969
+          }
+        },
+        "sample_feature_coverage": 0.9991612657262676
+      },
+      "symmetric_ratios": {
+        "dimensions": 7,
+        "protocols": {
+          "enroll_all_query_all": {
+            "chance_rank1": 0.0013333333333333333,
+            "enrollment_frames_requested": null,
+            "enrollment_frames_used_median": 5.0,
+            "evaluable_query_count": 2603,
+            "gallery_id_count": 750,
+            "gallery_identity_coverage": 1.0,
+            "genuine_distance_median": 0.13189060986042023,
+            "impostor_distance_median": 0.16364111006259918,
+            "mean_reciprocal_rank": 0.025960317609832587,
+            "median_rank": 235.0,
+            "query_frames_requested": null,
+            "query_frames_used_median": 3.0,
+            "query_template_count": 2603,
+            "rank1": 0.008451786400307337,
+            "rank10": 0.0457164809834806,
+            "rank5": 0.028812908182865925,
+            "tar_at_far_0_1pct": 0.005762581636573185,
+            "tar_at_far_1pct": 0.03380714560122935,
+            "target_incomparable": 0,
+            "target_missing": 0,
+            "threshold_far_0_1pct": 0.025448502972722054,
+            "threshold_far_1pct": 0.041108548641204834
+          }
+        },
+        "sample_feature_coverage": 0.9993137628669463
+      }
+    }
+  }
+}
