@@ -130,8 +130,15 @@ def _place_preview_badge(
 
     return min(candidates, key=score)
 
+def _preview_color(snapshot: RecognitionSnapshot) -> tuple[int, int, int]:
+    """Return BGR preview color, with confirmed presentation attacks dominant."""
+    if str(getattr(snapshot, "pad_status", "untested")).casefold() == "spoof":
+        return (40, 40, 235)
+    return (70, 220, 120) if snapshot.is_known else (0, 190, 255)
+
+
 def _preview_label(snapshot: RecognitionSnapshot) -> str | None:
-    """Return a known identity label; anonymous tracks stay visually quiet."""
+    """Return a known identity label; PAD is conveyed by box color only."""
     label = str(snapshot.label or "").strip()
     return label if snapshot.is_known and label else None
 
@@ -204,12 +211,12 @@ def annotate_preview(
             int(round(value * scale))
             for value in snapshot.bbox
         )
-        color = (70, 220, 120) if snapshot.is_known else (0, 190, 255)
+        color = _preview_color(snapshot)
         if show_boxes:
             cv2.rectangle(rendered, (x1, y1), (x2, y2), color, 1)
 
-        # Anonymous tracks already have box/pose context. Only a resolved known
-        # identity earns a text badge, which keeps crowded scenes much calmer.
+        # PAD uses box color only. Only a resolved known identity earns a text
+        # badge, which keeps the preview quiet and predictable.
         label_text = _preview_label(snapshot) if show_labels else None
         if label_text is None:
             continue

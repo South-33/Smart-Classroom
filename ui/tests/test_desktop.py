@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -325,15 +326,18 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
                         "confirm_spoof_hits": 2,
                         "pending": 1,
                         "track_states": {
+                            "untested": 3,
                             "live": 2,
                             "suspicious": 1,
                             "spoof": 0,
                             "ambiguous": 0,
+                            "unavailable": 0,
                         },
                         "status_counts": {
                             "live": 12,
                             "suspicious": 2,
                             "spoof": 0,
+                            "ambiguous": 7,
                         },
                         "auxiliary_display_detections": 2,
                         "display_overlap_tracks": 1,
@@ -390,12 +394,21 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
         assert "off hot path" in background_detail.text()
 
         recognition_value, recognition_detail = window.metrics["stage_recognition"]
-        assert "PAD SHADOW" in recognition_value.text()
-        assert "tensorrt-fp16/10.3" in recognition_detail.text()
-        assert "live 2 / sus 1 / spoof 0" in recognition_detail.text()
-        assert "display detections 2" in recognition_detail.text()
-        assert "overlap tracks 1" in recognition_detail.text()
-        assert "spoof≥0.995×2" in recognition_detail.text()
+        assert "PAD" not in recognition_value.text()
+        assert "faces passed" in recognition_value.text()
+        assert "face attempts" in recognition_detail.text()
+
+        pad_value, pad_detail = window.metrics["stage_pad"]
+        pad_detail_plain = re.sub(r"<[^>]+>", "", pad_detail.text())
+        assert "2</span> live" in pad_value.text()
+        assert "1</b> check" in pad_value.text()
+        assert "0</span> fake" in pad_value.text()
+        assert "amb/untested/unavailable 0/3/0" in pad_detail_plain
+        assert "L/C/F/A 12/2/0/7" in pad_detail_plain
+        assert "A L 0.970 / F 0.020" in pad_detail_plain
+        assert "B L 0.970 / F 0.020" in pad_detail_plain
+        assert "tensorrt-fp16/10.3" in pad_detail_plain
+        assert "F≥0.995 × 2 hits" in pad_detail_plain
 
         pad_current, pad_p50, pad_p95 = window.trace_values["anti_spoof"]
         assert "1.40 ms" in pad_current.text()

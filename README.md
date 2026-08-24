@@ -7,7 +7,7 @@ SmartCampus uses one camera inside a room and one outside. It tracks people acro
 ```text
 Inside camera ──┐
                 ├─> YOLO26n -> FastTracker -> YOLO26n-pose grid -> passage logic -> ENTRY / EXIT
-Outside camera ─┘                                 └> face crop -> AdaFace
+Outside camera ─┘                                 └> face crop -> MiniFAS PAD -> AdaFace
 ```
 
 ## What it does
@@ -16,6 +16,7 @@ Outside camera ─┘                                 └> face crop -> AdaFace
 - Uses cross-camera handoff and motion to distinguish a real doorway crossing from someone standing nearby.
 - Runs YOLO26n, FastTracker, a known-box YOLO26n-pose grid, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
+- Runs passive presentation-attack detection (PAD) in a non-blocking shadow mode, with live scores and decisions visible in the desktop diagnostics.
 - Supports guided browser enrollment with React, Convex, SCRFD, and AdaFace.
 - Controls the classroom's verified front/back light circuits and IR air conditioner from the remote desktop, with optional Jetson-side empty-room and arrival automation.
 - Keeps one production inference implementation. The terminal UI, recorder, desktop UI, remote viewer, and replay tools reuse it instead of growing separate pipelines.
@@ -27,6 +28,7 @@ Outside camera ─┘                                 └> face crop -> AdaFace
 | YOLO26n | Person detection |
 | FastTracker | Multi-person tracking |
 | YOLO26n-pose grid | Body pose and live face alignment for known tracks |
+| MiniFASNetV2 | Passive presentation-attack detection (PAD) |
 | AdaFace IR101 | Face recognition |
 | SCRFD | Enrollment face detection |
 | Jetson Orin Nano Super | Edge inference |

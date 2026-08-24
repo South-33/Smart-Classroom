@@ -27,6 +27,7 @@ from smartcampus.runtime.preview_publish import (
     PreviewPublisher,
     _badge_connector,
     _place_preview_badge,
+    _preview_color,
     _preview_label,
     annotate_preview,
     prepared_detector_content,
@@ -186,7 +187,7 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.recognition.face_path_mode == "pose"
     assert config.recognition.pose_calibration_path is None
     assert config.recognition.pose_max_nose_offset_ratio == 0.58
-    assert config.anti_spoof.enabled is False
+    assert config.anti_spoof.enabled is True
     assert config.anti_spoof.mode == "shadow"
     assert config.anti_spoof.runtime == "tensorrt"
     assert config.anti_spoof.max_batch_size == 6
@@ -649,6 +650,54 @@ def test_preview_label_shows_only_identity_name() -> None:
 
     assert _preview_label(known) == "Alice"
     assert _preview_label(unknown) is None
+
+
+def test_preview_marks_confirmed_spoof_as_red_fake() -> None:
+    spoof = SimpleNamespace(
+        is_known=True,
+        label="Alice",
+        pad_status="spoof",
+        pad_live_score=0.0005,
+        pad_spoof_score=0.9995,
+    )
+
+    assert _preview_color(spoof) == (40, 40, 235)
+    assert _preview_label(spoof) == "Alice"
+
+
+def test_preview_does_not_alarm_on_single_suspicious_pad_sample() -> None:
+    suspicious = SimpleNamespace(
+        is_known=False,
+        label="Unknown-2",
+        pad_status="suspicious",
+        pad_live_score=0.001,
+        pad_spoof_score=0.998,
+    )
+
+    assert _preview_color(suspicious) == (0, 190, 255)
+    assert _preview_label(suspicious) is None
+
+
+def test_preview_uses_identity_state_when_pad_is_not_confirmed_fake() -> None:
+    live = SimpleNamespace(
+        is_known=True,
+        label="Alice",
+        pad_status="live",
+        pad_live_score=0.972,
+        pad_spoof_score=0.02,
+    )
+    ambiguous = SimpleNamespace(
+        is_known=False,
+        label="Unknown-3",
+        pad_status="ambiguous",
+        pad_live_score=0.54,
+        pad_spoof_score=0.46,
+    )
+
+    assert _preview_color(live) == (70, 220, 120)
+    assert _preview_label(live) == "Alice"
+    assert _preview_color(ambiguous) == (0, 190, 255)
+    assert _preview_label(ambiguous) is None
 
 
 def test_preview_can_hide_each_overlay_without_changing_inference_data() -> None:

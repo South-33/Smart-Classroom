@@ -65,7 +65,7 @@
     "pose_max_calibration_disagreement_ratio": null
   },
   "anti_spoof": {
-    "enabled": false,
+    "enabled": true,
     "mode": "shadow",
     "model": "minifas_v2",
     "model_path": "pipeline/src/smartcampus/face/models/minifasnetv2.onnx",

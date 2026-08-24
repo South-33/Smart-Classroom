@@ -28,7 +28,7 @@ CANONICAL_ADAFACE_MODEL_SOURCE = (
 )
 CANONICAL_FACE_DET_SIZE = (320, 320)
 CANONICAL_FACE_PATH_MODE = "pose"
-CANONICAL_ANTI_SPOOF_ENABLED = False
+CANONICAL_ANTI_SPOOF_ENABLED = True
 CANONICAL_ANTI_SPOOF_MODE = "shadow"
 CANONICAL_ANTI_SPOOF_MODEL = "minifas_v2"
 CANONICAL_ANTI_SPOOF_MODEL_SOURCE = (
@@ -91,11 +91,11 @@ def anti_spoof_engine_matches_contract(engine_path: str | Path | None) -> bool:
 
 
 def canonical_anti_spoof_issues(section: Mapping[str, Any]) -> list[str]:
-    """Validate the intentionally conservative pre-promotion PAD contract."""
+    """Validate the shadow-only production PAD contract."""
 
     issues: list[str] = []
     if bool(section.get("enabled", CANONICAL_ANTI_SPOOF_ENABLED)) is not CANONICAL_ANTI_SPOOF_ENABLED:
-        issues.append("anti_spoof.enabled must remain false until PAD qualification is promoted")
+        issues.append(f"anti_spoof.enabled must be {CANONICAL_ANTI_SPOOF_ENABLED}")
     if str(section.get("mode", CANONICAL_ANTI_SPOOF_MODE)).strip().lower() != CANONICAL_ANTI_SPOOF_MODE:
         issues.append(f"anti_spoof.mode must be {CANONICAL_ANTI_SPOOF_MODE!r}")
     if str(section.get("model", CANONICAL_ANTI_SPOOF_MODEL)).strip().lower() != CANONICAL_ANTI_SPOOF_MODEL:
@@ -225,7 +225,7 @@ def contract_payload() -> dict[str, Any]:
             "spoof_threshold": CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD,
             "confirm_spoof_hits": CANONICAL_ANTI_SPOOF_CONFIRM_HITS,
             "retry_ms": CANONICAL_ANTI_SPOOF_RETRY_MS,
-            "note": "PAD stays disabled/shadow until exact-camera phone replay data justifies promotion; Jetson compute qualification has passed.",
+            "note": "PAD runs in shadow mode with scores in diagnostics and confirmed spoofs shown as red boxes; exact-camera phone replay data is still required before enforcement.",
         },
     }
 

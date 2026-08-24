@@ -970,6 +970,7 @@ class DesktopWindow(QMainWindow):
                 ("stage_model",        "Model Pipeline"),
                 ("stage_camera_prep",  "Camera Prep (parallel)"),
                 ("stage_recognition",  "Recognition / Identity"),
+                ("stage_pad",          "PAD / Liveness"),
                 ("stage_recording",    "Recording Path"),
                 ("stage_background",   "Background / Sidecars"),
             ],
@@ -1758,6 +1759,11 @@ class DesktopWindow(QMainWindow):
                 for s in ("A", "B")
             )
 
+        def stream_metric(slot: str, key: str) -> float | None:
+            payload = (((streams.get(slot) or {}).get("stages") or {}).get(key) or {})
+            value = payload.get("current_2s")
+            return None if value is None else float(value)
+
         # ─── PIPELINE ────────────────────────────────────────────────
 
         def metric_value(name: str, field: str = "current_2s") -> float:
@@ -1916,38 +1922,57 @@ class DesktopWindow(QMainWindow):
         id_count = int(enrollment.get("identity_count") or 0)
         active_ids = int(enrollment.get("enabled_identity_count", id_count) or 0)
         if pad_enabled:
-            pad_state_text = (
-                f"live {int(pad_states.get('live') or 0)} / "
-                f"sus {int(pad_states.get('suspicious') or 0)} / "
-                f"spoof {int(pad_states.get('spoof') or 0)} / "
-                f"amb {int(pad_states.get('ambiguous') or 0)}"
-            )
+            current_live = int(pad_states.get("live") or 0)
+            current_check = int(pad_states.get("suspicious") or 0)
+            current_fake = int(pad_states.get("spoof") or 0)
+            current_ambiguous = int(pad_states.get("ambiguous") or 0)
+            current_untested = int(pad_states.get("untested") or 0)
+            current_unavailable = int(pad_states.get("unavailable") or 0)
+            result_live = int(pad_status_counts.get("live") or 0)
+            result_check = int(pad_status_counts.get("suspicious") or 0)
+            result_fake = int(pad_status_counts.get("spoof") or 0)
+            result_ambiguous = int(pad_status_counts.get("ambiguous") or 0)
             pad_threshold_text = (
-                f"live≥{float(pad_live_threshold):.3f} · spoof≥{float(pad_spoof_threshold):.3f}×{pad_confirm_hits}"
+                f"L≥{float(pad_live_threshold):.3f} · F≥{float(pad_spoof_threshold):.3f} × {pad_confirm_hits} hits"
                 if isinstance(pad_live_threshold, (int, float))
                 and isinstance(pad_spoof_threshold, (int, float))
                 else "thresholds --"
             )
-            pad_primary = sec(f"PAD {pad_mode}")
-            pad_detail = (
-                f"PAD prep {v(f'{pad_prepare_cur:.2f}')} ms/cam · infer {v(f'{pad_cur:.1f}')} ms · "
-                f"B{v(f'{pad_batch_cur:.1f}')} · {sec(pad_runtime)} · "
-                f"{pad_state_text} · pending {pad_pending} · {pad_threshold_text} · "
-                f"display detections {pad_display_detections} · overlap tracks {pad_display_tracks} "
-                f"(max {pad_max_display_overlap:.2f}) · "
-                f"checks live/sus/spoof {int(pad_status_counts.get('live') or 0)}/"
-                f"{int(pad_status_counts.get('suspicious') or 0)}/"
-                f"{int(pad_status_counts.get('spoof') or 0)}"
+            score_parts = []
+            for slot in ("A", "B"):
+                live_score = stream_metric(slot, "anti_spoof_live_score")
+                spoof_score = stream_metric(slot, "anti_spoof_spoof_score")
+                if live_score is None and spoof_score is None:
+                    score_parts.append(f"{slot} --")
+                else:
+                    live_text = "--" if live_score is None else f"{live_score:.3f}"
+                    spoof_text = "--" if spoof_score is None else f"{spoof_score:.3f}"
+                    score_parts.append(f"{slot} L {live_text} / F {spoof_text}")
+            current_check_text = amber(str(current_check)) if current_check else v("0")
+            current_fake_text = red(str(current_fake)) if current_fake else v("0")
+            self._metric(
+                "stage_pad",
+                f"{v(str(current_live))} live{SEP}{current_check_text} check{SEP}{current_fake_text} fake",
+                f"current amb/untested/unavailable {v(str(current_ambiguous))}/{v(str(current_untested))}/{v(str(current_unavailable))}"
+                f"{SEP}pending {v(str(pad_pending))}<br>"
+                f"since restart L/C/F/A {v(str(result_live))}/{v(str(result_check))}/{v(str(result_fake))}/{v(str(result_ambiguous))}"
+                f"{SEP}latest {sec(' · '.join(score_parts))}<br>"
+                f"{sec(f'{pad_mode} · {pad_runtime}')} · {pad_threshold_text}"
+                f"{SEP}prep {v(f'{pad_prepare_cur:.2f}')} ms · infer {v(f'{pad_cur:.2f}')} ms · B{v(f'{pad_batch_cur:.1f}')}"
+                f"{SEP}display overlap {pad_display_tracks}/{pad_display_detections} (max {pad_max_display_overlap:.2f})",
             )
         else:
-            pad_primary = sec("PAD OFF")
-            pad_detail = "PAD disabled by production policy"
+            self._metric(
+                "stage_pad",
+                sec("OFF"),
+                "PAD is disabled by production policy.",
+            )
         self._metric(
             "stage_recognition",
-            f"{v(str(pose_accepted))} faces passed{SEP}{sec(f'{active_ids}/{id_count} IDs active')}{SEP}{pad_primary}",
+            f"{v(str(pose_accepted))} faces passed{SEP}{sec(f'{active_ids}/{id_count} IDs active')}",
             f"candidate {v(f'{crop_cur:.1f}')} · quality {v(f'{qual_cur:.1f}')} · inline Ada {v(f'{inline_ada_cur:.1f}')} · "
             f"deferred Ada {v(f'{deferred_ada_cur:.1f}')} · deferred match {v(f'{deferred_match_cur:.1f}')} · live match {v(f'{match_cur:.1f}')} ms"
-            f"{SEP}{pose_attempts} face attempts{SEP}{pad_detail}",
+            f"{SEP}{pose_attempts} face attempts",
         )
 
         recorder = status.get("recorder") or {}

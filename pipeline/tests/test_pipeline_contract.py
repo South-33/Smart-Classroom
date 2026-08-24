@@ -162,7 +162,7 @@ def test_wrong_adaface_checkpoint_is_reported_as_noncanonical() -> None:
     assert issues == ["AdaFace model must be 'adaface_ir101_webface12m.pt'"]
 
 
-def test_pad_cannot_be_accidentally_promoted_by_config_only() -> None:
+def test_pad_cannot_be_accidentally_switched_to_enforcement_by_config_only() -> None:
     issues = canonical_anti_spoof_issues(
         {
             "enabled": True,
@@ -181,5 +181,5 @@ def test_pad_cannot_be_accidentally_promoted_by_config_only() -> None:
         }
     )
 
-    assert any("enabled" in issue for issue in issues)
+    assert not any("enabled" in issue for issue in issues)
     assert any("mode" in issue for issue in issues)
