@@ -100,6 +100,88 @@ def test_preview_overlay_pending_state_ignores_stale_status(tmp_path: Path) -> N
         app.processEvents()
 
 
+def test_room_tab_renders_verified_devices_and_automation_policy(tmp_path: Path) -> None:
+    app = QApplication.instance() or QApplication([])
+    window = DesktopWindow(ipc_dir=tmp_path / "ipc")
+    try:
+        window._render_room_status(
+            {
+                "lights": {"front": True, "back": False},
+                "ac": {
+                    "power": True,
+                    "temperature": 24,
+                    "mode": "cool",
+                    "fan": "high",
+                },
+                "automation": {
+                    "state": "empty countdown",
+                    "empty_seconds_remaining": 125,
+                    "policy": {
+                        "enabled": True,
+                        "shutdown_when_empty": True,
+                        "empty_minutes": 15,
+                        "arrival_trigger": "presence",
+                        "arrival_action": "lights_ac",
+                    },
+                },
+            }
+        )
+
+        assert set(window.room_light_checks) == {"front", "back"}
+        assert window.room_light_checks["front"].isChecked() is True
+        assert window.room_light_checks["back"].isChecked() is False
+        assert window.room_ac_power.isChecked() is True
+        assert window.room_ac_temperature.value() == 24
+        assert window.room_ac_fan.currentData() == "high"
+        assert window.room_automation_enabled.isChecked() is True
+        assert window.room_arrival_action.currentData() == "lights_ac"
+        assert "2:05" in window.room_status_label.text()
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def test_room_edits_survive_stale_cloud_refresh_until_applied(tmp_path: Path) -> None:
+    class FakeRemote:
+        def __init__(self) -> None:
+            self.commands = []
+
+        def send_room_control(self, payload):
+            self.commands.append(payload)
+            return {"accepted": True, "ac": payload}
+
+    app = QApplication.instance() or QApplication([])
+    window = DesktopWindow(ipc_dir=tmp_path / "ipc")
+    remote = FakeRemote()
+    try:
+        window.remote = remote
+        base = {
+            "lights": {"front": False, "back": False},
+            "ac": {"power": True, "temperature": 23, "mode": "cool", "fan": "medium"},
+            "automation": {"state": "disabled", "policy": {}},
+        }
+        window._render_room_status(base)
+        window.room_temperature_up.setEnabled(True)
+        window.room_ac_apply.setEnabled(True)
+        window.room_temperature_up.click()
+        assert window.room_ac_temperature.value() == 24
+        assert window.room_ac_dirty is True
+
+        window._render_room_status(base)
+        assert window.room_ac_temperature.value() == 24
+        assert "unsaved AC" in window.room_status_label.text()
+
+        window._submit = lambda _label, operation, callback=None, *_args: (
+            callback(operation()) if callback is not None else operation()
+        )
+        window._apply_room_ac()
+        assert remote.commands[0]["temperature"] == 24
+        assert window.room_ac_dirty is False
+    finally:
+        window.close()
+        app.processEvents()
+
+
 def test_identity_checkbox_sends_one_non_destructive_toggle(tmp_path: Path) -> None:
     app = QApplication.instance() or QApplication([])
     window = DesktopWindow(ipc_dir=tmp_path / "ipc")

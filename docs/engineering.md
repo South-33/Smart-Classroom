@@ -165,6 +165,7 @@ Absolute benchmark numbers age. Rerun the current validation command before maki
 | Larger SCRFD enrollment batches | Not promoted. B2 yields to live work much sooner for little total-session cost. | Live work gets much cheaper. |
 | Single-centroid enrollment gallery | Not promoted. One-subject results were not enough to justify dropping pose diversity. | Multi-identity genuine and impostor data supports it. |
 | Learned passage classifier | Removed. It failed the first real replay. | A new model beats the model-free detector on labelled real crossings. |
+| Passage occupancy as the empty-room power signal | Rejected. The ledger can be stale or shadow-only; room automation uses current `inside_cam` tracks and pauses on stale camera/engine status, so a sensor outage cannot switch off an occupied room. | A separately qualified occupancy sensor becomes more reliable than live inside-camera presence. |
 | 24 or 28 px pose eye floor | Rejected. Useful identity frames were lost. | Face model behavior changes. |
 | Dynamic 816/918 MHz GPU scaling | Not promoted. Governors did not recover the fixed-918 gain and app-driven changes were too slow. | Hardware control latency changes. |
 | MAXN_SUPER 1020 MHz production GPU | Rejected. The hard-limit stress added OC3 events. | A new hardware qualification passes the same stress without OC3. |

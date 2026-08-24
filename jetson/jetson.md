@@ -69,6 +69,12 @@ The repo-local equivalent is:
 
 Optional remote bridge settings live in `~/.config/smartcampus/remote.env`. `SMARTCAMPUS_REMOTE_TOKEN` adds a bearer token on top of tailnet access.
 
+The same bridge owns classroom device control so Tuya credentials never leave
+the Jetson. Store them in `~/.config/smartcampus/tuya.env` with mode `0600`.
+The desktop's Room tab saves its automation policy to
+`~/.config/smartcampus/room-automation.json`; automation continues when the
+desktop closes and pauses whenever the production inside-camera status is stale.
+
 The TigerVNC desktop and its services were removed: live video and status stream over Tailscale to the desktop app instead. `install_services.sh` retires any leftover units on the next deploy.
 
 ## Health and logs

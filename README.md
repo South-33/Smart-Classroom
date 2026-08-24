@@ -17,6 +17,7 @@ Outside camera ─┘                                 └> face crop -> AdaFace
 - Runs YOLO26n, FastTracker, a known-box YOLO26n-pose grid, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Supports guided browser enrollment with React, Convex, SCRFD, and AdaFace.
+- Controls the classroom's verified front/back light circuits and IR air conditioner from the remote desktop, with optional Jetson-side empty-room and arrival automation.
 - Keeps one production inference implementation. The terminal UI, recorder, desktop UI, remote viewer, and replay tools reuse it instead of growing separate pipelines.
 
 ## Stack

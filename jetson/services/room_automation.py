@@ -1,0 +1,345 @@
+"""Persistent room energy automation driven by production status snapshots."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+import json
+from pathlib import Path
+import threading
+import time
+from typing import Any, Callable
+
+
+ARRIVAL_TRIGGERS = {"presence", "entry"}
+ARRIVAL_ACTIONS = {"none", "lights", "lights_ac", "restore"}
+
+
+@dataclass(slots=True)
+class AutomationPolicy:
+    enabled: bool = False
+    shutdown_when_empty: bool = True
+    empty_minutes: int = 15
+    arrival_trigger: str = "presence"
+    arrival_action: str = "none"
+
+
+class RoomAutomation:
+    def __init__(
+        self,
+        controller: Any,
+        *,
+        status_reader: Callable[[], dict[str, Any] | None],
+        config_path: Path,
+        poll_seconds: float = 2.0,
+    ) -> None:
+        self.controller = controller
+        self.status_reader = status_reader
+        self.config_path = config_path.expanduser()
+        self.poll_seconds = max(0.2, float(poll_seconds))
+        self.policy = self._load_policy()
+        self.state_path = self.config_path.with_name("room-last-state.json")
+        self._saved_room_state = self._load_room_state()
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="room-automation", daemon=True)
+        self._empty_since: float | None = None
+        self._last_presence_at: float | None = None
+        self._presence_armed = False
+        self._last_event_id: str | None = None
+        self._pending_entry = False
+        self._baseline_needed = True
+        self._empty_action_done = False
+        self._state = "disabled" if not self.policy.enabled else "starting"
+        self._last_action = ""
+        self._last_error = ""
+
+    def start(self) -> None:
+        if not self._thread.is_alive():
+            self._thread.start()
+
+    def close(self) -> None:
+        self._stop.set()
+        if self._thread.ident is not None:
+            self._thread.join(timeout=self.poll_seconds + 1.0)
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            now = time.monotonic()
+            remaining = None
+            if self._empty_since is not None and self.policy.shutdown_when_empty:
+                remaining = max(
+                    0,
+                    int(self.policy.empty_minutes * 60 - (now - self._empty_since)),
+                )
+            return {
+                "policy": asdict(self.policy),
+                "state": self._state,
+                "empty_seconds_remaining": remaining,
+                "last_action": self._last_action,
+                "error": self._last_error,
+                "has_saved_room_state": self._saved_room_state is not None,
+            }
+
+    def update_policy(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            current = asdict(self.policy)
+            for name in current:
+                if name in payload:
+                    current[name] = payload[name]
+            policy = _validated_policy(current)
+            self.policy = policy
+            self._baseline_needed = True
+            self._empty_since = None
+            self._empty_action_done = False
+            self._pending_entry = False
+            self._state = "starting" if policy.enabled else "disabled"
+            self._last_error = ""
+            self._save_policy(policy)
+        return self.snapshot()
+
+    def tick(self, *, now: float | None = None) -> None:
+        current_time = time.monotonic() if now is None else float(now)
+        status = self.status_reader()
+        actions: list[dict[str, Any]] = []
+        action_reason = ""
+        capture_before_shutdown = False
+        with self._lock:
+            if not self.policy.enabled:
+                self._state = "disabled"
+                return
+            observation = _inside_observation(status)
+            if observation is None:
+                self._state = "camera unavailable — automation paused"
+                return
+            occupied, latest_entry_id = observation
+            if self._baseline_needed:
+                self._baseline_needed = False
+                self._last_event_id = latest_entry_id
+                self._pending_entry = False
+                self._presence_armed = not occupied
+                if occupied:
+                    self._last_presence_at = current_time
+                else:
+                    self._empty_since = current_time
+
+            entry_arrived = (
+                latest_entry_id is not None
+                and latest_entry_id != self._last_event_id
+            )
+            if entry_arrived:
+                self._pending_entry = True
+            self._last_event_id = latest_entry_id
+            if occupied:
+                presence_arrived = self._presence_armed
+                self._last_presence_at = current_time
+                self._empty_since = None
+                self._empty_action_done = False
+                self._presence_armed = False
+                self._state = "occupied"
+                trigger = (
+                    presence_arrived
+                    if self.policy.arrival_trigger == "presence"
+                    else self._pending_entry
+                )
+                if trigger:
+                    actions.extend(
+                        _arrival_actions(self.policy.arrival_action, self._saved_room_state)
+                    )
+                    action_reason = "arrival"
+                    self._pending_entry = False
+            else:
+                if self._empty_since is None:
+                    self._empty_since = current_time
+                # Ten seconds of continuous absence rearms arrival. This
+                # prevents one missed detector tick from repeatedly turning
+                # devices on.
+                if current_time - self._empty_since >= 10.0:
+                    self._presence_armed = True
+                elapsed = current_time - self._empty_since
+                self._state = "empty countdown"
+                if (
+                    self.policy.shutdown_when_empty
+                    and not self._empty_action_done
+                    and elapsed >= self.policy.empty_minutes * 60
+                ):
+                    actions.extend(_shutdown_actions())
+                    capture_before_shutdown = True
+                    action_reason = "shutdown"
+                    self._empty_action_done = True
+                    self._state = "empty — room switched off"
+
+        if capture_before_shutdown:
+            try:
+                captured = _validated_room_state(self.controller.status())
+                with self._lock:
+                    self._saved_room_state = captured
+                    self._save_room_state(captured)
+            except Exception as exc:
+                with self._lock:
+                    self._last_error = f"Could not remember room setup: {exc}"
+        if actions:
+            try:
+                for action in actions:
+                    self.controller.control(action)
+                with self._lock:
+                    self._last_action = (
+                        "last room setup restored"
+                        if action_reason == "arrival" and self.policy.arrival_action == "restore"
+                        else "arrival preset applied"
+                        if action_reason == "arrival"
+                        else "empty-room shutdown applied"
+                    )
+                    self._last_error = ""
+            except Exception as exc:
+                with self._lock:
+                    self._last_error = str(exc)
+                    self._state = "automation command failed"
+                    if actions and actions[0].get("state") is False:
+                        self._empty_action_done = False
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                self.tick()
+            except Exception as exc:
+                with self._lock:
+                    self._last_error = str(exc)
+                    self._state = "automation check failed"
+            self._stop.wait(self.poll_seconds)
+
+    def _load_policy(self) -> AutomationPolicy:
+        try:
+            payload = json.loads(self.config_path.read_text(encoding="utf-8"))
+            return _validated_policy(payload)
+        except FileNotFoundError:
+            return AutomationPolicy()
+        except Exception:
+            # A broken local policy must never silently enable automation.
+            return AutomationPolicy()
+
+    def _save_policy(self, policy: AutomationPolicy) -> None:
+        self.config_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.config_path.with_suffix(self.config_path.suffix + ".tmp")
+        temporary.write_text(json.dumps(asdict(policy), indent=2) + "\n", encoding="utf-8")
+        temporary.replace(self.config_path)
+
+    def _load_room_state(self) -> dict[str, Any] | None:
+        try:
+            return _validated_room_state(
+                json.loads(self.state_path.read_text(encoding="utf-8"))
+            )
+        except (FileNotFoundError, ValueError, TypeError, json.JSONDecodeError):
+            return None
+
+    def _save_room_state(self, state: dict[str, Any]) -> None:
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.state_path.with_suffix(self.state_path.suffix + ".tmp")
+        temporary.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(self.state_path)
+
+
+def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
+    enabled = payload.get("enabled", False)
+    shutdown = payload.get("shutdown_when_empty", True)
+    minutes = payload.get("empty_minutes", 15)
+    trigger = str(payload.get("arrival_trigger", "presence")).strip().lower()
+    action = str(payload.get("arrival_action", "none")).strip().lower()
+    if type(enabled) is not bool or type(shutdown) is not bool:
+        raise ValueError("automation switches must be booleans")
+    if type(minutes) is not int or minutes not in range(1, 241):
+        raise ValueError("empty timeout must be 1 to 240 minutes")
+    if trigger not in ARRIVAL_TRIGGERS:
+        raise ValueError("arrival trigger must be 'presence' or 'entry'")
+    if action not in ARRIVAL_ACTIONS:
+        raise ValueError(
+            "arrival action must be 'none', 'lights', 'lights_ac', or 'restore'"
+        )
+    return AutomationPolicy(enabled, shutdown, minutes, trigger, action)
+
+
+def _inside_observation(
+    status: dict[str, Any] | None,
+) -> tuple[bool, str | None] | None:
+    if not status or status.get("state") not in {"starting", "running"}:
+        return None
+    inside = next(
+        (
+            stream
+            for stream in (status.get("streams") or {}).values()
+            if (stream.get("camera") or {}).get("role") == "inside_cam"
+        ),
+        None,
+    )
+    if inside is None or inside.get("frame_index") is None:
+        return None
+    occupied = bool(inside.get("tracks") or [])
+    latest = (status.get("passage") or {}).get("last_event") or {}
+    entry_id = str(latest.get("event_id") or "") if latest.get("direction") == "entry" else ""
+    return occupied, entry_id or None
+
+
+def _arrival_actions(
+    action: str,
+    saved_state: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
+    if action == "none":
+        return []
+    if action == "restore":
+        if saved_state is None:
+            return []
+        lights = saved_state["lights"]
+        ac = saved_state["ac"]
+        return [
+            {"target": "light", "load": "front", "state": lights["front"]},
+            {"target": "light", "load": "back", "state": lights["back"]},
+            {
+                "target": "ac",
+                "power": ac["power"],
+                "temperature": ac["temperature"],
+                "mode": ac["mode"],
+                "fan": ac["fan"],
+            },
+        ]
+    actions = [
+        {"target": "light", "load": "front", "state": True},
+        {"target": "light", "load": "back", "state": True},
+    ]
+    if action == "lights_ac":
+        actions.append({"target": "ac", "power": True})
+    return actions
+
+
+def _shutdown_actions() -> list[dict[str, Any]]:
+    return [
+        {"target": "light", "load": "front", "state": False},
+        {"target": "light", "load": "back", "state": False},
+        {"target": "ac", "power": False},
+    ]
+
+
+def _validated_room_state(payload: dict[str, Any]) -> dict[str, Any]:
+    lights = payload.get("lights") or {}
+    ac = payload.get("ac") or {}
+    front = lights.get("front")
+    back = lights.get("back")
+    power = ac.get("power")
+    temperature = ac.get("temperature")
+    mode = str(ac.get("mode") or "")
+    fan = str(ac.get("fan") or "")
+    if type(front) is not bool or type(back) is not bool or type(power) is not bool:
+        raise ValueError("room state contains invalid power values")
+    if type(temperature) is not int or temperature not in range(16, 31):
+        raise ValueError("room state contains an invalid AC temperature")
+    if mode not in {"cool", "heat", "auto", "fan", "dry"}:
+        raise ValueError("room state contains an invalid AC mode")
+    if fan not in {"auto", "low", "medium", "high"}:
+        raise ValueError("room state contains an invalid AC fan setting")
+    return {
+        "lights": {"front": front, "back": back},
+        "ac": {
+            "power": power,
+            "temperature": temperature,
+            "mode": mode,
+            "fan": fan,
+        },
+    }

@@ -115,6 +115,7 @@ def test_documentation_set_stays_intentionally_small() -> None:
         [
             "AGENTS.md",
             "README.md",
+            "classroom-automation/classroom-automation.md",
             "docs/cameras.md",
             "docs/engineering.md",
             "jetson/jetson.md",

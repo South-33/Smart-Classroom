@@ -25,10 +25,20 @@ except ModuleNotFoundError:  # Direct execution from jetson/services.
     )
 
 
+LOAD_CODES = {"front": "switch_1", "back": "switch_2"}
+
+
 def relay_code(channel: int) -> str:
     if channel not in range(1, 5):
         raise ValueError("F3 Pro relay channel must be between 1 and 4")
     return f"switch_{channel}"
+
+
+def load_code(load: str) -> str:
+    try:
+        return LOAD_CODES[load]
+    except KeyError as error:
+        raise ValueError(f"Unknown classroom light load: {load}") from error
 
 
 def get_relays(client: TuyaClient, panel_id: str) -> dict[str, bool]:
@@ -40,11 +50,11 @@ def get_relays(client: TuyaClient, panel_id: str) -> dict[str, bool]:
     }
 
 
-def set_relay(client: TuyaClient, panel_id: str, channel: int, state: bool) -> None:
+def set_relay(client: TuyaClient, panel_id: str, load: str, state: bool) -> None:
     client.request(
         "POST",
         f"/v1.0/iot-03/devices/{panel_id}/commands",
-        {"commands": [{"code": relay_code(channel), "value": state}]},
+        {"commands": [{"code": load_code(load), "value": state}]},
     )
 
 
@@ -53,8 +63,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE)
     subparsers = parser.add_subparsers(dest="action", required=True)
     subparsers.add_parser("status", help="Read all four relay states")
-    set_parser = subparsers.add_parser("set", help="Set one numbered relay")
-    set_parser.add_argument("--channel", type=int, choices=range(1, 5), required=True)
+    set_parser = subparsers.add_parser("set", help="Set one confirmed light circuit")
+    set_parser.add_argument("--load", choices=tuple(LOAD_CODES), required=True)
     set_parser.add_argument("--state", choices=("on", "off"), required=True)
     return parser
 
@@ -70,7 +80,7 @@ def main() -> int:
     panel_id = require_env("TUYA_PANEL_DEVICE_ID")
     client.authenticate()
     if args.action == "set":
-        set_relay(client, panel_id, args.channel, args.state == "on")
+        set_relay(client, panel_id, args.load, args.state == "on")
     print(json.dumps(get_relays(client, panel_id), sort_keys=True))
     return 0
 

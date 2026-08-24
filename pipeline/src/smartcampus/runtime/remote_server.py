@@ -24,11 +24,15 @@ from .remote_protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from .remote_resources import HostResourceSampler
 from .preview_ipc import PreviewStreamReader, default_ipc_dir, read_status
 
+from jetson.services.room_control import RoomController
+from jetson.services.room_automation import RoomAutomation
+
 
 DEFAULT_PORT = 8765
 DEFAULT_PREVIEW_FPS = 30.0
 DEFAULT_JPEG_QUALITY = 72
 ENGINE_SERVICE = "smartcampus-engine.service"
+AUTO_ROOM_CONTROLLER = object()
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,6 +205,9 @@ class RemoteServer:
         jpeg_quality: int = DEFAULT_JPEG_QUALITY,
         token: str = "",
         recorder_status_path: Path | None = None,
+        tuya_env_file: Path | None = None,
+        room_automation_path: Path | None = None,
+        room_controller: Any = AUTO_ROOM_CONTROLLER,
     ) -> None:
         self.host = host
         self.port = int(port)
@@ -208,6 +215,32 @@ class RemoteServer:
         self.control_path = self.ipc_dir / "control.sock"
         self.token = str(token or "")
         self.recorder_status_path = recorder_status_path
+        self.room_error = ""
+        if room_controller is AUTO_ROOM_CONTROLLER:
+            try:
+                self.room_controller = RoomController.from_env(
+                    tuya_env_file or Path("~/.config/smartcampus/tuya.env")
+                )
+            except Exception as exc:
+                self.room_controller = None
+                self.room_error = str(exc)
+        else:
+            self.room_controller = room_controller
+        self.room_automation = (
+            None
+            if self.room_controller is None
+            else RoomAutomation(
+                self.room_controller,
+                status_reader=lambda: read_status(
+                    ipc_dir=self.ipc_dir,
+                    max_age_seconds=3.0,
+                ),
+                config_path=(
+                    room_automation_path
+                    or Path("~/.config/smartcampus/room-automation.json")
+                ),
+            )
+        )
         self.previews = RemotePreviewEncoder(
             ipc_dir=self.ipc_dir,
             fps=preview_fps,
@@ -282,6 +315,27 @@ class RemoteServer:
                         if recorder is not None:
                             status["recorder"] = recorder
                         self._send_json(200, status)
+                    return
+                if parsed.path == "/api/v1/room":
+                    if owner.room_controller is None:
+                        self._send_json(
+                            503,
+                            {
+                                "available": False,
+                                "error": owner.room_error or "room control is not configured",
+                            },
+                        )
+                        return
+                    try:
+                        room = owner.room_controller.status()
+                        room["automation"] = (
+                            None
+                            if owner.room_automation is None
+                            else owner.room_automation.snapshot()
+                        )
+                        self._send_json(200, room)
+                    except Exception as exc:
+                        self._send_json(502, {"available": False, "error": str(exc)})
                     return
                 if parsed.path.startswith("/api/v1/stream/"):
                     slot_id = parsed.path.rsplit("/", 1)[-1].upper()
@@ -378,6 +432,21 @@ class RemoteServer:
                         )
                         self._send_json(200, response.payload())
                         return
+                    if parsed.path == "/api/v1/room/control":
+                        if owner.room_controller is None:
+                            self._send_json(
+                                503,
+                                {"error": owner.room_error or "room control is not configured"},
+                            )
+                            return
+                        self._send_json(200, owner.room_controller.control(payload))
+                        return
+                    if parsed.path == "/api/v1/room/automation":
+                        if owner.room_automation is None:
+                            self._send_json(503, {"error": "room automation is not configured"})
+                            return
+                        self._send_json(200, owner.room_automation.update_policy(payload))
+                        return
                     if parsed.path == "/api/v1/service":
                         action = str(payload.get("action") or "").strip().lower()
                         self._send_json(200, _service_action(action))
@@ -390,11 +459,15 @@ class RemoteServer:
 
     def serve_forever(self) -> None:
         self.previews.start()
+        if self.room_automation is not None:
+            self.room_automation.start()
         try:
             self.httpd.serve_forever(poll_interval=0.5)
         finally:
             self.httpd.server_close()
             self.previews.close()
+            if self.room_automation is not None:
+                self.room_automation.close()
 
 
 def _service_action(action: str) -> dict[str, str]:
@@ -449,6 +522,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--preview-fps", type=float, default=DEFAULT_PREVIEW_FPS)
     parser.add_argument("--jpeg-quality", type=int, default=DEFAULT_JPEG_QUALITY)
     parser.add_argument("--token", default=os.environ.get("SMARTCAMPUS_REMOTE_TOKEN", ""))
+    parser.add_argument(
+        "--tuya-env-file",
+        type=Path,
+        default=Path("~/.config/smartcampus/tuya.env"),
+    )
+    parser.add_argument(
+        "--room-automation-path",
+        type=Path,
+        default=Path("~/.config/smartcampus/room-automation.json"),
+    )
     return parser.parse_args()
 
 
@@ -462,6 +545,8 @@ def main() -> int:
         preview_fps=args.preview_fps,
         jpeg_quality=args.jpeg_quality,
         token=args.token,
+        tuya_env_file=args.tuya_env_file.expanduser(),
+        room_automation_path=args.room_automation_path.expanduser(),
     )
     print(
         f"SmartCampus remote bridge listening on http://{host}:{args.port} "

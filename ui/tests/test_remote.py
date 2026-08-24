@@ -139,3 +139,42 @@ def test_remote_bridge_token_is_enforced(tmp_path) -> None:
         if server_thread.ident is not None:
             server.httpd.shutdown()
             server_thread.join(timeout=3.0)
+
+
+def test_remote_bridge_exposes_room_control_without_sharing_credentials(tmp_path) -> None:
+    class FakeRoomController:
+        def __init__(self) -> None:
+            self.requests = []
+
+        def status(self):
+            return {
+                "available": True,
+                "ac": {"power": True, "mode": "cool", "temperature": 23, "fan": "medium"},
+                "lights": {"front": False, "back": True},
+            }
+
+        def control(self, payload):
+            self.requests.append(payload)
+            return {"accepted": True, **payload}
+
+    room = FakeRoomController()
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path,
+        room_controller=room,
+    )
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    try:
+        server_thread.start()
+        client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
+        assert client.get_room_status()["lights"] == {"front": False, "back": True}
+        result = client.send_room_control(
+            {"target": "light", "load": "front", "state": True}
+        )
+        assert result["accepted"] is True
+        assert room.requests == [{"target": "light", "load": "front", "state": True}]
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)

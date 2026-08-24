@@ -70,6 +70,34 @@ class RemoteClient:
             raise RuntimeError(response.error or "remote control request failed")
         return response.result or {}
 
+    def get_room_status(self) -> dict[str, Any]:
+        status, payload = self._json_request("GET", "/api/v1/room", timeout=12.0)
+        if status != 200:
+            raise RuntimeError(_error_message(payload, f"room status failed ({status})"))
+        return payload
+
+    def send_room_control(self, payload: dict[str, Any]) -> dict[str, Any]:
+        status, response = self._json_request(
+            "POST",
+            "/api/v1/room/control",
+            payload,
+            timeout=15.0,
+        )
+        if status != 200:
+            raise RuntimeError(_error_message(response, f"room control failed ({status})"))
+        return response
+
+    def set_room_automation(self, payload: dict[str, Any]) -> dict[str, Any]:
+        status, response = self._json_request(
+            "POST",
+            "/api/v1/room/automation",
+            payload,
+            timeout=5.0,
+        )
+        if status != 200:
+            raise RuntimeError(_error_message(response, f"automation update failed ({status})"))
+        return response
+
     def service_action(self, action: str) -> dict[str, str]:
         status, payload = self._json_request(
             "POST",

@@ -49,6 +49,7 @@ class TuyaClient:
         self.client_id = client_id
         self.client_secret = client_secret
         self.access_token = ""
+        self.access_token_expires_at = 0.0
 
     def _signature(self, method: str, path: str, body: bytes, timestamp: str) -> str:
         body_hash = hashlib.sha256(body).hexdigest() if body else EMPTY_BODY_SHA256
@@ -94,6 +95,12 @@ class TuyaClient:
     def authenticate(self) -> None:
         result = self.request("GET", "/v1.0/token?grant_type=1")
         self.access_token = result["access_token"]
+        lifetime = max(60, int(result.get("expire_time", 7200)))
+        self.access_token_expires_at = time.monotonic() + lifetime - 30
+
+    def ensure_authenticated(self) -> None:
+        if not self.access_token or time.monotonic() >= self.access_token_expires_at:
+            self.authenticate()
 
 
 def get_status(client: TuyaClient, infrared_id: str, remote_id: str) -> dict[str, int]:

@@ -150,7 +150,8 @@ exec $(printf '%q' "$python") -m smartcampus.runtime.remote_server \\
   --host "\${SMARTCAMPUS_REMOTE_HOST:-tailscale}" \\
   --port "\${SMARTCAMPUS_REMOTE_PORT:-8765}" \\
   --preview-fps "\${SMARTCAMPUS_REMOTE_PREVIEW_FPS:-30}" \\
-  --jpeg-quality "\${SMARTCAMPUS_REMOTE_JPEG_QUALITY:-72}"
+  --jpeg-quality "\${SMARTCAMPUS_REMOTE_JPEG_QUALITY:-72}" \\
+  --tuya-env-file "\${SMARTCAMPUS_TUYA_ENV_FILE:-\$HOME/.config/smartcampus/tuya.env}"
 EOF
 
 cat >"$bin_dir/smartcampus-terminal" <<EOF
@@ -220,6 +221,7 @@ SMARTCAMPUS_REMOTE_PORT=8765
 SMARTCAMPUS_REMOTE_PREVIEW_FPS=30
 SMARTCAMPUS_REMOTE_JPEG_QUALITY=72
 SMARTCAMPUS_REMOTE_TOKEN=
+SMARTCAMPUS_TUYA_ENV_FILE=
 EOF
 fi
 sed -i \

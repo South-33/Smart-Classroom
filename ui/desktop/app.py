@@ -14,6 +14,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QAbstractSpinBox,
     QApplication,
     QCheckBox,
     QComboBox,
@@ -192,6 +193,29 @@ QPushButton#dangerButton:hover {
     border-color: #b91c1c;
     color: #fee2e2;
 }
+QPushButton#roomToggle {
+    background: #0b1219;
+    border: 1px solid #294157;
+    border-radius: 6px;
+    color: #b9cad6;
+    min-height: 42px;
+    padding: 8px 12px;
+    text-align: left;
+    font-weight: 650;
+}
+QPushButton#roomToggle:hover {
+    background: #12202b;
+    border-color: #3b607a;
+}
+QPushButton#roomToggle:checked {
+    background: #0b4c49;
+    border-color: #14b8a6;
+    color: #ecfeff;
+}
+QPushButton#roomToggle:disabled {
+    color: #607482;
+    border-color: #233645;
+}
 QLineEdit, QComboBox, QSpinBox, QPlainTextEdit {
     background: #0b1219;
     border: 1px solid #223444;
@@ -257,8 +281,8 @@ QTabBar::tab {
     background: #0f1721;
     border: 1px solid #1c2b3a;
     color: #718797;
-    min-width: 70px;
-    padding: 8px 8px;
+    min-width: 44px;
+    padding: 8px 4px;
     font-weight: 600;
 }
 QTabBar::tab:selected {
@@ -449,6 +473,12 @@ class DesktopWindow(QMainWindow):
             "labels": None,
         }
         self.identity_toggle_pending: dict[str, bool] = {}
+        self.room_syncing = False
+        self.room_status_loading = False
+        self.room_pending_until = 0.0
+        self.room_last_status: dict[str, Any] | None = None
+        self.room_ac_dirty = False
+        self.room_automation_dirty = False
         self.control_cache: dict[str, list[dict[str, Any]]] = {"A": [], "B": []}
         self.control_editors: dict[str, QWidget] = {}
         self.controls_loading: set[str] = set()
@@ -472,6 +502,9 @@ class DesktopWindow(QMainWindow):
         self.status_timer = QTimer(self)
         self.status_timer.timeout.connect(self._refresh_status)
         self.status_timer.start(ACTIVE_STATUS_INTERVAL_MS)
+        self.room_timer = QTimer(self)
+        self.room_timer.timeout.connect(self._refresh_room_status)
+        self.room_timer.start(3000)
         self.task_timer = QTimer(self)
         self.task_timer.timeout.connect(self._poll_tasks)
         self.control_apply_timer = QTimer(self)
@@ -482,6 +515,7 @@ class DesktopWindow(QMainWindow):
         self.exposure_apply_timer.timeout.connect(self._apply_exposure_mode)
         self._refresh_previews()
         self._refresh_status()
+        self._refresh_room_status()
 
     def _build_ui(self) -> None:
         root = QWidget(objectName="root")
@@ -525,8 +559,11 @@ class DesktopWindow(QMainWindow):
         self.tabs.addTab(self._diagnostics_tab(), "Health")
         self.trace_tab_index = self.tabs.addTab(self._trace_tab(), "Trace")
         self.camera_tab_index = self.tabs.addTab(self._camera_tab(), "Cameras")
-        self.tabs.addTab(self._identity_tab(), "Enrollment")
+        self.room_tab_index = self.tabs.addTab(self._room_tab(), "Room")
+        self.tabs.addTab(self._identity_tab(), "People")
         self.tabs.currentChanged.connect(self._tab_changed)
+        # Keep the five primary tabs visible beside the compact toolbar; Qt
+        # otherwise adds tab-scroll buttons at the normal 1600 px layout.
         self.tabs.setMinimumWidth(520)
         overlay_controls = QWidget(objectName="overlayControls")
         overlay_layout = QHBoxLayout(overlay_controls)
@@ -573,6 +610,202 @@ class DesktopWindow(QMainWindow):
         content_splitter.setSizes([700, 900])
         layout.addWidget(content_splitter, 1)
         self.setCentralWidget(root)
+
+    def _room_tab(self) -> QWidget:
+        panel = QWidget()
+        outer = QVBoxLayout(panel)
+        outer.setContentsMargins(12, 12, 12, 12)
+        outer.setSpacing(10)
+
+        heading_row = QWidget()
+        heading_layout = QHBoxLayout(heading_row)
+        heading_layout.setContentsMargins(0, 0, 0, 0)
+        heading = QLabel("CLASSROOM CONTROL", objectName="sectionTitle")
+        self.room_refresh_button = QPushButton("Refresh")
+        self.room_refresh_button.clicked.connect(self._refresh_room_status)
+        heading_layout.addWidget(heading)
+        heading_layout.addStretch(1)
+        heading_layout.addWidget(self.room_refresh_button)
+        self.room_status_label = QLabel("Connecting to the Jetson…", objectName="muted")
+        self.room_status_label.setWordWrap(True)
+        outer.addWidget(heading_row)
+        outer.addWidget(self.room_status_label)
+
+        lights = QFrame(objectName="sectionCard")
+        lights_layout = QGridLayout(lights)
+        lights_layout.addWidget(QLabel("Lights", objectName="sectionTitle"), 0, 0, 1, 2)
+        self.room_light_checks: dict[str, QPushButton] = {}
+        for column, (load, title) in enumerate(
+            (("front", "Front lights"), ("back", "Back lights"))
+        ):
+            button = QPushButton(f"{title}\nOFF", objectName="roomToggle")
+            button.setCheckable(True)
+            button.toggled.connect(
+                lambda _state, selected=load: self._room_light_changed(selected)
+            )
+            lights_layout.addWidget(button, 1, column)
+            self.room_light_checks[load] = button
+        lights_layout.addWidget(
+            QLabel("Only the two physically verified F3 Pro circuits are exposed.", objectName="hint"),
+            2,
+            0,
+            1,
+            2,
+        )
+        outer.addWidget(lights)
+
+        ac = QFrame(objectName="sectionCard")
+        ac_layout = QFormLayout(ac)
+        ac_layout.addRow(QLabel("Air conditioner", objectName="sectionTitle"))
+        self.room_ac_power = QPushButton("AC power\nOFF", objectName="roomToggle")
+        self.room_ac_power.setCheckable(True)
+        self.room_ac_temperature = QSpinBox()
+        self.room_ac_temperature.setRange(16, 30)
+        self.room_ac_temperature.setSuffix(" °C")
+        self.room_ac_temperature.setButtonSymbols(QAbstractSpinBox.NoButtons)
+        temperature_control = QWidget()
+        temperature_layout = QHBoxLayout(temperature_control)
+        temperature_layout.setContentsMargins(0, 0, 0, 0)
+        temperature_layout.setSpacing(5)
+        self.room_temperature_down = QPushButton("−")
+        self.room_temperature_down.setFixedWidth(42)
+        self.room_temperature_down.clicked.connect(self.room_ac_temperature.stepDown)
+        self.room_temperature_up = QPushButton("+")
+        self.room_temperature_up.setFixedWidth(42)
+        self.room_temperature_up.clicked.connect(self.room_ac_temperature.stepUp)
+        temperature_layout.addWidget(self.room_ac_temperature, 1)
+        temperature_layout.addWidget(self.room_temperature_down)
+        temperature_layout.addWidget(self.room_temperature_up)
+        self.room_ac_mode = QComboBox()
+        for value, title in (
+            ("cool", "Cool"),
+            ("dry", "Dry"),
+            ("fan", "Fan"),
+            ("auto", "Auto"),
+            ("heat", "Heat"),
+        ):
+            self.room_ac_mode.addItem(title, value)
+        self.room_ac_fan = QComboBox()
+        for value, title in (
+            ("auto", "Auto"),
+            ("low", "Low"),
+            ("medium", "Medium"),
+            ("high", "High"),
+        ):
+            self.room_ac_fan.addItem(title, value)
+        self.room_ac_apply = QPushButton("Apply AC settings", objectName="primaryButton")
+        self.room_ac_apply.clicked.connect(self._apply_room_ac)
+        ac_layout.addRow("Power", self.room_ac_power)
+        ac_layout.addRow("Temperature", temperature_control)
+        ac_layout.addRow("Mode", self.room_ac_mode)
+        ac_layout.addRow("Fan", self.room_ac_fan)
+        ac_layout.addRow("", self.room_ac_apply)
+        ac_layout.addRow(
+            "",
+            QLabel(
+                "AC state is the last IR setting sent through Tuya; infrared has no physical readback.",
+                objectName="hint",
+            ),
+        )
+        outer.addWidget(ac)
+
+        automation = QFrame(objectName="sectionCard")
+        automation_layout = QFormLayout(automation)
+        automation_layout.addRow(QLabel("Energy automation", objectName="sectionTitle"))
+        self.room_automation_enabled = QCheckBox("Automation enabled")
+        self.room_shutdown_enabled = QCheckBox("Turn everything off when empty")
+        self.room_empty_minutes = QSpinBox()
+        self.room_empty_minutes.setRange(1, 240)
+        self.room_empty_minutes.setValue(15)
+        self.room_empty_minutes.setSuffix(" min")
+        self.room_empty_minutes.setButtonSymbols(QAbstractSpinBox.NoButtons)
+        timeout_control = QWidget()
+        timeout_layout = QHBoxLayout(timeout_control)
+        timeout_layout.setContentsMargins(0, 0, 0, 0)
+        timeout_layout.setSpacing(5)
+        self.room_timeout_down = QPushButton("−")
+        self.room_timeout_down.setFixedWidth(42)
+        self.room_timeout_down.clicked.connect(self.room_empty_minutes.stepDown)
+        self.room_timeout_up = QPushButton("+")
+        self.room_timeout_up.setFixedWidth(42)
+        self.room_timeout_up.clicked.connect(self.room_empty_minutes.stepUp)
+        timeout_layout.addWidget(self.room_empty_minutes, 1)
+        timeout_layout.addWidget(self.room_timeout_down)
+        timeout_layout.addWidget(self.room_timeout_up)
+        self.room_arrival_trigger = QComboBox()
+        self.room_arrival_trigger.addItem("Inside person detected", "presence")
+        self.room_arrival_trigger.addItem("Confirmed doorway entry", "entry")
+        self.room_arrival_action = QComboBox()
+        self.room_arrival_action.addItem("Do nothing", "none")
+        self.room_arrival_action.addItem("Restore last room setup", "restore")
+        self.room_arrival_action.addItem("Turn on both lights", "lights")
+        self.room_arrival_action.addItem("Turn on lights + AC", "lights_ac")
+        self.room_arrival_hint = QLabel("", objectName="hint")
+        self.room_arrival_hint.setWordWrap(True)
+        self.room_automation_apply = QPushButton("Save automation", objectName="primaryButton")
+        self.room_automation_apply.clicked.connect(self._apply_room_automation)
+        automation_layout.addRow("Automation", self.room_automation_enabled)
+        automation_layout.addRow("Empty-room action", self.room_shutdown_enabled)
+        automation_layout.addRow("Empty timeout", timeout_control)
+        automation_layout.addRow("Arrival trigger", self.room_arrival_trigger)
+        automation_layout.addRow("On arrival", self.room_arrival_action)
+        automation_layout.addRow("", self.room_arrival_hint)
+        automation_layout.addRow("", self.room_automation_apply)
+        automation_layout.addRow(
+            "",
+            QLabel(
+                "The Jetson is the room computer. Enabled rules keep running after this app closes; camera outages pause them.",
+                objectName="hint",
+            ),
+        )
+        outer.addWidget(automation)
+        outer.addStretch(1)
+
+        available = self.remote is not None
+        for widget in (
+            *self.room_light_checks.values(),
+            self.room_ac_power,
+            self.room_ac_temperature,
+            self.room_ac_mode,
+            self.room_ac_fan,
+            self.room_temperature_down,
+            self.room_temperature_up,
+            self.room_ac_apply,
+            self.room_automation_enabled,
+            self.room_shutdown_enabled,
+            self.room_empty_minutes,
+            self.room_arrival_trigger,
+            self.room_arrival_action,
+            self.room_timeout_down,
+            self.room_timeout_up,
+            self.room_automation_apply,
+            self.room_refresh_button,
+        ):
+            widget.setEnabled(available)
+        if not available:
+            self.room_status_label.setText(
+                "Room control runs on the Jetson. Launch the desktop with --remote to use it."
+            )
+        self.room_ac_power.toggled.connect(self._mark_room_ac_dirty)
+        self.room_ac_temperature.valueChanged.connect(self._mark_room_ac_dirty)
+        self.room_ac_mode.currentIndexChanged.connect(self._mark_room_ac_dirty)
+        self.room_ac_fan.currentIndexChanged.connect(self._mark_room_ac_dirty)
+        for widget in (
+            self.room_automation_enabled,
+            self.room_shutdown_enabled,
+            self.room_empty_minutes,
+            self.room_arrival_trigger,
+            self.room_arrival_action,
+        ):
+            if isinstance(widget, QCheckBox):
+                widget.stateChanged.connect(self._mark_room_automation_dirty)
+            elif isinstance(widget, QSpinBox):
+                widget.valueChanged.connect(self._mark_room_automation_dirty)
+            else:
+                widget.currentIndexChanged.connect(self._mark_room_automation_dirty)
+        self.room_arrival_action.currentIndexChanged.connect(self._update_arrival_hint)
+        self._update_arrival_hint()
+        return panel
 
     def _diagnostics_tab(self) -> QWidget:
         panel = QWidget()
@@ -1865,6 +2098,8 @@ class DesktopWindow(QMainWindow):
     def _tab_changed(self, index: int) -> None:
         if index == self.camera_tab_index:
             self._request_controls()
+        elif index == self.room_tab_index:
+            self._refresh_room_status()
 
     def _camera_changed(self, _index: int) -> None:
         slot_id = self._selected_slot()
@@ -2246,6 +2481,249 @@ class DesktopWindow(QMainWindow):
             lambda result: self._set_engine_state(str(result["state"])),
         )
 
+    def _refresh_room_status(self) -> None:
+        if (
+            self.remote is None
+            or self.tabs.currentIndex() != self.room_tab_index
+            or self.room_status_loading
+        ):
+            return
+        self.room_status_loading = True
+        self.room_refresh_button.setEnabled(False)
+        if self.room_last_status is None:
+            self.room_status_label.setText("Reading room state from Tuya…")
+
+        def completed(status: dict[str, Any]) -> None:
+            self.room_status_loading = False
+            self.room_refresh_button.setEnabled(True)
+            self.room_last_status = status
+            self._render_room_status(status)
+
+        def failed(error: Exception) -> None:
+            self.room_status_loading = False
+            self.room_refresh_button.setEnabled(True)
+            self.room_status_label.setText(f"Room control unavailable: {error}")
+
+        self._submit(
+            "Room status",
+            self.remote.get_room_status,
+            completed,
+            failed,
+        )
+
+    def _render_room_status(self, status: dict[str, Any]) -> None:
+        automation = status.get("automation") or {}
+        runtime_state = str(automation.get("state") or "manual control")
+        remaining = automation.get("empty_seconds_remaining")
+        detail = runtime_state
+        if remaining is not None:
+            minutes, seconds = divmod(int(remaining), 60)
+            detail += f" · shutdown in {minutes}:{seconds:02d}"
+        automation_error = str(automation.get("error") or "")
+        if automation_error:
+            detail += f" · {automation_error}"
+        policy = automation.get("policy") or {}
+        if (
+            policy.get("arrival_action") == "restore"
+            and not automation.get("has_saved_room_state", False)
+        ):
+            detail += " · last setup will be learned at the first empty shutdown"
+        if self.room_ac_dirty:
+            detail += " · unsaved AC changes"
+        if self.room_automation_dirty:
+            detail += " · unsaved automation changes"
+        self.room_status_label.setText(f"Room controls online · {detail}")
+
+        self.room_syncing = True
+        try:
+            if time.monotonic() >= self.room_pending_until:
+                lights = status.get("lights") or {}
+                for load, button in self.room_light_checks.items():
+                    enabled = bool(lights.get(load, False))
+                    button.setChecked(enabled)
+                    self._set_room_toggle_text(button, f"{load.title()} lights", enabled)
+                    button.setEnabled(True)
+            if (
+                time.monotonic() >= self.room_pending_until
+                and not self.room_ac_dirty
+            ):
+                ac = status.get("ac") or {}
+                self.room_ac_power.setChecked(bool(ac.get("power", False)))
+                self._set_room_toggle_text(
+                    self.room_ac_power,
+                    "AC power",
+                    self.room_ac_power.isChecked(),
+                )
+                self.room_ac_temperature.setValue(int(ac.get("temperature", 23)))
+                self._select_combo_data(self.room_ac_mode, str(ac.get("mode") or "cool"))
+                self._select_combo_data(self.room_ac_fan, str(ac.get("fan") or "auto"))
+                self.room_ac_apply.setEnabled(True)
+                self.room_ac_apply.setText("Apply AC settings")
+
+            policy_widgets = (
+                self.room_automation_enabled,
+                self.room_shutdown_enabled,
+                self.room_empty_minutes,
+                self.room_arrival_trigger,
+                self.room_arrival_action,
+            )
+            if (
+                not self.room_automation_dirty
+                and not any(widget.hasFocus() for widget in policy_widgets)
+            ):
+                self.room_automation_enabled.setChecked(bool(policy.get("enabled", False)))
+                self.room_shutdown_enabled.setChecked(
+                    bool(policy.get("shutdown_when_empty", True))
+                )
+                self.room_empty_minutes.setValue(int(policy.get("empty_minutes", 15)))
+                self._select_combo_data(
+                    self.room_arrival_trigger,
+                    str(policy.get("arrival_trigger") or "presence"),
+                )
+                self._select_combo_data(
+                    self.room_arrival_action,
+                    str(policy.get("arrival_action") or "none"),
+                )
+                self.room_automation_apply.setText("Save automation")
+        finally:
+            self.room_syncing = False
+
+    @staticmethod
+    def _select_combo_data(combo: QComboBox, value: str) -> None:
+        index = combo.findData(value)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+
+    @staticmethod
+    def _set_room_toggle_text(button: QPushButton, title: str, enabled: bool) -> None:
+        button.setText(f"{title}\n{'ON' if enabled else 'OFF'}")
+
+    def _update_arrival_hint(self, *_args: Any) -> None:
+        action = str(self.room_arrival_action.currentData() or "none")
+        messages = {
+            "none": "Arrival detection is observed, but it will not change any device.",
+            "restore": (
+                "Before an automatic empty shutdown, the Jetson remembers both lights and the complete AC setting, then restores that exact setup on arrival."
+            ),
+            "lights": "Arrival turns both verified light circuits on; AC is left unchanged.",
+            "lights_ac": "Arrival turns both lights on and resumes the AC's last Tuya setting.",
+        }
+        self.room_arrival_hint.setText(messages[action])
+
+    def _mark_room_ac_dirty(self, *_args: Any) -> None:
+        if self.room_syncing:
+            return
+        self.room_ac_dirty = True
+        self._set_room_toggle_text(
+            self.room_ac_power,
+            "AC power",
+            self.room_ac_power.isChecked(),
+        )
+        self.room_ac_apply.setText("Apply AC changes")
+        self.room_status_label.setText("AC changes ready — press Apply")
+
+    def _mark_room_automation_dirty(self, *_args: Any) -> None:
+        if self.room_syncing:
+            return
+        self.room_automation_dirty = True
+        self.room_automation_apply.setText("Save automation changes")
+        self.room_status_label.setText("Automation changes ready — press Save")
+
+    def _room_light_changed(self, load: str) -> None:
+        if self.room_syncing or self.remote is None:
+            return
+        button = self.room_light_checks[load]
+        desired = button.isChecked()
+        button.setText(f"{load.title()} lights\n{'TURNING ON…' if desired else 'TURNING OFF…'}")
+        button.setEnabled(False)
+        self.room_pending_until = time.monotonic() + 4.0
+
+        def completed(_result: dict[str, Any]) -> None:
+            self._set_room_toggle_text(button, f"{load.title()} lights", desired)
+            button.setEnabled(True)
+            self.room_status_label.setText(
+                f"{load.title()} lights {'on' if desired else 'off'} · confirming…"
+            )
+            QTimer.singleShot(3500, self._refresh_room_status)
+
+        def failed(error: Exception) -> None:
+            button.setEnabled(True)
+            self.room_pending_until = 0.0
+            self._error(f"Set {load} lights: {error}")
+            self._refresh_room_status()
+
+        self._submit(
+            f"Set {load} lights",
+            lambda: self.remote.send_room_control(
+                {"target": "light", "load": load, "state": desired}
+            ),
+            completed,
+            failed,
+        )
+
+    def _apply_room_ac(self) -> None:
+        if self.remote is None:
+            return
+        payload = {
+            "target": "ac",
+            "power": self.room_ac_power.isChecked(),
+            "temperature": self.room_ac_temperature.value(),
+            "mode": str(self.room_ac_mode.currentData()),
+            "fan": str(self.room_ac_fan.currentData()),
+        }
+        self.room_ac_apply.setEnabled(False)
+        self.room_pending_until = time.monotonic() + 4.0
+
+        def completed(_result: dict[str, Any]) -> None:
+            self.room_ac_dirty = False
+            self.room_ac_apply.setEnabled(True)
+            self.room_ac_apply.setText("Apply AC settings")
+            self.room_status_label.setText("AC command accepted · confirming in background…")
+            QTimer.singleShot(3500, self._refresh_room_status)
+
+        def failed(error: Exception) -> None:
+            self.room_ac_apply.setEnabled(True)
+            self.room_pending_until = 0.0
+            self._error(f"Apply AC settings: {error}")
+            self._refresh_room_status()
+
+        self._submit(
+            "Apply AC settings",
+            lambda: self.remote.send_room_control(payload),
+            completed,
+            failed,
+        )
+
+    def _apply_room_automation(self) -> None:
+        if self.remote is None:
+            return
+        payload = {
+            "enabled": self.room_automation_enabled.isChecked(),
+            "shutdown_when_empty": self.room_shutdown_enabled.isChecked(),
+            "empty_minutes": self.room_empty_minutes.value(),
+            "arrival_trigger": str(self.room_arrival_trigger.currentData()),
+            "arrival_action": str(self.room_arrival_action.currentData()),
+        }
+        self.room_automation_apply.setEnabled(False)
+
+        def completed(_result: dict[str, Any]) -> None:
+            self.room_automation_dirty = False
+            self.room_automation_apply.setEnabled(True)
+            self.room_automation_apply.setText("Save automation")
+            self.room_status_label.setText("Automation saved on the Jetson")
+            self._refresh_room_status()
+
+        def failed(error: Exception) -> None:
+            self.room_automation_apply.setEnabled(True)
+            self._error(f"Save room automation: {error}")
+
+        self._submit(
+            "Save room automation",
+            lambda: self.remote.set_room_automation(payload),
+            completed,
+            failed,
+        )
+
     def _sync_preview_overlays(self, status: dict[str, Any]) -> None:
         options = ((status.get("health") or {}).get("preview_overlays") or {})
         for name, checkbox in self.preview_overlay_checks.items():
@@ -2359,6 +2837,7 @@ class DesktopWindow(QMainWindow):
     def closeEvent(self, event: Any) -> None:
         self.preview_timer.stop()
         self.status_timer.stop()
+        self.room_timer.stop()
         self.task_timer.stop()
         for reader in self.readers.values():
             reader.close()

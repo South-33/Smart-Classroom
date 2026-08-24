@@ -96,20 +96,56 @@ power and line of sight to the indoor AC unit.
 ## F3 Pro relay controls
 
 The restored panel exposes four Boolean data points: `switch_1` through
-`switch_4`. A state-preserving `switch_1 = false` command succeeded, followed by
-a two-second on/off pulse that restored the channel to off. The panel UI order
-suggests Light 1, Light 2, AC mains, and TV, but the original PDF does not state
-the wiring map. Keep numbered channel names until each physical load is observed.
+`switch_4`. Physical testing established that `switch_1` is the front light
+circuit and `switch_2` is the back light circuit. Channels 3 and 4 are not
+working room loads and the Jetson controller deliberately refuses to command
+them. A cloud relay change takes roughly three seconds to appear in a follow-up
+status read; do not use very short on/off pulses as a physical test.
 
 ```powershell
 .\dev.ps1 jetson exec "python jetson/services/tuya_panel.py status"
-.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --channel 1 --state on"
-.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --channel 1 --state off"
+.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load front --state on"
+.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load front --state off"
+.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load back --state on"
+.\dev.ps1 jetson exec "python jetson/services/tuya_panel.py set --load back --state off"
 ```
 
-Do not automate channels 3 or 4 until their AC/TV wiring is physically
-confirmed. Restarting GW006 is currently required after the gateway loses power
-and fails to reconnect by itself.
+Restarting GW006 is currently required after the gateway loses power and fails
+to reconnect by itself.
+
+## Desktop control and automation
+
+The desktop app's **Room** tab talks to the authenticated Jetson remote bridge;
+Tuya credentials remain on the Jetson. It exposes only the confirmed front and
+back lights plus AC power, temperature, mode, and fan. The AC display is Tuya's
+last virtual/transmitted state because the infrared path has no physical
+readback.
+
+Optional automation runs in the Jetson bridge even after the desktop closes.
+It is disabled by default and supports:
+
+- turning both lights and the AC off after 1-240 configurable empty minutes;
+- triggering an arrival preset from either live inside-camera person presence
+  or a confirmed doorway entry;
+- arrival presets of no action, both lights, both lights plus AC, or restoring
+  the exact light and AC setup captured immediately before the last automatic
+  empty-room shutdown.
+
+The empty timer uses live YOLO tracks from the configured `inside_cam`. Any
+visible track, including a stationary person, refreshes presence. Ten seconds
+of continuous absence rearms arrival to prevent detector flicker from repeatedly
+turning devices on. Missing/stale engine or inside-camera status pauses
+automation instead of treating a camera failure as an empty room.
+
+The live policy is stored locally at
+`~/.config/smartcampus/room-automation.json`. Keep automation disabled until the
+inside camera view and the chosen arrival behavior have been checked in the
+physical room.
+
+The restore snapshot is stored separately at
+`~/.config/smartcampus/room-last-state.json`. "Automation enabled" means the
+rules run continuously on the in-room Jetson, including while the laptop
+desktop app is closed; it does not enable or power-cycle the Jetson itself.
 
 ## Credentials
 
