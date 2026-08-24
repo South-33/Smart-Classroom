@@ -198,8 +198,8 @@ QPushButton#roomToggle {
     border: 1px solid #294157;
     border-radius: 6px;
     color: #b9cad6;
-    min-height: 42px;
-    padding: 8px 12px;
+    min-height: 30px;
+    padding: 3px 10px;
     text-align: left;
     font-weight: 650;
 }
@@ -632,25 +632,26 @@ class DesktopWindow(QMainWindow):
         outer.addWidget(self.room_status_label)
 
         lights = QFrame(objectName="sectionCard")
-        lights_layout = QGridLayout(lights)
-        lights_layout.addWidget(QLabel("Lights", objectName="sectionTitle"), 0, 0, 1, 2)
+        lights_layout = QVBoxLayout(lights)
+        lights_layout.addWidget(QLabel("Lights", objectName="sectionTitle"))
+        light_buttons = QWidget()
+        light_buttons_layout = QHBoxLayout(light_buttons)
+        light_buttons_layout.setContentsMargins(0, 0, 0, 0)
+        light_buttons_layout.setSpacing(8)
         self.room_light_checks: dict[str, QPushButton] = {}
-        for column, (load, title) in enumerate(
-            (("front", "Front lights"), ("back", "Back lights"))
-        ):
-            button = QPushButton(f"{title}\nOFF", objectName="roomToggle")
+        for load, title in (("front", "Front lights"), ("back", "Back lights")):
+            button = QPushButton(f"{title} · OFF", objectName="roomToggle")
             button.setCheckable(True)
+            button.setFixedWidth(180)
             button.toggled.connect(
                 lambda _state, selected=load: self._room_light_changed(selected)
             )
-            lights_layout.addWidget(button, 1, column)
+            light_buttons_layout.addWidget(button)
             self.room_light_checks[load] = button
+        light_buttons_layout.addStretch(1)
+        lights_layout.addWidget(light_buttons)
         lights_layout.addWidget(
-            QLabel("Only the two physically verified F3 Pro circuits are exposed.", objectName="hint"),
-            2,
-            0,
-            1,
-            2,
+            QLabel("Only the two physically verified F3 Pro circuits are exposed.", objectName="hint")
         )
         outer.addWidget(lights)
 
@@ -659,6 +660,7 @@ class DesktopWindow(QMainWindow):
         ac_layout.addRow(QLabel("Air conditioner", objectName="sectionTitle"))
         self.room_ac_power = QPushButton("AC power · OFF", objectName="roomToggle")
         self.room_ac_power.setCheckable(True)
+        self.room_ac_power.setFixedWidth(180)
         self.room_ac_temperature = QSpinBox()
         self.room_ac_temperature.setRange(16, 30)
         self.room_ac_temperature.setSuffix(" °C")
@@ -2548,7 +2550,12 @@ class DesktopWindow(QMainWindow):
                 for load, button in self.room_light_checks.items():
                     enabled = bool(lights.get(load, False))
                     button.setChecked(enabled)
-                    self._set_room_toggle_text(button, f"{load.title()} lights", enabled)
+                    self._set_room_toggle_text(
+                        button,
+                        f"{load.title()} lights",
+                        enabled,
+                        single_line=True,
+                    )
                     button.setEnabled(True)
             if (
                 time.monotonic() >= self.room_pending_until
@@ -2650,12 +2657,19 @@ class DesktopWindow(QMainWindow):
             return
         button = self.room_light_checks[load]
         desired = button.isChecked()
-        button.setText(f"{load.title()} lights\n{'TURNING ON…' if desired else 'TURNING OFF…'}")
+        button.setText(
+            f"{load.title()} lights · {'TURNING ON…' if desired else 'TURNING OFF…'}"
+        )
         button.setEnabled(False)
         self.room_pending_until = time.monotonic() + 4.0
 
         def completed(_result: dict[str, Any]) -> None:
-            self._set_room_toggle_text(button, f"{load.title()} lights", desired)
+            self._set_room_toggle_text(
+                button,
+                f"{load.title()} lights",
+                desired,
+                single_line=True,
+            )
             button.setEnabled(True)
             self.room_status_label.setText(
                 f"{load.title()} lights {'on' if desired else 'off'} · confirming…"
