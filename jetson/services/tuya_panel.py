@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Read and control the four F3 Pro relay channels through Tuya cloud."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+try:
+    from jetson.services.tuya_ac import (
+        DEFAULT_ENV_FILE,
+        TuyaClient,
+        TuyaError,
+        load_env_file,
+        require_env,
+    )
+except ModuleNotFoundError:  # Direct execution from jetson/services.
+    from tuya_ac import (  # type: ignore[no-redef]
+        DEFAULT_ENV_FILE,
+        TuyaClient,
+        TuyaError,
+        load_env_file,
+        require_env,
+    )
+
+
+def relay_code(channel: int) -> str:
+    if channel not in range(1, 5):
+        raise ValueError("F3 Pro relay channel must be between 1 and 4")
+    return f"switch_{channel}"
+
+
+def get_relays(client: TuyaClient, panel_id: str) -> dict[str, bool]:
+    status = client.request("GET", f"/v1.0/devices/{panel_id}/status")
+    return {
+        item["code"]: bool(item["value"])
+        for item in status
+        if item["code"] in {"switch_1", "switch_2", "switch_3", "switch_4"}
+    }
+
+
+def set_relay(client: TuyaClient, panel_id: str, channel: int, state: bool) -> None:
+    client.request(
+        "POST",
+        f"/v1.0/iot-03/devices/{panel_id}/commands",
+        {"commands": [{"code": relay_code(channel), "value": state}]},
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE)
+    subparsers = parser.add_subparsers(dest="action", required=True)
+    subparsers.add_parser("status", help="Read all four relay states")
+    set_parser = subparsers.add_parser("set", help="Set one numbered relay")
+    set_parser.add_argument("--channel", type=int, choices=range(1, 5), required=True)
+    set_parser.add_argument("--state", choices=("on", "off"), required=True)
+    return parser
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    load_env_file(args.env_file.expanduser())
+    client = TuyaClient(
+        require_env("TUYA_ENDPOINT"),
+        require_env("TUYA_CLIENT_ID"),
+        require_env("TUYA_CLIENT_SECRET"),
+    )
+    panel_id = require_env("TUYA_PANEL_DEVICE_ID")
+    client.authenticate()
+    if args.action == "set":
+        set_relay(client, panel_id, args.channel, args.state == "on")
+    print(json.dumps(get_relays(client, panel_id), sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except TuyaError as error:
+        raise SystemExit(str(error)) from error
