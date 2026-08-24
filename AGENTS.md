@@ -18,4 +18,4 @@ This is the project's AGENTS.md
 - Telemetry may persist bounded health only; never identities, tracks, passage events, frames, or images.
 - Keep the documentation set small. When an experiment rejects or removes an idea, add one concise row to the engineering decision table instead of writing an experiment diary.
 - Prefer improving an existing validation or hardware tool over adding one-off probes. Archived tools are for reproducing old decisions, not normal starting points.
-- Normal Vercel production deployment is GitHub-driven. Do not manually deploy with Vercel unless that integration is unavailable or explicitly requested.
+- Vercel deployments may use the authenticated CLI from the repository root: use `vercel deploy` for previews and `vercel deploy --prod` for production when explicitly requested. The root `vercel.json` owns the `web/` build, so do not deploy from `web/`. CLI deployments require the commit author’s GitHub identity to be linked to a Vercel account with project/team access; otherwise use the GitHub integration or correct that account linkage. GitHub-driven deployment remains the normal path otherwise.
