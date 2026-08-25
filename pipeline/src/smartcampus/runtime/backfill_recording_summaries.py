@@ -21,11 +21,15 @@ def main() -> int:
     pattern = f"{prefix}_*/manifest.json" if prefix else "*/manifest.json"
     updated = 0
     skipped = 0
+    active_skipped = 0
     failed = 0
     for manifest_path in sorted(root.glob(pattern)):
         session_dir = manifest_path.parent
         try:
             manifest = load_manifest(session_dir)
+            if str(manifest.get("state") or "").casefold() == "recording" and not manifest.get("finished_at"):
+                active_skipped += 1
+                continue
             summary = manifest.get("review_summary")
             if (
                 not args.force
@@ -41,7 +45,8 @@ def main() -> int:
             print(f"failed {session_dir.name}: {type(exc).__name__}: {exc}", flush=True)
 
     print(
-        f"recording summary backfill root={root} updated={updated} skipped={skipped} failed={failed}",
+        "recording summary backfill "
+        f"root={root} updated={updated} skipped={skipped} active_skipped={active_skipped} failed={failed}",
         flush=True,
     )
     return 0 if failed == 0 else 1

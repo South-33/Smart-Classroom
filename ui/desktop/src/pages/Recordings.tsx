@@ -104,11 +104,6 @@ function cameraLabel(item: RecordingItem | null, slot: "A" | "B"): string {
   return slot === "A" ? "Inside" : "Outside";
 }
 
-function segmentModeLabel(segment: TimelineSegment | null): string {
-  if (!segment) return "Recorded footage";
-  if (segment.item.retention_class === "event") return "High detail";
-  return "Background";
-}
 export function RecordingsPage({
   active,
   showBoxes,
@@ -138,7 +133,6 @@ export function RecordingsPage({
   const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [viewerError, setViewerError] = useState<string | null>(null);
-  const [viewerBusy, setViewerBusy] = useState(false);
 
   const catalogRequest = useRef(0);
   const frameRequest = useRef(0);
@@ -267,7 +261,6 @@ export function RecordingsPage({
 
   const showAt = useCallback(async (
     requestedMs: number,
-    busy = false,
     direction: "nearest" | "forward" = "nearest",
   ): Promise<{ segment: TimelineSegment; timeMs: number } | null> => {
     const resolved = resolveTimelineTime(segments, requestedMs, direction);
@@ -282,7 +275,6 @@ export function RecordingsPage({
     if (!includeA && !includeB) return null;
 
     const requestId = ++frameRequest.current;
-    if (busy) setViewerBusy(true);
     try {
       const packet = await recordingFramePair(
         segment.item.session_id,
@@ -307,8 +299,6 @@ export function RecordingsPage({
       setViewerError(recordingError(error));
       setPlaying(false);
       return null;
-    } finally {
-      if (busy && frameRequest.current === requestId) setViewerBusy(false);
     }
   }, [segments, showBoxes, showLabels, showPose]);
 
@@ -331,7 +321,7 @@ export function RecordingsPage({
       // The group start remains a valid jump target on an older bridge.
     }
     if (focusRequest.current !== requestId) return;
-    await showAt(targetMs, true, "nearest");
+    await showAt(targetMs, "nearest");
   }, [showAt]);
 
   useEffect(() => {
@@ -346,7 +336,7 @@ export function RecordingsPage({
     const target = Math.max(segments[0].startMs, timelineEndMs - 1000);
     positionRef.current = target;
     setPositionMs(target);
-    void showAt(target, true);
+    void showAt(target);
   }, [active, date, events, filteredEvents, jumpToEvent, segments, showAt, timelineEndMs]);
 
   useEffect(() => {
@@ -376,7 +366,7 @@ export function RecordingsPage({
         setPlaying(false);
         return;
       }
-      const shown = await showAt(resolved.timeMs, false, "forward");
+      const shown = await showAt(resolved.timeMs, "forward");
       if (cancelled || !shown) return;
 
       const sourceFps = Math.max(1, shown.segment.item.target_fps ?? 1);
@@ -412,7 +402,7 @@ export function RecordingsPage({
   const commitSeek = () => {
     setPlaying(false);
     setSelectedEventId("");
-    void showAt(positionRef.current, true, "nearest");
+    void showAt(positionRef.current, "nearest");
   };
 
   const jumpBy = (seconds: number) => {
@@ -421,7 +411,7 @@ export function RecordingsPage({
     setSelectedEventId("");
     positionRef.current = nextMs;
     setPositionMs(nextMs);
-    void showAt(nextMs, true, "nearest");
+    void showAt(nextMs, "nearest");
   };
 
   const openDatePicker = () => {
@@ -631,30 +621,29 @@ export function RecordingsPage({
                     </div>
                   );
                 })}
-                {viewerBusy && (frameA || frameB) ? <div className="recording-frame-loading">Loading...</div> : null}
               </div>
 
               {viewerError && <div className="recording-viewer-error" role="alert">{viewerError}</div>}
 
               <div className="recording-controls recording-day-controls">
-                <button
-                  className="recording-play-button"
-                  type="button"
-                  onClick={() => {
-                    if (positionRef.current >= timelineEndMs - 1) {
-                      positionRef.current = timelineStartMs;
-                      setPositionMs(timelineStartMs);
-                    }
-                    setPlaying((value) => !value);
-                  }}
-                >
-                  {playing ? "Pause" : "Play"}
-                </button>
-                <div className="recording-skip-controls" aria-label="Skip recording time">
-                  <button type="button" onClick={() => jumpBy(-10)} aria-label="Back 10 seconds">-10</button>
-                  <button type="button" onClick={() => jumpBy(10)} aria-label="Forward 10 seconds">+10</button>
+                <div className="recording-transport" aria-label="Playback controls">
+                  <button
+                    className="recording-play-button"
+                    type="button"
+                    onClick={() => {
+                      if (positionRef.current >= timelineEndMs - 1) {
+                        positionRef.current = timelineStartMs;
+                        setPositionMs(timelineStartMs);
+                      }
+                      setPlaying((value) => !value);
+                    }}
+                  >
+                    {playing ? "Pause" : "Play"}
+                  </button>
+                  <button type="button" onClick={() => jumpBy(-10)} aria-label="Back 10 seconds">−10s</button>
+                  <button type="button" onClick={() => jumpBy(10)} aria-label="Forward 10 seconds">+10s</button>
                 </div>
-                <span>{formatClock(positionMs || timelineStartMs)}</span>
+                <span className="recording-current-time">{formatClock(positionMs || timelineStartMs)}</span>
                 <div className="recording-day-timeline">
                   <div className="recording-day-coverage" aria-hidden="true">
                     {segments.map((segment) => {
@@ -695,7 +684,7 @@ export function RecordingsPage({
                     onKeyUp={commitSeek}
                   />
                 </div>
-                <span>{formatClock(timelineEndMs)}</span>
+                <span className="recording-end-time">{formatClock(timelineEndMs)}</span>
                 <div className="recording-speed-controls" aria-label="Playback speed">
                   {PLAYBACK_SPEEDS.map((speed) => (
                     <button
@@ -708,15 +697,6 @@ export function RecordingsPage({
                     </button>
                   ))}
                 </div>
-              </div>
-
-              <div className="recording-meta recording-meta-primary recording-meta-compact">
-                <span>{segmentModeLabel(currentSegment)}</span>
-                <span>{currentSegment?.item.target_fps ?? 0} FPS</span>
-                {selectedEvent?.knownLabels.length ? <span>{selectedEvent.knownLabels.join(", ")}</span> : null}
-                {selectedEvent?.entries ? <span>{selectedEvent.entries} in</span> : null}
-                {selectedEvent?.exits ? <span>{selectedEvent.exits} out</span> : null}
-                {selectedEvent?.peakPeople ? <span>peak {selectedEvent.peakPeople} people</span> : null}
               </div>
             </>
           ) : (

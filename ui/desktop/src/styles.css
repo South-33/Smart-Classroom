@@ -986,7 +986,7 @@ input::placeholder { color: #a1a19b; }
   height: 100%;
   position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   gap: 6px;
   padding: 8px 14px 9px;
   overflow: hidden;
@@ -1032,7 +1032,6 @@ input::placeholder { color: #a1a19b; }
   object-fit: contain;
 }
 .recording-frame-empty { max-width: 380px; color: #9b9b95; font-size: 10.5px; line-height: 1.5; text-align: center; padding: 25px; }
-.recording-frame-loading { position: absolute; right: 8px; bottom: 8px; background: rgba(20,20,18,.72); color: white; padding: 5px 7px; font-size: 8.5px; z-index: 2; }
 .recording-viewer-error {
   position: absolute;
   z-index: 4;
@@ -1049,49 +1048,74 @@ input::placeholder { color: #a1a19b; }
   margin-top: 0;
 }
 .recording-day-controls {
-  grid-template-columns: 54px 62px 68px minmax(0,1fr) 68px 92px;
-  gap: 6px;
+  grid-template-columns: auto 66px minmax(120px,1fr) 66px auto;
+  gap: 8px;
 }
 .recording-day-timeline {
   position: relative;
   min-width: 0;
-  height: 30px;
+  height: 28px;
   display: grid;
   align-items: center;
 }
 .recording-day-coverage {
   position: absolute;
-  left: 2px;
-  right: 2px;
-  top: 3px;
-  height: 5px;
-  background: #e1e1dc;
+  left: 7px;
+  right: 7px;
+  top: 12px;
+  height: 4px;
+  background: #d7d7d1;
   overflow: visible;
   pointer-events: none;
 }
 .recording-day-coverage > span {
   position: absolute;
   top: 0;
-  height: 5px;
+  height: 4px;
   min-width: 1px;
 }
 .recording-day-coverage > span.background { background: #aaa9a2; }
-.recording-day-coverage > span.event { background: #242422; }
+.recording-day-coverage > span.event { background: #4b4b47; }
 .recording-day-coverage > i {
   position: absolute;
-  top: -2px;
+  top: -3px;
   width: 1px;
-  height: 9px;
+  height: 10px;
   background: #242422;
   transform: translateX(-.5px);
 }
 .recording-day-timeline input[type="range"] {
   position: relative;
   z-index: 1;
-  margin-top: 7px;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  accent-color: var(--ink);
+}
+.recording-day-timeline input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+  border: 0;
+}
+.recording-day-timeline input[type="range"]::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px rgba(247,247,244,.75);
+  appearance: none;
+  -webkit-appearance: none;
 }
 .recording-play-button {
-  min-height: 29px;
+  height: 30px;
+  min-width: 52px;
   border: 0;
   background: var(--ink);
   color: white;
@@ -1100,41 +1124,41 @@ input::placeholder { color: #a1a19b; }
   cursor: pointer;
 }
 .recording-play-button:disabled { opacity: .35; }
-.recording-skip-controls,
+.recording-transport,
 .recording-speed-controls {
   display: flex;
   align-items: center;
   min-width: 0;
 }
-.recording-skip-controls button,
+.recording-transport button,
 .recording-speed-controls button {
-  height: 27px;
+  height: 30px;
   border: 1px solid var(--rule);
   background: var(--white);
   color: var(--muted);
-  padding: 0;
-  font-size: 8.5px;
+  padding: 0 9px;
+  font-size: 9px;
   cursor: pointer;
 }
-.recording-skip-controls button { width: 31px; }
-.recording-speed-controls button { flex: 1 1 0; min-width: 28px; }
-.recording-skip-controls button + button,
+.recording-transport .recording-play-button {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 650;
+}
+.recording-transport button + button,
 .recording-speed-controls button + button { border-left: 0; }
-.recording-skip-controls button:hover,
+.recording-transport button:hover,
 .recording-speed-controls button:hover { color: var(--ink); background: var(--soft); }
+.recording-transport .recording-play-button:hover { color: #fff; background: #30302d; }
+.recording-speed-controls button { min-width: 32px; padding: 0 8px; }
 .recording-speed-controls button.active { background: var(--ink); border-color: var(--ink); color: #fff; }
-.recording-controls > span { color: var(--muted); font: 9.5px "SFMono-Regular", Consolas, monospace; font-variant-numeric: tabular-nums; text-align: center; }
-.recording-controls input[type="range"] { width: 100%; min-height: 20px; padding: 0; border: 0; background: transparent; accent-color: var(--ink); }
-.recording-meta { min-height: 26px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 5px; color: var(--muted); font-size: 8.7px; }
-.recording-meta span + span { padding-left: 12px; border-left: 1px solid var(--rule); }
-.recording-meta-primary { color: #454541; }
-.recording-meta-compact {
-  min-height: 18px;
-  margin-top: 0;
-  gap: 6px;
-  overflow: hidden;
+.recording-controls > span {
+  color: var(--muted);
+  font: 9px "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
   white-space: nowrap;
-  flex-wrap: nowrap;
 }
 .recording-detail-empty { min-height: 520px; display: grid; place-content: center; text-align: center; color: var(--muted); }
 .recording-detail-empty strong, .recording-detail-empty span { display: block; }
