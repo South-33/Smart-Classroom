@@ -234,6 +234,12 @@ input::placeholder { color: #a1a19b; }
 .health-two-column { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .camera-health-strip { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
 .pipeline-hover { display: none; position: absolute; z-index: 90; top: calc(100% + 5px); left: 0; width: min(310px, 70vw); padding: 12px 14px 10px; background: #fff; border: 1px solid var(--rule-dark); box-shadow: 0 14px 34px rgba(20,20,18,.14); }
+.pipeline-metric:nth-child(4n) .pipeline-hover,
+.pipeline-metric:nth-child(4n-1) .pipeline-hover,
+.pipeline-metric:last-child .pipeline-hover {
+  left: auto;
+  right: 0;
+}
 .pipeline-metric:hover .pipeline-hover, .pipeline-metric:focus .pipeline-hover, .pipeline-metric:focus-within .pipeline-hover { display: block; }
 .pipeline-hover-title { margin-bottom: 8px; font-size: 11px; font-weight: 650; }
 .pipeline-hover-row { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 6px 0; border-top: 1px solid #ecece8; }
