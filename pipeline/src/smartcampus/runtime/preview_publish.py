@@ -300,7 +300,10 @@ class PreviewPublisher:
         self.max_height = int(max_height)
         self.timing_callback = timing_callback
         self._overlay_lock = threading.Lock()
-        self._overlay_options = {"boxes": True, "pose": True, "labels": True}
+        # Operator preview defaults to identity/track information without the
+        # dense skeleton overlay. Pose inference still runs normally and the
+        # overlay can be enabled interactively when debugging geometry.
+        self._overlay_options = {"boxes": True, "pose": False, "labels": True}
         self.writers = {
             slot_id: PreviewStreamWriter(
                 slot_id,

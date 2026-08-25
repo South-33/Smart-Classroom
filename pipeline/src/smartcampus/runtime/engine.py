@@ -1552,7 +1552,7 @@ class ProductionEngine:
                 None if self.scheduler is None else self.scheduler.target_pair_fps
             ),
             "preview_overlays": (
-                {"boxes": True, "pose": True, "labels": True}
+                {"boxes": True, "pose": False, "labels": True}
                 if self.preview is None
                 else self.preview.overlay_options()
             ),

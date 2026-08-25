@@ -51,6 +51,11 @@ def test_preview_overlay_toggle_sends_render_only_control(tmp_path: Path) -> Non
     calls: list[tuple[str, dict[str, object]]] = []
     try:
         window._control = lambda action, params, *_args, **_kwargs: calls.append((action, params))
+        assert window.preview_overlay_checks["pose"].isChecked() is False
+        window.preview_overlay_checks["pose"].setChecked(True)
+        assert calls == [("preview.overlay.set", {"name": "pose", "enabled": True})]
+        calls.clear()
+        window.preview_overlay_checks["pose"].setEnabled(True)
         window.preview_overlay_checks["pose"].setChecked(False)
         assert calls == [("preview.overlay.set", {"name": "pose", "enabled": False})]
     finally:
@@ -282,9 +287,16 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
         "batch_preview_submit_ms": metric(0.1),
         "batch_recording_hotpath_ms": metric(2.1),
         "batch_other_ms": metric(1.1),
-        "passage_ms": metric(0.1),
-        "yolo_ms": metric(8.4),
-        "pose_decode_ms": metric(0.0),
+            "passage_ms": metric(0.1),
+            "yolo_ms": metric(8.4),
+            "yolo_call_ms": metric(8.4),
+            "yolo_preprocess_ms": metric(0.9),
+            "yolo_inference_ms": metric(6.6),
+            "yolo_postprocess_ms": metric(0.9),
+            "pose_decode_ms": metric(0.0),
+            "pose_preprocess_ms": metric(0.0),
+            "pose_inference_ms": metric(0.0),
+            "pose_postprocess_ms": metric(0.0),
         "pose_fresh_count": metric(0.0),
         "pose_cached_count": metric(0.0),
         "tracking_ms": metric(0.4),
@@ -320,7 +332,7 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
                     "recording_source_fps": 30.0,
                     "anti_spoof": {
                         "enabled": True,
-                        "mode": "shadow",
+                        "mode": "enforce",
                         "runtime": "tensorrt-fp16/10.3",
                         "live_threshold": 0.95,
                         "spoof_threshold": 0.995,
@@ -383,6 +395,9 @@ def test_health_dashboard_exposes_honest_cycle_and_recording_accounting(tmp_path
         assert "9.2 ms" in model_value.text()
         assert "raw detections/batch" in model_value.text()
         assert "YOLO26n-pose grid" in model_detail.text()
+        assert "0.9" in model_detail.text()
+        assert "6.6" in model_detail.text()
+        assert "TRT" in model_detail.text()
         assert "0.2 active/0.1 lost" in model_detail.text()
         assert "other" in model_detail.text()
 

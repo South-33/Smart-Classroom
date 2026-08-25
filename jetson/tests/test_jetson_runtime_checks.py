@@ -24,7 +24,7 @@ def _healthy_status() -> dict:
             "yolo_runtime": "tensorrt",
             "topdown_pose_runtime": "tensorrt",
             "adaface_runtime": "tensorrt-fp16/10.3.0",
-            "anti_spoof": {"enabled": False, "runtime": None},
+            "anti_spoof": {"enabled": False, "mode": None, "runtime": None},
             "target_pair_fps": 29.4,
             "recording_source_error": None,
             "board_power_w": 12.0,
@@ -73,11 +73,28 @@ def test_production_runtime_rejects_fallback_and_stale_clients() -> None:
 
 def test_production_runtime_requires_accelerated_pad_only_when_enabled() -> None:
     status = _healthy_status()
-    status["health"]["anti_spoof"] = {"enabled": True, "runtime": "CPUExecutionProvider"}
+    status["health"]["anti_spoof"] = {
+        "enabled": True,
+        "mode": "enforce",
+        "runtime": "CPUExecutionProvider",
+    }
 
     report = evaluate_runtime(status, _healthy_recorder())
 
     assert any("anti-spoof runtime" in failure for failure in report["failures"])
+
+
+def test_production_runtime_requires_pad_enforcement_when_enabled() -> None:
+    status = _healthy_status()
+    status["health"]["anti_spoof"] = {
+        "enabled": True,
+        "mode": "shadow",
+        "runtime": "tensorrt-fp16/10.3.0",
+    }
+
+    report = evaluate_runtime(status, _healthy_recorder())
+
+    assert any("anti-spoof mode" in failure for failure in report["failures"])
 
 
 def test_runtime_environment_contract_compares_qualified_boundaries() -> None:

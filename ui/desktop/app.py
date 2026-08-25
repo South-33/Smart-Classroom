@@ -604,7 +604,7 @@ class DesktopWindow(QMainWindow):
         for name, label_text in (("boxes", "Boxes"), ("pose", "Pose"), ("labels", "Names")):
             checkbox = QCheckBox(label_text, objectName="overlayToggle")
             checkbox.setToolTip("Preview rendering only; inference keeps running")
-            checkbox.setChecked(True)
+            checkbox.setChecked(name != "pose")
             checkbox.stateChanged.connect(
                 lambda _state, overlay=name: self._preview_overlay_changed(overlay)
             )
@@ -1089,6 +1089,7 @@ class DesktopWindow(QMainWindow):
             (
                 "MODEL SUBSTAGES",
                 [
+                    ("yolo_total", "YOLO total call", "ms", "Exact prepared detector call: CUDA input prep + TensorRT inference + compact result copy/filter."),
                     ("yolo_pre", "YOLO CUDA input prep", "ms", "Caller wall to enqueue/upload + BGR→RGB + HWC→CHW + FP16 normalize. Queued GPU work may finish inside the following synchronous TRT bucket; resize is already done above."),
                     ("yolo_infer", "YOLO TensorRT inference", "ms", "TensorRT detector execution for the B2 camera batch."),
                     ("yolo_post", "YOLO result decode/filter", "ms", "Copy/filter compact end-to-end detections after TensorRT."),
@@ -1110,8 +1111,8 @@ class DesktopWindow(QMainWindow):
                 [
                     ("a_pad_prepare", "A · PAD crop prep", "ms", "Source-space 2.7× face expansion + 80×80 resize. Only performed when a PAD sample can actually replace pending work."),
                     ("b_pad_prepare", "B · PAD crop prep", "ms", "Source-space 2.7× face expansion + 80×80 resize. Decided tracks skip this work."),
-                    ("anti_spoof", "PAD MiniFAS", "ms", "Passive anti-spoof batch. It runs only in camera slack and returns to the camera scheduler before AdaFace."),
-                    ("anti_spoof_batch", "PAD batch size", "count", "B1/B2 only; the scheduler never waits for a second face."),
+                    ("anti_spoof", "PAD MiniFAS", "ms", "Enforced anti-spoof batch. It runs only in camera slack and returns to the camera scheduler before AdaFace."),
+                    ("anti_spoof_batch", "PAD batch size", "count", "Immediate B1-B6 batch; the scheduler never waits for more faces to fill it."),
                     ("a_pad_live", "A · bona-fide score", "score", "MiniFAS class-1 probability for the inside camera. Policy thresholds are shown on Health."),
                     ("a_pad_spoof", "A · spoof score", "score", "Maximum attack-class probability for the inside camera."),
                     ("b_pad_live", "B · bona-fide score", "score", "MiniFAS class-1 probability for the outside camera."),
@@ -1239,6 +1240,7 @@ class DesktopWindow(QMainWindow):
             ("batch_preview_submit", "batch_preview_submit_ms"),
             ("batch_recording_hotpath", "batch_recording_hotpath_ms"),
             ("batch_other", "batch_other_ms"),
+            ("yolo_total", "yolo_call_ms"),
             ("yolo_pre", "yolo_preprocess_ms"),
             ("yolo_infer", "yolo_inference_ms"),
             ("yolo_post", "yolo_postprocess_ms"),
@@ -1801,7 +1803,13 @@ class DesktopWindow(QMainWindow):
         # exposes the residual rather than pretending the named substages are
         # a complete sum when orchestration/copy work grows.
         yolo_cur = metric_value("yolo_ms")
+        yolo_pre_cur = metric_value("yolo_preprocess_ms")
+        yolo_infer_cur = metric_value("yolo_inference_ms")
+        yolo_post_cur = metric_value("yolo_postprocess_ms")
         pose_cur = metric_value("pose_decode_ms")
+        pose_pre_cur = metric_value("pose_preprocess_ms")
+        pose_infer_cur = metric_value("pose_inference_ms")
+        pose_post_cur = metric_value("pose_postprocess_ms")
         tracking_cur = metric_value("tracking_ms")
         rec_prepare_cur = metric_value("recognition_prepare_ms")
         inline_ada_cur = metric_value("inline_adaface_ms")
@@ -1816,10 +1824,14 @@ class DesktopWindow(QMainWindow):
         self._metric(
             "stage_model",
             f"{v(f'{model_cur:.1f} ms')}{SEP}{sec(f'{det_cur:.1f} raw detections/batch')}",
-            f"YOLO {v(f'{yolo_cur:.1f}')} + {pose_backend} {v(f'{pose_cur:.1f}')} ({pose_fresh:.0f} fresh/{pose_cached:.0f} cached) + "
-            f"tracker {v(f'{tracking_cur:.1f}')} ({tracker_active_cur:.1f} active/{tracker_lost_cur:.1f} lost) + "
-            f"rec prep {v(f'{rec_prepare_cur:.1f}')} + AdaFace {v(f'{inline_ada_cur:.1f}')} + "
-            f"resolve {v(f'{rec_resolve_cur:.1f}')} + other {v(f'{model_other_cur:.1f}')} ms",
+            f"YOLO total {v(f'{yolo_cur:.1f}')} ms "
+            f"({v(f'{yolo_pre_cur:.1f}')} prep / {v(f'{yolo_infer_cur:.1f}')} TRT / {v(f'{yolo_post_cur:.1f}')} post)"
+            f"{SEP}{pose_backend} {v(f'{pose_cur:.1f}')} ms "
+            f"({v(f'{pose_pre_cur:.1f}')} prep / {v(f'{pose_infer_cur:.1f}')} accel / {v(f'{pose_post_cur:.1f}')} post; "
+            f"{pose_fresh:.0f} fresh/{pose_cached:.0f} cached)<br>"
+            f"tracker {v(f'{tracking_cur:.1f}')} ms ({tracker_active_cur:.1f} active/{tracker_lost_cur:.1f} lost)"
+            f"{SEP}rec prep {v(f'{rec_prepare_cur:.1f}')} ms{SEP}inline AdaFace {v(f'{inline_ada_cur:.1f}')} ms"
+            f"{SEP}resolve {v(f'{rec_resolve_cur:.1f}')} ms{SEP}other / model residual {v(f'{model_other_cur:.1f}')} ms",
         )
 
         # Camera preparation is parallel work in the capture processes, so it
@@ -1917,13 +1929,13 @@ class DesktopWindow(QMainWindow):
             current_fake_text = red(str(current_fake)) if current_fake else v("0")
             self._metric(
                 "stage_pad",
-                f"{v(str(current_live))} live{SEP}{current_check_text} check{SEP}{current_fake_text} fake",
+                f"{v(str(current_live))} live{SEP}{current_check_text} check{SEP}{current_fake_text} fake{SEP}{sec(pad_mode)}",
                 f"current amb/untested/unavailable {v(str(current_ambiguous))}/{v(str(current_untested))}/{v(str(current_unavailable))}"
                 f"{SEP}pending {v(str(pad_pending))}<br>"
                 f"since restart L/C/F/A {v(str(result_live))}/{v(str(result_check))}/{v(str(result_fake))}/{v(str(result_ambiguous))}"
                 f"{SEP}latest {sec(' · '.join(score_parts))}<br>"
-                f"{sec(f'{pad_mode} · {pad_runtime}')} · {pad_threshold_text}"
-                f"{SEP}prep {v(f'{pad_prepare_cur:.2f}')} ms · infer {v(f'{pad_cur:.2f}')} ms · B{v(f'{pad_batch_cur:.1f}')}"
+                f"{sec(pad_runtime)} · {pad_threshold_text} · confirmed spoof blocks identity; ambiguous/unavailable fail open"
+                f"{SEP}crop prep {v(f'{pad_prepare_cur:.2f}')} ms · MiniFAS {v(f'{pad_cur:.2f}')} ms · B{v(f'{pad_batch_cur:.1f}')}"
                 f"{SEP}display overlap {pad_display_tracks}/{pad_display_detections} (max {pad_max_display_overlap:.2f})",
             )
         else:
@@ -2931,7 +2943,7 @@ class DesktopWindow(QMainWindow):
     def _sync_preview_overlays(self, status: dict[str, Any]) -> None:
         options = ((status.get("health") or {}).get("preview_overlays") or {})
         for name, checkbox in self.preview_overlay_checks.items():
-            reported = bool(options.get(name, True))
+            reported = bool(options.get(name, name != "pose"))
             pending = self.preview_overlay_pending.get(name)
             if pending is not None and reported == pending:
                 self.preview_overlay_pending[name] = None

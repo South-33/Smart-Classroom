@@ -68,6 +68,18 @@ def test_preview_overlay_control_is_part_of_the_ipc_contract() -> None:
     assert request.action == "preview.overlay.set"
 
 
+def test_preview_publisher_defaults_pose_overlay_off(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(("A", "B"), ipc_dir=tmp_path)
+    try:
+        assert publisher.overlay_options() == {
+            "boxes": True,
+            "pose": False,
+            "labels": True,
+        }
+    finally:
+        publisher.close()
+
+
 def test_control_request_rejects_unknown_action() -> None:
     with pytest.raises(ValueError, match="Unsupported control action"):
         ControlRequest.create("engine.erase_everything")
@@ -189,7 +201,7 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.recognition.pose_calibration_path is None
     assert config.recognition.pose_max_nose_offset_ratio == 0.58
     assert config.anti_spoof.enabled is True
-    assert config.anti_spoof.mode == "shadow"
+    assert config.anti_spoof.mode == "enforce"
     assert config.anti_spoof.runtime == "tensorrt"
     assert config.anti_spoof.max_batch_size == 6
     assert config.anti_spoof.confirm_spoof_hits == 2

@@ -29,7 +29,7 @@ CANONICAL_ADAFACE_MODEL_SOURCE = (
 CANONICAL_FACE_DET_SIZE = (320, 320)
 CANONICAL_FACE_PATH_MODE = "pose"
 CANONICAL_ANTI_SPOOF_ENABLED = True
-CANONICAL_ANTI_SPOOF_MODE = "shadow"
+CANONICAL_ANTI_SPOOF_MODE = "enforce"
 CANONICAL_ANTI_SPOOF_MODEL = "minifas_v2"
 CANONICAL_ANTI_SPOOF_MODEL_SOURCE = (
     "pipeline/src/smartcampus/face/models/minifasnetv2.onnx"
@@ -91,7 +91,7 @@ def anti_spoof_engine_matches_contract(engine_path: str | Path | None) -> bool:
 
 
 def canonical_anti_spoof_issues(section: Mapping[str, Any]) -> list[str]:
-    """Validate the shadow-only production PAD contract."""
+    """Validate the enforced production PAD contract."""
 
     issues: list[str] = []
     if bool(section.get("enabled", CANONICAL_ANTI_SPOOF_ENABLED)) is not CANONICAL_ANTI_SPOOF_ENABLED:
@@ -225,7 +225,7 @@ def contract_payload() -> dict[str, Any]:
             "spoof_threshold": CANONICAL_ANTI_SPOOF_SPOOF_THRESHOLD,
             "confirm_spoof_hits": CANONICAL_ANTI_SPOOF_CONFIRM_HITS,
             "retry_ms": CANONICAL_ANTI_SPOOF_RETRY_MS,
-            "note": "PAD runs in shadow mode with scores in diagnostics and confirmed spoofs shown as red boxes; exact-camera phone replay data is still required before enforcement.",
+            "note": "PAD is enforced before identity: confirmed two-hit spoofs are blocked, while ambiguous or unavailable evidence fails open. Scores and decisions remain visible in diagnostics.",
         },
     }
 
