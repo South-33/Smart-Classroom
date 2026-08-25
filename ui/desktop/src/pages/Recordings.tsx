@@ -16,8 +16,10 @@ import type { RecordingFocus, RecordingItem, RecordingsPayload } from "../types"
 
 type PassageFilter = "all" | "entry" | "exit" | "unconfirmed" | "activity";
 type CameraFilter = "all" | "A" | "B";
+type PlaybackSpeed = 1 | 2 | 4;
 
 const REVIEW_FPS_CAP = 8;
+const PLAYBACK_SPEEDS: PlaybackSpeed[] = [1, 2, 4];
 
 function localDateValue(date = new Date()): string {
   const year = date.getFullYear();
@@ -133,6 +135,7 @@ export function RecordingsPage({
   const [trackCountB, setTrackCountB] = useState(0);
   const [positionMs, setPositionMs] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [viewerError, setViewerError] = useState<string | null>(null);
   const [viewerBusy, setViewerBusy] = useState(false);
@@ -378,7 +381,7 @@ export function RecordingsPage({
 
       const sourceFps = Math.max(1, shown.segment.item.target_fps ?? 1);
       const reviewFps = Math.min(REVIEW_FPS_CAP, sourceFps);
-      const stepMs = 1000 / reviewFps;
+      const stepMs = (1000 / reviewFps) * playbackSpeed;
       const nextRequested = shown.timeMs + stepMs;
       const next = resolveTimelineTime(segments, nextRequested, "forward");
       if (!next) {
@@ -396,7 +399,7 @@ export function RecordingsPage({
       window.clearTimeout(timer);
       frameRequest.current += 1;
     };
-  }, [active, playing, segments, showAt]);
+  }, [active, playbackSpeed, playing, segments, showAt]);
 
   const clearFilters = () => {
     setPassageFilter("all");
@@ -410,6 +413,15 @@ export function RecordingsPage({
     setPlaying(false);
     setSelectedEventId("");
     void showAt(positionRef.current, true, "nearest");
+  };
+
+  const jumpBy = (seconds: number) => {
+    const nextMs = Math.max(timelineStartMs, Math.min(timelineEndMs, positionRef.current + seconds * 1000));
+    setPlaying(false);
+    setSelectedEventId("");
+    positionRef.current = nextMs;
+    setPositionMs(nextMs);
+    void showAt(nextMs, true, "nearest");
   };
 
   const openDatePicker = () => {
@@ -596,19 +608,6 @@ export function RecordingsPage({
         <section className="recording-viewer">
           {segments.length ? (
             <>
-              <div className="recording-viewer-head">
-                <div>
-                  <span>{segmentModeLabel(currentSegment)}</span>
-                  <strong>{formatClock(positionMs || timelineStartMs)}</strong>
-                  <small>
-                    {selectedEvent
-                      ? timelineEventSummary(selectedEvent)
-                      : `${currentSegment?.item.target_fps ?? 0} FPS source`}
-                  </small>
-                </div>
-                <div className="recording-sync-label">Continuous synchronized review</div>
-              </div>
-
               <div className="recording-synced-views">
                 {(["A", "B"] as const).map((camera) => {
                   const src = camera === "A" ? frameA : frameB;
@@ -651,6 +650,10 @@ export function RecordingsPage({
                 >
                   {playing ? "Pause" : "Play"}
                 </button>
+                <div className="recording-skip-controls" aria-label="Skip recording time">
+                  <button type="button" onClick={() => jumpBy(-10)} aria-label="Back 10 seconds">-10</button>
+                  <button type="button" onClick={() => jumpBy(10)} aria-label="Forward 10 seconds">+10</button>
+                </div>
                 <span>{formatClock(positionMs || timelineStartMs)}</span>
                 <div className="recording-day-timeline">
                   <div className="recording-day-coverage" aria-hidden="true">
@@ -693,20 +696,27 @@ export function RecordingsPage({
                   />
                 </div>
                 <span>{formatClock(timelineEndMs)}</span>
+                <div className="recording-speed-controls" aria-label="Playback speed">
+                  {PLAYBACK_SPEEDS.map((speed) => (
+                    <button
+                      key={speed}
+                      type="button"
+                      className={playbackSpeed === speed ? "active" : ""}
+                      onClick={() => setPlaybackSpeed(speed)}
+                    >
+                      {speed}x
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="recording-meta recording-meta-primary">
-                <span>{currentSegment?.item.retention_class === "event" ? "high-detail activity" : "low-FPS background"}</span>
-                <span>{currentSegment?.item.target_fps ?? 0} FPS recorded here</span>
+              <div className="recording-meta recording-meta-primary recording-meta-compact">
+                <span>{segmentModeLabel(currentSegment)}</span>
+                <span>{currentSegment?.item.target_fps ?? 0} FPS</span>
                 {selectedEvent?.knownLabels.length ? <span>{selectedEvent.knownLabels.join(", ")}</span> : null}
                 {selectedEvent?.entries ? <span>{selectedEvent.entries} in</span> : null}
                 {selectedEvent?.exits ? <span>{selectedEvent.exits} out</span> : null}
                 {selectedEvent?.peakPeople ? <span>peak {selectedEvent.peakPeople} people</span> : null}
-              </div>
-              <div className="recording-meta">
-                <span>Background is continuous at low FPS</span>
-                <span>Activity automatically switches to high FPS</span>
-                <span>Review up to {REVIEW_FPS_CAP} FPS</span>
               </div>
             </>
           ) : (

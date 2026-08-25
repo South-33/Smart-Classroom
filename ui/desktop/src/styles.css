@@ -766,14 +766,24 @@ input::placeholder { color: #a1a19b; }
 }
 
 /* Recordings */
-.recordings-page { min-height: 100%; }
+.recordings-page {
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 14px;
+  overflow: hidden;
+}
+.recordings-page.compact-page { padding-top: 14px; }
 .recordings-toolbar {
-  min-height: 50px;
+  min-height: 44px;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .recordings-toolbar-main { min-width: 0; display: flex; align-items: center; gap: 14px; }
 .recordings-day-control { position: relative; display: flex; align-items: center; gap: 8px; }
@@ -909,23 +919,27 @@ input::placeholder { color: #a1a19b; }
 }
 .recordings-error { margin-bottom: 10px; }
 .recordings-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
   align-items: stretch;
+  overflow: hidden;
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
 .recordings-browser {
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: #eeeeea;
   border-right: 1px solid var(--rule);
 }
 .recordings-list-head {
-  min-height: 45px;
-  padding: 10px 12px;
+  min-height: 39px;
+  padding: 7px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -936,14 +950,14 @@ input::placeholder { color: #a1a19b; }
 .recordings-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 5px; }
 .recording-row {
   width: 100%;
-  min-height: 67px;
+  min-height: 57px;
   border: 0;
   background: transparent;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 9px;
+  padding: 6px 9px;
   margin: 1px 0;
   text-align: left;
   cursor: pointer;
@@ -968,26 +982,31 @@ input::placeholder { color: #a1a19b; }
 .recordings-empty { color: var(--muted); font-size: 10px; line-height: 1.5; padding: 22px 10px; }
 .recording-viewer {
   min-width: 0;
-  padding: 14px 18px 18px;
+  min-height: 0;
+  height: 100%;
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  padding: 8px 14px 9px;
+  overflow: hidden;
   background: rgba(255,255,255,.28);
 }
-.recording-viewer-head {
-  min-height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 8px;
+.recording-synced-views {
+  position: relative;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 5px;
 }
-.recording-viewer-head > div:first-child span, .recording-viewer-head > div:first-child strong, .recording-viewer-head > div:first-child small { display: block; }
-.recording-viewer-head > div:first-child span { color: var(--muted); font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
-.recording-viewer-head > div:first-child strong { margin-top: 3px; font-size: 15px; font-weight: 620; }
-.recording-viewer-head > div:first-child small { margin-top: 2px; color: var(--muted); font-size: 9px; }
-.recording-sync-label { color: var(--muted); font-size: 8.5px; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
-.recording-synced-views { position: relative; display: grid; gap: 7px; }
-.recording-camera-view { min-width: 0; }
+.recording-camera-view {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 18px minmax(0, 1fr);
+}
 .recording-camera-label {
-  min-height: 22px;
+  min-height: 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -999,7 +1018,8 @@ input::placeholder { color: #a1a19b; }
 .recording-frame-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -1013,16 +1033,24 @@ input::placeholder { color: #a1a19b; }
 }
 .recording-frame-empty { max-width: 380px; color: #9b9b95; font-size: 10.5px; line-height: 1.5; text-align: center; padding: 25px; }
 .recording-frame-loading { position: absolute; right: 8px; bottom: 8px; background: rgba(20,20,18,.72); color: white; padding: 5px 7px; font-size: 8.5px; z-index: 2; }
-.recording-viewer-error { margin-top: 8px; }
+.recording-viewer-error {
+  position: absolute;
+  z-index: 4;
+  top: 8px;
+  right: 14px;
+  max-width: min(420px, 70%);
+  box-shadow: 0 8px 24px rgba(20,20,18,.12);
+}
 .recording-controls {
   display: grid;
   grid-template-columns: 62px 42px minmax(0,1fr) 42px;
   align-items: center;
   gap: 9px;
-  margin-top: 12px;
+  margin-top: 0;
 }
 .recording-day-controls {
-  grid-template-columns: 62px 74px minmax(0,1fr) 74px;
+  grid-template-columns: 54px 62px 68px minmax(0,1fr) 68px 92px;
+  gap: 6px;
 }
 .recording-day-timeline {
   position: relative;
@@ -1063,7 +1091,7 @@ input::placeholder { color: #a1a19b; }
   margin-top: 7px;
 }
 .recording-play-button {
-  min-height: 32px;
+  min-height: 29px;
   border: 0;
   background: var(--ink);
   color: white;
@@ -1072,11 +1100,42 @@ input::placeholder { color: #a1a19b; }
   cursor: pointer;
 }
 .recording-play-button:disabled { opacity: .35; }
+.recording-skip-controls,
+.recording-speed-controls {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.recording-skip-controls button,
+.recording-speed-controls button {
+  height: 27px;
+  border: 1px solid var(--rule);
+  background: var(--white);
+  color: var(--muted);
+  padding: 0;
+  font-size: 8.5px;
+  cursor: pointer;
+}
+.recording-skip-controls button { width: 31px; }
+.recording-speed-controls button { flex: 1 1 0; min-width: 28px; }
+.recording-skip-controls button + button,
+.recording-speed-controls button + button { border-left: 0; }
+.recording-skip-controls button:hover,
+.recording-speed-controls button:hover { color: var(--ink); background: var(--soft); }
+.recording-speed-controls button.active { background: var(--ink); border-color: var(--ink); color: #fff; }
 .recording-controls > span { color: var(--muted); font: 9.5px "SFMono-Regular", Consolas, monospace; font-variant-numeric: tabular-nums; text-align: center; }
 .recording-controls input[type="range"] { width: 100%; min-height: 20px; padding: 0; border: 0; background: transparent; accent-color: var(--ink); }
 .recording-meta { min-height: 26px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 5px; color: var(--muted); font-size: 8.7px; }
 .recording-meta span + span { padding-left: 12px; border-left: 1px solid var(--rule); }
 .recording-meta-primary { color: #454541; }
+.recording-meta-compact {
+  min-height: 18px;
+  margin-top: 0;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
 .recording-detail-empty { min-height: 520px; display: grid; place-content: center; text-align: center; color: var(--muted); }
 .recording-detail-empty strong, .recording-detail-empty span { display: block; }
 .recording-detail-empty strong { color: var(--ink); font-size: 16px; font-weight: 560; }
