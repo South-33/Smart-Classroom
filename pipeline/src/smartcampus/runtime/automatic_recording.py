@@ -282,15 +282,28 @@ def activity_from_status(
     reasons: list[str] = []
     event_ids: list[str] = []
     streams = status.get("streams") if isinstance(status.get("streams"), Mapping) else {}
-    if any(
-        isinstance(track, Mapping) and bool(track.get("pose_keypoints"))
-        for stream in streams.values()
-        if isinstance(stream, Mapping)
-        for track in (stream.get("tracks") or ())
-    ):
-        # Production only attaches fresh/cached pose to doorway-relevant inside
-        # tracks; the outside camera poses everyone. Far seated classroom
-        # tracks therefore do not keep the recorder in event mode.
+    inside_doorway_person = False
+    for slot_id, stream in streams.items():
+        if not isinstance(stream, Mapping):
+            continue
+        camera = stream.get("camera")
+        camera = camera if isinstance(camera, Mapping) else {}
+        role = str(camera.get("role") or "").strip().casefold()
+        # The production inside stream only carries pose on doorway-relevant
+        # tracks. The outside stream intentionally poses everyone, so using any
+        # outside pose as an event trigger turns ordinary walk-bys into event
+        # recordings. Fall back to slot A only for older status fixtures that
+        # predate camera roles.
+        is_inside = role in {"inside", "inside_cam"} or (not role and str(slot_id).upper() == "A")
+        if not is_inside:
+            continue
+        if any(
+            isinstance(track, Mapping) and bool(track.get("pose_keypoints"))
+            for track in (stream.get("tracks") or ())
+        ):
+            inside_doorway_person = True
+            break
+    if inside_doorway_person:
         reasons.append("doorway_person")
 
     passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}
@@ -502,6 +515,7 @@ class AutomaticRecorder:
         self.event_until = 0.0
         self.event_reasons: set[str] = set()
         self.event_ids: set[str] = set()
+        self.event_details: dict[str, dict[str, Any]] = {}
         self.seen_event_ids: set[str] = set()
         self._seen_event_order: deque[str] = deque(maxlen=100)
         self._background_history: deque[Path] = deque(maxlen=1)
@@ -603,6 +617,12 @@ class AutomaticRecorder:
             status,
             seen_event_ids=self.seen_event_ids,
         )
+        passage = status.get("passage") if isinstance(status.get("passage"), Mapping) else {}
+        last_event = passage.get("last_event")
+        if isinstance(last_event, Mapping):
+            event_id = str(last_event.get("event_id") or "").strip()
+            if event_id and (event_id in self.event_ids or event_id in new_event_ids):
+                self.event_details[event_id] = dict(last_event)
         for event_id in new_event_ids:
             self._remember_event_id(event_id)
         if active:
@@ -686,6 +706,7 @@ class AutomaticRecorder:
         self._finalize_event_metadata()
         self.event_reasons.clear()
         self.event_ids.clear()
+        self.event_details.clear()
         self._event_group_id = None
         self.mode = "background"
         self._start_session(now, RETENTION_BACKGROUND, fps=fps)
@@ -725,6 +746,11 @@ class AutomaticRecorder:
             "retention_class": retention_class,
             "trigger_reasons": sorted(self.event_reasons) if retention_class == RETENTION_EVENT else [],
             "linked_event_ids": sorted(self.event_ids) if retention_class == RETENTION_EVENT else [],
+            "linked_events": (
+                [self.event_details[event_id] for event_id in sorted(self.event_details)]
+                if retention_class == RETENTION_EVENT
+                else []
+            ),
             "event_group_id": self._event_group_id if retention_class == RETENTION_EVENT else None,
         }
         self.current_session = recorder.start(
@@ -771,6 +797,7 @@ class AutomaticRecorder:
         return {
             "retention_class": retention_class,
             "linked_event_ids": sorted(self.event_ids),
+            "linked_events": [self.event_details[event_id] for event_id in sorted(self.event_details)],
             "trigger_reasons": sorted(self.event_reasons),
             "event_group_id": self._event_group_id,
         }

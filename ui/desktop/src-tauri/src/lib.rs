@@ -44,6 +44,16 @@ struct RecordingFramePacket {
     source_fps: f64,
     width: u32,
     height: u32,
+    track_count: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordingFramePairPacket {
+    camera_a: Option<RecordingFramePacket>,
+    camera_b: Option<RecordingFramePacket>,
+    at_seconds: f64,
+    duration_seconds: f64,
 }
 
 fn normalize_remote_url(input: &str) -> Result<String, String> {
@@ -264,17 +274,7 @@ async fn preview_frame(
     }))
 }
 
-#[tauri::command]
-async fn recording_frame(
-    state: State<'_, AppState>,
-    session_id: String,
-    slot: String,
-    at_seconds: f64,
-) -> Result<RecordingFramePacket, String> {
-    let slot = slot.trim().to_ascii_uppercase();
-    if slot != "A" && slot != "B" {
-        return Err("recording slot must be A or B".into());
-    }
+fn validate_recording_session(session_id: &str) -> Result<(), String> {
     if session_id.is_empty()
         || session_id.len() > 128
         || !session_id
@@ -285,13 +285,28 @@ async fn recording_frame(
     {
         return Err("invalid recording session".into());
     }
-    let config = connection(&state)?;
+    Ok(())
+}
+
+async fn fetch_recording_frame(
+    state: &AppState,
+    config: &ConnectionConfig,
+    session_id: &str,
+    slot: &str,
+    at_seconds: f64,
+    show_boxes: bool,
+    show_pose: bool,
+    show_labels: bool,
+) -> Result<RecordingFramePacket, String> {
     let url = format!(
-        "{}/api/v1/recordings/{}/frame/{}?at={:.6}",
+        "{}/api/v1/recordings/{}/frame/{}?at={:.6}&boxes={}&pose={}&labels={}",
         config.base_url,
         session_id,
         slot,
-        at_seconds.max(0.0)
+        at_seconds.max(0.0),
+        if show_boxes { 1 } else { 0 },
+        if show_pose { 1 } else { 0 },
+        if show_labels { 1 } else { 0 },
     );
     let mut request = state
         .client
@@ -327,6 +342,7 @@ async fn recording_frame(
     let source_fps = header_f64("X-SmartCampus-Source-Fps");
     let width = header_u32("X-SmartCampus-Width");
     let height = header_u32("X-SmartCampus-Height");
+    let track_count = header_u32("X-SmartCampus-Track-Count");
     let bytes = response.bytes().await.map_err(|error| error.to_string())?;
     Ok(RecordingFramePacket {
         data_url: format!("data:image/jpeg;base64,{}", BASE64.encode(bytes)),
@@ -335,6 +351,112 @@ async fn recording_frame(
         source_fps,
         width,
         height,
+        track_count,
+    })
+}
+
+#[tauri::command]
+async fn recording_frame(
+    state: State<'_, AppState>,
+    session_id: String,
+    slot: String,
+    at_seconds: f64,
+    show_boxes: bool,
+    show_pose: bool,
+    show_labels: bool,
+) -> Result<RecordingFramePacket, String> {
+    validate_recording_session(&session_id)?;
+    let slot = slot.trim().to_ascii_uppercase();
+    if slot != "A" && slot != "B" {
+        return Err("recording slot must be A or B".into());
+    }
+    let config = connection(&state)?;
+    fetch_recording_frame(
+        &state,
+        &config,
+        &session_id,
+        &slot,
+        at_seconds,
+        show_boxes,
+        show_pose,
+        show_labels,
+    )
+    .await
+}
+
+#[tauri::command]
+async fn recording_frame_pair(
+    state: State<'_, AppState>,
+    session_id: String,
+    at_seconds: f64,
+    include_a: bool,
+    include_b: bool,
+    show_boxes: bool,
+    show_pose: bool,
+    show_labels: bool,
+) -> Result<RecordingFramePairPacket, String> {
+    validate_recording_session(&session_id)?;
+    if !include_a && !include_b {
+        return Err("recording has no available camera files".into());
+    }
+    let config = connection(&state)?;
+    // Intentionally serial. Two saved-video decoders may stay open, but the
+    // low-priority remote service never performs parallel decode bursts that
+    // could compete with the live engine.
+    let camera_a = if include_a {
+        Some(
+            fetch_recording_frame(
+                &state,
+                &config,
+                &session_id,
+                "A",
+                at_seconds,
+                show_boxes,
+                show_pose,
+                show_labels,
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
+    let camera_b = if include_b {
+        Some(
+            fetch_recording_frame(
+                &state,
+                &config,
+                &session_id,
+                "B",
+                at_seconds,
+                show_boxes,
+                show_pose,
+                show_labels,
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
+    let at_seconds = camera_a
+        .as_ref()
+        .or(camera_b.as_ref())
+        .map(|frame| frame.at_seconds)
+        .unwrap_or_default();
+    let duration_seconds = camera_a
+        .as_ref()
+        .map(|frame| frame.duration_seconds)
+        .unwrap_or_default()
+        .max(
+            camera_b
+                .as_ref()
+                .map(|frame| frame.duration_seconds)
+                .unwrap_or_default(),
+        );
+    Ok(RecordingFramePairPacket {
+        camera_a,
+        camera_b,
+        at_seconds,
+        duration_seconds,
     })
 }
 
@@ -383,6 +505,7 @@ pub fn run() {
             api_post,
             preview_frame,
             recording_frame,
+            recording_frame_pair,
             open_lcd_window
         ])
         .run(tauri::generate_context!())

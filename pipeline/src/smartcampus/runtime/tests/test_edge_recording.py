@@ -58,6 +58,9 @@ def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch
     assert manifest["paired_samples"] == 2
     assert manifest["cameras"]["A"]["role"] == "inside"
     assert manifest["videos"] == {"A": "camera_a.mp4", "B": "camera_b.mp4"}
+    assert manifest["review_summary"]["has_people"] is True
+    assert manifest["review_summary"]["peak_people"] == 1
+    assert manifest["review_summary"]["cameras"]["A"]["unique_tracks"] == 1
     samples = (session_dir / "samples.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(samples) == 2
     assert json.loads(samples[0])["tracks"]["A"]["tracks"][0]["track_id"] == 7

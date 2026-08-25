@@ -224,7 +224,12 @@ export default function App() {
                 <CamerasPage status={status} active={page === "cameras"} />
               </div>
               <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
-                <RecordingsPage active={page === "recordings"} />
+                <RecordingsPage
+                  active={page === "recordings"}
+                  showBoxes={overlayChecked("boxes")}
+                  showPose={overlayChecked("pose")}
+                  showLabels={overlayChecked("labels")}
+                />
               </div>
               <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>
                 <EnrollmentPage status={status} />

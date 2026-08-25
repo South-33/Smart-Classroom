@@ -47,6 +47,7 @@ def _status(*, tracks=False, pending=0, event=None, memory="healthy", rate=29.0,
         },
         "streams": {
             slot: {
+                "camera": {"role": "inside_cam" if slot == "A" else "outside_cam"},
                 "processed": {"current_2s": rate},
                 "capture_health": {"ring_no_free_slots": ring},
                 "tracks": (
@@ -123,6 +124,12 @@ def test_activity_promotes_doorway_people_pending_and_new_passage_events():
     far = _status()
     far["streams"]["A"]["tracks"] = [{"track_id": 1, "pose_keypoints": None}]
     assert activity_from_status(far) == (False, (), ())
+
+    outside_walk_by = _status()
+    outside_walk_by["streams"]["B"]["tracks"] = [
+        {"track_id": 2, "pose_keypoints": [[1.0, 1.0, 0.9]]}
+    ]
+    assert activity_from_status(outside_walk_by) == (False, (), ())
 
     active, reasons, event_ids = activity_from_status(_status(pending=1))
     assert active
@@ -205,6 +212,28 @@ def test_track_metadata_comes_from_the_exact_recording_frame(tmp_path):
     assert payload["A"]["frame_index"] == 123
     assert payload["A"]["tracks"][0]["track_id"] == 7
     assert payload["B"]["tracks"][0]["track_id"] == 8
+
+
+def test_event_metadata_keeps_final_linked_passage_facts(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.event_ids = {"passage-7"}
+    recorder.event_details = {
+        "passage-7": {
+            "event_id": "passage-7",
+            "direction": "entry",
+            "status": "confirmed",
+            "identity_label": "Alice",
+        }
+    }
+
+    metadata = recorder._event_link_metadata(RETENTION_EVENT)
+
+    assert metadata["linked_event_ids"] == ["passage-7"]
+    assert metadata["linked_events"][0]["identity_label"] == "Alice"
 
 
 def test_source_sequences_commit_only_after_pair_is_accepted(tmp_path):

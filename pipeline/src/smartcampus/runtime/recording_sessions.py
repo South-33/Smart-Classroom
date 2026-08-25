@@ -7,7 +7,7 @@ import queue
 import shutil
 import threading
 import time
-from typing import Any
+from typing import Any, Mapping
 from uuid import uuid4
 
 import cv2
@@ -19,6 +19,166 @@ from .recording_ipc import RecordingFrame
 SCHEMA_VERSION = 1
 DEFAULT_RECORDING_FPS = 10.0
 RecordableFrame = PreviewFrame | RecordingFrame
+
+
+class RecordingReviewSummary:
+    """Small searchable index derived from metadata already written per frame.
+
+    The exact detector/tracker/pose payload remains in ``samples.jsonl``. This
+    class only keeps compact facts that the recordings UI needs for filtering
+    and browsing, so new recordings do not need a later metadata scan.
+    """
+
+    def __init__(self, fps: float) -> None:
+        self.fps = max(0.0, float(fps))
+        self._camera_track_ids = {"A": set(), "B": set()}
+        self._camera_known_labels = {"A": set(), "B": set()}
+        self._camera_peak_people = {"A": 0, "B": 0}
+        self._camera_person_samples = {"A": 0, "B": 0}
+        self._camera_first_person_sample: dict[str, int | None] = {"A": None, "B": None}
+        self._camera_last_person_sample: dict[str, int | None] = {"A": None, "B": None}
+        self._known_labels: set[str] = set()
+        self._unknown_track_keys: set[tuple[str, int]] = set()
+        self._passage_events: dict[str, dict[str, Any]] = {}
+        self._first_person_sample: int | None = None
+        self._last_person_sample: int | None = None
+        self._peak_people_total = 0
+
+    def observe(self, sample_index: int, tracks: Mapping[str, Any] | None) -> None:
+        payload = tracks if isinstance(tracks, Mapping) else {}
+        total_people = 0
+        for slot in ("A", "B"):
+            slot_payload = payload.get(slot)
+            slot_payload = slot_payload if isinstance(slot_payload, Mapping) else {}
+            raw_tracks = slot_payload.get("tracks")
+            raw_tracks = raw_tracks if isinstance(raw_tracks, list) else []
+            people = [track for track in raw_tracks if isinstance(track, Mapping)]
+            count = len(people)
+            total_people += count
+            self._camera_peak_people[slot] = max(self._camera_peak_people[slot], count)
+            if count:
+                self._camera_person_samples[slot] += 1
+                if self._camera_first_person_sample[slot] is None:
+                    self._camera_first_person_sample[slot] = int(sample_index)
+                self._camera_last_person_sample[slot] = int(sample_index)
+            for track in people:
+                try:
+                    track_id = int(track.get("track_id"))
+                except (TypeError, ValueError):
+                    track_id = -1
+                if track_id >= 0:
+                    self._camera_track_ids[slot].add(track_id)
+                label = str(track.get("label") or "").strip()
+                known = bool(track.get("is_known")) and bool(label) and not label.casefold().startswith("unknown")
+                if known:
+                    self._known_labels.add(label)
+                    self._camera_known_labels[slot].add(label)
+                    if track_id >= 0:
+                        self._unknown_track_keys.discard((slot, track_id))
+                elif track_id >= 0:
+                    self._unknown_track_keys.add((slot, track_id))
+
+        if total_people:
+            self._peak_people_total = max(self._peak_people_total, total_people)
+            if self._first_person_sample is None:
+                self._first_person_sample = int(sample_index)
+            self._last_person_sample = int(sample_index)
+
+        passage = payload.get("passage")
+        passage = passage if isinstance(passage, Mapping) else {}
+        event = passage.get("last_event")
+        if isinstance(event, Mapping):
+            event_id = str(event.get("event_id") or "").strip()
+            if event_id:
+                source = event.get("source")
+                source = source if isinstance(source, Mapping) else {}
+                arrival = event.get("arrival")
+                arrival = arrival if isinstance(arrival, Mapping) else {}
+                self._passage_events[event_id] = {
+                    "event_id": event_id,
+                    "direction": str(event.get("direction") or ""),
+                    "status": str(event.get("status") or ""),
+                    "identity_label": (
+                        None
+                        if event.get("identity_label") in (None, "")
+                        else str(event.get("identity_label"))
+                    ),
+                    "confidence": _safe_float(event.get("confidence")),
+                    "reason": str(event.get("reason") or ""),
+                    "source_camera": str(source.get("slot_id") or "").upper() or None,
+                    "source_role": str(source.get("camera_role") or "") or None,
+                    "arrival_camera": str(arrival.get("slot_id") or "").upper() or None,
+                    "arrival_role": str(arrival.get("camera_role") or "") or None,
+                    "sample_index": int(sample_index),
+                    "at_seconds": self._seconds(sample_index),
+                }
+
+    def payload(self) -> dict[str, Any]:
+        cameras: dict[str, Any] = {}
+        for slot in ("A", "B"):
+            cameras[slot] = {
+                "unique_tracks": len(self._camera_track_ids[slot]),
+                "peak_people": self._camera_peak_people[slot],
+                "samples_with_people": self._camera_person_samples[slot],
+                "known_labels": sorted(self._camera_known_labels[slot]),
+                "first_person_at_seconds": self._seconds_optional(self._camera_first_person_sample[slot]),
+                "last_person_at_seconds": self._seconds_optional(self._camera_last_person_sample[slot]),
+            }
+        return {
+            "version": 1,
+            "known_labels": sorted(self._known_labels),
+            "known_count": len(self._known_labels),
+            "unknown_track_count": len(self._unknown_track_keys),
+            "peak_people": self._peak_people_total,
+            "has_people": self._first_person_sample is not None,
+            "first_person_at_seconds": self._seconds_optional(self._first_person_sample),
+            "last_person_at_seconds": self._seconds_optional(self._last_person_sample),
+            "cameras": cameras,
+            "passage_events": list(self._passage_events.values()),
+        }
+
+    def _seconds(self, sample_index: int) -> float:
+        return round(sample_index / self.fps, 3) if self.fps > 0.0 else 0.0
+
+    def _seconds_optional(self, sample_index: int | None) -> float | None:
+        return None if sample_index is None else self._seconds(sample_index)
+
+
+def _safe_float(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def build_recording_review_summary(session_dir: Path) -> dict[str, Any]:
+    """Backfill the compact review index for an existing recording."""
+    session_dir = Path(session_dir)
+    manifest = load_manifest(session_dir)
+    samples_name = str(manifest.get("samples_file") or "samples.jsonl").strip()
+    if not samples_name or Path(samples_name).name != samples_name:
+        return RecordingReviewSummary(_safe_float(manifest.get("target_fps")) or 0.0).payload()
+    samples_path = session_dir / samples_name
+    summary = RecordingReviewSummary(_safe_float(manifest.get("target_fps")) or 0.0)
+    if samples_path.is_file():
+        with samples_path.open("r", encoding="utf-8") as samples:
+            for line_index, line in enumerate(samples):
+                try:
+                    sample = json.loads(line)
+                except (json.JSONDecodeError, TypeError):
+                    continue
+                if not isinstance(sample, Mapping):
+                    continue
+                try:
+                    sample_index = int(sample.get("sample_index", line_index))
+                except (TypeError, ValueError):
+                    sample_index = line_index
+                tracks = sample.get("tracks")
+                summary.observe(sample_index, tracks if isinstance(tracks, Mapping) else {})
+    payload = summary.payload()
+    manifest["review_summary"] = payload
+    _write_json(session_dir / "manifest.json", manifest)
+    return payload
 
 
 def _utc_now() -> str:
@@ -116,6 +276,7 @@ class DualPreviewRecorder:
         self._dropped_pairs = 0
         self._error: str | None = None
         self._lock = threading.Lock()
+        self._review_summary = RecordingReviewSummary(self.fps)
 
     @property
     def active(self) -> bool:
@@ -190,6 +351,7 @@ class DualPreviewRecorder:
         self._written_pairs = 0
         self._dropped_pairs = 0
         self._error = None
+        self._review_summary = RecordingReviewSummary(self.fps)
         self._thread = threading.Thread(
             target=self._write_loop,
             name="dataset-recorder",
@@ -274,6 +436,7 @@ class DualPreviewRecorder:
                             writers[item.slot_id] = writer
                             video_paths[item.slot_id] = path
                     sample_index = self.written_pairs
+                    self._review_summary.observe(sample_index, tracks)
                     for item in frames:
                         writers[item.slot_id].write(item.frame)
                     samples.write(
@@ -305,6 +468,7 @@ class DualPreviewRecorder:
                 self._manifest["videos"] = {
                     slot_id: path.name for slot_id, path in video_paths.items()
                 }
+                self._manifest["review_summary"] = self._review_summary.payload()
 
     def _open_writer(self, item: RecordableFrame) -> tuple[cv2.VideoWriter, Path]:
         assert self._session_dir is not None

@@ -20,6 +20,20 @@ export interface RecordingFramePacket {
   sourceFps: number;
   width: number;
   height: number;
+  trackCount: number;
+}
+
+export interface RecordingFramePairPacket {
+  cameraA: RecordingFramePacket | null;
+  cameraB: RecordingFramePacket | null;
+  atSeconds: number;
+  durationSeconds: number;
+}
+
+export interface RecordingOverlayOptions {
+  boxes: boolean;
+  pose: boolean;
+  labels: boolean;
 }
 
 export async function getLaunchConfig(): Promise<LaunchConfig> {
@@ -46,8 +60,34 @@ export async function recordingFrame(
   sessionId: string,
   slot: "A" | "B",
   atSeconds: number,
+  overlays: RecordingOverlayOptions,
 ): Promise<RecordingFramePacket> {
-  return invoke<RecordingFramePacket>("recording_frame", { sessionId, slot, atSeconds });
+  return invoke<RecordingFramePacket>("recording_frame", {
+    sessionId,
+    slot,
+    atSeconds,
+    showBoxes: overlays.boxes,
+    showPose: overlays.pose,
+    showLabels: overlays.labels,
+  });
+}
+
+export async function recordingFramePair(
+  sessionId: string,
+  atSeconds: number,
+  includeA: boolean,
+  includeB: boolean,
+  overlays: RecordingOverlayOptions,
+): Promise<RecordingFramePairPacket> {
+  return invoke<RecordingFramePairPacket>("recording_frame_pair", {
+    sessionId,
+    atSeconds,
+    includeA,
+    includeB,
+    showBoxes: overlays.boxes,
+    showPose: overlays.pose,
+    showLabels: overlays.labels,
+  });
 }
 
 function requestId(): string {

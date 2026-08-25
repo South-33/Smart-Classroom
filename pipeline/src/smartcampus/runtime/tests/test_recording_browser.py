@@ -44,6 +44,32 @@ def _make_recording(root, session_id: str = "20260825_120000_deadbeef"):
             "event_group_id": "group-1",
             "trigger_reasons": ["doorway_activity"],
             "linked_event_ids": ["event-1"],
+            "linked_events": [
+                {
+                    "event_id": "event-1",
+                    "direction": "entry",
+                    "status": "confirmed",
+                    "identity_label": "Alice",
+                    "confidence": 0.92,
+                    "source": {"slot_id": "B", "camera_role": "outside_cam"},
+                    "arrival": {"slot_id": "A", "camera_role": "inside_cam"},
+                }
+            ],
+        },
+        "review_summary": {
+            "version": 1,
+            "known_labels": ["Alice"],
+            "known_count": 1,
+            "unknown_track_count": 1,
+            "peak_people": 2,
+            "has_people": True,
+            "first_person_at_seconds": 0.25,
+            "last_person_at_seconds": 1.5,
+            "cameras": {
+                "A": {"unique_tracks": 1, "peak_people": 1, "known_labels": ["Alice"]},
+                "B": {"unique_tracks": 1, "peak_people": 1, "known_labels": []},
+            },
+            "passage_events": [],
         },
         "videos": {"A": video.name},
         "error": None,
@@ -68,6 +94,11 @@ def test_catalog_is_date_scoped_and_metadata_only(tmp_path) -> None:
     assert item["retention_class"] == "event"
     assert item["videos"] == {"A": True, "B": False}
     assert item["playable"] is True
+    assert item["known_labels"] == ["Alice"]
+    assert item["entries"] == 1
+    assert item["exits"] == 0
+    assert item["peak_people"] == 2
+    assert item["cameras"]["A"]["unique_tracks"] == 1
 
 
 def test_selected_recording_decodes_one_bounded_preview(tmp_path) -> None:
@@ -88,6 +119,89 @@ def test_selected_recording_decodes_one_bounded_preview(tmp_path) -> None:
     assert item.source_fps == pytest.approx(4.0, rel=0.05)
     assert item.duration_seconds >= 2.0
     assert item.at_seconds == pytest.approx(0.75, abs=0.26)
+
+
+def test_recording_review_keeps_two_saved_camera_decoders_without_parallel_work(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    video_b = session / "camera_b.avi"
+    writer = cv2.VideoWriter(
+        str(video_b),
+        cv2.VideoWriter_fourcc(*"MJPG"),
+        4.0,
+        (64, 48),
+    )
+    assert writer.isOpened()
+    for index in range(8):
+        frame = np.full((48, 64, 3), 255 - index * 20, dtype=np.uint8)
+        writer.write(frame)
+    writer.release()
+    manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
+    manifest["videos"]["B"] = video_b.name
+    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        a = library.frame(session.name, "A", at_seconds=0.5)
+        b = library.frame(session.name, "B", at_seconds=0.5)
+        a_next = library.frame(session.name, "A", at_seconds=0.75)
+        assert len(library._captures) == 2
+    finally:
+        library.close()
+
+    assert a.at_seconds == pytest.approx(0.5, abs=0.26)
+    assert b.at_seconds == pytest.approx(0.5, abs=0.26)
+    assert a_next.at_seconds == pytest.approx(0.75, abs=0.26)
+
+
+def test_recording_review_reuses_saved_tracks_for_overlays(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
+    manifest["samples_file"] = "samples.jsonl"
+    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    samples = []
+    for index in range(8):
+        samples.append(
+            json.dumps(
+                {
+                    "sample_index": index,
+                    "tracks": {
+                        "A": {
+                            "frame_size": [64, 48],
+                            "tracks": [
+                                {
+                                    "bbox": [16, 12, 48, 36],
+                                    "is_known": False,
+                                    "label": "Unknown-1",
+                                    "pad_status": "untested",
+                                    "pose_keypoints": None,
+                                }
+                            ],
+                        }
+                    },
+                }
+            )
+        )
+    (session / "samples.jsonl").write_text("\n".join(samples) + "\n", encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        plain = library.frame(session.name, "A", at_seconds=0.75)
+        boxed = library.frame(
+            session.name,
+            "A",
+            at_seconds=0.75,
+            show_boxes=True,
+        )
+    finally:
+        library.close()
+
+    plain_image = cv2.imdecode(np.frombuffer(plain.jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+    boxed_image = cv2.imdecode(np.frombuffer(boxed.jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+    assert plain_image is not None
+    assert boxed_image is not None
+    assert plain.track_count == 0
+    assert boxed.track_count == 1
+    assert np.mean(np.abs(boxed_image.astype(np.int16) - plain_image.astype(np.int16))) > 1.0
 
 
 def test_event_focus_prefers_passage_arrival_without_decoding_video(tmp_path) -> None:

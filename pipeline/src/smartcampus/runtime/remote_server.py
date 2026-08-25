@@ -381,11 +381,21 @@ class RemoteServer:
                         except ValueError:
                             self._send_json(400, {"error": "recording time must be numeric"})
                             return
+                        def query_flag(name: str) -> bool:
+                            return str(query.get(name, ["0"])[0]).strip().casefold() in {
+                                "1",
+                                "true",
+                                "yes",
+                                "on",
+                            }
                         try:
                             item = owner.recordings.frame(
                                 session_id,
                                 slot_id,
                                 at_seconds=at_seconds,
+                                show_boxes=query_flag("boxes"),
+                                show_pose=query_flag("pose"),
+                                show_labels=query_flag("labels"),
                             )
                         except ValueError as exc:
                             self._send_json(400, {"error": str(exc)})
@@ -405,6 +415,7 @@ class RemoteServer:
                         self.send_header("X-SmartCampus-Source-Fps", f"{item.source_fps:.6f}")
                         self.send_header("X-SmartCampus-Width", str(item.width))
                         self.send_header("X-SmartCampus-Height", str(item.height))
+                        self.send_header("X-SmartCampus-Track-Count", str(item.track_count))
                         self.end_headers()
                         self.wfile.write(item.jpeg)
                         return

@@ -232,6 +232,24 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
     for _ in range(4):
         writer.write(frame)
     writer.release()
+    (session / "samples.jsonl").write_text(
+        "\n".join(
+            json.dumps(
+                {
+                    "sample_index": index,
+                    "tracks": {
+                        "A": {
+                            "frame_size": [64, 48],
+                            "tracks": [{"bbox": [16, 12, 48, 36], "is_known": False}],
+                        }
+                    },
+                }
+            )
+            for index in range(4)
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     (session / "manifest.json").write_text(
         json.dumps(
             {
@@ -245,6 +263,7 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
                 "dropped_pairs": 0,
                 "videos": {"A": "camera_a.avi"},
                 "cameras": {"A": {"role": "inside_cam"}},
+                "samples_file": "samples.jsonl",
                 "metadata": {"retention_class": "event"},
             }
         ),
@@ -285,7 +304,7 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
 
             connection.request(
                 "GET",
-                f"/api/v1/recordings/{session.name}/frame/A?at=0.5",
+                f"/api/v1/recordings/{session.name}/frame/A?at=0.5&boxes=1",
                 headers={"Accept": "image/jpeg"},
             )
             response = connection.getresponse()
@@ -293,6 +312,7 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
             assert response.status == 200
             assert response.getheader("Content-Type") == "image/jpeg"
             assert float(response.getheader("X-SmartCampus-Source-Fps") or 0) == pytest.approx(4.0, rel=0.05)
+            assert int(response.getheader("X-SmartCampus-Track-Count") or 0) == 1
             decoded = cv2.imdecode(np.frombuffer(body, dtype=np.uint8), cv2.IMREAD_COLOR)
             assert decoded is not None
             assert decoded.shape == (48, 64, 3)
