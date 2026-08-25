@@ -35,6 +35,17 @@ struct PreviewPacket {
     frame_index: u64,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RecordingFramePacket {
+    data_url: String,
+    at_seconds: f64,
+    duration_seconds: f64,
+    source_fps: f64,
+    width: u32,
+    height: u32,
+}
+
 fn normalize_remote_url(input: &str) -> Result<String, String> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
@@ -117,16 +128,19 @@ fn request_with_auth(
 async fn response_error(response: reqwest::Response) -> String {
     let status = response.status();
     let text = response.text().await.unwrap_or_default();
-    if status == StatusCode::NOT_FOUND {
-        return "SmartCampus API route unavailable (404)".to_string();
-    }
     if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
         return format!("SmartCampus authorization failed ({status})");
     }
     if let Ok(value) = serde_json::from_str::<Value>(&text) {
         if let Some(message) = value.get("error").and_then(Value::as_str) {
+            if status == StatusCode::NOT_FOUND && message.eq_ignore_ascii_case("not found") {
+                return "SmartCampus API route unavailable (404)".to_string();
+            }
             return message.to_string();
         }
+    }
+    if status == StatusCode::NOT_FOUND {
+        return "SmartCampus API route unavailable (404)".to_string();
     }
     if text.trim().is_empty() {
         format!("SmartCampus request failed ({status})")
@@ -251,6 +265,80 @@ async fn preview_frame(
 }
 
 #[tauri::command]
+async fn recording_frame(
+    state: State<'_, AppState>,
+    session_id: String,
+    slot: String,
+    at_seconds: f64,
+) -> Result<RecordingFramePacket, String> {
+    let slot = slot.trim().to_ascii_uppercase();
+    if slot != "A" && slot != "B" {
+        return Err("recording slot must be A or B".into());
+    }
+    if session_id.is_empty()
+        || session_id.len() > 128
+        || !session_id
+            .chars()
+            .all(|value| value.is_ascii_alphanumeric() || matches!(value, '.' | '_' | '-'))
+        || session_id == "."
+        || session_id == ".."
+    {
+        return Err("invalid recording session".into());
+    }
+    let config = connection(&state)?;
+    let url = format!(
+        "{}/api/v1/recordings/{}/frame/{}?at={:.6}",
+        config.base_url,
+        session_id,
+        slot,
+        at_seconds.max(0.0)
+    );
+    let mut request = state
+        .client
+        .get(url)
+        .header("Accept", "image/jpeg")
+        .timeout(Duration::from_secs(5));
+    if !config.token.is_empty() {
+        request = request.bearer_auth(&config.token);
+    }
+    let response = request.send().await.map_err(|error| error.to_string())?;
+    if !response.status().is_success() {
+        return Err(response_error(response).await);
+    }
+
+    let header_f64 = |name: &str| -> f64 {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<f64>().ok())
+            .unwrap_or_default()
+    };
+    let header_u32 = |name: &str| -> u32 {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<u32>().ok())
+            .unwrap_or_default()
+    };
+    let at_seconds = header_f64("X-SmartCampus-At-Seconds");
+    let duration_seconds = header_f64("X-SmartCampus-Duration-Seconds");
+    let source_fps = header_f64("X-SmartCampus-Source-Fps");
+    let width = header_u32("X-SmartCampus-Width");
+    let height = header_u32("X-SmartCampus-Height");
+    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+    Ok(RecordingFramePacket {
+        data_url: format!("data:image/jpeg;base64,{}", BASE64.encode(bytes)),
+        at_seconds,
+        duration_seconds,
+        source_fps,
+        width,
+        height,
+    })
+}
+
+#[tauri::command]
 async fn open_lcd_window(app: tauri::AppHandle) -> Result<(), String> {
     use tauri::Manager;
     if let Some(window) = app.get_webview_window("lcd") {
@@ -294,6 +382,7 @@ pub fn run() {
             api_get,
             api_post,
             preview_frame,
+            recording_frame,
             open_lcd_window
         ])
         .run(tauri::generate_context!())

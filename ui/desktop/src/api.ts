@@ -13,6 +13,15 @@ export interface PreviewPacket {
   frameIndex: number;
 }
 
+export interface RecordingFramePacket {
+  dataUrl: string;
+  atSeconds: number;
+  durationSeconds: number;
+  sourceFps: number;
+  width: number;
+  height: number;
+}
+
 export async function getLaunchConfig(): Promise<LaunchConfig> {
   return invoke<LaunchConfig>("launch_config");
 }
@@ -31,6 +40,14 @@ export async function apiPost<T = JsonObject>(path: string, payload: unknown): P
 
 export async function previewFrame(slot: "A" | "B", after?: number): Promise<PreviewPacket | null> {
   return invoke<PreviewPacket | null>("preview_frame", { slot, after: after ?? null });
+}
+
+export async function recordingFrame(
+  sessionId: string,
+  slot: "A" | "B",
+  atSeconds: number,
+): Promise<RecordingFramePacket> {
+  return invoke<RecordingFramePacket>("recording_frame", { sessionId, slot, atSeconds });
 }
 
 function requestId(): string {

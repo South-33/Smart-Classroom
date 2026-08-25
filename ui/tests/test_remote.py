@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import http.client
 import json
 import socket
 import threading
 import time
 
+import cv2
 import numpy as np
 import pytest
 
@@ -207,6 +209,85 @@ def test_remote_bridge_exposes_persistent_attendance_history(tmp_path) -> None:
         assert len(payload["events"]) == 1
         assert payload["events"][0]["subject_id"] == "known:Alice"
         assert payload["events"][0]["kind"] == "seen_inside"
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+
+
+def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
+    recordings = tmp_path / "recordings"
+    session = recordings / "20260825_120000_deadbeef"
+    session.mkdir(parents=True)
+    video_path = session / "camera_a.avi"
+    writer = cv2.VideoWriter(
+        str(video_path),
+        cv2.VideoWriter_fourcc(*"MJPG"),
+        4.0,
+        (64, 48),
+    )
+    assert writer.isOpened()
+    frame = np.zeros((48, 64, 3), dtype=np.uint8)
+    frame[:, :, 2] = 180
+    for _ in range(4):
+        writer.write(frame)
+    writer.release()
+    (session / "manifest.json").write_text(
+        json.dumps(
+            {
+                "session_id": session.name,
+                "state": "complete",
+                "started_at": "2026-08-25T05:00:00.000+00:00",
+                "duration_seconds": 60.0,
+                "target_fps": 15.0,
+                "payload_bytes": 1234,
+                "paired_samples": 900,
+                "dropped_pairs": 0,
+                "videos": {"A": "camera_a.avi"},
+                "cameras": {"A": {"role": "inside_cam"}},
+                "metadata": {"retention_class": "event"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path / "ipc",
+        recordings_root=recordings,
+    )
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    try:
+        server_thread.start()
+        client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
+        payload = client.get_recordings("2026-08-25")
+        assert payload["available"] is True
+        assert payload["date"] == "2026-08-25"
+        assert len(payload["recordings"]) == 1
+        assert payload["recordings"][0]["session_id"] == session.name
+        assert payload["recordings"][0]["playable"] is True
+
+        connection = http.client.HTTPConnection(
+            "127.0.0.1",
+            server.httpd.server_port,
+            timeout=3.0,
+        )
+        try:
+            connection.request(
+                "GET",
+                f"/api/v1/recordings/{session.name}/frame/A?at=0.5",
+                headers={"Accept": "image/jpeg"},
+            )
+            response = connection.getresponse()
+            body = response.read()
+            assert response.status == 200
+            assert response.getheader("Content-Type") == "image/jpeg"
+            assert float(response.getheader("X-SmartCampus-Source-Fps") or 0) == pytest.approx(4.0, rel=0.05)
+            decoded = cv2.imdecode(np.frombuffer(body, dtype=np.uint8), cv2.IMREAD_COLOR)
+            assert decoded is not None
+            assert decoded.shape == (48, 64, 3)
+        finally:
+            connection.close()
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()

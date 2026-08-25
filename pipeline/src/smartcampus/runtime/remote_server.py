@@ -21,6 +21,7 @@ from .attendance import default_attendance_path, read_attendance_events
 from .control_ipc import send_control_request
 from .runtime_metrics import MetricSet, RollingRate
 from .recorder_status import read_recorder_status
+from .recording_browser import RecordingLibrary
 from .remote_protocol import STREAM_HEADER, STREAM_MAGIC, STREAM_VERSION
 from .remote_resources import HostResourceSampler
 from .preview_ipc import PreviewStreamReader, default_ipc_dir, read_status
@@ -210,6 +211,7 @@ class RemoteServer:
         tuya_env_file: Path | None = None,
         room_automation_path: Path | None = None,
         room_controller: Any = AUTO_ROOM_CONTROLLER,
+        recordings_root: Path | None = None,
     ) -> None:
         self.host = host
         self.port = int(port)
@@ -250,6 +252,10 @@ class RemoteServer:
             ipc_dir=self.ipc_dir,
             fps=preview_fps,
             jpeg_quality=jpeg_quality,
+        )
+        self.recordings = RecordingLibrary(
+            root=recordings_root,
+            recorder_status_path=self.recorder_status_path,
         )
         self.resources = HostResourceSampler()
         self.httpd = ThreadingHTTPServer((self.host, self.port), self._handler_type())
@@ -348,6 +354,52 @@ class RemoteServer:
                         read_attendance_events(path=owner.attendance_path),
                     )
                     return
+                if parsed.path == "/api/v1/recordings":
+                    query = parse_qs(parsed.query)
+                    day = str(query.get("date", [time.strftime("%Y-%m-%d")])[0])
+                    try:
+                        self._send_json(200, owner.recordings.list_day(day))
+                    except ValueError as exc:
+                        self._send_json(400, {"error": str(exc)})
+                    return
+                if parsed.path.startswith("/api/v1/recordings/"):
+                    parts = parsed.path.strip("/").split("/")
+                    if len(parts) == 6 and parts[:3] == ["api", "v1", "recordings"] and parts[4] == "frame":
+                        session_id = parts[3]
+                        slot_id = parts[5]
+                        query = parse_qs(parsed.query)
+                        try:
+                            at_seconds = float(query.get("at", ["0"])[0])
+                        except ValueError:
+                            self._send_json(400, {"error": "recording time must be numeric"})
+                            return
+                        try:
+                            item = owner.recordings.frame(
+                                session_id,
+                                slot_id,
+                                at_seconds=at_seconds,
+                            )
+                        except ValueError as exc:
+                            self._send_json(400, {"error": str(exc)})
+                            return
+                        except FileNotFoundError as exc:
+                            self._send_json(404, {"error": str(exc)})
+                            return
+                        except RuntimeError as exc:
+                            self._send_json(422, {"error": str(exc)})
+                            return
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/jpeg")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("Content-Length", str(len(item.jpeg)))
+                        self.send_header("X-SmartCampus-At-Seconds", f"{item.at_seconds:.6f}")
+                        self.send_header("X-SmartCampus-Duration-Seconds", f"{item.duration_seconds:.6f}")
+                        self.send_header("X-SmartCampus-Source-Fps", f"{item.source_fps:.6f}")
+                        self.send_header("X-SmartCampus-Width", str(item.width))
+                        self.send_header("X-SmartCampus-Height", str(item.height))
+                        self.end_headers()
+                        self.wfile.write(item.jpeg)
+                        return
                 if parsed.path.startswith("/api/v1/stream/"):
                     slot_id = parsed.path.rsplit("/", 1)[-1].upper()
                     if slot_id not in owner.previews.slot_ids:
@@ -477,6 +529,7 @@ class RemoteServer:
         finally:
             self.httpd.server_close()
             self.previews.close()
+            self.recordings.close()
             if self.room_automation is not None:
                 self.room_automation.close()
 

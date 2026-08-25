@@ -94,6 +94,8 @@ Identity may resolve after a track leaves the frame. Passage identity attaches t
 
 The engine publishes one annotated display preview and one clean 960x540 recording source. Clients do not redraw or reopen cameras.
 
+Desktop recording review does not change the recorder codec or open another camera path. The remote bridge lists date-scoped manifests only, decodes at most one selected saved clip into bounded JPEG review frames on demand, and the desktop pauses its live preview requests while the Recordings page is open. Keep review work bounded and lower priority than the engine rather than making saved media easier to play by increasing recorder cost.
+
 Recording metadata is written with the exact source frame. Do not reconstruct it from `status.json`; status runs much slower than event recording.
 
 Timing accounting has two useful boundaries:
@@ -130,6 +132,7 @@ Person-height reporting uses original-frame buckets `>400`, `250-400`, `150-250`
 - The prepared YOLO B2 path removed host stacking and conversion allocations. Canonical B2 measured about 7.83 ms p50 and 8.17 ms p95 with about 0.95 ms of prepared-input work.
 - The clean 960x540 recording resize is the current quality and cost compromise. Integrated resize was about 1.1 ms p50 and 1.7 ms p95 per camera. 1280x720 cost several milliseconds per camera.
 - The low-priority recorder sustained about 15 FPS event capture with zero checked drops while the engine held 30 paired FPS.
+- Desktop recording review was checked on the live Jetson with 80 on-demand JPEG frames over 10 seconds from a saved 15 FPS event clip. Both camera frame indices advanced at about 29.925 FPS, the 2-second processed-rate average was about 29.988 FPS for A and B, and all 80 review requests succeeded. Keep review capped and single-decoder rather than turning saved playback into another continuous media pipeline.
 - The clean recording resize now runs on the existing latest-only recording publisher while that worker holds one extra reference to the already-pinned camera-ring frame. Recording resolution, `INTER_AREA` pixels, 30 FPS clean-source cadence, and the 15 FPS event cap are unchanged. On the same live empty scene, A+B recording work inside `dispatch -> release` fell from about 2.57/4.00 ms p50/p95 to 0.035/0.058 ms; total `dispatch -> release` fell from about 13.56/17.43 ms to 10.42/14.03 ms. The saved time became camera wait rather than a fake increase above the physical 30 FPS cadence. Hard session4 still passed at 69.533 pairs/s with 22.059 ms cycle p95, and a warm 120-second live soak held 60 combined FPS with zero camera-ring exhaustion, restart, reconnect, or new OC3 (`43 -> 43`).
 - Expanded timing accounting passed a 60-second live soak without changing production throughput or memory behavior enough to fail the existing gates.
 - Moving the diagnostic batch-input digest from the inference loop to the 2 Hz status publisher reduced immediate live quiet-scene `batch_manifest_ms` p50/p95 from about 0.277/0.332 ms to 0.153/0.230 ms while both cameras held 30 FPS. Treat this as recovered scheduler headroom, not a new crowd-capacity claim.

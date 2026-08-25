@@ -67,3 +67,31 @@ export interface CameraControl extends UnknownRecord {
   read_only?: boolean;
   options?: Array<{ label?: string; value?: unknown }>;
 }
+
+export interface RecordingItem extends UnknownRecord {
+  session_id: string;
+  state?: string;
+  started_at?: string;
+  finished_at?: string | null;
+  duration_seconds?: number;
+  target_fps?: number;
+  payload_bytes?: number;
+  paired_samples?: number;
+  dropped_pairs?: number;
+  retention_class?: "background" | "context" | "event" | string;
+  event_group_id?: string | null;
+  trigger_reasons?: string[];
+  linked_event_ids?: string[];
+  cameras?: Record<string, { name?: string | null; role?: string | null }>;
+  videos?: Record<string, boolean>;
+  playable?: boolean;
+  error?: string | null;
+}
+
+export interface RecordingsPayload extends UnknownRecord {
+  available?: boolean;
+  date?: string;
+  days?: string[];
+  recordings?: RecordingItem[];
+  error?: string;
+}

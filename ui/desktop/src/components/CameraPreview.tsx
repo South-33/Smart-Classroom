@@ -20,8 +20,8 @@ export function CameraPreview({
 
   useEffect(() => {
     if (!active) {
-      setSrc(null);
       sequence.current = undefined;
+      setError(null);
       return;
     }
     let cancelled = false;
@@ -56,7 +56,7 @@ export function CameraPreview({
       {showCaption && (
         <figcaption>
           <span>Camera {slot}</span>
-          <span>{role || (slot === "A" ? "Inside" : "Outside")}</span>
+          <span>{active ? (role || (slot === "A" ? "Inside" : "Outside")) : "Paused"}</span>
         </figcaption>
       )}
       {error && <div className="camera-error">{error}</div>}

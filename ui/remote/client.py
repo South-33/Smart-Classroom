@@ -82,6 +82,17 @@ class RemoteClient:
             raise RuntimeError(_error_message(payload, f"attendance failed ({status})"))
         return payload
 
+    def get_recordings(self, day: str) -> dict[str, Any]:
+        value = str(day).strip()
+        status, payload = self._json_request(
+            "GET",
+            f"/api/v1/recordings?date={value}",
+            timeout=5.0,
+        )
+        if status != 200:
+            raise RuntimeError(_error_message(payload, f"recordings failed ({status})"))
+        return payload
+
     def send_room_control(self, payload: dict[str, Any]) -> dict[str, Any]:
         status, response = self._json_request(
             "POST",
@@ -150,7 +161,7 @@ class RemoteClient:
 
 
 class RemotePreviewStreamReader:
-    """Background long-poll reader with the same non-blocking read shape as IPC."""
+    """Background stream reader with the same non-blocking read shape as IPC."""
 
     def __init__(self, base_url: str, slot_id: str, *, token: str = "") -> None:
         self.base_url = normalize_remote_url(base_url)
@@ -162,8 +173,6 @@ class RemotePreviewStreamReader:
         self._latest: PreviewFrame | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
-        self._connection_lock = threading.Lock()
-        self._connection: http.client.HTTPConnection | None = None
         self._thread = threading.Thread(
             target=self._run,
             name=f"remote-preview-{self.slot_id}",
@@ -191,11 +200,9 @@ class RemotePreviewStreamReader:
     def _run(self) -> None:
         while not self._stop.is_set():
             connection = _connection(self._parsed, timeout=3.0)
-            with self._connection_lock:
-                if self._stop.is_set():
-                    connection.close()
-                    return
-                self._connection = connection
+            if self._stop.is_set():
+                connection.close()
+                return
             try:
                 headers = {"Accept": "application/x-smartcampus-preview"}
                 if self.token:
@@ -248,9 +255,6 @@ class RemotePreviewStreamReader:
                 if not self._stop.is_set():
                     time.sleep(0.25)
             finally:
-                with self._connection_lock:
-                    if self._connection is connection:
-                        self._connection = None
                 connection.close()
 
 

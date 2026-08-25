@@ -5,6 +5,7 @@ units=(
   smartcampus-telemetry.service
   smartcampus-engine.service
   smartcampus-recorder.service
+  smartcampus-remote.service
   smartcampus-terminal.service
 )
 
@@ -91,6 +92,7 @@ journalctl --user \
   -u smartcampus-telemetry.service \
   -u smartcampus-engine.service \
   -u smartcampus-recorder.service \
+  -u smartcampus-remote.service \
   -u smartcampus-terminal.service \
   --since '4 hours ago' --no-pager -o short-iso | tail -240 || true
 

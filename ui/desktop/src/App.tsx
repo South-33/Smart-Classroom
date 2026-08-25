@@ -2,17 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, getLaunchConfig, openLcdWindow, sendControl, serviceAction, setConnection } from "./api";
 import { CameraPreview } from "./components/CameraPreview";
 import { Switch } from "./components/Controls";
-import { LcdPreview } from "./components/LcdPreview";
 import { record, text } from "./lib/data";
 import { AttendancePage } from "./pages/Attendance";
 import { CamerasPage } from "./pages/Cameras";
 import { EnrollmentPage } from "./pages/Enrollment";
 import { HealthPage } from "./pages/Health";
+import { RecordingsPage } from "./pages/Recordings";
 import { RoomPage } from "./pages/Room";
 import { TracePage } from "./pages/Trace";
 import type { SmartCampusStatus } from "./types";
 
-type Page = "health" | "attendance" | "room" | "cameras" | "enrollment" | "trace";
+type Page = "health" | "attendance" | "room" | "cameras" | "recordings" | "enrollment" | "trace";
 type OverlayName = "boxes" | "pose" | "labels";
 
 const nav: Array<{ page: Page; label: string }> = [
@@ -20,6 +20,7 @@ const nav: Array<{ page: Page; label: string }> = [
   { page: "attendance", label: "Attendance" },
   { page: "room", label: "Room" },
   { page: "cameras", label: "Cameras" },
+  { page: "recordings", label: "Recordings" },
   { page: "enrollment", label: "Enrollment" },
   { page: "trace", label: "Trace" },
 ];
@@ -36,7 +37,6 @@ export default function App() {
   const [connection, setConnectionForm] = useState<ConnectionForm>({ remoteUrl: "", token: "" });
   const [connectionReady, setConnectionReady] = useState(false);
   const [connectionOpen, setConnectionOpen] = useState(false);
-  const [lcdOpen, setLcdOpen] = useState(false);
   const [serviceWorking, setServiceWorking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [overlayOverrides, setOverlayOverrides] = useState<Partial<Record<OverlayName, boolean>>>({});
@@ -118,6 +118,7 @@ export default function App() {
     A: text(record(record(streams.A).camera).role, "Inside").replace("_cam", "").replaceAll("_", " "),
     B: text(record(record(streams.B).camera).role, "Outside").replace("_cam", "").replaceAll("_", " "),
   }), [streams]);
+  const livePreviewActive = connectionReady && page !== "recordings";
 
   async function saveConnection(event: React.FormEvent) {
     event.preventDefault();
@@ -168,8 +169,8 @@ export default function App() {
     <div className="app-shell">
       <aside className="camera-rail">
         <div className="camera-stack">
-          <CameraPreview slot="A" active={connectionReady} role={cameraRoles.A} className="rail-camera" />
-          <CameraPreview slot="B" active={connectionReady} role={cameraRoles.B} className="rail-camera" />
+          <CameraPreview slot="A" active={livePreviewActive} role={cameraRoles.A} className="rail-camera" />
+          <CameraPreview slot="B" active={livePreviewActive} role={cameraRoles.B} className="rail-camera" />
         </div>
         <div className="rail-overlays" aria-label="Preview overlays">
           <Switch checked={overlayChecked("boxes")} onChange={(value) => void toggleOverlay("boxes", value)} label="Boxes" disabled={!running} />
@@ -222,6 +223,9 @@ export default function App() {
               <div className={`page-pane ${page === "cameras" ? "active" : ""}`} aria-hidden={page !== "cameras"}>
                 <CamerasPage status={status} active={page === "cameras"} />
               </div>
+              <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
+                <RecordingsPage active={page === "recordings"} />
+              </div>
               <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>
                 <EnrollmentPage status={status} />
               </div>
@@ -232,8 +236,6 @@ export default function App() {
           )}
         </div>
       </div>
-
-      {lcdOpen && <LcdPreview status={status} roles={cameraRoles} onClose={() => setLcdOpen(false)} />}
 
       {connectionOpen && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && connectionReady) setConnectionOpen(false); }}>
