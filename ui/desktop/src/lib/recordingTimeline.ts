@@ -1,0 +1,211 @@
+import type { RecordingItem } from "../types";
+
+export type PassageEvent = NonNullable<RecordingItem["passage_events"]>[number];
+
+export interface TimelineSegment {
+  item: RecordingItem;
+  startMs: number;
+  endMs: number;
+}
+
+export interface TimelineEvent {
+  id: string;
+  recordings: RecordingItem[];
+  focusItem: RecordingItem;
+  startMs: number;
+  endMs: number;
+  markerMs: number;
+  knownLabels: string[];
+  unknownTrackCount: number;
+  peakPeople: number;
+  entries: number;
+  exits: number;
+  unconfirmedPassages: number;
+  passageEvents: PassageEvent[];
+  cameraA: boolean;
+  cameraB: boolean;
+}
+
+export function recordingStartMs(item: RecordingItem): number | null {
+  if (!item.started_at) return null;
+  const value = new Date(item.started_at).getTime();
+  return Number.isFinite(value) ? value : null;
+}
+
+export function recordingEndMs(item: RecordingItem): number | null {
+  const start = recordingStartMs(item);
+  if (start === null) return null;
+  const duration = Math.max(0, Number(item.duration_seconds ?? 0));
+  if (duration > 0) return start + duration * 1000;
+  if (item.finished_at) {
+    const finished = new Date(item.finished_at).getTime();
+    if (Number.isFinite(finished) && finished >= start) return finished;
+  }
+  return start;
+}
+
+export function allKnownLabels(item: RecordingItem): string[] {
+  return Array.from(new Set([...(item.known_labels ?? []), ...(item.related_known_labels ?? [])])).sort();
+}
+
+export function cameraHasActivity(item: RecordingItem, slot: "A" | "B"): boolean {
+  const camera = item.cameras?.[slot];
+  return Boolean((camera?.unique_tracks ?? 0) > 0 || (camera?.peak_people ?? 0) > 0);
+}
+
+export function buildTimelineSegments(recordings: RecordingItem[]): TimelineSegment[] {
+  return recordings
+    .map((item) => {
+      const start = recordingStartMs(item);
+      const end = recordingEndMs(item);
+      if (start === null || end === null || end <= start || !item.playable) return null;
+      return { item, startMs: start, endMs: end } satisfies TimelineSegment;
+    })
+    .filter((value): value is TimelineSegment => value !== null)
+    .sort((a, b) => a.startMs - b.startMs);
+}
+
+export function mergedCoverageSeconds(segments: TimelineSegment[]): number {
+  if (!segments.length) return 0;
+  let total = 0;
+  let rangeStart = segments[0].startMs;
+  let rangeEnd = segments[0].endMs;
+  for (const segment of segments.slice(1)) {
+    if (segment.startMs <= rangeEnd + 1000) {
+      rangeEnd = Math.max(rangeEnd, segment.endMs);
+      continue;
+    }
+    total += rangeEnd - rangeStart;
+    rangeStart = segment.startMs;
+    rangeEnd = segment.endMs;
+  }
+  total += rangeEnd - rangeStart;
+  return total / 1000;
+}
+
+function chooseFocusItem(items: RecordingItem[]): RecordingItem {
+  return [...items].sort((a, b) => {
+    const aPassage = (a.passage_events?.length ?? 0) > 0 ? 1 : 0;
+    const bPassage = (b.passage_events?.length ?? 0) > 0 ? 1 : 0;
+    if (aPassage !== bPassage) return bPassage - aPassage;
+    const aPeople = a.peak_people ?? 0;
+    const bPeople = b.peak_people ?? 0;
+    if (aPeople !== bPeople) return bPeople - aPeople;
+    return (recordingStartMs(a) ?? 0) - (recordingStartMs(b) ?? 0);
+  })[0];
+}
+
+export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[] {
+  const groups = new Map<string, RecordingItem[]>();
+  for (const item of recordings) {
+    if (item.retention_class !== "event") continue;
+    const key = String(item.event_group_id || item.session_id);
+    const current = groups.get(key) ?? [];
+    current.push(item);
+    groups.set(key, current);
+  }
+
+  const events: TimelineEvent[] = [];
+  for (const [id, items] of groups) {
+    const validStarts = items.map(recordingStartMs).filter((value): value is number => value !== null);
+    const validEnds = items.map(recordingEndMs).filter((value): value is number => value !== null);
+    if (!validStarts.length || !validEnds.length) continue;
+
+    const focusItem = chooseFocusItem(items);
+    const focusStart = recordingStartMs(focusItem) ?? Math.min(...validStarts);
+    const firstPerson = Number(focusItem.first_person_at_seconds ?? 0);
+    const markerMs = focusStart + (Number.isFinite(firstPerson) && firstPerson > 0 ? firstPerson * 1000 : 0);
+
+    const passageMap = new Map<string, PassageEvent>();
+    for (const item of items) {
+      for (const event of item.passage_events ?? []) {
+        const eventId = String(event.event_id || "").trim();
+        if (eventId) passageMap.set(eventId, event);
+      }
+    }
+    const passageEvents = [...passageMap.values()];
+    const confirmed = passageEvents.filter((event) => String(event.status || "").toLowerCase() === "confirmed");
+    const knownLabels = Array.from(new Set(items.flatMap(allKnownLabels))).sort();
+
+    events.push({
+      id,
+      recordings: [...items].sort((a, b) => (recordingStartMs(a) ?? 0) - (recordingStartMs(b) ?? 0)),
+      focusItem,
+      startMs: Math.min(...validStarts),
+      endMs: Math.max(...validEnds),
+      markerMs,
+      knownLabels,
+      unknownTrackCount: Math.max(...items.map((item) => item.unknown_track_count ?? 0), 0),
+      peakPeople: Math.max(...items.map((item) => item.peak_people ?? 0), 0),
+      entries: confirmed.filter((event) => String(event.direction || "").toLowerCase() === "entry").length,
+      exits: confirmed.filter((event) => String(event.direction || "").toLowerCase() === "exit").length,
+      unconfirmedPassages: passageEvents.filter((event) => String(event.status || "").toLowerCase() !== "confirmed").length,
+      passageEvents,
+      cameraA: items.some((item) => cameraHasActivity(item, "A")),
+      cameraB: items.some((item) => cameraHasActivity(item, "B")),
+    });
+  }
+  return events.sort((a, b) => b.startMs - a.startMs);
+}
+
+export function timelineEventSummary(event: TimelineEvent): string {
+  const parts: string[] = [];
+  if (event.entries) parts.push(`${event.entries} ${event.entries === 1 ? "entry" : "entries"}`);
+  if (event.exits) parts.push(`${event.exits} ${event.exits === 1 ? "exit" : "exits"}`);
+  if (!event.entries && !event.exits && event.unconfirmedPassages) parts.push("unconfirmed passage");
+  if (!parts.length && event.peakPeople) parts.push(`${event.peakPeople} ${event.peakPeople === 1 ? "person" : "people"}`);
+  if (event.knownLabels.length) parts.push(event.knownLabels.slice(0, 2).join(", "));
+  if (event.cameraA && event.cameraB) parts.push("both cameras");
+  else if (event.cameraA) parts.push("Inside");
+  else if (event.cameraB) parts.push("Outside");
+  if (!parts.length) parts.push("doorway activity");
+  return parts.join(" · ");
+}
+
+export function timelineEventBadge(event: TimelineEvent): string {
+  if (event.entries && !event.exits) return "Entry";
+  if (event.exits && !event.entries) return "Exit";
+  return "Event";
+}
+
+export function containingTimelineSegment(
+  segments: TimelineSegment[],
+  timeMs: number,
+): TimelineSegment | null {
+  for (const segment of segments) {
+    if (timeMs >= segment.startMs && timeMs <= segment.endMs) return segment;
+  }
+  return null;
+}
+
+export function resolveTimelineTime(
+  segments: TimelineSegment[],
+  requestedMs: number,
+  direction: "nearest" | "forward" = "nearest",
+): { segment: TimelineSegment; timeMs: number } | null {
+  if (!segments.length) return null;
+  const inside = containingTimelineSegment(segments, requestedMs);
+  if (inside) return { segment: inside, timeMs: requestedMs };
+
+  if (requestedMs <= segments[0].startMs) {
+    return { segment: segments[0], timeMs: segments[0].startMs };
+  }
+  const last = segments[segments.length - 1];
+  if (requestedMs >= last.endMs) {
+    if (direction === "forward" && requestedMs > last.endMs) return null;
+    return { segment: last, timeMs: Math.max(last.startMs, last.endMs - 1) };
+  }
+
+  for (let index = 0; index < segments.length - 1; index += 1) {
+    const previous = segments[index];
+    const next = segments[index + 1];
+    if (requestedMs <= previous.endMs || requestedMs >= next.startMs) continue;
+    if (direction === "forward") return { segment: next, timeMs: next.startMs };
+    const previousDistance = requestedMs - previous.endMs;
+    const nextDistance = next.startMs - requestedMs;
+    return previousDistance <= nextDistance
+      ? { segment: previous, timeMs: Math.max(previous.startMs, previous.endMs - 1) }
+      : { segment: next, timeMs: next.startMs };
+  }
+  return null;
+}

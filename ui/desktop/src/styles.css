@@ -794,8 +794,6 @@ input::placeholder { color: #a1a19b; }
 .recordings-day-button strong { font-size: 11px; font-weight: 580; white-space: nowrap; }
 .recordings-day-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.25; color: var(--muted); }
 .recordings-native-date { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; inset: auto auto 0 36px; }
-.recordings-filter { border-left: 1px solid var(--rule); padding-left: 14px; }
-.recordings-filter button { min-height: 30px; padding: 0 9px; }
 .recordings-summary { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 10px; white-space: nowrap; }
 .recordings-summary strong { color: var(--ink); font-size: 14px; font-weight: 680; }
 .recordings-summary span { padding-left: 12px; border-left: 1px solid var(--rule); }
@@ -913,12 +911,13 @@ input::placeholder { color: #a1a19b; }
 .recordings-workspace {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
-  min-height: 610px;
+  align-items: stretch;
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
 }
 .recordings-browser {
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: #eeeeea;
@@ -934,7 +933,7 @@ input::placeholder { color: #a1a19b; }
 }
 .recordings-list-head strong { font-size: 11px; font-weight: 680; }
 .recordings-list-head span { color: var(--muted); font-size: 9px; }
-.recordings-list { min-height: 0; max-height: 610px; overflow: auto; padding: 5px; }
+.recordings-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 5px; }
 .recording-row {
   width: 100%;
   min-height: 67px;
@@ -969,7 +968,6 @@ input::placeholder { color: #a1a19b; }
 .recordings-empty { color: var(--muted); font-size: 10px; line-height: 1.5; padding: 22px 10px; }
 .recording-viewer {
   min-width: 0;
-  min-height: 610px;
   padding: 14px 18px 18px;
   background: rgba(255,255,255,.28);
 }
@@ -1001,7 +999,7 @@ input::placeholder { color: #a1a19b; }
 .recording-frame-wrap {
   position: relative;
   width: 100%;
-  height: clamp(185px, 24vh, 245px);
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -1009,10 +1007,8 @@ input::placeholder { color: #a1a19b; }
 }
 .recording-frame-wrap img {
   display: block;
-  width: auto;
-  max-width: 100%;
+  width: 100%;
   height: 100%;
-  max-height: 100%;
   object-fit: contain;
 }
 .recording-frame-empty { max-width: 380px; color: #9b9b95; font-size: 10.5px; line-height: 1.5; text-align: center; padding: 25px; }
@@ -1024,6 +1020,47 @@ input::placeholder { color: #a1a19b; }
   align-items: center;
   gap: 9px;
   margin-top: 12px;
+}
+.recording-day-controls {
+  grid-template-columns: 62px 74px minmax(0,1fr) 74px;
+}
+.recording-day-timeline {
+  position: relative;
+  min-width: 0;
+  height: 30px;
+  display: grid;
+  align-items: center;
+}
+.recording-day-coverage {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 3px;
+  height: 5px;
+  background: #e1e1dc;
+  overflow: visible;
+  pointer-events: none;
+}
+.recording-day-coverage > span {
+  position: absolute;
+  top: 0;
+  height: 5px;
+  min-width: 1px;
+}
+.recording-day-coverage > span.background { background: #aaa9a2; }
+.recording-day-coverage > span.event { background: #242422; }
+.recording-day-coverage > i {
+  position: absolute;
+  top: -2px;
+  width: 1px;
+  height: 9px;
+  background: #242422;
+  transform: translateX(-.5px);
+}
+.recording-day-timeline input[type="range"] {
+  position: relative;
+  z-index: 1;
+  margin-top: 7px;
 }
 .recording-play-button {
   min-height: 32px;
