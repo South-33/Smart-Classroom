@@ -1,0 +1,255 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { sendControl } from "../api";
+import { Switch } from "../components/Controls";
+import { fmt, record, text } from "../lib/data";
+import type { CameraControl, SmartCampusStatus } from "../types";
+
+type Slot = "A" | "B";
+type ControlGroup = "Exposure" | "Image" | "Lens" | "Other";
+
+function cameraError(error: unknown) {
+  const raw = error instanceof Error ? error.message : String(error);
+  const lower = raw.toLowerCase();
+  if (lower.includes("not found") || lower.includes("404")) {
+    return {
+      title: "Camera settings unavailable",
+      detail: "The connected SmartCampus bridge does not expose camera controls. Live video can still work; update or restart the remote service. Retrying automatically.",
+    };
+  }
+  if (lower.includes("401") || lower.includes("unauthorized") || lower.includes("forbidden")) {
+    return { title: "Camera settings blocked", detail: "The Jetson rejected this desktop connection. Check the remote token. Retrying automatically." };
+  }
+  if (lower.includes("timed out") || lower.includes("connection") || lower.includes("request")) {
+    return { title: "Jetson unavailable", detail: "Camera settings could not be reached. Live status will recover automatically when the connection returns." };
+  }
+  return { title: "Camera settings failed", detail: `${raw}. Retrying automatically.` };
+}
+
+function cameraActionError(action: string, error: unknown) {
+  const state = cameraError(error);
+  if (state.title === "Camera settings unavailable" || state.title === "Jetson unavailable" || state.title === "Camera settings blocked") {
+    return state;
+  }
+  return { title: `${action} failed`, detail: state.detail.replace(/\. Retrying automatically\.$/, ".") };
+}
+
+function groupFor(name: string): ControlGroup {
+  const value = name.toLowerCase();
+  if (["exposure", "gain", "backlight", "auto_exposure"].some((part) => value.includes(part))) return "Exposure";
+  if (["brightness", "contrast", "saturation", "sharpness", "gamma", "white_balance", "hue"].some((part) => value.includes(part))) return "Image";
+  if (["focus", "zoom", "pan", "tilt"].some((part) => value.includes(part))) return "Lens";
+  return "Other";
+}
+
+function inputValue(control: CameraControl, value: unknown, onChange: (value: unknown) => void) {
+  const disabled = Boolean(control.inactive || control.read_only);
+  if (control.type === "bool") return <Switch checked={Boolean(value)} onChange={onChange} disabled={disabled} />;
+  if (control.type === "menu" || control.type === "integer_menu") {
+    return (
+      <select value={String(value ?? "")} disabled={disabled} onChange={(event) => {
+        const selected = control.options?.find((option) => String(option.value) === event.target.value);
+        onChange(selected?.value ?? event.target.value);
+      }}>
+        {(control.options ?? []).map((option) => <option key={String(option.value)} value={String(option.value)}>{option.label ?? String(option.value)}</option>)}
+      </select>
+    );
+  }
+  return <input type="number" value={typeof value === "number" ? value : Number(value ?? 0)} min={control.minimum} max={control.maximum} step={control.step ?? 1} disabled={disabled} onChange={(event) => onChange(Number(event.target.value))} />;
+}
+
+function CameraControlPanel({ slot, status, active }: { slot: Slot; status: SmartCampusStatus | null; active: boolean }) {
+  const [controls, setControls] = useState<CameraControl[]>([]);
+  const [draft, setDraft] = useState<Record<string, unknown>>({});
+  const [applied, setApplied] = useState<Record<string, unknown>>({});
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ title: string; detail: string } | null>(null);
+  const [adaptiveOverride, setAdaptiveOverride] = useState<boolean | null>(null);
+  const [openGroups, setOpenGroups] = useState<Record<ControlGroup, boolean>>({
+    Exposure: true,
+    Image: false,
+    Lens: false,
+    Other: false,
+  });
+  const adaptiveRequestId = useRef(0);
+
+  const stream = record(record(status?.streams)[slot]);
+  const camera = record(stream.camera);
+  const exposure = record(stream.exposure);
+  const processed = record(stream.processed);
+  const role = text(camera.role, slot === "A" ? "Inside" : "Outside").replace("_cam", "").replaceAll("_", " ");
+  const serverAdaptive = Boolean(exposure.adaptive_exposure_enabled);
+  const adaptive = adaptiveOverride ?? serverAdaptive;
+
+  useEffect(() => {
+    if (adaptiveOverride != null && serverAdaptive === adaptiveOverride) {
+      setAdaptiveOverride(null);
+    }
+  }, [adaptiveOverride, serverAdaptive]);
+
+  async function loadControls() {
+    setLoading(true);
+    try {
+      const response = await sendControl<{ controls?: CameraControl[] }>("camera.controls.get", { slot_id: slot });
+      const next = Array.isArray(response.controls) ? response.controls : [];
+      setControls(next);
+      setDraft(Object.fromEntries(next.map((control) => [control.name, control.value])));
+      setApplied({});
+      setLoadError(null);
+      setMessage(null);
+    } catch (error) {
+      setLoadError(cameraError(error));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadControls();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!loadError || !status) return;
+    const timer = window.setInterval(() => void loadControls(), active ? 5000 : 20000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, loadError, status]);
+
+  const dirtyNames = useMemo(() => controls.filter((control) => draft[control.name] !== control.value).map((control) => control.name), [controls, draft]);
+  const groups = useMemo(() => {
+    const result: Record<ControlGroup, CameraControl[]> = { Exposure: [], Image: [], Lens: [], Other: [] };
+    controls.forEach((control) => result[groupFor(control.name)].push(control));
+    return result;
+  }, [controls]);
+
+  async function applyChanges() {
+    if (!dirtyNames.length) return;
+    setSaving(true);
+    try {
+      const readbacks: Record<string, unknown> = {};
+      for (const name of dirtyNames) {
+        const result = await sendControl<{ readback?: unknown }>("camera.controls.set", { slot_id: slot, name, value: draft[name] });
+        readbacks[name] = result.readback ?? draft[name];
+      }
+      setApplied((previous) => ({ ...previous, ...readbacks }));
+      setControls((previous) => previous.map((control) => readbacks[control.name] === undefined ? control : { ...control, value: readbacks[control.name] }));
+      setDraft((previous) => ({ ...previous, ...readbacks }));
+      setMessage(null);
+    } catch (error) {
+      setLoadError(cameraActionError("Applying camera settings", error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function setAdaptive(enabled: boolean) {
+    const requestId = ++adaptiveRequestId.current;
+    setAdaptiveOverride(enabled);
+    setMessage(null);
+    try {
+      await sendControl("camera.exposure.set_enabled", { slot_id: slot, enabled });
+    } catch (error) {
+      if (adaptiveRequestId.current === requestId) {
+        setAdaptiveOverride(null);
+        setLoadError(cameraActionError("Adaptive exposure", error));
+      }
+    }
+  }
+
+  async function saveProfile() {
+    if (!Object.keys(applied).length) return;
+    setSaving(true);
+    try {
+      await sendControl("camera.profile.save", { slot_id: slot, controls: applied });
+      setApplied({});
+      setMessage("Startup profile saved.");
+    } catch (error) {
+      setLoadError(cameraActionError("Saving startup profile", error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function restoreDefaults() {
+    setDraft((previous) => {
+      const next = { ...previous };
+      controls.forEach((control) => {
+        if (!control.read_only && !control.inactive && control.default !== undefined) next[control.name] = control.default;
+      });
+      return next;
+    });
+  }
+
+  return (
+    <section className="camera-control-panel">
+      <div className="camera-panel-head">
+        <div><strong>{slot} / {role}</strong><span>{fmt(processed.current_2s, 1, " FPS")}</span></div>
+        <div className="camera-head-actions">
+          <span>Adaptive</span>
+          <Switch checked={adaptive} onChange={(enabled) => void setAdaptive(enabled)} disabled={!status} />
+        </div>
+      </div>
+      {message && <div className="camera-message">{message}</div>}
+      {loadError && (
+        <div className="camera-error-state" role="alert">
+          <strong>{loadError.title}</strong>
+          <span>{loadError.detail}</span>
+        </div>
+      )}
+      {loading ? <div className="camera-loading">Reading controls...</div> : (
+        <div className="camera-settings">
+          {(Object.entries(groups) as Array<[ControlGroup, CameraControl[]]>).filter(([, values]) => values.length).map(([group, values]) => (
+            <details
+              className="camera-setting-group"
+              key={group}
+              open={openGroups[group]}
+              onToggle={(event) => {
+                const isOpen = event.currentTarget.open;
+                setOpenGroups((current) => current[group] === isOpen ? current : { ...current, [group]: isOpen });
+              }}
+            >
+              <summary>
+                <span>{group}</span>
+                <small>{values.length}</small>
+              </summary>
+              {values.map((control) => {
+                const hint = [
+                  control.minimum != null && control.maximum != null ? `${control.minimum}-${control.maximum}` : "",
+                  control.default !== undefined ? `default ${String(control.default)}` : "",
+                  control.inactive ? "inactive" : "",
+                ].filter(Boolean).join(" / ");
+                return (
+                  <label className={`camera-setting-row ${dirtyNames.includes(control.name) ? "dirty" : ""}`} key={control.name} title={hint}>
+                    <span>{control.label ?? control.name.replaceAll("_", " ")}</span>
+                    {inputValue(control, draft[control.name], (value) => {
+                      setDraft((previous) => ({ ...previous, [control.name]: value }));
+                    })}
+                  </label>
+                );
+              })}
+            </details>
+          ))}
+        </div>
+      )}
+      <div className="camera-panel-actions">
+        <button className="text-button" onClick={restoreDefaults} disabled={loading || saving || !controls.length}>Defaults</button>
+        <span className="camera-pending">{dirtyNames.length ? `${dirtyNames.length} pending` : Object.keys(applied).length ? "Applied" : ""}</span>
+        <button className="secondary-button" onClick={() => void saveProfile()} disabled={saving || !Object.keys(applied).length}>Save startup</button>
+        <button className="primary-button" onClick={() => void applyChanges()} disabled={saving || !dirtyNames.length}>{saving ? "Working..." : "Apply"}</button>
+      </div>
+    </section>
+  );
+}
+
+export function CamerasPage({ status, active = true }: { status: SmartCampusStatus | null; active?: boolean }) {
+  return (
+    <div className="page cameras-page compact-page">
+      <div className="camera-panels">
+        <CameraControlPanel slot="A" status={status} active={active} />
+        <CameraControlPanel slot="B" status={status} active={active} />
+      </div>
+    </div>
+  );
+}

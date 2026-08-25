@@ -1,0 +1,76 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type JsonObject = Record<string, unknown>;
+
+export interface LaunchConfig {
+  remoteUrl: string;
+  token: string;
+}
+
+export interface PreviewPacket {
+  dataUrl: string;
+  sequence: number;
+  frameIndex: number;
+}
+
+export async function getLaunchConfig(): Promise<LaunchConfig> {
+  return invoke<LaunchConfig>("launch_config");
+}
+
+export async function setConnection(remoteUrl: string, token: string): Promise<LaunchConfig> {
+  return invoke<LaunchConfig>("set_connection", { remoteUrl, token });
+}
+
+export async function apiGet<T = JsonObject>(path: string): Promise<T> {
+  return invoke<T>("api_get", { path });
+}
+
+export async function apiPost<T = JsonObject>(path: string, payload: unknown): Promise<T> {
+  return invoke<T>("api_post", { path, payload });
+}
+
+export async function previewFrame(slot: "A" | "B", after?: number): Promise<PreviewPacket | null> {
+  return invoke<PreviewPacket | null>("preview_frame", { slot, after: after ?? null });
+}
+
+function requestId(): string {
+  return globalThis.crypto?.randomUUID?.().replaceAll("-", "") ?? `${Date.now()}${Math.random()}`.replace(".", "");
+}
+
+export async function sendControl<T = JsonObject>(action: string, params: JsonObject = {}): Promise<T> {
+  const id = requestId();
+  const response = await apiPost<{
+    version: number;
+    request_id: string;
+    ok: boolean;
+    result?: T;
+    error?: string;
+  }>("/api/v1/control", {
+    version: 1,
+    request_id: id,
+    action,
+    params,
+  });
+  if (response.request_id !== id) throw new Error("Control response did not match request");
+  if (!response.ok) throw new Error(response.error || "Control request failed");
+  return (response.result ?? ({} as T));
+}
+
+export const serviceAction = (action: "start" | "stop" | "restart") =>
+  apiPost<JsonObject>("/api/v1/service", { action });
+
+export const roomControl = (payload: unknown) =>
+  apiPost<JsonObject>("/api/v1/room/control", payload);
+
+export const setRoomAutomation = (payload: unknown) =>
+  apiPost<JsonObject>("/api/v1/room/automation", payload);
+
+export async function openLcdWindow(): Promise<void> {
+  try {
+    await invoke("open_lcd_window");
+  } catch {
+    const url = new URL(window.location.href);
+    url.searchParams.set("window", "lcd");
+    window.open(url.toString(), "smartcampus_lcd", "width=600,height=1024,resizable=no,scrollbars=no");
+  }
+}

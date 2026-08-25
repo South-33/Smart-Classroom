@@ -29,6 +29,7 @@ from .ipc_contracts import ControlRequest, status_document
 from .control_ipc import ControlServer
 from .enrollment import EdgeEnrollmentService
 from .gpu_queue import LowPriorityGpuQueue
+from .attendance import AttendanceStore
 from .runtime_metrics import MetricSet, RollingMetric, RollingRate
 from ..passage.logic import (
     HandoffTransitionDetector,
@@ -463,6 +464,7 @@ class ProductionEngine:
         self.enrollment: EdgeEnrollmentService | None = None
         self.transition_detector: HandoffTransitionDetector | None = None
         self.passage: PassageReconciler | None = None
+        self.attendance: AttendanceStore | None = None
         self._inflight_packets: list[FramePacket] = []
         self.model_batch_contract: dict[str, object] = {}
         self._last_model_batch_input_metadata: dict[str, object] | None = None
@@ -518,6 +520,14 @@ class ProductionEngine:
                     pending_ttl_ms=passage_policy.pending_ttl_ms,
                 )
             )
+            try:
+                self.attendance = AttendanceStore()
+            except Exception:
+                # Attendance is an application journal, not a prerequisite for
+                # camera inference. A broken/unwritable history path must not
+                # take the classroom engine offline.
+                logger.exception("Could not initialize attendance history")
+                self.attendance = None
         devices = discover_linux_cameras(self.config.camera)
         selected = select_two_cameras(devices)
         nominal_fps = {
@@ -1182,13 +1192,21 @@ class ProductionEngine:
     ) -> None:
         if self.passage is None:
             return
-        self.passage.resolve_identity(
+        passage_changed = self.passage.resolve_identity(
             slot_id,
             track_id,
             label,
             timestamp_ms=timestamp_ms,
         )
         camera_role = _passage_camera_role(self.streams[slot_id].device.role)
+        if self.attendance is not None and camera_role is not None:
+            self.attendance.record_presence(
+                label=label,
+                camera_role=camera_role,
+                track_id=track_id,
+                timestamp_ms=timestamp_ms,
+                confidence=confidence,
+            )
         if camera_role == "inside":
             self.passage.ensure_inside_identity(
                 label,
@@ -1199,6 +1217,12 @@ class ProductionEngine:
             )
         elif camera_role == "outside":
             self.passage.ensure_outside_identity(label)
+        if passage_changed and self.attendance is not None:
+            # A face can resolve after a crossing. Re-queue the bounded recent
+            # passage history so the persistent record converges to the exact
+            # track-linked identity instead of keeping an anonymous duplicate.
+            for event in self.passage.events[-20:]:
+                self.attendance.record_passage(event)
 
     def _service_enrollment_gpu(self) -> bool:
         if self.face_embedder is None:
@@ -1274,6 +1298,10 @@ class ProductionEngine:
         for evidence in evidences:
             emitted.extend(self.passage.observe(evidence))
 
+        if self.attendance is not None:
+            for event in emitted:
+                self.attendance.record_passage(event)
+
         # A confirmed anonymous passage is allowed to gain a name later, but
         # only from one of its exact camera-local endpoint tracks. This also
         # caches accepted identity for a crossing that happens after the best
@@ -1319,6 +1347,11 @@ class ProductionEngine:
 
     def _publish_status(self, state: str, *, error: str | None = None) -> None:
         now = time.monotonic()
+        if self.attendance is not None:
+            try:
+                self.attendance.flush()
+            except Exception:
+                logger.exception("Could not flush attendance history")
         self._status_snapshot_count += 1
         # Current/lifetime counters stay fresh on every snapshot. Percentiles
         # are telemetry and need not sort up to 30 seconds of samples twice a
@@ -1708,11 +1741,21 @@ class ProductionEngine:
                     old_label,
                     new_label,
                 )
+                if self.attendance is not None:
+                    try:
+                        self.attendance.rename_identity(old_label, new_label)
+                    except Exception:
+                        logger.exception("Could not rename saved attendance history")
                 return {"renamed": True}
             with self._registry_lock:
                 changed = self.enrollment_store.rename(old_label, new_label)
                 if changed:
                     self.registry.save(self.registry_path)
+            if changed and self.attendance is not None:
+                try:
+                    self.attendance.rename_identity(old_label, new_label)
+                except Exception:
+                    logger.exception("Could not rename saved attendance history")
             return {"renamed": changed}
         if request.action == "identity.delete":
             label = str(params.get("label") or "")
@@ -1794,6 +1837,11 @@ class ProductionEngine:
         if self.scheduler is not None:
             self.scheduler.close()
         self._stop_status_publisher()
+        if self.attendance is not None:
+            try:
+                self.attendance.flush()
+            except Exception:
+                logger.exception("Could not flush final attendance history")
         self._release_inflight_packets()
         self.gpu_queue.close()
         if self.enrollment is not None:

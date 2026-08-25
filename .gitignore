@@ -44,3 +44,7 @@ web/node_modules/
 web/dist/
 web/skills-lock.json
 web/convex/_generated/ai/
+
+ui/desktop/node_modules/
+ui/desktop/dist/
+ui/desktop/src-tauri/target/

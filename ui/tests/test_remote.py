@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from smartcampus.runtime.control_ipc import ControlServer
+from smartcampus.runtime.attendance import AttendanceStore
 from ui.remote.client import RemoteClient, normalize_remote_url
 from smartcampus.runtime.remote_server import RemoteServer
 from smartcampus.runtime.preview_ipc import PreviewStreamWriter, write_status
@@ -174,6 +175,38 @@ def test_remote_bridge_exposes_room_control_without_sharing_credentials(tmp_path
         )
         assert result["accepted"] is True
         assert room.requests == [{"target": "light", "load": "front", "state": True}]
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+
+
+def test_remote_bridge_exposes_persistent_attendance_history(tmp_path) -> None:
+    attendance_path = tmp_path / "attendance.sqlite3"
+    store = AttendanceStore(attendance_path, run_id="remote-test")
+    store.record_presence(
+        label="Alice",
+        camera_role="inside",
+        track_id=7,
+        timestamp_ms=time.monotonic() * 1000.0,
+        confidence=0.94,
+    )
+    store.flush()
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path / "ipc",
+        attendance_path=attendance_path,
+    )
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    try:
+        server_thread.start()
+        client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
+        payload = client.get_attendance()
+        assert payload["available"] is True
+        assert len(payload["events"]) == 1
+        assert payload["events"][0]["subject_id"] == "known:Alice"
+        assert payload["events"][0]["kind"] == "seen_inside"
     finally:
         if server_thread.ident is not None:
             server.httpd.shutdown()

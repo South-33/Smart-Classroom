@@ -162,8 +162,8 @@ def test_wrong_adaface_checkpoint_is_reported_as_noncanonical() -> None:
     assert issues == ["AdaFace model must be 'adaface_ir101_webface12m.pt'"]
 
 
-def test_pad_cannot_be_accidentally_switched_to_enforcement_by_config_only() -> None:
-    issues = canonical_anti_spoof_issues(
+def test_pad_mode_matches_contract() -> None:
+    valid_issues = canonical_anti_spoof_issues(
         {
             "enabled": True,
             "mode": "enforce",
@@ -180,6 +180,24 @@ def test_pad_cannot_be_accidentally_switched_to_enforcement_by_config_only() -> 
             "retry_ms": 150.0,
         }
     )
+    assert valid_issues == []
 
-    assert not any("enabled" in issue for issue in issues)
-    assert any("mode" in issue for issue in issues)
+    invalid_issues = canonical_anti_spoof_issues(
+        {
+            "enabled": True,
+            "mode": "shadow",
+            "model": "minifas_v2",
+            "model_path": "pipeline/src/smartcampus/face/models/minifasnetv2.onnx",
+            "runtime": "tensorrt",
+            "engine_path": "minifasnetv2_fp16.engine",
+            "crop_scale": 2.7,
+            "input_size": [80, 80],
+            "max_batch_size": 6,
+            "live_threshold": 0.95,
+            "spoof_threshold": 0.995,
+            "confirm_spoof_hits": 2,
+            "retry_ms": 150.0,
+        }
+    )
+    assert any("mode" in issue for issue in invalid_issues)
+

@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+from dataclasses import replace
+import time
+
+from smartcampus.passage.logic import MotionEvidence, PassageEvent
+from smartcampus.runtime.attendance import AttendanceStore, read_attendance_events
+
+
+def _evidence(
+    role: str,
+    state: str,
+    timestamp_ms: float,
+    *,
+    track_id: int,
+    label: str | None = None,
+) -> MotionEvidence:
+    return MotionEvidence(
+        slot_id="A" if role == "inside" else "B",
+        camera_role=role,  # type: ignore[arg-type]
+        track_id=track_id,
+        timestamp_ms=timestamp_ms,
+        state=state,  # type: ignore[arg-type]
+        confidence=0.92,
+        doorway_position=0.5,
+        identity_label=label,
+        identity_confident=label is not None,
+    )
+
+
+def test_attendance_presence_is_throttled_but_side_changes_are_kept(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    store = AttendanceStore(path, run_id="test-run")
+    now_ms = time.monotonic() * 1000.0
+
+    assert store.record_presence(
+        label="Alice",
+        camera_role="inside",
+        track_id=7,
+        timestamp_ms=now_ms,
+        confidence=0.91,
+    )
+    assert not store.record_presence(
+        label="Alice",
+        camera_role="inside",
+        track_id=7,
+        timestamp_ms=now_ms + 500,
+        confidence=0.92,
+    )
+    assert store.record_presence(
+        label="Alice",
+        camera_role="outside",
+        track_id=9,
+        timestamp_ms=now_ms + 1_000,
+        confidence=0.93,
+    )
+    assert store.flush() == 2
+
+    payload = read_attendance_events(path=path)
+    assert [event["kind"] for event in payload["events"]] == ["seen_inside", "seen_outside"]
+    assert {event["subject_id"] for event in payload["events"]} == {"known:Alice"}
+
+
+def test_late_identity_relabels_anonymous_passage_in_place(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    store = AttendanceStore(path, run_id="test-run")
+    now_ms = time.monotonic() * 1000.0
+    source = _evidence("outside", "approach_handoff", now_ms, track_id=3)
+    arrival = _evidence("inside", "emerge_handoff", now_ms + 600, track_id=4)
+    event = PassageEvent(
+        event_id="passage-0",
+        direction="entry",
+        status="confirmed",
+        timestamp_ms=now_ms + 600,
+        identity_label=None,
+        confidence=0.9,
+        reason="matched timestamped handoff evidence",
+        source=source,
+        arrival=arrival,
+    )
+
+    assert store.record_passage(event)
+    named_arrival = replace(arrival, identity_label="Alice", identity_confident=True)
+    assert store.record_passage(
+        replace(event, identity_label="Alice", arrival=named_arrival)
+    )
+    assert store.flush() == 1
+
+    events = read_attendance_events(path=path)["events"]
+    assert len(events) == 1
+    assert events[0]["kind"] == "entered"
+    assert events[0]["subject_id"] == "known:Alice"
+    assert events[0]["identity_label"] == "Alice"
+
+
+def test_anonymous_confirmed_exit_closes_oldest_unknown_visit(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    store = AttendanceStore(path, run_id="test-run")
+    now_ms = time.monotonic() * 1000.0
+    entry = PassageEvent(
+        event_id="passage-0",
+        direction="entry",
+        status="confirmed",
+        timestamp_ms=now_ms,
+        identity_label=None,
+        confidence=0.9,
+        reason="matched timestamped handoff evidence",
+        source=_evidence("outside", "approach_handoff", now_ms - 500, track_id=1),
+        arrival=_evidence("inside", "emerge_handoff", now_ms, track_id=2),
+    )
+    exit_event = PassageEvent(
+        event_id="passage-1",
+        direction="exit",
+        status="confirmed",
+        timestamp_ms=now_ms + 5_000,
+        identity_label=None,
+        confidence=0.88,
+        reason="matched timestamped handoff evidence",
+        source=_evidence("inside", "approach_handoff", now_ms + 4_500, track_id=8),
+        arrival=_evidence("outside", "emerge_handoff", now_ms + 5_000, track_id=9),
+    )
+
+    store.record_passage(entry)
+    store.record_passage(exit_event)
+    store.flush()
+    events = read_attendance_events(path=path)["events"]
+    assert [event["kind"] for event in events] == ["entered", "exited"]
+    assert events[0]["subject_id"] == events[1]["subject_id"]
+    assert events[0]["subject_id"].startswith("unknown:")
+
+
+def test_identity_rename_moves_saved_attendance_timeline(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    store = AttendanceStore(path, run_id="test-run")
+    store.record_presence(
+        label="Alice",
+        camera_role="inside",
+        track_id=7,
+        timestamp_ms=time.monotonic() * 1000.0,
+        confidence=0.94,
+    )
+    store.flush()
+
+    assert store.rename_identity("Alice", "Alicia") == 1
+    events = read_attendance_events(path=path)["events"]
+    assert len(events) == 1
+    assert events[0]["subject_id"] == "known:Alicia"
+    assert events[0]["identity_label"] == "Alicia"

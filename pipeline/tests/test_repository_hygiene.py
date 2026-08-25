@@ -65,16 +65,16 @@ def test_ui_tree_uses_desktop_terminal_and_remote_names() -> None:
         PROJECT_ROOT / "ui" / "terminal" / "remote.ps1",
     )
     assert [path.relative_to(PROJECT_ROOT) for path in retired if path.exists()] == []
-    assert (PROJECT_ROOT / "ui" / "desktop" / "app.py").is_file()
+    assert (PROJECT_ROOT / "ui" / "desktop" / "launch.ps1").is_file()
     assert (PROJECT_ROOT / "ui" / "terminal" / "app.py").is_file()
     assert (PROJECT_ROOT / "ui" / "remote" / "client.py").is_file()
 
 
 def test_desktop_and_terminal_ui_do_not_import_the_ai_runtime() -> None:
     ui_files = (
-        PROJECT_ROOT / "ui" / "desktop" / "app.py",
         PROJECT_ROOT / "ui" / "terminal" / "app.py",
         PROJECT_ROOT / "ui" / "terminal" / "view.py",
+        PROJECT_ROOT / "ui" / "remote" / "client.py",
     )
     forbidden = ("torch", "onnxruntime", "ultralytics", "SmartCampusRuntime")
     violations = [

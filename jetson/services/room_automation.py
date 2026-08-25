@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
 import threading
@@ -11,7 +11,18 @@ from typing import Any, Callable
 
 
 ACCESS_MODES = {"open", "recognized_only", "hosted_guests"}
+ARRIVAL_ACTIONS = {"restore", "preset", "nothing"}
 PRESENCE_DEBOUNCE_SECONDS = 3.0
+
+
+@dataclass(slots=True)
+class ArrivalSetup:
+    front_light: bool = True
+    back_light: bool = True
+    ac_power: bool = True
+    ac_temperature: int = 23
+    ac_mode: str = "cool"
+    ac_fan: str = "auto"
 
 
 @dataclass(slots=True)
@@ -19,6 +30,8 @@ class AutomationPolicy:
     enabled: bool = False
     empty_minutes: int = 15
     access_mode: str = "open"
+    arrival_action: str = "restore"
+    arrival_setup: ArrivalSetup = field(default_factory=ArrivalSetup)
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,7 +116,10 @@ class RoomAutomation:
             current = asdict(self.policy)
             for name in current:
                 if name in payload:
-                    current[name] = payload[name]
+                    if name == "arrival_setup" and isinstance(payload[name], dict):
+                        current[name] = {**current[name], **payload[name]}
+                    else:
+                        current[name] = payload[name]
             policy = _validated_policy(current)
             preserve_hosted_session = (
                 self._hosted_session_active
@@ -164,8 +180,8 @@ class RoomAutomation:
             became_eligible = eligible and self._last_eligible is False
             self._last_eligible = eligible
             if became_eligible:
-                actions.extend(_restore_actions(self._saved_room_state))
-                action_reason = "access"
+                actions.extend(_arrival_actions(self.policy, self._saved_room_state))
+                action_reason = self.policy.arrival_action
                 self._empty_action_done = False
             if eligible:
                 self._empty_since = None
@@ -207,7 +223,9 @@ class RoomAutomation:
                 with self._lock:
                     self._last_action = (
                         "last room setup restored"
-                        if action_reason == "access"
+                        if action_reason == "restore"
+                        else "arrival setup applied"
+                        if action_reason == "preset"
                         else "empty-room shutdown applied"
                     )
                     self._last_error = ""
@@ -281,6 +299,7 @@ def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
     enabled = payload.get("enabled", False)
     minutes = payload.get("empty_minutes", 15)
     mode = str(payload.get("access_mode") or "").strip().lower()
+    arrival_action = str(payload.get("arrival_action") or "restore").strip().lower()
     if not mode:
         # Migrate the former arrival policy. The old known-person trigger maps
         # to strict recognized occupancy; both anyone triggers map to open.
@@ -297,7 +316,29 @@ def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
         raise ValueError(
             "access mode must be 'open', 'recognized_only', or 'hosted_guests'"
         )
-    return AutomationPolicy(enabled, minutes, mode)
+    if arrival_action not in ARRIVAL_ACTIONS:
+        raise ValueError("arrival action must be 'restore', 'preset', or 'nothing'")
+    setup = _validated_arrival_setup(payload.get("arrival_setup"))
+    return AutomationPolicy(enabled, minutes, mode, arrival_action, setup)
+
+
+def _validated_arrival_setup(payload: Any) -> ArrivalSetup:
+    values = payload if isinstance(payload, dict) else {}
+    front = values.get("front_light", True)
+    back = values.get("back_light", True)
+    ac_power = values.get("ac_power", True)
+    temperature = values.get("ac_temperature", 23)
+    mode = str(values.get("ac_mode") or "cool").strip().lower()
+    fan = str(values.get("ac_fan") or "auto").strip().lower()
+    if type(front) is not bool or type(back) is not bool or type(ac_power) is not bool:
+        raise ValueError("arrival setup contains invalid power values")
+    if type(temperature) is not int or temperature not in range(16, 31):
+        raise ValueError("arrival AC temperature must be 16 to 30 C")
+    if mode not in {"cool", "heat", "auto", "fan", "dry"}:
+        raise ValueError("arrival AC mode is invalid")
+    if fan not in {"auto", "low", "medium", "high"}:
+        raise ValueError("arrival AC fan is invalid")
+    return ArrivalSetup(front, back, ac_power, temperature, mode, fan)
 
 
 def _empty_timeout_seconds(policy: AutomationPolicy) -> float:
@@ -376,6 +417,28 @@ def _restore_actions(
             "temperature": ac["temperature"],
             "mode": ac["mode"],
             "fan": ac["fan"],
+        },
+    ]
+
+
+def _arrival_actions(
+    policy: AutomationPolicy,
+    saved_state: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
+    if policy.arrival_action == "nothing":
+        return []
+    if policy.arrival_action == "restore":
+        return _restore_actions(saved_state)
+    setup = policy.arrival_setup
+    return [
+        {"target": "light", "load": "front", "state": setup.front_light},
+        {"target": "light", "load": "back", "state": setup.back_light},
+        {
+            "target": "ac",
+            "power": setup.ac_power,
+            "temperature": setup.ac_temperature,
+            "mode": setup.ac_mode,
+            "fan": setup.ac_fan,
         },
     ]
 

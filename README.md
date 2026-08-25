@@ -32,6 +32,7 @@ Outside camera ─┘                                 └> face crop -> MiniFAS 
 | AdaFace IR101 | Face recognition |
 | SCRFD | Enrollment face detection |
 | Jetson Orin Nano Super | Edge inference |
+| Tauri + React | Desktop monitor and control client |
 | React + Convex | Web enrollment |
 
 ## Try it
@@ -40,11 +41,13 @@ Outside camera ─┘                                 └> face crop -> MiniFAS 
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[prototype,desktop,test]"
 pnpm --dir web install
+pnpm --dir ui/desktop install
 .\dev.ps1 doctor
 .\dev.ps1 test
 ```
 
-Run `.\dev.ps1 help` for local validation, the desktop UI, web builds, and Jetson commands.
+Run `.\dev.ps1 desktop --remote <jetson-host>` for the desktop client. Run
+`.\dev.ps1 help` for validation, web builds, and Jetson commands.
 
 ## More detail
 

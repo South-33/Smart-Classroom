@@ -101,13 +101,12 @@ def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> N
     assert "org.gnome.desktop.notifications show-banners false" in installer
 
 
-def test_desktop_app_runs_as_a_normal_window() -> None:
-    desktop_app = (ROOT / "ui/desktop/app.py").read_text(
+def test_terminal_app_runs_fullscreen_capable() -> None:
+    terminal_app = (ROOT / "ui/terminal/app.py").read_text(
         encoding="utf-8"
     )
-    assert "WindowMinimizeButtonHint" not in desktop_app
-    assert "_restore_from_minimize" not in desktop_app
-    assert "window.showMaximized()" in desktop_app
+    assert "showFullScreen" in terminal_app
+
 
 
 def test_automatic_recorder_is_low_priority_and_resource_bounded() -> None:

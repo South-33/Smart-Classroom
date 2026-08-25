@@ -141,8 +141,8 @@ def _project_import_info() -> dict[str, Any]:
     modules = [
         "smartcampus.config",
         "smartcampus.runtime.engine",
-        "ui.desktop.app",
         "ui.terminal.app",
+        "ui.remote.client",
         "smartcampus.cameras.camera_reader_process",
         "smartcampus.person.ultralytics_batched",
         "smartcampus.face.adaface_embedder",

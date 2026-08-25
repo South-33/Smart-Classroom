@@ -1,0 +1,322 @@
+use std::{env, sync::RwLock, time::Duration};
+
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
+use reqwest::{Client, StatusCode};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tauri::State;
+use url::Url;
+
+const DEFAULT_PORT: u16 = 8765;
+
+#[derive(Clone, Default)]
+struct ConnectionConfig {
+    base_url: String,
+    token: String,
+}
+
+struct AppState {
+    connection: RwLock<ConnectionConfig>,
+    client: Client,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LaunchConfig {
+    remote_url: String,
+    token: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PreviewPacket {
+    data_url: String,
+    sequence: u64,
+    frame_index: u64,
+}
+
+fn normalize_remote_url(input: &str) -> Result<String, String> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Err("remote address is required".into());
+    }
+    let candidate = if trimmed.contains("://") {
+        trimmed.to_owned()
+    } else {
+        format!("http://{trimmed}")
+    };
+    let mut parsed = Url::parse(&candidate).map_err(|_| "invalid remote address".to_string())?;
+    match parsed.scheme() {
+        "http" | "https" => {}
+        _ => return Err("remote address must use http or https".into()),
+    }
+    if parsed.host_str().is_none() {
+        return Err("remote address is missing a host".into());
+    }
+    if parsed.path() != "/" || parsed.query().is_some() || parsed.fragment().is_some() {
+        return Err("remote address must not contain a path, query, or fragment".into());
+    }
+    if parsed.port().is_none() {
+        parsed
+            .set_port(Some(DEFAULT_PORT))
+            .map_err(|_| "could not apply the default remote port".to_string())?;
+    }
+    parsed.set_path("");
+    Ok(parsed.as_str().trim_end_matches('/').to_string())
+}
+
+fn launch_config_from_process() -> LaunchConfig {
+    let mut remote_url = env::var("SMARTCAMPUS_REMOTE_URL").unwrap_or_default();
+    let mut token = env::var("SMARTCAMPUS_REMOTE_TOKEN").unwrap_or_default();
+    let args: Vec<String> = env::args().collect();
+    let mut index = 1;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--remote" if index + 1 < args.len() => {
+                remote_url = args[index + 1].clone();
+                index += 2;
+            }
+            "--token" if index + 1 < args.len() => {
+                token = args[index + 1].clone();
+                index += 2;
+            }
+            _ => index += 1,
+        }
+    }
+    if remote_url.trim().is_empty() {
+        remote_url = "http://127.0.0.1:8765".into();
+    }
+    LaunchConfig { remote_url, token }
+}
+
+fn connection(state: &State<'_, AppState>) -> Result<ConnectionConfig, String> {
+    state
+        .connection
+        .read()
+        .map_err(|_| "connection state is unavailable".to_string())
+        .map(|value| value.clone())
+}
+
+fn request_with_auth(
+    client: &Client,
+    config: &ConnectionConfig,
+    method: reqwest::Method,
+    path: &str,
+) -> Result<reqwest::RequestBuilder, String> {
+    if !path.starts_with("/api/v1/") {
+        return Err("desktop API paths must stay under /api/v1/".into());
+    }
+    let url = format!("{}{}", config.base_url, path);
+    let mut request = client.request(method, url).header("Accept", "application/json");
+    if !config.token.is_empty() {
+        request = request.bearer_auth(&config.token);
+    }
+    Ok(request)
+}
+
+async fn response_error(response: reqwest::Response) -> String {
+    let status = response.status();
+    let text = response.text().await.unwrap_or_default();
+    if status == StatusCode::NOT_FOUND {
+        return "SmartCampus API route unavailable (404)".to_string();
+    }
+    if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
+        return format!("SmartCampus authorization failed ({status})");
+    }
+    if let Ok(value) = serde_json::from_str::<Value>(&text) {
+        if let Some(message) = value.get("error").and_then(Value::as_str) {
+            return message.to_string();
+        }
+    }
+    if text.trim().is_empty() {
+        format!("SmartCampus request failed ({status})")
+    } else {
+        format!("SmartCampus request failed ({status}): {}", text.trim())
+    }
+}
+
+#[tauri::command]
+fn launch_config() -> LaunchConfig {
+    launch_config_from_process()
+}
+
+#[tauri::command]
+fn set_connection(
+    state: State<'_, AppState>,
+    remote_url: String,
+    token: String,
+) -> Result<LaunchConfig, String> {
+    let normalized = normalize_remote_url(&remote_url)?;
+    let mut guard = state
+        .connection
+        .write()
+        .map_err(|_| "connection state is unavailable".to_string())?;
+    guard.base_url = normalized.clone();
+    guard.token = token.clone();
+    Ok(LaunchConfig {
+        remote_url: normalized,
+        token,
+    })
+}
+
+#[tauri::command]
+async fn api_get(state: State<'_, AppState>, path: String) -> Result<Value, String> {
+    let config = connection(&state)?;
+    let response = request_with_auth(&state.client, &config, reqwest::Method::GET, &path)?
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(|error| error.to_string())?;
+    if !response.status().is_success() {
+        return Err(response_error(response).await);
+    }
+    response.json::<Value>().await.map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn api_post(
+    state: State<'_, AppState>,
+    path: String,
+    payload: Value,
+) -> Result<Value, String> {
+    let config = connection(&state)?;
+    let timeout = if path == "/api/v1/control" {
+        Duration::from_secs(45)
+    } else if path == "/api/v1/service" {
+        Duration::from_secs(30)
+    } else {
+        Duration::from_secs(20)
+    };
+    let response = request_with_auth(&state.client, &config, reqwest::Method::POST, &path)?
+        .json(&payload)
+        .timeout(timeout)
+        .send()
+        .await
+        .map_err(|error| error.to_string())?;
+    if !response.status().is_success() {
+        return Err(response_error(response).await);
+    }
+    response.json::<Value>().await.map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn preview_frame(
+    state: State<'_, AppState>,
+    slot: String,
+    after: Option<u64>,
+) -> Result<Option<PreviewPacket>, String> {
+    let slot = slot.trim().to_ascii_uppercase();
+    if slot != "A" && slot != "B" {
+        return Err("preview slot must be A or B".into());
+    }
+    let config = connection(&state)?;
+    let mut path = format!("/api/v1/preview/{slot}?wait=1");
+    if let Some(sequence) = after {
+        path.push_str(&format!("&after={sequence}"));
+    }
+    let url = format!("{}{}", config.base_url, path);
+    let mut request = state
+        .client
+        .get(url)
+        .header("Accept", "image/jpeg")
+        .timeout(Duration::from_secs(4));
+    if !config.token.is_empty() {
+        request = request.bearer_auth(&config.token);
+    }
+    let response = request.send().await.map_err(|error| error.to_string())?;
+    if response.status() == StatusCode::NO_CONTENT {
+        return Ok(None);
+    }
+    if !response.status().is_success() {
+        return Err(response_error(response).await);
+    }
+    let sequence = response
+        .headers()
+        .get("X-SmartCampus-Sequence")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .unwrap_or_default();
+    let frame_index = response
+        .headers()
+        .get("X-SmartCampus-Frame-Index")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .unwrap_or_default();
+    let bytes = response.bytes().await.map_err(|error| error.to_string())?;
+    Ok(Some(PreviewPacket {
+        data_url: format!("data:image/jpeg;base64,{}", BASE64.encode(bytes)),
+        sequence,
+        frame_index,
+    }))
+}
+
+#[tauri::command]
+async fn open_lcd_window(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window("lcd") {
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "lcd", tauri::WebviewUrl::App("index.html?window=lcd".into()))
+        .title("SmartCampus LCD Terminal")
+        .inner_size(600.0, 1024.0)
+        .min_inner_size(600.0, 1024.0)
+        .max_inner_size(600.0, 1024.0)
+        .resizable(false)
+        .maximizable(false)
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let initial = launch_config_from_process();
+    let normalized = normalize_remote_url(&initial.remote_url)
+        .unwrap_or_else(|_| "http://127.0.0.1:8765".into());
+    let client = Client::builder()
+        .tcp_nodelay(true)
+        .pool_idle_timeout(Duration::from_secs(30))
+        .build()
+        .expect("desktop HTTP client");
+    tauri::Builder::default()
+        .manage(AppState {
+            connection: RwLock::new(ConnectionConfig {
+                base_url: normalized,
+                token: initial.token,
+            }),
+            client,
+        })
+        .invoke_handler(tauri::generate_handler![
+            launch_config,
+            set_connection,
+            api_get,
+            api_post,
+            preview_frame,
+            open_lcd_window
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running SmartCampus desktop");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_remote_url;
+
+    #[test]
+    fn normalizes_bare_host_and_default_port() {
+        assert_eq!(
+            normalize_remote_url("jetson-campus").unwrap(),
+            "http://jetson-campus:8765"
+        );
+    }
+
+    #[test]
+    fn keeps_explicit_https_port() {
+        assert_eq!(
+            normalize_remote_url("https://campus.example:9443").unwrap(),
+            "https://campus.example:9443"
+        );
+    }
+}

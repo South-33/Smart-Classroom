@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 import cv2
 
 from .ipc_contracts import MAX_CONTROL_MESSAGE_BYTES, ControlRequest
+from .attendance import default_attendance_path, read_attendance_events
 from .control_ipc import send_control_request
 from .runtime_metrics import MetricSet, RollingRate
 from .recorder_status import read_recorder_status
@@ -205,6 +206,7 @@ class RemoteServer:
         jpeg_quality: int = DEFAULT_JPEG_QUALITY,
         token: str = "",
         recorder_status_path: Path | None = None,
+        attendance_path: Path | None = None,
         tuya_env_file: Path | None = None,
         room_automation_path: Path | None = None,
         room_controller: Any = AUTO_ROOM_CONTROLLER,
@@ -215,6 +217,9 @@ class RemoteServer:
         self.control_path = self.ipc_dir / "control.sock"
         self.token = str(token or "")
         self.recorder_status_path = recorder_status_path
+        self.attendance_path = (
+            default_attendance_path() if attendance_path is None else Path(attendance_path)
+        )
         self.room_error = ""
         if room_controller is AUTO_ROOM_CONTROLLER:
             try:
@@ -336,6 +341,12 @@ class RemoteServer:
                         self._send_json(200, room)
                     except Exception as exc:
                         self._send_json(502, {"available": False, "error": str(exc)})
+                    return
+                if parsed.path == "/api/v1/attendance":
+                    self._send_json(
+                        200,
+                        read_attendance_events(path=owner.attendance_path),
+                    )
                     return
                 if parsed.path.startswith("/api/v1/stream/"):
                     slot_id = parsed.path.rsplit("/", 1)[-1].upper()
@@ -523,6 +534,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--jpeg-quality", type=int, default=DEFAULT_JPEG_QUALITY)
     parser.add_argument("--token", default=os.environ.get("SMARTCAMPUS_REMOTE_TOKEN", ""))
     parser.add_argument(
+        "--attendance-path",
+        type=Path,
+        default=default_attendance_path(),
+    )
+    parser.add_argument(
         "--tuya-env-file",
         type=Path,
         default=Path("~/.config/smartcampus/tuya.env"),
@@ -545,6 +561,7 @@ def main() -> int:
         preview_fps=args.preview_fps,
         jpeg_quality=args.jpeg_quality,
         token=args.token,
+        attendance_path=args.attendance_path.expanduser(),
         tuya_env_file=args.tuya_env_file.expanduser(),
         room_automation_path=args.room_automation_path.expanduser(),
     )

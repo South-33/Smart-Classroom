@@ -156,6 +156,68 @@ def test_open_mode_restores_saved_setup_for_any_inside_presence(tmp_path) -> Non
     assert room.snapshot()["eligible"] is True
 
 
+def test_arrival_can_be_configured_to_do_nothing(tmp_path) -> None:
+    current = {"value": status()}
+    controller = FakeController()
+    room = automation(
+        tmp_path,
+        controller,
+        current,
+        empty_minutes=0,
+        access_mode="open",
+        arrival_action="nothing",
+    )
+    room.tick(now=0)
+    room.tick(now=3)
+    controller.actions.clear()
+
+    current["value"] = status(live_total=1)
+    room.tick(now=4)
+
+    assert controller.actions == []
+    assert room.snapshot()["eligible"] is True
+
+
+def test_arrival_can_apply_a_fixed_setup(tmp_path) -> None:
+    current = {"value": status()}
+    controller = FakeController()
+    room = automation(
+        tmp_path,
+        controller,
+        current,
+        empty_minutes=0,
+        access_mode="open",
+        arrival_action="preset",
+        arrival_setup={
+            "front_light": False,
+            "back_light": True,
+            "ac_power": True,
+            "ac_temperature": 24,
+            "ac_mode": "cool",
+            "ac_fan": "high",
+        },
+    )
+    room.tick(now=0)
+    room.tick(now=3)
+    controller.actions.clear()
+
+    current["value"] = status(live_total=1)
+    room.tick(now=4)
+
+    assert controller.actions == [
+        {"target": "light", "load": "front", "state": False},
+        {"target": "light", "load": "back", "state": True},
+        {
+            "target": "ac",
+            "power": True,
+            "temperature": 24,
+            "mode": "cool",
+            "fan": "high",
+        },
+    ]
+    assert room.snapshot()["last_action"] == "arrival setup applied"
+
+
 def test_passage_ledger_keeps_room_active_after_tracks_go_offscreen(tmp_path) -> None:
     current = {"value": status(live_total=1, ledger_total=1)}
     controller = FakeController()
@@ -303,3 +365,4 @@ def test_old_arrival_policies_migrate_to_access_modes() -> None:
         _validated_policy({"arrival_trigger": "known"}).access_mode
         == "recognized_only"
     )
+    assert _validated_policy({}).arrival_action == "restore"
