@@ -95,3 +95,9 @@ export interface RecordingsPayload extends UnknownRecord {
   recordings?: RecordingItem[];
   error?: string;
 }
+
+export interface RecordingFocus extends UnknownRecord {
+  primary_camera?: "A" | "B" | string;
+  at_seconds?: number;
+  reason?: string;
+}

@@ -90,6 +90,82 @@ def test_selected_recording_decodes_one_bounded_preview(tmp_path) -> None:
     assert item.at_seconds == pytest.approx(0.75, abs=0.26)
 
 
+def test_event_focus_prefers_passage_arrival_without_decoding_video(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    # An intentionally non-video B file is enough here: focus selection reads
+    # exact saved sample metadata and must not decode either recording.
+    (session / "camera_b.mp4").write_bytes(b"not-a-video")
+    manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
+    manifest["videos"]["B"] = "camera_b.mp4"
+    manifest["samples_file"] = "samples.jsonl"
+    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (session / "samples.jsonl").write_text(
+        json.dumps(
+            {
+                "sample_index": 4,
+                "tracks": {
+                    "A": {"tracks": [{"bbox": [0, 0, 20, 20], "pose_keypoints": None}]},
+                    "B": {"tracks": [{"bbox": [0, 0, 30, 30], "pose_keypoints": [[1, 1, 0.9]]}]},
+                    "passage": {
+                        "last_event": {
+                            "event_id": "event-1",
+                            "source": {"slot_id": "A"},
+                            "arrival": {"slot_id": "B"},
+                        }
+                    },
+                },
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        focus = library.focus(session.name)
+    finally:
+        library.close()
+
+    assert focus == {
+        "primary_camera": "B",
+        "at_seconds": pytest.approx(1.0),
+        "reason": "passage_arrival",
+    }
+
+
+def test_event_focus_falls_back_to_camera_with_stronger_saved_activity(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    (session / "camera_b.mp4").write_bytes(b"not-a-video")
+    manifest = json.loads((session / "manifest.json").read_text(encoding="utf-8"))
+    manifest["videos"]["B"] = "camera_b.mp4"
+    manifest["samples_file"] = "samples.jsonl"
+    (session / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (session / "samples.jsonl").write_text(
+        json.dumps(
+            {
+                "sample_index": 5,
+                "tracks": {
+                    "A": {"tracks": [{"bbox": [0, 0, 10, 10], "pose_keypoints": None}]},
+                    "B": {"tracks": [{"bbox": [0, 0, 80, 80], "pose_keypoints": [[1, 1, 0.9]]}]},
+                    "passage": {"last_event": None},
+                },
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        focus = library.focus(session.name)
+    finally:
+        library.close()
+
+    assert focus["primary_camera"] == "B"
+    assert focus["at_seconds"] == pytest.approx(1.25)
+    assert focus["reason"] == "activity"
+
+
 def test_recording_paths_cannot_escape_library(tmp_path) -> None:
     _make_recording(tmp_path)
     library = RecordingLibrary(root=tmp_path)

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass
+import json
 from pathlib import Path
 import re
 import threading
@@ -17,6 +19,8 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 MAX_THUMBNAIL_WIDTH = 640
 JPEG_QUALITY = 70
+MAX_FOCUS_SAMPLES = 1_200
+FOCUS_CACHE_SIZE = 64
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,10 +55,14 @@ class RecordingLibrary:
         self._next_frame_index = 0
         self._capture_fps = 0.0
         self._capture_frames = 0
+        self._focus_lock = threading.Lock()
+        self._focus_cache: OrderedDict[tuple[str, int, int, int, int], dict[str, Any]] = OrderedDict()
 
     def close(self) -> None:
         with self._decoder_lock:
             self._close_capture()
+        with self._focus_lock:
+            self._focus_cache.clear()
 
     def root(self) -> Path:
         if self._explicit_root is not None:
@@ -171,6 +179,174 @@ class RecordingLibrary:
                 width=int(width),
                 height=int(height),
             )
+
+    def focus(self, session_id: str) -> dict[str, Any]:
+        """Return the most useful camera/time for one selected recording.
+
+        This is deliberately lazy. The day catalog only reads manifests; the
+        exact per-sample metadata is inspected only after a user selects one
+        event/context clip. No video is decoded to make this choice.
+        """
+        session_dir, manifest = self._session(session_id)
+        videos = manifest.get("videos")
+        videos = videos if isinstance(videos, Mapping) else {}
+        available: list[str] = []
+        for slot in ("A", "B"):
+            try:
+                self._video_path(session_dir, manifest, slot)
+            except FileNotFoundError:
+                continue
+            available.append(slot)
+        default_slot = available[0] if available else "A"
+
+        metadata = manifest.get("metadata")
+        metadata = metadata if isinstance(metadata, Mapping) else {}
+        retention_class = str(metadata.get("retention_class") or "background")
+        if retention_class not in {"event", "context"}:
+            return {
+                "primary_camera": default_slot,
+                "at_seconds": 0.0,
+                "reason": "default",
+            }
+
+        samples_name = str(manifest.get("samples_file") or "samples.jsonl").strip()
+        if not samples_name or Path(samples_name).name != samples_name:
+            return {
+                "primary_camera": default_slot,
+                "at_seconds": 0.0,
+                "reason": "default",
+            }
+        samples_path = (session_dir / samples_name).resolve()
+        if samples_path.parent != session_dir or not samples_path.is_file():
+            return {
+                "primary_camera": default_slot,
+                "at_seconds": 0.0,
+                "reason": "default",
+            }
+
+        try:
+            manifest_stat = (session_dir / "manifest.json").stat()
+            samples_stat = samples_path.stat()
+            cache_key = (
+                session_dir.name,
+                int(manifest_stat.st_mtime_ns),
+                int(manifest_stat.st_size),
+                int(samples_stat.st_mtime_ns),
+                int(samples_stat.st_size),
+            )
+        except OSError:
+            cache_key = (session_dir.name, 0, 0, 0, 0)
+        with self._focus_lock:
+            cached = self._focus_cache.get(cache_key)
+            if cached is not None:
+                self._focus_cache.move_to_end(cache_key)
+                return dict(cached)
+
+        linked_event_ids = {
+            str(value)
+            for value in (metadata.get("linked_event_ids") or [])
+            if str(value).strip()
+        }
+        source_fps = max(0.0, _number(manifest.get("target_fps"), 0.0))
+        scores = {"A": 0.0, "B": 0.0}
+        strongest_sample = {"A": (0.0, 0), "B": (0.0, 0)}
+        passage_choice: tuple[int, int, str, str] | None = None
+
+        try:
+            with samples_path.open("r", encoding="utf-8") as samples:
+                for line_index, line in enumerate(samples):
+                    if line_index >= MAX_FOCUS_SAMPLES:
+                        break
+                    try:
+                        sample = json.loads(line)
+                    except (json.JSONDecodeError, TypeError):
+                        continue
+                    if not isinstance(sample, Mapping):
+                        continue
+                    try:
+                        sample_index = int(sample.get("sample_index") or line_index)
+                    except (TypeError, ValueError):
+                        continue
+                    tracks = sample.get("tracks")
+                    tracks = tracks if isinstance(tracks, Mapping) else {}
+
+                    passage = tracks.get("passage")
+                    passage = passage if isinstance(passage, Mapping) else {}
+                    last_event = passage.get("last_event")
+                    if isinstance(last_event, Mapping):
+                        event_id = str(last_event.get("event_id") or "").strip()
+                        event_matches = bool(linked_event_ids) and event_id in linked_event_ids
+                        if event_matches:
+                            arrival = last_event.get("arrival")
+                            arrival = arrival if isinstance(arrival, Mapping) else {}
+                            source = last_event.get("source")
+                            source = source if isinstance(source, Mapping) else {}
+                            arrival_slot = str(arrival.get("slot_id") or "").upper()
+                            source_slot = str(source.get("slot_id") or "").upper()
+                            candidate_slot = arrival_slot if arrival_slot in available else source_slot
+                            if candidate_slot in available:
+                                priority = 2 if arrival_slot == candidate_slot else 1
+                                candidate = (
+                                    priority,
+                                    -sample_index,
+                                    candidate_slot,
+                                    "passage_arrival" if priority == 2 else "passage_source",
+                                )
+                                if passage_choice is None or candidate > passage_choice:
+                                    passage_choice = candidate
+                                if priority == 2:
+                                    break
+
+                    for slot in ("A", "B"):
+                        slot_payload = tracks.get(slot)
+                        slot_payload = slot_payload if isinstance(slot_payload, Mapping) else {}
+                        slot_tracks = slot_payload.get("tracks")
+                        slot_tracks = slot_tracks if isinstance(slot_tracks, list) else []
+                        sample_score = 0.0
+                        for track in slot_tracks:
+                            if not isinstance(track, Mapping):
+                                continue
+                            sample_score += 1.0
+                            if track.get("pose_keypoints"):
+                                sample_score += 3.0
+                            if str(track.get("decision_status") or "") == "accepted":
+                                sample_score += 0.5
+                            bbox = track.get("bbox")
+                            if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+                                try:
+                                    width = max(0.0, float(bbox[2]) - float(bbox[0]))
+                                    height = max(0.0, float(bbox[3]) - float(bbox[1]))
+                                    sample_score += min(2.0, width * height / 100_000.0)
+                                except (TypeError, ValueError):
+                                    pass
+                        scores[slot] += sample_score
+                        if sample_score > strongest_sample[slot][0]:
+                            strongest_sample[slot] = (sample_score, sample_index)
+        except OSError:
+            pass
+
+        if passage_choice is not None:
+            _, negative_index, primary_slot, reason = passage_choice
+            sample_index = -negative_index
+        else:
+            primary_slot = max(
+                available or [default_slot],
+                key=lambda value: (scores.get(value, 0.0), value == default_slot),
+            )
+            sample_index = strongest_sample.get(primary_slot, (0.0, 0))[1]
+            reason = "activity" if scores.get(primary_slot, 0.0) > 0.0 else "default"
+
+        result = {
+            "primary_camera": primary_slot,
+            "at_seconds": round(sample_index / source_fps, 3) if source_fps > 0.0 else 0.0,
+            "reason": reason,
+        }
+        with self._focus_lock:
+            self._focus_cache[cache_key] = dict(result)
+            self._focus_cache.move_to_end(cache_key)
+            while len(self._focus_cache) > FOCUS_CACHE_SIZE:
+                self._focus_cache.popitem(last=False)
+        return result
 
     def _open_capture(self, path: Path, key: tuple[str, str]) -> None:
         self._close_capture()

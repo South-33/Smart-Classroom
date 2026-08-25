@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, recordingFrame } from "../api";
-import type { RecordingItem, RecordingsPayload } from "../types";
+import type { RecordingFocus, RecordingItem, RecordingsPayload } from "../types";
 
 type Slot = "A" | "B";
+type RecordingFilter = "all" | "event" | "context" | "background";
 
 const REVIEW_FPS_CAP = 8;
 
@@ -21,6 +22,18 @@ function formatClock(value?: string): string {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
+  }).format(date);
+}
+
+function formatDayLabel(value: string): string {
+  if (value === localDateValue()) return "Today";
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) return value;
+  const date = new Date(year, month - 1, day);
+  return new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   }).format(date);
 }
 
@@ -81,6 +94,7 @@ function recordingError(error: unknown): string {
 
 export function RecordingsPage({ active }: { active: boolean }) {
   const [date, setDate] = useState(localDateValue);
+  const [filter, setFilter] = useState<RecordingFilter>("all");
   const [payload, setPayload] = useState<RecordingsPayload | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [slot, setSlot] = useState<Slot>("A");
@@ -93,12 +107,20 @@ export function RecordingsPage({ active }: { active: boolean }) {
   const [viewerBusy, setViewerBusy] = useState(false);
   const catalogRequest = useRef(0);
   const frameRequest = useRef(0);
+  const focusRequest = useRef(0);
   const positionRef = useRef(0);
   const autoDaySelected = useRef(false);
+  const dateInputRef = useRef<HTMLInputElement>(null);
 
   const recordings = useMemo(
     () => (Array.isArray(payload?.recordings) ? payload.recordings : []),
     [payload],
+  );
+  const filteredRecordings = useMemo(
+    () => filter === "all"
+      ? recordings
+      : recordings.filter((item) => item.retention_class === filter),
+    [filter, recordings],
   );
   const selected = useMemo(
     () => recordings.find((item) => item.session_id === selectedId) ?? null,
@@ -110,6 +132,13 @@ export function RecordingsPage({ active }: { active: boolean }) {
     bytes: recordings.reduce((sum, item) => sum + Math.max(0, item.payload_bytes ?? 0), 0),
     events: recordings.filter((item) => item.retention_class === "event").length,
   }), [recordings]);
+
+  useEffect(() => {
+    setSelectedId((current) => {
+      if (filteredRecordings.some((item) => item.session_id === current)) return current;
+      return (filteredRecordings.find((item) => item.playable) ?? filteredRecordings[0])?.session_id ?? "";
+    });
+  }, [filteredRecordings]);
 
   const loadCatalog = useCallback(async () => {
     const requestId = ++catalogRequest.current;
@@ -179,36 +208,67 @@ export function RecordingsPage({ active }: { active: boolean }) {
   }, []);
 
   useEffect(() => {
+    const requestId = ++focusRequest.current;
     setPlaying(false);
     positionRef.current = 0;
     setPosition(0);
     setDuration(Math.max(0, selected?.duration_seconds ?? 0));
     setViewerError(null);
-    if (!selected) {
-      setFrameSrc(null);
+    setFrameSrc(null);
+    if (!selected) return;
+
+    const available = (["A", "B"] as Slot[]).filter(
+      (camera) => selected.videos?.[camera] !== false,
+    );
+    const fallback = available.includes(slot) ? slot : (available[0] ?? "A");
+    if (!active || !selected.playable) {
+      setSlot(fallback);
       return;
     }
-    if (selected.videos?.[slot] === false) {
-      const other: Slot = slot === "A" ? "B" : "A";
-      if (selected.videos?.[other]) {
-        setSlot(other);
-        return;
+
+    const loadInitialFrame = async () => {
+      let camera = fallback;
+      let atSeconds = 0;
+      if (selected.retention_class === "event" || selected.retention_class === "context") {
+        try {
+          const focus = await apiGet<RecordingFocus>(
+            `/api/v1/recordings/${encodeURIComponent(selected.session_id)}/focus`,
+          );
+          if (focusRequest.current !== requestId) return;
+          const suggested = String(focus.primary_camera || "").toUpperCase();
+          if ((suggested === "A" || suggested === "B") && available.includes(suggested)) {
+            camera = suggested;
+          }
+          const suggestedTime = Number(focus.at_seconds);
+          if (Number.isFinite(suggestedTime) && suggestedTime >= 0) {
+            atSeconds = Math.min(suggestedTime, Math.max(0, selected.duration_seconds ?? suggestedTime));
+          }
+        } catch {
+          // Focus metadata is an enhancement. A recording remains usable if an
+          // older bridge cannot provide it or the sample metadata is missing.
+        }
       }
-    }
-    if (active && selected.playable) {
-      void showFrame(selected, slot, 0, true);
-    } else if (!selected.playable) {
-      setFrameSrc(null);
-    }
+      if (focusRequest.current !== requestId) return;
+      setSlot(camera);
+      positionRef.current = atSeconds;
+      setPosition(atSeconds);
+      await showFrame(selected, camera, atSeconds, true);
+    };
+
+    void loadInitialFrame();
+    return () => {
+      focusRequest.current += 1;
+      frameRequest.current += 1;
+    };
   }, [
     active,
     selected?.duration_seconds,
     selected?.playable,
+    selected?.retention_class,
     selected?.session_id,
     selected?.state,
     selected?.videos?.A,
     selected?.videos?.B,
-    slot,
     showFrame,
   ]);
 
@@ -261,25 +321,72 @@ export function RecordingsPage({ active }: { active: boolean }) {
     void showFrame(selected, slot, positionRef.current, true);
   };
 
+  const selectCamera = (camera: Slot) => {
+    if (camera === slot || !selected?.playable || selected.videos?.[camera] === false) return;
+    focusRequest.current += 1;
+    setPlaying(false);
+    setSlot(camera);
+    void showFrame(selected, camera, positionRef.current, true);
+  };
+
+  const openDatePicker = () => {
+    const input = dateInputRef.current;
+    if (!input) return;
+    try {
+      input.showPicker?.();
+    } catch {
+      input.focus();
+      input.click();
+    }
+  };
+
   return (
     <div className="page recordings-page compact-page">
       <div className="recordings-toolbar">
-        <label>
-          <span>Day</span>
-          <input
-            type="date"
-            value={date}
-            onChange={(event) => {
-              if (!event.target.value) return;
-              autoDaySelected.current = true;
-              setDate(event.target.value);
-              setPlaying(false);
-            }}
-          />
-        </label>
+        <div className="recordings-toolbar-main">
+          <div className="recordings-day-control">
+            <span>Day</span>
+            <button className="recordings-day-button" type="button" onClick={openDatePicker}>
+              <strong>{formatDayLabel(date)}</strong>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 1.5v2M12 1.5v2M2.5 5.25h11M3.5 3h9a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+              </svg>
+            </button>
+            <input
+              ref={dateInputRef}
+              className="recordings-native-date"
+              type="date"
+              aria-label="Recording day"
+              value={date}
+              onChange={(event) => {
+                if (!event.target.value) return;
+                autoDaySelected.current = true;
+                setDate(event.target.value);
+                setPlaying(false);
+              }}
+            />
+          </div>
+          <div className="segmented recordings-filter" aria-label="Recording type">
+            {([
+              ["all", "All"],
+              ["event", "Events"],
+              ["context", "Context"],
+              ["background", "Background"],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={filter === value ? "active" : ""}
+                onClick={() => setFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="recordings-summary">
           <strong>{summary.clips}</strong> clips
-          <span>{summary.events} event</span>
+          <span>{summary.events} event{summary.events === 1 ? "" : "s"}</span>
           <span>{formatDuration(summary.seconds)}</span>
           <span>{formatBytes(summary.bytes)}</span>
         </div>
@@ -290,11 +397,15 @@ export function RecordingsPage({ active }: { active: boolean }) {
       <div className="recordings-workspace">
         <aside className="recordings-browser" aria-label="Recordings for selected day">
           <div className="recordings-list-head">
-            <strong>{date === localDateValue() ? "Today" : date}</strong>
-            <span>{recordings.length ? `${recordings.length} clips` : "No clips"}</span>
+            <strong>{formatDayLabel(date)}</strong>
+            <span>
+              {filteredRecordings.length
+                ? `${filteredRecordings.length}${filter === "all" ? "" : ` of ${recordings.length}`} clips`
+                : "No clips"}
+            </span>
           </div>
           <div className="recordings-list">
-            {recordings.map((item) => (
+            {filteredRecordings.map((item) => (
               <button
                 key={item.session_id}
                 className={`recording-row ${selectedId === item.session_id ? "selected" : ""}`}
@@ -309,8 +420,12 @@ export function RecordingsPage({ active }: { active: boolean }) {
                 </span>
               </button>
             ))}
-            {!recordings.length && !catalogError && (
-              <div className="recordings-empty">No recordings were saved on this day.</div>
+            {!filteredRecordings.length && !catalogError && (
+              <div className="recordings-empty">
+                {recordings.length
+                  ? `No ${filter} recordings were saved on this day.`
+                  : "No recordings were saved on this day."}
+              </div>
             )}
           </div>
         </aside>
@@ -329,7 +444,7 @@ export function RecordingsPage({ active }: { active: boolean }) {
                       key={camera}
                       className={slot === camera ? "active" : ""}
                       disabled={selected.videos?.[camera] === false}
-                      onClick={() => setSlot(camera)}
+                      onClick={() => selectCamera(camera)}
                     >
                       {cameraLabel(selected, camera)}
                     </button>

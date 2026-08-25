@@ -364,6 +364,14 @@ class RemoteServer:
                     return
                 if parsed.path.startswith("/api/v1/recordings/"):
                     parts = parsed.path.strip("/").split("/")
+                    if len(parts) == 5 and parts[:3] == ["api", "v1", "recordings"] and parts[4] == "focus":
+                        try:
+                            self._send_json(200, owner.recordings.focus(parts[3]))
+                        except ValueError as exc:
+                            self._send_json(400, {"error": str(exc)})
+                        except FileNotFoundError as exc:
+                            self._send_json(404, {"error": str(exc)})
+                        return
                     if len(parts) == 6 and parts[:3] == ["api", "v1", "recordings"] and parts[4] == "frame":
                         session_id = parts[3]
                         slot_id = parts[5]
