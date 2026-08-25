@@ -1081,7 +1081,7 @@ class DesktopWindow(QMainWindow):
                     ("batch_model", "Model pipeline wall", "ms", "Exact process_model_batch wall covering detector, pose, tracking, recognition prepare/inline embed/resolve."),
                     ("batch_exposure", "Exposure observe · A+B", "ms", "Sum of both per-stream exposure/metering decisions on this batch."),
                     ("batch_preview_submit", "Preview queue submit · A+B", "ms", "Hot-path cost to hand the bounded preview to its latest-only worker; rendering/publish runs off-thread."),
-                    ("batch_recording_hotpath", "Recording prep + submit · A+B", "ms", "True 1080p→960×540 recording resize plus metadata/queue handoff for both cameras."),
+                    ("batch_recording_hotpath", "Recording handoff · A+B", "ms", "Hot-path lease/queue handoff only. The 1080p→960×540 recording resize and shared-memory publish run on the recording worker."),
                     ("passage", "Passage reconciliation", "ms", "Model-free doorway/handoff bookkeeping after recognition state."),
                     ("batch_other", "Other / instrumentation residual", "ms", "Exact hot-path remainder after the named partitions above. Growth here catches work that is otherwise invisible."),
                 ],
@@ -1129,8 +1129,8 @@ class DesktopWindow(QMainWindow):
                 "BACKGROUND PUBLISH + TELEMETRY",
                 [
                     ("preview", "Preview render + IPC", "ms", "Background preview worker; does not sit in the detector hot path."),
-                    ("recording_prepare_frame", "Recording resize / camera", "ms", "Per-camera 1080p→960×540 resize measurement. The exact A+B hot contribution is shown in Cycle Accounting."),
-                    ("recording_publish", "Recording IPC publish", "ms", "Latest-only recording worker shared-memory + metadata publication; off the engine hot path."),
+                    ("recording_prepare_frame", "Recording resize / camera", "ms", "Per-camera 1080p→960×540 resize on the latest-only recording worker; off the engine hot path."),
+                    ("recording_publish", "Recording worker batch", "ms", "Latest-only recording worker resize + shared-memory/metadata publication for the frames it harvested together; off the engine hot path."),
                     ("status", "Status snapshot publish", "ms", "Background JSON/status publisher; latest-only and intentionally off the hot path."),
                 ],
             ),
@@ -1965,7 +1965,7 @@ class DesktopWindow(QMainWindow):
             "stage_recording",
             f"{v(source_size_text)} source{SEP}{sec(f'{recorder_mode} {fps_text} FPS')}",
             f"source {v(_number(source_fps))} FPS{SEP}hot A+B {v(f'{recording_hot_cur:.1f}')} ms{SEP}"
-            f"resize {v(f'{recording_resize_cur:.1f}')} ms/cam{SEP}IPC worker {v(f'{recording_publish_cur:.1f}')} ms/frame"
+            f"resize {v(f'{recording_resize_cur:.1f}')} ms/cam{SEP}record worker {v(f'{recording_publish_cur:.1f}')} ms/batch"
             f"{SEP}drops {v(str(writer_drops))}{SEP}source age {v(source_age_text)} s",
         )
 
@@ -1979,7 +1979,7 @@ class DesktopWindow(QMainWindow):
         self._metric(
             "stage_background",
             f"preview {v(f'{preview_worker_cur:.1f}')} ms{SEP}status {v(f'{status_cur:.1f}')} ms",
-            f"record IPC {v(f'{recording_publish_cur:.1f}')} ms/frame{SEP}deferred Ada {v(f'{deferred_ada_cur:.1f}')} ms"
+            f"record worker {v(f'{recording_publish_cur:.1f}')} ms/batch{SEP}deferred Ada {v(f'{deferred_ada_cur:.1f}')} ms"
             f"{SEP}enrollment {v(f'{enrollment_cur:.1f}')} ms{SEP}remote JPEG A/B {v(f'{remote_a:.1f}')}/{v(f'{remote_b:.1f}')} ms"
             f"{SEP}{sec('off hot path / detector-idle only')}",
         )

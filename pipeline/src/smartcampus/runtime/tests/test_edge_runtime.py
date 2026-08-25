@@ -8,6 +8,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
+import cv2
 import numpy as np
 
 from smartcampus.person.ultralytics_batched import UltralyticsBatchedByteTracker
@@ -614,6 +615,71 @@ def test_recording_metadata_is_built_on_publisher_thread(tmp_path: Path) -> None
         assert payload_threads and payload_threads[0] != caller_thread
     finally:
         publisher.close()
+
+
+def test_recording_resize_runs_off_caller_thread_and_releases_frame_lease(tmp_path: Path) -> None:
+    prepared_threads: list[int] = []
+    publisher = RecordingPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        max_width=6,
+        max_height=4,
+        prepare_timing_callback=lambda _value: prepared_threads.append(threading.get_ident()),
+    )
+    caller_thread = threading.get_ident()
+    source = np.arange(8 * 12 * 3, dtype=np.uint8).reshape(8, 12, 3)
+    released = threading.Event()
+    lease = FrameLease(source, released.set)
+    published_frames: list[np.ndarray] = []
+
+    def publish(frame, *, frame_index, captured_at_ns, metadata):
+        published_frames.append(frame.copy())
+
+    publisher.writers["A"].publish = publish  # type: ignore[method-assign]
+    publisher.start()
+    try:
+        publisher.submit(
+            RecordingPublishItem(
+                slot_id="A",
+                frame_index=1,
+                captured_at=1.0,
+                frame=source,
+                source_frame_size=(12, 8),
+                snapshots=(),
+                lease=lease,
+            )
+        )
+        assert released.wait(timeout=1.0)
+        deadline = time.monotonic() + 1.0
+        while not published_frames and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+        expected = cv2.resize(source, (6, 4), interpolation=cv2.INTER_AREA)
+        assert len(published_frames) == 1
+        np.testing.assert_array_equal(published_frames[0], expected)
+        assert prepared_threads and prepared_threads[0] != caller_thread
+    finally:
+        publisher.close()
+
+
+def test_recording_latest_only_queue_releases_replaced_and_closed_leases(tmp_path: Path) -> None:
+    publisher = RecordingPublisher(("A",), ipc_dir=tmp_path)
+    released: list[int] = []
+    frame1 = np.zeros((4, 6, 3), dtype=np.uint8)
+    frame2 = np.ones((4, 6, 3), dtype=np.uint8)
+    lease1 = FrameLease(frame1, lambda: released.append(1))
+    lease2 = FrameLease(frame2, lambda: released.append(2))
+
+    publisher.submit(
+        RecordingPublishItem("A", 1, 1.0, frame1, (6, 4), (), lease=lease1)
+    )
+    publisher.submit(
+        RecordingPublishItem("A", 2, 2.0, frame2, (6, 4), (), lease=lease2)
+    )
+    assert released == [1]
+
+    publisher.close()
+    assert released == [1, 2]
 
 
 def test_prepared_detector_content_removes_letterbox_without_cropping_camera() -> None:

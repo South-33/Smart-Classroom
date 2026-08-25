@@ -38,7 +38,7 @@ from ..passage.logic import (
     TrackObservation,
     doorway_position_from_image,
 )
-from .preview_publish import PreviewItem, PreviewPublisher, prepared_detector_content, resize_preview
+from .preview_publish import PreviewItem, PreviewPublisher, prepared_detector_content
 from .recording_publish import RecordingPublishItem, RecordingPublisher
 from .recognition import PreparedRecognition, RecognitionPipeline, RecognitionSnapshot
 from .scheduler import FramePacket, LatestFrameScheduler
@@ -674,6 +674,7 @@ class ProductionEngine:
             max_width=RECORDING_MAX_WIDTH,
             max_height=RECORDING_MAX_HEIGHT,
             timing_callback=lambda value: self.global_metrics.add("recording_publish_ms", value),
+            prepare_timing_callback=lambda value: self.global_metrics.add("recording_prepare_ms", value),
         )
         self.recording_preview.start()
         self.control = ControlServer(
@@ -977,33 +978,23 @@ class ProductionEngine:
                 batch_preview_submit_ms += (
                     time.perf_counter() - preview_submit_started
                 ) * 1000.0
-                # Recording gets a genuinely higher-detail source than the
-                # 640-wide detector/display preview.  A 1920x1080 camera frame
-                # halves cleanly to 960x540 on the Orin in well under 1 ms in
-                # the measured steady state.  Do this one resize while the
-                # borrowed camera pixels are still valid, then hand the owned
-                # result to a latest-only publisher so shared-memory I/O and
-                # metadata serialization remain off the inference thread.
+                # Recording keeps the genuinely higher-detail 1080p source,
+                # but the 960x540 resize no longer belongs on the inference
+                # thread. The active batch already pins these camera pixels;
+                # give the latest-only recording worker one extra reference so
+                # it can resize and publish in parallel with the model work.
                 assert self.recording_preview is not None
                 recording_hotpath_started = time.perf_counter()
-                recording_started = recording_hotpath_started
-                recording_frame, _recording_scale = resize_preview(
-                    packet.frame,
-                    max_width=RECORDING_MAX_WIDTH,
-                    max_height=RECORDING_MAX_HEIGHT,
-                )
-                self.global_metrics.add(
-                    "recording_prepare_ms",
-                    (time.perf_counter() - recording_started) * 1000.0,
-                )
+                recording_lease = packet.retain()
                 self.recording_preview.submit(
                     RecordingPublishItem(
                         slot_id=packet.slot_id,
                         frame_index=packet.frame_index,
                         captured_at=packet.captured_at,
-                        frame=recording_frame,
+                        frame=packet.frame,
                         source_frame_size=(packet.frame.shape[1], packet.frame.shape[0]),
                         snapshots=tuple(snapshots),
+                        lease=recording_lease,
                     )
                 )
                 batch_recording_hotpath_ms += (

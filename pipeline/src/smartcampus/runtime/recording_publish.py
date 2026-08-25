@@ -8,6 +8,8 @@ from typing import Callable
 
 import numpy as np
 
+from ..cameras.frame_lease import FrameLease
+from .preview_publish import resize_preview
 from .recognition import RecognitionSnapshot
 from .recording_ipc import RecordingStreamWriter
 
@@ -20,13 +22,20 @@ class RecordingPublishItem:
     frame: np.ndarray
     source_frame_size: tuple[int, int]
     snapshots: tuple[RecognitionSnapshot, ...]
+    lease: FrameLease | None = None
+
+    def release(self) -> None:
+        if self.lease is not None:
+            self.lease.release()
 
 
 class RecordingPublisher:
     """Latest-only publisher for clean, higher-detail recorder frames.
 
-    The engine gives this worker an already-owned resized frame.  Shared-memory
-    copying and metadata serialization therefore stay off the inference thread.
+    The engine gives this worker a borrowed clean camera frame while the same
+    frame is already pinned for the active inference batch. The 960x540 resize,
+    shared-memory copy, and metadata serialization all happen here, so recorder
+    quality stays unchanged without extending the normal inference hot path.
     """
 
     def __init__(
@@ -37,9 +46,13 @@ class RecordingPublisher:
         max_width: int = 960,
         max_height: int = 540,
         timing_callback: Callable[[float], None] | None = None,
+        prepare_timing_callback: Callable[[float], None] | None = None,
     ) -> None:
         self.slot_ids = slot_ids
+        self.max_width = int(max_width)
+        self.max_height = int(max_height)
         self.timing_callback = timing_callback
+        self.prepare_timing_callback = prepare_timing_callback
         self.writers = {
             slot_id: RecordingStreamWriter(
                 slot_id,
@@ -70,19 +83,28 @@ class RecordingPublisher:
             return self._error
 
     def submit(self, item: RecordingPublishItem) -> None:
+        replaced: RecordingPublishItem | None = None
         with self._condition:
             if self._stop:
+                item.release()
                 return
+            replaced = self._latest.get(item.slot_id)
             self._latest[item.slot_id] = item
             self._condition.notify()
+        if replaced is not None:
+            replaced.release()
 
     def close(self) -> None:
+        pending: list[RecordingPublishItem]
         with self._condition:
             self._stop = True
+            pending = list(self._latest.values())
             self._latest = {}
             self._condition.notify_all()
         if self._thread.ident is not None:
             self._thread.join(timeout=2.0)
+        for item in pending:
+            item.release()
         for writer in self.writers.values():
             writer.close()
 
@@ -100,8 +122,18 @@ class RecordingPublisher:
             started = time.perf_counter()
             for item in items.values():
                 try:
-                    self.writers[item.slot_id].publish(
+                    prepare_started = time.perf_counter()
+                    recording_frame, _scale = resize_preview(
                         item.frame,
+                        max_width=self.max_width,
+                        max_height=self.max_height,
+                    )
+                    if self.prepare_timing_callback is not None:
+                        self.prepare_timing_callback(
+                            (time.perf_counter() - prepare_started) * 1000.0
+                        )
+                    self.writers[item.slot_id].publish(
+                        recording_frame,
                         frame_index=item.frame_index,
                         captured_at_ns=int(item.captured_at * 1_000_000_000),
                         metadata={
@@ -113,6 +145,8 @@ class RecordingPublisher:
                     with self._error_lock:
                         self._error = f"{type(exc).__name__}: {exc}"
                     continue
+                finally:
+                    item.release()
                 self.last_frame_indices[item.slot_id] = item.frame_index
             if self.timing_callback is not None:
                 self.timing_callback((time.perf_counter() - started) * 1000.0)
