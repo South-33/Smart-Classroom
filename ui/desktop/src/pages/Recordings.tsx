@@ -7,8 +7,6 @@ import {
   mergedCoverageSeconds,
   recordingStartMs,
   resolveTimelineTime,
-  timelineEventBadge,
-  timelineEventSummary,
   type TimelineEvent,
   type TimelineSegment,
 } from "../lib/recordingTimeline";
@@ -104,6 +102,34 @@ function cameraLabel(item: RecordingItem | null, slot: "A" | "B"): string {
   return slot === "A" ? "Inside" : "Outside";
 }
 
+function eventPeriodLabel(valueMs: number): string {
+  const hour = new Date(valueMs).getHours();
+  if (hour < 12) return "Morning";
+  if (hour < 17) return "Afternoon";
+  return "Evening";
+}
+
+function eventPrimaryLabel(event: TimelineEvent): string {
+  if (event.knownLabels.length) return event.knownLabels.slice(0, 2).join(", ");
+  if (event.peakPeople <= 0) return "Activity";
+  return `${event.peakPeople} ${event.peakPeople === 1 ? "person" : "people"}`;
+}
+
+function eventLocationLabel(event: TimelineEvent): string {
+  if (event.cameraA && event.cameraB) return "Inside + Outside";
+  if (event.cameraA) return "Inside";
+  if (event.cameraB) return "Outside";
+  return "Doorway";
+}
+
+function eventSignalLabel(event: TimelineEvent): string | null {
+  if (event.entries && !event.exits) return "Entry";
+  if (event.exits && !event.entries) return "Exit";
+  if (event.knownLabels.length) return "Known";
+  if (event.unconfirmedPassages > 0) return "Review";
+  return null;
+}
+
 export function RecordingsPage({
   active,
   showBoxes,
@@ -142,6 +168,8 @@ export function RecordingsPage({
   const initializedDate = useRef("");
   const dateInputRef = useRef<HTMLInputElement>(null);
   const filterMenuRef = useRef<HTMLDivElement>(null);
+  const seekingRef = useRef(false);
+  const resumeAfterSeekRef = useRef(false);
 
   const recordings = useMemo(
     () => (Array.isArray(payload?.recordings) ? payload.recordings : []),
@@ -182,10 +210,17 @@ export function RecordingsPage({
     });
   }, [cameraFilter, events, passageFilter, personFilter, timeFrom, timeTo]);
 
-  const selectedEvent = useMemo(
-    () => events.find((event) => event.id === selectedEventId) ?? null,
-    [events, selectedEventId],
-  );
+  const groupedFilteredEvents = useMemo(() => {
+    const groups: Array<{ label: string; events: TimelineEvent[] }> = [];
+    for (const event of filteredEvents) {
+      const label = eventPeriodLabel(event.startMs);
+      const current = groups[groups.length - 1];
+      if (current?.label === label) current.events.push(event);
+      else groups.push({ label, events: [event] });
+    }
+    return groups;
+  }, [filteredEvents]);
+
   const currentSegment = useMemo(
     () => containingTimelineSegment(segments, positionMs),
     [positionMs, segments],
@@ -399,19 +434,32 @@ export function RecordingsPage({
     setTimeTo("");
   };
 
-  const commitSeek = () => {
-    setPlaying(false);
-    setSelectedEventId("");
-    void showAt(positionRef.current, "nearest");
+  const beginSeek = () => {
+    if (seekingRef.current) return;
+    seekingRef.current = true;
+    resumeAfterSeekRef.current = playing;
+    if (playing) setPlaying(false);
   };
 
-  const jumpBy = (seconds: number) => {
+  const commitSeek = async () => {
+    if (!seekingRef.current) return;
+    const resume = resumeAfterSeekRef.current;
+    seekingRef.current = false;
+    resumeAfterSeekRef.current = false;
+    setSelectedEventId("");
+    const shown = await showAt(positionRef.current, "nearest");
+    if (resume && shown) setPlaying(true);
+  };
+
+  const jumpBy = async (seconds: number) => {
     const nextMs = Math.max(timelineStartMs, Math.min(timelineEndMs, positionRef.current + seconds * 1000));
-    setPlaying(false);
+    const resume = playing;
+    if (resume) setPlaying(false);
     setSelectedEventId("");
     positionRef.current = nextMs;
     setPositionMs(nextMs);
-    void showAt(nextMs, "nearest");
+    const shown = await showAt(nextMs, "nearest");
+    if (resume && shown) setPlaying(true);
   };
 
   const openDatePicker = () => {
@@ -454,7 +502,7 @@ export function RecordingsPage({
 
   return (
     <div className="page recordings-page compact-page">
-      <div className="recordings-toolbar">
+      <div className="recordings-toolbar" ref={filterMenuRef}>
         <div className="recordings-toolbar-main">
           <div className="recordings-day-control">
             <span>Day</span>
@@ -481,7 +529,7 @@ export function RecordingsPage({
             />
           </div>
 
-          <div className="recordings-filter-menu" ref={filterMenuRef}>
+          <div className="recordings-filter-menu">
             <button
               className={`recordings-filter-button ${filtersOpen || filtersActive ? "active" : ""}`}
               type="button"
@@ -569,23 +617,31 @@ export function RecordingsPage({
       <div className="recordings-workspace">
         <aside className="recordings-browser" aria-label="Events for selected day">
           <div className="recordings-list-head">
-            <strong>Events</strong>
+            <strong>Moments</strong>
             <span>{filteredEvents.length}{filteredEvents.length === events.length ? "" : ` of ${events.length}`}</span>
           </div>
           <div className="recordings-list">
-            {filteredEvents.map((event) => (
-              <button
-                key={event.id}
-                className={`recording-row ${selectedEventId === event.id ? "selected" : ""}`}
-                onClick={() => void jumpToEvent(event)}
-              >
-                <span className="recording-row-main">
-                  <strong>{formatClock(event.startMs)}</strong>
-                  <span className="recording-row-description">{timelineEventSummary(event)}</span>
-                  <small>{formatDuration((event.endMs - event.startMs) / 1000)}</small>
-                </span>
-                <span className="recording-kind kind-event">{timelineEventBadge(event)}</span>
-              </button>
+            {groupedFilteredEvents.map((group) => (
+              <div className="recordings-event-group" key={group.label}>
+                <div className="recordings-event-group-label">{group.label}</div>
+                {group.events.map((event) => {
+                  const signal = eventSignalLabel(event);
+                  return (
+                    <button
+                      key={event.id}
+                      className={`recording-row ${selectedEventId === event.id ? "selected" : ""} ${signal ? "has-signal" : ""}`}
+                      onClick={() => void jumpToEvent(event)}
+                    >
+                      <span className="recording-row-time">{formatClock(event.startMs)}</span>
+                      <span className="recording-row-main">
+                        <strong>{eventPrimaryLabel(event)}</strong>
+                        <small>{eventLocationLabel(event)} / {formatDuration((event.endMs - event.startMs) / 1000)}</small>
+                      </span>
+                      {signal ? <span className={`recording-signal signal-${signal.toLowerCase()}`}>{signal}</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
             ))}
             {!filteredEvents.length && !catalogError ? (
               <div className="recordings-empty">
@@ -640,8 +696,8 @@ export function RecordingsPage({
                   >
                     {playing ? "Pause" : "Play"}
                   </button>
-                  <button type="button" onClick={() => jumpBy(-10)} aria-label="Back 10 seconds">−10s</button>
-                  <button type="button" onClick={() => jumpBy(10)} aria-label="Forward 10 seconds">+10s</button>
+                  <button type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds">−10s</button>
+                  <button type="button" onClick={() => void jumpBy(10)} aria-label="Forward 10 seconds">+10s</button>
                 </div>
                 <span className="recording-current-time">{formatClock(positionMs || timelineStartMs)}</span>
                 <div className="recording-day-timeline">
@@ -680,8 +736,12 @@ export function RecordingsPage({
                       positionRef.current = nextMs;
                       setPositionMs(nextMs);
                     }}
-                    onPointerUp={commitSeek}
-                    onKeyUp={commitSeek}
+                    onPointerDown={beginSeek}
+                    onPointerUp={() => void commitSeek()}
+                    onPointerCancel={() => void commitSeek()}
+                    onKeyDown={beginSeek}
+                    onKeyUp={() => void commitSeek()}
+                    onBlur={() => void commitSeek()}
                   />
                 </div>
                 <span className="recording-end-time">{formatClock(timelineEndMs)}</span>
