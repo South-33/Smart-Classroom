@@ -73,7 +73,6 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
     setWorking(true);
     try {
       await sendControl("identity.set_enabled", { label, enabled });
-      setMessage(`${label} is now ${enabled ? "active" : "inactive"}.`);
     } catch (reason) {
       pendingIdentityState.current.delete(label);
       setRows((current) => current.map((row) => row.label === label ? { ...row, enabled: !enabled } : row));

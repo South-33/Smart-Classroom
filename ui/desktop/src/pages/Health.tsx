@@ -1,4 +1,4 @@
-import { captureMetric, fmt, fmtMetric, metric, number, record, text } from "../lib/data";
+import { captureMetric, duration, fmt, fmtMetric, metric, number, record, text } from "../lib/data";
 import type { MetricWindow, SmartCampusStatus } from "../types";
 
 type Detail = { label: string; value: string };
@@ -66,12 +66,34 @@ function PipelineMetric({
   );
 }
 
-function Resource({ label, value, detail, state = "" }: { label: string; value: string; detail?: string; state?: string }) {
+function Resource({
+  label,
+  value,
+  detail,
+  state = "",
+  details = [],
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  state?: string;
+  details?: Detail[];
+}) {
   return (
-    <div className={`resource-stat ${state}`}>
+    <div className={`resource-stat ${state}`} tabIndex={0}>
       <span>{label}</span>
       <strong>{value}</strong>
       {detail && <small>{detail}</small>}
+      {details.length > 0 && (
+        <div className="pipeline-hover">
+          <div className="pipeline-hover-title">{label}</div>
+          {details.map((item) => (
+            <div className="pipeline-hover-row" key={`${label}-${item.label}`}>
+              <span>{item.label}</span><strong>{item.value}</strong>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -131,6 +153,24 @@ export function HealthPage({ status, statusError }: { status: SmartCampusStatus 
   const memoryTotal = number(health.memory_total_bytes);
   const memoryPct = memoryTotal > 0 ? memoryUsed / memoryTotal * 100 : null;
   const gpuTemp = typeof health.gpu_temp_c === "number" ? health.gpu_temp_c : null;
+  const cpuTemp = typeof health.cpu_temp_c === "number" ? health.cpu_temp_c : null;
+  const boardPower = typeof health.board_power_w === "number" ? health.board_power_w : null;
+  const swapUsed = number(health.swap_used_bytes);
+  const swapTotal = number(health.swap_total_bytes);
+  const memAvail = number(health.memory_available_bytes);
+  const engineRss = number(health.process_rss_bytes);
+  const cudaAlloc = number(health.pytorch_cuda_allocated_bytes);
+  const cudaPeak = number(health.pytorch_cuda_peak_allocated_bytes);
+  const services = record(resources.services);
+  const coreCount = Array.isArray(cpu.cores) && cpu.cores.length > 0 ? cpu.cores.length : 6;
+  const engineSvc = record(services.engine);
+  const terminalSvc = record(services.terminal);
+  const recorderSvc = record(services.recorder);
+  const remoteSvc = record(services.remote);
+  const engineCpuPct = typeof engineSvc.cpu_percent === "number" ? engineSvc.cpu_percent / coreCount : null;
+  const terminalCpuPct = typeof terminalSvc.cpu_percent === "number" ? terminalSvc.cpu_percent / coreCount : null;
+  const recorderCpuPct = typeof recorderSvc.cpu_percent === "number" ? recorderSvc.cpu_percent / coreCount : null;
+  const remoteCpuPct = typeof remoteSvc.cpu_percent === "number" ? remoteSvc.cpu_percent / coreCount : null;
   const inside = number(occupancy.total);
   const anonymous = number(occupancy.anonymous);
   const review = Array.isArray(occupancy.uncertain) ? occupancy.uncertain.length : 0;
@@ -240,10 +280,56 @@ export function HealthPage({ status, statusError }: { status: SmartCampusStatus 
       <section className="health-section">
         <div className="compact-section-title">Jetson</div>
         <div className="resource-grid">
-          <Resource label="CPU" value={cpuPct == null ? "--" : `${cpuPct.toFixed(0)}%`} detail={`load ${fmt(cpu.load1, 2)}`} state={cpuPct != null && cpuPct > 90 ? "warn" : ""} />
-          <Resource label="GPU" value={gpuPct == null ? "--" : `${gpuPct.toFixed(0)}%`} detail={fmt(gpu.clock_mhz, 0, " MHz")} />
-          <Resource label="Memory" value={memoryPct == null ? "--" : `${memoryPct.toFixed(0)}%`} detail={memoryTotal ? `${(memoryUsed / 1024 ** 2).toFixed(0)} / ${(memoryTotal / 1024 ** 2).toFixed(0)} MiB` : undefined} state={memoryPct != null && memoryPct > 90 ? "warn" : ""} />
-          <Resource label="GPU temp" value={gpuTemp == null ? "--" : `${gpuTemp.toFixed(0)} C`} detail={fmt(health.board_power_w, 1, " W board")} state={gpuTemp != null && gpuTemp >= 72 ? "bad" : gpuTemp != null && gpuTemp >= 65 ? "warn" : ""} />
+          <Resource
+            label="CPU"
+            value={cpuPct == null ? "--" : `${cpuPct.toFixed(0)}%`}
+            detail={`${cpuTemp != null ? `${cpuTemp.toFixed(0)} C` : "--"} · ${coreCount} cores`}
+            state={cpuPct != null && cpuPct > 90 ? "warn" : ""}
+            details={[
+              { label: "AI Engine", value: engineCpuPct != null ? `${engineCpuPct.toFixed(0)}%` : "--" },
+              { label: "Terminal LCD", value: terminalCpuPct != null ? `${terminalCpuPct.toFixed(0)}%` : "--" },
+              { label: "Video Recorder", value: recorderCpuPct != null ? `${recorderCpuPct.toFixed(0)}%` : "--" },
+              { label: "Remote Stream", value: remoteCpuPct != null ? `${remoteCpuPct.toFixed(0)}%` : "--" },
+              { label: "CPU Temp", value: cpuTemp != null ? `${cpuTemp.toFixed(1)} C` : "--" },
+            ]}
+          />
+          <Resource
+            label="GPU"
+            value={gpuPct == null ? "--" : `${gpuPct.toFixed(0)}%`}
+            detail={`${gpuTemp != null ? `${gpuTemp.toFixed(0)} C` : "--"} · ${fmt(gpu.clock_mhz, 0, " MHz")}`}
+            state={gpuTemp != null && gpuTemp >= 72 ? "bad" : gpuTemp != null && gpuTemp >= 65 ? "warn" : ""}
+            details={[
+              { label: "GPU Temp", value: gpuTemp != null ? `${gpuTemp.toFixed(1)} C` : "--" },
+              { label: "GPU Clock", value: fmt(gpu.clock_mhz, 0, " MHz") },
+              { label: "Profile", value: text(health.performance_gpu_profile, "turbo") },
+              { label: "PyTorch CUDA", value: cudaAlloc ? `${(cudaAlloc / 1024 ** 2).toFixed(1)} MiB` : "--" },
+              { label: "Peak CUDA", value: cudaPeak ? `${(cudaPeak / 1024 ** 2).toFixed(1)} MiB` : "--" },
+            ]}
+          />
+          <Resource
+            label="Memory"
+            value={memoryPct == null ? "--" : `${memoryPct.toFixed(0)}%`}
+            detail={memoryTotal ? `${(memoryUsed / 1024 ** 2).toFixed(0)} / ${(memoryTotal / 1024 ** 2).toFixed(0)} MiB` : undefined}
+            state={memoryPct != null && memoryPct > 90 ? "warn" : ""}
+            details={[
+              { label: "Available RAM", value: memAvail ? `${(memAvail / 1024 ** 2).toFixed(0)} MiB` : "--" },
+              { label: "Swap Used", value: swapTotal ? `${(swapUsed / 1024 ** 2).toFixed(0)} / ${(swapTotal / 1024 ** 2).toFixed(0)} MiB` : "--" },
+              { label: "Engine RSS", value: engineRss ? `${(engineRss / 1024 ** 2).toFixed(0)} MiB` : "--" },
+              { label: "Memory Pressure", value: text(health.memory_pressure, "normal") },
+            ]}
+          />
+          <Resource
+            label="Power"
+            value={boardPower != null ? `${boardPower.toFixed(1)} W` : "--"}
+            detail={`uptime ${duration(number(health.uptime_seconds))}`}
+            details={[
+              { label: "Board Power", value: boardPower != null ? `${boardPower.toFixed(1)} W` : "--" },
+              { label: "Engine Uptime", value: duration(number(health.uptime_seconds)) },
+              { label: "System Uptime", value: duration(number(health.system_uptime_seconds)) },
+              { label: "CPU Temp", value: cpuTemp != null ? `${cpuTemp.toFixed(1)} C` : "--" },
+              { label: "GPU Temp", value: gpuTemp != null ? `${gpuTemp.toFixed(1)} C` : "--" },
+            ]}
+          />
         </div>
       </section>
 
@@ -253,13 +339,13 @@ export function HealthPage({ status, statusError }: { status: SmartCampusStatus 
           <div className="camera-stat-card" title={`Prep ${fmtMetric(prepA)} / USB cadence ${fmtMetric(readA)}`}>
             <span>A / Inside</span>
             <strong>{fpsA == null ? "--" : `${fpsA.toFixed(1)} FPS`}</strong>
-            <small>{cameraAState}{frameAgeA == null ? "" : ` / ${frameAgeA.toFixed(0)} ms old`}</small>
+            <small>{cameraAState !== "healthy" && cameraAState !== "connected" && cameraAState !== "unknown" ? cameraAState : `prep ${fmtMetric(prepA)}`}{frameAgeA == null ? "" : ` / ${frameAgeA.toFixed(0)} ms old`}</small>
           </div>
 
           <div className="camera-stat-card" title={`Prep ${fmtMetric(prepB)} / USB cadence ${fmtMetric(readB)}`}>
             <span>B / Outside</span>
             <strong>{fpsB == null ? "--" : `${fpsB.toFixed(1)} FPS`}</strong>
-            <small>{cameraBState}{frameAgeB == null ? "" : ` / ${frameAgeB.toFixed(0)} ms old`}</small>
+            <small>{cameraBState !== "healthy" && cameraBState !== "connected" && cameraBState !== "unknown" ? cameraBState : `prep ${fmtMetric(prepB)}`}{frameAgeB == null ? "" : ` / ${frameAgeB.toFixed(0)} ms old`}</small>
           </div>
 
           <div className="camera-stat-card">
