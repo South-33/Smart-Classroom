@@ -1,0 +1,13 @@
+tracker_type: sfsort
+track_high_thresh: 0.30
+track_low_thresh: 0.05
+new_track_thresh: 0.30
+match_th_first: 0.67
+match_th_second: 0.30
+dynamic_tuning: false
+marginal_timeout: 45
+central_timeout: 45
+frame_width: 1920
+frame_height: 1080
+horizontal_margin: null
+vertical_margin: null

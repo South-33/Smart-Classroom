@@ -59,8 +59,9 @@ def test_contract_accepts_portable_and_jetson_artifacts() -> None:
     assert not detector_model_matches_contract(
         "pipeline/src/smartcampus/person/models/yolo26n-pose.pt"
     )
-    assert tracker_config_matches_contract("pipeline/src/smartcampus/person/fasttrack.yaml")
-    assert tracker_config_matches_contract("/home/jetson/SmartCampus/pipeline/src/smartcampus/person/fasttrack.yaml")
+    assert tracker_config_matches_contract("pipeline/src/smartcampus/person/sfsort.yaml")
+    assert tracker_config_matches_contract("/home/jetson/SmartCampus/pipeline/src/smartcampus/person/sfsort.yaml")
+    assert not tracker_config_matches_contract("pipeline/src/smartcampus/person/fasttrack.yaml")
     assert not tracker_config_matches_contract(
         "pipeline/src/smartcampus/person/archive/tracker_configs/bytetrack.yaml"
     )
@@ -90,26 +91,24 @@ def test_repo_portable_config_matches_canonical_pipeline() -> None:
     assert result["issues"] == []
 
 
-def test_fasttrack_production_settings_are_locked() -> None:
+def test_sfsort_production_settings_are_locked() -> None:
     root = Path(__file__).resolve().parents[2]
     payload = yaml.safe_load((root / CANONICAL_TRACKER_CONFIG).read_text(encoding="utf-8"))
 
     assert payload == {
-        "tracker_type": "fasttrack",
+        "tracker_type": "sfsort",
         "track_high_thresh": 0.30,
         "track_low_thresh": 0.05,
         "new_track_thresh": 0.30,
-        "track_buffer": 45,
-        "match_thresh": 0.8,
-        "fuse_score": False,
-        "reset_velocity_offset_occ": 5,
-        "reset_pos_offset_occ": 3,
-        "enlarge_bbox_occ": 1.1,
-        "dampen_motion_occ": 0.5,
-        "active_occ_to_lost_thresh": 10,
-        "occ_cover_thresh": 0.7,
-        "occ_reappear_window": 40,
-        "init_iou_suppress": 0.50,
+        "match_th_first": 0.67,
+        "match_th_second": 0.30,
+        "dynamic_tuning": False,
+        "marginal_timeout": 45,
+        "central_timeout": 45,
+        "frame_width": 1920,
+        "frame_height": 1080,
+        "horizontal_margin": None,
+        "vertical_margin": None,
     }
 
 

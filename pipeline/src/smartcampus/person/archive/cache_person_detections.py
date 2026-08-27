@@ -85,6 +85,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         detector_iou=float(args.iou),
         stream_count=1,
     )
+    backend.set_forensic_trace(True)
     capture = cv2.VideoCapture(str(video))
     if not capture.isOpened():
         raise RuntimeError(f"unable to open {video}")

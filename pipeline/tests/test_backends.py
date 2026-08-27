@@ -457,6 +457,7 @@ def test_active_bytetrack_receives_numpy_boxes_and_reports_per_stream_load() -> 
     backend.last_tracking_ms_by_stream = ()
     backend.last_detection_counts = ()
     backend.last_tracker_state_counts = ()
+    backend.forensic_trace_enabled = True
 
     results = backend.track_frames([np.zeros((32, 32, 3), dtype=np.uint8)])
 
@@ -595,6 +596,7 @@ def test_prepared_detector_frames_restore_tracks_to_original_pixels() -> None:
     backend.last_tracking_ms_by_stream = ()
     backend.last_detection_counts = ()
     backend.last_tracker_state_counts = ()
+    backend.forensic_trace_enabled = True
 
     raw = np.zeros((1080, 1920, 3), dtype=np.uint8)
     prepared = prepare_detector_frame(raw, 608)

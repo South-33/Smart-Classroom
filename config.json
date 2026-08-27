@@ -4,7 +4,7 @@
     "yolo_model": "pipeline/src/smartcampus/person/models/yolo26n.pt",
     "yolo_engine_path": "yolo26n.engine",
     "yolo_task": "detect",
-    "tracker": "pipeline/src/smartcampus/person/fasttrack.yaml",
+    "tracker": "pipeline/src/smartcampus/person/sfsort.yaml",
     "person_confidence": 0.18,
     "detector_iou": 0.78,
     "detector_max_side": 640,

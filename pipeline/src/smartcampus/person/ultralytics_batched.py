@@ -17,6 +17,7 @@ from .ultralytics_tracker import (
     warmup_tensorrt_detector,
 )
 from .body_pose import PoseKeypoints, estimate_pose_direction
+from .sfsort_adapter import SFSORTTracker
 from ..timing_trace import stage_marker
 from ..types import PersonTrack
 
@@ -145,6 +146,7 @@ class UltralyticsBatchedByteTracker:
             "botsort": BOTSORT,
             "fasttrack": FASTTracker,
             "ocsort": OCSORT,
+            "sfsort": SFSORTTracker,
         }
         if tracker_type not in tracker_types:
             raise ValueError(
@@ -520,16 +522,19 @@ class UltralyticsBatchedByteTracker:
                 decoded_boxes = result.boxes.cpu().numpy()
                 raw_data = getattr(decoded_boxes, "data", decoded_boxes)
                 if isinstance(raw_data, (np.ndarray, torch.Tensor)):
-                    records = np.asarray(raw_data, dtype=np.float32).reshape(-1, 6).copy()
-                    if use_prepared_detector_frames:
-                        detector_shape = tuple(int(value) for value in model_frame.shape[:2])
-                        original_shape = tuple(int(value) for value in frame.shape[:2])
-                        for record in records:
-                            record[:4] = detector_to_original_xyxy(
-                                record[:4], detector_shape, original_shape
-                            )
-                    decoded_records = records
-                    detection_records.append(records.tolist())
+                    decoded_records = np.asarray(raw_data, dtype=np.float32).reshape(-1, 6)
+                    if bool(getattr(self, "forensic_trace_enabled", False)):
+                        records = decoded_records.copy()
+                        if use_prepared_detector_frames:
+                            detector_shape = tuple(int(value) for value in model_frame.shape[:2])
+                            original_shape = tuple(int(value) for value in frame.shape[:2])
+                            for record in records:
+                                record[:4] = detector_to_original_xyxy(
+                                    record[:4], detector_shape, original_shape
+                                )
+                        detection_records.append(records.tolist())
+                    else:
+                        detection_records.append([])
                 else:
                     # Test doubles and alternate tracker wrappers may expose
                     # only the object consumed by the tracker, not numeric box

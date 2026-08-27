@@ -207,3 +207,64 @@ def test_deferred_recognition_batch_selector_is_fair_and_bounded() -> None:
     assert second == [(0, "A2")]
     assert next_start == 1
     assert final_start == 0
+
+
+def test_passage_score_counts_extra_confirmed_event_as_false_positive() -> None:
+    ground_truth = {
+        "events": [
+            {
+                "event_id": "entry-1",
+                "direction": "entry",
+                "start_seconds": 1.0,
+                "end_seconds": 2.0,
+            }
+        ]
+    }
+    actual = [
+        {"event_id": "good", "direction": "entry", "timestamp_ms": 1500.0},
+        {"event_id": "duplicate", "direction": "entry", "timestamp_ms": 1750.0},
+    ]
+
+    score = REPLAY._score_passage_events(actual, ground_truth)
+
+    assert score is not None
+    assert score["matched_events"] == 1
+    assert len(score["false_events"]) == 1
+    assert score["precision"] == 0.5
+    assert score["recall"] == 1.0
+
+
+def test_fragmentation_diagnostic_flags_new_track_id_same_state_nearby() -> None:
+    timeline = [
+        {
+            "slot_id": "A",
+            "track_id": 10,
+            "state": "approach_handoff",
+            "timestamp_ms": 1000.0,
+        },
+        {
+            "slot_id": "A",
+            "track_id": 11,
+            "state": "approach_handoff",
+            "timestamp_ms": 1400.0,
+        },
+        {
+            "slot_id": "B",
+            "track_id": 4,
+            "state": "approach_handoff",
+            "timestamp_ms": 1500.0,
+        },
+    ]
+
+    candidates = REPLAY._fragmentation_evidence_candidates(timeline)
+
+    assert len(candidates) == 1
+    assert candidates[0]["previous"]["track_id"] == 10
+    assert candidates[0]["current"]["track_id"] == 11
+
+
+def test_duration_normalized_follower_index_matches_legacy_passage_alignment() -> None:
+    assert [
+        REPLAY._duration_normalized_follower_index(index, 4, 6)
+        for index in range(4)
+    ] == [0, 2, 3, 5]

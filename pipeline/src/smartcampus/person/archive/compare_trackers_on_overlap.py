@@ -21,8 +21,9 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[5]
 SRC = ROOT / "pipeline" / "src"
+PIPELINE = ROOT / "pipeline"
 PIPELINE_ARCHIVE = ROOT / "pipeline" / "archive"
-for path in (ROOT, SRC, PIPELINE_ARCHIVE):
+for path in (ROOT, SRC, PIPELINE, PIPELINE_ARCHIVE):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
@@ -74,6 +75,7 @@ def _window_summary(records: list[dict[str, object]], start: int, end: int, expe
 
 def _new_tracker_only(path: Path, native_fps: float):
     """Construct only the association state; never load the YOLO model."""
+    from smartcampus.person.sfsort_adapter import SFSORTTracker
     from ultralytics.trackers.bot_sort import BOTSORT
     from ultralytics.trackers.byte_tracker import BYTETracker
     from ultralytics.trackers.deep_oc_sort import DeepOCSORT
@@ -93,6 +95,7 @@ def _new_tracker_only(path: Path, native_fps: float):
         "ocsort": OCSORT,
         "deepocsort": DeepOCSORT,
         "tracktrack": TRACKTRACK,
+        "sfsort": SFSORTTracker,
     }
     if tracker_type not in classes:
         raise ValueError(f"unsupported tracker_type {tracker_type!r}")
@@ -112,6 +115,8 @@ def _tracker_metadata_direct(path: Path, tracker_type: str, cfg: object) -> dict
         "min_track_len", "reset_velocity_offset_occ", "reset_pos_offset_occ", "enlarge_bbox_occ",
         "dampen_motion_occ", "active_occ_to_lost_thresh", "occ_cover_thresh", "occ_reappear_window",
         "init_iou_suppress", "gmc_method", "with_reid", "model",
+        "match_th_first", "match_th_second", "dynamic_tuning",
+        "marginal_timeout", "central_timeout",
     )
     return {
         "path": str(path.resolve()),
@@ -128,7 +133,10 @@ def _update_tracker(tracker_type: str, tracker: object, frame: np.ndarray, recor
     array = torch.as_tensor(records, dtype=torch.float32).reshape(-1, 6)
     boxes = Boxes(array, orig_shape=frame.shape[:2]).cpu().numpy()
     started = time.perf_counter()
-    tracked = tracker.update(boxes, img=(None if tracker_type == "bytetrack" else frame))
+    tracked = tracker.update(
+        boxes,
+        img=(frame if tracker_type in {"botsort", "ocsort", "deepocsort", "tracktrack"} else None),
+    )
     elapsed = (time.perf_counter() - started) * 1000.0
     return np.asarray(tracked, dtype=np.float32).reshape(-1, tracked.shape[-1] if getattr(tracked, "ndim", 0) == 2 and tracked.shape[0] else 8), elapsed
 

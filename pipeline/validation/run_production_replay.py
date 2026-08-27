@@ -54,6 +54,14 @@ from smartcampus.person.rtmpose_topdown import (  # noqa: E402
 )
 from smartcampus.person.ultralytics_tracker import prepare_detector_frame  # noqa: E402
 from smartcampus.config import load_config  # noqa: E402
+from smartcampus.passage.logic import (  # noqa: E402
+    HandoffTransitionDetector,
+    HandoffZone,
+    PassagePolicy as RuntimePassagePolicy,
+    PassageReconciler,
+    TrackObservation,
+    doorway_position_from_image,
+)
 from smartcampus.runtime.inference_batch import (  # noqa: E402
     DEFERRED_ANTI_SPOOF_BATCH_SIZE,
     DEFERRED_RECOGNITION_BATCH_SIZE,
@@ -1197,6 +1205,34 @@ def _read_sampled(capture: cv2.VideoCapture, sample_every: int, *, loop: bool):
     return capture.read()
 
 
+def _duration_normalized_follower_index(
+    master_index: int,
+    master_frames: int,
+    follower_frames: int,
+) -> int:
+    if master_frames <= 1 or follower_frames <= 1:
+        return 0
+    return round(
+        master_index * (follower_frames - 1) / max(1, master_frames - 1)
+    )
+
+
+def _read_indexed_frame(capture: cv2.VideoCapture, target_index: int):
+    """Read a monotonically increasing target frame without random seeking."""
+    current = int(capture.get(cv2.CAP_PROP_POS_FRAMES))
+    if current < 0:
+        current = 0
+    if target_index < current:
+        if not capture.set(cv2.CAP_PROP_POS_FRAMES, target_index):
+            return False, None
+        current = target_index
+    while current < target_index:
+        if not capture.grab():
+            return False, None
+        current += 1
+    return capture.read()
+
+
 def _video_metadata(path: Path, capture: cv2.VideoCapture) -> dict[str, object]:
     frame_count = capture.get(cv2.CAP_PROP_FRAME_COUNT)
     fps = capture.get(cv2.CAP_PROP_FPS)
@@ -1264,6 +1300,14 @@ def _arguments() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--passage-ground-truth",
+        type=Path,
+        help=(
+            "Optional labelled passage JSON. When supplied, replay also runs the "
+            "production passage/occupancy logic and scores confirmed events."
+        ),
+    )
+    parser.add_argument(
         "--topdown-pose-model",
         type=Path,
         help=(
@@ -1315,6 +1359,16 @@ def _arguments() -> argparse.Namespace:
         help="Bound the optional per-snapshot identity timeline retained in the report.",
     )
     parser.add_argument("--sample-fps", type=float, default=30.0)
+    parser.add_argument(
+        "--pair-alignment",
+        choices=("sequential", "duration-normalized"),
+        default="sequential",
+        help=(
+            "How to pair the two recorded streams. duration-normalized keeps video A "
+            "as the master timeline and maps video B by normalized frame position; "
+            "use this for legacy doorway captures without sync.json."
+        ),
+    )
     parser.add_argument("--warmup-pairs", type=int, default=15)
     parser.add_argument("--max-pairs", type=int, default=180)
     parser.add_argument(
@@ -1514,6 +1568,13 @@ def _arguments() -> argparse.Namespace:
             args.pair_log = args.output.with_suffix(".pairs.jsonl")
     if args.telemetry_interval < 0.0:
         parser.error("--telemetry-interval cannot be negative")
+    if args.pair_alignment == "duration-normalized" and args.loop:
+        parser.error("--pair-alignment duration-normalized does not support --loop")
+    if args.pair_alignment == "duration-normalized" and args.sample_fps > 0.0:
+        parser.error(
+            "--pair-alignment duration-normalized currently requires --sample-fps 0 "
+            "so every master frame is evaluated."
+        )
     if args.deferred_recognition_batch_size < 0:
         parser.error("--deferred-recognition-batch-size cannot be negative")
     if args.topdown_pose_cache_frames is not None and args.topdown_pose_cache_frames < 0:
@@ -1574,6 +1635,218 @@ def _resolve_face_path(
     if requested_face_path != "production":
         return requested_face_path
     return str(production_config.recognition.face_path_mode)
+
+
+def _new_passage_replay(production_config: Any) -> tuple[Any | None, Any | None]:
+    policy = production_config.passage
+    if not policy.enabled:
+        return None, None
+    detector = HandoffTransitionDetector(
+        {
+            role: HandoffZone(*values)
+            for role, values in policy.handoff_zones.items()
+        },
+        missing_after_ms=220.0,
+        minimum_observations=3,
+    )
+    reconciler = PassageReconciler(
+        RuntimePassagePolicy(
+            enabled=True,
+            shadow_only=policy.shadow_only,
+            minimum_transition_ms=policy.minimum_transition_ms,
+            maximum_transition_ms=policy.maximum_transition_ms,
+            maximum_lateral_delta=policy.maximum_lateral_delta,
+            minimum_confidence=policy.minimum_confidence,
+            pending_ttl_ms=policy.pending_ttl_ms,
+        )
+    )
+    return detector, reconciler
+
+
+def _resolve_replay_passage_identity(
+    passage: Any | None,
+    *,
+    stream_index: int,
+    track_id: int,
+    label: str,
+    timestamp_ms: float,
+    confidence: float | None,
+) -> None:
+    if passage is None:
+        return
+    slot_id = "A" if stream_index == 0 else "B"
+    passage.resolve_identity(slot_id, track_id, label, timestamp_ms=timestamp_ms)
+    bounded_confidence = 0.0 if confidence is None else float(confidence)
+    if stream_index == 0:
+        passage.ensure_inside_identity(
+            label,
+            timestamp_ms=timestamp_ms,
+            confidence=bounded_confidence,
+            arrival_slot_id=slot_id,
+            arrival_track_id=track_id,
+        )
+    else:
+        passage.ensure_outside_identity(label)
+
+
+def _service_replay_passage(
+    transition_detector: Any | None,
+    passage: Any | None,
+    *,
+    snapshots_by_stream: list[list[Any]],
+    frames: list[Any],
+    batch_timestamps_ms: list[float],
+    production_config: Any,
+) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+    if transition_detector is None or passage is None:
+        return [], []
+    observations: list[TrackObservation] = []
+    for stream_index, snapshots in enumerate(snapshots_by_stream):
+        slot_id = "A" if stream_index == 0 else "B"
+        camera_role = "inside" if stream_index == 0 else "outside"
+        height, width = frames[stream_index].shape[:2]
+        for snapshot in snapshots:
+            identity_label = (
+                snapshot.decision_label
+                if snapshot.is_known and snapshot.decision_status == "accepted"
+                else None
+            )
+            observations.append(
+                TrackObservation(
+                    slot_id=slot_id,
+                    camera_role=camera_role,
+                    track_id=int(snapshot.track_id),
+                    timestamp_ms=float(snapshot.timestamp_ms),
+                    frame_index=int(snapshot.frame_index),
+                    bbox=tuple(int(value) for value in snapshot.bbox),
+                    frame_size=(width, height),
+                    pose_keypoints=snapshot.pose_keypoints,
+                    pose_direction=snapshot.pose_direction,
+                    identity_label=identity_label,
+                    identity_confident=identity_label is not None,
+                    doorway_position=doorway_position_from_image(
+                        snapshot.bbox,
+                        (width, height),
+                        production_config.passage.doorway_lines.get(camera_role),
+                    ),
+                )
+            )
+    timestamp_ms = max(batch_timestamps_ms, default=0.0)
+    emitted = list(passage.advance(timestamp_ms))
+    evidences = list(
+        transition_detector.observe(observations, timestamp_ms=timestamp_ms)
+    )
+    for evidence in evidences:
+        emitted.extend(passage.observe(evidence))
+    for stream_index, snapshots in enumerate(snapshots_by_stream):
+        for snapshot in snapshots:
+            if (
+                snapshot.is_known
+                and snapshot.decision_status == "accepted"
+                and snapshot.decision_label
+            ):
+                _resolve_replay_passage_identity(
+                    passage,
+                    stream_index=stream_index,
+                    track_id=int(snapshot.track_id),
+                    label=str(snapshot.decision_label),
+                    timestamp_ms=float(snapshot.timestamp_ms),
+                    confidence=(
+                        snapshot.decision_score
+                        if snapshot.decision_score is not None
+                        else snapshot.confidence
+                    ),
+                )
+    return (
+        [
+            {
+                "slot_id": evidence.slot_id,
+                "camera_role": evidence.camera_role,
+                "track_id": int(evidence.track_id),
+                "timestamp_ms": round(float(evidence.timestamp_ms), 3),
+                "state": evidence.state,
+                "identity_label": evidence.identity_label if evidence.identity_confident else None,
+            }
+            for evidence in evidences
+        ],
+        [event.payload() for event in emitted],
+    )
+
+
+def _score_passage_events(
+    actual: list[dict[str, object]],
+    ground_truth: dict[str, Any] | None,
+) -> dict[str, object] | None:
+    if ground_truth is None:
+        return None
+    expected = list(ground_truth.get("events") or [])
+    unmatched_actual = set(range(len(actual)))
+    matches: list[dict[str, object]] = []
+    misses: list[dict[str, object]] = []
+    for event in expected:
+        start_ms = float(event["start_seconds"]) * 1000.0
+        end_ms = float(event["end_seconds"]) * 1000.0
+        candidates = [
+            index
+            for index in unmatched_actual
+            if actual[index].get("direction") == event.get("direction")
+            and start_ms <= float(actual[index]["timestamp_ms"]) <= end_ms
+        ]
+        if not candidates:
+            misses.append(event)
+            continue
+        midpoint = (start_ms + end_ms) * 0.5
+        selected = min(
+            candidates,
+            key=lambda index: abs(float(actual[index]["timestamp_ms"]) - midpoint),
+        )
+        unmatched_actual.remove(selected)
+        matches.append({"expected": event, "actual": actual[selected]})
+    false_events = [actual[index] for index in sorted(unmatched_actual)]
+    precision = len(matches) / max(1, len(matches) + len(false_events))
+    recall = len(matches) / max(1, len(expected))
+    return {
+        "expected_events": len(expected),
+        "matched_events": len(matches),
+        "missed_events": misses,
+        "false_events": false_events,
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+        "f1": round(2 * precision * recall / max(1e-9, precision + recall), 4),
+        "matches": matches,
+    }
+
+
+def _fragmentation_evidence_candidates(
+    evidence_timeline: list[dict[str, object]],
+    *,
+    window_ms: float = 2_000.0,
+) -> list[dict[str, object]]:
+    """Find nearby same-state evidence produced by different local track IDs."""
+    candidates: list[dict[str, object]] = []
+    ordered = sorted(
+        evidence_timeline,
+        key=lambda item: float(item.get("timestamp_ms") or 0.0),
+    )
+    for index, current in enumerate(ordered):
+        current_time = float(current.get("timestamp_ms") or 0.0)
+        for previous in reversed(ordered[:index]):
+            delta_ms = current_time - float(previous.get("timestamp_ms") or 0.0)
+            if delta_ms > window_ms:
+                break
+            if (
+                previous.get("slot_id") == current.get("slot_id")
+                and previous.get("state") == current.get("state")
+                and previous.get("track_id") != current.get("track_id")
+            ):
+                candidates.append(
+                    {
+                        "delta_ms": round(delta_ms, 3),
+                        "previous": previous,
+                        "current": current,
+                    }
+                )
+    return candidates
 
 
 def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
@@ -1658,6 +1931,12 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         _video_metadata(path, capture)
         for path, capture in zip((args.video_a, args.video_b), captures, strict=True)
     ]
+    normalized_master_frames = int(
+        input_video_metadata[0].get("native_frame_count") or 0
+    )
+    normalized_follower_frames = int(
+        input_video_metadata[1].get("native_frame_count") or 0
+    )
     tracker_frame_rates = (
         native_fps
         if args.sample_fps <= 0.0
@@ -1738,6 +2017,12 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         if args.max_face_attempts_per_batch > 0
         else None
     )
+    transition_detector, passage = _new_passage_replay(production_config)
+    passage_ground_truth = (
+        None
+        if args.passage_ground_truth is None
+        else json.loads(args.passage_ground_truth.read_text(encoding="utf-8"))
+    )
 
     sample_capacity = max(1, args.max_retained_samples)
     metric_seed = 0
@@ -1786,6 +2071,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     cadence_overrun_count = 0
     deferred_recognition_pairs = 0
     anti_spoof_pairs = 0
+    anti_spoof_checks_by_stream = [0, 0]
     anti_spoof_status_counts = {
         "live": 0,
         "suspicious": 0,
@@ -1795,6 +2081,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     peak_pending_anti_spoof = 0
     peak_pending_faces = 0
     identity_timeline: list[dict[str, object]] = []
+    passage_evidence_timeline: list[dict[str, object]] = []
+    passage_emitted_timeline: list[dict[str, object]] = []
+    occupancy_timeline: list[dict[str, object]] = []
     timed_pairs = 0
     warmup_pairs = 0
     pair_index = 0
@@ -1873,6 +2162,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
 
     def reset_policies() -> None:
         nonlocal pipelines, deferred_recognition_start_index, deferred_anti_spoof_start_index
+        nonlocal transition_detector, passage
         tracker.reset()
         if recognition_scheduler is not None:
             recognition_scheduler.reset()
@@ -1890,6 +2180,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         ]
         deferred_recognition_start_index = 0
         deferred_anti_spoof_start_index = 0
+        transition_detector, passage = _new_passage_replay(production_config)
 
     def service_deferred_anti_spoof(*, allow: bool = True) -> dict[str, object]:
         nonlocal deferred_anti_spoof_start_index
@@ -2021,6 +2312,20 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         matching_started = time.perf_counter()
         for (pipeline_index, candidate), observation in zip(popped, observations, strict=True):
             pipelines[pipeline_index].resolve_candidate(candidate, observation)
+            state = candidate.evidence
+            if state.locked_label is not None:
+                _resolve_replay_passage_identity(
+                    passage,
+                    stream_index=pipeline_index,
+                    track_id=int(candidate.track.track_id),
+                    label=str(state.locked_label),
+                    timestamp_ms=float(
+                        candidate.timestamp_ms
+                        if candidate.timestamp_ms is not None
+                        else 0.0
+                    ),
+                    confidence=state.locked_score or state.last_match_score,
+                )
         matching_ms = (time.perf_counter() - matching_started) * 1000.0
         timeline["matching_end"] = stage_marker(scheduler_detail=True)
         batch_count_by_stream = [0 for _pipeline in pipelines]
@@ -2063,9 +2368,30 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
 
             mark_pair("pair_start")
             pair_started = pair_timeline["pair_start"]["wall_ns"] / 1_000_000_000.0
-            for capture, every in zip(captures, sample_every, strict=True):
+            normalized_targets: list[int] | None = None
+            if args.pair_alignment == "duration-normalized":
+                master_index = pair_index
+                if master_index >= normalized_master_frames:
+                    break
+                normalized_targets = [
+                    master_index,
+                    _duration_normalized_follower_index(
+                        master_index,
+                        normalized_master_frames,
+                        normalized_follower_frames,
+                    ),
+                ]
+            for stream_index, (capture, every) in enumerate(
+                zip(captures, sample_every, strict=True)
+            ):
                 read_started = time.perf_counter()
-                ok, frame = _read_sampled(capture, every, loop=args.loop)
+                if normalized_targets is None:
+                    ok, frame = _read_sampled(capture, every, loop=args.loop)
+                else:
+                    ok, frame = _read_indexed_frame(
+                        capture,
+                        normalized_targets[stream_index],
+                    )
                 read_ms.append((time.perf_counter() - read_started) * 1000.0)
                 if not ok:
                     frames = []
@@ -2126,13 +2452,22 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 else pair_index
                 for position in capture_positions
             ]
-            batch_timestamps_ms = [
-                float(position["time_ms"])
-                if isinstance(position.get("time_ms"), (int, float))
-                and float(position["time_ms"]) >= 0.0
-                else pair_index * 1000.0 / max(1.0, tracker_frame_rates[index])
-                for index, position in enumerate(capture_positions)
-            ]
+            if args.pair_alignment == "duration-normalized":
+                master_timestamp_ms = (
+                    float(capture_positions[0]["time_ms"])
+                    if isinstance(capture_positions[0].get("time_ms"), (int, float))
+                    and float(capture_positions[0]["time_ms"]) >= 0.0
+                    else batch_frame_indices[0] * 1000.0 / max(1.0, native_fps[0])
+                )
+                batch_timestamps_ms = [master_timestamp_ms, master_timestamp_ms]
+            else:
+                batch_timestamps_ms = [
+                    float(position["time_ms"])
+                    if isinstance(position.get("time_ms"), (int, float))
+                    and float(position["time_ms"]) >= 0.0
+                    else pair_index * 1000.0 / max(1.0, tracker_frame_rates[index])
+                    for index, position in enumerate(capture_positions)
+                ]
             batch_input_manifest = (
                 build_model_batch_input_manifest(
                     frames=frames,
@@ -2175,6 +2510,14 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             prepare_ms = processed.prepare_ms
             embed_ms = processed.adaface_ms
             resolve_match_ms = processed.matching_ms
+            passage_evidence, passage_emitted = _service_replay_passage(
+                transition_detector,
+                passage,
+                snapshots_by_stream=snapshots_by_stream,
+                frames=frames,
+                batch_timestamps_ms=batch_timestamps_ms,
+                production_config=production_config,
+            )
             anti_spoof = service_deferred_anti_spoof(
                 allow=core_cycle_ms < cadence_budget_ms
             )
@@ -2198,12 +2541,28 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                 continue
 
             timed_pairs += 1
+            passage_evidence_timeline.extend(
+                {"pair_index": pair_index, **item} for item in passage_evidence
+            )
+            passage_emitted_timeline.extend(
+                {"pair_index": pair_index, **item} for item in passage_emitted
+            )
+            if passage is not None:
+                occupancy_timeline.append(
+                    {
+                        "pair_index": pair_index,
+                        "timestamp_ms": max(batch_timestamps_ms, default=0.0),
+                        "occupancy": passage.snapshot()["occupancy"],
+                    }
+                )
             if cadence_overrun_ms > 0.0:
                 cadence_overrun_count += 1
             if int(deferred["batch_size"]) > 0:
                 deferred_recognition_pairs += 1
             if int(anti_spoof["batch_size"]) > 0:
                 anti_spoof_pairs += 1
+            for index, value in enumerate(anti_spoof["batch_count_by_stream"]):
+                anti_spoof_checks_by_stream[index] += int(value)
             for status in anti_spoof["statuses"]:
                 anti_spoof_status_counts[str(status)] = (
                     anti_spoof_status_counts.get(str(status), 0) + 1
@@ -2252,6 +2611,9 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                                 "stream": index,
                                 "pair_index": pair_index,
                                 "track_id": int(snapshot.track_id),
+                                "frame_index": int(snapshot.frame_index),
+                                "timestamp_ms": float(snapshot.timestamp_ms),
+                                "bbox": [int(value) for value in snapshot.bbox],
                                 "candidate_label": snapshot.candidate_label,
                                 "candidate_score": snapshot.candidate_score,
                                 "decision_label": snapshot.decision_label,
@@ -2632,6 +2994,46 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
     journal_report = _journal_evidence(started_wall_time, ended_wall_time)
     runtime_metadata["ended_at_utc"] = datetime.now(timezone.utc).isoformat()
 
+    if transition_detector is not None and passage is not None:
+        duration_ms = (
+            float(input_video_metadata[0].get("duration_seconds") or 0.0) * 1000.0
+            if args.pair_alignment == "duration-normalized"
+            else max(
+                (
+                    float(item.get("duration_seconds") or 0.0) * 1000.0
+                    for item in input_video_metadata
+                ),
+                default=0.0,
+            )
+        )
+        for evidence in transition_detector.flush(duration_ms + 1_000.0):
+            passage_evidence_timeline.append(
+                {
+                    "pair_index": pair_index,
+                    "slot_id": evidence.slot_id,
+                    "camera_role": evidence.camera_role,
+                    "track_id": int(evidence.track_id),
+                    "timestamp_ms": round(float(evidence.timestamp_ms), 3),
+                    "state": evidence.state,
+                    "identity_label": (
+                        evidence.identity_label if evidence.identity_confident else None
+                    ),
+                    "flush": True,
+                }
+            )
+            for event in passage.observe(evidence):
+                passage_emitted_timeline.append(
+                    {"pair_index": pair_index, "flush": True, **event.payload()}
+                )
+    confirmed_passage_events = (
+        []
+        if passage is None
+        else [event.payload() for event in passage.events if event.status == "confirmed"]
+    )
+    fragmentation_candidates = _fragmentation_evidence_candidates(
+        passage_evidence_timeline
+    )
+
     result = {
         "config": str(args.config),
         "registry": str(args.registry),
@@ -2678,6 +3080,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "retry_ms": anti_spoof_policy.retry_ms,
             "active_pair_count": anti_spoof_pairs,
             "active_pair_ratio": anti_spoof_pairs / max(1, timed_pairs),
+            "checks_by_stream": anti_spoof_checks_by_stream,
+            "check_count": sum(anti_spoof_checks_by_stream),
             "status_counts": anti_spoof_status_counts,
             "live_score_by_stream": [
                 _value_summary(anti_spoof_live_scores[index]) for index in range(2)
@@ -2699,6 +3103,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "max_pairs_requested": args.max_pairs,
             "deferred_recognition_batch_size": args.deferred_recognition_batch_size,
             "anti_spoof_enabled": bool(anti_spoof_policy.enabled),
+            "pair_alignment": args.pair_alignment,
         },
         "run_metadata": runtime_metadata,
         "pose_calibration": {
@@ -2716,6 +3121,13 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "effective_sample_fps": effective_sample_fps,
         "tracker_frame_rates": tracker_frame_rates,
         "input_videos": input_video_metadata,
+        "pair_alignment": {
+            "strategy": args.pair_alignment,
+            "master_stream": "A",
+            "master_frames": normalized_master_frames,
+            "follower_frames": normalized_follower_frames,
+            "shared_master_timestamps": args.pair_alignment == "duration-normalized",
+        },
         "frame_accounting": {
             "read_frames_by_stream": read_frames_by_stream,
             "processed_pairs": warmup_pairs + timed_pairs,
@@ -2811,6 +3223,8 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         "unique_track_ids": [len(values) for values in unique_track_ids],
         "face_candidates_by_stream": [value / max(1, timed_pairs) for value in candidates_by_stream],
         "face_checks_by_stream": [value / max(1, timed_pairs) for value in checks_by_stream],
+        "face_candidate_count_by_stream": candidates_by_stream,
+        "face_check_count_by_stream": checks_by_stream,
         "enrollment_count": store.identity_count(),
         "enrollment_labels": store.labels(),
         "identity_outcomes": {
@@ -2827,6 +3241,30 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
             "target_first_acceptances": target_first_acceptances,
             "timeline_count": len(identity_timeline),
             "identity_timeline": identity_timeline,
+        },
+        "passage": {
+            "enabled": passage is not None,
+            "ground_truth": (
+                None
+                if args.passage_ground_truth is None
+                else str(args.passage_ground_truth)
+            ),
+            "confirmed_events": confirmed_passage_events,
+            "score": _score_passage_events(
+                confirmed_passage_events,
+                passage_ground_truth,
+            ),
+            "final_snapshot": None if passage is None else passage.snapshot(),
+            "occupancy_timeline": occupancy_timeline,
+            "evidence_timeline": passage_evidence_timeline,
+            "emitted_timeline": passage_emitted_timeline,
+            "fragmentation_evidence_candidates": fragmentation_candidates,
+            "fragmentation_evidence_candidate_count": len(fragmentation_candidates),
+            "keying_note": (
+                "HandoffTransitionDetector and PassageReconciler key local state by "
+                "(slot_id, track_id). A new fragment can therefore emit fresh local "
+                "handoff evidence; false confirmed events are the safety-relevant result."
+            ),
         },
         "profile": {
             "enabled": bool(
@@ -2854,7 +3292,7 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
         },
         "limitations": [
             "Replay read timing is a file-decode signal, not physical camera DMA or capture-reader timing.",
-            "Offline replay has no live latest-frame queue, preview serialization, exposure controller, passage reconciliation, or status publication; those remain live-soak measurements. Deferred AdaFace uses the live round-robin batch selection and reports cadence overruns, but it cannot reproduce exact camera-arrival jitter.",
+            "Offline replay has no live latest-frame queue, preview serialization, exposure controller, attendance persistence, or status publication; those remain live-soak measurements. Passage reconciliation and occupancy use the production logic in production order. Deferred AdaFace uses the live round-robin batch selection and reports cadence overruns, but it cannot reproduce exact camera-arrival jitter.",
             "Host telemetry is sampled asynchronously and is useful for correlation, not exact per-stage GPU utilization attribution.",
             "Target identity accounting assumes the requested label is the subject visible in the replay; it does not infer identity ground truth from the video.",
         ],
