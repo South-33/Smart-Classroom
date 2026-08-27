@@ -47,4 +47,5 @@ web/convex/_generated/ai/
 
 ui/desktop/node_modules/
 ui/desktop/dist/
+ui/desktop/*.tsbuildinfo
 ui/desktop/src-tauri/target/
