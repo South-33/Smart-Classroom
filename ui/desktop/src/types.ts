@@ -57,6 +57,38 @@ export interface AttendancePayload extends UnknownRecord {
   error?: string;
 }
 
+export interface RecordingOverviewPerson extends UnknownRecord {
+  identity_label: string;
+  first_seen_at?: number | null;
+  last_seen_at?: number | null;
+  inside_first_seen_at?: number | null;
+  inside_last_seen_at?: number | null;
+  outside_first_seen_at?: number | null;
+  outside_last_seen_at?: number | null;
+  inside_evidence?: boolean;
+  outside_evidence?: boolean;
+  samples?: number;
+  recordings?: number;
+  moments?: number;
+}
+
+export interface RecordingOverviewDay extends UnknownRecord {
+  date: string;
+  coverage_seconds?: number;
+  event_count?: number;
+  known_recordings?: number;
+  known_moments?: number;
+  known_people_count?: number;
+  people?: RecordingOverviewPerson[];
+}
+
+export interface RecordingOverviewPayload extends UnknownRecord {
+  available?: boolean;
+  year?: string;
+  days?: RecordingOverviewDay[];
+  error?: string;
+}
+
 export interface CameraControl extends UnknownRecord {
   name: string;
   label?: string;

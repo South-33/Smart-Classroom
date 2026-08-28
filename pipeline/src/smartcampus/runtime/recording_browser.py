@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import threading
+import time
 from typing import Any, BinaryIO, Mapping
 
 import cv2
@@ -18,6 +19,7 @@ from .recording_sessions import load_manifest
 
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+YEAR_RE = re.compile(r"^\d{4}$")
 SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 MAX_THUMBNAIL_WIDTH = 640
 JPEG_QUALITY = 70
@@ -70,6 +72,8 @@ class RecordingLibrary:
         self._sample_stream: BinaryIO | None = None
         self._sample_key: tuple[str, int, int] | None = None
         self._sample_offsets: list[int] = []
+        self._overview_lock = threading.Lock()
+        self._overview_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
     def close(self) -> None:
         with self._decoder_lock:
@@ -77,6 +81,8 @@ class RecordingLibrary:
             self._close_samples()
         with self._focus_lock:
             self._focus_cache.clear()
+        with self._overview_lock:
+            self._overview_cache.clear()
 
     def root(self) -> Path:
         if self._explicit_root is not None:
@@ -129,9 +135,203 @@ class RecordingLibrary:
             "recorder": self._recorder_snapshot(),
         }
 
+    def recording_year_overview(self, year: str) -> dict[str, Any]:
+        """Return a cheap manifest-only index for calendar/heatmap browsing.
+
+        The overview deliberately does not open video or ``samples.jsonl``.
+        Review summary v3 already carries the small amount of identity timing
+        needed here. A short cache keeps month/year browsing inexpensive while
+        still allowing the current day's finalized chunks to appear quickly.
+        """
+
+        normalized_year = self._validate_year(year)
+        now = time.monotonic()
+        with self._overview_lock:
+            cached = self._overview_cache.get(normalized_year)
+            if cached is not None and now - cached[0] < 15.0:
+                return cached[1]
+
+        root = self.root()
+        days: dict[str, dict[str, Any]] = {}
+        if root.is_dir():
+            for manifest_path in root.glob(f"{normalized_year}????_*/manifest.json"):
+                session_dir = manifest_path.parent
+                stamp = session_dir.name[:8]
+                if len(stamp) != 8 or not stamp.isdigit():
+                    continue
+                day = f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}"
+                try:
+                    manifest = load_manifest(session_dir)
+                except (OSError, ValueError, TypeError):
+                    continue
+                metadata = manifest.get("metadata")
+                metadata = metadata if isinstance(metadata, Mapping) else {}
+                review = manifest.get("review_summary")
+                review = review if isinstance(review, Mapping) else {}
+                started_at = self._epoch_from_iso(manifest.get("started_at"))
+                duration = max(0.0, _number(manifest.get("duration_seconds"), 0.0))
+                entry = days.setdefault(
+                    day,
+                    {
+                        "date": day,
+                        "intervals": [],
+                        "event_groups": set(),
+                        "known_recordings": 0,
+                        "known_moment_keys": set(),
+                        "people": {},
+                    },
+                )
+                if started_at is not None and duration > 0:
+                    entry["intervals"].append((started_at, started_at + duration))
+
+                session_id = str(manifest.get("session_id") or session_dir.name)
+                retention = str(metadata.get("retention_class") or "background")
+                event_group = str(metadata.get("event_group_id") or session_id)
+                moment_key = f"event:{event_group}" if retention == "event" else f"recording:{session_id}"
+                if retention == "event":
+                    entry["event_groups"].add(event_group)
+
+                cameras = manifest.get("cameras")
+                cameras = cameras if isinstance(cameras, Mapping) else {}
+                role_by_slot: dict[str, str] = {}
+                for slot in ("A", "B"):
+                    camera = cameras.get(slot)
+                    camera = camera if isinstance(camera, Mapping) else {}
+                    role = str(camera.get("role") or "").casefold()
+                    if "inside" in role:
+                        role_by_slot[slot] = "inside"
+                    elif "outside" in role:
+                        role_by_slot[slot] = "outside"
+
+                known_labels = {
+                    str(label).strip()
+                    for label in (review.get("known_labels") or [])
+                    if str(label).strip() and not str(label).casefold().startswith("unknown")
+                }
+                for raw_event in metadata.get("linked_events") or []:
+                    if not isinstance(raw_event, Mapping):
+                        continue
+                    label = str(raw_event.get("identity_label") or "").strip()
+                    if label and not label.casefold().startswith("unknown"):
+                        known_labels.add(label)
+                compact_presence = review.get("known_presence")
+                compact_presence = compact_presence if isinstance(compact_presence, list) else []
+                seen_in_presence: set[str] = set()
+                if started_at is not None:
+                    for raw_presence in compact_presence:
+                        if not isinstance(raw_presence, Mapping):
+                            continue
+                        label = str(raw_presence.get("identity_label") or "").strip()
+                        if not label or label.casefold().startswith("unknown"):
+                            continue
+                        first_at = _optional_number(raw_presence.get("first_at_seconds"))
+                        last_at = _optional_number(raw_presence.get("last_at_seconds"))
+                        if first_at is None:
+                            continue
+                        if last_at is None:
+                            last_at = first_at
+                        person = _overview_person(entry, label)
+                        current_first = _optional_number(person.get("first_seen_at"))
+                        current_last = _optional_number(person.get("last_seen_at"))
+                        person["first_seen_at"] = started_at + first_at if current_first is None else min(current_first, started_at + first_at)
+                        person["last_seen_at"] = started_at + last_at if current_last is None else max(current_last, started_at + last_at)
+                        person["samples"] += max(1, int(raw_presence.get("samples") or 0))
+                        role = role_by_slot.get(str(raw_presence.get("camera") or "").upper())
+                        if role is not None:
+                            person[f"{role}_evidence"] = True
+                            role_first = _optional_number(person.get(f"{role}_first_seen_at"))
+                            role_last = _optional_number(person.get(f"{role}_last_seen_at"))
+                            person[f"{role}_first_seen_at"] = (
+                                started_at + first_at
+                                if role_first is None
+                                else min(role_first, started_at + first_at)
+                            )
+                            person[f"{role}_last_seen_at"] = (
+                                started_at + last_at
+                                if role_last is None
+                                else max(role_last, started_at + last_at)
+                            )
+                        seen_in_presence.add(label)
+
+                # Older review summaries still retain per-camera known labels.
+                # Use those only as a side/evidence flag. The camera-wide
+                # first/last person timestamps are not identity-specific, so we
+                # deliberately do not turn them into fake per-person times.
+                review_cameras = review.get("cameras")
+                review_cameras = review_cameras if isinstance(review_cameras, Mapping) else {}
+                for slot, role in role_by_slot.items():
+                    camera_review = review_cameras.get(slot)
+                    camera_review = camera_review if isinstance(camera_review, Mapping) else {}
+                    for raw_label in camera_review.get("known_labels") or []:
+                        label = str(raw_label).strip()
+                        if not label or label.casefold().startswith("unknown"):
+                            continue
+                        known_labels.add(label)
+                        _overview_person(entry, label)[f"{role}_evidence"] = True
+
+                # A confirmed named crossing is also direct evidence that the
+                # person participated in room occupancy that day, even when an
+                # older summary lacks per-camera identity endpoints.
+                for raw_event in metadata.get("linked_events") or []:
+                    if not isinstance(raw_event, Mapping):
+                        continue
+                    label = str(raw_event.get("identity_label") or "").strip()
+                    direction = str(raw_event.get("direction") or "").casefold()
+                    status = str(raw_event.get("status") or "").casefold()
+                    if label and status == "confirmed" and direction in {"entry", "exit"}:
+                        _overview_person(entry, label)["inside_evidence"] = True
+
+                if known_labels or seen_in_presence:
+                    entry["known_recordings"] += 1
+
+                # Older summaries can still tell us that a known person was in
+                # a recording. That is enough to light the calendar day without
+                # pretending we know exact sighting times.
+                for label in known_labels:
+                    person = _overview_person(entry, label)
+                    if label in seen_in_presence or started_at is None:
+                        continue
+                    current_first = _optional_number(person.get("first_seen_at"))
+                    current_last = _optional_number(person.get("last_seen_at"))
+                    person["first_seen_at"] = started_at if current_first is None else min(current_first, started_at)
+                    # We only know the identity appeared somewhere in this
+                    # recording, not that they stayed for its entire duration.
+                    person["last_seen_at"] = started_at if current_last is None else max(current_last, started_at)
+
+                for label in known_labels | seen_in_presence:
+                    person = _overview_person(entry, label)
+                    person["recordings"] += 1
+                    person["_moments"].add(moment_key)
+                    entry["known_moment_keys"].add(moment_key)
+
+        overview_days: list[dict[str, Any]] = []
+        for day in sorted(days):
+            entry = days[day]
+            people = [
+                {
+                    "identity_label": label,
+                    **{key: value for key, value in values.items() if not key.startswith("_")},
+                    "moments": len(values["_moments"]),
+                }
+                for label, values in sorted(entry["people"].items())
+            ]
+            overview_days.append(
+                {
+                    "date": day,
+                    "coverage_seconds": round(_merged_interval_seconds(entry["intervals"]), 3),
+                    "event_count": len(entry["event_groups"]),
+                    "known_recordings": int(entry["known_recordings"]),
+                    "known_moments": len(entry["known_moment_keys"]),
+                    "known_people_count": len(people),
+                    "people": people,
+                }
+            )
+        payload = {"available": True, "year": normalized_year, "days": overview_days}
+        with self._overview_lock:
+            self._overview_cache[normalized_year] = (time.monotonic(), payload)
+        return payload
+
     def _recorder_snapshot(self) -> dict[str, Any] | None:
-        if self.recorder_status_path is None:
-            return None
         status = read_recorder_status(
             path=self.recorder_status_path,
             max_age_seconds=5.0,
@@ -1008,6 +1208,13 @@ class RecordingLibrary:
         return value
 
     @staticmethod
+    def _validate_year(year: str) -> str:
+        value = str(year).strip()
+        if not YEAR_RE.fullmatch(value):
+            raise ValueError("recording year must use YYYY")
+        return value
+
+    @staticmethod
     def _epoch_from_iso(value: Any) -> float | None:
         try:
             return datetime.fromisoformat(str(value)).timestamp()
@@ -1301,6 +1508,43 @@ def _optional_number(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _overview_person(day: dict[str, Any], label: str) -> dict[str, Any]:
+    people = day["people"]
+    person = people.get(label)
+    if person is None:
+        person = {
+            "first_seen_at": None,
+            "last_seen_at": None,
+            "inside_first_seen_at": None,
+            "inside_last_seen_at": None,
+            "outside_first_seen_at": None,
+            "outside_last_seen_at": None,
+            "inside_evidence": False,
+            "outside_evidence": False,
+            "samples": 0,
+            "recordings": 0,
+            "_moments": set(),
+        }
+        people[label] = person
+    return person
+
+
+def _merged_interval_seconds(intervals: list[tuple[float, float]]) -> float:
+    valid = sorted((start, end) for start, end in intervals if end > start)
+    if not valid:
+        return 0.0
+    total = 0.0
+    range_start, range_end = valid[0]
+    for start, end in valid[1:]:
+        if start <= range_end + 1.0:
+            range_end = max(range_end, end)
+            continue
+        total += range_end - range_start
+        range_start, range_end = start, end
+    total += range_end - range_start
+    return total
 
 
 def _sample_capture_ns(sample: Mapping[str, Any]) -> float | None:

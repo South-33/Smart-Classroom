@@ -24,6 +24,23 @@ export function formatDayValue(value: string): string {
   }).format(date);
 }
 
+export function monthValue(value = localDayValue()): string {
+  return value.slice(0, 7);
+}
+
+export function formatMonthValue(value: string): string {
+  const [year, month] = value.split("-").map(Number);
+  if (!year || !month) return value;
+  return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(year, month - 1, 1));
+}
+
+export function shiftedMonth(value: string, amount: number): string | null {
+  const [year, month] = value.split("-").map(Number);
+  if (!year || !month) return null;
+  const date = new Date(year, month - 1 + amount, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
 function shiftedDay(value: string, amount: number): string | null {
   const date = parseLocalDay(value);
   if (!date) return null;
@@ -90,6 +107,35 @@ export function DayNavigator({
         max={max}
         onChange={(event) => event.target.value && onChange(event.target.value)}
       />
+    </div>
+  );
+}
+
+export function MonthNavigator({
+  value,
+  onChange,
+  max = monthValue(),
+  ariaLabel = "Month",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  max?: string;
+  ariaLabel?: string;
+}) {
+  const next = shiftedMonth(value, 1);
+  const nextDisabled = Boolean(max && next && next > max);
+  const atCurrent = value === monthValue();
+  const move = (amount: number) => {
+    const target = shiftedMonth(value, amount);
+    if (!target || (max && target > max)) return;
+    onChange(target);
+  };
+  return (
+    <div className="month-navigator" aria-label={ariaLabel}>
+      <button type="button" onClick={() => move(-1)} aria-label="Previous month">&lt;</button>
+      <strong>{formatMonthValue(value)}</strong>
+      <button type="button" onClick={() => move(1)} aria-label="Next month" disabled={nextDisabled}>&gt;</button>
+      <button type="button" disabled={atCurrent} onClick={() => onChange(monthValue())}>This month</button>
     </div>
   );
 }

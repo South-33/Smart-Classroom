@@ -266,26 +266,6 @@ export function buildKnownTimelineEvents(recordings: RecordingItem[]): TimelineE
   return [...eventGroups, ...standalone].sort((a, b) => b.markerMs - a.markerMs);
 }
 
-export function timelineEventSummary(event: TimelineEvent): string {
-  const parts: string[] = [];
-  if (event.entries) parts.push(`${event.entries} ${event.entries === 1 ? "entry" : "entries"}`);
-  if (event.exits) parts.push(`${event.exits} ${event.exits === 1 ? "exit" : "exits"}`);
-  if (!event.entries && !event.exits && event.unconfirmedPassages) parts.push("unconfirmed passage");
-  if (!parts.length && event.peakPeople) parts.push(`${event.peakPeople} ${event.peakPeople === 1 ? "person" : "people"}`);
-  if (event.knownLabels.length) parts.push(event.knownLabels.slice(0, 2).join(", "));
-  if (event.cameraA && event.cameraB) parts.push("both cameras");
-  else if (event.cameraA) parts.push("Inside");
-  else if (event.cameraB) parts.push("Outside");
-  if (!parts.length) parts.push("doorway activity");
-  return parts.join(" / ");
-}
-
-export function timelineEventBadge(event: TimelineEvent): string {
-  if (event.entries && !event.exits) return "Entry";
-  if (event.exits && !event.entries) return "Exit";
-  return "Event";
-}
-
 export function containingTimelineSegment(
   segments: TimelineSegment[],
   timeMs: number,

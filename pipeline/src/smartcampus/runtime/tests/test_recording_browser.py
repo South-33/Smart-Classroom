@@ -102,6 +102,111 @@ def test_catalog_is_date_scoped_and_metadata_only(tmp_path) -> None:
     assert item["cameras"]["A"]["unique_tracks"] == 1
 
 
+def test_recording_year_overview_is_manifest_only_and_merges_day_activity(tmp_path) -> None:
+    first = _make_recording(tmp_path, "20260825_050000_first")
+    second = _make_recording(tmp_path, "20260825_050100_second")
+
+    for session, started_at, duration, first_at, last_at, samples in (
+        (first, "2026-08-25T05:00:00+00:00", 120.0, 10.0, 50.0, 5),
+        (second, "2026-08-25T05:01:00+00:00", 120.0, 5.0, 100.0, 7),
+    ):
+        manifest_path = session / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["started_at"] = started_at
+        manifest["duration_seconds"] = duration
+        manifest["metadata"]["event_group_id"] = "same-logical-event"
+        manifest["review_summary"].update({
+            "version": 3,
+            "known_labels": ["Alice"],
+            "known_presence": [{
+                "identity_label": "Alice",
+                "camera": "A",
+                "first_at_seconds": first_at,
+                "last_at_seconds": last_at,
+                "first_confidence": 0.9,
+                "last_confidence": 0.91,
+                "samples": samples,
+            }],
+        })
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.recording_year_overview("2026")
+    finally:
+        library.close()
+
+    assert payload["year"] == "2026"
+    assert len(payload["days"]) == 1
+    day = payload["days"][0]
+    assert day["date"] == "2026-08-25"
+    # 05:00-05:02 and 05:01-05:03 overlap into one 3-minute period.
+    assert day["coverage_seconds"] == pytest.approx(180.0)
+    assert day["event_count"] == 1
+    assert day["known_recordings"] == 2
+    assert day["known_moments"] == 1
+    assert day["known_people_count"] == 1
+    alice = day["people"][0]
+    start = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp()
+    assert alice["identity_label"] == "Alice"
+    assert alice["first_seen_at"] == pytest.approx(start + 10.0)
+    assert alice["last_seen_at"] == pytest.approx(start + 160.0)
+    assert alice["inside_first_seen_at"] == pytest.approx(start + 10.0)
+    assert alice["inside_last_seen_at"] == pytest.approx(start + 160.0)
+    assert alice["inside_evidence"] is True
+    assert alice["outside_evidence"] is False
+    assert alice["samples"] == 12
+    assert alice["recordings"] == 2
+    assert alice["moments"] == 1
+
+
+def test_recording_year_overview_keeps_outside_only_sightings_out_of_inside_attendance(tmp_path) -> None:
+    session = _make_recording(tmp_path, "20260826_090000_outside")
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["started_at"] = "2026-08-26T02:00:00+00:00"
+    manifest["review_summary"].update({
+        "version": 3,
+        "known_labels": ["Alice"],
+        "known_presence": [{
+            "identity_label": "Alice",
+            "camera": "B",
+            "first_at_seconds": 2.0,
+            "last_at_seconds": 12.0,
+            "first_confidence": 0.9,
+            "last_confidence": 0.91,
+            "samples": 3,
+        }],
+    })
+    manifest["review_summary"]["cameras"]["A"]["known_labels"] = []
+    manifest["review_summary"]["cameras"]["B"]["known_labels"] = ["Alice"]
+    # This test is about camera-side evidence, not a crossing.
+    manifest["metadata"]["linked_events"] = []
+    manifest["metadata"]["linked_event_ids"] = []
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        day = library.recording_year_overview("2026")["days"][0]
+    finally:
+        library.close()
+
+    alice = day["people"][0]
+    assert alice["inside_evidence"] is False
+    assert alice["outside_evidence"] is True
+    assert alice["inside_first_seen_at"] is None
+    assert alice["outside_first_seen_at"] is not None
+
+
+def test_recording_year_overview_rejects_invalid_year(tmp_path) -> None:
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        with pytest.raises(ValueError, match="YYYY"):
+            library.recording_year_overview("2026/08")
+    finally:
+        library.close()
+
+
 def test_catalog_exposes_fresh_recorder_state_without_internal_paths(tmp_path) -> None:
     _make_recording(tmp_path)
     status_path = tmp_path / "recorder-status.json"
@@ -130,6 +235,37 @@ def test_catalog_exposes_fresh_recorder_state_without_internal_paths(tmp_path) -
     assert recorder["effective_fps"] == pytest.approx(2.0)
     assert recorder["writer_pairs"] == 85
     assert "root" not in recorder
+
+
+def test_catalog_uses_default_recorder_status_path_when_not_explicit(tmp_path, monkeypatch) -> None:
+    _make_recording(tmp_path)
+    status_path = tmp_path / "default-recorder-status.json"
+    status_path.write_text(json.dumps({
+        "mode": "background",
+        "session": "20260825_120000_deadbeef",
+        "session_age_seconds": 4.0,
+        "effective_fps": 2.0,
+        "health_allowed": True,
+        "health_reasons": [],
+        "writer_pairs": 8,
+        "writer_drops": 0,
+        "source_age_seconds": 0.02,
+        "last_error": None,
+    }), encoding="utf-8")
+    monkeypatch.setattr(
+        "smartcampus.runtime.recorder_status.default_recorder_status_path",
+        lambda: status_path,
+    )
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        recorder = library.list_day("2026-08-25")["recorder"]
+    finally:
+        library.close()
+
+    assert recorder["recording"] is True
+    assert recorder["mode"] == "background"
+    assert recorder["writer_drops"] == 0
 
 
 def test_catalog_keeps_review_timing_when_finalized_passage_has_richer_metadata(tmp_path) -> None:
