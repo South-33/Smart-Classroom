@@ -278,7 +278,7 @@ EOF
 cat >"$unit_dir/smartcampus-engine.service" <<EOF
 [Unit]
 Description=SmartCampus standalone camera and AI engine
-After=default.target network-online.target smartcampus-telemetry.service
+After=network-online.target smartcampus-telemetry.service
 Wants=network-online.target smartcampus-telemetry.service
 StartLimitIntervalSec=0
 

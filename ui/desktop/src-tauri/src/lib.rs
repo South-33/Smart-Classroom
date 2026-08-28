@@ -1,4 +1,11 @@
-use std::{env, sync::RwLock, time::Duration};
+use std::{
+    env,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        RwLock,
+    },
+    time::Duration,
+};
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use reqwest::{Client, StatusCode};
@@ -18,6 +25,7 @@ struct ConnectionConfig {
 struct AppState {
     connection: RwLock<ConnectionConfig>,
     client: Client,
+    recording_generation: AtomicU64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -400,6 +408,7 @@ async fn recording_frame_pair(
         return Err("recording has no available camera files".into());
     }
     let config = connection(&state)?;
+    let generation = state.recording_generation.fetch_add(1, Ordering::AcqRel) + 1;
     // Intentionally serial. Two saved-video decoders may stay open, but the
     // low-priority remote service never performs parallel decode bursts that
     // could compete with the live engine.
@@ -420,6 +429,9 @@ async fn recording_frame_pair(
     } else {
         None
     };
+    if state.recording_generation.load(Ordering::Acquire) != generation {
+        return Err("recording request superseded".into());
+    }
     let camera_b = if include_b {
         Some(
             fetch_recording_frame(
@@ -437,6 +449,9 @@ async fn recording_frame_pair(
     } else {
         None
     };
+    if state.recording_generation.load(Ordering::Acquire) != generation {
+        return Err("recording request superseded".into());
+    }
     let at_seconds = camera_a
         .as_ref()
         .or(camera_b.as_ref())
@@ -497,6 +512,7 @@ pub fn run() {
                 token: initial.token,
             }),
             client,
+            recording_generation: AtomicU64::new(0),
         })
         .invoke_handler(tauri::generate_handler![
             launch_config,

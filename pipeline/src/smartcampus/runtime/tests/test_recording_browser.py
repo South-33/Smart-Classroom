@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 import json
 
 import cv2
@@ -99,6 +100,257 @@ def test_catalog_is_date_scoped_and_metadata_only(tmp_path) -> None:
     assert item["exits"] == 0
     assert item["peak_people"] == 2
     assert item["cameras"]["A"]["unique_tracks"] == 1
+
+
+def test_catalog_exposes_fresh_recorder_state_without_internal_paths(tmp_path) -> None:
+    _make_recording(tmp_path)
+    status_path = tmp_path / "recorder-status.json"
+    status_path.write_text(json.dumps({
+        "mode": "background",
+        "session": "20260825_120000_deadbeef",
+        "session_age_seconds": 42.5,
+        "effective_fps": 2.0,
+        "health_allowed": True,
+        "health_reasons": [],
+        "writer_pairs": 85,
+        "writer_drops": 1,
+        "source_age_seconds": 0.03,
+        "last_error": None,
+        "root": "C:/private/recordings",
+    }), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path, recorder_status_path=status_path)
+    try:
+        recorder = library.list_day("2026-08-25")["recorder"]
+    finally:
+        library.close()
+
+    assert recorder["recording"] is True
+    assert recorder["mode"] == "background"
+    assert recorder["effective_fps"] == pytest.approx(2.0)
+    assert recorder["writer_pairs"] == 85
+    assert "root" not in recorder
+
+
+def test_catalog_keeps_review_timing_when_finalized_passage_has_richer_metadata(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["review_summary"]["passage_events"] = [{
+        "event_id": "event-1",
+        "direction": "entry",
+        "status": "confirmed",
+        "identity_label": None,
+        "source_camera": "B",
+        "arrival_camera": "A",
+        "sample_index": 2,
+        "at_seconds": 0.5,
+    }]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        item = library.list_day("2026-08-25")["recordings"][0]
+    finally:
+        library.close()
+
+    passage = item["passage_events"][0]
+    assert passage["identity_label"] == "Alice"
+    assert passage["sample_index"] == 2
+    assert passage["at_seconds"] == pytest.approx(0.5)
+
+
+def test_attendance_evidence_uses_confirmed_named_recording_passages(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    event = {
+        "event_id": "event-1",
+        "direction": "entry",
+        "status": "confirmed",
+        "identity_label": "Alice",
+        "confidence": 0.92,
+        "source_camera": "B",
+        "source_role": "outside",
+        "arrival_camera": "A",
+        "arrival_role": "inside",
+        "sample_index": 7,
+        "at_seconds": 1.75,
+    }
+    manifest["review_summary"]["passage_events"] = [event]
+    manifest["samples_file"] = "samples.jsonl"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    samples = []
+    for index in range(8):
+        tracks = {"passage": {"last_event": None}}
+        if index >= 3:
+            tracks["passage"]["last_event"] = {"event_id": "event-1"}
+        samples.append(json.dumps({"sample_index": index, "tracks": tracks}))
+    (session / "samples.jsonl").write_text("\n".join(samples) + "\n", encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    assert len(payload["events"]) == 1
+    recovered = payload["events"][0]
+    assert recovered["kind"] == "entered"
+    assert recovered["identity_label"] == "Alice"
+    assert recovered["subject_id"] == "known:Alice"
+    assert recovered["historical_source"] == "recording"
+    # Exact first appearance is sample 3 at 4 FPS, not the summary's final
+    # occurrence at 1.75 seconds.
+    expected = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp() + 0.75
+    assert recovered["occurred_at"] == pytest.approx(expected)
+
+
+def test_stale_last_passage_does_not_become_a_new_group_event_or_attendance(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["metadata"]["event_group_id"] = "person-only-group"
+    manifest["metadata"]["trigger_reasons"] = ["doorway_person"]
+    manifest["metadata"]["linked_event_ids"] = []
+    manifest["metadata"]["linked_events"] = []
+    manifest["review_summary"]["passage_events"] = [{
+        "event_id": "old-passage",
+        "direction": "entry",
+        "status": "confirmed",
+        "identity_label": "Alice",
+        "confidence": 0.9,
+        "source_camera": "B",
+        "arrival_camera": "A",
+        "sample_index": 7,
+        "at_seconds": 1.75,
+    }]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        catalog = library.list_day("2026-08-25")
+        attendance = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    assert catalog["recordings"][0]["entries"] == 0
+    assert catalog["recordings"][0]["passage_events"] == []
+    assert attendance["events"] == []
+
+
+def test_attendance_evidence_recovers_crossing_time_before_recording_sample(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["samples_file"] = "samples.jsonl"
+    manifest["review_summary"]["passage_events"] = [{
+        "event_id": "event-1",
+        "direction": "entry",
+        "status": "confirmed",
+        "identity_label": "Alice",
+        "at_seconds": 0.0,
+    }]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    (session / "samples.jsonl").write_text(
+        json.dumps({
+            "sample_index": 0,
+            "recorded_at_monotonic_ns": 100_000_000_000,
+            "tracks": {
+                "passage": {
+                    "last_event": {
+                        "event_id": "event-1",
+                        "timestamp_ms": 99_500.0,
+                    }
+                }
+            },
+        }) + "\n",
+        encoding="utf-8",
+    )
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    started = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp()
+    assert payload["events"][0]["occurred_at"] == pytest.approx(started - 0.5)
+
+
+def test_attendance_evidence_recovers_sparse_known_camera_presence(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["samples_file"] = "samples.jsonl"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    samples = []
+    for index in range(8):
+        track = {
+            "track_id": 7,
+            "is_known": True,
+            "label": "Alice",
+            "decision_status": "accepted",
+            "decision_label": "Alice",
+            "decision_score": 0.88,
+        }
+        tracks = [] if index in {0, 7} else [track]
+        samples.append(json.dumps({
+            "sample_index": index * 40,
+            "tracks": {
+                "A": {"tracks": tracks},
+                "B": {"tracks": []},
+                "passage": {"last_event": None},
+            },
+        }))
+    (session / "samples.jsonl").write_text("\n".join(samples) + "\n", encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    assert len(payload["presence_events"]) == 2
+    first, last = payload["presence_events"]
+    started = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp()
+    assert first["kind"] == "seen_inside"
+    assert first["identity_label"] == "Alice"
+    assert first["historical_source"] == "recording_presence"
+    assert first["occurred_at"] == pytest.approx(started + 10.0)
+    assert last["occurred_at"] == pytest.approx(started + 60.0)
+
+
+def test_attendance_evidence_uses_compact_known_presence_without_samples(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["review_summary"]["version"] = 3
+    manifest["review_summary"]["known_presence"] = [{
+        "identity_label": "Alice",
+        "camera": "A",
+        "first_at_seconds": 12.5,
+        "last_at_seconds": 42.5,
+        "first_confidence": 0.86,
+        "last_confidence": 0.91,
+        "samples": 8,
+    }]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    (session / "samples.jsonl").unlink(missing_ok=True)
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    started = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp()
+    assert [event["occurred_at"] for event in payload["presence_events"]] == pytest.approx([
+        started + 12.5,
+        started + 42.5,
+    ])
+    assert payload["presence_events"][0]["detail"].startswith("Accepted identity recovered from compact")
 
 
 def test_selected_recording_decodes_one_bounded_preview(tmp_path) -> None:
@@ -204,6 +456,44 @@ def test_recording_review_reuses_saved_tracks_for_overlays(tmp_path) -> None:
     assert np.mean(np.abs(boxed_image.astype(np.int16) - plain_image.astype(np.int16))) > 1.0
 
 
+def test_recording_labels_use_saved_identity_decision_and_track_id(monkeypatch) -> None:
+    labels: list[str] = []
+    original = cv2.putText
+
+    def capture_label(image, text, *args, **kwargs):
+        labels.append(str(text))
+        return original(image, text, *args, **kwargs)
+
+    monkeypatch.setattr(cv2, "putText", capture_label)
+    frame = np.zeros((100, 160, 3), dtype=np.uint8)
+    RecordingLibrary._annotate_tracks(
+        frame,
+        [
+            {
+                "track_id": 7,
+                "bbox": [10, 20, 50, 80],
+                "is_known": True,
+                "label": "old-label",
+                "decision_status": "accepted",
+                "decision_label": "Alice",
+            },
+            {
+                "track_id": 9,
+                "bbox": [80, 20, 120, 80],
+                "is_known": False,
+                "label": "Unknown-9",
+                "decision_status": "unknown",
+            },
+        ],
+        source_size=(160, 100),
+        show_boxes=True,
+        show_pose=False,
+        show_labels=True,
+    )
+
+    assert labels == ["Alice", "Unknown #9"]
+
+
 def test_event_focus_prefers_passage_arrival_without_decoding_video(tmp_path) -> None:
     session = _make_recording(tmp_path)
     # An intentionally non-video B file is enough here: focus selection reads
@@ -243,6 +533,71 @@ def test_event_focus_prefers_passage_arrival_without_decoding_video(tmp_path) ->
     assert focus == {
         "primary_camera": "B",
         "at_seconds": pytest.approx(1.0),
+        "reason": "passage_arrival",
+    }
+
+
+def test_event_focus_targets_requested_passage_at_exact_crossing_time(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    (session / "camera_b.mp4").write_bytes(b"not-a-video")
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["videos"]["B"] = "camera_b.mp4"
+    manifest["samples_file"] = "samples.jsonl"
+    manifest["metadata"]["linked_event_ids"] = ["event-1", "event-2"]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    samples = [
+        {
+            "sample_index": 0,
+            "A": {"captured_at_ns": 100_000_000_000},
+            "B": {"captured_at_ns": 100_000_000_000},
+            "tracks": {
+                "passage": {
+                    "last_event": {
+                        "event_id": "event-1",
+                        "timestamp_ms": 99_500.0,
+                        "source": {"slot_id": "A"},
+                        "arrival": {"slot_id": "B"},
+                    }
+                }
+            },
+        },
+        {
+            "sample_index": 4,
+            "A": {"captured_at_ns": 101_000_000_000},
+            "B": {"captured_at_ns": 101_000_000_000},
+            "tracks": {
+                "passage": {
+                    "last_event": {
+                        "event_id": "event-2",
+                        "timestamp_ms": 101_250.0,
+                        "source": {"slot_id": "B"},
+                        "arrival": {"slot_id": "A"},
+                    }
+                }
+            },
+        },
+    ]
+    (session / "samples.jsonl").write_text(
+        "\n".join(json.dumps(sample) for sample in samples) + "\n",
+        encoding="utf-8",
+    )
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        first = library.focus(session.name, event_id="event-1")
+        second = library.focus(session.name, event_id="event-2")
+    finally:
+        library.close()
+
+    assert first == {
+        "primary_camera": "B",
+        "at_seconds": pytest.approx(-0.5),
+        "reason": "passage_arrival",
+    }
+    assert second == {
+        "primary_camera": "A",
+        "at_seconds": pytest.approx(1.25),
         "reason": "passage_arrival",
     }
 

@@ -646,7 +646,18 @@ class AutomaticRecorder:
         health = self._last_health
         if not health.allowed:
             if self.mode != "suspended":
-                self._close_session()
+                closed = self._close_session()
+                if closed is not None:
+                    try:
+                        update_recording_metadata(
+                            closed,
+                            {
+                                "ended_reason": "health_suspension",
+                                "health_reasons": list(health.reasons),
+                            },
+                        )
+                    except (OSError, ValueError, TypeError):
+                        pass
                 self.mode = "suspended"
                 self._effective_fps = 0.0
             return

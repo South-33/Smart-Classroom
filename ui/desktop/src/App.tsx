@@ -10,19 +10,19 @@ import { HealthPage } from "./pages/Health";
 import { RecordingsPage } from "./pages/Recordings";
 import { RoomPage } from "./pages/Room";
 import { TracePage } from "./pages/Trace";
-import type { SmartCampusStatus } from "./types";
+import type { RecordingOpenRequest, SmartCampusStatus } from "./types";
 
 type Page = "health" | "attendance" | "room" | "cameras" | "recordings" | "enrollment" | "trace";
 type OverlayName = "boxes" | "pose" | "labels";
 
 const nav: Array<{ page: Page; label: string }> = [
   { page: "health", label: "Health" },
-  { page: "attendance", label: "Attendance" },
-  { page: "room", label: "Room" },
+  { page: "trace", label: "Trace" },
   { page: "cameras", label: "Cameras" },
+  { page: "room", label: "Room" },
+  { page: "attendance", label: "Attendance" },
   { page: "recordings", label: "Recordings" },
   { page: "enrollment", label: "Enrollment" },
-  { page: "trace", label: "Trace" },
 ];
 
 interface ConnectionForm {
@@ -40,7 +40,14 @@ export default function App() {
   const [serviceWorking, setServiceWorking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [overlayOverrides, setOverlayOverrides] = useState<Partial<Record<OverlayName, boolean>>>({});
+  const [recordingOverlays, setRecordingOverlays] = useState<Record<OverlayName, boolean>>({
+    boxes: true,
+    pose: false,
+    labels: true,
+  });
   const overlayRequestId = useRef<Record<OverlayName, number>>({ boxes: 0, pose: 0, labels: 0 });
+  const recordingRequestId = useRef(0);
+  const [recordingOpenRequest, setRecordingOpenRequest] = useState<RecordingOpenRequest | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,6 +172,25 @@ export default function App() {
     }
   }
 
+  function openAttendanceFootage(person: string, occurredAt: number) {
+    if (!Number.isFinite(occurredAt) || occurredAt <= 0) return;
+    recordingRequestId.current += 1;
+    setRecordingOpenRequest({ id: recordingRequestId.current, person, atMs: occurredAt * 1000 });
+    setPage("recordings");
+  }
+
+  function setActiveOverlay(name: OverlayName, enabled: boolean) {
+    if (page === "recordings") {
+      setRecordingOverlays((current) => ({ ...current, [name]: enabled }));
+      return;
+    }
+    void toggleOverlay(name, enabled);
+  }
+
+  const activeOverlayChecked = (name: OverlayName): boolean => (
+    page === "recordings" ? recordingOverlays[name] : overlayChecked(name)
+  );
+
   return (
     <div className="app-shell">
       <aside className="camera-rail">
@@ -172,10 +198,10 @@ export default function App() {
           <CameraPreview slot="A" active={livePreviewActive} role={cameraRoles.A} className="rail-camera" />
           <CameraPreview slot="B" active={livePreviewActive} role={cameraRoles.B} className="rail-camera" />
         </div>
-        <div className="rail-overlays" aria-label="Preview overlays">
-          <Switch checked={overlayChecked("boxes")} onChange={(value) => void toggleOverlay("boxes", value)} label="Boxes" disabled={!running} />
-          <Switch checked={overlayChecked("pose")} onChange={(value) => void toggleOverlay("pose", value)} label="Pose" disabled={!running} />
-          <Switch checked={overlayChecked("labels")} onChange={(value) => void toggleOverlay("labels", value)} label="Names" disabled={!running} />
+        <div className="rail-overlays" aria-label={page === "recordings" ? "Saved footage overlays" : "Preview overlays"}>
+          <Switch checked={activeOverlayChecked("boxes")} onChange={(value) => setActiveOverlay("boxes", value)} label="Boxes" disabled={page !== "recordings" && !running} />
+          <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={page !== "recordings" && !running} />
+          <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={page !== "recordings" && !running} />
         </div>
         <div className="rail-foot">
           <button className="connection-button" onClick={() => setConnectionOpen(true)}>
@@ -215,7 +241,7 @@ export default function App() {
           {connectionReady && (
             <>
               <div className={`page-pane ${page === "attendance" ? "active" : ""}`} aria-hidden={page !== "attendance"}>
-                <AttendancePage status={status} active={page === "attendance"} />
+                <AttendancePage status={status} active={page === "attendance"} onOpenRecording={openAttendanceFootage} />
               </div>
               <div className={`page-pane ${page === "room" ? "active" : ""}`} aria-hidden={page !== "room"}>
                 <RoomPage active={page === "room"} />
@@ -226,9 +252,10 @@ export default function App() {
               <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
                 <RecordingsPage
                   active={page === "recordings"}
-                  showBoxes={overlayChecked("boxes")}
-                  showPose={overlayChecked("pose")}
-                  showLabels={overlayChecked("labels")}
+                  showBoxes={recordingOverlays.boxes}
+                  showPose={recordingOverlays.pose}
+                  showLabels={recordingOverlays.labels}
+                  openRequest={recordingOpenRequest}
                 />
               </div>
               <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>

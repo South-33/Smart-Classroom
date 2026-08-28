@@ -90,19 +90,19 @@ def attendance_labels(status: dict[str, Any] | None) -> tuple[str, ...]:
 
 
 def inside_count(status: dict[str, Any] | None) -> int:
-    """Return the best current room count for the terminal headline.
-
-    Current tracks cover a missed crossing while the person is visible. The
-    passage ledger preserves confirmed occupants after track loss. They refer
-    to overlapping people, so take the largest credible count rather than
-    adding them and double-counting the room.
-    """
+    """Return trusted known occupancy plus anonymous people visible right now."""
     payload = status or {}
-    live_total = len(_inside_tracks(payload) or ())
-    passage = payload.get("passage") or {}
-    occupancy = passage.get("occupancy") or {}
-    ledger_total = max(0, int(occupancy.get("total") or 0))
-    return max(live_total, ledger_total, len(_attendance_details(payload)))
+    labels = set(attendance_labels(payload))
+    tracks = _inside_tracks(payload) or ()
+    anonymous_live = sum(
+        1
+        for track in tracks
+        if not (
+            bool(track.get("is_known"))
+            and str(track.get("label") or "").strip() in labels
+        )
+    )
+    return len(labels) + anonymous_live
 
 
 def attendance_signature(status: dict[str, Any] | None) -> tuple[Any, ...]:

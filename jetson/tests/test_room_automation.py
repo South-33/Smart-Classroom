@@ -218,8 +218,15 @@ def test_arrival_can_apply_a_fixed_setup(tmp_path) -> None:
     assert room.snapshot()["last_action"] == "arrival setup applied"
 
 
-def test_passage_ledger_keeps_room_active_after_tracks_go_offscreen(tmp_path) -> None:
-    current = {"value": status(live_total=1, ledger_total=1)}
+def test_known_passage_roster_keeps_room_active_after_tracks_go_offscreen(tmp_path) -> None:
+    current = {
+        "value": status(
+            live_total=1,
+            live_known=("Alice",),
+            ledger_total=1,
+            ledger_named=("Alice",),
+        )
+    }
     controller = FakeController()
     room = automation(
         tmp_path,
@@ -230,12 +237,30 @@ def test_passage_ledger_keeps_room_active_after_tracks_go_offscreen(tmp_path) ->
     )
     room.tick(now=0)
 
-    current["value"] = status(ledger_total=1)
+    current["value"] = status(ledger_total=1, ledger_named=("Alice",))
     room.tick(now=100)
 
     assert controller.actions == []
     assert room.snapshot()["state"] == "access active"
-    assert room.snapshot()["inside"] == {"total": 1, "named": [], "anonymous": 1}
+    assert room.snapshot()["inside"] == {"total": 1, "named": ["Alice"], "anonymous": 0}
+
+
+def test_stale_anonymous_ledger_does_not_keep_room_active(tmp_path) -> None:
+    current = {"value": status(ledger_total=1)}
+    controller = FakeController()
+    room = automation(
+        tmp_path,
+        controller,
+        current,
+        empty_minutes=0,
+        access_mode="open",
+    )
+
+    room.tick(now=0)
+    room.tick(now=3)
+
+    assert controller.actions == shutdown_actions()
+    assert room.snapshot()["inside"] == {"total": 0, "named": [], "anonymous": 0}
 
 
 def test_recognized_only_ignores_unknowns_and_survives_known_track_loss(tmp_path) -> None:

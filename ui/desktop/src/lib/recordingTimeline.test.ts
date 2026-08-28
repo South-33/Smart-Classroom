@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { RecordingItem } from "../types";
 import {
+  buildCoveragePeriods,
+  buildKnownTimelineEvents,
   buildTimelineEvents,
   buildTimelineSegments,
   mergedCoverageSeconds,
   resolveTimelineTime,
+  timelineGapAt,
+  timelineGaps,
 } from "./recordingTimeline";
 
 function recording(overrides: Partial<RecordingItem>): RecordingItem {
@@ -29,6 +33,19 @@ describe("recording timeline", () => {
 
     expect(segments.map((segment) => segment.item.session_id)).toEqual(["a", "b", "c"]);
     expect(mergedCoverageSeconds(segments)).toBe(660);
+    expect(buildCoveragePeriods(segments)).toHaveLength(1);
+  });
+
+  it("presents physical chunks as merged saved-footage periods", () => {
+    const periods = buildCoveragePeriods(buildTimelineSegments([
+      recording({ session_id: "a", duration_seconds: 300 }),
+      recording({ session_id: "b", started_at: "2026-08-25T08:05:00.000Z", duration_seconds: 60, retention_class: "event" }),
+      recording({ session_id: "c", started_at: "2026-08-25T08:10:00.000Z", duration_seconds: 120 }),
+    ]));
+
+    expect(periods).toHaveLength(2);
+    expect(periods[0].segments.map((segment) => segment.item.session_id)).toEqual(["a", "b"]);
+    expect(periods[1].segments.map((segment) => segment.item.session_id)).toEqual(["c"]);
   });
 
   it("groups rotated event files into one logical event", () => {
@@ -61,6 +78,58 @@ describe("recording timeline", () => {
     expect(events[0].cameraB).toBe(true);
   });
 
+  it("uses passage timing and its recording as the event jump target", () => {
+    const events = buildTimelineEvents([
+      recording({
+        session_id: "event-a",
+        retention_class: "event",
+        event_group_id: "doorway-1",
+        duration_seconds: 60,
+        first_person_at_seconds: 20,
+      }),
+      recording({
+        session_id: "event-b",
+        started_at: "2026-08-25T08:01:00.000Z",
+        retention_class: "event",
+        event_group_id: "doorway-1",
+        duration_seconds: 15,
+        passage_events: [{
+          event_id: "p1",
+          status: "confirmed",
+          direction: "entry",
+          at_seconds: -0.5,
+        }],
+      }),
+    ]);
+
+    expect(events).toHaveLength(1);
+    expect(events[0].focusItem.session_id).toBe("event-b");
+    expect(events[0].focusEventId).toBe("p1");
+    expect(events[0].markerMs).toBe(new Date("2026-08-25T08:00:59.500Z").getTime());
+  });
+
+  it("indexes known people from ordinary saved footage without duplicating event groups", () => {
+    const known = buildKnownTimelineEvents([
+      recording({
+        session_id: "background-known",
+        known_labels: ["Ada"],
+        first_person_at_seconds: 12,
+        cameras: { A: { peak_people: 1 } },
+      }),
+      recording({
+        session_id: "event-known",
+        started_at: "2026-08-25T08:05:00.000Z",
+        retention_class: "event",
+        event_group_id: "doorway-1",
+        known_labels: ["Ada"],
+        cameras: { B: { peak_people: 1 } },
+      }),
+    ]);
+
+    expect(known.map((event) => event.id)).toEqual(["doorway-1", "known:background-known"]);
+    expect(known[1].markerMs).toBe(new Date("2026-08-25T08:00:12.000Z").getTime());
+  });
+
   it("snaps review across gaps without inventing footage", () => {
     const segments = buildTimelineSegments([
       recording({ session_id: "a", duration_seconds: 10 }),
@@ -70,5 +139,11 @@ describe("recording timeline", () => {
 
     expect(resolveTimelineTime(segments, gapTime, "forward")?.segment.item.session_id).toBe("b");
     expect(resolveTimelineTime(segments, gapTime, "nearest")?.segment.item.session_id).toBe("a");
+    expect(timelineGaps(segments)).toEqual([{
+      startMs: new Date("2026-08-25T08:00:10.000Z").getTime(),
+      endMs: new Date("2026-08-25T08:00:20.000Z").getTime(),
+      durationMs: 10_000,
+    }]);
+    expect(timelineGapAt(segments, gapTime)?.durationMs).toBe(10_000);
   });
 });

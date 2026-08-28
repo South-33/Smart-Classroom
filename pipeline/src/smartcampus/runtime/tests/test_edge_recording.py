@@ -1,9 +1,11 @@
 import json
 
 import numpy as np
+import pytest
 
 from smartcampus.runtime.recording_sessions import (
     DualPreviewRecorder,
+    RecordingReviewSummary,
     delete_recording,
     list_recordings,
     load_manifest,
@@ -64,6 +66,65 @@ def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch
     samples = (session_dir / "samples.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(samples) == 2
     assert json.loads(samples[0])["tracks"]["A"]["tracks"][0]["track_id"] == 7
+
+
+def test_review_summary_keeps_first_passage_time_while_identity_updates() -> None:
+    summary = RecordingReviewSummary(4.0)
+    first = {
+        "passage": {
+            "last_event": {
+                "event_id": "event-1",
+                "direction": "entry",
+                "status": "confirmed",
+                "timestamp_ms": 99_500.0,
+                "identity_label": None,
+                "source": {"slot_id": "B", "camera_role": "outside"},
+                "arrival": {"slot_id": "A", "camera_role": "inside"},
+            }
+        }
+    }
+    summary.observe(0, first, captured_at_ns=100_000_000_000)
+
+    resolved = json.loads(json.dumps(first))
+    resolved["passage"]["last_event"]["identity_label"] = "Alice"
+    summary.observe(4, resolved, captured_at_ns=101_000_000_000)
+
+    payload = summary.payload()
+    event = payload["passage_events"][0]
+    assert payload["version"] == 3
+    assert event["sample_index"] == 0
+    assert event["at_seconds"] == pytest.approx(-0.5)
+    assert event["identity_label"] == "Alice"
+
+
+def test_review_summary_compacts_accepted_known_presence() -> None:
+    summary = RecordingReviewSummary(2.0)
+    accepted = {
+        "A": {
+            "tracks": [{
+                "track_id": 7,
+                "is_known": True,
+                "label": "Alice",
+                "decision_status": "accepted",
+                "decision_label": "Alice",
+                "decision_score": 0.91,
+            }]
+        }
+    }
+    summary.observe(4, accepted)
+    summary.observe(8, accepted)
+
+    payload = summary.payload()
+    assert payload["version"] == 3
+    assert payload["known_presence"] == [{
+        "identity_label": "Alice",
+        "camera": "A",
+        "first_at_seconds": 2.0,
+        "last_at_seconds": 4.0,
+        "first_confidence": 0.91,
+        "last_confidence": 0.91,
+        "samples": 2,
+    }]
 
 
 def test_recorder_recovers_when_sequence_resets(tmp_path, monkeypatch):

@@ -34,7 +34,7 @@ def main() -> int:
             if (
                 not args.force
                 and isinstance(summary, dict)
-                and int(summary.get("version") or 0) >= 1
+                and int(summary.get("version") or 0) >= 3
             ):
                 skipped += 1
                 continue

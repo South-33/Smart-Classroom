@@ -367,7 +367,6 @@ def _inside_observation(
     if inside is None or inside.get("frame_index") is None:
         return None
     tracks = inside.get("tracks") or []
-    live_occupied = bool(tracks)
     live_named = {
         str(track.get("label") or "").strip()
         for track in tracks
@@ -375,11 +374,7 @@ def _inside_observation(
     }
 
     passage = status.get("passage") or {}
-    ledger_available = bool(passage.get("enabled")) and not bool(
-        passage.get("shadow_only", True)
-    )
     occupancy = passage.get("occupancy") or {}
-    ledger_total = max(0, int(occupancy.get("total") or 0)) if ledger_available else 0
     ledger_named = {
         str(label).strip()
         for label in (occupancy.get("named") or [])
@@ -387,13 +382,21 @@ def _inside_observation(
     }
 
     named = tuple(sorted(ledger_named | live_named))
-    total = max(ledger_total, len(tracks), len(named))
+    live_anonymous = sum(
+        1
+        for track in tracks
+        if not (
+            bool(track.get("is_known"))
+            and str(track.get("label") or "").strip() in live_named
+        )
+    )
+    total = len(named) + live_anonymous
     return InsideObservation(
-        occupied=live_occupied or total > 0,
+        occupied=total > 0,
         known_inside=bool(named),
         total=total,
         named=named,
-        anonymous=max(0, total - len(named)),
+        anonymous=live_anonymous,
     )
 
 

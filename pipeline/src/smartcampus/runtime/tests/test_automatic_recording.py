@@ -471,6 +471,34 @@ def test_event_health_rate_change_rotates_writer_to_truthful_fps(tmp_path):
     recorder._close_session()
 
 
+def test_health_suspension_reason_is_saved_with_closed_recording(tmp_path):
+    recorder = AutomaticRecorder(
+        _policy(tmp_path / "recordings"),
+        ipc_dir=tmp_path / "ipc",
+        status_path=tmp_path / "status.json",
+    )
+    recorder.latest_status = _status()
+    recorder.mode = "event"
+    recorder.event_until = 120.0
+    recorder._event_group_id = "event-group"
+    recorder._start_session(0.0, RETENTION_EVENT, fps=15.0)
+    closed = recorder.current_session
+    assert closed is not None
+
+    recorder._last_health = RecorderHealthDecision(
+        False,
+        0.0,
+        ("engine_throughput_low",),
+    )
+    recorder._service_mode(1.0)
+
+    metadata = load_json(closed)["metadata"]
+    assert recorder.mode == "suspended"
+    assert recorder.current_session is None
+    assert metadata["ended_reason"] == "health_suspension"
+    assert metadata["health_reasons"] == ["engine_throughput_low"]
+
+
 def test_event_rotation_keeps_one_group_and_backfills_late_passage_ids(tmp_path):
     policy = _policy(tmp_path / "recordings", event_chunk_seconds=60.0)
     recorder = AutomaticRecorder(

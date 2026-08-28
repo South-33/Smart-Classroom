@@ -354,6 +354,14 @@ class RemoteServer:
                         read_attendance_events(path=owner.attendance_path),
                     )
                     return
+                if parsed.path == "/api/v1/attendance/evidence":
+                    query = parse_qs(parsed.query)
+                    day = str(query.get("date", [time.strftime("%Y-%m-%d")])[0])
+                    try:
+                        self._send_json(200, owner.recordings.attendance_evidence(day))
+                    except ValueError as exc:
+                        self._send_json(400, {"error": str(exc)})
+                    return
                 if parsed.path == "/api/v1/recordings":
                     query = parse_qs(parsed.query)
                     day = str(query.get("date", [time.strftime("%Y-%m-%d")])[0])
@@ -365,8 +373,13 @@ class RemoteServer:
                 if parsed.path.startswith("/api/v1/recordings/"):
                     parts = parsed.path.strip("/").split("/")
                     if len(parts) == 5 and parts[:3] == ["api", "v1", "recordings"] and parts[4] == "focus":
+                        query = parse_qs(parsed.query)
+                        event_id = str(query.get("event_id", [""])[0]).strip() or None
                         try:
-                            self._send_json(200, owner.recordings.focus(parts[3]))
+                            self._send_json(
+                                200,
+                                owner.recordings.focus(parts[3], event_id=event_id),
+                            )
                         except ValueError as exc:
                             self._send_json(400, {"error": str(exc)})
                         except FileNotFoundError as exc:

@@ -38,13 +38,20 @@ class RecordingReviewSummary:
         self._camera_first_person_sample: dict[str, int | None] = {"A": None, "B": None}
         self._camera_last_person_sample: dict[str, int | None] = {"A": None, "B": None}
         self._known_labels: set[str] = set()
+        self._known_presence: dict[tuple[str, str], dict[str, Any]] = {}
         self._unknown_track_keys: set[tuple[str, int]] = set()
         self._passage_events: dict[str, dict[str, Any]] = {}
         self._first_person_sample: int | None = None
         self._last_person_sample: int | None = None
         self._peak_people_total = 0
 
-    def observe(self, sample_index: int, tracks: Mapping[str, Any] | None) -> None:
+    def observe(
+        self,
+        sample_index: int,
+        tracks: Mapping[str, Any] | None,
+        *,
+        captured_at_ns: int | float | None = None,
+    ) -> None:
         payload = tracks if isinstance(tracks, Mapping) else {}
         total_people = 0
         for slot in ("A", "B"):
@@ -78,6 +85,34 @@ class RecordingReviewSummary:
                 elif track_id >= 0:
                     self._unknown_track_keys.add((slot, track_id))
 
+                decision_status = str(track.get("decision_status") or "").casefold()
+                accepted_label = str(track.get("decision_label") or label or "").strip()
+                accepted = bool(track.get("is_known")) and bool(accepted_label) and (
+                    decision_status == "accepted" or (not decision_status and known)
+                )
+                if accepted and not accepted_label.casefold().startswith("unknown"):
+                    confidence = _safe_float(
+                        track.get("decision_score")
+                        if track.get("decision_score") is not None
+                        else track.get("confidence")
+                    )
+                    key = (accepted_label, slot)
+                    presence = self._known_presence.get(key)
+                    if presence is None:
+                        self._known_presence[key] = {
+                            "identity_label": accepted_label,
+                            "camera": slot,
+                            "first_sample_index": int(sample_index),
+                            "last_sample_index": int(sample_index),
+                            "first_confidence": confidence,
+                            "last_confidence": confidence,
+                            "samples": 1,
+                        }
+                    else:
+                        presence["last_sample_index"] = int(sample_index)
+                        presence["last_confidence"] = confidence
+                        presence["samples"] = int(presence.get("samples") or 0) + 1
+
         if total_people:
             self._peak_people_total = max(self._peak_people_total, total_people)
             if self._first_person_sample is None:
@@ -94,6 +129,26 @@ class RecordingReviewSummary:
                 source = source if isinstance(source, Mapping) else {}
                 arrival = event.get("arrival")
                 arrival = arrival if isinstance(arrival, Mapping) else {}
+                previous = self._passage_events.get(event_id)
+                if previous is None:
+                    at_seconds = self._seconds(sample_index)
+                    event_timestamp_ms = _safe_float(event.get("timestamp_ms"))
+                    sample_timestamp_ns = _safe_float(captured_at_ns)
+                    if event_timestamp_ms is not None and sample_timestamp_ns is not None:
+                        # Passage timestamps and frame capture timestamps share
+                        # the same monotonic clock. This keeps the crossing at
+                        # its real place in the clip even when last_event stays
+                        # attached to later samples.
+                        at_seconds += (
+                            event_timestamp_ms - (sample_timestamp_ns / 1_000_000.0)
+                        ) / 1000.0
+                    first_sample_index = int(sample_index)
+                    first_at_seconds = round(at_seconds, 3)
+                else:
+                    first_sample_index = int(previous.get("sample_index") or 0)
+                    first_at_seconds = _safe_float(previous.get("at_seconds"))
+                    if first_at_seconds is None:
+                        first_at_seconds = self._seconds(first_sample_index)
                 self._passage_events[event_id] = {
                     "event_id": event_id,
                     "direction": str(event.get("direction") or ""),
@@ -109,8 +164,8 @@ class RecordingReviewSummary:
                     "source_role": str(source.get("camera_role") or "") or None,
                     "arrival_camera": str(arrival.get("slot_id") or "").upper() or None,
                     "arrival_role": str(arrival.get("camera_role") or "") or None,
-                    "sample_index": int(sample_index),
-                    "at_seconds": self._seconds(sample_index),
+                    "sample_index": first_sample_index,
+                    "at_seconds": first_at_seconds,
                 }
 
     def payload(self) -> dict[str, Any]:
@@ -124,10 +179,27 @@ class RecordingReviewSummary:
                 "first_person_at_seconds": self._seconds_optional(self._camera_first_person_sample[slot]),
                 "last_person_at_seconds": self._seconds_optional(self._camera_last_person_sample[slot]),
             }
+        known_presence = []
+        for presence in self._known_presence.values():
+            first_sample = int(presence["first_sample_index"])
+            last_sample = int(presence["last_sample_index"])
+            known_presence.append(
+                {
+                    "identity_label": str(presence["identity_label"]),
+                    "camera": str(presence["camera"]),
+                    "first_at_seconds": self._seconds(first_sample),
+                    "last_at_seconds": self._seconds(last_sample),
+                    "first_confidence": presence.get("first_confidence"),
+                    "last_confidence": presence.get("last_confidence"),
+                    "samples": int(presence.get("samples") or 0),
+                }
+            )
+        known_presence.sort(key=lambda item: (item["identity_label"], item["camera"]))
         return {
-            "version": 1,
+            "version": 3,
             "known_labels": sorted(self._known_labels),
             "known_count": len(self._known_labels),
+            "known_presence": known_presence,
             "unknown_track_count": len(self._unknown_track_keys),
             "peak_people": self._peak_people_total,
             "has_people": self._first_person_sample is not None,
@@ -149,6 +221,21 @@ def _safe_float(value: Any) -> float | None:
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _sample_capture_ns(sample: Mapping[str, Any]) -> float | None:
+    captured: list[float] = []
+    for slot in ("A", "B"):
+        frame = sample.get(slot)
+        frame = frame if isinstance(frame, Mapping) else {}
+        value = _safe_float(frame.get("captured_at_ns"))
+        if value is not None:
+            captured.append(value)
+    if captured:
+        return max(captured)
+    # Older recordings may not have frame capture metadata. The writer clock is
+    # less exact under queueing, but it is still in the same monotonic domain.
+    return _safe_float(sample.get("recorded_at_monotonic_ns"))
 
 
 def build_recording_review_summary(session_dir: Path) -> dict[str, Any]:
@@ -174,7 +261,12 @@ def build_recording_review_summary(session_dir: Path) -> dict[str, Any]:
                 except (TypeError, ValueError):
                     sample_index = line_index
                 tracks = sample.get("tracks")
-                summary.observe(sample_index, tracks if isinstance(tracks, Mapping) else {})
+                captured_at_ns = _sample_capture_ns(sample)
+                summary.observe(
+                    sample_index,
+                    tracks if isinstance(tracks, Mapping) else {},
+                    captured_at_ns=captured_at_ns,
+                )
     payload = summary.payload()
     manifest["review_summary"] = payload
     _write_json(session_dir / "manifest.json", manifest)
@@ -436,14 +528,20 @@ class DualPreviewRecorder:
                             writers[item.slot_id] = writer
                             video_paths[item.slot_id] = path
                     sample_index = self.written_pairs
-                    self._review_summary.observe(sample_index, tracks)
+                    captured_at_ns = max(camera_a.captured_at_ns, camera_b.captured_at_ns)
+                    recorded_at_monotonic_ns = time.monotonic_ns()
+                    self._review_summary.observe(
+                        sample_index,
+                        tracks,
+                        captured_at_ns=captured_at_ns,
+                    )
                     for item in frames:
                         writers[item.slot_id].write(item.frame)
                     samples.write(
                         json.dumps(
                             {
                                 "sample_index": sample_index,
-                                "recorded_at_monotonic_ns": time.monotonic_ns(),
+                                "recorded_at_monotonic_ns": recorded_at_monotonic_ns,
                                 "A": self._frame_metadata(camera_a),
                                 "B": self._frame_metadata(camera_b),
                                 "capture_skew_ms": abs(

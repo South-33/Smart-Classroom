@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { apiGet, getLaunchConfig, setConnection } from "../api";
 import { CameraPreview } from "./CameraPreview";
-import { number, record, text } from "../lib/data";
+import { record, text } from "../lib/data";
 import type { SmartCampusStatus } from "../types";
 
 function getTerminalPresence(status: SmartCampusStatus | null) {
@@ -17,13 +17,14 @@ function getTerminalPresence(status: SmartCampusStatus | null) {
   const tracks = Array.isArray(insideStream?.tracks) ? insideStream.tracks.map(record) : [];
   const liveLabels = tracks
     .filter((track) => track.is_known === true && text(track.label).trim())
-    .map((track) => text(track.label).trim());
+    .map((track) => text(track.label).trim())
+    .filter(Boolean);
   const ledgerLabels = (Array.isArray(occupancy.named) ? occupancy.named : [])
     .map((label) => text(label).trim())
     .filter(Boolean);
   const labels = [...new Set([...ledgerLabels, ...liveLabels])].sort((a, b) => a.localeCompare(b));
-  const total = Math.max(number(occupancy.total), tracks.length, labels.length);
-  const anonymous = Math.max(number(occupancy.anonymous), total - labels.length);
+  const anonymous = tracks.filter((track) => !(track.is_known === true && text(track.label).trim())).length;
+  const total = labels.length + anonymous;
   return { total, labels, anonymous };
 }
 

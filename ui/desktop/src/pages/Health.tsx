@@ -171,8 +171,6 @@ export function HealthPage({ status, statusError }: { status: SmartCampusStatus 
   const terminalCpuPct = typeof terminalSvc.cpu_percent === "number" ? terminalSvc.cpu_percent / coreCount : null;
   const recorderCpuPct = typeof recorderSvc.cpu_percent === "number" ? recorderSvc.cpu_percent / coreCount : null;
   const remoteCpuPct = typeof remoteSvc.cpu_percent === "number" ? remoteSvc.cpu_percent / coreCount : null;
-  const inside = number(occupancy.total);
-  const anonymous = number(occupancy.anonymous);
   const review = Array.isArray(occupancy.uncertain) ? occupancy.uncertain.length : 0;
   const savedIdentities = number(enrollment.identity_count);
   const activeIdentities = number(enrollment.enabled_identity_count, savedIdentities);
@@ -189,13 +187,17 @@ export function HealthPage({ status, statusError }: { status: SmartCampusStatus 
       const camera = record(stream.camera);
       return `${text(camera.role)} ${text(camera.profile_id)}`.toLowerCase().includes("inside");
     });
-  const liveLabels = (Array.isArray(insideStream?.tracks) ? insideStream.tracks.map(record) : [])
+  const insideTracks = Array.isArray(insideStream?.tracks) ? insideStream.tracks.map(record) : [];
+  const liveLabels = insideTracks
     .filter((track) => track.is_known === true && text(track.label).trim())
-    .map((track) => text(track.label).trim());
+    .map((track) => text(track.label).trim())
+    .filter(Boolean);
   const ledgerLabels = (Array.isArray(occupancy.named) ? occupancy.named : [])
     .map((label) => text(label).trim())
     .filter(Boolean);
   const peopleInside = [...new Set([...ledgerLabels, ...liveLabels])].sort((a, b) => a.localeCompare(b));
+  const anonymous = insideTracks.filter((track) => !(track.is_known === true && text(track.label).trim())).length;
+  const inside = peopleInside.length + anonymous;
 
   return (
     <div className="page health-page compact-page">
@@ -359,7 +361,7 @@ export function HealthPage({ status, statusError }: { status: SmartCampusStatus 
             <strong className={number(padStates.suspicious) || number(padStates.spoof) ? "warn-text" : ""}>
               {number(padStates.live)} live
             </strong>
-            <small>{number(padStates.suspicious) + number(padStates.spoof) > 0 ? `${number(padStates.suspicious) + number(padStates.spoof)} flagged review` : "Normal verification"}</small>
+            <small>{number(padStates.suspicious) + number(padStates.spoof) > 0 ? `${number(padStates.suspicious) + number(padStates.spoof)} verification alerts` : "Normal verification"}</small>
           </div>
         </div>
       </section>
@@ -370,7 +372,7 @@ export function HealthPage({ status, statusError }: { status: SmartCampusStatus 
           <div className="room-summary-chips">
             <span><strong>{inside}</strong> inside</span>
             <span><strong>{anonymous}</strong> unknown</span>
-            <span className={review ? "warn-text" : ""}><strong>{review}</strong> review</span>
+            <span className={review ? "warn-text" : ""}><strong>{review}</strong> uncertain</span>
           </div>
         </div>
 
@@ -406,8 +408,8 @@ export function HealthPage({ status, statusError }: { status: SmartCampusStatus 
               <div className="occupant-card review">
                 <span className="occupant-dot warn" />
                 <div>
-                  <strong className="occupant-name">{review} In Review</strong>
-                  <small className="occupant-role">Needs confirmation</small>
+                  <strong className="occupant-name">{review} Uncertain</strong>
+                  <small className="occupant-role">Identity not inferred</small>
                 </div>
               </div>
             )}

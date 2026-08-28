@@ -44,13 +44,16 @@ export interface AttendanceEvent extends UnknownRecord {
   camera_role?: string | null;
   confidence?: number | null;
   certainty?: string | null;
+  passage_event_id?: string | null;
   detail?: string | null;
+  historical_source?: string | null;
 }
 
 export interface AttendancePayload extends UnknownRecord {
   available?: boolean;
   generated_at?: number;
   events?: AttendanceEvent[];
+  presence_events?: AttendanceEvent[];
   error?: string;
 }
 
@@ -81,6 +84,8 @@ export interface RecordingItem extends UnknownRecord {
   retention_class?: "background" | "context" | "event" | string;
   event_group_id?: string | null;
   trigger_reasons?: string[];
+  ended_reason?: string | null;
+  health_reasons?: string[];
   linked_event_ids?: string[];
   known_labels?: string[];
   related_known_labels?: string[];
@@ -126,11 +131,33 @@ export interface RecordingsPayload extends UnknownRecord {
   date?: string;
   days?: string[];
   recordings?: RecordingItem[];
+  recorder?: RecordingRecorderState | null;
   error?: string;
+}
+
+export interface RecordingRecorderState extends UnknownRecord {
+  recording?: boolean;
+  mode?: string | null;
+  session?: string | null;
+  session_age_seconds?: number | null;
+  effective_fps?: number | null;
+  health_allowed?: boolean | null;
+  health_reasons?: string[];
+  writer_pairs?: number;
+  writer_drops?: number;
+  source_age_seconds?: number | null;
+  last_error?: string | null;
+  age_seconds?: number | null;
 }
 
 export interface RecordingFocus extends UnknownRecord {
   primary_camera?: "A" | "B" | string;
   at_seconds?: number;
   reason?: string;
+}
+
+export interface RecordingOpenRequest {
+  id: number;
+  atMs: number;
+  person?: string;
 }

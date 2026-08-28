@@ -76,7 +76,8 @@ The desktop's Room tab saves its automation policy to
 desktop closes and pauses whenever the production inside-camera status is stale.
 The quick-test `0 min` timeout still requires three continuous seconds without
 permitted occupancy. Room power can be open, recognized-only, or a hosted-guest
-session; all modes use the same durable passage roster shown on the LCD. See
+session. Known people use the durable passage roster, while unidentified people
+count only while an inside-camera track is currently visible. See
 [`../classroom-automation/classroom-automation.md`](../classroom-automation/classroom-automation.md)
 for verified mappings, policy semantics, and gateway recovery.
 
@@ -124,6 +125,8 @@ The service is deliberately weak compared with inference. It has a 50% CPU quota
 Keep `mp4v` unless a new Jetson test proves a cheaper reliable encoder. Two 960x540 event streams have sustained about 15 FPS with zero checked drops while the engine held 30 paired FPS. 1280x720 resize cost several milliseconds per camera. Fragmented MP4 and software H.264 used too much CPU. The current Jetson image does not expose a qualified low-cost hardware H.264 or H.265 encoder.
 
 Do not join recording frames against `status.json`. The recording IPC already carries exact metadata with each frame.
+
+Saved `passage.last_event` may outlive the crossing that created it. Recording review only treats that copy as an entry/exit/unconfirmed passage when the recorder explicitly linked the event ID to the recording group; a later person-only group must not inherit the old passage. Historical Attendance may recover confirmed named doorway crossings from a selected old day by reading recording manifests and passage metadata only. It does not decode video or run person models.
 
 Recorder overrides live in `~/.config/smartcampus/recorder.env`. If `SMARTCAMPUS_RECORDING_ROOT` is unset, the service uses `/mnt/smartcampus-recordings/automatic` when that mount exists and is writable. Otherwise it uses `output/automatic_recordings` on the system disk.
 

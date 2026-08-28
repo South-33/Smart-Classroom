@@ -134,10 +134,10 @@ def test_confirmed_anonymous_entry_can_be_resolved_by_later_identity() -> None:
     reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=4))
 
     assert reconciler.snapshot()["occupancy"] == {
-        "total": 1,
+        "total": 0,
         "named": [],
         "named_details": [],
-        "anonymous": 1,
+        "anonymous": 0,
         "uncertain": [],
     }
     assert reconciler.resolve_identity("A", 4, "John", timestamp_ms=1_700)
@@ -235,7 +235,13 @@ def test_outside_identity_sighting_never_removes_anonymous_occupant() -> None:
     reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=4))
 
     assert not reconciler.ensure_outside_identity("John")
-    assert reconciler.snapshot()["occupancy"]["anonymous"] == 1
+    assert reconciler.snapshot()["occupancy"] == {
+        "total": 0,
+        "named": [],
+        "named_details": [],
+        "anonymous": 0,
+        "uncertain": [],
+    }
 
 
 def test_pending_handoff_expires_without_changing_occupancy() -> None:

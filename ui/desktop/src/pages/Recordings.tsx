@@ -1,43 +1,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, recordingFramePair } from "../api";
+import { Segmented } from "../components/Controls";
+import { DayNavigator, localDayValue } from "../components/DayNavigator";
 import {
+  allKnownLabels,
+  buildCoveragePeriods,
+  buildKnownTimelineEvents,
   buildTimelineEvents,
   buildTimelineSegments,
   containingTimelineSegment,
   mergedCoverageSeconds,
   recordingStartMs,
   resolveTimelineTime,
+  timelineGapAt,
+  timelineGaps,
   type TimelineEvent,
   type TimelineSegment,
 } from "../lib/recordingTimeline";
-import type { RecordingFocus, RecordingItem, RecordingsPayload } from "../types";
+import type { RecordingFocus, RecordingItem, RecordingOpenRequest, RecordingsPayload } from "../types";
 
 type PassageFilter = "all" | "entry" | "exit" | "unconfirmed" | "activity";
 type CameraFilter = "all" | "A" | "B";
 type PlaybackSpeed = 1 | 2 | 4;
+type RecordingMode = "all" | "events" | "known";
 
 const REVIEW_FPS_CAP = 8;
 const PLAYBACK_SPEEDS: PlaybackSpeed[] = [1, 2, 4];
 
-function localDateValue(date = new Date()): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function formatDayLabel(value: string): string {
-  if (value === localDateValue()) return "Today";
-  const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return value;
+function formatClockMinute(value?: string | number): string {
+  if (value === undefined || value === null || value === "") return "--";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "--";
   return new Intl.DateTimeFormat(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(year, month - 1, day));
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
 }
 
-function formatClock(value?: string | number): string {
+function formatClockPrecise(value?: string | number): string {
   if (value === undefined || value === null || value === "") return "--";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "--";
@@ -48,22 +48,15 @@ function formatClock(value?: string | number): string {
   }).format(date);
 }
 
-function formatDuration(value?: number): string {
-  const seconds = Math.max(0, Math.round(value ?? 0));
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const remainder = seconds % 60;
-  if (hours) return `${hours}h ${String(minutes).padStart(2, "0")}m`;
-  if (minutes) return `${minutes}m ${String(remainder).padStart(2, "0")}s`;
-  return `${remainder}s`;
-}
-
-function formatBytes(value?: number): string {
-  const bytes = Math.max(0, value ?? 0);
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(0)} MB`;
-  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${bytes} B`;
+function formatSavedDuration(value?: number): string {
+  const seconds = Math.max(0, Number(value ?? 0));
+  if (seconds < 60) return seconds > 0 ? "<1m" : "0m";
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  if (hours && remainder) return `${hours}h ${String(remainder).padStart(2, "0")}m`;
+  if (hours) return `${hours}h`;
+  return `${minutes}m`;
 }
 
 function recordingError(error: unknown): string {
@@ -81,16 +74,9 @@ function recordingError(error: unknown): string {
   return raw;
 }
 
-function parseTimeValue(value: string): number | null {
-  if (!value) return null;
-  const [hours, minutes] = value.split(":").map(Number);
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
-  return hours * 60 + minutes;
-}
-
-function localMinutes(valueMs: number): number {
-  const date = new Date(valueMs);
-  return date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
+function isSupersededRecordingRequest(error: unknown): boolean {
+  const raw = error instanceof Error ? error.message : String(error);
+  return raw.toLowerCase().includes("recording request superseded");
 }
 
 function cameraLabel(item: RecordingItem | null, slot: "A" | "B"): string {
@@ -125,9 +111,42 @@ function eventLocationLabel(event: TimelineEvent): string {
 function eventSignalLabel(event: TimelineEvent): string | null {
   if (event.entries && !event.exits) return "Entry";
   if (event.exits && !event.entries) return "Exit";
-  if (event.knownLabels.length) return "Known";
-  if (event.unconfirmedPassages > 0) return "Review";
+  if (event.unconfirmedPassages > 0) return "Unconfirmed";
+  if (event.knownLabels.length) return "Seen";
   return null;
+}
+
+function eventUnconfirmedDetail(event: TimelineEvent): string | null {
+  const passage = event.passageEvents.find((item) => String(item.status || "").toLowerCase() !== "confirmed");
+  if (!passage) return null;
+  const reason = String(passage.reason || "").trim().toLowerCase();
+  if (reason.includes("opposite-camera evidence")) return "Missing opposite-camera confirmation";
+  if (reason.includes("expiry") || reason.includes("expired")) return "Confirmation window expired";
+  return reason ? String(passage.reason) : "Passage was not confirmed";
+}
+
+function recorderHealthReason(reason?: string): string | null {
+  switch (reason) {
+    case "engine_throughput_low":
+      return "AI throughput is low";
+    case "camera_ring_backpressure":
+      return "camera capture is under pressure";
+    case "memory_critical":
+      return "memory pressure is critical";
+    case "temperature_high":
+      return "the Jetson is too hot";
+    case "engine_not_running":
+      return "the engine is not running";
+    default:
+      return reason ? reason.replaceAll("_", " ") : null;
+  }
+}
+
+function recorderPauseReason(item: RecordingItem): string | null {
+  if (item.ended_reason !== "health_suspension") return null;
+  const reason = item.health_reasons?.[0];
+  const detail = recorderHealthReason(reason);
+  return detail ? `Recorder paused because ${detail}` : "Recorder paused to protect the live pipeline";
 }
 
 export function RecordingsPage({
@@ -135,19 +154,19 @@ export function RecordingsPage({
   showBoxes,
   showPose,
   showLabels,
+  openRequest,
 }: {
   active: boolean;
   showBoxes: boolean;
   showPose: boolean;
   showLabels: boolean;
+  openRequest?: RecordingOpenRequest | null;
 }) {
-  const [date, setDate] = useState(localDateValue);
+  const [date, setDate] = useState(localDayValue);
+  const [mode, setMode] = useState<RecordingMode>("all");
   const [passageFilter, setPassageFilter] = useState<PassageFilter>("all");
-  const [personFilter, setPersonFilter] = useState("all");
+  const [personFilter, setPersonFilter] = useState("known");
   const [cameraFilter, setCameraFilter] = useState<CameraFilter>("all");
-  const [timeFrom, setTimeFrom] = useState("");
-  const [timeTo, setTimeTo] = useState("");
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [payload, setPayload] = useState<RecordingsPayload | null>(null);
   const [selectedEventId, setSelectedEventId] = useState("");
   const [frameA, setFrameA] = useState<string | null>(null);
@@ -159,6 +178,7 @@ export function RecordingsPage({
   const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [viewerError, setViewerError] = useState<string | null>(null);
+  const [gapNotice, setGapNotice] = useState<{ durationMs: number; resumesAtMs: number; reason?: string | null } | null>(null);
 
   const catalogRequest = useRef(0);
   const frameRequest = useRef(0);
@@ -166,81 +186,66 @@ export function RecordingsPage({
   const positionRef = useRef(0);
   const autoDaySelected = useRef(false);
   const initializedDate = useRef("");
-  const dateInputRef = useRef<HTMLInputElement>(null);
-  const filterMenuRef = useRef<HTMLDivElement>(null);
   const seekingRef = useRef(false);
   const resumeAfterSeekRef = useRef(false);
+  const handledOpenRequest = useRef(0);
+  const eventJumpTimer = useRef<number | null>(null);
 
   const recordings = useMemo(
     () => (Array.isArray(payload?.recordings) ? payload.recordings : []),
     [payload],
   );
   const segments = useMemo(() => buildTimelineSegments(recordings), [recordings]);
+  const segmentsRef = useRef<TimelineSegment[]>(segments);
+  segmentsRef.current = segments;
+  const coveragePeriods = useMemo(() => buildCoveragePeriods(segments), [segments]);
+  const gaps = useMemo(() => timelineGaps(segments), [segments]);
   const events = useMemo(() => buildTimelineEvents(recordings), [recordings]);
+  const knownMoments = useMemo(() => buildKnownTimelineEvents(recordings), [recordings]);
   const timelineStartMs = segments[0]?.startMs ?? 0;
   const timelineEndMs = segments.length ? segments[segments.length - 1].endMs : 0;
   const timelineDurationSeconds = Math.max(0, (timelineEndMs - timelineStartMs) / 1000);
 
   const knownPeople = useMemo(
-    () => Array.from(new Set(events.flatMap((event) => event.knownLabels))).sort(),
-    [events],
+    () => Array.from(new Set(recordings.flatMap(allKnownLabels))).sort(),
+    [recordings],
   );
 
-  const filteredEvents = useMemo(() => {
-    const fromMinutes = parseTimeValue(timeFrom);
-    const toMinutes = parseTimeValue(timeTo);
-    return events.filter((event) => {
-      if (personFilter === "known" && event.knownLabels.length === 0) return false;
-      if (personFilter === "unknown" && event.unknownTrackCount <= 0) return false;
-      if (personFilter.startsWith("label:") && !event.knownLabels.includes(personFilter.slice(6))) return false;
+  const eventResults = useMemo(() => events.filter((event) => {
+    if (passageFilter === "entry" && event.entries <= 0) return false;
+    if (passageFilter === "exit" && event.exits <= 0) return false;
+    if (passageFilter === "unconfirmed" && event.unconfirmedPassages <= 0) return false;
+    if (passageFilter === "activity" && (event.entries > 0 || event.exits > 0 || event.unconfirmedPassages > 0)) return false;
+    if (cameraFilter === "A" && !event.cameraA) return false;
+    if (cameraFilter === "B" && !event.cameraB) return false;
+    return true;
+  }), [cameraFilter, events, passageFilter]);
 
-      if (passageFilter === "entry" && event.entries <= 0) return false;
-      if (passageFilter === "exit" && event.exits <= 0) return false;
-      if (passageFilter === "unconfirmed" && event.unconfirmedPassages <= 0) return false;
-      if (passageFilter === "activity" && (event.entries > 0 || event.exits > 0)) return false;
+  const knownResults = useMemo(() => knownMoments.filter((event) => {
+    if (personFilter.startsWith("label:") && !event.knownLabels.includes(personFilter.slice(6))) return false;
+    if (cameraFilter === "A" && !event.cameraA) return false;
+    if (cameraFilter === "B" && !event.cameraB) return false;
+    return true;
+  }), [cameraFilter, knownMoments, personFilter]);
 
-      if (cameraFilter === "A" && !event.cameraA) return false;
-      if (cameraFilter === "B" && !event.cameraB) return false;
-
-      const eventStart = localMinutes(event.startMs);
-      const eventEnd = localMinutes(event.endMs);
-      if (fromMinutes !== null && eventEnd < fromMinutes) return false;
-      if (toMinutes !== null && eventStart > toMinutes) return false;
-      return true;
-    });
-  }, [cameraFilter, events, passageFilter, personFilter, timeFrom, timeTo]);
-
-  const groupedFilteredEvents = useMemo(() => {
+  const visibleEvents = mode === "known" ? knownResults : mode === "events" ? eventResults : events;
+  const markerEvents = visibleEvents;
+  const groupedVisibleEvents = useMemo(() => {
     const groups: Array<{ label: string; events: TimelineEvent[] }> = [];
-    for (const event of filteredEvents) {
-      const label = eventPeriodLabel(event.startMs);
+    for (const event of visibleEvents) {
+      const label = eventPeriodLabel(event.markerMs);
       const current = groups[groups.length - 1];
       if (current?.label === label) current.events.push(event);
       else groups.push({ label, events: [event] });
     }
     return groups;
-  }, [filteredEvents]);
+  }, [visibleEvents]);
 
   const currentSegment = useMemo(
     () => containingTimelineSegment(segments, positionMs),
     [positionMs, segments],
   );
-
-  const totalBytes = useMemo(
-    () => recordings.reduce((sum, item) => sum + Math.max(0, item.payload_bytes ?? 0), 0),
-    [recordings],
-  );
   const coverageSeconds = useMemo(() => mergedCoverageSeconds(segments), [segments]);
-
-  const filtersActive = passageFilter !== "all"
-    || personFilter !== "all"
-    || cameraFilter !== "all"
-    || Boolean(timeFrom)
-    || Boolean(timeTo);
-  const activeFilterCount = Number(passageFilter !== "all")
-    + Number(personFilter !== "all")
-    + Number(cameraFilter !== "all")
-    + Number(Boolean(timeFrom || timeTo));
 
   const loadCatalog = useCallback(async () => {
     const requestId = ++catalogRequest.current;
@@ -251,6 +256,7 @@ export function RecordingsPage({
       if (
         !autoDaySelected.current
         && nextRecordings.length === 0
+        && !(date === localDayValue() && next.recorder?.recording)
         && Array.isArray(next.days)
         && next.days.length
         && next.days[0] !== date
@@ -274,32 +280,37 @@ export function RecordingsPage({
 
   useEffect(() => {
     if (!active) return;
-    const timer = window.setInterval(() => void loadCatalog(), 15000);
+    // Historical recording catalogs are immutable during normal use. Polling
+    // them used to rebuild the timeline while playback was running, which
+    // could cancel an in-flight frame request and leave the transport looking
+    // like it was still playing while the picture had stopped.
+    if (date !== localDayValue()) return;
+    const timer = window.setInterval(() => void loadCatalog(), 5000);
     return () => window.clearInterval(timer);
-  }, [active, loadCatalog]);
+  }, [active, date, loadCatalog]);
 
   useEffect(() => {
-    if (!filtersOpen) return;
-    const close = (event: MouseEvent) => {
-      if (!filterMenuRef.current?.contains(event.target as Node)) setFiltersOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setFiltersOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [filtersOpen]);
+    if (!gapNotice) return;
+    const timer = window.setTimeout(() => setGapNotice(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [gapNotice]);
 
   const showAt = useCallback(async (
     requestedMs: number,
     direction: "nearest" | "forward" = "nearest",
   ): Promise<{ segment: TimelineSegment; timeMs: number } | null> => {
-    const resolved = resolveTimelineTime(segments, requestedMs, direction);
+    const currentSegments = segmentsRef.current;
+    const gap = timelineGapAt(currentSegments, requestedMs);
+    const resolved = resolveTimelineTime(currentSegments, requestedMs, direction);
     if (!resolved) return null;
+    if (gap) {
+      const previous = [...currentSegments].reverse().find((segment) => segment.endMs <= gap.startMs + 1);
+      setGapNotice({
+        durationMs: gap.durationMs,
+        resumesAtMs: resolved.timeMs,
+        reason: previous ? recorderPauseReason(previous.item) : null,
+      });
+    }
     const { segment } = resolved;
     const localSeconds = Math.max(0, Math.min(
       (resolved.timeMs - segment.startMs) / 1000,
@@ -331,11 +342,12 @@ export function RecordingsPage({
       return { segment, timeMs: actualMs };
     } catch (error) {
       if (frameRequest.current !== requestId) return null;
+      if (isSupersededRecordingRequest(error)) return null;
       setViewerError(recordingError(error));
       setPlaying(false);
       return null;
     }
-  }, [segments, showBoxes, showLabels, showPose]);
+  }, [showBoxes, showLabels, showPose]);
 
   const jumpToEvent = useCallback(async (event: TimelineEvent) => {
     setPlaying(false);
@@ -343,27 +355,42 @@ export function RecordingsPage({
     const requestId = ++focusRequest.current;
     let targetMs = event.markerMs;
     try {
+      const eventQuery = event.focusEventId ? `?event_id=${encodeURIComponent(event.focusEventId)}` : "";
       const focus = await apiGet<RecordingFocus>(
-        `/api/v1/recordings/${encodeURIComponent(event.focusItem.session_id)}/focus`,
+        `/api/v1/recordings/${encodeURIComponent(event.focusItem.session_id)}/focus${eventQuery}`,
       );
       if (focusRequest.current !== requestId) return;
       const atSeconds = Number(focus.at_seconds);
       const itemStart = recordingStartMs(event.focusItem);
-      if (itemStart !== null && Number.isFinite(atSeconds) && atSeconds >= 0) {
+      if (itemStart !== null && Number.isFinite(atSeconds)) {
         targetMs = itemStart + atSeconds * 1000;
       }
     } catch {
       // The group start remains a valid jump target on an older bridge.
     }
     if (focusRequest.current !== requestId) return;
-    await showAt(targetMs, "nearest");
+    await showAt(targetMs - 1000, "nearest");
   }, [showAt]);
+
+  const queueEventJump = useCallback((event: TimelineEvent) => {
+    setPlaying(false);
+    setSelectedEventId(event.id);
+    // Make the newest click win immediately. A short coalesce window avoids
+    // doing saved-video work for every row a user passes through quickly.
+    frameRequest.current += 1;
+    focusRequest.current += 1;
+    if (eventJumpTimer.current !== null) window.clearTimeout(eventJumpTimer.current);
+    eventJumpTimer.current = window.setTimeout(() => {
+      eventJumpTimer.current = null;
+      void jumpToEvent(event);
+    }, 90);
+  }, [jumpToEvent]);
 
   useEffect(() => {
     if (!active || !segments.length) return;
     if (initializedDate.current === date) return;
     initializedDate.current = date;
-    const firstEvent = filteredEvents[0] ?? events[0] ?? null;
+    const firstEvent = mode === "all" ? null : visibleEvents[0] ?? null;
     if (firstEvent) {
       void jumpToEvent(firstEvent);
       return;
@@ -372,46 +399,97 @@ export function RecordingsPage({
     positionRef.current = target;
     setPositionMs(target);
     void showAt(target);
-  }, [active, date, events, filteredEvents, jumpToEvent, segments, showAt, timelineEndMs]);
+  }, [active, date, jumpToEvent, mode, segments, showAt, timelineEndMs, visibleEvents]);
+
+  useEffect(() => {
+    if (!active || !openRequest || handledOpenRequest.current === openRequest.id) return;
+    const requestDate = localDayValue(new Date(openRequest.atMs));
+    setMode("known");
+    setPersonFilter(openRequest.person ? `label:${openRequest.person}` : "known");
+    setPassageFilter("all");
+    setCameraFilter("all");
+    setPlaying(false);
+    initializedDate.current = requestDate;
+    if (date !== requestDate) {
+      autoDaySelected.current = true;
+      setDate(requestDate);
+      setSelectedEventId("");
+      return;
+    }
+    if (payload?.date !== requestDate || !segments.length) return;
+
+    handledOpenRequest.current = openRequest.id;
+    const matchingEvents = openRequest.person
+      ? knownMoments.filter((event) => event.knownLabels.includes(openRequest.person as string))
+      : knownMoments;
+    const nearest = matchingEvents.length
+      ? [...matchingEvents].sort((a, b) => Math.abs(a.markerMs - openRequest.atMs) - Math.abs(b.markerMs - openRequest.atMs))[0]
+      : null;
+    setSelectedEventId(nearest?.id ?? "");
+    positionRef.current = openRequest.atMs;
+    setPositionMs(openRequest.atMs);
+    void showAt(openRequest.atMs, "nearest");
+  }, [active, date, knownMoments, openRequest, payload?.date, segments, showAt]);
 
   useEffect(() => {
     if (!selectedEventId) return;
-    if (filteredEvents.some((event) => event.id === selectedEventId)) return;
-    const next = filteredEvents[0];
-    if (next) void jumpToEvent(next);
-    else setSelectedEventId("");
-  }, [filteredEvents, jumpToEvent, selectedEventId]);
+    if (visibleEvents.some((event) => event.id === selectedEventId)) return;
+    setSelectedEventId("");
+  }, [mode, selectedEventId, visibleEvents]);
 
   useEffect(() => {
     if (active) return;
     setPlaying(false);
     frameRequest.current += 1;
     focusRequest.current += 1;
+    if (eventJumpTimer.current !== null) {
+      window.clearTimeout(eventJumpTimer.current);
+      eventJumpTimer.current = null;
+    }
   }, [active]);
 
   useEffect(() => {
-    if (!active || !playing || !segments.length) return;
+    if (!active || !playing || !segmentsRef.current.length) return;
     let cancelled = false;
     let timer = 0;
 
     const tick = async () => {
       if (cancelled) return;
-      const resolved = resolveTimelineTime(segments, positionRef.current, "forward");
+      const currentSegments = segmentsRef.current;
+      const resolved = resolveTimelineTime(currentSegments, positionRef.current, "forward");
       if (!resolved) {
         setPlaying(false);
         return;
       }
       const shown = await showAt(resolved.timeMs, "forward");
-      if (cancelled || !shown) return;
+      if (cancelled) return;
+      if (!shown) {
+        // A seek, catalog update, or newer frame request can legitimately
+        // supersede one playback request. Do not silently kill the playback
+        // loop while the UI still says "Pause". Real decode/network failures
+        // set playing=false inside showAt and this retry is then cleaned up.
+        timer = window.setTimeout(() => void tick(), 75);
+        return;
+      }
 
       const sourceFps = Math.max(1, shown.segment.item.target_fps ?? 1);
       const reviewFps = Math.min(REVIEW_FPS_CAP, sourceFps);
       const stepMs = (1000 / reviewFps) * playbackSpeed;
       const nextRequested = shown.timeMs + stepMs;
-      const next = resolveTimelineTime(segments, nextRequested, "forward");
+      const next = resolveTimelineTime(segmentsRef.current, nextRequested, "forward");
       if (!next) {
         setPlaying(false);
         return;
+      }
+      if (next.segment.item.session_id !== shown.segment.item.session_id) {
+        const missingMs = next.segment.startMs - shown.segment.endMs;
+        if (missingMs >= 1000) {
+          setGapNotice({
+            durationMs: missingMs,
+            resumesAtMs: next.segment.startMs,
+            reason: recorderPauseReason(shown.segment.item),
+          });
+        }
       }
       positionRef.current = next.timeMs;
       setPositionMs(next.timeMs);
@@ -424,14 +502,24 @@ export function RecordingsPage({
       window.clearTimeout(timer);
       frameRequest.current += 1;
     };
-  }, [active, playbackSpeed, playing, segments, showAt]);
+  }, [active, playbackSpeed, playing, showAt]);
 
-  const clearFilters = () => {
-    setPassageFilter("all");
-    setPersonFilter("all");
-    setCameraFilter("all");
-    setTimeFrom("");
-    setTimeTo("");
+  const changeDate = (nextDate: string) => {
+    if (!nextDate || nextDate === date) return;
+    autoDaySelected.current = true;
+    initializedDate.current = "";
+    frameRequest.current += 1;
+    focusRequest.current += 1;
+    setPlaying(false);
+    setSelectedEventId("");
+    setDate(nextDate);
+  };
+
+  const changeMode = (nextMode: RecordingMode) => {
+    setMode(nextMode);
+    setSelectedEventId("");
+    setPlaying(false);
+    if (nextMode === "known" && personFilter === "") setPersonFilter("known");
   };
 
   const beginSeek = () => {
@@ -462,192 +550,192 @@ export function RecordingsPage({
     if (resume && shown) setPlaying(true);
   };
 
-  const openDatePicker = () => {
-    const input = dateInputRef.current;
-    if (!input) return;
-    try {
-      input.showPicker?.();
-    } catch {
-      input.focus();
-      input.click();
-    }
+  const jumpToCoverage = (atMs: number) => {
+    setPlaying(false);
+    setSelectedEventId("");
+    positionRef.current = atMs;
+    setPositionMs(atMs);
+    void showAt(atMs, "forward");
   };
-
-  const personFilterLabel = personFilter === "known"
-    ? "Known people"
-    : personFilter === "unknown"
-      ? "Unknown people"
-      : personFilter.startsWith("label:")
-        ? personFilter.slice(6)
-        : null;
-  const passageFilterLabel = passageFilter === "entry"
-    ? "Entries"
-    : passageFilter === "exit"
-      ? "Exits"
-      : passageFilter === "unconfirmed"
-        ? "Unconfirmed"
-        : passageFilter === "activity"
-          ? "Person activity"
-          : null;
-  const cameraFilterLabel = cameraFilter === "A"
-    ? "Inside activity"
-    : cameraFilter === "B"
-      ? "Outside activity"
-      : null;
-  const timeFilterLabel = timeFrom || timeTo ? `${timeFrom || "Start"}-${timeTo || "End"}` : null;
 
   const sliderValue = timelineStartMs && positionMs
     ? Math.max(0, Math.min(timelineDurationSeconds, (positionMs - timelineStartMs) / 1000))
     : 0;
+  const selectedKnownLabel = personFilter.startsWith("label:") ? personFilter.slice(6) : "All known people";
+  const currentRecorder = date === localDayValue() ? payload?.recorder ?? null : null;
+  const recorderReason = recorderHealthReason(currentRecorder?.health_reasons?.[0]);
+  const recorderStatus = currentRecorder?.recording
+    ? currentRecorder.mode === "event" ? "Recording event now" : "Recording now"
+    : currentRecorder?.last_error
+      ? "Recorder problem"
+      : currentRecorder?.health_allowed === false
+        ? recorderReason ? `Recording paused · ${recorderReason}` : "Recording paused"
+        : null;
+  const recorderTone = currentRecorder?.recording ? "live" : currentRecorder?.last_error || currentRecorder?.health_allowed === false ? "warning" : "";
+  const currentSegmentStartMs = currentRecorder?.recording && Number.isFinite(Number(currentRecorder.session_age_seconds))
+    ? Date.now() - Math.max(0, Number(currentRecorder.session_age_seconds)) * 1000
+    : null;
 
   return (
     <div className="page recordings-page compact-page">
-      <div className="recordings-toolbar" ref={filterMenuRef}>
+      <div className="recordings-toolbar">
         <div className="recordings-toolbar-main">
-          <div className="recordings-day-control">
-            <span>Day</span>
-            <button className="recordings-day-button" type="button" onClick={openDatePicker}>
-              <strong>{formatDayLabel(date)}</strong>
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M4 1.5v2M12 1.5v2M2.5 5.25h11M3.5 3h9a1 1 0 0 1 1 1v8.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
-              </svg>
-            </button>
-            <input
-              ref={dateInputRef}
-              className="recordings-native-date"
-              type="date"
-              aria-label="Recording day"
-              value={date}
-              onChange={(event) => {
-                if (!event.target.value) return;
-                autoDaySelected.current = true;
-                initializedDate.current = "";
-                setDate(event.target.value);
-                setSelectedEventId("");
-                setPlaying(false);
-              }}
-            />
-          </div>
-
-          <div className="recordings-filter-menu">
-            <button
-              className={`recordings-filter-button ${filtersOpen || filtersActive ? "active" : ""}`}
-              type="button"
-              aria-expanded={filtersOpen}
-              aria-controls="recordings-filter-panel"
-              onClick={() => setFiltersOpen((value) => !value)}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M2 4h12M4.5 8h7M6.5 12h3" />
-              </svg>
-              <span>Filters</span>
-              {activeFilterCount > 0 ? <strong>{activeFilterCount}</strong> : null}
-            </button>
-            {filtersOpen ? (
-              <div id="recordings-filter-panel" className="recordings-filter-panel" aria-label="Event filters">
-                <label>
-                  <span>Person</span>
-                  <select value={personFilter} onChange={(event) => setPersonFilter(event.target.value)}>
-                    <option value="all">Anyone</option>
-                    <option value="known">Known people</option>
-                    <option value="unknown">Unknown people</option>
-                    {knownPeople.map((name) => <option key={name} value={`label:${name}`}>{name}</option>)}
-                  </select>
-                </label>
-                <label>
-                  <span>Passage</span>
-                  <select value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)}>
-                    <option value="all">Any activity</option>
-                    <option value="entry">Entries</option>
-                    <option value="exit">Exits</option>
-                    <option value="unconfirmed">Unconfirmed</option>
-                    <option value="activity">Person activity only</option>
-                  </select>
-                </label>
-                <label>
-                  <span>Camera</span>
-                  <select value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value as CameraFilter)}>
-                    <option value="all">Either camera</option>
-                    <option value="A">Inside activity</option>
-                    <option value="B">Outside activity</option>
-                  </select>
-                </label>
-                <label className="recordings-time-filter">
-                  <span>From</span>
-                  <input type="time" value={timeFrom} onChange={(event) => setTimeFrom(event.target.value)} />
-                </label>
-                <label className="recordings-time-filter">
-                  <span>To</span>
-                  <input type="time" value={timeTo} onChange={(event) => setTimeTo(event.target.value)} />
-                </label>
-                {filtersActive ? (
-                  <button className="recordings-clear-filters" type="button" onClick={clearFilters}>Clear all</button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+          <DayNavigator value={date} onChange={changeDate} ariaLabel="Recording date" />
+          <Segmented<RecordingMode>
+            value={mode}
+            onChange={changeMode}
+            options={[
+              { value: "all", label: "All" },
+              { value: "events", label: "Events" },
+              { value: "known", label: "Known" },
+            ]}
+          />
+          {mode === "events" ? (
+            <div className="recordings-context-filters">
+              <label>
+                <span>Passage</span>
+                <select value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)}>
+                  <option value="all">Any activity</option>
+                  <option value="entry">Entries</option>
+                  <option value="exit">Exits</option>
+                  <option value="unconfirmed">Unconfirmed</option>
+                  <option value="activity">Person activity</option>
+                </select>
+              </label>
+              <label>
+                <span>Camera</span>
+                <select value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value as CameraFilter)}>
+                  <option value="all">Either camera</option>
+                  <option value="A">Inside</option>
+                  <option value="B">Outside</option>
+                </select>
+              </label>
+            </div>
+          ) : null}
+          {mode === "known" ? (
+            <div className="recordings-context-filters">
+              <label className="recordings-person-filter">
+                <span>Person</span>
+                <select value={personFilter} onChange={(event) => setPersonFilter(event.target.value)}>
+                  <option value="known">All known people</option>
+                  {knownPeople.map((name) => <option key={name} value={`label:${name}`}>{name}</option>)}
+                </select>
+              </label>
+              <label>
+                <span>Camera</span>
+                <select value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value as CameraFilter)}>
+                  <option value="all">Either camera</option>
+                  <option value="A">Inside</option>
+                  <option value="B">Outside</option>
+                </select>
+              </label>
+            </div>
+          ) : null}
         </div>
 
         <div className="recordings-summary">
-          <strong>{events.length}</strong> events
-          <span>{formatDuration(coverageSeconds)} recorded</span>
-          <span>{formatBytes(totalBytes)}</span>
+          {recorderStatus ? (
+            <span className={`recordings-recorder-state ${recorderTone}`} title={currentRecorder?.last_error ?? undefined}>
+              <i aria-hidden="true" />{recorderStatus}
+            </span>
+          ) : null}
+          {mode === "all" ? (
+            <>
+              <strong>{formatSavedDuration(coverageSeconds)}</strong><span>saved</span>
+              <span>{events.length} {events.length === 1 ? "event" : "events"}</span>
+              <span>{coveragePeriods.length} {coveragePeriods.length === 1 ? "period" : "periods"}</span>
+              <span>{gaps.length} {gaps.length === 1 ? "gap" : "gaps"}</span>
+            </>
+          ) : mode === "events" ? (
+            <>
+              <strong>{visibleEvents.length}</strong><span>{visibleEvents.length === 1 ? "event" : "events"}</span>
+              <span>{formatSavedDuration(coverageSeconds)} saved</span>
+            </>
+          ) : (
+            <>
+              <strong>{visibleEvents.length}</strong><span>{visibleEvents.length === 1 ? "moment" : "moments"}</span>
+              <span>{selectedKnownLabel}</span>
+            </>
+          )}
         </div>
       </div>
-
-      {!filtersOpen && filtersActive ? (
-        <div className="recordings-active-filters" aria-label="Active event filters">
-          {personFilterLabel ? (
-            <button type="button" onClick={() => setPersonFilter("all")}>{personFilterLabel}<span>x</span></button>
-          ) : null}
-          {passageFilterLabel ? (
-            <button type="button" onClick={() => setPassageFilter("all")}>{passageFilterLabel}<span>x</span></button>
-          ) : null}
-          {cameraFilterLabel ? (
-            <button type="button" onClick={() => setCameraFilter("all")}>{cameraFilterLabel}<span>x</span></button>
-          ) : null}
-          {timeFilterLabel ? (
-            <button type="button" onClick={() => { setTimeFrom(""); setTimeTo(""); }}>{timeFilterLabel}<span>x</span></button>
-          ) : null}
-        </div>
-      ) : null}
 
       {catalogError && <div className="recordings-error" role="alert">{catalogError}</div>}
 
       <div className="recordings-workspace">
-        <aside className="recordings-browser" aria-label="Events for selected day">
+        <aside className="recordings-browser" aria-label={mode === "all" ? "Saved footage" : mode === "known" ? "Known person moments" : "Recording events"}>
           <div className="recordings-list-head">
-            <strong>Moments</strong>
-            <span>{filteredEvents.length}{filteredEvents.length === events.length ? "" : ` of ${events.length}`}</span>
+            <strong>{mode === "all" ? "Saved footage" : mode === "known" ? "Known moments" : "Events"}</strong>
+            <span>{mode === "all" ? coveragePeriods.length : visibleEvents.length}</span>
           </div>
           <div className="recordings-list">
-            {groupedFilteredEvents.map((group) => (
-              <div className="recordings-event-group" key={group.label}>
-                <div className="recordings-event-group-label">{group.label}</div>
-                {group.events.map((event) => {
-                  const signal = eventSignalLabel(event);
-                  return (
+            {mode === "all" ? (
+              coveragePeriods.length || currentRecorder?.recording ? (
+                <>
+                  {coveragePeriods.map((period) => (
                     <button
-                      key={event.id}
-                      className={`recording-row ${selectedEventId === event.id ? "selected" : ""} ${signal ? "has-signal" : ""}`}
-                      onClick={() => void jumpToEvent(event)}
+                      key={`${period.startMs}-${period.endMs}`}
+                      type="button"
+                      className={`recording-coverage-row ${positionMs >= period.startMs && positionMs <= period.endMs ? "selected" : ""}`}
+                      onClick={() => jumpToCoverage(period.startMs)}
                     >
-                      <span className="recording-row-time">{formatClock(event.startMs)}</span>
-                      <span className="recording-row-main">
-                        <strong>{eventPrimaryLabel(event)}</strong>
-                        <small>{eventLocationLabel(event)} / {formatDuration((event.endMs - event.startMs) / 1000)}</small>
+                      <span className="recording-coverage-main">
+                        <strong>{formatClockMinute(period.startMs)} <span aria-hidden="true">–</span> {formatClockMinute(period.endMs)}</strong>
+                        <small>{formatSavedDuration(period.durationMs / 1000)} saved</small>
                       </span>
-                      {signal ? <span className={`recording-signal signal-${signal.toLowerCase()}`}>{signal}</span> : null}
                     </button>
-                  );
-                })}
-              </div>
-            ))}
-            {!filteredEvents.length && !catalogError ? (
-              <div className="recordings-empty">
-                {events.length ? "No events match these filters." : "No events were detected on this day."}
-              </div>
-            ) : null}
+                  ))}
+                  {currentRecorder?.recording ? (
+                    <div className="recording-coverage-row recording-coverage-live" aria-label="Recording in progress">
+                      <span className="recording-coverage-main">
+                        <strong>{currentSegmentStartMs ? formatClockMinute(currentSegmentStartMs) : "Now"} <span aria-hidden="true">–</span> now</strong>
+                        <small><i aria-hidden="true" /> Saving current segment</small>
+                      </span>
+                    </div>
+                  ) : null}
+                </>
+              ) : <div className="recordings-empty">No saved footage on this day.</div>
+            ) : (
+              <>
+                {groupedVisibleEvents.map((group) => (
+                  <div className="recordings-event-group" key={group.label}>
+                    <div className="recordings-event-group-label">{group.label}</div>
+                    {group.events.map((event) => {
+                      const signal = eventSignalLabel(event);
+                      const unconfirmedDetail = eventUnconfirmedDetail(event);
+                      return (
+                        <button
+                          key={event.id}
+                          className={`recording-row ${selectedEventId === event.id ? "selected" : ""} ${signal ? "has-signal" : ""}`}
+                          onClick={() => queueEventJump(event)}
+                        >
+                          <span className="recording-row-time">{formatClockMinute(event.markerMs)}</span>
+                          <span className="recording-row-main">
+                            <span className="recording-row-titleline">
+                              <strong>{eventPrimaryLabel(event)}</strong>
+                              {signal ? <span className={`recording-signal signal-${signal.toLowerCase()}`}>{signal}</span> : null}
+                            </span>
+                            <small className={unconfirmedDetail ? "expanded" : ""}>
+                              <span>{eventLocationLabel(event)}</span>
+                              {unconfirmedDetail ? <span className="recording-row-detail">{unconfirmedDetail}</span> : null}
+                            </small>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+                {!visibleEvents.length && !catalogError ? (
+                  <div className="recordings-empty">
+                    {mode === "known"
+                      ? "No recognized people match this view."
+                      : events.length
+                        ? "No events match these filters."
+                        : "No event activity on this day. Saved footage is still available in All."}
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
         </aside>
 
@@ -680,6 +768,12 @@ export function RecordingsPage({
               </div>
 
               {viewerError && <div className="recording-viewer-error" role="alert">{viewerError}</div>}
+              {gapNotice ? (
+                <div className="recording-gap-notice" role="status">
+                  <strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s not recorded</strong>
+                  <span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Playback continues at {formatClockMinute(gapNotice.resumesAtMs)}.</span>
+                </div>
+              ) : null}
 
               <div className="recording-controls recording-day-controls">
                 <div className="recording-transport" aria-label="Playback controls">
@@ -696,55 +790,67 @@ export function RecordingsPage({
                   >
                     {playing ? "Pause" : "Play"}
                   </button>
-                  <button type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds">−10s</button>
+                  <button type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds">-10s</button>
                   <button type="button" onClick={() => void jumpBy(10)} aria-label="Forward 10 seconds">+10s</button>
                 </div>
-                <span className="recording-current-time">{formatClock(positionMs || timelineStartMs)}</span>
-                <div className="recording-day-timeline">
-                  <div className="recording-day-coverage" aria-hidden="true">
-                    {segments.map((segment) => {
-                      const left = timelineDurationSeconds > 0
-                        ? ((segment.startMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100
-                        : 0;
-                      const width = timelineDurationSeconds > 0
-                        ? ((segment.endMs - segment.startMs) / 1000 / timelineDurationSeconds) * 100
-                        : 0;
-                      return (
-                        <span
-                          key={segment.item.session_id}
-                          className={segment.item.retention_class === "event" ? "event" : "background"}
-                          style={{ left: `${left}%`, width: `${Math.max(width, 0.08)}%` }}
-                        />
-                      );
-                    })}
-                    {events.map((event) => {
+                <span className="recording-current-time">{formatClockPrecise(positionMs || timelineStartMs)}</span>
+                <div className="recording-timeline-stack">
+                  <div className="recording-marker-rail" aria-label={mode === "known" ? "Known person markers" : mode === "events" ? "Event markers" : "Recording timeline"}>
+                    {markerEvents.map((event) => {
                       const left = timelineDurationSeconds > 0
                         ? ((event.markerMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100
                         : 0;
-                      return <i key={event.id} style={{ left: `${Math.max(0, Math.min(100, left))}%` }} />;
+                      const signal = eventSignalLabel(event) ?? "Seen";
+                      return (
+                        <button
+                          key={`marker-${event.id}`}
+                          type="button"
+                          className={`recording-timeline-marker ${selectedEventId === event.id ? "selected" : ""}`}
+                          style={{ left: `${Math.max(0, Math.min(100, left))}%` }}
+                          title={`${eventPrimaryLabel(event)} / ${signal} / ${formatClockMinute(event.markerMs)}`}
+                          aria-label={`${eventPrimaryLabel(event)}, ${signal}, ${formatClockMinute(event.markerMs)}`}
+                          onClick={() => queueEventJump(event)}
+                        />
+                      );
                     })}
                   </div>
-                  <input
-                    aria-label="Recording time"
-                    type="range"
-                    min={0}
-                    max={Math.max(0.01, timelineDurationSeconds)}
-                    step={0.1}
-                    value={sliderValue}
-                    onChange={(event) => {
-                      const nextMs = timelineStartMs + Number(event.target.value) * 1000;
-                      positionRef.current = nextMs;
-                      setPositionMs(nextMs);
-                    }}
-                    onPointerDown={beginSeek}
-                    onPointerUp={() => void commitSeek()}
-                    onPointerCancel={() => void commitSeek()}
-                    onKeyDown={beginSeek}
-                    onKeyUp={() => void commitSeek()}
-                    onBlur={() => void commitSeek()}
-                  />
+                  <div className="recording-day-timeline">
+                    <div className="recording-day-coverage" aria-hidden="true">
+                      {coveragePeriods.map((period) => {
+                        const left = timelineDurationSeconds > 0
+                          ? ((period.startMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100
+                          : 0;
+                        const width = timelineDurationSeconds > 0
+                          ? ((period.endMs - period.startMs) / 1000 / timelineDurationSeconds) * 100
+                          : 0;
+                        return <span key={`${period.startMs}-${period.endMs}`} style={{ left: `${left}%`, width: `${Math.max(width, 0.08)}%` }} />;
+                      })}
+                    </div>
+                    <input
+                      aria-label="Recording time"
+                      type="range"
+                      min={0}
+                      max={Math.max(0.01, timelineDurationSeconds)}
+                      step={0.1}
+                      value={sliderValue}
+                      onChange={(event) => {
+                        const nextMs = timelineStartMs + Number(event.target.value) * 1000;
+                        positionRef.current = nextMs;
+                        setPositionMs(nextMs);
+                      }}
+                      onPointerDown={beginSeek}
+                      onPointerUp={() => void commitSeek()}
+                      onPointerCancel={() => void commitSeek()}
+                      onKeyDown={beginSeek}
+                      onKeyUp={() => void commitSeek()}
+                      onBlur={() => void commitSeek()}
+                    />
+                  </div>
+                  <div className="recording-timeline-bounds" aria-hidden="true">
+                    <span>{formatClockMinute(timelineStartMs)}</span>
+                    <span>{formatClockMinute(timelineEndMs)}</span>
+                  </div>
                 </div>
-                <span className="recording-end-time">{formatClock(timelineEndMs)}</span>
                 <div className="recording-speed-controls" aria-label="Playback speed">
                   {PLAYBACK_SPEEDS.map((speed) => (
                     <button
@@ -761,8 +867,12 @@ export function RecordingsPage({
             </>
           ) : (
             <div className="recording-detail-empty">
-              <strong>No recorded footage</strong>
-              <span>Choose another day or wait for the current recording segment to close.</span>
+              <strong>{currentRecorder?.recording ? "Recording now" : "No recorded footage"}</strong>
+              <span>
+                {currentRecorder?.recording
+                  ? "The current segment will be available for review after it closes."
+                  : "Choose another day to review saved footage."}
+              </span>
             </div>
           )}
         </section>

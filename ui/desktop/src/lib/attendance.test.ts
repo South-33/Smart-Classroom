@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { attendanceRecordOpen, currentVisit, deriveAttendanceSubjects, subjectStatus } from "./attendance";
+import {
+  attendancePeriodSummary,
+  attendancePresenceEstimate,
+  attendanceRecordOpen,
+  attendanceVisits,
+  currentVisit,
+  deriveAttendanceSubjects,
+  eventsForDay,
+  localDayKey,
+  mergeAttendanceEvents,
+  subjectStatus,
+  timeline,
+} from "./attendance";
 import type { AttendanceEvent, SmartCampusStatus } from "../types";
 
 const event = (kind: string, at: number, subject = "known:Alice"): AttendanceEvent => ({
@@ -26,8 +38,171 @@ describe("attendance state", () => {
     expect(subject.active).toBe(true);
   });
 
-  it("does not call an exit-only anonymous signal a completed visit", () => {
-    const subject = deriveAttendanceSubjects([event("exited", 100, "unknown:1")], null)[0];
-    expect(subject.state).toBe("unmatched-exit");
+  it("ignores anonymous events completely", () => {
+    expect(deriveAttendanceSubjects([event("entered", 100, "unknown:1"), event("exited", 120, "unknown:1")], null)).toEqual([]);
+  });
+
+  it("labels an outside sighting without an observed exit as an uncertain end", () => {
+    const events = [
+      event("entered", 3_600),
+      event("seen_inside", 9_900),
+      event("seen_outside", 10_800),
+    ];
+    const [subject] = deriveAttendanceSubjects(events, { enrollment: { identities: ["Alice"] }, passage: { occupancy: { named: [], uncertain: [] } } } as SmartCampusStatus);
+    const outside = timeline(subject)[0];
+
+    expect(outside.title).toBe("Seen outside - exit not observed");
+    expect(outside.detail).toContain("Exact exit time is unknown");
+    expect(outside.duration).toContain("inside sightings span");
+    expect(outside.duration).toContain("continuous presence not proven");
+  });
+
+  it("summarizes exact and lower-bound visits without inventing missing exit time", () => {
+    const base = new Date(2026, 7, 24, 13, 0, 0).getTime() / 1000;
+    const events = [
+      event("entered", base),
+      event("exited", base + 3600),
+      event("entered", base + 7200),
+      event("seen_inside", base + 8100),
+      event("seen_outside", base + 9000),
+    ];
+    const visits = attendanceVisits(events);
+    const day = localDayKey(base);
+    const summary = attendancePeriodSummary(events, (at) => localDayKey(at) === day);
+
+    expect(visits).toHaveLength(2);
+    expect(visits[0]).toMatchObject({ trackedSeconds: 3600, lowerBound: false, endKind: "exited" });
+    expect(visits[1]).toMatchObject({ trackedSeconds: 0, observationSpanSeconds: 900, lowerBound: true, endKind: "seen_outside" });
+    expect(summary).toMatchObject({
+      visits: 2,
+      trackedSeconds: 3600,
+      lowerBound: true,
+      exactVisits: 1,
+      partialVisits: 1,
+      outsideSightings: 1,
+      attendedDays: 1,
+      firstSeenAt: base,
+      lastSeenAt: base + 9000,
+    });
+    expect(eventsForDay(events, day)).toHaveLength(5);
+  });
+
+  it("uses confirmed recording passages as history without making them current presence", () => {
+    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
+    const historical: AttendanceEvent[] = [
+      { ...event("entered", base), identity_label: "Alice", passage_event_id: "p1", historical_source: "recording" },
+      { ...event("exited", base + 600), identity_label: "Alice", passage_event_id: "p2", historical_source: "recording" },
+    ];
+    const merged = mergeAttendanceEvents([], historical);
+    const [subject] = deriveAttendanceSubjects(
+      merged,
+      { enrollment: { identities: ["Alice"] }, passage: { occupancy: { named: [], uncertain: [] } } } as SmartCampusStatus,
+    );
+
+    expect(attendanceVisits(subject.events)).toHaveLength(1);
+    expect(attendanceVisits(subject.events)[0].trackedSeconds).toBe(600);
+    expect(subject.state).toBe("outside");
+    expect(subject.review).toBe(false);
+  });
+
+  it("prefers the attendance journal over duplicate recording passage evidence", () => {
+    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
+    const journal: AttendanceEvent[] = [{
+      ...event("entered", base),
+      identity_label: "Alice",
+      passage_event_id: "p1",
+    }];
+    const historical: AttendanceEvent[] = [{
+      ...event("entered", base + 1),
+      event_id: "recording:p1",
+      identity_label: "Alice",
+      passage_event_id: "p1",
+      historical_source: "recording",
+    }];
+
+    expect(mergeAttendanceEvents(journal, historical)).toEqual(journal);
+  });
+
+  it("does not turn repeated entries with a missed exit into one exact long visit", () => {
+    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
+    const visits = attendanceVisits([
+      event("entered", base),
+      event("seen_inside", base + 60),
+      event("entered", base + 600),
+      event("exited", base + 900),
+    ]);
+
+    expect(visits).toHaveLength(2);
+    expect(visits[0]).toMatchObject({
+      start: base,
+      end: base + 600,
+      endKind: null,
+      trackedSeconds: 0,
+      observationSpanSeconds: 60,
+      lowerBound: true,
+    });
+    expect(visits[1]).toMatchObject({
+      start: base + 600,
+      end: base + 900,
+      endKind: "exited",
+      trackedSeconds: 300,
+      lowerBound: false,
+    });
+  });
+
+  it("does not turn two inside sightings into continuous confirmed attendance", () => {
+    const base = new Date(2026, 7, 24, 13, 0, 0).getTime() / 1000;
+    const events = [
+      event("seen_inside", base),
+      event("seen_inside", base + 7200),
+    ];
+    const visits = attendanceVisits(events);
+    const day = localDayKey(base);
+    const summary = attendancePeriodSummary(events, (at) => localDayKey(at) === day);
+
+    expect(visits).toHaveLength(1);
+    expect(visits[0]).toMatchObject({
+      trackedSeconds: 0,
+      observationSpanSeconds: 7200,
+      lowerBound: true,
+    });
+    expect(summary).toMatchObject({
+      trackedSeconds: 0,
+      exactVisits: 0,
+      partialVisits: 1,
+      firstSeenAt: base,
+      lastSeenAt: base + 7200,
+    });
+  });
+
+  it("keeps strict time separate from a bounded likely-presence estimate", () => {
+    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
+    const events = [
+      event("entered", base),
+      event("entered", base + 600),
+      event("seen_inside", base + 1200),
+      event("seen_inside", base + 1800),
+      event("exited", base + 2400),
+    ];
+
+    const strict = attendancePeriodSummary(events, () => true);
+    const estimate = attendancePresenceEstimate(events, () => true);
+
+    // The repeated entry prevents us from claiming one exact 40-minute visit.
+    expect(strict.trackedSeconds).toBe(1800);
+    // The medium-confidence estimate can still use the reinforcing sightings.
+    expect(estimate.likelySeconds).toBe(2400);
+    expect(estimate.firstSeenAt).toBe(base);
+    expect(estimate.lastSeenAt).toBe(base + 2400);
+  });
+
+  it("does not bridge more than thirty minutes without fresh evidence", () => {
+    const base = new Date(2026, 7, 24, 9, 0, 0).getTime() / 1000;
+    const estimate = attendancePresenceEstimate([
+      event("seen_inside", base),
+      event("seen_inside", base + 7200),
+    ], () => true);
+
+    expect(estimate.likelySeconds).toBe(1800);
   });
 });

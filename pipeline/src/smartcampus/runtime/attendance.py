@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections import deque
 import itertools
 import os
 from pathlib import Path
@@ -41,9 +40,6 @@ class AttendanceStore:
         self._io_lock = threading.Lock()
         self._pending: dict[str, dict[str, Any]] = {}
         self._event_cache: dict[str, dict[str, Any]] = {}
-        self._passage_subjects: dict[str, str] = {}
-        self._unknown_open: deque[str] = deque()
-        self._unknown_exit_by_subject: dict[str, str] = {}
         self._last_presence: dict[str, tuple[str, int, float]] = {}
         self._next_presence = itertools.count()
         # Capture timestamps use the same monotonic clock as the engine. Keep
@@ -99,6 +95,11 @@ class AttendanceStore:
     def record_passage(self, event: PassageEvent) -> bool:
         storage_id = f"passage:{self.run_id}:{event.event_id}"
         label = str(event.identity_label or "").strip() or None
+        # Attendance is an identity timeline, not an anonymous occupancy log.
+        # An unnamed passage may later gain an accepted identity; the engine
+        # then replays that enriched event and it is saved normally.
+        if label is None:
+            return False
         status = str(event.status)
         confirmed = status == "confirmed"
         kind = (
@@ -112,34 +113,7 @@ class AttendanceStore:
         )
 
         with self._lock:
-            previous_subject = self._passage_subjects.get(event.event_id)
-            if label is not None:
-                subject_id = f"known:{label}"
-                if previous_subject and previous_subject.startswith("unknown:"):
-                    try:
-                        self._unknown_open.remove(previous_subject)
-                    except ValueError:
-                        pass
-                    exit_event_id = self._unknown_exit_by_subject.pop(previous_subject, None)
-                    if exit_event_id is not None:
-                        exit_payload = self._event_cache.get(exit_event_id)
-                        if exit_payload is not None:
-                            updated_exit = dict(exit_payload)
-                            updated_exit["subject_id"] = subject_id
-                            updated_exit["identity_label"] = label
-                            self._queue_locked(updated_exit)
-            elif previous_subject is not None:
-                subject_id = previous_subject
-            elif confirmed and event.direction == "entry":
-                subject_id = f"unknown:{storage_id}"
-                self._unknown_open.append(subject_id)
-            elif confirmed and event.direction == "exit" and self._unknown_open:
-                subject_id = self._unknown_open.popleft()
-                self._unknown_exit_by_subject[subject_id] = storage_id
-            else:
-                subject_id = f"unknown-signal:{storage_id}"
-
-            self._passage_subjects[event.event_id] = subject_id
+            subject_id = f"known:{label}"
             payload = {
                 "event_id": storage_id,
                 "occurred_at": self._epoch_seconds(float(event.timestamp_ms)),
@@ -223,10 +197,6 @@ class AttendanceStore:
                     self._event_cache[event_id] = updated
                     if event_id in self._pending:
                         self._pending[event_id] = updated
-                self._passage_subjects = {
-                    event_id: new_subject if subject == old_subject else subject
-                    for event_id, subject in self._passage_subjects.items()
-                }
                 previous_presence = self._last_presence.pop(old, None)
                 if previous_presence is not None:
                     self._last_presence[new] = previous_presence
@@ -285,6 +255,13 @@ class AttendanceStore:
                 "CREATE INDEX IF NOT EXISTS idx_attendance_subject "
                 "ON attendance_events(subject_id, occurred_at DESC)"
             )
+            # Anonymous movement used to be stored as attendance. Attendance
+            # now belongs only to accepted identities, so remove legacy rows
+            # rather than carrying meaningless unknown visits forever.
+            database.execute(
+                "DELETE FROM attendance_events "
+                "WHERE identity_label IS NULL OR TRIM(identity_label) = ''"
+            )
             database.execute(f"PRAGMA user_version={ATTENDANCE_SCHEMA_VERSION}")
             database.commit()
 
@@ -303,11 +280,11 @@ def read_attendance_events(
     query = (
         "SELECT event_id, occurred_at, monotonic_ms, kind, subject_id, "
         "identity_label, camera_role, confidence, certainty, passage_event_id, detail "
-        "FROM attendance_events"
+        "FROM attendance_events WHERE identity_label IS NOT NULL"
     )
     params: list[Any] = []
     if since_epoch is not None:
-        query += " WHERE occurred_at >= ?"
+        query += " AND occurred_at >= ?"
         params.append(float(since_epoch))
     query += " ORDER BY occurred_at DESC, monotonic_ms DESC, event_id DESC LIMIT ?"
     params.append(bounded_limit)

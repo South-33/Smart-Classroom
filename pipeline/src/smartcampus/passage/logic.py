@@ -348,11 +348,12 @@ class Occupant:
 
 @dataclass(slots=True)
 class OccupancyLedger:
-    """Occupancy count with conservative identity attribution.
+    """Durable known-person occupancy with conservative identity attribution.
 
-    Count changes and identity changes are intentionally separate. An
-    anonymous crossing can be counted now and identified later; an ambiguous
-    exit never removes an arbitrary named person from the roster.
+    Anonymous crossings are retained internally only as linkage candidates so
+    a later accepted face can attach to the correct crossing. They never
+    become durable room occupancy on their own. An ambiguous exit also never
+    removes an arbitrary named person from the trusted roster.
     """
 
     total: int = 0
@@ -404,6 +405,7 @@ class OccupancyLedger:
                 )
                 linked_anonymous.last_seen_at_ms = event.timestamp_ms
                 linked_anonymous.source = "handoff"
+                self._refresh_total()
                 return
             occupant_id = f"occupant-{next(self._next_occupant)}"
             self.occupants[occupant_id] = Occupant(
@@ -416,7 +418,7 @@ class OccupancyLedger:
                 last_seen_at_ms=event.timestamp_ms,
                 source="handoff",
             )
-            self.total += 1
+            self._refresh_total()
             return
 
         matching = [
@@ -442,7 +444,7 @@ class OccupancyLedger:
                 for occupant in self.occupants.values():
                     occupant.identity_uncertain = True
         if removed:
-            self.total = len(self.occupants)
+            self._refresh_total()
 
     def resolve_identity(self, slot_id: str, track_id: int, label: str) -> bool:
         """Attach later face evidence to the specific inside arrival track."""
@@ -462,6 +464,7 @@ class OccupancyLedger:
         candidates[0].identity_label = label
         candidates[0].identity_uncertain = False
         candidates[0].source = "handoff"
+        self._refresh_total()
         return True
 
     def ensure_identity(
@@ -518,6 +521,7 @@ class OccupancyLedger:
             linked_anonymous.confidence = bounded_confidence
             linked_anonymous.last_seen_at_ms = timestamp_ms
             linked_anonymous.source = "inside_presence"
+            self._refresh_total()
             return True
 
         occupant_id = f"occupant-{next(self._next_occupant)}"
@@ -529,7 +533,7 @@ class OccupancyLedger:
             last_seen_at_ms=timestamp_ms,
             source="inside_presence",
         )
-        self.total = len(self.occupants)
+        self._refresh_total()
         return True
 
     def remove_identity(self, label: str) -> bool:
@@ -549,8 +553,16 @@ class OccupancyLedger:
         if len(matching) != 1:
             return False
         self.occupants.pop(matching[0], None)
-        self.total = len(self.occupants)
+        self._refresh_total()
         return True
+
+    def _refresh_total(self) -> None:
+        # Only an accepted identity earns durable occupancy. Anonymous
+        # candidates may remain briefly for late identity linking, but they
+        # must never keep the room occupied after their live track disappears.
+        self.total = sum(
+            occupant.identity_label is not None for occupant in self.occupants.values()
+        )
 
     def payload(self) -> dict[str, object]:
         named = sorted(
@@ -584,9 +596,10 @@ class OccupancyLedger:
             "total": self.total,
             "named": named,
             "named_details": named_details,
-            "anonymous": sum(
-                occupant.identity_label is None for occupant in self.occupants.values()
-            ),
+            # Anonymous presence is a current-camera fact, never durable
+            # ledger state. Consumers combine this trusted roster with live
+            # inside-camera tracks when they need a current room count.
+            "anonymous": 0,
             "uncertain": uncertain,
         }
 

@@ -82,24 +82,36 @@ def test_inside_count_uses_visible_inside_tracks_as_immediate_lower_bound() -> N
 def test_inside_count_preserves_passage_occupants_when_tracks_are_lost() -> None:
     status = {
         "streams": {
-            "A": {
-                "camera": {"role": "Inside Camera"},
-                "tracks": [{"track_id": 1}],
+                "A": {
+                    "camera": {"role": "Inside Camera"},
+                    "tracks": [{"track_id": 1, "is_known": True, "label": "Alice"}],
+                }
+            },
+        "passage": {
+            "occupancy": {
+                "total": 4,
+                "named": ["Alice", "Bob", "Carol", "Dara"],
             }
         },
-        "passage": {"occupancy": {"total": 4}},
     }
 
     assert inside_count(status) == 4
 
 
 def test_inside_count_falls_back_to_passage_when_inside_stream_is_absent() -> None:
-    status = {"passage": {"occupancy": {"total": 4}}}
+    status = {
+        "passage": {
+            "occupancy": {
+                "total": 4,
+                "named": ["Alice", "Bob", "Carol", "Dara"],
+            }
+        }
+    }
 
     assert inside_count(status) == 4
 
 
-def test_attendance_unions_live_names_with_durable_passage_roster() -> None:
+def test_attendance_ignores_stale_anonymous_ledger_and_uses_live_unknowns() -> None:
     status = {
         "streams": {
             "A": {
@@ -119,7 +131,22 @@ def test_attendance_unions_live_names_with_durable_passage_roster() -> None:
         },
     }
 
-    assert attendance_signature(status) == (5, ("Alice", "Stale name"), 3)
+    assert attendance_signature(status) == (3, ("Alice", "Stale name"), 1)
+
+
+def test_stale_anonymous_ledger_does_not_keep_empty_room_occupied() -> None:
+    status = {
+        "streams": {
+            "A": {
+                "camera": {"role": "inside_cam"},
+                "tracks": [],
+            }
+        },
+        "passage": {"occupancy": {"total": 1, "anonymous": 1, "named": []}},
+    }
+
+    assert inside_count(status) == 0
+    assert attendance_signature(status) == (0, (), 0)
 
 
 def test_attendance_canvas_renders_names_without_profile_images() -> None:

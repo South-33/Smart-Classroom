@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from dataclasses import dataclass
+from datetime import datetime
 import json
 from pathlib import Path
 import re
@@ -65,7 +66,7 @@ class RecordingLibrary:
         self._decoder_lock = threading.Lock()
         self._captures: dict[str, _DecoderState] = {}
         self._focus_lock = threading.Lock()
-        self._focus_cache: OrderedDict[tuple[str, int, int, int, int], dict[str, Any]] = OrderedDict()
+        self._focus_cache: OrderedDict[tuple[str, str, int, int, int, int], dict[str, Any]] = OrderedDict()
         self._sample_stream: BinaryIO | None = None
         self._sample_key: tuple[str, int, int] | None = None
         self._sample_offsets: list[int] = []
@@ -125,7 +126,354 @@ class RecordingLibrary:
             "date": normalized_day,
             "days": self.list_days(),
             "recordings": recordings,
+            "recorder": self._recorder_snapshot(),
         }
+
+    def _recorder_snapshot(self) -> dict[str, Any] | None:
+        if self.recorder_status_path is None:
+            return None
+        status = read_recorder_status(
+            path=self.recorder_status_path,
+            max_age_seconds=5.0,
+        )
+        if status is None:
+            return None
+        mode = str(status.get("mode") or "").strip()
+        session = str(status.get("session") or "").strip() or None
+        health_reasons = [str(value) for value in (status.get("health_reasons") or [])]
+        health_allowed = status.get("health_allowed")
+        return {
+            "recording": bool(session) and mode in {"background", "event"},
+            "mode": mode or None,
+            "session": session,
+            "session_age_seconds": _optional_number(status.get("session_age_seconds")),
+            "effective_fps": _optional_number(status.get("effective_fps")),
+            "health_allowed": bool(health_allowed) if health_allowed is not None else None,
+            "health_reasons": health_reasons,
+            "writer_pairs": int(status.get("writer_pairs") or 0),
+            "writer_drops": int(status.get("writer_drops") or 0),
+            "source_age_seconds": _optional_number(status.get("source_age_seconds")),
+            "last_error": str(status.get("last_error") or "").strip() or None,
+            "age_seconds": _optional_number(status.get("age_seconds")),
+        }
+
+    def attendance_evidence(self, day: str) -> dict[str, Any]:
+        """Return confirmed named passage facts from saved recording metadata.
+
+        This is a historical fallback for days that predate the attendance
+        journal. It reads manifests and the metadata JSONL for sessions that
+        already contain accepted known identities. It never decodes video or
+        runs inference.
+        """
+
+        normalized_day = self._validate_day(day)
+        root = self.root()
+        prefix = normalized_day.replace("-", "")
+        candidates: dict[tuple[str, str, str, str], tuple[Path, dict[str, Any], dict[str, Any], float]] = {}
+        presence_candidates: list[dict[str, Any]] = []
+        if root.is_dir():
+            for manifest_path in root.glob(f"{prefix}_*/manifest.json"):
+                try:
+                    manifest = load_manifest(manifest_path.parent)
+                except (OSError, ValueError, TypeError):
+                    continue
+                metadata = manifest.get("metadata")
+                metadata = metadata if isinstance(metadata, Mapping) else {}
+                review = manifest.get("review_summary")
+                review = review if isinstance(review, Mapping) else {}
+                started_at = self._epoch_from_iso(manifest.get("started_at"))
+                if started_at is None:
+                    continue
+                presence_candidates.extend(
+                    self._recording_presence_evidence(
+                        manifest_path.parent,
+                        manifest,
+                        started_at=started_at,
+                    )
+                )
+                group_id = str(metadata.get("event_group_id") or manifest_path.parent.name)
+                linked_event_ids = {
+                    str(value).strip()
+                    for value in (metadata.get("linked_event_ids") or [])
+                    if str(value).strip()
+                }
+                passage_triggered = "passage_confirmed" in {
+                    str(reason) for reason in (metadata.get("trigger_reasons") or [])
+                }
+                raw_events = list(review.get("passage_events") or [])
+                raw_events.extend(metadata.get("linked_events") or [])
+                events_by_id: dict[str, dict[str, Any]] = {}
+                for raw_event in raw_events:
+                    event = self._normalize_passage_event(raw_event)
+                    if event is None:
+                        continue
+                    event_id = str(event.get("event_id") or "").strip()
+                    if event_id:
+                        events_by_id[event_id] = self._merge_passage_event(
+                            events_by_id.get(event_id),
+                            event,
+                        )
+                for event in events_by_id.values():
+                    label = str(event.get("identity_label") or "").strip()
+                    direction = str(event.get("direction") or "").casefold()
+                    status = str(event.get("status") or "").casefold()
+                    event_id = str(event.get("event_id") or "").strip()
+                    if status != "confirmed" or direction not in {"entry", "exit"} or not label:
+                        continue
+                    # review_summary observes the current passage.last_event on
+                    # every sample. It can therefore contain an old passage in
+                    # a later doorway-person-only recording group. Only treat
+                    # the event as historical attendance when the recorder
+                    # explicitly linked it to this group. The passage-trigger
+                    # fallback is for older/interrupted manifests that predate
+                    # linked_event_ids backfill.
+                    if linked_event_ids:
+                        if event_id not in linked_event_ids:
+                            continue
+                    elif not passage_triggered:
+                        continue
+                    at_seconds = _number(event.get("at_seconds"), 0.0)
+                    occurrence = started_at + max(0.0, at_seconds)
+                    key = (group_id, event_id, label, direction)
+                    previous = candidates.get(key)
+                    if previous is None or occurrence < previous[3]:
+                        candidates[key] = (manifest_path.parent, manifest, event, occurrence)
+
+        events: list[dict[str, Any]] = []
+        for (group_id, event_id, label, direction), (session_dir, manifest, event, fallback_at) in candidates.items():
+            started_at = self._epoch_from_iso(manifest.get("started_at"))
+            if started_at is None:
+                continue
+            exact_occurrence = self._passage_occurrence_epoch(session_dir, manifest, event_id)
+            occurred_at = fallback_at if exact_occurrence is None else exact_occurrence
+            events.append(
+                {
+                    "event_id": f"recording:{group_id}:{event_id}",
+                    "occurred_at": occurred_at,
+                    "monotonic_ms": None,
+                    "kind": "entered" if direction == "entry" else "exited",
+                    "subject_id": f"known:{label}",
+                    "identity_label": label,
+                    "camera_role": event.get("arrival_role") or event.get("source_role"),
+                    "confidence": event.get("confidence"),
+                    "certainty": "confirmed",
+                    "passage_event_id": event_id,
+                    "detail": "Confirmed passage recovered from saved recording metadata",
+                    "historical_source": "recording",
+                }
+            )
+        events.sort(key=lambda item: float(item["occurred_at"]))
+        presence_events = self._dedupe_presence_events(presence_candidates)
+        return {
+            "available": True,
+            "date": normalized_day,
+            "events": events,
+            "presence_events": presence_events,
+        }
+
+    @staticmethod
+    def _recording_presence_evidence(
+        session_dir: Path,
+        manifest: Mapping[str, Any],
+        *,
+        started_at: float,
+    ) -> list[dict[str, Any]]:
+        """Return sparse accepted-identity sightings for attendance estimation.
+
+        The recording summary tells us which sessions contain a known identity,
+        so old-day recovery only opens those JSONL files. Within each session we
+        keep the first and last accepted sighting for each identity/camera pair.
+        That is enough to estimate presence without sending per-frame metadata
+        to the desktop.
+        """
+
+        review = manifest.get("review_summary")
+        review = review if isinstance(review, Mapping) else {}
+        known_labels = {
+            str(value).strip()
+            for value in (review.get("known_labels") or [])
+            if str(value).strip()
+        }
+        if not known_labels:
+            return []
+
+        cameras = manifest.get("cameras")
+        cameras = cameras if isinstance(cameras, Mapping) else {}
+        role_by_slot: dict[str, str] = {}
+        for slot in ("A", "B"):
+            camera = cameras.get(slot)
+            camera = camera if isinstance(camera, Mapping) else {}
+            raw_role = str(camera.get("role") or "").casefold()
+            if "inside" in raw_role:
+                role_by_slot[slot] = "inside"
+            elif "outside" in raw_role:
+                role_by_slot[slot] = "outside"
+        if not role_by_slot:
+            return []
+
+        compact_presence = review.get("known_presence")
+        compact_presence = compact_presence if isinstance(compact_presence, list) else []
+        if int(review.get("version") or 0) >= 3 and compact_presence:
+            session_id = str(manifest.get("session_id") or session_dir.name)
+            recovered: list[dict[str, Any]] = []
+            for raw_presence in compact_presence:
+                if not isinstance(raw_presence, Mapping):
+                    continue
+                label = str(raw_presence.get("identity_label") or "").strip()
+                slot = str(raw_presence.get("camera") or "").upper()
+                role = role_by_slot.get(slot)
+                if not label or role is None or label.casefold().startswith("unknown"):
+                    continue
+                first_at = _optional_number(raw_presence.get("first_at_seconds"))
+                last_at = _optional_number(raw_presence.get("last_at_seconds"))
+                if first_at is None:
+                    continue
+                times = [
+                    ("first", first_at, _optional_number(raw_presence.get("first_confidence"))),
+                ]
+                if last_at is not None and abs(last_at - first_at) >= 0.5:
+                    times.append(
+                        ("last", last_at, _optional_number(raw_presence.get("last_confidence")))
+                    )
+                for position, at_seconds, confidence in times:
+                    recovered.append(
+                        {
+                            "event_id": f"recording-presence:{session_id}:{label}:{role}:{position}",
+                            "occurred_at": started_at + max(0.0, at_seconds),
+                            "monotonic_ms": None,
+                            "kind": "seen_inside" if role == "inside" else "seen_outside",
+                            "subject_id": f"known:{label}",
+                            "identity_label": label,
+                            "camera_role": role,
+                            "confidence": confidence,
+                            "certainty": "observed",
+                            "passage_event_id": None,
+                            "detail": "Accepted identity recovered from compact recording metadata",
+                            "historical_source": "recording_presence",
+                        }
+                    )
+            return recovered
+
+        samples_name = str(manifest.get("samples_file") or "samples.jsonl").strip()
+        if not samples_name or Path(samples_name).name != samples_name:
+            return []
+        samples_path = session_dir / samples_name
+        if not samples_path.is_file():
+            return []
+        fps = _number(manifest.get("target_fps"), 0.0)
+        session_id = str(manifest.get("session_id") or session_dir.name)
+        endpoints: dict[tuple[str, str], dict[str, Any]] = {}
+
+        try:
+            with samples_path.open("r", encoding="utf-8") as handle:
+                for line_index, line in enumerate(handle):
+                    if line_index >= MAX_SAMPLE_OFFSETS:
+                        break
+                    try:
+                        sample = json.loads(line)
+                    except (json.JSONDecodeError, TypeError):
+                        continue
+                    try:
+                        sample_index = int(sample.get("sample_index", line_index))
+                    except (TypeError, ValueError):
+                        sample_index = line_index
+                    sample_wall = started_at + max(0.0, sample_index / fps) if fps > 0.0 else started_at
+                    tracks_root = sample.get("tracks")
+                    tracks_root = tracks_root if isinstance(tracks_root, Mapping) else {}
+                    for slot, role in role_by_slot.items():
+                        slot_payload = tracks_root.get(slot)
+                        slot_payload = slot_payload if isinstance(slot_payload, Mapping) else {}
+                        raw_tracks = slot_payload.get("tracks")
+                        raw_tracks = raw_tracks if isinstance(raw_tracks, list) else []
+                        frame = sample.get(slot)
+                        frame = frame if isinstance(frame, Mapping) else {}
+                        captured_ns = _optional_number(frame.get("captured_at_ns"))
+                        for raw_track in raw_tracks:
+                            if not isinstance(raw_track, Mapping) or not bool(raw_track.get("is_known")):
+                                continue
+                            decision_status = str(raw_track.get("decision_status") or "").casefold()
+                            if decision_status and decision_status != "accepted":
+                                continue
+                            label = str(
+                                raw_track.get("decision_label")
+                                or raw_track.get("label")
+                                or ""
+                            ).strip()
+                            if not label or label not in known_labels or label.casefold().startswith("unknown"):
+                                continue
+                            occurrence = sample_wall
+                            track_monotonic_ms = _optional_number(raw_track.get("timestamp_ms"))
+                            if track_monotonic_ms is not None and captured_ns is not None:
+                                occurrence += (
+                                    track_monotonic_ms - (captured_ns / 1_000_000.0)
+                                ) / 1000.0
+                            confidence = _optional_number(
+                                raw_track.get("decision_score")
+                                if raw_track.get("decision_score") is not None
+                                else raw_track.get("confidence")
+                            )
+                            key = (label, role)
+                            point = endpoints.get(key)
+                            if point is None:
+                                endpoints[key] = {
+                                    "first": occurrence,
+                                    "last": occurrence,
+                                    "first_confidence": confidence,
+                                    "last_confidence": confidence,
+                                }
+                            else:
+                                if occurrence < float(point["first"]):
+                                    point["first"] = occurrence
+                                    point["first_confidence"] = confidence
+                                if occurrence > float(point["last"]):
+                                    point["last"] = occurrence
+                                    point["last_confidence"] = confidence
+        except OSError:
+            return []
+
+        recovered: list[dict[str, Any]] = []
+        for (label, role), point in endpoints.items():
+            times = [
+                ("first", float(point["first"]), point.get("first_confidence")),
+                ("last", float(point["last"]), point.get("last_confidence")),
+            ]
+            if abs(times[1][1] - times[0][1]) < 0.5:
+                times = times[:1]
+            for position, occurred_at, confidence in times:
+                recovered.append(
+                    {
+                        "event_id": f"recording-presence:{session_id}:{label}:{role}:{position}",
+                        "occurred_at": occurred_at,
+                        "monotonic_ms": None,
+                        "kind": "seen_inside" if role == "inside" else "seen_outside",
+                        "subject_id": f"known:{label}",
+                        "identity_label": label,
+                        "camera_role": role,
+                        "confidence": confidence,
+                        "certainty": "observed",
+                        "passage_event_id": None,
+                        "detail": "Accepted identity recovered from saved recording metadata",
+                        "historical_source": "recording_presence",
+                    }
+                )
+        return recovered
+
+    @staticmethod
+    def _dedupe_presence_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Keep historical presence payloads small despite overlapping clips."""
+
+        buckets: dict[tuple[str, str, int], dict[str, Any]] = {}
+        for event in events:
+            label = str(event.get("identity_label") or "").strip()
+            role = str(event.get("camera_role") or "").strip()
+            at = _optional_number(event.get("occurred_at"))
+            if not label or role not in {"inside", "outside"} or at is None:
+                continue
+            key = (label, role, int(at // 30.0))
+            current = buckets.get(key)
+            if current is None or at < float(current["occurred_at"]):
+                buckets[key] = event
+        return sorted(buckets.values(), key=lambda item: float(item["occurred_at"]))
 
     def frame(
         self,
@@ -332,7 +680,11 @@ class RecordingLibrary:
         scale_y = frame_height / max(1.0, source_height)
 
         for track in tracks:
-            is_known = bool(track.get("is_known"))
+            decision_status = str(track.get("decision_status") or "").strip().casefold()
+            decision_label = str(track.get("decision_label") or "").strip()
+            fallback_label = str(track.get("label") or "").strip()
+            known_label = decision_label or (fallback_label if bool(track.get("is_known")) else "")
+            is_known = bool(known_label) and (not decision_status or decision_status == "accepted")
             is_spoof = str(track.get("pad_status") or "").casefold() == "spoof"
             color = (40, 40, 235) if is_spoof else ((70, 220, 120) if is_known else (0, 190, 255))
 
@@ -381,11 +733,13 @@ class RecordingLibrary:
                     if confidence >= 0.35:
                         cv2.circle(frame, (x, y), 2, (255, 210, 80), -1, cv2.LINE_AA)
 
-            if not show_labels or not is_known or scaled_bbox is None:
+            if not show_labels or scaled_bbox is None:
                 continue
-            label = str(track.get("label") or "").strip()
-            if not label:
-                continue
+            if is_known:
+                label = known_label
+            else:
+                track_id = track.get("track_id")
+                label = f"Unknown #{track_id}" if track_id not in (None, "") else "Unknown"
             x1, y1, _x2, _y2 = scaled_bbox
             font_scale = 0.45
             thickness = 1
@@ -411,13 +765,14 @@ class RecordingLibrary:
                 cv2.LINE_AA,
             )
 
-    def focus(self, session_id: str) -> dict[str, Any]:
+    def focus(self, session_id: str, *, event_id: str | None = None) -> dict[str, Any]:
         """Return the most useful camera/time for one selected recording.
 
         This is deliberately lazy. The day catalog only reads manifests; the
         exact per-sample metadata is inspected only after a user selects one
         event/context clip. No video is decoded to make this choice.
         """
+        requested_event_id = str(event_id or "").strip()
         session_dir, manifest = self._session(session_id)
         videos = manifest.get("videos")
         videos = videos if isinstance(videos, Mapping) else {}
@@ -460,13 +815,14 @@ class RecordingLibrary:
             samples_stat = samples_path.stat()
             cache_key = (
                 session_dir.name,
+                requested_event_id,
                 int(manifest_stat.st_mtime_ns),
                 int(manifest_stat.st_size),
                 int(samples_stat.st_mtime_ns),
                 int(samples_stat.st_size),
             )
         except OSError:
-            cache_key = (session_dir.name, 0, 0, 0, 0)
+            cache_key = (session_dir.name, requested_event_id, 0, 0, 0, 0)
         with self._focus_lock:
             cached = self._focus_cache.get(cache_key)
             if cached is not None:
@@ -481,7 +837,7 @@ class RecordingLibrary:
         source_fps = max(0.0, _number(manifest.get("target_fps"), 0.0))
         scores = {"A": 0.0, "B": 0.0}
         strongest_sample = {"A": (0.0, 0), "B": (0.0, 0)}
-        passage_choice: tuple[int, int, str, str] | None = None
+        passage_choice: tuple[int, int, str, str, float] | None = None
 
         try:
             with samples_path.open("r", encoding="utf-8") as samples:
@@ -505,8 +861,12 @@ class RecordingLibrary:
                     passage = passage if isinstance(passage, Mapping) else {}
                     last_event = passage.get("last_event")
                     if isinstance(last_event, Mapping):
-                        event_id = str(last_event.get("event_id") or "").strip()
-                        event_matches = bool(linked_event_ids) and event_id in linked_event_ids
+                        sample_event_id = str(last_event.get("event_id") or "").strip()
+                        event_matches = (
+                            sample_event_id == requested_event_id
+                            if requested_event_id
+                            else bool(linked_event_ids) and sample_event_id in linked_event_ids
+                        )
                         if event_matches:
                             arrival = last_event.get("arrival")
                             arrival = arrival if isinstance(arrival, Mapping) else {}
@@ -517,11 +877,21 @@ class RecordingLibrary:
                             candidate_slot = arrival_slot if arrival_slot in available else source_slot
                             if candidate_slot in available:
                                 priority = 2 if arrival_slot == candidate_slot else 1
+                                event_at_seconds = (
+                                    sample_index / source_fps if source_fps > 0.0 else 0.0
+                                )
+                                event_timestamp_ms = _optional_number(last_event.get("timestamp_ms"))
+                                captured_at_ns = _sample_capture_ns(sample)
+                                if event_timestamp_ms is not None and captured_at_ns is not None:
+                                    event_at_seconds += (
+                                        event_timestamp_ms - (captured_at_ns / 1_000_000.0)
+                                    ) / 1000.0
                                 candidate = (
                                     priority,
                                     -sample_index,
                                     candidate_slot,
                                     "passage_arrival" if priority == 2 else "passage_source",
+                                    round(event_at_seconds, 3),
                                 )
                                 if passage_choice is None or candidate > passage_choice:
                                     passage_choice = candidate
@@ -557,7 +927,7 @@ class RecordingLibrary:
             pass
 
         if passage_choice is not None:
-            _, negative_index, primary_slot, reason = passage_choice
+            _, negative_index, primary_slot, reason, focus_at_seconds = passage_choice
             sample_index = -negative_index
         else:
             primary_slot = max(
@@ -566,10 +936,11 @@ class RecordingLibrary:
             )
             sample_index = strongest_sample.get(primary_slot, (0.0, 0))[1]
             reason = "activity" if scores.get(primary_slot, 0.0) > 0.0 else "default"
+            focus_at_seconds = round(sample_index / source_fps, 3) if source_fps > 0.0 else 0.0
 
         result = {
             "primary_camera": primary_slot,
-            "at_seconds": round(sample_index / source_fps, 3) if source_fps > 0.0 else 0.0,
+            "at_seconds": focus_at_seconds,
             "reason": reason,
         }
         with self._focus_lock:
@@ -637,6 +1008,65 @@ class RecordingLibrary:
         return value
 
     @staticmethod
+    def _epoch_from_iso(value: Any) -> float | None:
+        try:
+            return datetime.fromisoformat(str(value)).timestamp()
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _passage_occurrence_epoch(
+        session_dir: Path,
+        manifest: Mapping[str, Any],
+        event_id: str,
+    ) -> float | None:
+        samples_name = str(manifest.get("samples_file") or "samples.jsonl").strip()
+        if not samples_name or Path(samples_name).name != samples_name:
+            return None
+        samples_path = session_dir / samples_name
+        fps = _number(manifest.get("target_fps"), 0.0)
+        started_at = RecordingLibrary._epoch_from_iso(manifest.get("started_at"))
+        if fps <= 0.0 or started_at is None or not samples_path.is_file():
+            return None
+        try:
+            with samples_path.open("r", encoding="utf-8") as handle:
+                for line_index, line in enumerate(handle):
+                    if line_index >= MAX_SAMPLE_OFFSETS:
+                        break
+                    try:
+                        sample = json.loads(line)
+                    except (json.JSONDecodeError, TypeError):
+                        continue
+                    tracks = sample.get("tracks")
+                    tracks = tracks if isinstance(tracks, Mapping) else {}
+                    passage = tracks.get("passage")
+                    passage = passage if isinstance(passage, Mapping) else {}
+                    last_event = passage.get("last_event")
+                    if not isinstance(last_event, Mapping):
+                        continue
+                    if str(last_event.get("event_id") or "").strip() != event_id:
+                        continue
+                    try:
+                        sample_index = int(sample.get("sample_index", line_index))
+                    except (TypeError, ValueError):
+                        sample_index = line_index
+                    sample_wall = started_at + max(0.0, sample_index / fps)
+                    event_monotonic_ms = _optional_number(last_event.get("timestamp_ms"))
+                    captured_monotonic_ns = _sample_capture_ns(sample)
+                    if event_monotonic_ms is not None and captured_monotonic_ns is not None:
+                        # Passage timestamps and source capture timestamps share
+                        # the Jetson monotonic clock. This recovers the actual
+                        # crossing time even when an already-finished passage
+                        # is present in sample 0 of a later/pre-roll segment.
+                        return sample_wall + (
+                            event_monotonic_ms - (captured_monotonic_ns / 1_000_000.0)
+                        ) / 1000.0
+                    return sample_wall
+        except OSError:
+            return None
+        return None
+
+    @staticmethod
     def _catalog_item(session_dir: Path, manifest: Mapping[str, Any]) -> dict[str, Any]:
         metadata = manifest.get("metadata")
         metadata = metadata if isinstance(metadata, Mapping) else {}
@@ -676,14 +1106,22 @@ class RecordingLibrary:
         passage_by_id: dict[str, dict[str, Any]] = {}
         raw_passages = review.get("passage_events")
         raw_passages = raw_passages if isinstance(raw_passages, list) else []
-        for event in raw_passages:
-            normalized = RecordingLibrary._normalize_passage_event(event)
-            if normalized is None:
-                continue
-            event_id = str(normalized.get("event_id") or "").strip()
-            if linked_event_set and event_id not in linked_event_set:
-                continue
-            passage_by_id[event_id] = normalized
+        passage_triggered = bool(
+            {str(reason) for reason in (metadata.get("trigger_reasons") or [])}
+            & {"passage_confirmed", "passage_expired"}
+        )
+        if linked_event_set or passage_triggered:
+            for event in raw_passages:
+                normalized = RecordingLibrary._normalize_passage_event(event)
+                if normalized is None:
+                    continue
+                event_id = str(normalized.get("event_id") or "").strip()
+                if linked_event_set and event_id not in linked_event_set:
+                    continue
+                passage_by_id[event_id] = RecordingLibrary._merge_passage_event(
+                    passage_by_id.get(event_id),
+                    normalized,
+                )
         linked_events = metadata.get("linked_events")
         linked_events = linked_events if isinstance(linked_events, list) else []
         for event in linked_events:
@@ -693,9 +1131,13 @@ class RecordingLibrary:
             event_id = str(normalized.get("event_id") or "").strip()
             if linked_event_set and event_id not in linked_event_set:
                 continue
-            # Recorder-finalized passage metadata is preferred over the first
-            # per-frame copy because identity may resolve later in the event.
-            passage_by_id[event_id] = normalized
+            # Recorder-finalized passage metadata is preferred for semantic
+            # fields because identity may resolve later. Keep exact timing from
+            # review_summary when the finalized event does not carry it.
+            passage_by_id[event_id] = RecordingLibrary._merge_passage_event(
+                passage_by_id.get(event_id),
+                normalized,
+            )
         passage_events = list(passage_by_id.values())
         confirmed = [event for event in passage_events if str(event.get("status") or "").casefold() == "confirmed"]
         entries = sum(1 for event in confirmed if str(event.get("direction") or "").casefold() == "entry")
@@ -726,6 +1168,8 @@ class RecordingLibrary:
             "retention_class": str(metadata.get("retention_class") or "background"),
             "event_group_id": metadata.get("event_group_id"),
             "trigger_reasons": list(metadata.get("trigger_reasons") or []),
+            "ended_reason": metadata.get("ended_reason"),
+            "health_reasons": [str(value) for value in (metadata.get("health_reasons") or [])],
             "linked_event_ids": linked_event_ids,
             "known_labels": known_labels,
             "known_count": len(known_labels),
@@ -777,6 +1221,20 @@ class RecordingLibrary:
             "sample_index": event.get("sample_index"),
             "at_seconds": event.get("at_seconds"),
         }
+
+    @staticmethod
+    def _merge_passage_event(
+        existing: Mapping[str, Any] | None,
+        incoming: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        merged = dict(incoming)
+        if existing is None:
+            return merged
+        if merged.get("sample_index") is None:
+            merged["sample_index"] = existing.get("sample_index")
+        if merged.get("at_seconds") is None:
+            merged["at_seconds"] = existing.get("at_seconds")
+        return merged
 
     @staticmethod
     def _enrich_event_groups(recordings: list[dict[str, Any]]) -> None:
@@ -836,3 +1294,23 @@ def _number(value: Any, default: float) -> float:
         return float(value)
     except (TypeError, ValueError):
         return float(default)
+
+
+def _optional_number(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _sample_capture_ns(sample: Mapping[str, Any]) -> float | None:
+    captured: list[float] = []
+    for slot in ("A", "B"):
+        frame = sample.get(slot)
+        frame = frame if isinstance(frame, Mapping) else {}
+        value = _optional_number(frame.get("captured_at_ns"))
+        if value is not None:
+            captured.append(value)
+    if captured:
+        return max(captured)
+    return _optional_number(sample.get("recorded_at_monotonic_ns"))

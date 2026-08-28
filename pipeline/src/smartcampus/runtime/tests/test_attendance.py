@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import sqlite3
 import time
 
 from smartcampus.passage.logic import MotionEvidence, PassageEvent
@@ -79,7 +80,7 @@ def test_late_identity_relabels_anonymous_passage_in_place(tmp_path) -> None:
         arrival=arrival,
     )
 
-    assert store.record_passage(event)
+    assert not store.record_passage(event)
     named_arrival = replace(arrival, identity_label="Alice", identity_confident=True)
     assert store.record_passage(
         replace(event, identity_label="Alice", arrival=named_arrival)
@@ -93,7 +94,7 @@ def test_late_identity_relabels_anonymous_passage_in_place(tmp_path) -> None:
     assert events[0]["identity_label"] == "Alice"
 
 
-def test_anonymous_confirmed_exit_closes_oldest_unknown_visit(tmp_path) -> None:
+def test_anonymous_passages_never_enter_attendance(tmp_path) -> None:
     path = tmp_path / "attendance.sqlite3"
     store = AttendanceStore(path, run_id="test-run")
     now_ms = time.monotonic() * 1000.0
@@ -120,13 +121,48 @@ def test_anonymous_confirmed_exit_closes_oldest_unknown_visit(tmp_path) -> None:
         arrival=_evidence("outside", "emerge_handoff", now_ms + 5_000, track_id=9),
     )
 
-    store.record_passage(entry)
-    store.record_passage(exit_event)
-    store.flush()
-    events = read_attendance_events(path=path)["events"]
-    assert [event["kind"] for event in events] == ["entered", "exited"]
-    assert events[0]["subject_id"] == events[1]["subject_id"]
-    assert events[0]["subject_id"].startswith("unknown:")
+    assert not store.record_passage(entry)
+    assert not store.record_passage(exit_event)
+    assert store.flush() == 0
+    assert read_attendance_events(path=path)["events"] == []
+
+
+def test_legacy_anonymous_attendance_rows_are_removed_on_open(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    AttendanceStore(path, run_id="first-run")
+    with sqlite3.connect(path) as database:
+        database.execute(
+            """
+            INSERT INTO attendance_events (
+                event_id, occurred_at, monotonic_ms, kind, subject_id,
+                identity_label, camera_role, confidence, certainty,
+                passage_event_id, detail
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "legacy-unknown",
+                time.time(),
+                1000.0,
+                "entered",
+                "unknown:legacy",
+                None,
+                "inside",
+                0.8,
+                "confirmed",
+                "passage-old",
+                "legacy anonymous attendance",
+            ),
+        )
+        database.commit()
+
+    AttendanceStore(path, run_id="second-run")
+
+    with sqlite3.connect(path) as database:
+        remaining = database.execute(
+            "SELECT COUNT(*) FROM attendance_events WHERE event_id = ?",
+            ("legacy-unknown",),
+        ).fetchone()[0]
+    assert remaining == 0
 
 
 def test_identity_rename_moves_saved_attendance_timeline(tmp_path) -> None:
