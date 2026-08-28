@@ -74,6 +74,7 @@ class RecordingLibrary:
         self._sample_offsets: list[int] = []
         self._overview_lock = threading.Lock()
         self._overview_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._attendance_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
     def close(self) -> None:
         with self._decoder_lock:
@@ -83,6 +84,7 @@ class RecordingLibrary:
             self._focus_cache.clear()
         with self._overview_lock:
             self._overview_cache.clear()
+            self._attendance_cache.clear()
 
     def root(self) -> Path:
         if self._explicit_root is not None:
@@ -367,6 +369,12 @@ class RecordingLibrary:
         """
 
         normalized_day = self._validate_day(day)
+        cache_ttl = 5.0 if normalized_day == datetime.now().strftime("%Y-%m-%d") else 3600.0
+        now = time.monotonic()
+        with self._overview_lock:
+            cached = self._attendance_cache.get(normalized_day)
+            if cached is not None and now - cached[0] < cache_ttl:
+                return cached[1]
         root = self.root()
         prefix = normalized_day.replace("-", "")
         candidates: dict[tuple[str, str, str, str], tuple[Path, dict[str, Any], dict[str, Any], float]] = {}
@@ -464,12 +472,15 @@ class RecordingLibrary:
             )
         events.sort(key=lambda item: float(item["occurred_at"]))
         presence_events = self._dedupe_presence_events(presence_candidates)
-        return {
+        payload = {
             "available": True,
             "date": normalized_day,
             "events": events,
             "presence_events": presence_events,
         }
+        with self._overview_lock:
+            self._attendance_cache[normalized_day] = (time.monotonic(), payload)
+        return payload
 
     @staticmethod
     def _recording_presence_evidence(

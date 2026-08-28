@@ -489,6 +489,24 @@ def test_attendance_evidence_uses_compact_known_presence_without_samples(tmp_pat
     assert payload["presence_events"][0]["detail"].startswith("Accepted identity recovered from compact")
 
 
+def test_historical_attendance_evidence_is_cached(tmp_path) -> None:
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        first = library.attendance_evidence("2026-08-25")
+        assert first["events"] == []
+
+        # Historical recording metadata is immutable during normal browsing.
+        # A second request should use the in-process cache rather than rescan
+        # a day just because the desktop navigated away and back.
+        _make_recording(tmp_path)
+        second = library.attendance_evidence("2026-08-25")
+    finally:
+        library.close()
+
+    assert second is first
+    assert second["events"] == []
+
+
 def test_selected_recording_decodes_one_bounded_preview(tmp_path) -> None:
     _make_recording(tmp_path)
     library = RecordingLibrary(root=tmp_path)

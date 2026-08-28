@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, recordingFramePair } from "../api";
 import { Segmented } from "../components/Controls";
-import { DayNavigator, MonthNavigator, localDayValue, monthValue } from "../components/DayNavigator";
+import { MonthNavigator, formatDayValue, localDayValue, monthValue } from "../components/MonthNavigator";
 import {
   allKnownLabels,
   buildCoveragePeriods,
@@ -13,7 +13,6 @@ import {
   recordingStartMs,
   resolveTimelineTime,
   timelineGapAt,
-  timelineGaps,
   type TimelineEvent,
   type TimelineSegment,
 } from "../lib/recordingTimeline";
@@ -98,15 +97,6 @@ function recordingError(error: unknown): string {
 function isSupersededRecordingRequest(error: unknown): boolean {
   const raw = error instanceof Error ? error.message : String(error);
   return raw.toLowerCase().includes("recording request superseded");
-}
-
-function cameraLabel(item: RecordingItem | null, slot: "A" | "B"): string {
-  const role = item?.cameras?.[slot]?.role;
-  if (typeof role === "string" && role) {
-    const normalized = role.replace("_cam", "").replaceAll("_", " ");
-    return normalized.charAt(0).toUpperCase() + normalized.slice(1);
-  }
-  return slot === "A" ? "Inside" : "Outside";
 }
 
 function eventPeriodLabel(valueMs: number): string {
@@ -212,8 +202,6 @@ export function RecordingsPage({
   const [selectedEventId, setSelectedEventId] = useState("");
   const [frameA, setFrameA] = useState<string | null>(null);
   const [frameB, setFrameB] = useState<string | null>(null);
-  const [trackCountA, setTrackCountA] = useState(0);
-  const [trackCountB, setTrackCountB] = useState(0);
   const [positionMs, setPositionMs] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [seeking, setSeeking] = useState(false);
@@ -234,6 +222,7 @@ export function RecordingsPage({
   const handledOpenRequest = useRef(0);
   const eventJumpTimer = useRef<number | null>(null);
   const overlayState = useRef(`${showBoxes}:${showPose}:${showLabels}`);
+  const catalogCache = useRef(new Map<string, RecordingsPayload>());
 
   const recordings = useMemo(
     () => (payload?.date === date && Array.isArray(payload.recordings) ? payload.recordings : []),
@@ -243,7 +232,6 @@ export function RecordingsPage({
   const segmentsRef = useRef<TimelineSegment[]>(segments);
   segmentsRef.current = segments;
   const coveragePeriods = useMemo(() => buildCoveragePeriods(segments), [segments]);
-  const gaps = useMemo(() => timelineGaps(segments), [segments]);
   const events = useMemo(() => buildTimelineEvents(recordings), [recordings]);
   const knownMoments = useMemo(() => buildKnownTimelineEvents(recordings), [recordings]);
   const timelineStartMs = segments[0]?.startMs ?? 0;
@@ -310,16 +298,23 @@ export function RecordingsPage({
     [monthOverviewDays],
   );
   const overviewMetric = useCallback((day: RecordingOverviewDay): number => {
-    if (mode === "events") return Math.max(0, Number(day.event_count ?? 0));
     if (mode === "known") return overviewKnownMoments(day, personFilter);
-    return Math.max(0, Number(day.coverage_seconds ?? 0));
+    return Math.max(0, Number(day.event_count ?? 0));
   }, [mode, personFilter]);
   const monthMaxOverviewMetric = useMemo(
     () => Math.max(0, ...monthOverviewDays.map(overviewMetric)),
     [monthOverviewDays, overviewMetric],
   );
 
-  const loadCatalog = useCallback(async () => {
+  const loadCatalog = useCallback(async (force = false) => {
+    const today = localDayValue();
+    const cached = date !== today ? catalogCache.current.get(date) : null;
+    if (!force && cached) {
+      setPayload(cached);
+      setCatalogError(null);
+      setCatalogLoading(false);
+      return;
+    }
     const requestId = ++catalogRequest.current;
     setCatalogLoading(true);
     try {
@@ -339,6 +334,7 @@ export function RecordingsPage({
         return;
       }
       autoDaySelected.current = true;
+      catalogCache.current.set(date, next);
       setPayload(next);
       setCatalogError(null);
       setCatalogLoading(false);
@@ -378,7 +374,7 @@ export function RecordingsPage({
     // could cancel an in-flight frame request and leave the transport looking
     // like it was still playing while the picture had stopped.
     if (date !== localDayValue()) return;
-    const timer = window.setInterval(() => void loadCatalog(), 5000);
+    const timer = window.setInterval(() => void loadCatalog(true), 5000);
     return () => window.clearInterval(timer);
   }, [active, date, loadCatalog]);
 
@@ -425,8 +421,6 @@ export function RecordingsPage({
       if (frameRequest.current !== requestId) return null;
       setFrameA(includeA ? packet.cameraA?.dataUrl ?? null : null);
       setFrameB(includeB ? packet.cameraB?.dataUrl ?? null : null);
-      setTrackCountA(Math.max(0, packet.cameraA?.trackCount ?? 0));
-      setTrackCountB(Math.max(0, packet.cameraB?.trackCount ?? 0));
       const actualLocal = Number.isFinite(packet.atSeconds) ? packet.atSeconds : localSeconds;
       const actualMs = segment.startMs + Math.max(0, actualLocal) * 1000;
       positionRef.current = actualMs;
@@ -639,6 +633,15 @@ export function RecordingsPage({
       eventJumpTimer.current = null;
     }
     setSelectedEventId("");
+    const cached = catalogCache.current.get(nextDate);
+    if (cached) {
+      setPayload(cached);
+      setCatalogLoading(false);
+      setCatalogError(null);
+    } else {
+      setPayload(null);
+      setCatalogLoading(true);
+    }
     setDate(nextDate);
   };
 
@@ -755,7 +758,6 @@ export function RecordingsPage({
     <div className="page recordings-page compact-page">
       <div className="recordings-toolbar">
         <div className="recordings-toolbar-main">
-          <DayNavigator value={date} onChange={changeDate} ariaLabel="Recording date" />
           <Segmented<RecordingMode>
             value={mode}
             onChange={changeMode}
@@ -811,8 +813,6 @@ export function RecordingsPage({
             <>
               <strong>{formatSavedDuration(coverageSeconds)}</strong><span>saved</span>
               <span>{events.length} {events.length === 1 ? "event" : "events"}</span>
-              <span>{coveragePeriods.length} {coveragePeriods.length === 1 ? "period" : "periods"}</span>
-              <span>{gaps.length} {gaps.length === 1 ? "gap" : "gaps"}</span>
             </>
           ) : mode === "events" ? (
             <>
@@ -842,7 +842,7 @@ export function RecordingsPage({
               ? `${Math.round(metric)} events`
               : mode === "known"
                 ? `${Math.round(metric)} known moments`
-                : `${formatSavedDuration(metric)} saved`;
+                : `${Math.round(metric)} events`;
             return (
               <button
                 key={dayValue}
@@ -854,13 +854,14 @@ export function RecordingsPage({
                 aria-label={`${dayValue}, ${summary}`}
               >
                 <span>{dayNumber}</span>
+                {metric > 0 ? <small>{Math.round(metric)}</small> : null}
               </button>
             );
           })}
           {overviewLoading || overview?.year !== overviewYear ? <span className="recordings-heatmap-loading">Loading activity...</span> : null}
         </div>
         <span className="recordings-heatmap-label">
-          {mode === "all" ? "Saved footage" : mode === "events" ? "Event activity" : selectedKnownLabel}
+          {mode === "known" ? `${selectedKnownLabel} activity` : "Events per day"}
         </span>
       </div>
 
@@ -869,7 +870,7 @@ export function RecordingsPage({
       <div className="recordings-workspace">
         <aside className="recordings-browser" aria-label={mode === "all" ? "Saved footage" : mode === "known" ? "Known person moments" : "Recording events"}>
           <div className="recordings-list-head">
-            <strong>{mode === "all" ? "Saved footage" : mode === "known" ? "Known moments" : "Events"}</strong>
+            <strong>{mode === "all" ? `Saved footage | ${formatDayValue(date)}` : mode === "known" ? `Known moments | ${formatDayValue(date)}` : `Events | ${formatDayValue(date)}`}</strong>
             <span>{mode === "all" ? coveragePeriods.length : visibleEvents.length}</span>
           </div>
           <div className="recordings-list">
@@ -952,17 +953,12 @@ export function RecordingsPage({
               <div className="recording-synced-views">
                 {(["A", "B"] as const).map((camera) => {
                   const src = camera === "A" ? frameA : frameB;
-                  const count = camera === "A" ? trackCountA : trackCountB;
                   const available = currentSegment?.item.videos?.[camera] !== false;
                   return (
                     <div className="recording-camera-view" key={camera}>
-                      <div className="recording-camera-label">
-                        <strong>{cameraLabel(currentSegment?.item ?? null, camera)}</strong>
-                        <span>{count > 0 ? `${count} ${count === 1 ? "person" : "people"}` : ""}</span>
-                      </div>
                       <div className="recording-frame-wrap">
                         {src ? (
-                          <img src={src} alt={`${cameraLabel(currentSegment?.item ?? null, camera)} recorded view`} />
+                          <img src={src} alt={`Camera ${camera} recorded view`} />
                         ) : (
                           <div className="recording-frame-empty">
                             {!available ? "Camera footage is unavailable here." : "Loading recording..."}

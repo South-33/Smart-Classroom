@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiGet } from "../api";
 import { Segmented } from "../components/Controls";
-import { DayNavigator, MonthNavigator, formatDayValue, monthValue } from "../components/DayNavigator";
+import { MonthNavigator, formatDayValue, monthValue } from "../components/MonthNavigator";
 import {
   type AttendanceSubject,
   attendancePeriodSummary,
@@ -11,7 +11,6 @@ import {
   eventsForDay,
   localDayKey,
   mergeAttendanceEvents,
-  subjectStatus,
   timeline,
 } from "../lib/attendance";
 import { clock, number, record } from "../lib/data";
@@ -51,15 +50,11 @@ function overviewPerson(day: RecordingOverviewDay, label: string) {
 
 function trackedTime(seconds: number): string {
   if (seconds <= 0) return "--";
-  const rounded = Math.round(seconds);
-  const hours = Math.floor(rounded / 3600);
-  const minutes = Math.floor((rounded % 3600) / 60);
-  const remaining = rounded % 60;
-  return hours
-    ? `${hours}h ${minutes}m`
-    : minutes
-      ? `${minutes}m ${remaining}s`
-      : `${remaining}s`;
+  const totalMinutes = Math.floor(seconds / 60);
+  if (totalMinutes <= 0) return "<1m";
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
 
 function attendanceError(error: unknown): { hidden: boolean; message: string } {
@@ -98,6 +93,8 @@ export function AttendancePage({
   const loadingRef = useRef(false);
   const evidenceRequest = useRef(0);
   const overviewRequest = useRef(0);
+  const evidenceCache = useRef(new Map<string, AttendancePayload>());
+  const evidencePrefetch = useRef(new Set<string>());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [detailTab, setDetailTab] = useState<DetailTab>("visits");
@@ -143,11 +140,21 @@ export function AttendancePage({
 
   useEffect(() => {
     if (!active) return;
+    const today = localDayKey(Date.now() / 1000);
+    const cached = selectedDay !== today ? evidenceCache.current.get(selectedDay) : null;
+    if (cached) {
+      setHistoricalEvents(Array.isArray(cached.events) ? cached.events : []);
+      setHistoricalPresence(Array.isArray(cached.presence_events) ? cached.presence_events : []);
+      setEvidenceLoadedDay(selectedDay);
+      setEvidenceLoading(false);
+      return;
+    }
     const requestId = ++evidenceRequest.current;
     setEvidenceLoading(true);
     void apiGet<AttendancePayload>(`/api/v1/attendance/evidence?date=${encodeURIComponent(selectedDay)}`)
       .then((payload) => {
         if (evidenceRequest.current !== requestId) return;
+        evidenceCache.current.set(selectedDay, payload);
         setHistoricalEvents(Array.isArray(payload.events) ? payload.events : []);
         setHistoricalPresence(Array.isArray(payload.presence_events) ? payload.presence_events : []);
         setEvidenceLoadedDay(selectedDay);
@@ -239,7 +246,6 @@ export function AttendancePage({
     setSelectedMonth(monthValue(nextDay));
   }, [selected]);
 
-  const selectedStatus = selected ? subjectStatus(selected) : null;
   const selectedDayEvents = selected ? eventsForDay(selected.events, selectedDay) : [];
   const selectedHistoricalPresence = selected
     ? historicalPresence.filter((event) => (
@@ -284,7 +290,30 @@ export function AttendancePage({
   const calendarLoading = overviewLoading || overview?.year !== overviewYear;
   const today = localDayKey(Date.now() / 1000);
 
+  useEffect(() => {
+    if (!active || !selectedLastSeen) return;
+    const day = localDayKey(selectedLastSeen);
+    if (!day || day === today || evidenceCache.current.has(day) || evidencePrefetch.current.has(day)) return;
+    evidencePrefetch.current.add(day);
+    void apiGet<AttendancePayload>(`/api/v1/attendance/evidence?date=${encodeURIComponent(day)}`)
+      .then((payload) => evidenceCache.current.set(day, payload))
+      .catch(() => undefined)
+      .finally(() => evidencePrefetch.current.delete(day));
+  }, [active, selectedLastSeen, today]);
+
   const changeSelectedDay = (nextDay: string) => {
+    const cached = evidenceCache.current.get(nextDay);
+    if (cached) {
+      setHistoricalEvents(Array.isArray(cached.events) ? cached.events : []);
+      setHistoricalPresence(Array.isArray(cached.presence_events) ? cached.presence_events : []);
+      setEvidenceLoadedDay(nextDay);
+      setEvidenceLoading(false);
+    } else {
+      setHistoricalEvents([]);
+      setHistoricalPresence([]);
+      setEvidenceLoadedDay("");
+      setEvidenceLoading(true);
+    }
     setSelectedDay(nextDay);
     const nextMonth = monthValue(nextDay);
     if (nextMonth !== selectedMonth) setSelectedMonth(nextMonth);
@@ -292,9 +321,6 @@ export function AttendancePage({
 
   const changeMonth = (nextMonth: string) => {
     setSelectedMonth(nextMonth);
-    if (!selectedDay.startsWith(nextMonth)) {
-      setSelectedDay(nextMonth === monthValue(today) ? today : `${nextMonth}-01`);
-    }
   };
 
   const quality = !status
@@ -335,24 +361,16 @@ export function AttendancePage({
           ) : (
             <>
               <header className="person-header attendance-person-header">
-                <div className="person-header-line">
-                  <h2>{selected.label}</h2>
-                  {selectedStatus ? (
-                    <div className={`attendance-now-state ${selectedStatus.tone}`}>
-                      <strong>{selectedStatus.title}</strong>
-                      <span>{selectedStatus.detail}</span>
-                    </div>
-                  ) : null}
-                </div>
+                <h2>{selected.label}</h2>
               </header>
 
               <section className="attendance-overview" aria-label="Attendance calendar">
                 <div className="attendance-overview-head">
                   <MonthNavigator value={selectedMonth} onChange={changeMonth} ariaLabel="Attendance month" />
                   <div className="attendance-overview-stats">
-                    <span><strong>{monthDays.length}</strong> days this month</span>
-                    <span><strong>{yearDays.size}</strong> days in {overviewYear}</span>
-                    <span><strong>{selectedLastSeen ? formatDayValue(localDayKey(selectedLastSeen)) : "--"}</strong> last day seen</span>
+                    <span><strong>{monthDays.length}</strong> attendance {monthDays.length === 1 ? "day" : "days"} this month</span>
+                    <span><strong>{yearDays.size}</strong> {overviewYear} {yearDays.size === 1 ? "day" : "days"}</span>
+                    <span>Last seen <strong>{selectedLastSeen ? formatDayValue(localDayKey(selectedLastSeen)) : "--"}</strong></span>
                   </div>
                 </div>
                 <div className="attendance-calendar-weekdays" aria-hidden="true">
@@ -386,18 +404,17 @@ export function AttendancePage({
 
               <div className="attendance-day-header">
                 <div><span className="eyebrow">Selected day</span><strong>{formatDayValue(selectedDay)}</strong></div>
-                <DayNavigator value={selectedDay} onChange={changeSelectedDay} ariaLabel="Attendance date" />
                 <span className={`attendance-load-state ${dayLoading ? "loading" : "ready"}`}>
                   <i aria-hidden="true" />
-                  {dayLoading ? "Loading attendance..." : selectedPresenceEvidence.length ? "Evidence loaded" : "No attendance evidence"}
+                  {dayLoading ? "Loading..." : selectedPresenceEvidence.length ? "Attendance found" : "No attendance"}
                 </span>
               </div>
 
               <div className={`person-metrics person-metrics-4 ${dayLoading ? "is-loading" : ""}`}>
-                <div><span>First seen</span><strong>{dayLoading ? "..." : presenceEstimate?.firstSeenAt ? clock(presenceEstimate.firstSeenAt) : "--"}</strong><small>Earliest accepted evidence that day</small></div>
-                <div><span>Last seen</span><strong>{dayLoading ? "..." : presenceEstimate?.lastSeenAt ? clock(presenceEstimate.lastSeenAt) : "--"}</strong><small>Latest accepted evidence that day</small></div>
-                <div><span>At least in room</span><strong>{dayLoading ? "..." : trackedTime(daySummary?.trackedSeconds ?? 0)}</strong><small>{dayLoading ? "Checking matched crossings" : daySummary?.exactVisits ? "High-confidence matched entry + exit time" : "No complete matched visit"}</small></div>
-                <div><span>Likely in room</span><strong>{dayLoading ? "..." : likelySeconds > 0 ? `~${trackedTime(likelySeconds)}` : "--"}</strong><small>Estimate from sightings + crossing evidence</small></div>
+                <div><span>First seen</span><strong>{dayLoading ? "..." : presenceEstimate?.firstSeenAt ? clock(presenceEstimate.firstSeenAt) : "--"}</strong><small>First accepted sighting</small></div>
+                <div><span>Last seen</span><strong>{dayLoading ? "..." : presenceEstimate?.lastSeenAt ? clock(presenceEstimate.lastSeenAt) : "--"}</strong><small>Last accepted sighting</small></div>
+                <div><span>At least in room</span><strong>{dayLoading ? "..." : trackedTime(daySummary?.trackedSeconds ?? 0)}</strong><small>{dayLoading ? "Checking crossings" : daySummary?.exactVisits ? "Confirmed entry + exit" : "No matched visit"}</small></div>
+                <div><span>Likely in room</span><strong>{dayLoading ? "..." : likelySeconds > 0 ? `~${trackedTime(likelySeconds)}` : "--"}</strong><small>Camera + crossing estimate</small></div>
               </div>
 
               <div className="attendance-detail-tabs">
