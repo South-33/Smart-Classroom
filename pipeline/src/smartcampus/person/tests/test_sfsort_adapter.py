@@ -85,3 +85,36 @@ def test_sfsort_adapter_preserves_current_detection_indices() -> None:
         assert np.allclose(row[:4], second[detection_index, :4])
         assert row[5] == second[detection_index, 4]
         assert row[6] == second[detection_index, 5]
+
+
+def test_sfsort_low_score_detection_recovers_existing_track_without_spawning_one() -> None:
+    tracker = SFSORTTracker(args=_args())
+    low = np.asarray([[100.0, 120.0, 240.0, 420.0, 0.10, 0.0]], dtype=np.float32)
+
+    assert tracker.update(low).shape == (0, 8)
+
+    high = np.asarray([[100.0, 120.0, 240.0, 420.0, 0.92, 0.0]], dtype=np.float32)
+    started = tracker.update(high)
+    assert started.shape == (1, 8)
+    track_id = int(started[0, 4])
+
+    recovered = tracker.update(low)
+    assert recovered.shape == (1, 8)
+    assert int(recovered[0, 4]) == track_id
+    assert recovered[0, 5] == np.float32(0.10)
+
+
+def test_sfsort_unmatched_low_score_detection_keeps_old_track_lost() -> None:
+    tracker = SFSORTTracker(args=_args())
+    started = tracker.update(
+        np.asarray([[100.0, 120.0, 240.0, 420.0, 0.92, 0.0]], dtype=np.float32)
+    )
+    track_id = int(started[0, 4])
+
+    unrelated_low = np.asarray(
+        [[900.0, 700.0, 1040.0, 1000.0, 0.10, 0.0]],
+        dtype=np.float32,
+    )
+    assert tracker.update(unrelated_low).shape == (0, 8)
+    assert tracker.tracked_stracks == []
+    assert [int(track.track_id) for track in tracker.lost_stracks] == [track_id]

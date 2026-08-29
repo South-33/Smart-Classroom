@@ -33,6 +33,7 @@ def split_prepared_end2end_rows(
     rows: np.ndarray,
     *,
     confidence: float,
+    person_confidence: float | None = None,
     person_limit: int = 50,
     auxiliary_limit: int = 12,
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -43,12 +44,18 @@ def split_prepared_end2end_rows(
     """
 
     values = np.asarray(rows, dtype=np.float32).reshape(-1, 6)
-    filtered = values[values[:, 4] > float(confidence)]
-    class_ids = filtered[:, 5].astype(np.int32)
-    auxiliary = filtered[
-        np.isin(class_ids, tuple(AUXILIARY_DISPLAY_CLASSES))
+    class_ids = values[:, 5].astype(np.int32)
+    normal_confidence = float(confidence)
+    tracker_confidence = (
+        normal_confidence if person_confidence is None else float(person_confidence)
+    )
+    auxiliary = values[
+        (values[:, 4] > normal_confidence)
+        & np.isin(class_ids, tuple(AUXILIARY_DISPLAY_CLASSES))
     ][: max(0, int(auxiliary_limit))]
-    people = filtered[class_ids == 0][: max(0, int(person_limit))]
+    people = values[
+        (values[:, 4] > tracker_confidence) & (class_ids == 0)
+    ][: max(0, int(person_limit))]
     return (
         np.asarray(people, dtype=np.float32),
         np.asarray(auxiliary, dtype=np.float32),
@@ -162,7 +169,14 @@ class UltralyticsBatchedByteTracker:
         self.trackers = []
         self.frame_rates: tuple[int, ...] = ()
         self.set_frame_rates(frame_rates)
-        self.confidence = confidence
+        self.confidence = float(confidence)
+        # Trackers with a low-confidence recovery stage must actually receive
+        # those detections. Keep the normal configured confidence for auxiliary
+        # evidence and use the tracker's low tier only for person tracking.
+        tracker_low_threshold = float(
+            getattr(self._tracker_cfg, "track_low_thresh", self.confidence)
+        )
+        self.tracking_confidence = min(self.confidence, tracker_low_threshold)
         self.detector_max_side = detector_max_side
         self.detector_iou = detector_iou
         self.last_predict_ms = 0.0
@@ -350,7 +364,10 @@ class UltralyticsBatchedByteTracker:
         for frame, rows in zip(model_frames, rows_by_frame, strict=True):
             people, auxiliary = split_prepared_end2end_rows(
                 rows,
-                confidence=float(self.confidence),
+                confidence=self.confidence,
+                person_confidence=float(
+                    getattr(self, "tracking_confidence", self.confidence)
+                ),
             )
             compact = np.asarray(people, dtype=np.float32)
             results.append(
@@ -390,7 +407,7 @@ class UltralyticsBatchedByteTracker:
         if results is not None:
             return results
         predict_kwargs: dict[str, Any] = {
-            "conf": self.confidence,
+            "conf": float(getattr(self, "tracking_confidence", self.confidence)),
             "classes": [0],
             "max_det": 50,
             "verbose": False,
@@ -441,7 +458,7 @@ class UltralyticsBatchedByteTracker:
             raise ValueError("detector_frames must match frames length")
         detector_imgszs = [detector_imgsz_for_shape(frame.shape, self.detector_max_side) for frame in frames]
         predict_kwargs: dict[str, Any] = {
-            "conf": self.confidence,
+            "conf": float(getattr(self, "tracking_confidence", self.confidence)),
             "classes": [0],
             "max_det": 50,
             "verbose": False,

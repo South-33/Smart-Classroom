@@ -15,7 +15,8 @@ class SFSORTTracker:
     motion trackers. The upstream implementation is MIT licensed and vendored
     from ``gitmehrdad/SFSORT`` commit ``b1abdeca5ee361c59a20a7fa3937e830846eea82``
     under ``person/vendor`` so production does not depend on a temporary
-    benchmark checkout or network-installed package.
+    benchmark checkout or network-installed package. The vendored update loop
+    carries one documented SmartCampus fix for intermediate-only frames.
     """
 
     def __init__(self, *, args: Any, frame_rate: int = 30) -> None:

@@ -179,7 +179,7 @@ Do not use `torch.cuda.empty_cache()` or full garbage collection in the frame lo
 The live path is:
 
 ```text
-YOLO26n Detect -> FastTracker -> 640x640 YOLO26n-pose grid -> pose face crop -> AdaFace
+YOLO26n Detect -> SFSORT -> 640x640 YOLO26n-pose grid -> pose face crop -> AdaFace
 ```
 
 `jetson/deploy/prepare_models.sh` prepares the device-local model artifacts enabled by root `config.json`, including the static B1 TensorRT `yolo26n-pose.engine`. Disabled MiniFAS artifacts are skipped during normal deploy; set `SMARTCAMPUS_PREPARE_ANTI_SPOOF=1` only when explicitly preparing PAD validation. The script must not create another production config.

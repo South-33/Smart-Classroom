@@ -24,3 +24,26 @@ def test_prepared_detector_keeps_display_evidence_out_of_person_tracker() -> Non
     assert int(people[0, 5]) == 0
     assert auxiliary.shape == (3, 6)
     assert {int(value) for value in auxiliary[:, 5]} == {62, 63, 67}
+
+
+def test_prepared_detector_keeps_low_score_people_for_tracker_recovery_only() -> None:
+    rows = np.asarray(
+        [
+            [10, 10, 100, 200, 0.90, 0],
+            [12, 12, 102, 202, 0.10, 0],
+            [15, 20, 90, 130, 0.10, 67],
+            [20, 30, 110, 140, 0.25, 67],
+        ],
+        dtype=np.float32,
+    )
+
+    people, auxiliary = split_prepared_end2end_rows(
+        rows,
+        confidence=0.18,
+        person_confidence=0.05,
+    )
+
+    assert people.shape == (2, 6)
+    assert sorted(float(row[4]) for row in people) == [np.float32(0.10), np.float32(0.90)]
+    assert auxiliary.shape == (1, 6)
+    assert auxiliary[0, 4] == np.float32(0.25)

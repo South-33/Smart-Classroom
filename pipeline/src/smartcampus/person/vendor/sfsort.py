@@ -206,6 +206,15 @@ class SFSORT:
                         next_active_tracks.append(track)
                         self.id_counter += 1  
         
+        # If this frame contains only intermediate-score detections, the
+        # upstream implementation leaves ``unmatched_tracks`` empty and skips
+        # second-stage association entirely. Existing tracks must still be
+        # eligible for the low-score recovery pass. This does not allow a low
+        # score detection to create a new track; creation remains confined to
+        # the high-score stage above.
+        if track_pool and not high_score.any():
+            unmatched_tracks = np.arange(len(track_pool), dtype=int)
+
         # Add unmatched tracks to the lost list
         unmatched_track_pool = []                                         
         for track_address in unmatched_tracks:
