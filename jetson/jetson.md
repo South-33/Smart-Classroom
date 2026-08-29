@@ -16,7 +16,7 @@ Machine-specific connection settings belong in ignored `.codex/jetson.env`. Star
 `jetson deploy` does the normal work in one path:
 
 1. checks SSH, the remote checkout, virtualenv, and package import;
-2. syncs tracked source while preserving device-local models and credentials;
+2. syncs production-relevant tracked source while preserving device-local models and credentials;
 3. refreshes the installed project metadata without resolving dependencies;
 4. validates root `config.json` and prepares the enabled local TensorRT artifacts;
 5. refreshes SmartCampus user services;
@@ -24,6 +24,8 @@ Machine-specific connection settings belong in ignored `.codex/jetson.env`. Star
 7. requires TensorRT models, fresh full-rate cameras, and a healthy recorder before reloading the terminal UI and remote bridge. Successful checks stay concise; complete step output is preserved under `output/jetson_bringup/`.
 
 Normal deploys reuse existing model artifacts. A blank device or intentional model refresh can transfer models with `-WithModels -ForceLarge`.
+The default payload omits the hosted `web/` app, laptop Tauri desktop, test suite,
+and reference documents. Use `-WithTests` only when debugging tests on the Jetson.
 
 Use selective sync only when the remote checkout contains work that a normal delete-sync must not touch:
 

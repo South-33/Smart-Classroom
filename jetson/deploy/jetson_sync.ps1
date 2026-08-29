@@ -5,8 +5,8 @@ Sync the SmartCampus checkout from this Windows laptop to the Jetson runner.
 .DESCRIPTION
 Creates a local tarball, copies it over SSH, and applies it on the Jetson with
 rsync --delete. Runtime-heavy and local-only folders are excluded by default.
-Hosted web public assets are also excluded because the Jetson runs the Python
-engine and clients, not the hosted frontend. Use -PlanOnly before large
+The hosted web and laptop-only desktop trees are also excluded because the
+Jetson runs the Python engine and clients. Use -PlanOnly before large
 syncs; use -WithDataModels or related switches when the Jetson needs generated
 data assets. Active detector and face weights stay device-local and are
 preserved by the normal deploy wrapper.
@@ -27,6 +27,7 @@ param(
     [switch]$WithDataBenchmarks,
     [switch]$WithDataJobs,
     [switch]$WithModels,
+    [switch]$WithTests,
     [switch]$All,
     [string[]]$Exclude = @(),
     [string[]]$Only = @(),
@@ -56,6 +57,7 @@ if ($All) {
     $WithDataBenchmarks = $true
     $WithDataJobs = $true
     $WithModels = $true
+    $WithTests = $true
 }
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
@@ -72,6 +74,33 @@ function Convert-ToSyncPath {
         $converted = $converted.Substring(2)
     }
     return $converted.TrimStart("/")
+}
+
+$trackedPaths = [System.Collections.Generic.HashSet[string]]::new(
+    [System.StringComparer]::OrdinalIgnoreCase
+)
+$trackedFiles = @(& git -C $repoRoot ls-files)
+if ($LASTEXITCODE -ne 0) {
+    throw "Could not read the tracked-file list for Jetson sync."
+}
+foreach ($trackedFile in $trackedFiles) {
+    [void]$trackedPaths.Add((Convert-ToSyncPath $trackedFile))
+}
+
+function Test-SyncSourceAllowed {
+    param([string]$RelativePath)
+    $path = Convert-ToSyncPath $RelativePath
+    if ($trackedPaths.Contains($path)) { return $true }
+    if ($WithGit -and ($path -eq ".git" -or $path.StartsWith(".git/"))) { return $true }
+    if ($WithModels) {
+        if ($path.StartsWith("pipeline/src/smartcampus/person/models/")) { return $true }
+        if ($path.StartsWith("pipeline/src/smartcampus/face/models/")) { return $true }
+        if (-not $path.Contains("/") -and $path -match '\.(engine|onnx|pt)$') { return $true }
+    }
+    if ($WithDataModels -and $path.StartsWith("data/models/")) { return $true }
+    if ($WithDataBenchmarks -and $path.StartsWith("data/benchmarks/")) { return $true }
+    if ($WithDataJobs -and $path.StartsWith("data/jobs/")) { return $true }
+    return $false
 }
 
 function Get-RelativeSyncPath {
@@ -113,8 +142,10 @@ function Test-SyncExcluded {
     # Environment files are device-local credentials. Never package a laptop
     # copy and never let rsync --delete remove the Jetson copy.
     if ($path -match '(^|/)\.env($|\.)') { return $true }
-    if ($path -like "*.pyc") { return $true }
-    if (-not $path.Contains("/") -and $path -like "*.ps1") { return $true }
+    if ($path -like "*.pyc" -or $path -like "*.ps1") { return $true }
+    if (-not $WithTests -and ($path -match '(^|/)tests?(/|$)' -or $path -match '(^|/)test_[^/]+\.py$')) {
+        return $true
+    }
 
     $alwaysExcludedPrefixes = @(
         ".agent/",
@@ -123,14 +154,10 @@ function Test-SyncExcluded {
         ".pytest_cache/",
         ".vercel/",
         ".venv/",
-        "ui/desktop/dist/",
-        "ui/desktop/node_modules/",
-        "ui/desktop/src-tauri/target/",
-        "web/public/",
-        "web/convex/_generated/ai/",
-        "web/dist/",
-        "web/node_modules/",
-        "web/.vercel/",
+        "ui/desktop/",
+        "web/",
+        "classroom-automation/private/",
+        "classroom-automation/reference/",
         "output/",
         "tmp/",
         "Arducam Noise/",
@@ -210,6 +237,7 @@ function Get-SyncFiles {
             }
             if (
                 (Test-SyncIncluded -RelativePath $relative -IsDirectory:$false) -and
+                (Test-SyncSourceAllowed -RelativePath $relative) -and
                 -not (Test-SyncExcluded -RelativePath $relative -IsDirectory:$false)
             ) {
                 $item
@@ -257,6 +285,9 @@ try {
     if ($plan.TotalBytes -ge 1GB) {
         Write-Warning "Payload is over 1 GB. Check the largest files above before syncing."
     }
+    if ($Only -and $Only.Count -gt 0 -and $plan.Files.Count -eq 0) {
+        throw "Selective sync matched no tracked or explicitly included files. Check -Only and the asset switches."
+    }
     $thresholdBytes = [int64]$LargeThresholdMB * 1MB
     if ($plan.TotalBytes -gt $thresholdBytes -and -not $ForceLarge -and -not $PlanOnly) {
         throw "Payload exceeds ${LargeThresholdMB} MB. Re-run with -ForceLarge to sync anyway, or use -Exclude path/to/file."
@@ -280,7 +311,6 @@ try {
         "/.codex/",
         "/.venv/",
         "/output/",
-        "/tmp/",
         "/*.engine",
         "/*.engine.json",
         "/*.onnx",

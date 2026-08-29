@@ -186,7 +186,7 @@ def test_windows_sync_writes_a_lf_only_tar_file_list() -> None:
     assert 'Invoke-JetsonNative "tar" @("-czf", $archive, "-T", $fileList)' in sync_script
     assert "--force-local" not in sync_script
     assert "Set-Content -LiteralPath $fileList" not in sync_script
-    assert '        "web/.vercel/",' in sync_script
+    assert '        "web/",' in sync_script
 
 
 def test_remote_commands_stream_over_one_ssh_session() -> None:
@@ -210,6 +210,22 @@ def test_windows_selective_sync_is_non_destructive() -> None:
     assert '$deleteFlag = if ($Only -and $Only.Count -gt 0) { "" } else { "--delete" }' in sync_script
     assert 'Write-Host ("Selective sync    : {0}"' in sync_script
     assert "Skipping Windows device-name entry from sync payload" in sync_script
+    assert "Selective sync matched no tracked or explicitly included files" in sync_script
+
+
+def test_windows_sync_defaults_to_tracked_runtime_source() -> None:
+    sync_script = (ROOT / "jetson/deploy/jetson_sync.ps1").read_text(encoding="utf-8")
+
+    assert "git -C $repoRoot ls-files" in sync_script
+    assert "function Test-SyncSourceAllowed" in sync_script
+    assert "(Test-SyncSourceAllowed -RelativePath $relative)" in sync_script
+    assert '        "ui/desktop/",' in sync_script
+    assert '        "web/",' in sync_script
+    assert '        "classroom-automation/private/",' in sync_script
+    assert '        "classroom-automation/reference/",' in sync_script
+    assert '[switch]$WithTests' in sync_script
+    assert '$WithTests = $true' in sync_script
+    assert '$path -like "*.ps1"' in sync_script
 
 
 def test_windows_sync_never_copies_or_deletes_environment_files() -> None:
