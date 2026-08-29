@@ -623,8 +623,8 @@ class UltralyticsBatchedByteTracker:
                     tracked = np.empty((0, 7), dtype=np.float32)
                 else:
                     tracking_started = time.perf_counter()
-                    # Only BoT-SORT consumes image pixels for GMC/ReID. ByteTrack
-                    # and FastTracker are pure detection/state association here.
+                    # Only BoT-SORT consumes image pixels for GMC/ReID. ByteTrack,
+                    # FastTracker, and SFSORT are pure detection/state association here.
                     # OC-SORT ignores pixels but receives them for parity with
                     # the tracker-comparison harness seam.
                     tracked = tracker.update(

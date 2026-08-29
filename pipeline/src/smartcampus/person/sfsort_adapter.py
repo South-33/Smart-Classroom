@@ -16,7 +16,8 @@ class SFSORTTracker:
     from ``gitmehrdad/SFSORT`` commit ``b1abdeca5ee361c59a20a7fa3937e830846eea82``
     under ``person/vendor`` so production does not depend on a temporary
     benchmark checkout or network-installed package. The vendored update loop
-    carries one documented SmartCampus fix for intermediate-only frames.
+    carries documented SmartCampus safety fixes for intermediate-only recovery,
+    recovery-before-new-ID ordering, and duplicate/nested person spawn suppression.
     """
 
     def __init__(self, *, args: Any, frame_rate: int = 30) -> None:

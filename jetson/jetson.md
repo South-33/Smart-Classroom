@@ -182,6 +182,8 @@ The live path is:
 YOLO26n Detect -> SFSORT -> 640x640 YOLO26n-pose grid -> pose face crop -> AdaFace
 ```
 
+Tracking is detection-only. SFSORT consumes YOLO26n person boxes/confidence plus its own prior state; pose, face, identity, PAD, exposure metadata, and preview controls are downstream. The production SFSORT contract is `high=0.30`, `low=0.05`, `new=0.30`, `match_first=0.67`, `match_second=0.30`: low-tier rows may recover an existing track but cannot create one. New IDs are created after recovery and are suppressed when the candidate duplicates an active person (IoU >= 0.50 or >=95% containment of the smaller box). Do not loosen association or add synthetic one-frame track boxes to make the preview look smoother; when evidence is ambiguous, unknown/lost is safer than a wrong carried identity. Detailed evidence lives in `docs/engineering.md`.
+
 `jetson/deploy/prepare_models.sh` prepares the device-local model artifacts enabled by root `config.json`, including the static B1 TensorRT `yolo26n-pose.engine`. Disabled MiniFAS artifacts are skipped during normal deploy; set `SMARTCAMPUS_PREPARE_ANTI_SPOOF=1` only when explicitly preparing PAD validation. The script must not create another production config.
 
 Phone enrollment uses SCRFD only for the seven guided enrollment frames. The browser uploads a source JPEG and a max-720px processing copy. R2 verifies the source before enrollment can commit. The Jetson normally downloads the small derivative and retries from the verified source when needed.

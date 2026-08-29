@@ -1,3 +1,7 @@
+# Production SFSORT. Keep these conservative values paired with the vendored
+# SmartCampus recovery-before-spawn and duplicate/nested new-ID guard.
+# 0.05-0.30 detections may recover an existing ID but cannot create one.
+# Do not loosen overlap matching to preserve a name; unknown is safer than wrong.
 tracker_type: sfsort
 track_high_thresh: 0.30
 track_low_thresh: 0.05

@@ -6,7 +6,7 @@ SmartCampus uses one camera inside a room and one outside. It tracks people acro
 
 ```text
 Inside camera ──┐
-                ├─> YOLO26n -> FastTracker -> YOLO26n-pose grid -> passage logic -> ENTRY / EXIT
+                ├─> YOLO26n Detect -> SFSORT -> YOLO26n-pose grid -> passage logic -> ENTRY / EXIT
 Outside camera ─┘                                 └> face crop -> MiniFAS PAD -> AdaFace
 ```
 
@@ -14,9 +14,9 @@ Outside camera ─┘                                 └> face crop -> MiniFAS 
 
 - Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
 - Uses cross-camera handoff and motion to distinguish a real doorway crossing from someone standing nearby.
-- Runs YOLO26n, FastTracker, a known-box YOLO26n-pose grid, and AdaFace on the Jetson with TensorRT and CUDA.
+- Runs YOLO26n, SFSORT, a known-box YOLO26n-pose grid, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
-- Runs passive presentation-attack detection (PAD) in a non-blocking shadow mode, with live scores and decisions visible in the desktop diagnostics.
+- Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.
 - Supports guided browser enrollment with React, Convex, SCRFD, and AdaFace.
 - Controls the classroom's verified front/back light circuits and IR air conditioner from the remote desktop, with Jetson-side open, recognized-only, or hosted-guest room power policy.
 - Keeps one production inference implementation. The terminal UI, recorder, desktop UI, remote viewer, and replay tools reuse it instead of growing separate pipelines.
@@ -26,7 +26,7 @@ Outside camera ─┘                                 └> face crop -> MiniFAS 
 | Part | Used for |
 | --- | --- |
 | YOLO26n | Person detection |
-| FastTracker | Multi-person tracking |
+| SFSORT | Multi-person tracking from YOLO person boxes only |
 | YOLO26n-pose grid | Body pose and live face alignment for known tracks |
 | MiniFASNetV2 | Passive presentation-attack detection (PAD) |
 | AdaFace IR101 | Face recognition |
