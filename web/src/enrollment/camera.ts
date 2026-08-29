@@ -1,4 +1,4 @@
-export const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
+const ENROLLMENT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   // Ideals let each browser choose the closest supported phone or webcam mode.
   video: {
     facingMode: "user",

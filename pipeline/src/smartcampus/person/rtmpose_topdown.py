@@ -317,17 +317,6 @@ class RTMPoseCudaRunner:
         self.last_timeline = timeline
         return keypoints, preprocess_ms, inference_ms, postprocess_ms
 
-    def infer_one(
-        self,
-        frame: np.ndarray,
-        bbox: tuple[float, float, float, float],
-    ) -> tuple[PoseKeypoints, float, float, float]:
-        keypoints, preprocess_ms, inference_ms, postprocess_ms = self.infer_many(
-            [(frame, bbox)]
-        )
-        return keypoints[0], preprocess_ms, inference_ms, postprocess_ms
-
-
 INSIDE_POSE_BOTTOM_EDGE_RATIO = 0.99
 POSE_GATE_NEIGHBOR_MARGIN_RATIO = 0.15
 POSE_GATE_FRONT_TOP_BAND_RATIO = 0.25
@@ -394,7 +383,6 @@ class TopDownPoseTracker:
         self.last_topdown_pose_instances = 0
         self.last_topdown_pose_fresh_instances = 0
         self.last_topdown_pose_cached_instances = 0
-        self.last_topdown_detect_now = True
         self.last_pose_timeline: dict[str, dict[str, object]] | None = None
         self.last_pose_preprocess_worker_timelines: list[
             dict[str, dict[str, object]]
@@ -601,7 +589,6 @@ class TopDownPoseTracker:
             or pair_index - self._last_detect_pair >= self.detect_every
         )
         detect_now = scheduled_detect or (self.adaptive_confirm and self._force_detect)
-        self.last_topdown_detect_now = bool(detect_now)
         if detect_now:
             base_results = self.base.track_frames(
                 frames,
@@ -763,5 +750,4 @@ class TopDownPoseTracker:
         self.last_topdown_pose_instances = 0
         self.last_topdown_pose_fresh_instances = 0
         self.last_topdown_pose_cached_instances = 0
-        self.last_topdown_detect_now = True
         self._sync_metrics()

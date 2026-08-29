@@ -357,34 +357,6 @@ def test_adaptive_wmark_profile_selects_governor(monkeypatch, tmp_path: Path) ->
     assert lease.release() is True
 
 
-def test_benchmark_performance_lease_requires_fixed_boost(monkeypatch) -> None:
-    calls: list[str] = []
-
-    class FakeLease:
-        boosted = True
-
-        def __init__(self, *, enabled: bool, initial_gpu_profile: str) -> None:
-            assert enabled is True
-            assert initial_gpu_profile == "boosted"
-
-        def acquire(self) -> bool:
-            calls.append("acquire")
-            return True
-
-        def release(self) -> bool:
-            calls.append("release")
-            return True
-
-    monkeypatch.setattr(jetson_performance, "JetsonPerformanceLease", FakeLease)
-    monkeypatch.setattr(jetson_performance, "is_jetson", lambda: True)
-
-    with jetson_performance.benchmark_performance_lease(enabled=True) as (lease, acquired):
-        assert acquired is True
-        assert lease.boosted is True
-
-    assert calls == ["acquire", "release"]
-
-
 def test_jetson_lease_releases_itself_after_new_overcurrent_event(monkeypatch, tmp_path: Path) -> None:
     helper = tmp_path / "helper"
     helper.write_text("installed", encoding="utf-8")

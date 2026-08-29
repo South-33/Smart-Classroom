@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-from contextlib import contextmanager
 import logging
 import os
 from pathlib import Path
 import platform
 import subprocess
 import threading
-from typing import Iterator
 
 from .system_resources import jetson_power_snapshot, jetson_thermal_snapshot
 
@@ -468,26 +466,3 @@ class JetsonPerformanceLease:
         except (OSError, subprocess.TimeoutExpired) as exc:
             logger.warning("Jetson performance helper failed: %s", exc)
             return None
-
-
-@contextmanager
-def benchmark_performance_lease(
-    *,
-    enabled: bool,
-    require_boost: bool = True,
-) -> Iterator[tuple[JetsonPerformanceLease, bool]]:
-    """Hold the fixed benchmark clock profile and always restore prior state."""
-
-    lease = JetsonPerformanceLease(enabled=enabled, initial_gpu_profile="boosted")
-    acquired = False
-    try:
-        if enabled and is_jetson():
-            acquired = lease.acquire()
-            if not acquired:
-                raise RuntimeError("unable to acquire Jetson performance lease")
-            if require_boost:
-                if not lease.boosted:
-                    raise RuntimeError("Jetson performance lease did not reach boosted state")
-        yield lease, acquired
-    finally:
-        lease.release()

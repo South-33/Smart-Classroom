@@ -21,7 +21,7 @@ EMBEDDING_ALIGNMENT_VERSION = "arcface-112-v1-padding-0"
 
 
 @lru_cache(maxsize=16)
-def _file_sha256(path: str, modified_ns: int, size_bytes: int) -> str | None:
+def _file_sha256(path: str, _modified_ns: int, _size_bytes: int) -> str | None:
     source = Path(path)
     digest = hashlib.sha256()
     with source.open("rb") as handle:
@@ -323,19 +323,6 @@ class EnrollmentStore:
             self.records.append(EnrollmentRecord(label=label, embeddings=embeddings))
             self._mark_changed_locked()
 
-    def upsert_embedding(self, label: str, embedding: np.ndarray, embedding_backend: str) -> EnrollmentRecord:
-        with self._lock:
-            self._ensure_backend_locked(embedding_backend)
-            record = self._find_record(label)
-            if record is None:
-                record = EnrollmentRecord(label=label, embeddings=[])
-                self.records.append(record)
-            record.embeddings.append(np.asarray(embedding, dtype=np.float32))
-            if record.samples is not None:
-                record.samples.append(EnrollmentSample(embedding=np.asarray(embedding, dtype=np.float32)))
-            self._mark_changed_locked()
-            return record
-
     def upsert_embeddings(
         self,
         label: str,
@@ -496,10 +483,6 @@ class EnrollmentStore:
         with self._lock:
             return self._find_record(label) is not None
 
-    def is_compatible_with(self, embedding_backend: str) -> bool:
-        with self._lock:
-            return self.embedding_backend in {None, embedding_backend}
-
     def match(self, embedding: np.ndarray, threshold: float, embedding_backend: str) -> MatchResult:
         return self.snapshot().match(embedding, threshold, embedding_backend)
 
@@ -626,25 +609,6 @@ class EnrollmentRegistry:
             return store
         current.replace_from(store)
         return current
-
-    def reconcile_from(self, source: "EnrollmentRegistry") -> None:
-        """Apply a disk reload while keeping active store references valid."""
-        for backend in set(self.stores) | set(source.stores):
-            incoming = source.stores.get(backend)
-            current = self.stores.get(backend)
-            if current is None:
-                assert incoming is not None
-                self.stores[backend] = incoming
-            elif incoming is None:
-                current.replace_from(EnrollmentStore([], embedding_backend=backend))
-            else:
-                current.replace_from(incoming)
-
-    def clear_store(self, embedding_backend: str) -> EnrollmentStore:
-        store = self.get_store(embedding_backend)
-        store.clear()
-        return store
-
 
 def _load_samples(payload: object) -> list[EnrollmentSample] | None:
     if not isinstance(payload, list):

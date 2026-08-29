@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field, fields, replace
+from dataclasses import dataclass, field, fields, replace
 import json
 from pathlib import Path
 from typing import Any, Mapping
@@ -267,10 +267,6 @@ class AppConfig:
 
 def default_app_config() -> AppConfig:
     return AppConfig()
-
-
-def default_config_payload() -> dict[str, Any]:
-    return asdict(default_app_config())
 
 
 def _mapping(value: object) -> dict[str, Any]:

@@ -40,7 +40,6 @@ class IdentityEvidence:
     last_second_label: str | None = None
     last_second_score: float | None = None
     last_match_margin: float | None = None
-    last_match_status: str = "no_sample"
     pad_status: str = "untested"
     pad_checks: int = 0
     pad_last_live_score: float | None = None
@@ -961,7 +960,6 @@ class RecognitionPipeline:
         state.last_second_label = match.second_label
         state.last_second_score = match.second_score
         state.last_match_margin = match.score_margin
-        state.last_match_status = match.status
         strong_identity_match = bool(
             match.best_label is not None
             and match.best_score is not None

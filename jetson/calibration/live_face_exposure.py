@@ -106,7 +106,7 @@ class ManagedDesktopService(AbstractContextManager["ManagedDesktopService"]):
             self._run("stop", DESKTOP_SERVICE, check=True)
         return self
 
-    def __exit__(self, exc_type, exc, traceback) -> bool:
+    def __exit__(self, _exc_type, exc, traceback) -> bool:
         if self.enabled and self.was_active:
             print(f"Restarting {DESKTOP_SERVICE}...")
             result = self._run("start", DESKTOP_SERVICE)

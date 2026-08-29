@@ -6,7 +6,7 @@ export interface MetricWindow {
   p95_30s?: number | null;
 }
 
-export interface StreamStatus extends UnknownRecord {
+interface StreamStatus extends UnknownRecord {
   processed?: MetricWindow;
   camera?: UnknownRecord;
   exposure?: UnknownRecord;
@@ -58,7 +58,7 @@ export interface AttendancePayload extends UnknownRecord {
   error?: string;
 }
 
-export interface RecordingOverviewPerson extends UnknownRecord {
+interface RecordingOverviewPerson extends UnknownRecord {
   identity_label: string;
   first_seen_at?: number | null;
   last_seen_at?: number | null;
@@ -189,7 +189,7 @@ export interface RecordingsPayload extends UnknownRecord {
   error?: string;
 }
 
-export interface RecordingRecorderState extends UnknownRecord {
+interface RecordingRecorderState extends UnknownRecord {
   recording?: boolean;
   mode?: string | null;
   session?: string | null;

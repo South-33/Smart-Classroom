@@ -26,13 +26,13 @@ export function monthValue(value = localDayValue()): string {
   return value.slice(0, 7);
 }
 
-export function formatMonthValue(value: string): string {
+function formatMonthValue(value: string): string {
   const [year, month] = value.split("-").map(Number);
   if (!year || !month) return value;
   return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(year, month - 1, 1));
 }
 
-export function shiftedMonth(value: string, amount: number): string | null {
+function shiftedMonth(value: string, amount: number): string | null {
   const [year, month] = value.split("-").map(Number);
   if (!year || !month) return null;
   const date = new Date(year, month - 1 + amount, 1);

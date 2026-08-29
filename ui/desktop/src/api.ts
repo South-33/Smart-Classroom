@@ -13,7 +13,7 @@ export interface PreviewPacket {
   frameIndex: number;
 }
 
-export interface RecordingFramePacket {
+interface RecordingFramePacket {
   dataUrl: string;
   atSeconds: number;
   durationSeconds: number;
@@ -48,28 +48,12 @@ export async function apiGet<T = JsonObject>(path: string): Promise<T> {
   return invoke<T>("api_get", { path });
 }
 
-export async function apiPost<T = JsonObject>(path: string, payload: unknown): Promise<T> {
+async function apiPost<T = JsonObject>(path: string, payload: unknown): Promise<T> {
   return invoke<T>("api_post", { path, payload });
 }
 
 export async function previewFrame(slot: "A" | "B", after?: number): Promise<PreviewPacket | null> {
   return invoke<PreviewPacket | null>("preview_frame", { slot, after: after ?? null });
-}
-
-export async function recordingFrame(
-  sessionId: string,
-  slot: "A" | "B",
-  atSeconds: number,
-  overlays: RecordingOverlayOptions,
-): Promise<RecordingFramePacket> {
-  return invoke<RecordingFramePacket>("recording_frame", {
-    sessionId,
-    slot,
-    atSeconds,
-    showBoxes: overlays.boxes,
-    showPose: overlays.pose,
-    showLabels: overlays.labels,
-  });
 }
 
 export async function recordingFramePair(

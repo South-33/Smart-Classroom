@@ -357,10 +357,6 @@ class YoloPoseGridRunner:
     def runtime(self) -> str:
         return "tensorrt" if Path(self.model_path).suffix.lower() == ".engine" else "pytorch"
 
-    @property
-    def prepared_input_active(self) -> bool:
-        return self._prepared is not None
-
     def _prepare_prepared_path(self) -> None:
         """Bind persistent CUDA input slots when the backend is the qualified end-to-end engine."""
         predictor = getattr(self.model, "predictor", None)

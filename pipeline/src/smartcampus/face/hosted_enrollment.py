@@ -1234,26 +1234,6 @@ class HostedEnrollmentSync:
                 "convex_url": self.convex_url,
             }
 
-    def status_text(self) -> str:
-        state = self.snapshot()
-        if not state["running"]:
-            return "Hosted enrollment sync idle"
-        if state["last_error"]:
-            return f"Hosted enrollment sync error: {state['last_error']}"
-        if state["last_result"] == "waiting_for_live_run":
-            return "Enrollment uploaded; waiting for the live face model to become ready"
-        if state["last_result"] == "waiting_for_memory":
-            return "Enrollment uploaded; waiting for Jetson memory pressure to clear"
-        if state["last_result"] == "processed":
-            count = int(state["last_processed_count"])
-            suffix = "" if count == 1 else "s"
-            return f"Hosted enrollment sync processed {count} session{suffix}"
-        if state["last_synced_identity_count"]:
-            count = int(state["last_synced_identity_count"])
-            noun = "identity" if count == 1 else "identities"
-            return f"Cloud enrollment sync updated {count} {noun}"
-        return "Hosted enrollment sync ready"
-
     def start(self) -> None:
         if self._thread is not None:
             return
@@ -1510,17 +1490,6 @@ class HostedEnrollmentSync:
         )
         if not self.runtime.set_active_enrollment_enabled(label, bool(enabled), embedding_backend):
             raise KeyError("Identity not found")
-
-    def clear_backend(self, embedding_backend: str) -> None:
-        if not self.worker_token:
-            raise RuntimeError("Cloud identity clear requires MODEL_WORKER_TOKEN")
-        with self.runtime.enrollment_lock:
-            labels = [record.label for record in self.runtime.enrollment_registry.get_store(embedding_backend).records]
-        self.client.mutation(
-            "identitySync:clearBackendForWorker",
-            {"embeddingBackend": embedding_backend, "labels": labels, "workerToken": self.worker_token},
-        )
-        self.runtime.clear_active_enrollment(embedding_backend)
 
     def retry_session(self, session_id: str) -> None:
         self.client.mutation(

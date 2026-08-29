@@ -452,10 +452,7 @@ class AdaFaceEmbedder:
         )
 
     def best_face(self, frame: np.ndarray) -> FaceSearchResult:
-        """Original single-step API. Runs SCRFD and AdaFace in one call.
-
-        This convenience API is used by enrollment and calibration tools.
-        """
+        """Run SCRFD and AdaFace in one call for archived replay tooling."""
         det, rejection = self.detect_best(frame)
         if det is None:
             return FaceSearchResult(observation=None, rejection_reason=rejection)

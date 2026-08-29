@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "pnpm run typecheck && vite build",
-    "typecheck": "tsc --noEmit --pretty false",
+    "typecheck": "tsc --noEmit --pretty false && knip",
     "test": "vitest run",
     "tauri": "tauri"
   },
@@ -21,6 +21,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.0.5",
+    "knip": "6.33.0",
     "typescript": "^7.0.2",
     "vite": "^8.2.1",
     "vitest": "4.1.10"

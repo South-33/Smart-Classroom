@@ -6,10 +6,7 @@ import pytest
 from smartcampus.runtime.recording_sessions import (
     DualPreviewRecorder,
     RecordingReviewSummary,
-    delete_recording,
-    list_recordings,
     load_manifest,
-    update_recording_label,
 )
 from smartcampus.runtime.preview_ipc import PreviewFrame
 
@@ -178,35 +175,3 @@ def test_recorder_recovers_when_sequence_resets(tmp_path, monkeypatch):
     manifest = load_manifest(session_dir)
     assert manifest["state"] == "complete"
     assert manifest["paired_samples"] == 4
-
-
-def test_recording_library_labels_and_deletes_take(tmp_path):
-    # Stopping without a frame still preserves an explicitly visible unlabeled take.
-    recorder = DualPreviewRecorder(tmp_path)
-    session_dir = recorder.start()
-    recorder.stop()
-
-    manifest = update_recording_label(
-        session_dir,
-        classification="Approach then turn away",
-        subject="unknown person",
-        notes="Paused at the doorway.",
-    )
-    assert manifest["label"]["classification"] == "Approach then turn away"
-    assert list_recordings(tmp_path)[0][0] == session_dir
-
-    delete_recording(tmp_path, session_dir)
-    assert not session_dir.exists()
-
-
-def test_delete_rejects_path_outside_library(tmp_path):
-    outside = tmp_path.parent / "not-a-recording"
-    outside.mkdir(exist_ok=True)
-    (outside / "manifest.json").write_text("{}", encoding="utf-8")
-
-    try:
-        delete_recording(tmp_path, outside)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("Expected an outside-library path to be rejected")

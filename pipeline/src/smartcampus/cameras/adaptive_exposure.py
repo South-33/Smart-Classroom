@@ -1243,25 +1243,6 @@ class AdaptiveExposureController:
                 self._telemetry.error = f"{type(exc).__name__}: {exc}"
 
 
-def create_adaptive_exposure_controller(
-    camera_index: int,
-    profile: CameraProfile,
-) -> AdaptiveExposureController | None:
-    if not profile.adaptive_exposure.available:
-        return None
-    exposure_bounds = _get_uvc_control_bounds(camera_index, profile.adaptive_exposure.control_name)
-    return AdaptiveExposureController(camera_index, profile, exposure_bounds=exposure_bounds)
-
-
-def _get_uvc_control_bounds(camera_index: int, name: str) -> tuple[int, int] | None:
-    try:
-        from .camera_controls import camera_control_bounds
-
-        return camera_control_bounds(camera_index, name)
-    except Exception:
-        return None
-
-
 def _metering_regions(
     frame_shape: tuple[int, ...],
     snapshots: Sequence[ExposureTrack],

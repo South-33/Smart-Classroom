@@ -372,35 +372,6 @@ async fn fetch_recording_frame(
 }
 
 #[tauri::command]
-async fn recording_frame(
-    state: State<'_, AppState>,
-    session_id: String,
-    slot: String,
-    at_seconds: f64,
-    show_boxes: bool,
-    show_pose: bool,
-    show_labels: bool,
-) -> Result<RecordingFramePacket, String> {
-    validate_recording_session(&session_id)?;
-    let slot = slot.trim().to_ascii_uppercase();
-    if slot != "A" && slot != "B" {
-        return Err("recording slot must be A or B".into());
-    }
-    let config = connection(&state)?;
-    fetch_recording_frame(
-        &state,
-        &config,
-        &session_id,
-        &slot,
-        at_seconds,
-        show_boxes,
-        show_pose,
-        show_labels,
-    )
-    .await
-}
-
-#[tauri::command]
 async fn recording_frame_pair(
     state: State<'_, AppState>,
     session_id: String,
@@ -532,7 +503,6 @@ pub fn run() {
             api_get,
             api_post,
             preview_frame,
-            recording_frame,
             recording_frame_pair,
             open_lcd_window
         ])

@@ -8,7 +8,6 @@ import numpy as np
 import torch
 
 from smartcampus.face.backend_ids import (
-    ADAFACE_BACKEND_ID,
     ADAFACE_MS1MV2_BACKEND_ID,
     ADAFACE_WEBFACE12M_BACKEND_ID,
     LEGACY_ADAFACE_MS1MV2_BACKEND_ID,
@@ -39,7 +38,6 @@ from smartcampus.person.ultralytics_batched import (
     common_detector_imgsz,
 )
 from smartcampus.config import AppConfig, CameraConfig, FaceConfig, ModelConfig
-from smartcampus.utils import motion_anisotropy_score
 
 
 def make_config(face_backend: str) -> AppConfig:
@@ -54,7 +52,7 @@ def make_config(face_backend: str) -> AppConfig:
 
 
 def test_backend_id_for_name_supports_production_backend() -> None:
-    assert backend_id_for_name("adaface") == ADAFACE_BACKEND_ID
+    assert backend_id_for_name("adaface") == ADAFACE_MS1MV2_BACKEND_ID
 
 
 def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None:
@@ -62,7 +60,7 @@ def test_adaface_checkpoint_variants_use_distinct_embedding_namespaces() -> None
         adaface_backend_id_for_model(
             "pipeline/src/smartcampus/face/models/adaface_ir101_ms1mv2.pt"
         )
-        == ADAFACE_BACKEND_ID
+        == ADAFACE_MS1MV2_BACKEND_ID
     )
     assert (
         adaface_backend_id_for_model(
@@ -122,7 +120,7 @@ def test_shared_adaface_source_reuses_detector_and_model() -> None:
         detector=detector,
         _detector_lock=detector_lock,
         model_path="shared.pt",
-        backend_id=ADAFACE_BACKEND_ID,
+        backend_id=ADAFACE_MS1MV2_BACKEND_ID,
         model=model,
         _model_lock=model_lock,
         _model_executor=model_executor,
@@ -840,14 +838,3 @@ def test_tensorrt_detector_warmup_explains_recovery() -> None:
 
     with np.testing.assert_raises_regex(RuntimeError, "rebuild the engine on this machine"):
         warmup_tensorrt_detector(BrokenModel(), "detector.engine", 800)
-
-
-def test_motion_anisotropy_score_is_zero_for_flat_image() -> None:
-    image = np.zeros((64, 64, 3), dtype=np.uint8)
-    assert motion_anisotropy_score(image) == 0.0
-
-
-def test_motion_anisotropy_score_detects_directional_structure() -> None:
-    image = np.zeros((64, 64, 3), dtype=np.uint8)
-    image[:, 30:34] = 255
-    assert motion_anisotropy_score(image) > 0.9

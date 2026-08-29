@@ -7,7 +7,6 @@ import pytest
 
 from smartcampus.config import (
     default_app_config,
-    default_config_payload,
     load_config,
     load_config_payload,
 )
@@ -36,10 +35,6 @@ def test_empty_payload_uses_production_defaults() -> None:
     assert not hasattr(config, "doorway")
     assert not hasattr(config, "guest_memory")
     assert not hasattr(config, "liveness")
-
-
-def test_default_payload_round_trips() -> None:
-    assert load_config_payload(default_config_payload()) == default_app_config()
 
 
 def test_pose_is_an_explicit_supported_yolo_task() -> None:

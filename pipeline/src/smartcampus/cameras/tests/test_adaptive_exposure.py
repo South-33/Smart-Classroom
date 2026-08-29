@@ -9,7 +9,6 @@ from smartcampus.cameras.adaptive_exposure import (
     AdaptiveExposureController,
     _nose_patch_bbox,
     _weighted_quantile,
-    create_adaptive_exposure_controller,
 )
 from smartcampus.config import AdaptiveExposureConfig, CameraProfile
 
@@ -1139,27 +1138,6 @@ def test_configured_camera_exposure_is_controller_start_value() -> None:
     controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)
 
     assert controller.telemetry()["adaptive_exposure_exposure"] == 173
-    controller.close()
-
-
-def test_profile_availability_controls_runtime_controller_creation(monkeypatch) -> None:
-    unavailable = _profile()
-    assert create_adaptive_exposure_controller(0, unavailable) is None
-
-    available = _profile()
-    available.adaptive_exposure.available = True
-    available.adaptive_exposure.enabled = False
-    monkeypatch.setattr(
-        "smartcampus.cameras.adaptive_exposure._get_uvc_control_bounds",
-        lambda _camera_index, _control_name: (1, 1000),
-    )
-    controller = create_adaptive_exposure_controller(0, available)
-
-    assert controller is not None
-    assert controller.telemetry()["adaptive_exposure_enabled"] is False
-    assert controller.telemetry()["adaptive_exposure_max_exposure"] == 1000
-    controller.set_enabled(True)
-    assert controller.telemetry()["adaptive_exposure_enabled"] is True
     controller.close()
 
 

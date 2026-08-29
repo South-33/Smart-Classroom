@@ -2,7 +2,7 @@ import type { RecordingItem } from "../types";
 
 export type PassageEvent = NonNullable<RecordingItem["passage_events"]>[number];
 
-export interface TimelinePassageMoment {
+interface TimelinePassageMoment {
   event: PassageEvent;
   markerMs: number;
 }
@@ -61,7 +61,7 @@ export function recordingStartMs(item: RecordingItem): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-export function recordingEndMs(item: RecordingItem): number | null {
+function recordingEndMs(item: RecordingItem): number | null {
   const start = recordingStartMs(item);
   if (start === null) return null;
   const duration = Math.max(0, Number(item.duration_seconds ?? 0));
@@ -77,7 +77,7 @@ export function allKnownLabels(item: RecordingItem): string[] {
   return Array.from(new Set([...(item.known_labels ?? []), ...(item.related_known_labels ?? [])])).sort();
 }
 
-export function cameraHasActivity(item: RecordingItem, slot: "A" | "B"): boolean {
+function cameraHasActivity(item: RecordingItem, slot: "A" | "B"): boolean {
   const camera = item.cameras?.[slot];
   return Boolean((camera?.unique_tracks ?? 0) > 0 || (camera?.peak_people ?? 0) > 0);
 }

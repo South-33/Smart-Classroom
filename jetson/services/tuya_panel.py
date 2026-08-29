@@ -29,12 +29,6 @@ LOAD_CODES = {"front": "switch_1", "back": "switch_2"}
 TUYA_LIGHT_TIMEOUT_SECONDS = 4.0
 
 
-def relay_code(channel: int) -> str:
-    if channel not in range(1, 5):
-        raise ValueError("F3 Pro relay channel must be between 1 and 4")
-    return f"switch_{channel}"
-
-
 def load_code(load: str) -> str:
     try:
         return LOAD_CODES[load]

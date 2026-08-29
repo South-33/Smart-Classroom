@@ -22,8 +22,6 @@ from smartcampus.cameras.camera_controls import (  # noqa: E402
     write_camera_control,
 )
 
-DEFAULT_REPORT_PERCENTILES = (10.0, 25.0, 50.0, 60.0, 75.0, 90.0)
-
 def fit_response_power(
     gains: Sequence[float],
     lumas: Sequence[float],

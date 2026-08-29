@@ -1,15 +1,3 @@
-export const ENROLLMENT_STATUSES = [
-  "created",
-  "uploading",
-  "uploaded",
-  "processing",
-  "completed",
-  "failed",
-  "canceled",
-] as const;
-
-export type EnrollmentStatus = typeof ENROLLMENT_STATUSES[number];
-
 export function isEnrollmentTerminal(status: string): status is "completed" | "failed" | "canceled" {
   return status === "completed" || status === "failed" || status === "canceled";
 }

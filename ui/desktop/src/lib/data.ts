@@ -3,13 +3,8 @@ import type { MetricWindow, SmartCampusStatus, UnknownRecord } from "../types";
 export const record = (value: unknown): UnknownRecord =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as UnknownRecord) : {};
 
-export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-
 export const number = (value: unknown, fallback = 0): number =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
-
-export const maybeNumber = (value: unknown): number | null =>
-  typeof value === "number" && Number.isFinite(value) ? value : null;
 
 export const text = (value: unknown, fallback = ""): string =>
   typeof value === "string" ? value : fallback;
@@ -18,11 +13,6 @@ export function metric(status: SmartCampusStatus | null, name: string): MetricWi
   const health = record(status?.health);
   const stages = record(health.global_stages);
   return record(stages[name]) as MetricWindow;
-}
-
-export function metricCurrent(status: SmartCampusStatus | null, name: string): number | null {
-  const value = metric(status, name);
-  return maybeNumber(value.current_2s) ?? maybeNumber(value.p50_30s);
 }
 
 export function streamMetric(status: SmartCampusStatus | null, slot: "A" | "B", name: string): MetricWindow {
@@ -58,11 +48,6 @@ export function duration(seconds: unknown): string {
 export function clock(epoch: unknown): string {
   if (typeof epoch !== "number" || !Number.isFinite(epoch) || epoch <= 0) return "--";
   return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(epoch * 1000));
-}
-
-export function shortDateTime(epoch: unknown): string {
-  if (typeof epoch !== "number" || !Number.isFinite(epoch) || epoch <= 0) return "--";
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(epoch * 1000));
 }
 
 export function elapsedBetween(start: number, end = Date.now() / 1000): string {

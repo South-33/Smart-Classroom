@@ -15,14 +15,14 @@ export type PoseTarget = {
   roll: [number, number];
 };
 
-export type GuidePoint = {
+type GuidePoint = {
   x: number;
   y: number;
   kind: "target" | "live";
   emphasis?: "dust" | "anchor";
 };
 
-export type GuidePath = {
+type GuidePath = {
   id: string;
   points: GuidePoint[];
 };
@@ -171,10 +171,6 @@ export function getPoseTargets(): PoseTarget[] {
   return POSE_TARGETS;
 }
 
-export function getHoldMs(): number {
-  return HOLD_MS;
-}
-
 export async function loadFaceLandmarker(): Promise<FaceLandmarker> {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
@@ -206,11 +202,11 @@ export async function loadFaceLandmarker(): Promise<FaceLandmarker> {
   }
 }
 
-export function makeTargetPoints(target: PoseTarget): GuidePoint[] {
+function makeTargetPoints(target: PoseTarget): GuidePoint[] {
   return makeTargetPaths(target).flatMap((path) => path.points);
 }
 
-export function makeTargetPaths(target: PoseTarget): GuidePath[] {
+function makeTargetPaths(target: PoseTarget): GuidePath[] {
   const paths = POSE_GUIDE_PATHS[target.bucket] ?? POSE_GUIDE_PATHS.frontal;
   return paths.map((path) => ({
     id: path.id,

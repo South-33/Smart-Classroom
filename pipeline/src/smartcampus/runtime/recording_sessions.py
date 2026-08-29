@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import queue
-import shutil
 import threading
 import time
 from typing import Any, Mapping
@@ -301,24 +300,6 @@ def list_recordings(root: Path) -> list[tuple[Path, dict[str, Any]]]:
     return recordings
 
 
-def update_recording_label(
-    session_dir: Path,
-    *,
-    classification: str,
-    subject: str = "",
-    notes: str = "",
-) -> dict[str, Any]:
-    manifest = load_manifest(session_dir)
-    manifest["label"] = {
-        "classification": classification.strip(),
-        "subject": subject.strip(),
-        "notes": notes.strip(),
-        "updated_at": _utc_now(),
-    }
-    _write_json(Path(session_dir) / "manifest.json", manifest)
-    return manifest
-
-
 def update_recording_metadata(
     session_dir: Path,
     metadata: dict[str, Any],
@@ -331,14 +312,6 @@ def update_recording_metadata(
     manifest["metadata"] = merged
     _write_json(Path(session_dir) / "manifest.json", manifest)
     return manifest
-
-
-def delete_recording(root: Path, session_dir: Path) -> None:
-    root = Path(root).resolve()
-    session_dir = Path(session_dir).resolve()
-    if session_dir.parent != root or not (session_dir / "manifest.json").is_file():
-        raise ValueError("Recording path is outside the recording library")
-    shutil.rmtree(session_dir)
 
 
 class DualPreviewRecorder:
@@ -377,12 +350,6 @@ class DualPreviewRecorder:
     @property
     def session_dir(self) -> Path | None:
         return self._session_dir
-
-    @property
-    def elapsed_seconds(self) -> float:
-        if not self.active:
-            return 0.0
-        return max(0.0, time.monotonic() - self._started_monotonic)
 
     @property
     def written_pairs(self) -> int:

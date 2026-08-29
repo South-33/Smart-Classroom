@@ -11,10 +11,6 @@ ADAFACE_MS1MV2_BACKEND_ID = "adaface-scrfd-ir101-ms1mv2-rgb-v1"
 ADAFACE_WEBFACE12M_BACKEND_ID = "adaface-scrfd-ir101-webface12m-rgb-v1"
 LEGACY_ADAFACE_MS1MV2_BACKEND_ID = "adaface-scrfd-ir101-ms1mv2"
 LEGACY_ADAFACE_WEBFACE12M_BACKEND_ID = "adaface-scrfd-ir101-webface12m"
-# Compatibility name for callers and registries that explicitly mean MS1MV2.
-ADAFACE_BACKEND_ID = ADAFACE_MS1MV2_BACKEND_ID
-
-
 def adaface_backend_id_for_model(model_path: str | Path | None) -> str:
     """Return the persisted namespace for a known AdaFace IR101 checkpoint.
 

@@ -221,7 +221,7 @@ class _EngineGuard:
         _wait_for_jetson_cuda_reclaim()
         return self
 
-    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+    def __exit__(self, _exc_type: object, exc: object, traceback: object) -> None:
         if not self.was_active:
             self.restored = True
             return
@@ -349,7 +349,7 @@ class _NvpmodelGuard:
             raise
         return self
 
-    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+    def __exit__(self, _exc_type: object, exc: object, traceback: object) -> None:
         if not self.changed:
             self.restored = True
             self.after = dict(self.active or self.before or {}) or None

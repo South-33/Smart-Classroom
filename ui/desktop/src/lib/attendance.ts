@@ -1,7 +1,7 @@
 import type { AttendanceEvent, SmartCampusStatus } from "../types";
 import { elapsedBetween, number, record, text } from "./data";
 
-export type AttendanceState =
+type AttendanceState =
   | "inside"
   | "inside-hidden"
   | "review"
@@ -263,7 +263,7 @@ export function mergeAttendanceEvents(
   return merged.sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
 }
 
-export function attendanceGroups(events: AttendanceEvent[], status: SmartCampusStatus | null): Map<string, AttendanceEvent[]> {
+function attendanceGroups(events: AttendanceEvent[], status: SmartCampusStatus | null): Map<string, AttendanceEvent[]> {
   const groups = new Map<string, AttendanceEvent[]>();
   for (const event of events) {
     const subject = text(event.subject_id).trim();
@@ -295,7 +295,7 @@ export function attendanceRecordOpen(events: AttendanceEvent[]): boolean {
   return false;
 }
 
-export function liveRoles(status: SmartCampusStatus | null): { inside: Set<string>; outside: Set<string> } {
+function liveRoles(status: SmartCampusStatus | null): { inside: Set<string>; outside: Set<string> } {
   const inside = new Set<string>();
   const outside = new Set<string>();
   const streams = record(status?.streams);
@@ -366,7 +366,6 @@ export function deriveAttendanceSubjects(events: AttendanceEvent[], status: Smar
     return a.label.localeCompare(b.label);
   });
 }
-
 export function currentVisit(subject: AttendanceSubject): { value: string; lowerBound: boolean } {
   if (subject.state === "stale-open") return { value: "Open record", lowerBound: false };
   if (!subject.active) return { value: "--", lowerBound: false };
@@ -598,9 +597,4 @@ export function timeline(subject: AttendanceSubject): TimelineEvent[] {
     const id = text(event.event_id, `${kind}:${number(event.occurred_at)}`);
     return { event, title: titles[kind] ?? kind.replaceAll("_", " "), detail, duration: durations.get(id) };
   });
-}
-
-export function confirmedVisitCount(events: AttendanceEvent[]): number {
-  const entered = events.filter((event) => event.kind === "entered").length;
-  return entered || (events.some((event) => event.kind === "seen_inside") ? 1 : 0);
 }
