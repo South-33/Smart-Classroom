@@ -289,7 +289,11 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
         connection = http.client.HTTPConnection(
             "127.0.0.1",
             server.httpd.server_port,
-            timeout=3.0,
+            # Full-suite CPU contention can make the first OpenCV decode take
+            # a few seconds on Windows. This test verifies the response, not a
+            # latency SLA, so leave enough room to avoid aborting a valid JPEG
+            # request while the rest of the suite is busy.
+            timeout=10.0,
         )
         try:
             connection.request(

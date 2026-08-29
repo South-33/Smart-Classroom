@@ -527,6 +527,7 @@ def test_reactive_puller_waits_for_subscription_updates_instead_of_polling(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     subscribed: list[tuple[str, dict[str, object]]] = []
+    subscriptions_ready = threading.Event()
     synced = threading.Event()
 
     class Subscription:
@@ -555,6 +556,8 @@ def test_reactive_puller_waits_for_subscription_updates_instead_of_polling(
     class ReactiveClient:
         def subscribe(self, path, args):
             subscribed.append((path, args))
+            if len(subscribed) == 2:
+                subscriptions_ready.set()
             initial = {"identities": [], "deletions": []} if path.startswith("identitySync:") else []
             return Subscription(initial)
 
@@ -579,6 +582,7 @@ def test_reactive_puller_waits_for_subscription_updates_instead_of_polling(
 
     sync.start()
     assert synced.wait(1.0)
+    assert subscriptions_ready.wait(1.0)
     sync.stop()
 
     assert {path for path, _args in subscribed} == {
