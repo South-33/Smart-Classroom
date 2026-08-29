@@ -488,8 +488,9 @@ input::placeholder { color: #a1a19b; }
 .preset-temperature button { height: 100%; border: 0; background: transparent; cursor: pointer; font-size: 16px; }
 .preset-temperature strong { text-align: center; font-size: 13px; }
 .arrival-preset select { min-width: 0; }
-.leave-rule-line { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
-.leave-rule-line select { min-width: 120px; }
+.leave-rule-controls { display: flex; align-items: center; gap: 24px; }
+.leave-rule-control { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+.leave-rule-control select { min-width: 120px; }
 .automation-save-row { display: flex; justify-content: flex-end; align-items: center; gap: 12px; min-height: 38px; }
 .automation-save-row span { margin-right: auto; color: var(--warning); font-size: 11px; }
 .automation-save-row .primary-button { min-width: 130px; }

@@ -66,6 +66,10 @@ def status(
 
 
 def automation(tmp_path, controller, current, **policy):
+    if "empty_minutes" in policy and "ac_empty_minutes" not in policy:
+        # Most tests exercise a single deadline. Keep those focused while
+        # split-deadline behavior is covered explicitly below.
+        policy["ac_empty_minutes"] = policy["empty_minutes"]
     room = RoomAutomation(
         controller,
         status_reader=lambda: current["value"],
@@ -102,6 +106,53 @@ def test_inactive_room_shuts_down_once_after_timeout(tmp_path) -> None:
     assert controller.actions == shutdown_actions()
     assert room.snapshot()["has_saved_room_state"] is True
     assert room.snapshot()["state"] == "access inactive — room switched off"
+
+
+def test_lights_and_ac_use_separate_empty_room_deadlines(tmp_path) -> None:
+    current = {"value": status()}
+    controller = FakeController()
+    room = automation(
+        tmp_path,
+        controller,
+        current,
+        empty_minutes=5,
+        ac_empty_minutes=15,
+    )
+
+    room.tick(now=0)
+    room.tick(now=301)
+
+    assert controller.actions == shutdown_actions()[:2]
+    assert room.snapshot()["state"] == "access inactive — lights off, AC countdown"
+
+    room.tick(now=901)
+
+    assert controller.actions == shutdown_actions()
+    assert room.snapshot()["state"] == "access inactive — room switched off"
+
+
+def test_return_after_lights_off_cancels_ac_shutdown_and_restores_lights(tmp_path) -> None:
+    current = {"value": status()}
+    controller = FakeController()
+    room = automation(
+        tmp_path,
+        controller,
+        current,
+        empty_minutes=5,
+        ac_empty_minutes=15,
+        access_mode="open",
+    )
+
+    room.tick(now=0)
+    room.tick(now=301)
+    controller.actions.clear()
+
+    current["value"] = status(live_total=1)
+    room.tick(now=302)
+    room.tick(now=901)
+
+    assert controller.actions == restore_actions()
+    assert room.snapshot()["state"] == "access active"
 
 
 def test_zero_minute_quick_test_requires_three_continuous_seconds(tmp_path) -> None:
@@ -385,6 +436,7 @@ def test_old_arrival_policies_migrate_to_access_modes() -> None:
         == "recognized_only"
     )
     assert _validated_policy({}).arrival_action == "restore"
+    assert _validated_policy({"empty_minutes": 5}).ac_empty_minutes == 15
 
 
 class OfflineLightController(FakeController):

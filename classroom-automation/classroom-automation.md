@@ -85,13 +85,14 @@ evidence that cannot be paired expires and changes no state. Identity can be
 attached from either endpoint or backfilled later from the exact arrival track.
 
 An empty timeout of `0 min` is quick-test mode and requires three continuous
-seconds without permitted occupancy. Normal minute values use the configured
-time. Before automatic shutdown, the Jetson captures only the two confirmed
-light states, then switches the lights and AC off. `Restore last lights` restores
-that light snapshot when the selected mode becomes active again. AC is never
-part of restore because IR has no physical readback. To turn the AC on
-automatically on arrival, use `Use fixed setup`, which sends an explicit AC
-configuration. Failed light and AC commands are retried independently.
+seconds without permitted occupancy. Lights and AC have separate vacancy
+deadlines. At the light deadline, the Jetson captures only the two confirmed
+light states and switches the lights off. At the AC deadline it sends a direct
+IR power-off command. A permitted return cancels any later shutdown action.
+`Restore last lights` restores the light snapshot when the selected mode becomes
+active again. AC is never part of restore because IR has no physical readback.
+To turn the AC on automatically on arrival, use `Use fixed setup`, which sends
+an explicit AC configuration. Failed light and AC commands are retried independently.
 
 Policy and restore state are Jetson-local:
 

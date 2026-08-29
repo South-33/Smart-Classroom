@@ -30,6 +30,7 @@ class ArrivalSetup:
 class AutomationPolicy:
     enabled: bool = False
     empty_minutes: int = 15
+    ac_empty_minutes: int = 15
     access_mode: str = "open"
     arrival_action: str = "restore"
     arrival_setup: ArrivalSetup = field(default_factory=ArrivalSetup)
@@ -73,7 +74,8 @@ class RoomAutomation:
         self._hosted_session_active = self._load_hosted_session_state()
         self._last_observation: InsideObservation | None = None
         self._baseline_needed = True
-        self._empty_action_done = False
+        self._light_shutdown_done = False
+        self._ac_shutdown_done = False
         self._state = "disabled" if not self.policy.enabled else "starting"
         self._last_action = ""
         self._last_error = ""
@@ -93,16 +95,25 @@ class RoomAutomation:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             now = time.monotonic()
-            remaining = None
+            light_remaining = None
+            ac_remaining = None
             if self._empty_since is not None:
-                remaining = max(
+                elapsed = now - self._empty_since
+                light_remaining = max(
                     0,
-                    int(_empty_timeout_seconds(self.policy) - (now - self._empty_since)),
+                    int(_empty_timeout_seconds(self.policy.empty_minutes) - elapsed),
+                )
+                ac_remaining = max(
+                    0,
+                    int(_empty_timeout_seconds(self.policy.ac_empty_minutes) - elapsed),
                 )
             return {
                 "policy": asdict(self.policy),
                 "state": self._state,
-                "empty_seconds_remaining": remaining,
+                # Keep the old field as a compatibility alias for light clients.
+                "empty_seconds_remaining": light_remaining,
+                "light_empty_seconds_remaining": light_remaining,
+                "ac_empty_seconds_remaining": ac_remaining,
                 "last_action": self._last_action,
                 "error": self._last_error,
                 "has_saved_room_state": self._saved_room_state is not None,
@@ -146,7 +157,8 @@ class RoomAutomation:
                 if not policy.enabled:
                     self._baseline_needed = True
                     self._empty_since = None
-                    self._empty_action_done = False
+                    self._light_shutdown_done = False
+                    self._ac_shutdown_done = False
                     self._last_eligible = None
                     self._state = "disabled"
                 elif not was_enabled:
@@ -155,7 +167,8 @@ class RoomAutomation:
                     # replay arrival actions just because the policy was saved.
                     self._baseline_needed = True
                     self._empty_since = None
-                    self._empty_action_done = False
+                    self._light_shutdown_done = False
+                    self._ac_shutdown_done = False
                     self._last_eligible = None
                     self._state = "starting"
                 else:
@@ -192,7 +205,7 @@ class RoomAutomation:
         with self._lock:
             # Once automation has shut the room down, OFF is automation's state,
             # not the configuration that should be restored on the next arrival.
-            if not self.policy.enabled or self._empty_action_done:
+            if not self.policy.enabled or self._light_shutdown_done:
                 return
             lights = dict((self._saved_room_state or {}).get("lights") or {})
             lights[load] = state
@@ -280,11 +293,13 @@ class RoomAutomation:
                 self._pending_reason = ""
                 actions = _arrival_actions(self.policy, self._saved_room_state)
                 action_reason = self.policy.arrival_action
-                self._empty_action_done = False
+                self._light_shutdown_done = False
+                self._ac_shutdown_done = False
 
             if eligible:
                 self._empty_since = None
-                self._empty_action_done = False
+                self._light_shutdown_done = False
+                self._ac_shutdown_done = False
                 self._state = "access active"
                 if self._pending_reason == "shutdown":
                     self._pending_actions.clear()
@@ -296,15 +311,32 @@ class RoomAutomation:
                 if self._empty_since is None:
                     self._empty_since = current_time
                 assert self._empty_since is not None
-                if self._empty_action_done:
+                elapsed = current_time - self._empty_since
+                if (
+                    not self._light_shutdown_done
+                    and elapsed >= _empty_timeout_seconds(self.policy.empty_minutes)
+                ):
+                    actions.extend(_light_shutdown_actions())
+                    self._light_shutdown_done = True
+                if (
+                    not self._ac_shutdown_done
+                    and elapsed >= _empty_timeout_seconds(self.policy.ac_empty_minutes)
+                ):
+                    actions.extend(_ac_shutdown_actions())
+                    self._ac_shutdown_done = True
+                if actions:
+                    # A newly due shutdown is also a useful opportunity to retry
+                    # an earlier failed shutdown path without delaying this one.
+                    actions = _merge_actions(self._pending_actions, actions)
+                    action_reason = "shutdown"
+                if self._light_shutdown_done and self._ac_shutdown_done:
                     self._state = "access inactive — room switched off"
+                elif self._light_shutdown_done:
+                    self._state = "access inactive — lights off, AC countdown"
+                elif self._ac_shutdown_done:
+                    self._state = "access inactive — AC off, lights countdown"
                 else:
                     self._state = _inactive_state(observation)
-                    if current_time - self._empty_since >= _empty_timeout_seconds(self.policy):
-                        actions = _shutdown_actions()
-                        action_reason = "shutdown"
-                        self._empty_action_done = True
-                        self._state = "access inactive — room switched off"
 
             if not actions and self._pending_actions and current_time >= self._next_retry_at:
                 actions = [dict(action) for action in self._pending_actions]
@@ -431,6 +463,7 @@ class RoomAutomation:
 def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
     enabled = payload.get("enabled", False)
     minutes = payload.get("empty_minutes", 15)
+    ac_minutes = payload.get("ac_empty_minutes", 15)
     mode = str(payload.get("access_mode") or "").strip().lower()
     arrival_action = str(payload.get("arrival_action") or "restore").strip().lower()
     if not mode:
@@ -444,7 +477,9 @@ def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
     if type(enabled) is not bool:
         raise ValueError("automation enabled must be a boolean")
     if type(minutes) is not int or minutes not in range(0, 241):
-        raise ValueError("empty timeout must be 0 to 240 minutes")
+        raise ValueError("light empty timeout must be 0 to 240 minutes")
+    if type(ac_minutes) is not int or ac_minutes not in range(0, 241):
+        raise ValueError("AC empty timeout must be 0 to 240 minutes")
     if mode not in ACCESS_MODES:
         raise ValueError(
             "access mode must be 'open', 'recognized_only', or 'hosted_guests'"
@@ -452,7 +487,7 @@ def _validated_policy(payload: dict[str, Any]) -> AutomationPolicy:
     if arrival_action not in ARRIVAL_ACTIONS:
         raise ValueError("arrival action must be 'restore', 'preset', or 'nothing'")
     setup = _validated_arrival_setup(payload.get("arrival_setup"))
-    return AutomationPolicy(enabled, minutes, mode, arrival_action, setup)
+    return AutomationPolicy(enabled, minutes, ac_minutes, mode, arrival_action, setup)
 
 
 def _validated_arrival_setup(payload: Any) -> ArrivalSetup:
@@ -474,13 +509,13 @@ def _validated_arrival_setup(payload: Any) -> ArrivalSetup:
     return ArrivalSetup(front, back, ac_power, temperature, mode, fan)
 
 
-def _empty_timeout_seconds(policy: AutomationPolicy) -> float:
+def _empty_timeout_seconds(minutes: int) -> float:
     # Zero is an intentional quick-test mode, but one bad 2 Hz observation
     # must not black out a permitted room. Require continuous ineligibility.
     return (
         PRESENCE_DEBOUNCE_SECONDS
-        if policy.empty_minutes == 0
-        else float(policy.empty_minutes * 60)
+        if minutes == 0
+        else float(minutes * 60)
     )
 
 
@@ -573,12 +608,26 @@ def _arrival_actions(
     ]
 
 
-def _shutdown_actions() -> list[dict[str, Any]]:
+def _light_shutdown_actions() -> list[dict[str, Any]]:
     return [
         {"target": "light", "load": "front", "state": False},
         {"target": "light", "load": "back", "state": False},
-        {"target": "ac", "power": False},
     ]
+
+
+def _ac_shutdown_actions() -> list[dict[str, Any]]:
+    return [{"target": "ac", "power": False}]
+
+
+def _merge_actions(
+    first: list[dict[str, Any]],
+    second: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    merged: dict[tuple[str, str], dict[str, Any]] = {}
+    for action in [*first, *second]:
+        key = (str(action.get("target") or ""), str(action.get("load") or ""))
+        merged[key] = dict(action)
+    return list(merged.values())
 
 
 def _failed_actions(

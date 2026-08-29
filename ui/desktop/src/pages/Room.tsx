@@ -7,6 +7,7 @@ import type { UnknownRecord } from "../types";
 interface AutomationDraft {
   enabled: boolean;
   empty_minutes: number;
+  ac_empty_minutes: number;
   access_mode: "open" | "recognized_only" | "hosted_guests";
   arrival_action: "restore" | "preset" | "nothing";
   arrival_setup: {
@@ -43,6 +44,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   const [automationDraft, setAutomationDraft] = useState<AutomationDraft>({
     enabled: false,
     empty_minutes: 15,
+    ac_empty_minutes: 15,
     access_mode: "open",
     arrival_action: "restore",
     arrival_setup: {
@@ -89,6 +91,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
         setAutomationDraft({
           enabled: Boolean(policy.enabled),
           empty_minutes: number(policy.empty_minutes, 15),
+          ac_empty_minutes: number(policy.ac_empty_minutes, 15),
           access_mode: text(policy.access_mode, "open") as AutomationDraft["access_mode"],
           arrival_action: text(policy.arrival_action, "restore") as AutomationDraft["arrival_action"],
           arrival_setup: {
@@ -145,14 +148,25 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   const named = Array.isArray(inside.named) ? inside.named.length : 0;
   const runtimeState = text(automation.state, automationDraft.enabled ? "starting" : "manual");
   const automationError = text(automation.error);
-  const remaining = typeof automation.empty_seconds_remaining === "number" ? automation.empty_seconds_remaining : null;
+  const lightRemaining = typeof automation.light_empty_seconds_remaining === "number" ? automation.light_empty_seconds_remaining : null;
+  const acRemaining = typeof automation.ac_empty_seconds_remaining === "number" ? automation.ac_empty_seconds_remaining : null;
   const runtimeLine = useMemo(() => {
     if (!automationDraft.enabled) return "Automation off";
-    if (remaining != null && runtimeState.toLowerCase().includes("countdown")) {
-      return `${Math.floor(remaining / 60)}:${Math.floor(remaining % 60).toString().padStart(2, "0")} to power off`;
+    if (runtimeState.includes("lights off") && acRemaining != null) {
+      return `${Math.floor(acRemaining / 60)}:${Math.floor(acRemaining % 60).toString().padStart(2, "0")} to AC off`;
+    }
+    if (runtimeState.includes("AC off") && lightRemaining != null) {
+      return `${Math.floor(lightRemaining / 60)}:${Math.floor(lightRemaining % 60).toString().padStart(2, "0")} to lights off`;
+    }
+    if (runtimeState.toLowerCase().includes("countdown")) {
+      const next = [
+        lightRemaining == null ? null : { seconds: lightRemaining, label: "lights off" },
+        acRemaining == null ? null : { seconds: acRemaining, label: "AC off" },
+      ].filter((value): value is { seconds: number; label: string } => value != null).sort((a, b) => a.seconds - b.seconds)[0];
+      if (next) return `${Math.floor(next.seconds / 60)}:${Math.floor(next.seconds % 60).toString().padStart(2, "0")} to ${next.label}`;
     }
     return runtimeState;
-  }, [automationDraft.enabled, remaining, runtimeState]);
+  }, [acRemaining, automationDraft.enabled, lightRemaining, runtimeState]);
 
   async function toggleLight(load: "front" | "back", state: boolean) {
     if (!room || lightPending[load]) return;
@@ -344,13 +358,21 @@ export function RoomPage({ active = true }: { active?: boolean }) {
 
           <div className="automation-rule automation-leave-rule">
             <span className="automation-rule-label">When nobody eligible remains</span>
-            <div className="leave-rule-line">
-              <span>After</span>
-              <select disabled={automationWorking} value={automationDraft.empty_minutes} onChange={(event) => { setAutomationDraft((value) => ({ ...value, empty_minutes: Number(event.target.value) })); markAutomationDirty(true); }}>
-                <option value={0}>3 sec test</option>
-                {[1, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
-              </select>
-              <span>remember the current light state, then switch the lights and AC off.</span>
+            <div className="leave-rule-controls">
+              <label className="leave-rule-control">
+                <span>Lights off after</span>
+                <select disabled={automationWorking} value={automationDraft.empty_minutes} onChange={(event) => { setAutomationDraft((value) => ({ ...value, empty_minutes: Number(event.target.value) })); markAutomationDirty(true); }}>
+                  <option value={0}>3 sec test</option>
+                  {[1, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
+                </select>
+              </label>
+              <label className="leave-rule-control">
+                <span>AC off after</span>
+                <select disabled={automationWorking} value={automationDraft.ac_empty_minutes} onChange={(event) => { setAutomationDraft((value) => ({ ...value, ac_empty_minutes: Number(event.target.value) })); markAutomationDirty(true); }}>
+                  <option value={0}>3 sec test</option>
+                  {[1, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
+                </select>
+              </label>
             </div>
           </div>
 
