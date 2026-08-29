@@ -42,6 +42,7 @@ export interface AttendanceEvent extends UnknownRecord {
   subject_id?: string;
   identity_label?: string | null;
   camera_role?: string | null;
+  track_id?: number | null;
   confidence?: number | null;
   certainty?: string | null;
   passage_event_id?: string | null;

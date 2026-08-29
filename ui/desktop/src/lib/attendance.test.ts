@@ -3,6 +3,7 @@ import {
   attendancePeriodSummary,
   attendancePresenceEstimate,
   attendanceRecordOpen,
+  attendanceTimelineMoments,
   attendanceVisits,
   currentVisit,
   deriveAttendanceSubjects,
@@ -191,6 +192,7 @@ describe("attendance state", () => {
     // The repeated entry prevents us from claiming one exact 40-minute visit.
     expect(strict.trackedSeconds).toBe(1800);
     // The medium-confidence estimate can still use the reinforcing sightings.
+    expect(estimate.minimumSeconds).toBe(1800);
     expect(estimate.likelySeconds).toBe(2400);
     expect(estimate.firstSeenAt).toBe(base);
     expect(estimate.lastSeenAt).toBe(base + 2400);
@@ -203,6 +205,102 @@ describe("attendance state", () => {
       event("seen_inside", base + 7200),
     ], () => true);
 
+    expect(estimate.minimumSeconds).toBe(0);
     expect(estimate.likelySeconds).toBe(1800);
+  });
+
+  it("uses the midpoint when only camera sightings bound a side change", () => {
+    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
+    const estimate = attendancePresenceEstimate([
+      event("seen_inside", base),
+      event("seen_outside", base + 10 * 60),
+      event("seen_inside", base + 20 * 60),
+      event("exited", base + 25 * 60),
+    ], () => true);
+
+    expect(estimate.likelySeconds).toBe(15 * 60);
+  });
+
+  it("uses repeated inside evidence as a conservative lower bound", () => {
+    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
+    const estimate = attendancePresenceEstimate([
+      event("seen_inside", base),
+      event("seen_inside", base + 5 * 60),
+      event("seen_inside", base + 10 * 60),
+      event("seen_inside", base + 32 * 60),
+    ], () => true);
+
+    // The first two gaps are supported by another accepted inside sighting
+    // within 10 minutes. The final long blind gap stays estimate-only.
+    expect(estimate.minimumSeconds).toBe(10 * 60);
+    expect(estimate.likelySeconds).toBe(32 * 60);
+  });
+
+  it("does not bridge a repeated entry or an outside sighting into the minimum", () => {
+    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
+    const estimate = attendancePresenceEstimate([
+      event("seen_inside", base),
+      event("entered", base + 5 * 60),
+      event("seen_inside", base + 6 * 60),
+      event("seen_outside", base + 10 * 60),
+      event("seen_inside", base + 11 * 60),
+    ], () => true);
+
+    expect(estimate.minimumSeconds).toBe(60);
+  });
+
+  it("does not bridge doorway ambiguity into the conservative minimum", () => {
+    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
+    const estimate = attendancePresenceEstimate([
+      event("seen_inside", base),
+      event("exit_unconfirmed", base + 2 * 60),
+      event("seen_inside", base + 5 * 60),
+      event("seen_inside", base + 10 * 60),
+    ], () => true);
+
+    expect(estimate.minimumSeconds).toBe(5 * 60);
+    expect(estimate.likelySeconds).toBe(10 * 60);
+  });
+
+  it("rejects an otherwise matched entry and exit when doorway evidence contradicts it", () => {
+    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
+    const estimate = attendancePresenceEstimate([
+      event("entered", base),
+      event("seen_inside", base + 60),
+      event("exit_unconfirmed", base + 2 * 60),
+      event("seen_inside", base + 3 * 60),
+      event("exited", base + 5 * 60),
+    ], () => true);
+
+    expect(estimate.minimumSeconds).toBe(3 * 60);
+  });
+
+  it("groups supporting attendance evidence into semantic timeline moments", () => {
+    const base = new Date(2026, 7, 29, 10, 0, 0).getTime() / 1000;
+    const events = [
+      event("entered", base),
+      event("seen_inside", base + 60),
+      event("exit_unconfirmed", base + 65),
+      event("seen_inside", base + 5 * 60),
+      event("seen_inside", base + 20 * 60),
+      event("exited", base + 21 * 60),
+      event("seen_outside", base + 22 * 60),
+    ];
+
+    const moments = attendanceTimelineMoments(events);
+    expect(moments.map((moment) => moment.title)).toEqual([
+      "Exited room",
+      "Seen inside",
+      "Entered room",
+    ]);
+    const entered = moments.find((moment) => moment.title === "Entered room");
+    expect(entered?.events.map((item) => item.kind)).toEqual([
+      "entered",
+      "seen_inside",
+      "exit_unconfirmed",
+      "seen_inside",
+    ]);
+    const exited = moments.find((moment) => moment.title === "Exited room");
+    expect(exited?.events.map((item) => item.kind)).toEqual(["exited", "seen_outside"]);
   });
 });

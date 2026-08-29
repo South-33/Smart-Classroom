@@ -5,11 +5,12 @@ import {
   type AttendanceSubject,
   attendancePeriodSummary,
   attendancePresenceEstimate,
+  attendanceTimelineChildTitle,
+  attendanceTimelineMoments,
   deriveAttendanceSubjects,
   eventsForDay,
   localDayKey,
   mergeAttendanceEvents,
-  timeline,
 } from "../lib/attendance";
 import { clock, number, record } from "../lib/data";
 import type {
@@ -111,6 +112,7 @@ export function AttendancePage({
   const [search, setSearch] = useState("");
   const [selectedDay, setSelectedDay] = useState(() => localDayKey(Date.now() / 1000));
   const [selectedMonth, setSelectedMonth] = useState(() => monthValue(localDayKey(Date.now() / 1000)));
+  const [expandedTimelineMoment, setExpandedTimelineMoment] = useState<string | null>(null);
   const selectedDayPerson = useRef<string | null>(null);
   const overviewYear = selectedMonth.slice(0, 4);
   const overviewDays = useMemo(
@@ -257,6 +259,10 @@ export function AttendancePage({
     setSelectedMonth(monthValue(nextDay));
   }, [selected]);
 
+  useEffect(() => {
+    setExpandedTimelineMoment(null);
+  }, [selectedDay, selectedId]);
+
   const selectedDayEvents = selected ? eventsForDay(selected.events, selectedDay) : [];
   const selectedHistoricalPresence = selected
     ? historicalPresence.filter((event) => (
@@ -265,13 +271,17 @@ export function AttendancePage({
       ))
     : [];
   const selectedPresenceEvidence = [...selectedDayEvents, ...selectedHistoricalPresence];
-  const selectedTimeline = selected ? timeline({ ...selected, events: selectedDayEvents }) : [];
+  const selectedTimeline = useMemo(
+    () => attendanceTimelineMoments(selectedDayEvents),
+    [selectedDayEvents],
+  );
   const daySummary = selected
     ? attendancePeriodSummary(selected.events, (at) => localDayKey(at) === selectedDay)
     : null;
   const presenceEstimate = selected
     ? attendancePresenceEstimate(selectedPresenceEvidence, () => true)
     : null;
+  const minimumSeconds = presenceEstimate?.minimumSeconds ?? 0;
   const likelySeconds = Math.max(daySummary?.trackedSeconds ?? 0, presenceEstimate?.likelySeconds ?? 0);
   const selectedOverviewDays = selected
     ? overviewDays.filter((day) => overviewPerson(day, selected.label))
@@ -409,7 +419,7 @@ export function AttendancePage({
               <div className={`person-metrics person-metrics-4 ${dayLoading ? "is-loading" : ""}`} aria-label="Daily attendance metrics">
                 <div><span>First seen</span><strong>{dayLoading ? "..." : presenceEstimate?.firstSeenAt ? clock(presenceEstimate.firstSeenAt) : "--"}</strong><small>First accepted sighting</small></div>
                 <div><span>Last seen</span><strong>{dayLoading ? "..." : presenceEstimate?.lastSeenAt ? clock(presenceEstimate.lastSeenAt) : "--"}</strong><small>Last accepted sighting</small></div>
-                <div><span>At least in room</span><strong>{dayLoading ? "..." : trackedTime(daySummary?.trackedSeconds ?? 0)}</strong><small>{dayLoading ? "Checking crossings" : daySummary?.exactVisits ? "Confirmed entry + exit" : "No matched visit"}</small></div>
+                <div><span>At least in room</span><strong>{dayLoading ? "..." : trackedTime(minimumSeconds)}</strong><small>{dayLoading ? "Checking evidence" : minimumSeconds > 0 ? "Conservative inside continuity" : "No supported interval"}</small></div>
                 <div><span>Likely in room</span><strong>{dayLoading ? "..." : likelySeconds > 0 ? `~${trackedTime(likelySeconds)}` : "--"}</strong><small>Camera + crossing estimate</small></div>
               </div>
 
@@ -423,26 +433,58 @@ export function AttendancePage({
                     <div className="attendance-day-loading" role="status"><i /><strong>Loading {formatDayValue(selectedDay)}</strong><span>Checking saved attendance and recording evidence.</span></div>
                   ) : (
                     <div className="timeline">
-                      {selectedTimeline.map(({ event, title }, index) => {
-                        const isEntry = event.kind === "entered" || event.kind === "seen_inside";
+                      {selectedTimeline.map((moment, index) => {
+                        const { event, title } = moment;
+                        const isEntry = moment.side === "inside";
+                        const children = moment.events.slice(1);
+                        const expanded = expandedTimelineMoment === moment.id;
                         return (
-                          <div className="timeline-row" key={event.event_id ?? `${event.kind}-${event.occurred_at}-${index}`}>
-                            <time>{clock(event.occurred_at)}</time>
-                            <div className={`timeline-marker ${isEntry ? "is-entry" : "is-exit"}`} />
-                            <div className="timeline-copy">
-                              {number(event.occurred_at) > 0 ? (
-                                <button
-                                  type="button"
-                                  className="timeline-title-link"
-                                  onClick={() => onOpenRecording?.(selected.label, number(event.occurred_at))}
-                                  title="Jump to recording footage"
-                                >
+                          <div className={`timeline-moment ${expanded ? "expanded" : ""}`} key={moment.id || `${event.kind}-${event.occurred_at}-${index}`}>
+                            <div className="timeline-row">
+                              <time>{clock(moment.startAt)}</time>
+                              <div className={`timeline-marker ${isEntry ? "is-entry" : "is-exit"}`} />
+                              <div className="timeline-copy">
+                                {number(event.occurred_at) > 0 ? (
+                                  <button
+                                    type="button"
+                                    className="timeline-title-link"
+                                    onClick={() => onOpenRecording?.(selected.label, number(event.occurred_at))}
+                                    title="Jump to recording footage"
+                                  >
+                                    <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>
+                                  </button>
+                                ) : (
                                   <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>
-                                </button>
-                              ) : (
-                                <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>
-                              )}
+                                )}
+                                {children.length ? (
+                                  <button
+                                    type="button"
+                                    className="timeline-branch-toggle"
+                                    aria-expanded={expanded}
+                                    aria-label={`${expanded ? "Hide" : "Show"} ${children.length} supporting events`}
+                                    onClick={() => setExpandedTimelineMoment(expanded ? null : moment.id)}
+                                  >
+                                    {children.length}
+                                    <span aria-hidden="true">›</span>
+                                  </button>
+                                ) : null}
+                              </div>
                             </div>
+                            {expanded ? (
+                              <div className="timeline-branch">
+                                {children.map((child, childIndex) => (
+                                  <button
+                                    type="button"
+                                    className="timeline-branch-row"
+                                    key={child.event_id ?? `${child.kind}-${child.occurred_at}-${childIndex}`}
+                                    onClick={() => onOpenRecording?.(selected.label, number(child.occurred_at))}
+                                  >
+                                    <time>{clock(child.occurred_at)}</time>
+                                    <span>{attendanceTimelineChildTitle(child, moment.events[childIndex])}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            ) : null}
                           </div>
                         );
                       })}

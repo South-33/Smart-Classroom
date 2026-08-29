@@ -169,6 +169,16 @@ function eventUnconfirmedDetail(event: TimelineEvent): string | null {
   return reason ? String(passage.reason) : "Passage was not confirmed";
 }
 
+function passageMomentLabel(event: TimelineEvent["passageEvents"][number]): string {
+  const direction = String(event.direction || "").toLowerCase();
+  const confirmed = String(event.status || "").toLowerCase() === "confirmed";
+  if (confirmed && direction === "entry") return "Entry";
+  if (confirmed && direction === "exit") return "Exit";
+  if (direction === "entry") return "Possible entry";
+  if (direction === "exit") return "Possible exit";
+  return "Unconfirmed crossing";
+}
+
 function recorderHealthReason(reason?: string): string | null {
   switch (reason) {
     case "engine_throughput_low":
@@ -219,6 +229,7 @@ export function RecordingsPage({
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState("");
+  const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
   const [frameA, setFrameA] = useState<string | null>(null);
   const [frameB, setFrameB] = useState<string | null>(null);
   const [positionMs, setPositionMs] = useState(0);
@@ -508,6 +519,28 @@ export function RecordingsPage({
       });
     }, 90);
   }, [jumpToEvent]);
+
+  const queuePassageMomentJump = useCallback((event: TimelineEvent, markerMs: number) => {
+    const seekId = ++seekRequest.current;
+    seekingRef.current = true;
+    setSeeking(true);
+    setSelectedEventId(event.id);
+    frameRequest.current += 1;
+    focusRequest.current += 1;
+    if (eventJumpTimer.current !== null) window.clearTimeout(eventJumpTimer.current);
+    eventJumpTimer.current = window.setTimeout(() => {
+      eventJumpTimer.current = null;
+      void showAt(Math.max(timelineStartMs, markerMs - 1000), "nearest").finally(() => {
+        if (seekRequest.current !== seekId) return;
+        seekingRef.current = false;
+        setSeeking(false);
+      });
+    }, 90);
+  }, [showAt, timelineStartMs]);
+
+  useEffect(() => {
+    setExpandedEventId(null);
+  }, [date, mode]);
 
   const cyclePlaybackSpeed = useCallback(() => {
     setPlaybackSpeed((current) => {
@@ -940,24 +973,54 @@ export function RecordingsPage({
                       const primary = eventPrimaryLabel(event);
                       const signal = eventSignalLabel(event);
                       const unconfirmedDetail = eventUnconfirmedDetail(event);
+                      const passageChildren = event.passageMoments.length > 1 ? event.passageMoments : [];
+                      const expanded = expandedEventId === event.id;
                       return (
-                        <button
-                          key={event.id}
-                          className={`recording-row ${selectedEventId === event.id ? "selected" : ""} ${signal ? "has-signal" : ""}`}
-                          onClick={() => queueEventJump(event)}
-                        >
-                          <span className="recording-row-time">{formatClockMinute(event.markerMs)}</span>
-                          <span className="recording-row-main">
-                            <span className="recording-row-titleline">
-                              <strong>{primary}</strong>
-                              {signal && signal !== primary ? <span className={`recording-signal signal-${signal.toLowerCase()}`}>{signal}</span> : null}
+                        <div className={`recording-event-node ${expanded ? "expanded" : ""}`} key={event.id}>
+                          <button
+                            className={`recording-row ${selectedEventId === event.id ? "selected" : ""} ${signal ? "has-signal" : ""} ${passageChildren.length ? "has-branch" : ""}`}
+                            onClick={() => queueEventJump(event)}
+                          >
+                            <span className="recording-row-time">{formatClockMinute(event.markerMs)}</span>
+                            <span className="recording-row-main">
+                              <span className="recording-row-titleline">
+                                <strong>{primary}</strong>
+                                {signal && signal !== primary ? <span className={`recording-signal signal-${signal.toLowerCase()}`}>{signal}</span> : null}
+                              </span>
+                              <small className={unconfirmedDetail ? "expanded" : ""}>
+                                <span>{eventLocationLabel(event)}</span>
+                                {unconfirmedDetail ? <span className="recording-row-detail">{unconfirmedDetail}</span> : null}
+                              </small>
                             </span>
-                            <small className={unconfirmedDetail ? "expanded" : ""}>
-                              <span>{eventLocationLabel(event)}</span>
-                              {unconfirmedDetail ? <span className="recording-row-detail">{unconfirmedDetail}</span> : null}
-                            </small>
-                          </span>
-                        </button>
+                          </button>
+                          {passageChildren.length ? (
+                            <button
+                              type="button"
+                              className="recording-branch-toggle"
+                              aria-expanded={expanded}
+                              aria-label={`${expanded ? "Hide" : "Show"} ${passageChildren.length} passage events`}
+                              onClick={() => setExpandedEventId(expanded ? null : event.id)}
+                            >
+                              {passageChildren.length}
+                              <span aria-hidden="true">›</span>
+                            </button>
+                          ) : null}
+                          {expanded ? (
+                            <div className="recording-event-branch">
+                              {passageChildren.map((moment) => (
+                                <button
+                                  type="button"
+                                  className="recording-event-branch-row"
+                                  key={`${event.id}:${String(moment.event.event_id || moment.markerMs)}`}
+                                  onClick={() => queuePassageMomentJump(event, moment.markerMs)}
+                                >
+                                  <time>{formatClockMinute(moment.markerMs)}</time>
+                                  <span>{passageMomentLabel(moment.event)}</span>
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
                       );
                     })}
                   </div>

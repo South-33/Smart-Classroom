@@ -60,6 +60,7 @@ def test_attendance_presence_is_throttled_but_side_changes_are_kept(tmp_path) ->
     payload = read_attendance_events(path=path)
     assert [event["kind"] for event in payload["events"]] == ["seen_inside", "seen_outside"]
     assert {event["subject_id"] for event in payload["events"]} == {"known:Alice"}
+    assert [event["track_id"] for event in payload["events"]] == [7, 9]
 
 
 def test_late_identity_relabels_anonymous_passage_in_place(tmp_path) -> None:
@@ -163,6 +164,48 @@ def test_legacy_anonymous_attendance_rows_are_removed_on_open(tmp_path) -> None:
             ("legacy-unknown",),
         ).fetchone()[0]
     assert remaining == 0
+
+
+def test_attendance_schema_adds_track_id_to_existing_database(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    with sqlite3.connect(path) as database:
+        database.execute(
+            """
+            CREATE TABLE attendance_events (
+                event_id TEXT PRIMARY KEY,
+                occurred_at REAL NOT NULL,
+                monotonic_ms REAL,
+                kind TEXT NOT NULL,
+                subject_id TEXT NOT NULL,
+                identity_label TEXT,
+                camera_role TEXT,
+                confidence REAL,
+                certainty TEXT NOT NULL,
+                passage_event_id TEXT,
+                detail TEXT NOT NULL DEFAULT ''
+            )
+            """
+        )
+        database.execute("PRAGMA user_version=1")
+        database.commit()
+
+    store = AttendanceStore(path, run_id="migration-run")
+    now_ms = time.monotonic() * 1000.0
+    assert store.record_presence(
+        label="Alice",
+        camera_role="inside",
+        track_id=42,
+        timestamp_ms=now_ms,
+        confidence=0.95,
+    )
+    assert store.flush() == 1
+
+    with sqlite3.connect(path) as database:
+        columns = {row[1] for row in database.execute("PRAGMA table_info(attendance_events)")}
+        version = database.execute("PRAGMA user_version").fetchone()[0]
+    assert "track_id" in columns
+    assert version == 2
+    assert read_attendance_events(path=path)["events"][0]["track_id"] == 42
 
 
 def test_identity_rename_moves_saved_attendance_timeline(tmp_path) -> None:

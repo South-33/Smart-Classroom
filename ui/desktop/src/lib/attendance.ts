@@ -46,11 +46,34 @@ export interface AttendancePeriodSummary {
 export interface AttendancePresenceEstimate {
   firstSeenAt: number;
   lastSeenAt: number;
+  minimumSeconds: number;
   likelySeconds: number;
   evidencePoints: number;
 }
 
+const MINIMUM_MAX_SUPPORTED_GAP_SECONDS = 10 * 60;
 const ESTIMATE_MAX_UNSUPPORTED_GAP_SECONDS = 30 * 60;
+
+function mergedIntervalSeconds(intervals: Array<[number, number]>): number {
+  const sorted = intervals
+    .filter(([start, end]) => end > start)
+    .sort((a, b) => a[0] - b[0]);
+  if (!sorted.length) return 0;
+
+  let total = 0;
+  let [start, end] = sorted[0];
+  for (let index = 1; index < sorted.length; index += 1) {
+    const [nextStart, nextEnd] = sorted[index];
+    if (nextStart <= end) {
+      end = Math.max(end, nextEnd);
+      continue;
+    }
+    total += end - start;
+    start = nextStart;
+    end = nextEnd;
+  }
+  return total + (end - start);
+}
 
 export function localDayKey(epochSeconds: number): string {
   const date = new Date(epochSeconds * 1000);
@@ -145,22 +168,59 @@ export function attendancePresenceEstimate(
         : kind === "exited" || kind === "seen_outside"
           ? "outside"
           : null;
-      return { at, state };
+      return { at, state, kind };
     })
-    .filter((item): item is { at: number; state: "inside" | "outside" } => item.at > 0 && item.state !== null)
+    .filter((item): item is { at: number; state: "inside" | "outside"; kind: string } => item.at > 0 && item.state !== null)
     .sort((a, b) => a.at - b.at);
 
   if (!evidence.length) {
-    return { firstSeenAt: 0, lastSeenAt: 0, likelySeconds: 0, evidencePoints: 0 };
+    return { firstSeenAt: 0, lastSeenAt: 0, minimumSeconds: 0, likelySeconds: 0, evidencePoints: 0 };
   }
 
+  const ambiguousCrossings = events
+    .filter((event) => event.kind === "entry_unconfirmed" || event.kind === "exit_unconfirmed")
+    .map((event) => number(event.occurred_at))
+    .filter((at) => at > 0)
+    .sort((a, b) => a - b);
+  const hasAmbiguousCrossing = (start: number, end: number) => (
+    ambiguousCrossings.some((at) => at > start && at < end)
+  );
+  const minimumIntervals: Array<[number, number]> = attendanceVisits(events)
+    .filter((visit) => (
+      !visit.lowerBound
+      && visit.end !== null
+      && !hasAmbiguousCrossing(visit.start, visit.end)
+    ))
+    .map((visit) => [visit.start, visit.end as number]);
+  let ambiguousCrossingIndex = 0;
   let likelySeconds = 0;
   let previous = evidence[0];
   for (let index = 1; index < evidence.length; index += 1) {
     const current = evidence[index];
     const gap = Math.max(0, current.at - previous.at);
+    const boundedGap = Math.min(gap, ESTIMATE_MAX_UNSUPPORTED_GAP_SECONDS);
+    if (previous.state === "inside" && current.state === "inside") {
+      likelySeconds += boundedGap;
+    } else if (previous.state === "inside" && current.state === "outside") {
+      likelySeconds += current.kind === "exited" ? boundedGap : boundedGap / 2;
+    } else if (previous.state === "outside" && current.state === "inside" && current.kind !== "entered") {
+      likelySeconds += boundedGap / 2;
+    }
     if (previous.state === "inside") {
-      likelySeconds += Math.min(gap, ESTIMATE_MAX_UNSUPPORTED_GAP_SECONDS);
+      while (
+        ambiguousCrossingIndex < ambiguousCrossings.length
+        && ambiguousCrossings[ambiguousCrossingIndex] <= previous.at
+      ) {
+        ambiguousCrossingIndex += 1;
+      }
+      const ambiguousCrossingInGap = ambiguousCrossingIndex < ambiguousCrossings.length
+        && ambiguousCrossings[ambiguousCrossingIndex] < current.at;
+      const supportsMinimum = (
+        gap <= MINIMUM_MAX_SUPPORTED_GAP_SECONDS
+        && !ambiguousCrossingInGap
+        && (current.kind === "seen_inside" || current.kind === "exited")
+      );
+      if (supportsMinimum) minimumIntervals.push([previous.at, current.at]);
     }
     previous = current;
   }
@@ -168,6 +228,7 @@ export function attendancePresenceEstimate(
   return {
     firstSeenAt: evidence[0].at,
     lastSeenAt: evidence[evidence.length - 1].at,
+    minimumSeconds: mergedIntervalSeconds(minimumIntervals),
     likelySeconds,
     evidencePoints: evidence.length,
   };
@@ -349,6 +410,131 @@ export interface TimelineEvent {
   title: string;
   detail: string;
   duration?: string;
+}
+
+export interface AttendanceTimelineMoment {
+  id: string;
+  event: AttendanceEvent;
+  title: string;
+  side: "inside" | "outside" | null;
+  startAt: number;
+  endAt: number;
+  events: AttendanceEvent[];
+}
+
+const TIMELINE_CONTINUITY_GAP_SECONDS = 10 * 60;
+const TIMELINE_UNCONFIRMED_ATTACH_SECONDS = 60;
+const TIMELINE_UNCONFIRMED_BURST_SECONDS = 30;
+
+function attendanceEventTitle(kind: string): string {
+  switch (kind) {
+    case "entered": return "Entered room";
+    case "exited": return "Exited room";
+    case "seen_inside": return "Seen inside";
+    case "seen_outside": return "Seen outside";
+    case "entry_unconfirmed": return "Possible entry";
+    case "exit_unconfirmed": return "Possible exit";
+    default: return kind.replaceAll("_", " ");
+  }
+}
+
+function attendanceSide(kind: string): "inside" | "outside" | null {
+  if (kind === "entered" || kind === "seen_inside") return "inside";
+  if (kind === "exited" || kind === "seen_outside") return "outside";
+  return null;
+}
+
+export function attendanceTimelineMoments(events: AttendanceEvent[]): AttendanceTimelineMoment[] {
+  const sorted = [...events]
+    .filter((event) => number(event.occurred_at) > 0)
+    .sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
+  const moments: AttendanceTimelineMoment[] = [];
+  let current: (AttendanceTimelineMoment & { lastPresenceAt: number }) | null = null;
+
+  const createMoment = (
+    event: AttendanceEvent,
+    side: "inside" | "outside" | null,
+  ): AttendanceTimelineMoment & { lastPresenceAt: number } => {
+    const at = number(event.occurred_at);
+    const kind = text(event.kind);
+    const moment = {
+      id: text(event.event_id, `${kind}:${at}`),
+      event,
+      title: side === null ? "Doorway activity" : attendanceEventTitle(kind),
+      side,
+      startAt: at,
+      endAt: at,
+      lastPresenceAt: at,
+      events: [event],
+    };
+    moments.push(moment);
+    return moment;
+  };
+
+  for (const event of sorted) {
+    const kind = text(event.kind);
+    const at = number(event.occurred_at);
+    const side = attendanceSide(kind);
+    const confirmedCrossing = kind === "entered" || kind === "exited";
+
+    if (side !== null) {
+      const canContinue = (
+        !confirmedCrossing
+        && current !== null
+        && current.side === side
+        && at - current.lastPresenceAt <= TIMELINE_CONTINUITY_GAP_SECONDS
+      );
+      if (!canContinue || current === null) {
+        current = createMoment(event, side);
+      } else {
+        current.events.push(event);
+        current.endAt = Math.max(current.endAt, at);
+        current.lastPresenceAt = at;
+      }
+      continue;
+    }
+
+    if (kind !== "entry_unconfirmed" && kind !== "exit_unconfirmed") continue;
+    if (
+      current !== null
+      && current.side !== null
+      && at - current.lastPresenceAt <= TIMELINE_UNCONFIRMED_ATTACH_SECONDS
+    ) {
+      current.events.push(event);
+      current.endAt = Math.max(current.endAt, at);
+      continue;
+    }
+    if (
+      current !== null
+      && current.side === null
+      && at - current.endAt <= TIMELINE_UNCONFIRMED_BURST_SECONDS
+    ) {
+      current.events.push(event);
+      current.endAt = at;
+      continue;
+    }
+    current = createMoment(event, null);
+  }
+
+  return moments.sort((a, b) => b.startAt - a.startAt);
+}
+
+export function attendanceTimelineChildTitle(
+  event: AttendanceEvent,
+  previous?: AttendanceEvent,
+): string {
+  const kind = text(event.kind);
+  if (
+    (kind === "seen_inside" || kind === "seen_outside")
+    && previous
+    && attendanceSide(text(previous.kind)) === attendanceSide(kind)
+    && typeof event.track_id === "number"
+    && typeof previous.track_id === "number"
+    && event.track_id !== previous.track_id
+  ) {
+    return "Seen again";
+  }
+  return attendanceEventTitle(kind);
 }
 
 export function timeline(subject: AttendanceSubject): TimelineEvent[] {

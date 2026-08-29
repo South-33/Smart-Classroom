@@ -11,7 +11,7 @@ from typing import Any
 from ..passage.logic import PassageEvent
 
 
-ATTENDANCE_SCHEMA_VERSION = 1
+ATTENDANCE_SCHEMA_VERSION = 2
 PRESENCE_HEARTBEAT_MS = 60_000.0
 TRACK_CHANGE_MIN_INTERVAL_MS = 10_000.0
 
@@ -84,6 +84,7 @@ class AttendanceStore:
                 "subject_id": f"known:{normalized}",
                 "identity_label": normalized,
                 "camera_role": role,
+                "track_id": int(track_id),
                 "confidence": None if confidence is None else float(confidence),
                 "certainty": "observed",
                 "passage_event_id": None,
@@ -114,6 +115,7 @@ class AttendanceStore:
 
         with self._lock:
             subject_id = f"known:{label}"
+            track = event.arrival if event.arrival is not None else event.source
             payload = {
                 "event_id": storage_id,
                 "occurred_at": self._epoch_seconds(float(event.timestamp_ms)),
@@ -126,6 +128,7 @@ class AttendanceStore:
                     if event.arrival is not None
                     else event.source.camera_role
                 ),
+                "track_id": int(track.track_id),
                 "confidence": float(event.confidence),
                 "certainty": "confirmed" if confirmed else status,
                 "passage_event_id": event.event_id,
@@ -149,11 +152,11 @@ class AttendanceStore:
                         """
                         INSERT INTO attendance_events (
                             event_id, occurred_at, monotonic_ms, kind, subject_id,
-                            identity_label, camera_role, confidence, certainty,
+                            identity_label, camera_role, track_id, confidence, certainty,
                             passage_event_id, detail
                         ) VALUES (
                             :event_id, :occurred_at, :monotonic_ms, :kind, :subject_id,
-                            :identity_label, :camera_role, :confidence, :certainty,
+                            :identity_label, :camera_role, :track_id, :confidence, :certainty,
                             :passage_event_id, :detail
                         )
                         ON CONFLICT(event_id) DO UPDATE SET
@@ -163,6 +166,7 @@ class AttendanceStore:
                             subject_id=excluded.subject_id,
                             identity_label=excluded.identity_label,
                             camera_role=excluded.camera_role,
+                            track_id=excluded.track_id,
                             confidence=excluded.confidence,
                             certainty=excluded.certainty,
                             passage_event_id=excluded.passage_event_id,
@@ -240,6 +244,7 @@ class AttendanceStore:
                     subject_id TEXT NOT NULL,
                     identity_label TEXT,
                     camera_role TEXT,
+                    track_id INTEGER,
                     confidence REAL,
                     certainty TEXT NOT NULL,
                     passage_event_id TEXT,
@@ -247,6 +252,12 @@ class AttendanceStore:
                 )
                 """
             )
+            columns = {
+                str(row[1])
+                for row in database.execute("PRAGMA table_info(attendance_events)").fetchall()
+            }
+            if "track_id" not in columns:
+                database.execute("ALTER TABLE attendance_events ADD COLUMN track_id INTEGER")
             database.execute(
                 "CREATE INDEX IF NOT EXISTS idx_attendance_time "
                 "ON attendance_events(occurred_at DESC)"
@@ -279,7 +290,7 @@ def read_attendance_events(
     bounded_limit = max(1, min(20_000, int(limit)))
     query = (
         "SELECT event_id, occurred_at, monotonic_ms, kind, subject_id, "
-        "identity_label, camera_role, confidence, certainty, passage_event_id, detail "
+        "identity_label, camera_role, track_id, confidence, certainty, passage_event_id, detail "
         "FROM attendance_events WHERE identity_label IS NOT NULL"
     )
     params: list[Any] = []

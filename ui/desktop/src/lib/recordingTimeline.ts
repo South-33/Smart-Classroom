@@ -2,6 +2,11 @@ import type { RecordingItem } from "../types";
 
 export type PassageEvent = NonNullable<RecordingItem["passage_events"]>[number];
 
+export interface TimelinePassageMoment {
+  event: PassageEvent;
+  markerMs: number;
+}
+
 export interface TimelineSegment {
   item: RecordingItem;
   startMs: number;
@@ -36,6 +41,7 @@ export interface TimelineEvent {
   exits: number;
   unconfirmedPassages: number;
   passageEvents: PassageEvent[];
+  passageMoments: TimelinePassageMoment[];
   cameraA: boolean;
   cameraB: boolean;
 }
@@ -181,6 +187,7 @@ export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[
     if (!validStarts.length || !validEnds.length) continue;
 
     const passageMap = new Map<string, PassageEvent>();
+    const passageMomentMap = new Map<string, TimelinePassageMoment>();
     const passageFocusCandidates: Array<{
       item: RecordingItem;
       eventId: string;
@@ -195,10 +202,15 @@ export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[
         passageMap.set(eventId, event);
         const atSeconds = Number(event.at_seconds);
         if (itemStart !== null && Number.isFinite(atSeconds)) {
+          const markerMs = itemStart + atSeconds * 1000;
+          const existingMoment = passageMomentMap.get(eventId);
+          if (!existingMoment || markerMs < existingMoment.markerMs) {
+            passageMomentMap.set(eventId, { event, markerMs });
+          }
           passageFocusCandidates.push({
             item,
             eventId,
-            markerMs: itemStart + atSeconds * 1000,
+            markerMs,
             confirmed: String(event.status || "").toLowerCase() === "confirmed",
           });
         }
@@ -235,6 +247,7 @@ export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[
       exits: confirmed.filter((event) => String(event.direction || "").toLowerCase() === "exit").length,
       unconfirmedPassages: passageEvents.filter((event) => String(event.status || "").toLowerCase() !== "confirmed").length,
       passageEvents,
+      passageMoments: [...passageMomentMap.values()].sort((a, b) => a.markerMs - b.markerMs),
       cameraA: items.some((item) => cameraHasActivity(item, "A")),
       cameraB: items.some((item) => cameraHasActivity(item, "B")),
     });
@@ -285,6 +298,7 @@ export function buildKnownTimelineEvents(recordings: RecordingItem[]): TimelineE
           exits: 0,
           unconfirmedPassages: 0,
           passageEvents: [],
+          passageMoments: [],
           cameraA: presence.some((value) => String(value.camera || "").toUpperCase() === "A"),
           cameraB: presence.some((value) => String(value.camera || "").toUpperCase() === "B"),
         });
@@ -310,6 +324,7 @@ export function buildKnownTimelineEvents(recordings: RecordingItem[]): TimelineE
       exits: 0,
       unconfirmedPassages: 0,
       passageEvents: [],
+      passageMoments: [],
       cameraA: cameraHasActivity(item, "A"),
       cameraB: cameraHasActivity(item, "B"),
     });
