@@ -42,12 +42,18 @@ def load_code(load: str) -> str:
 
 
 def get_relays(client: TuyaClient, panel_id: str) -> dict[str, bool]:
-    status = client.request("GET", f"/v1.0/devices/{panel_id}/status")
+    relays, _online = get_relay_snapshot(client, panel_id)
+    return relays
+
+
+def get_relay_snapshot(client: TuyaClient, panel_id: str) -> tuple[dict[str, bool], bool]:
+    device = client.request("GET", f"/v1.0/devices/{panel_id}")
+    status = device.get("status") or []
     return {
         item["code"]: bool(item["value"])
         for item in status
         if item["code"] in {"switch_1", "switch_2", "switch_3", "switch_4"}
-    }
+    }, bool(device.get("online"))
 
 
 def set_relay(client: TuyaClient, panel_id: str, load: str, state: bool) -> None:
@@ -67,8 +73,32 @@ def set_relays(client: TuyaClient, panel_id: str, states: dict[str, bool]) -> No
             ]
         },
     )
-    if result is not True:
-        raise TuyaError(f"Tuya did not confirm the relay command: {result!r}")
+    if result is True:
+        return
+
+    # The newer iot-03 endpoint sometimes reports only ``false`` when the
+    # gateway cannot accept a command. Replaying the same desired-state command
+    # through the standard device endpoint is safe and gives us Tuya's useful
+    # error code (for example, 2001 when the Zigbee gateway is offline).
+    try:
+        fallback = client.request(
+            "POST",
+            f"/v1.0/devices/{panel_id}/commands",
+            {
+                "commands": [
+                    {"code": load_code(load), "value": state}
+                    for load, state in states.items()
+                ]
+            },
+        )
+    except TuyaError as error:
+        if "device is offline" in str(error).casefold():
+            raise TuyaError(
+                "Classroom light gateway is offline. Check GW006 power/network connection."
+            ) from error
+        raise
+    if fallback is not True:
+        raise TuyaError(f"Tuya did not confirm the relay command: {fallback!r}")
 
 
 def build_parser() -> argparse.ArgumentParser:

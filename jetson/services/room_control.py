@@ -18,7 +18,12 @@ from jetson.services.tuya_ac import (
     require_env,
     send_state as send_ac_state,
 )
-from jetson.services.tuya_panel import LOAD_CODES, get_relays, set_relay, set_relays
+from jetson.services.tuya_panel import (
+    LOAD_CODES,
+    get_relay_snapshot,
+    set_relay,
+    set_relays,
+)
 
 
 MODE_NAMES = {value: name for name, value in MODE_CODES.items()}
@@ -60,7 +65,7 @@ class RoomController:
         with self._lock:
             self.client.ensure_authenticated()
             ac = get_ac_status(self.client, self.infrared_id, self.remote_id)
-            relays = get_relays(self.client, self.panel_id)
+            relays, lights_online = get_relay_snapshot(self.client, self.panel_id)
         return {
             "available": True,
             "updated_at": time.time(),
@@ -69,6 +74,7 @@ class RoomController:
                 load: bool(relays.get(code, False))
                 for load, code in LOAD_CODES.items()
             },
+            "lights_online": lights_online,
         }
 
     def control(self, payload: dict[str, Any]) -> dict[str, Any]:

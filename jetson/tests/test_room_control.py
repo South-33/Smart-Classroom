@@ -19,8 +19,14 @@ class FakeTuyaClient:
         self.commands.append((path, body))
         if path.endswith("/ac/status"):
             return dict(self.ac)
-        if path.endswith("/status"):
-            return [{"code": code, "value": value} for code, value in self.relays.items()]
+        if path == "/v1.0/devices/panel":
+            return {
+                "online": True,
+                "status": [
+                    {"code": code, "value": value}
+                    for code, value in self.relays.items()
+                ],
+            }
         if "/scenes/command" in path:
             self.ac = dict(body or {})
             return True
@@ -45,6 +51,7 @@ def test_status_exposes_only_confirmed_light_loads_and_named_ac_state() -> None:
     status = room.status()
 
     assert status["available"] is True
+    assert status["lights_online"] is True
     assert status["lights"] == {"front": False, "back": True}
     assert status["ac"] == {
         "power": True,
