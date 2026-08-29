@@ -175,6 +175,7 @@ class SFSORT:
         # Try to associate tracks with high score detections
         unmatched_tracks = np.array([])
         high_score = scores > hth 
+        pending_new_tracks = []
         if high_score.any():
             definite_boxes = boxes[high_score]
             definite_scores = scores[high_score]  
@@ -190,21 +191,16 @@ class SFSORT:
                     # Remove re-identified tracks from lost list
                     if track in self.lost_tracks:
                         self.lost_tracks.remove(track)
-                # Identify eligible unmatched detections as new tracks
+                # Defer new IDs until existing tracks get low-score recovery.
                 for detection_idx in unmatched_detections:                   
                     if definite_scores[detection_idx] > nth:
-                        box = definite_boxes[detection_idx]
-                        track = Track(box, self.frame_no, self.id_counter)
-                        next_active_tracks.append(track)
-                        self.id_counter += 1                   
+                        pending_new_tracks.append(definite_boxes[detection_idx])
             else:
-            	# Associate tracks of the first frame after object-free/null frames
-                for detection_idx, score in enumerate(definite_scores):                   
+                # First frame after an empty scene uses the same duplicate-safe
+                # new-track path as every other frame.
+                for detection_idx, score in enumerate(definite_scores):
                     if score > nth:
-                        box = definite_boxes[detection_idx]
-                        track = Track(box, self.frame_no, self.id_counter)
-                        next_active_tracks.append(track)
-                        self.id_counter += 1  
+                        pending_new_tracks.append(definite_boxes[detection_idx])
         
         # If this frame contains only intermediate-score detections, the
         # upstream implementation leaves ``unmatched_tracks`` empty and skips
@@ -238,6 +234,23 @@ class SFSORT:
                     if track in self.lost_tracks:
                         self.lost_tracks.remove(track)
                     next_lost_tracks.remove(track)                                  
+
+        # New IDs are last. This mirrors ByteTrack's ordering and prevents an
+        # alternate YOLO box for an already-matched body from becoming a second
+        # person. During true heavy overlap, withholding a new ID is safer than
+        # assigning an existing identity to the wrong body.
+        for box in pending_new_tracks:
+            overlaps_active = False
+            if next_active_tracks:
+                iou = 1.0 - self.calculate_cost(
+                    next_active_tracks, np.asarray([box]), iou_only=True
+                )[:, 0]
+                overlaps_active = bool(np.any(iou >= 0.50))
+            if overlaps_active:
+                continue
+            track = Track(box, self.frame_no, self.id_counter)
+            next_active_tracks.append(track)
+            self.id_counter += 1
             
         # All tracks are lost if there are no detections!
         if not (high_score.any() or  intermediate_score.any()):

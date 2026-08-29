@@ -118,3 +118,57 @@ def test_sfsort_unmatched_low_score_detection_keeps_old_track_lost() -> None:
     assert tracker.update(unrelated_low).shape == (0, 8)
     assert tracker.tracked_stracks == []
     assert [int(track.track_id) for track in tracker.lost_stracks] == [track_id]
+
+
+def test_sfsort_duplicate_person_candidates_do_not_spawn_or_steal_ids() -> None:
+    tracker = SFSORTTracker(args=_args())
+    first = np.asarray(
+        [
+            [568.125, 501.75, 814.5, 854.25, 0.92, 0.0],
+            [567.75, 499.5, 810.0, 859.5, 0.78, 0.0],
+            [570.0, 500.25, 775.5, 776.25, 0.66, 0.0],
+        ],
+        dtype=np.float32,
+    )
+
+    started = tracker.update(first)
+
+    assert started.shape == (1, 8)
+    track_id = int(started[0, 4])
+
+    next_frame = np.asarray(
+        [
+            [594.0, 496.125, 738.0, 837.0, 0.49, 0.0],
+            [592.125, 498.0, 744.75, 1016.25, 0.42, 0.0],
+            [591.375, 497.25, 747.75, 1042.5, 0.36, 0.0],
+        ],
+        dtype=np.float32,
+    )
+    tracked = tracker.update(next_frame)
+
+    assert tracked.shape == (1, 8)
+    assert int(tracked[0, 4]) == track_id
+    assert len(tracker.tracked_stracks) == 1
+
+
+def test_sfsort_separate_person_still_starts_a_new_track() -> None:
+    tracker = SFSORTTracker(args=_args())
+    started = tracker.update(
+        np.asarray([[100.0, 120.0, 240.0, 420.0, 0.92, 0.0]], dtype=np.float32)
+    )
+    first_id = int(started[0, 4])
+
+    tracked = tracker.update(
+        np.asarray(
+            [
+                [102.0, 120.0, 242.0, 420.0, 0.91, 0.0],
+                [700.0, 120.0, 850.0, 430.0, 0.88, 0.0],
+            ],
+            dtype=np.float32,
+        )
+    )
+
+    assert tracked.shape == (2, 8)
+    ids = {int(row[4]) for row in tracked}
+    assert first_id in ids
+    assert len(ids) == 2
