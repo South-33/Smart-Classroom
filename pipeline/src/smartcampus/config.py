@@ -822,7 +822,7 @@ class PreviewPolicy:
 
 @dataclass(frozen=True, slots=True)
 class EnrollmentPolicy:
-    poll_seconds: float = 2.0
+    retry_seconds: float = 2.0
     max_pending_sessions: int = 1
 
 
@@ -1058,8 +1058,8 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             ),
         ),
         enrollment=EnrollmentPolicy(
-            poll_seconds=_bounded_float(
-                enrollment, "poll_seconds", 2.0, minimum=0.5, maximum=60.0
+            retry_seconds=_bounded_float(
+                enrollment, "retry_seconds", 2.0, minimum=0.5, maximum=60.0
             ),
             max_pending_sessions=_bounded_int(
                 enrollment, "max_pending_sessions", 1, minimum=1, maximum=1

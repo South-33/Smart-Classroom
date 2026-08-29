@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 from pathlib import Path
 
+from jetson.services import check_runtime_environment as runtime_environment
 from jetson.services.check_production_runtime import evaluate_runtime
 from jetson.services.check_runtime_environment import compare_environment
 
@@ -145,6 +146,24 @@ def test_runtime_environment_contract_compares_qualified_boundaries() -> None:
         "legacy distribution smartcampus-doorway" in failure
         for failure in compare_environment(actual, contract)
     )
+
+
+def test_runtime_environment_collects_the_contract_package_set(
+    monkeypatch,
+) -> None:
+    requested: list[str] = []
+
+    def fake_version(name: str) -> str:
+        requested.append(name)
+        return "1.0"
+
+    monkeypatch.setattr(runtime_environment, "_module_version", fake_version)
+    actual = runtime_environment.collect_environment(
+        package_names=("convex", "torch"),
+    )
+
+    assert requested[:2] == ["convex", "torch"]
+    assert actual["packages"] == {"convex": "1.0", "torch": "1.0"}
 
 
 def test_bringup_requires_qualified_gpu_stack() -> None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 import threading
@@ -11,7 +12,7 @@ import pytest
 import smartcampus.face.hosted_enrollment as hosted
 from smartcampus.face.hosted_enrollment import (
     HostedEnrollmentAlreadyClaimed,
-    HostedEnrollmentPuller,
+    HostedEnrollmentSync,
     _identity_payload,
     _is_source_backed_identity,
     process_uploaded_session,
@@ -522,48 +523,71 @@ def test_completed_session_renews_claim_before_cloud_and_local_commit(
     assert calls == ["claim", "renew", "replace", "complete", "local_save", "finalize"]
 
 
-def test_puller_checks_uploads_before_slow_identity_reconciliation(
+def test_reactive_puller_waits_for_subscription_updates_instead_of_polling(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls: list[str] = []
-    processed_results = iter([1, 0])
+    subscribed: list[tuple[str, dict[str, object]]] = []
+    synced = threading.Event()
 
-    def fake_poll(*_args, **_kwargs):
-        calls.append("poll")
-        return next(processed_results)
+    class Subscription:
+        def __init__(self, initial):
+            self.initial = initial
+            self.sent = False
+            self.closed = threading.Event()
 
-    def fake_sync(*_args, **_kwargs):
-        calls.append("sync")
+        def __iter__(self):
+            pytest.fail("reactive worker must use the non-blocking async iterator")
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            if not self.sent:
+                self.sent = True
+                return self.initial
+            while not self.closed.is_set():
+                await asyncio.sleep(0.01)
+            raise StopAsyncIteration
+
+        def unsubscribe(self):
+            self.closed.set()
+
+    class ReactiveClient:
+        def subscribe(self, path, args):
+            subscribed.append((path, args))
+            initial = {"identities": [], "deletions": []} if path.startswith("identitySync:") else []
+            return Subscription(initial)
+
+    class HttpClient:
+        def mutation(self, path, _args):
+            assert path == "enrollment:recoverExpiredProcessingClaimsForWorker"
+            return {"recovered": 0}
+
+    def fake_sync(*_args, cloud_snapshot=None, **_kwargs):
+        assert cloud_snapshot == {"identities": [], "deletions": []}
+        synced.set()
         return 0
 
-    monkeypatch.setattr(hosted, "poll_uploaded_sessions", fake_poll)
     monkeypatch.setattr(hosted, "sync_enrollment_identities", fake_sync)
-    runtime = SimpleNamespace(
-        inference_admission_lock=threading.RLock(),
-        system_resources=lambda: {"memory_pressure": "normal"},
-        has_active_inference_jobs=lambda: True,
-        active_face_embedder=lambda: object(),
-    )
-    puller = HostedEnrollmentPuller(
-        runtime=runtime,
+    sync = HostedEnrollmentSync(
+        runtime=SimpleNamespace(inference_admission_lock=threading.RLock()),
         convex_url="https://example.convex.cloud",
-        poll_seconds=2.0,
-        identity_sync_seconds=30.0,
+        worker_token="token",
+        subscription_client_factory=lambda _url: ReactiveClient(),
     )
+    sync.client = HttpClient()
 
-    assert puller.poll_once() == 1
-    assert calls == ["poll", "sync"]
-    assert puller.poll_once() == 0
-    assert calls == ["poll", "sync", "poll"]
+    sync.start()
+    assert synced.wait(1.0)
+    sync.stop()
 
-
-def test_identity_convergence_defaults_to_thirty_seconds() -> None:
-    puller = HostedEnrollmentPuller(
-        runtime=SimpleNamespace(),
-        convex_url="https://example.convex.cloud",
-    )
-
-    assert puller.identity_sync_seconds == 30.0
+    assert {path for path, _args in subscribed} == {
+        "enrollment:listUploadedSessionsForWorker",
+        "identitySync:snapshotForWorker",
+    }
+    queue_args = next(args for path, args in subscribed if path.startswith("enrollment:"))
+    assert queue_args == {"limit": 3, "workerToken": "token"}
+    assert sync.snapshot()["running"] is False
 
 
 def test_manual_retry_forces_recovery_of_a_stuck_processing_session() -> None:
@@ -574,14 +598,14 @@ def test_manual_retry_forces_recovery_of_a_stuck_processing_session() -> None:
             captured["path"] = path
             captured["args"] = args
 
-    puller = HostedEnrollmentPuller(
+    sync = HostedEnrollmentSync(
         runtime=SimpleNamespace(),
         convex_url="https://example.convex.cloud",
         worker_token="token",
     )
-    puller.client = Client()
+    sync.client = Client()
 
-    puller.retry_session("session-1")
+    sync.retry_session("session-1")
 
     assert captured == {
         "path": "enrollment:retrySessionForWorker",
@@ -643,14 +667,14 @@ def test_identity_enabled_control_updates_cloud_before_local_state() -> None:
             calls.append(("local", (backend, label, enabled))) or True
         )
     )
-    puller = HostedEnrollmentPuller(
+    sync = HostedEnrollmentSync(
         runtime=runtime,
         convex_url="https://example.convex.cloud",
         worker_token="token",
     )
-    puller.client = Client()
+    sync.client = Client()
 
-    puller.set_identity_enabled("adaface-test", "alice", False)
+    sync.set_identity_enabled("adaface-test", "alice", False)
 
     assert calls == [
         (

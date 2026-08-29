@@ -15,6 +15,7 @@
     "torch_version": "12.6"
   },
   "packages": {
+    "convex": "0.7.0",
     "insightface": "1.0.1",
     "lap": "0.5.13",
     "numpy": "1.26.4",

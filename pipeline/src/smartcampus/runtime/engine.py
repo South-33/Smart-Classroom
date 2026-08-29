@@ -603,7 +603,7 @@ class ProductionEngine:
             registry_lock=self._registry_lock,
             face_embedder=self.face_embedder,
             gpu_queue=self.gpu_queue,
-            poll_seconds=self.production_config.enrollment.poll_seconds,
+            retry_seconds=self.production_config.enrollment.retry_seconds,
             memory_warning_mib=self.production_config.resources.memory_warning_mib,
             memory_critical_mib=self.production_config.resources.memory_critical_mib,
         )

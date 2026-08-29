@@ -10,7 +10,7 @@ from .gpu_queue import EnrollmentEmbedderProxy, LowPriorityGpuQueue
 from ..face.backend_ids import backend_id_for_name
 from ..config import AppConfig
 from ..face.hosted_enrollment import (
-    HostedEnrollmentPuller,
+    HostedEnrollmentSync,
     _hosted_enrollment_env,
 )
 from ..face.identity import EnrollmentRegistry
@@ -41,10 +41,10 @@ class EdgeRuntimeAdapter:
         self.registry_path = registry_path
         self.enrollment_registry = registry
         self.enrollment_lock = registry_lock
-        # The puller holds this across a staged enrollment transaction.  Control
+        # The sync worker holds this across a staged enrollment transaction. Control
         # mutations take the same lock so they cannot be overwritten by a
         # commit based on an older staged store.  RLock is required because the
-        # puller and the runtime helpers intentionally nest this boundary.
+        # sync worker and the runtime helpers intentionally nest this boundary.
         self.inference_admission_lock = threading.RLock()
         self._embedder_proxy = embedder_proxy
         self.memory_warning_mib = memory_warning_mib
@@ -173,11 +173,11 @@ class EdgeEnrollmentService:
     def __init__(
         self,
         *,
-        puller: HostedEnrollmentPuller,
+        sync: HostedEnrollmentSync,
         runtime: EdgeRuntimeAdapter,
         gpu_queue: LowPriorityGpuQueue,
     ) -> None:
-        self.puller = puller
+        self.sync = sync
         self.runtime = runtime
         self.gpu_queue = gpu_queue
 
@@ -192,7 +192,7 @@ class EdgeEnrollmentService:
         registry_lock: threading.RLock,
         face_embedder: Any,
         gpu_queue: LowPriorityGpuQueue,
-        poll_seconds: float = 2.0,
+        retry_seconds: float = 2.0,
         memory_warning_mib: int = 1024,
         memory_critical_mib: int = 512,
         env_paths: list[Path] | None = None,
@@ -235,29 +235,29 @@ class EdgeEnrollmentService:
             memory_warning_mib=memory_warning_mib,
             memory_critical_mib=memory_critical_mib,
         )
-        puller = HostedEnrollmentPuller(
+        sync = HostedEnrollmentSync(
             runtime=runtime,
             convex_url=convex_url,
             worker_token=values.get("MODEL_WORKER_TOKEN"),
-            poll_seconds=poll_seconds,
+            retry_seconds=retry_seconds,
             limit=1,
             logger=lambda message: logger.info("%s", message),
         )
-        return cls(puller=puller, runtime=runtime, gpu_queue=gpu_queue)
+        return cls(sync=sync, runtime=runtime, gpu_queue=gpu_queue)
 
     def start(self) -> None:
         self._flush_local_tombstones()
-        self.puller.start()
+        self.sync.start()
 
     def close(self) -> None:
-        self.puller.stop()
+        self.sync.stop()
 
     def snapshot(self) -> dict[str, Any]:
-        return self.puller.snapshot()
+        return self.sync.snapshot()
 
     def delete_identity(self, embedding_backend: str, label: str) -> None:
         with self.runtime.inference_admission_lock:
-            self.puller.delete_identity(embedding_backend, label)
+            self.sync.delete_identity(embedding_backend, label)
 
     def rename_identity(
         self,
@@ -266,7 +266,7 @@ class EdgeEnrollmentService:
         new_label: str,
     ) -> None:
         with self.runtime.inference_admission_lock:
-            self.puller.rename_identity(embedding_backend, old_label, new_label)
+            self.sync.rename_identity(embedding_backend, old_label, new_label)
 
     def set_identity_enabled(
         self,
@@ -275,12 +275,12 @@ class EdgeEnrollmentService:
         enabled: bool,
     ) -> None:
         with self.runtime.inference_admission_lock:
-            self.puller.set_identity_enabled(embedding_backend, label, enabled)
+            self.sync.set_identity_enabled(embedding_backend, label, enabled)
 
     def retry(self, session_id: str) -> None:
         if not session_id.strip():
             raise ValueError("session_id is required")
-        self.puller.retry_session(session_id)
+        self.sync.retry_session(session_id)
 
     def _flush_local_tombstones(self) -> None:
         path = self.runtime.registry_path.with_name("identity_tombstones.json")
@@ -289,8 +289,8 @@ class EdgeEnrollmentService:
             labels = list((payload.get("labels") or {}).keys())
         except (FileNotFoundError, OSError, ValueError, TypeError):
             return
-        if not labels or not self.puller.worker_token:
+        if not labels or not self.sync.worker_token:
             return
         for label in labels:
-            self.puller.delete_identity(self.runtime._embedder_proxy.backend_id, str(label))
+            self.sync.delete_identity(self.runtime._embedder_proxy.backend_id, str(label))
         path.unlink(missing_ok=True)

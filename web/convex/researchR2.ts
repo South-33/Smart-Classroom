@@ -239,6 +239,7 @@ export const recordSourceMediaVerification = internalMutation({
 export const createFrameUploadUrls = action({
   args: {
     sessionId: v.id("researchEnrollmentSessions"),
+    workerToken: v.string(),
     frames: v.array(v.object({
       contentType: v.string(),
       poseBucket: v.optional(v.string()),
@@ -247,6 +248,7 @@ export const createFrameUploadUrls = action({
     })),
   },
   handler: async (ctx, args): Promise<UploadPlan> => {
+    requireWorkerToken(args.workerToken);
     if (!args.frames.length) throw new Error("At least one research frame is required");
     if (args.frames.length > MAX_RESEARCH_FRAMES) {
       throw new Error(`Research enrollment is limited to ${MAX_RESEARCH_FRAMES} curated frames`);

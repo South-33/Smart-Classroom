@@ -12,6 +12,7 @@ This is the project's AGENTS.md
 - There is one production inference implementation under `pipeline/src/smartcampus/`. Replay, previews, validation, and Jetson production must reuse it when claiming production equivalence.
 - Root `config.json` is the single production policy. Jetson-local TensorRT artifacts may be machine-specific, but tooling must not generate or preserve a second production config.
 - The production engine is the sole camera/model owner. Desktop UI, terminal UI, recorder, and telemetry are IPC clients.
+- Convex subscriptions inside the engine must use the async Python iterator; the synchronous iterator retains the GIL while waiting and freezes inference.
 - Keep both-camera production latest-only and bounded. Do not add FIFO backlog or intentionally wait across camera ticks to fill a larger batch.
 - Keep BLAS/OMP at one thread in the production engine unless a new Jetson validation run proves otherwise.
 - Capture writers must never block inference/capture. Treat camera-ring exhaustion as a fault signal, not a normal queueing mode.

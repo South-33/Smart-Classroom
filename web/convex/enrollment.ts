@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
+import { internalMutation, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { canReuseHostedEnrollmentSession } from "../src/enrollment/sessionPolicy";
 
@@ -154,27 +155,75 @@ export const listUploadedSessionsForWorker = query({
   args: {
     workerToken: v.string(),
     limit: v.optional(v.number()),
-    now: v.number(),
+    // Kept optional while older workers are rolled forward. New workers use a
+    // stable reactive subscription and do not send a changing clock value.
+    now: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     requireWorkerToken(args.workerToken);
     const limit = Math.max(1, Math.min(args.limit ?? 5, 20));
-    const uploaded = await ctx.db
+    return await ctx.db
       .query("enrollmentSessions")
       .withIndex("by_status", (q) => q.eq("status", "uploaded"))
       .order("asc")
       .take(limit);
-    if (uploaded.length >= limit) return uploaded;
+  },
+});
 
+export const releaseExpiredProcessingClaim = internalMutation({
+  args: {
+    sessionId: v.id("enrollmentSessions"),
+    claimId: v.string(),
+    processingStartedAt: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const session = await ctx.db.get(args.sessionId);
+    if (
+      !session
+      || session.status !== "processing"
+      || session.processingClaimId !== args.claimId
+      || session.processingStartedAt !== args.processingStartedAt
+    ) {
+      return { released: false };
+    }
+    const now = Date.now();
+    await ctx.db.patch(args.sessionId, {
+      status: "uploaded",
+      processingStartedAt: undefined,
+      processingClaimId: undefined,
+      updatedAt: now,
+      error: "Enrollment processing claim expired and was returned to the worker queue",
+    });
+    return { released: true };
+  },
+});
+
+export const recoverExpiredProcessingClaimsForWorker = mutation({
+  args: {
+    workerToken: v.string(),
+    now: v.number(),
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
     const staleBefore = args.now - PROCESSING_CLAIM_TIMEOUT_MS;
-    const staleProcessing = await ctx.db
+    const stale = await ctx.db
       .query("enrollmentSessions")
       .withIndex("by_status_processing_started_at", (q) =>
         q.eq("status", "processing").lt("processingStartedAt", staleBefore),
       )
       .order("asc")
-      .take(limit - uploaded.length);
-    return [...uploaded, ...staleProcessing];
+      .take(Math.max(1, Math.min(args.limit ?? 20, 100)));
+    for (const session of stale) {
+      await ctx.db.patch(session._id, {
+        status: "uploaded",
+        processingStartedAt: undefined,
+        processingClaimId: undefined,
+        updatedAt: args.now,
+        error: "Recovered an expired enrollment processing claim at worker startup",
+      });
+    }
+    return { recovered: stale.length };
   },
 });
 
@@ -362,6 +411,11 @@ export const claimUploadedSessionForWorker = mutation({
       error: undefined,
       latestRejectionReason: undefined,
     });
+    await ctx.scheduler.runAfter(
+      PROCESSING_CLAIM_TIMEOUT_MS,
+      internal.enrollment.releaseExpiredProcessingClaim,
+      { sessionId: args.sessionId, claimId, processingStartedAt: now },
+    );
     return { claimed: true, status: "processing", reclaimed };
   },
 });
@@ -388,6 +442,11 @@ export const renewProcessingClaimForWorker = mutation({
       processingStartedAt: now,
       updatedAt: now,
     });
+    await ctx.scheduler.runAfter(
+      PROCESSING_CLAIM_TIMEOUT_MS,
+      internal.enrollment.releaseExpiredProcessingClaim,
+      { sessionId: args.sessionId, claimId: args.claimId, processingStartedAt: now },
+    );
     return { renewed: true, status: "processing" };
   },
 });

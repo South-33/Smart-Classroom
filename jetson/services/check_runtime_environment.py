@@ -39,10 +39,7 @@ def _l4t_release(path: Path = L4T_RELEASE_PATH) -> str | None:
 def collect_environment(
     project_distribution: str = "smartcampus-edge",
     forbidden_distributions: tuple[str, ...] = (),
-) -> dict[str, Any]:
-    errors: dict[str, str] = {}
-    package_versions: dict[str, str | None] = {}
-    for name in (
+    package_names: tuple[str, ...] = (
         "insightface",
         "lap",
         "numpy",
@@ -53,7 +50,11 @@ def collect_environment(
         "torch",
         "torchvision",
         "ultralytics",
-    ):
+    ),
+) -> dict[str, Any]:
+    errors: dict[str, str] = {}
+    package_versions: dict[str, str | None] = {}
+    for name in package_names:
         try:
             package_versions[name] = _module_version(name)
         except Exception as exc:  # pragma: no cover - exercised on the Jetson
@@ -214,7 +215,8 @@ def main() -> int:
     project = project if isinstance(project, Mapping) else {}
     actual = collect_environment(
         str(project.get("distribution") or "smartcampus-edge"),
-        tuple(str(value) for value in contract.get("forbidden_distributions") or ())
+        tuple(str(value) for value in contract.get("forbidden_distributions") or ()),
+        tuple(str(value) for value in (contract.get("packages") or {}).keys()),
     )
     failures = compare_environment(actual, contract)
     report = {

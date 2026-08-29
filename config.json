@@ -217,7 +217,7 @@
     "max_height": 360
   },
   "enrollment": {
-    "poll_seconds": 2.0,
+    "retry_seconds": 2.0,
     "max_pending_sessions": 1
   },
   "passage": {

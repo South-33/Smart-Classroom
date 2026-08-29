@@ -237,6 +237,7 @@ def test_deploy_uses_only_canonical_layout_and_refreshes_services_before_hardwar
     assert "$RestartClients" not in deploy
     assert "$phaseCount = 7" in deploy
     assert "pip uninstall --disable-pip-version-check --quiet --yes smartcampus-doorway" in deploy
+    assert "pip install --disable-pip-version-check --quiet --only-binary=:all: convex==0.7.0" in deploy
     assert "pip install --disable-pip-version-check --quiet --no-build-isolation --no-deps --editable ." in deploy
     assert "check_production_runtime.py --wait-seconds 120" in deploy
     assert "check_bringup.py --concise" in deploy

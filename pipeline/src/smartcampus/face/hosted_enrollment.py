@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -90,11 +91,9 @@ def worker_args(token: str | None) -> dict[str, str]:
 
 _MAX_SYNC_EMBEDDINGS = 64
 _MAX_ENROLLMENT_FRAME_BYTES = 16 * 1024 * 1024
-_MAX_POLL_BACKOFF_SECONDS = 60.0
-_MAX_IDLE_POLL_SECONDS = 10.0
+_MAX_RETRY_BACKOFF_SECONDS = 60.0
 _MAX_PARALLEL_FRAME_DOWNLOADS = 3
 _PROCESSING_FRAME_VARIANT = "jpeg-max720-v1"
-_DEFAULT_IDENTITY_SYNC_SECONDS = 30.0
 
 
 class HostedEnrollmentTransportError(RuntimeError):
@@ -103,6 +102,16 @@ class HostedEnrollmentTransportError(RuntimeError):
 
 class HostedEnrollmentAlreadyClaimed(RuntimeError):
     """Another worker atomically claimed the uploaded session first."""
+
+
+def _create_reactive_convex_client(url: str):
+    try:
+        from convex import ConvexClient as ReactiveConvexClient
+    except ImportError as exc:
+        raise RuntimeError(
+            "Reactive Convex enrollment requires the pinned 'convex' Python package"
+        ) from exc
+    return ReactiveConvexClient(url)
 
 
 def _embedding_key(embedding: object) -> str:
@@ -246,15 +255,18 @@ def sync_enrollment_identities(
     client: ConvexHttpClient,
     runtime: EnrollmentRuntime,
     token: str | None,
+    *,
+    cloud_snapshot: dict[str, Any] | None = None,
 ) -> int:
     """Converge backend-specific matching templates without uploading raw enrollment media."""
     if not token:
         return 0
 
-    cloud_snapshot = client.query(
-        "identitySync:snapshotForWorker",
-        {"workerToken": token},
-    )
+    if cloud_snapshot is None:
+        cloud_snapshot = client.query(
+            "identitySync:snapshotForWorker",
+            {"workerToken": token},
+        )
     cloud_deletions = cloud_snapshot.get("deletions", [])
     deleted_keys = {
         (str(record["embeddingBackend"]), str(record["label"]))
@@ -1071,19 +1083,16 @@ def process_uploaded_session(
     return payload
 
 
-def poll_uploaded_sessions(
+def process_uploaded_sessions(
     client: ConvexHttpClient,
     runtime: EnrollmentRuntime,
     token: str | None,
-    limit: int,
+    sessions: list[dict[str, Any]],
     *,
     shared_embedder=None,
     allow_embedder_creation: bool = True,
 ) -> int:
-    sessions = client.query(
-        "enrollment:listUploadedSessionsForWorker",
-        {"limit": limit, "now": int(time.time() * 1000), **worker_args(token)},
-    )
+    """Process a bounded enrollment queue snapshot supplied by Convex."""
     processed = 0
     # Build the face embedder once for the whole batch to avoid reloading
     # SCRFD + AdaFace from disk/VRAM on every session (Jetson OOM risk).
@@ -1139,7 +1148,7 @@ def poll_uploaded_sessions(
                 except Exception as defer_exc:
                     # If the initial session query failed, it never left the
                     # uploaded state and retrySessionForWorker rejects it. It is
-                    # already eligible for the next poll in that case.
+                    # already eligible for the next subscription result in that case.
                     print(f"[convex-enrollment] {session_id} deferral check: {defer_exc}")
                 print(f"[convex-enrollment] {session_id} deferred: {exc}")
                 raise
@@ -1167,31 +1176,36 @@ def poll_uploaded_sessions(
     return processed
 
 
-class HostedEnrollmentPuller:
+class HostedEnrollmentSync:
     def __init__(
         self,
         *,
         runtime: EnrollmentRuntime,
         convex_url: str,
         worker_token: str | None = None,
-        poll_seconds: float = 2.0,
+        retry_seconds: float = 2.0,
         limit: int = 3,
         logger: Callable[[str], None] | None = None,
-        max_backoff_seconds: float = _MAX_POLL_BACKOFF_SECONDS,
-        identity_sync_seconds: float = _DEFAULT_IDENTITY_SYNC_SECONDS,
+        max_backoff_seconds: float = _MAX_RETRY_BACKOFF_SECONDS,
+        subscription_client_factory: Callable[[str], Any] | None = None,
     ) -> None:
         self.runtime = runtime
         self.convex_url = convex_url.rstrip("/")
         self.worker_token = worker_token
-        self.poll_seconds = max(0.5, float(poll_seconds))
-        self._max_idle_poll_seconds = max(self.poll_seconds, _MAX_IDLE_POLL_SECONDS)
-        self._idle_poll_seconds = self.poll_seconds
+        self.base_retry_seconds = max(0.5, float(retry_seconds))
         self.limit = max(1, int(limit))
         self.logger = logger or print
-        self.max_backoff_seconds = max(self.poll_seconds, float(max_backoff_seconds))
-        self.identity_sync_seconds = max(self.poll_seconds, float(identity_sync_seconds))
+        self.max_backoff_seconds = max(self.base_retry_seconds, float(max_backoff_seconds))
         self.client = ConvexHttpClient(self.convex_url)
+        self._subscription_client_factory = subscription_client_factory or _create_reactive_convex_client
         self._thread: threading.Thread | None = None
+        self._watch_threads: list[threading.Thread] = []
+        self._subscriptions: list[Any] = []
+        self._subscription_lock = threading.Lock()
+        self._work_condition = threading.Condition()
+        self._pending_sessions: list[dict[str, Any]] | None = None
+        self._sessions_generation = 0
+        self._pending_identity_snapshot: dict[str, Any] | None = None
         self._stop_event = threading.Event()
         self._state_lock = threading.Lock()
         self._running = False
@@ -1200,8 +1214,7 @@ class HostedEnrollmentPuller:
         self._last_processed_count = 0
         self._last_synced_identity_count = 0
         self._consecutive_failures = 0
-        self._retry_seconds = self.poll_seconds
-        self._next_identity_sync_at = 0.0
+        self._retry_seconds = self.base_retry_seconds
 
     @property
     def enabled(self) -> bool:
@@ -1217,7 +1230,7 @@ class HostedEnrollmentPuller:
                 "last_synced_identity_count": self._last_synced_identity_count,
                 "consecutive_failures": self._consecutive_failures,
                 "retry_seconds": self._retry_seconds,
-                "identity_sync_seconds": self.identity_sync_seconds,
+                "transport": "reactive",
                 "convex_url": self.convex_url,
             }
 
@@ -1252,14 +1265,15 @@ class HostedEnrollmentPuller:
             self._last_processed_count = 0
             self._last_synced_identity_count = 0
             self._consecutive_failures = 0
-            self._retry_seconds = self.poll_seconds
-            self._idle_poll_seconds = self.poll_seconds
-            self._next_identity_sync_at = 0.0
-        self._thread = threading.Thread(target=self._run, name="HostedEnrollmentPuller", daemon=True)
+            self._retry_seconds = self.base_retry_seconds
+        self._thread = threading.Thread(target=self._run, name="HostedEnrollmentSync", daemon=True)
         self._thread.start()
 
     def stop(self, timeout: float = 5.0) -> None:
         self._stop_event.set()
+        with self._work_condition:
+            self._work_condition.notify_all()
+        self._unsubscribe_all()
         thread = self._thread
         if thread is not None:
             thread.join(timeout=max(0.0, timeout))
@@ -1267,61 +1281,178 @@ class HostedEnrollmentPuller:
         with self._state_lock:
             self._running = False
 
-    def poll_once(self) -> int:
+    def _recover_expired_claims(self) -> None:
+        if not self.worker_token:
+            raise RuntimeError("MODEL_WORKER_TOKEN is required for Convex worker subscriptions")
+        for _ in range(10):
+            result = self.client.mutation(
+                "enrollment:recoverExpiredProcessingClaimsForWorker",
+                {
+                    "workerToken": self.worker_token,
+                    "now": int(time.time() * 1000),
+                    "limit": 100,
+                },
+            )
+            recovered = int((result or {}).get("recovered", 0))
+            if recovered < 100:
+                return
+        raise RuntimeError("Expired enrollment claim recovery exceeded 1,000 sessions")
+
+    def _watch_query(
+        self,
+        path: str,
+        args: dict[str, Any],
+        on_update: Callable[[Any], None],
+    ) -> None:
+        asyncio.run(self._watch_query_async(path, args, on_update))
+
+    async def _watch_query_async(
+        self,
+        path: str,
+        args: dict[str, Any],
+        on_update: Callable[[Any], None],
+    ) -> None:
+        # convex-py's synchronous subscription iterator blocks in Rust while
+        # retaining the Python GIL. In an in-process Jetson worker that freezes
+        # inference after the initial value. The async iterator releases the
+        # interpreter while it waits for the next reactive result.
+        reactive_client = self._subscription_client_factory(self.convex_url)
+        retry_seconds = self.base_retry_seconds
+        while not self._stop_event.is_set():
+            subscription = None
+            try:
+                subscription = reactive_client.subscribe(path, args)
+                with self._subscription_lock:
+                    self._subscriptions.append(subscription)
+                async for value in subscription:
+                    if self._stop_event.is_set():
+                        return
+                    on_update(value)
+                    retry_seconds = self.base_retry_seconds
+                if not self._stop_event.is_set():
+                    raise HostedEnrollmentTransportError(f"Convex subscription {path} ended")
+            except Exception as exc:
+                if self._stop_event.is_set():
+                    return
+                error = f"{type(exc).__name__}: {exc}"
+                with self._state_lock:
+                    previous_error = self._last_error
+                    self._last_error = error
+                    self._last_result = "error"
+                    self._consecutive_failures += 1
+                    self._retry_seconds = retry_seconds
+                    failures = self._consecutive_failures
+                if previous_error != error or failures == 1 or failures & (failures - 1) == 0:
+                    self.logger(
+                        f"[convex-enrollment] subscription {path} failed ({error}); "
+                        f"retrying in {retry_seconds:g}s"
+                    )
+                await asyncio.sleep(retry_seconds)
+                retry_seconds = min(self.max_backoff_seconds, retry_seconds * 2)
+            finally:
+                if subscription is not None:
+                    with self._subscription_lock:
+                        if subscription in self._subscriptions:
+                            self._subscriptions.remove(subscription)
+                    try:
+                        subscription.unsubscribe()
+                    except Exception:
+                        pass
+
+    def _queue_sessions(self, value: Any) -> None:
+        sessions = [dict(item) for item in (value or [])]
+        with self._work_condition:
+            self._pending_sessions = sessions
+            self._sessions_generation += 1
+            self._work_condition.notify_all()
+        with self._state_lock:
+            self._last_error = None
+            self._consecutive_failures = 0
+
+    def _queue_identity_snapshot(self, value: Any) -> None:
+        snapshot = dict(value or {})
+        with self._work_condition:
+            self._pending_identity_snapshot = snapshot
+            self._work_condition.notify_all()
+        with self._state_lock:
+            self._last_error = None
+            self._consecutive_failures = 0
+
+    def _start_watchers(self) -> None:
+        token_args = worker_args(self.worker_token)
+        specs = [
+            (
+                "enrollment:listUploadedSessionsForWorker",
+                {"limit": self.limit, **token_args},
+                self._queue_sessions,
+                "ConvexEnrollmentQueue",
+            ),
+            (
+                "identitySync:snapshotForWorker",
+                token_args,
+                self._queue_identity_snapshot,
+                "ConvexIdentitySnapshot",
+            ),
+        ]
+        self._watch_threads = [
+            threading.Thread(
+                target=self._watch_query,
+                args=(path, args, callback),
+                name=name,
+                daemon=True,
+            )
+            for path, args, callback, name in specs
+        ]
+        for thread in self._watch_threads:
+            thread.start()
+
+    def _unsubscribe_all(self) -> None:
+        with self._subscription_lock:
+            subscriptions = list(self._subscriptions)
+        for subscription in subscriptions:
+            try:
+                subscription.unsubscribe()
+            except Exception:
+                pass
+
+    def _join_watchers(self) -> None:
+        self._unsubscribe_all()
+        for thread in self._watch_threads:
+            thread.join(timeout=2.0)
+        self._watch_threads = []
+
+    def _process_subscribed_sessions(self, sessions: list[dict[str, Any]]) -> int | None:
+        """Return None when local resource state requires a later retry."""
         with self.runtime.inference_admission_lock:
             resources = self.runtime.system_resources()
             memory_pressure = resources.get("memory_pressure")
             live_run = self.runtime.has_active_inference_jobs()
             live_embedder = self.runtime.active_face_embedder()
-            # A warning blocks creation of another GPU stack, but a live run
-            # lends this worker its already-resident, lock-protected embedder.
-            # Enrollment then uses bounded low-priority B2 work on that owner,
-            # so only genuinely critical pressure should defer it.
             if memory_pressure == "critical" or (
                 memory_pressure == "warning" and live_embedder is None
             ):
                 with self._state_lock:
                     self._last_result = "waiting_for_memory"
-                return 0
-
-            # The production engine can start enrollment sync before the live
-            # face owner is ready. Creating a temporary face stack in that
-            # window leaves too little unified memory for the live stack, even
-            # if the temporary Python object is later collected.
+                return None
             if live_embedder is None and (live_run or is_jetson()):
                 with self._state_lock:
                     self._last_result = "waiting_for_live_run"
-                return 0
-
+                return None
             if live_run:
-                processed = poll_uploaded_sessions(
+                return process_uploaded_sessions(
                     self.client,
                     self.runtime,
                     self.worker_token,
-                    1,
+                    sessions[:1],
                     shared_embedder=live_embedder,
                     allow_embedder_creation=False,
                 )
-            else:
-                processed = poll_uploaded_sessions(
-                    self.client,
-                    self.runtime,
-                    self.worker_token,
-                    self.limit,
-                )
-
-            synced = 0
-            now = time.monotonic()
-            if processed or now >= self._next_identity_sync_at:
-                synced = sync_enrollment_identities(
-                    self.client,
-                    self.runtime,
-                    self.worker_token,
-                )
-                self._next_identity_sync_at = now + self.identity_sync_seconds
-        with self._state_lock:
-            self._last_synced_identity_count = synced
-        return processed
+            return process_uploaded_sessions(
+                self.client,
+                self.runtime,
+                self.worker_token,
+                sessions,
+            )
 
     def delete_identity(self, embedding_backend: str, label: str) -> None:
         if not self.worker_token:
@@ -1402,11 +1533,44 @@ class HostedEnrollmentPuller:
         )
 
     def _run(self) -> None:
-        self.logger("[convex-enrollment] sync worker started")
+        self.logger("[convex-enrollment] reactive sync worker started")
         try:
+            self._recover_expired_claims()
+            self._start_watchers()
             while not self._stop_event.is_set():
+                with self._work_condition:
+                    while (
+                        self._pending_sessions is None
+                        and self._pending_identity_snapshot is None
+                        and not self._stop_event.is_set()
+                    ):
+                        self._work_condition.wait()
+                    if self._stop_event.is_set():
+                        break
+                    sessions = self._pending_sessions
+                    sessions_generation = self._sessions_generation
+                    identity_snapshot = self._pending_identity_snapshot
+                    self._pending_sessions = None
+                    self._pending_identity_snapshot = None
+
                 try:
-                    processed = self.poll_once()
+                    processed = 0
+                    deferred = False
+                    if sessions:
+                        session_result = self._process_subscribed_sessions(sessions)
+                        if session_result is None:
+                            deferred = True
+                        else:
+                            processed = session_result
+                    synced = 0
+                    if identity_snapshot is not None:
+                        with self.runtime.inference_admission_lock:
+                            synced = sync_enrollment_identities(
+                                self.client,
+                                self.runtime,
+                                self.worker_token,
+                                cloud_snapshot=identity_snapshot,
+                            )
                 except Exception as exc:
                     error = f"{type(exc).__name__}: {exc}"
                     with self._state_lock:
@@ -1415,7 +1579,7 @@ class HostedEnrollmentPuller:
                         failures = self._consecutive_failures
                         retry_seconds = min(
                             self.max_backoff_seconds,
-                            self.poll_seconds * (2 ** min(failures - 1, 10)),
+                            self.base_retry_seconds * (2 ** min(failures - 1, 10)),
                         )
                         self._last_error = error
                         self._last_result = "error"
@@ -1423,33 +1587,45 @@ class HostedEnrollmentPuller:
                         self._retry_seconds = retry_seconds
                     if previous_error != error or failures == 1 or failures & (failures - 1) == 0:
                         self.logger(
-                            f"[convex-enrollment] poll failed ({error}); retrying in "
+                            f"[convex-enrollment] reactive work failed ({error}); retrying in "
                             f"{retry_seconds:g}s (failure {failures})"
                         )
                     self._stop_event.wait(retry_seconds)
+                    with self._work_condition:
+                        if sessions and self._sessions_generation == sessions_generation:
+                            self._pending_sessions = sessions
+                        if identity_snapshot is not None and self._pending_identity_snapshot is None:
+                            self._pending_identity_snapshot = identity_snapshot
+                        self._work_condition.notify_all()
                     continue
 
                 with self._state_lock:
                     recovered_failures = self._consecutive_failures
                     self._last_error = None
                     self._consecutive_failures = 0
-                    self._retry_seconds = self.poll_seconds
+                    self._retry_seconds = self.base_retry_seconds
                     if self._last_result not in {"waiting_for_live_run", "waiting_for_memory"}:
-                        self._last_result = "processed" if processed > 0 else "idle"
+                        self._last_result = "processed" if processed > 0 else "subscribed"
                     self._last_processed_count = processed
+                    self._last_synced_identity_count = synced
                 if recovered_failures:
                     self.logger(
-                        f"[convex-enrollment] sync recovered after {recovered_failures} failed poll(s)"
+                        f"[convex-enrollment] sync recovered after {recovered_failures} failure(s)"
                     )
-                if processed == 0:
-                    wait_seconds = self._idle_poll_seconds
-                    self._idle_poll_seconds = min(
-                        self._max_idle_poll_seconds,
-                        max(self.poll_seconds, self._idle_poll_seconds * 2),
-                    )
-                    self._stop_event.wait(wait_seconds)
-                else:
-                    self._idle_poll_seconds = self.poll_seconds
+                if deferred:
+                    self._stop_event.wait(self.base_retry_seconds)
+                    with self._work_condition:
+                        if sessions and self._sessions_generation == sessions_generation:
+                            self._pending_sessions = sessions
+                            self._work_condition.notify_all()
+        except Exception as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            with self._state_lock:
+                self._last_error = error
+                self._last_result = "error"
+            self.logger(f"[convex-enrollment] reactive sync stopped: {error}")
         finally:
+            self._stop_event.set()
+            self._join_watchers()
             with self._state_lock:
                 self._running = False

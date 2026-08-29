@@ -20,12 +20,14 @@ function optionalMetadata(value: string | undefined, field: string): string | un
 
 export const createSession = mutation({
   args: {
+    workerToken: v.string(),
     participantLabel: v.string(),
     sourceName: v.optional(v.string()),
     deviceLabel: v.optional(v.string()),
     targetCount: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
     const participantLabel = args.participantLabel.trim();
     if (!participantLabel || participantLabel.length > MAX_LABEL_LENGTH) {
       throw new Error(`Participant label must be 1-${MAX_LABEL_LENGTH} characters`);
@@ -54,8 +56,9 @@ export const createSession = mutation({
 });
 
 export const getSession = query({
-  args: { sessionId: v.id("researchEnrollmentSessions") },
+  args: { sessionId: v.id("researchEnrollmentSessions"), workerToken: v.string() },
   handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
     const session = await ctx.db.get(args.sessionId);
     if (!session) return null;
     const benchmark = await ctx.db
@@ -80,8 +83,9 @@ export const getSession = query({
 });
 
 export const getBenchmark = query({
-  args: { sessionId: v.id("researchEnrollmentSessions") },
+  args: { sessionId: v.id("researchEnrollmentSessions"), workerToken: v.string() },
   handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.status !== "completed") return null;
     const benchmark = await ctx.db
@@ -147,6 +151,7 @@ export const getSessionForWorker = query({
 export const markFramesUploaded = mutation({
   args: {
     sessionId: v.id("researchEnrollmentSessions"),
+    workerToken: v.string(),
     frames: v.array(v.object({
       objectKey: v.string(),
       sizeBytes: v.number(),
@@ -154,6 +159,7 @@ export const markFramesUploaded = mutation({
     })),
   },
   handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Research enrollment session not found");
     if (session.status !== "created" && session.status !== "uploading") {
