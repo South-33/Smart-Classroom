@@ -534,6 +534,13 @@ def _inside_observation(
     )
     if inside is None or inside.get("frame_index") is None:
         return None
+    detector_signal = inside.get("detector_signal")
+    if (
+        isinstance(detector_signal, dict)
+        and detector_signal.get("enabled") is True
+        and detector_signal.get("usable") is False
+    ):
+        return None
     tracks = inside.get("tracks") or []
     live_named = {
         str(track.get("label") or "").strip()

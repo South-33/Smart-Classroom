@@ -16,6 +16,7 @@ import json
 import math
 from pathlib import Path
 import time
+from types import SimpleNamespace
 from typing import Any, Mapping, Sequence
 
 import numpy as np
@@ -345,6 +346,7 @@ def process_model_batch(
     detector_frames: Sequence[np.ndarray] | None = None,
     recognition_scheduler: RecognitionWorkScheduler | None = None,
     trace_timeline: bool = False,
+    inference_enabled: Sequence[bool] | None = None,
 ) -> ProcessedModelBatch:
     """Run one shared observation/model batch.
 
@@ -366,8 +368,95 @@ def process_model_batch(
         raise ValueError("model batch inputs must have equal lengths")
     if detector_frames is not None and len(detector_frames) != count:
         raise ValueError("detector_frames must match model batch length")
+    if inference_enabled is not None and len(inference_enabled) != count:
+        raise ValueError("inference_enabled must match model batch length")
     if count == 0:
         return ProcessedModelBatch([], [], [], 0.0, 0.0, 0.0, 0.0)
+
+    enabled = (
+        [True] * count
+        if inference_enabled is None
+        else [bool(value) for value in inference_enabled]
+    )
+    if not all(enabled):
+        active = [index for index, value in enumerate(enabled) if value]
+        if not active:
+            tracker.last_predict_ms = 0.0
+            tracker.last_predict_breakdown_ms = {}
+            tracker.last_predict_timeline = None
+            tracker.last_pose_decode_ms = 0.0
+            tracker.last_tracking_ms = 0.0
+        active_result = process_model_batch(
+            tracker,
+            [frames[index] for index in active],
+            [stream_indices[index] for index in active],
+            [recognition_pipelines[index] for index in active],
+            face_embedder,
+            [frame_indices[index] for index in active],
+            [timestamps_ms[index] for index in active],
+            detector_frames=(
+                None
+                if detector_frames is None
+                else [detector_frames[index] for index in active]
+            ),
+            recognition_scheduler=recognition_scheduler,
+            trace_timeline=trace_timeline,
+        )
+        active_by_index = {source: output for output, source in enumerate(active)}
+        tracked: list[Any] = []
+        prepared: list[PreparedRecognition] = []
+        snapshots: list[list[RecognitionSnapshot]] = []
+        for index in range(count):
+            output = active_by_index.get(index)
+            if output is not None:
+                tracked.append(active_result.tracked[output])
+                prepared.append(active_result.prepared[output])
+                snapshots.append(active_result.snapshots[output])
+                continue
+            tracked.append(SimpleNamespace(person_tracks=[], auxiliary_detections=()))
+            prepared.append(
+                PreparedRecognition(
+                    frame_index=int(frame_indices[index]),
+                    timestamp_ms=float(timestamps_ms[index]),
+                    tracks=[],
+                    labels={},
+                    candidates=[],
+                    started_at=time.perf_counter(),
+                    scrfd_ms=0.0,
+                    quality_ms=0.0,
+                )
+            )
+            snapshots.append([])
+
+        for name in (
+            "last_tracking_ms_by_stream",
+            "last_detection_counts",
+            "last_detection_records",
+            "last_tracker_state_counts",
+        ):
+            values = list(getattr(tracker, name, ()))
+            empty: Any = (
+                []
+                if name == "last_detection_records"
+                else (0, 0)
+                if name == "last_tracker_state_counts"
+                else 0
+            )
+            expanded = [empty for _ in range(count)]
+            for output, source in enumerate(active):
+                if output < len(values):
+                    expanded[source] = values[output]
+            setattr(tracker, name, tuple(expanded))
+        return ProcessedModelBatch(
+            tracked=tracked,
+            prepared=prepared,
+            snapshots=snapshots,
+            tracker_ms=active_result.tracker_ms,
+            prepare_ms=active_result.prepare_ms,
+            adaface_ms=active_result.adaface_ms,
+            matching_ms=active_result.matching_ms,
+            timeline=active_result.timeline,
+        )
 
     timeline: dict[str, dict[str, object]] | None = {} if trace_timeline else None
 

@@ -108,6 +108,7 @@ Thirty FPS cadence and motion-safe exposure are different constraints. A camera 
 ## Durable measurements
 
 - ELP fresh-frame rate stayed about 29.8 FPS through shutter `313`. At `500, 1000, 2000, 3130, 5000`, it fell to about `19.8, 9.9, 5.0, 3.2, 2.0 FPS`. This matches the 100 us exposure-unit interpretation.
+- The ELP can retain the roughly 10 FPS timing state after dynamic framerate or aperture-priority experiments even when manual shutter reads back at `200`. Re-enabling Adaptive reopens only the inside capture, reapplies its configured manual controls, and requests a fresh 30 FPS negotiation; the outside camera is not restarted.
 - B0497 fresh-frame rate stayed about 29.9 FPS across the checked shutter range, including values far above the production ceiling. Its brightness response flattened at high values, which points to firmware or sensor clamping.
 - Raising capture rate does not shorten a manually selected exposure. It only asks for more frames and adds USB and decode work.
 - Exposure metering samples a sparse region from the original camera frame. It does not resize or copy the whole 1920x1080 image.

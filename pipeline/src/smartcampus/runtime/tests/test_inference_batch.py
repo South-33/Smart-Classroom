@@ -110,6 +110,26 @@ def test_shared_batch_path_does_not_call_embedder_for_empty_candidate_batch() ->
     ]
 
 
+def test_dark_stream_skips_detector_and_recognition_without_blocking_peer() -> None:
+    events: list[str] = []
+    result = process_model_batch(
+        _Tracker(events),
+        [np.zeros((2, 2, 3), dtype=np.uint8), np.full((2, 2, 3), 80, dtype=np.uint8)],
+        [0, 1],
+        [_Pipeline(events, 1), _Pipeline(events, 1)],
+        _Embedder(events),
+        [1, 1],
+        [10.0, 10.0],
+        inference_enabled=[False, True],
+    )
+
+    assert events == ["track:1:[1]", "prepare:1:10.0", "embed:1", "resolve:1"]
+    assert result.tracked[0].person_tracks == []
+    assert result.prepared[0].tracks == []
+    assert result.snapshots[0] == []
+    assert len(result.prepared[1].candidates) == 1
+
+
 def test_recognition_budget_rotates_one_attempt_across_camera_streams() -> None:
     events: list[str] = []
     scheduler = RecognitionWorkScheduler(max_face_attempts_per_batch=1)

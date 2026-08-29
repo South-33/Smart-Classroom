@@ -35,6 +35,7 @@ def status(
     live_known: tuple[str, ...] = (),
     ledger_total: int = 0,
     ledger_named: tuple[str, ...] = (),
+    detector_usable: bool = True,
 ):
     tracks = [
         {
@@ -51,6 +52,7 @@ def status(
                 "camera": {"role": "inside_cam"},
                 "frame_index": 10,
                 "tracks": tracks,
+                "detector_signal": {"enabled": True, "usable": detector_usable},
             }
         },
         "passage": {
@@ -106,6 +108,18 @@ def test_inactive_room_shuts_down_once_after_timeout(tmp_path) -> None:
     assert controller.actions == shutdown_actions()
     assert room.snapshot()["has_saved_room_state"] is True
     assert room.snapshot()["state"] == "access inactive — room switched off"
+
+
+def test_dark_inside_camera_pauses_instead_of_starting_empty_countdown(tmp_path) -> None:
+    current = {"value": status(detector_usable=False)}
+    controller = FakeController()
+    room = automation(tmp_path, controller, current, empty_minutes=0)
+
+    room.tick(now=0)
+    room.tick(now=10)
+
+    assert controller.actions == []
+    assert room.snapshot()["state"] == "camera unavailable — automation paused"
 
 
 def test_lights_and_ac_use_separate_empty_room_deadlines(tmp_path) -> None:

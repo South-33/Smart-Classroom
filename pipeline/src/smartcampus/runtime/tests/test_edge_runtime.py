@@ -61,6 +61,58 @@ def test_exposure_resyncs_once_per_capture_state() -> None:
     assert len(synced) == 2
 
 
+def test_enabling_adaptive_restarts_only_inside_capture() -> None:
+    events: list[object] = []
+    engine = ProductionEngine(
+        config_path=Path("config.json"),
+        registry_path=Path("registry.json"),
+    )
+    engine.streams = {
+        "A": SimpleNamespace(
+            profile=SimpleNamespace(role="inside_cam"),
+            capture=SimpleNamespace(
+                restart_count=0,
+                reconnect_count=0,
+                restart=lambda: events.append("restart"),
+            ),
+            exposure=SimpleNamespace(
+                set_enabled=lambda value: events.append(("enabled", value)),
+                sync_from_device=lambda: events.append("sync"),
+            ),
+            exposure_capture_state=None,
+        )
+    }
+
+    result = engine._dispatch_control(
+        ControlRequest.create("camera.exposure.set_enabled", {"slot_id": "A", "enabled": True})
+    )
+
+    assert events == [("enabled", False), "restart", "sync", ("enabled", True)]
+    assert result == {"slot_id": "A", "enabled": True, "capture_restarted": True}
+
+
+def test_enabling_adaptive_does_not_restart_outside_capture() -> None:
+    events: list[object] = []
+    engine = ProductionEngine(
+        config_path=Path("config.json"),
+        registry_path=Path("registry.json"),
+    )
+    engine.streams = {
+        "B": SimpleNamespace(
+            profile=SimpleNamespace(role="outside_cam"),
+            capture=SimpleNamespace(restart=lambda: events.append("restart")),
+            exposure=SimpleNamespace(set_enabled=lambda value: events.append(("enabled", value))),
+        )
+    }
+
+    result = engine._dispatch_control(
+        ControlRequest.create("camera.exposure.set_enabled", {"slot_id": "B", "enabled": True})
+    )
+
+    assert events == [("enabled", True)]
+    assert result == {"slot_id": "B", "enabled": True, "capture_restarted": False}
+
+
 def test_preview_overlay_control_is_part_of_the_ipc_contract() -> None:
     request = ControlRequest.create(
         "preview.overlay.set", {"name": "pose", "enabled": False}
@@ -221,6 +273,9 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert not hasattr(config.app, "guest_memory")
     assert not hasattr(config.app, "liveness")
     assert config.engine.pair_rate_fraction == 1.0
+    assert config.engine.inside_detector_reject_luma == 18.0
+    assert config.engine.inside_detector_resume_luma == 24.0
+    assert config.engine.inside_detector_signal_frames == 3
     assert config.recognition.face_path_mode == "pose"
     assert config.recognition.pose_calibration_path is None
     assert config.recognition.pose_max_nose_offset_ratio == 0.58
@@ -238,6 +293,19 @@ def test_production_config_rejects_single_hit_spoof_policy(tmp_path: Path) -> No
     path.write_text(json.dumps(payload), encoding="utf-8")
 
     with pytest.raises(ValueError, match="confirm_spoof_hits"):
+        load_production_config(path)
+
+
+def test_production_config_rejects_inverted_detector_signal_hysteresis(
+    tmp_path: Path,
+) -> None:
+    payload = _production_payload()
+    payload["engine"]["inside_detector_reject_luma"] = 30
+    payload["engine"]["inside_detector_resume_luma"] = 20
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="resume_luma"):
         load_production_config(path)
 
 
@@ -899,6 +967,38 @@ def test_capture_worker_frame_index_survives_child_sequence_reset() -> None:
 
     assert first_reader_indices == [0, 1, 2]
     assert restarted_reader_indices == [3, 4]
+
+
+def test_capture_worker_restart_waits_for_reopened_reader_to_be_ready() -> None:
+    worker = CaptureWorker(
+        "A",
+        SimpleNamespace(index=0),
+        {},
+        LatestFrameScheduler(("A",), {"A": 30.0}),
+        threading.Event(),
+        1.0,
+    )
+    replacement = SimpleNamespace(is_alive=lambda: True)
+
+    class Previous:
+        @staticmethod
+        def is_alive() -> bool:
+            return True
+
+        @staticmethod
+        def stop() -> None:
+            with worker._reader_lock:
+                worker._reader = replacement
+            with worker._state_lock:
+                worker._ready_generation += 1
+
+    worker._reader = Previous()
+    worker._ready_generation = 1
+
+    worker.restart(timeout=1.0)
+
+    assert worker.restart_count == 1
+    assert worker._reader is replacement
 
 
 def test_engine_can_publish_starting_status_before_config_is_loaded(

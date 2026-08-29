@@ -30,6 +30,8 @@ The inside pose gate belongs after tracking. Filtering people before the tracker
 
 The inside direct pose gate requires the tracked box to reach the bottom ~1% of the image (`bbox.bottom / frame_height >= 0.99`). A rear person is also eligible only when its box directly intersects the top 25% of one of those bottom-edge boxes. Side/top clipping alone is not enough, and expansion is never transitive, so a chain of boxes cannot pull the room into pose processing.
 
+Before YOLO, the inside stream uses a bounded sparse-luma health gate with hysteresis. Three frames below luma `18` suppress detector, tracker, recognition, and passage observations for that camera; three frames at or above `24` restore them. Preview and adaptive metering continue, the outside stream remains eligible, and a suppressed frame never advances the inside tracker with synthetic empty evidence. Room power treats the suppressed inside stream as unavailable and pauses rather than starting an empty-room countdown.
+
 Detector side `640` is intentional. `608` lost the rear overlap track.
 
 ### Tracking is YOLO-only and fail-closed

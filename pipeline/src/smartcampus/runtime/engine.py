@@ -29,6 +29,7 @@ from .ipc_contracts import ControlRequest, status_document
 from .control_ipc import ControlServer
 from .enrollment import EdgeEnrollmentService
 from .gpu_queue import LowPriorityGpuQueue
+from .frame_signal import FrameSignalGate
 from .attendance import AttendanceStore
 from .runtime_metrics import MetricSet, RollingMetric, RollingRate
 from ..passage.logic import (
@@ -81,6 +82,7 @@ class StreamRuntime:
     recognition: RecognitionPipeline
     recognition_face_embedder: Any
     exposure: AdaptiveExposureController
+    signal_gate: FrameSignalGate | None = None
     processed_rate: RollingRate = field(default_factory=RollingRate)
     latest_snapshots: list[RecognitionSnapshot] = field(default_factory=list)
     latest_frame_index: int = -1
@@ -147,6 +149,8 @@ class CaptureWorker:
         self.ready = threading.Event()
         self._reader: CameraReaderProcess | None = None
         self._reader_lock = threading.Lock()
+        self._restart_lock = threading.Lock()
+        self._restart_requested = threading.Event()
         self._state_lock = threading.Lock()
         self._thread = threading.Thread(
             target=self._run,
@@ -160,6 +164,7 @@ class CaptureWorker:
         )
         self.restart_count = 0
         self.reconnect_count = 0
+        self._ready_generation = 0
         self._next_frame_index = 0
         self.last_error: str | None = None
         self.capture_info: dict[str, Any] = {}
@@ -191,6 +196,34 @@ class CaptureWorker:
     ) -> int | float:
         return self._require_reader().write_control(name, value, trusted=trusted)
 
+    def restart(self, *, timeout: float = 15.0) -> None:
+        """Reopen this camera without restarting the engine or its peer."""
+
+        with self._restart_lock:
+            previous = self._require_reader()
+            with self._state_lock:
+                previous_generation = self._ready_generation
+            self._restart_requested.set()
+            self.scheduler.set_slot_state(self.slot_id, "down")
+            with self._state_lock:
+                self.restart_count += 1
+            previous.stop()
+            deadline = time.monotonic() + max(1.0, float(timeout))
+            while time.monotonic() < deadline and not self.stop_event.is_set():
+                with self._reader_lock:
+                    current = self._reader
+                with self._state_lock:
+                    ready = self._ready_generation > previous_generation
+                if (
+                    ready
+                    and current is not None
+                    and current is not previous
+                    and current.is_alive()
+                ):
+                    return
+                time.sleep(0.05)
+        raise TimeoutError(f"Camera {self.slot_id} did not recover after restart")
+
     def _allocate_frame_index(self) -> int:
         frame_index = self._next_frame_index
         self._next_frame_index += 1
@@ -220,6 +253,7 @@ class CaptureWorker:
                 with self._state_lock:
                     self.capture_info = capture_info
                     self.last_error = None
+                    self._ready_generation += 1
                 self.ready.set()
                 backoff = 0.25
                 sequence = -1
@@ -280,6 +314,9 @@ class CaptureWorker:
                         raise
                     self._merge_child_metrics(reader)
                 if not self.stop_event.is_set():
+                    if self._restart_requested.is_set():
+                        self._restart_requested.clear()
+                        continue
                     error = reader.check_error()
                     raise RuntimeError(error or "Camera process exited")
             except Exception as exc:
@@ -668,6 +705,15 @@ class ProductionEngine:
                 recognition=recognition,
                 recognition_face_embedder=recognition_face_embedder,
                 exposure=exposure,
+                signal_gate=(
+                    FrameSignalGate(
+                        reject_below=self.production_config.engine.inside_detector_reject_luma,
+                        resume_above=self.production_config.engine.inside_detector_resume_luma,
+                        consecutive_frames=self.production_config.engine.inside_detector_signal_frames,
+                    )
+                    if str(profile.role).strip().lower() == "inside_cam"
+                    else None
+                ),
             )
 
         self.preview = PreviewPublisher(
@@ -786,6 +832,11 @@ class ProductionEngine:
             self._inflight_packets = packets
             batch_started = time.perf_counter()
             stream_indices = [SLOT_IDS.index(packet.slot_id) for packet in packets]
+            inference_enabled = [
+                True if self.streams[packet.slot_id].signal_gate is None
+                else self.streams[packet.slot_id].signal_gate.observe(packet.frame)
+                for packet in packets
+            ]
             # Capture current batch facts without retaining frames. The status
             # thread adds the diagnostic digest so JSON and SHA-256 work never
             # competes with fresh camera inference.
@@ -812,6 +863,7 @@ class ProductionEngine:
                     packet.detector_frame if packet.detector_frame is not None else packet.frame
                     for packet in packets
                 ],
+                inference_enabled=inference_enabled,
             )
             model_ms = (time.perf_counter() - model_started) * 1000.0
             # YOLO must describe model prediction only. track_frames also
@@ -1020,7 +1072,13 @@ class ProductionEngine:
                 "batch_recording_hotpath_ms",
                 batch_recording_hotpath_ms,
             )
-            passage_ms = self._service_passage(prepared)
+            passage_ms = self._service_passage(
+                [
+                    item
+                    for item, enabled in zip(prepared, inference_enabled, strict=True)
+                    if enabled
+                ]
+            )
             self._release_inflight_packets()
             batch_total_ms = (time.perf_counter() - batch_started) * 1000.0
             batch_accounted_ms = (
@@ -1481,6 +1539,11 @@ class ProductionEngine:
                 # payload serialization is status work rather than inference
                 # work. Avoid rebuilding the telemetry dataclass every 30 FPS.
                 "exposure": stream.exposure.telemetry(),
+                "detector_signal": (
+                    {"enabled": False, "usable": True}
+                    if stream.signal_gate is None
+                    else stream.signal_gate.payload()
+                ),
                 "preview_frame_index": (
                     -1
                     if self.preview is None
@@ -1770,8 +1833,27 @@ class ProductionEngine:
                 }
             if request.action == "camera.exposure.set_enabled":
                 enabled = bool(params.get("enabled"))
+                recovered_capture = False
+                if enabled and str(stream.profile.role).strip().lower() == "inside_cam":
+                    # The ELP can retain a 10 FPS timing state after aperture
+                    # priority or dynamic-framerate experiments even when the
+                    # shutter control reads back at its safe manual value.
+                    # Reopening only this reader reapplies the configured
+                    # manual controls and renegotiates the 30 FPS stream.
+                    stream.exposure.set_enabled(False)
+                    stream.capture.restart()
+                    stream.exposure.sync_from_device()
+                    stream.exposure_capture_state = (
+                        stream.capture.restart_count,
+                        stream.capture.reconnect_count,
+                    )
+                    recovered_capture = True
                 stream.exposure.set_enabled(enabled)
-                return {"slot_id": slot_id, "enabled": enabled}
+                return {
+                    "slot_id": slot_id,
+                    "enabled": enabled,
+                    "capture_restarted": recovered_capture,
+                }
             if request.action == "camera.profile.save":
                 controls = params.get("controls")
                 if not isinstance(controls, dict) or not controls:
