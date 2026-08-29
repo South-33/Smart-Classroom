@@ -40,6 +40,15 @@ export interface TimelineEvent {
   cameraB: boolean;
 }
 
+export function focusedPassageEvent(event: TimelineEvent): PassageEvent | undefined {
+  if (event.focusEventId) {
+    const focused = event.passageEvents.find((item) => String(item.event_id || "") === event.focusEventId);
+    if (focused) return focused;
+  }
+  return event.passageEvents.find((item) => String(item.status || "").toLowerCase() === "confirmed")
+    ?? event.passageEvents[0];
+}
+
 export function recordingStartMs(item: RecordingItem): number | null {
   if (!item.started_at) return null;
   const value = new Date(item.started_at).getTime();
@@ -236,33 +245,75 @@ export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[
 export function buildKnownTimelineEvents(recordings: RecordingItem[]): TimelineEvent[] {
   const eventGroups = buildTimelineEvents(recordings).filter((event) => event.knownLabels.length > 0);
   const representedSessions = new Set(eventGroups.flatMap((event) => event.recordings.map((item) => item.session_id)));
-  const standalone = recordings
-    .filter((item) => !representedSessions.has(item.session_id) && allKnownLabels(item).length > 0)
-    .map((item): TimelineEvent | null => {
-      const startMs = recordingStartMs(item);
-      const endMs = recordingEndMs(item);
-      if (startMs === null || endMs === null || endMs <= startMs || !item.playable) return null;
-      const firstPerson = Number(item.first_person_at_seconds ?? 0);
-      const markerMs = startMs + (Number.isFinite(firstPerson) && firstPerson > 0 ? firstPerson * 1000 : 0);
-      return {
-        id: `known:${item.session_id}`,
-        recordings: [item],
-        focusItem: item,
-        startMs,
-        endMs,
-        markerMs,
-        knownLabels: allKnownLabels(item),
-        unknownTrackCount: Math.max(0, item.unknown_track_count ?? 0),
-        peakPeople: Math.max(0, item.peak_people ?? 0),
-        entries: 0,
-        exits: 0,
-        unconfirmedPassages: 0,
-        passageEvents: [],
-        cameraA: cameraHasActivity(item, "A"),
-        cameraB: cameraHasActivity(item, "B"),
-      };
-    })
-    .filter((event): event is TimelineEvent => event !== null);
+  const representedGroups = new Set(eventGroups.map((event) => event.id));
+  const standalone: TimelineEvent[] = [];
+
+  for (const item of recordings) {
+    if (representedSessions.has(item.session_id)) continue;
+    if (item.event_group_id && representedGroups.has(String(item.event_group_id))) continue;
+
+    const startMs = recordingStartMs(item);
+    const endMs = recordingEndMs(item);
+    if (startMs === null || endMs === null || endMs <= startMs || !item.playable) continue;
+
+    const presenceByLabel = new Map<string, NonNullable<RecordingItem["known_presence"]>>();
+    for (const presence of item.known_presence ?? []) {
+      const label = String(presence.identity_label || "").trim();
+      const camera = String(presence.camera || "").toUpperCase();
+      const firstAt = Number(presence.first_at_seconds);
+      if (!label || label.toLowerCase().startsWith("unknown") || !["A", "B"].includes(camera) || !Number.isFinite(firstAt)) continue;
+      const values = presenceByLabel.get(label) ?? [];
+      values.push(presence);
+      presenceByLabel.set(label, values);
+    }
+
+    if (presenceByLabel.size) {
+      for (const [label, presence] of presenceByLabel) {
+        const firstAt = Math.min(...presence.map((value) => Math.max(0, Number(value.first_at_seconds ?? 0))));
+        const markerMs = Math.min(endMs, startMs + firstAt * 1000);
+        standalone.push({
+          id: `known:${item.session_id}:${label}`,
+          recordings: [item],
+          focusItem: item,
+          startMs,
+          endMs,
+          markerMs,
+          knownLabels: [label],
+          unknownTrackCount: Math.max(0, item.unknown_track_count ?? 0),
+          peakPeople: Math.max(0, item.peak_people ?? 0),
+          entries: 0,
+          exits: 0,
+          unconfirmedPassages: 0,
+          passageEvents: [],
+          cameraA: presence.some((value) => String(value.camera || "").toUpperCase() === "A"),
+          cameraB: presence.some((value) => String(value.camera || "").toUpperCase() === "B"),
+        });
+      }
+      continue;
+    }
+
+    const knownLabels = allKnownLabels(item);
+    if (!knownLabels.length) continue;
+    const firstPerson = Number(item.first_person_at_seconds ?? 0);
+    const markerMs = startMs + (Number.isFinite(firstPerson) && firstPerson > 0 ? firstPerson * 1000 : 0);
+    standalone.push({
+      id: `known:${item.session_id}`,
+      recordings: [item],
+      focusItem: item,
+      startMs,
+      endMs,
+      markerMs,
+      knownLabels,
+      unknownTrackCount: Math.max(0, item.unknown_track_count ?? 0),
+      peakPeople: Math.max(0, item.peak_people ?? 0),
+      entries: 0,
+      exits: 0,
+      unconfirmedPassages: 0,
+      passageEvents: [],
+      cameraA: cameraHasActivity(item, "A"),
+      cameraB: cameraHasActivity(item, "B"),
+    });
+  }
   return [...eventGroups, ...standalone].sort((a, b) => b.markerMs - a.markerMs);
 }
 

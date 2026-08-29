@@ -80,7 +80,19 @@ def _make_recording(root, session_id: str = "20260825_120000_deadbeef"):
 
 
 def test_catalog_is_date_scoped_and_metadata_only(tmp_path) -> None:
-    _make_recording(tmp_path)
+    session = _make_recording(tmp_path)
+    manifest_path = session / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["review_summary"]["known_presence"] = [{
+        "identity_label": "Alice",
+        "camera": "A",
+        "first_at_seconds": 0.75,
+        "last_at_seconds": 1.25,
+        "first_confidence": 0.94,
+        "last_confidence": 0.95,
+        "samples": 4,
+    }]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     _make_recording(tmp_path, "20260824_235900_cafebabe")
     library = RecordingLibrary(root=tmp_path)
     try:
@@ -96,6 +108,15 @@ def test_catalog_is_date_scoped_and_metadata_only(tmp_path) -> None:
     assert item["videos"] == {"A": True, "B": False}
     assert item["playable"] is True
     assert item["known_labels"] == ["Alice"]
+    assert item["known_presence"] == [{
+        "identity_label": "Alice",
+        "camera": "A",
+        "first_at_seconds": 0.75,
+        "last_at_seconds": 1.25,
+        "first_confidence": 0.94,
+        "last_confidence": 0.95,
+        "samples": 4,
+    }]
     assert item["entries"] == 1
     assert item["exits"] == 0
     assert item["peak_people"] == 2

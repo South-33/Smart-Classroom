@@ -5,6 +5,7 @@ import {
   buildKnownTimelineEvents,
   buildTimelineEvents,
   buildTimelineSegments,
+  focusedPassageEvent,
   mergedCoverageSeconds,
   resolveTimelineTime,
   timelineGapAt,
@@ -128,6 +129,55 @@ describe("recording timeline", () => {
 
     expect(known.map((event) => event.id)).toEqual(["doorway-1", "known:background-known"]);
     expect(known[1].markerMs).toBe(new Date("2026-08-25T08:00:12.000Z").getTime());
+  });
+
+  it("uses exact known-presence time and suppresses context footage already represented by its event group", () => {
+    const known = buildKnownTimelineEvents([
+      recording({
+        session_id: "context-pre-roll",
+        retention_class: "context",
+        event_group_id: "doorway-1",
+        known_labels: ["Ada"],
+        known_presence: [{ identity_label: "Ada", camera: "B", first_at_seconds: 243.5 }],
+      }),
+      recording({
+        session_id: "event-crossing",
+        started_at: "2026-08-25T08:04:03.500Z",
+        retention_class: "event",
+        event_group_id: "doorway-1",
+        known_labels: ["Ada"],
+        duration_seconds: 10,
+        passage_events: [{ event_id: "p1", status: "confirmed", direction: "entry", at_seconds: 0.5 }],
+      }),
+      recording({
+        session_id: "ordinary-known",
+        started_at: "2026-08-25T09:00:00.000Z",
+        known_labels: ["Grace"],
+        known_presence: [{ identity_label: "Grace", camera: "A", first_at_seconds: 17.25 }],
+      }),
+    ]);
+
+    expect(known.map((event) => event.id)).toEqual(["known:ordinary-known:Grace", "doorway-1"]);
+    expect(known[0].markerMs).toBe(new Date("2026-08-25T09:00:17.250Z").getTime());
+    expect(known[0].cameraA).toBe(true);
+    expect(known[0].cameraB).toBe(false);
+  });
+
+  it("keeps row semantics tied to the focused passage", () => {
+    const event = buildTimelineEvents([recording({
+      session_id: "mixed-passages",
+      retention_class: "event",
+      event_group_id: "doorway-2",
+      passage_events: [
+        { event_id: "old", status: "expired", direction: "exit", reason: "expired" },
+        { event_id: "confirmed", status: "confirmed", direction: "entry", at_seconds: 2 },
+      ],
+    })])[0];
+
+    expect(event.focusEventId).toBe("confirmed");
+    expect(focusedPassageEvent(event)?.event_id).toBe("confirmed");
+    expect(focusedPassageEvent(event)?.direction).toBe("entry");
+    expect(focusedPassageEvent(event)?.status).toBe("confirmed");
   });
 
   it("snaps review across gaps without inventing footage", () => {

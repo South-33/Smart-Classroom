@@ -1454,6 +1454,27 @@ class RecordingLibrary:
                 if event.get("identity_label") not in (None, "")
             }
         )
+        known_presence: list[dict[str, Any]] = []
+        for raw_presence in review.get("known_presence") or []:
+            if not isinstance(raw_presence, Mapping):
+                continue
+            label = str(raw_presence.get("identity_label") or "").strip()
+            camera = str(raw_presence.get("camera") or "").upper()
+            first_at = _optional_number(raw_presence.get("first_at_seconds"))
+            if not label or label.casefold().startswith("unknown") or camera not in {"A", "B"} or first_at is None:
+                continue
+            last_at = _optional_number(raw_presence.get("last_at_seconds"))
+            known_presence.append(
+                {
+                    "identity_label": label,
+                    "camera": camera,
+                    "first_at_seconds": max(0.0, first_at),
+                    "last_at_seconds": max(0.0, last_at) if last_at is not None else max(0.0, first_at),
+                    "first_confidence": _optional_number(raw_presence.get("first_confidence")),
+                    "last_confidence": _optional_number(raw_presence.get("last_confidence")),
+                    "samples": max(0, int(raw_presence.get("samples") or 0)),
+                }
+            )
         return {
             "session_id": session_dir.name,
             "state": manifest.get("state"),
@@ -1471,6 +1492,7 @@ class RecordingLibrary:
             "health_reasons": [str(value) for value in (metadata.get("health_reasons") or [])],
             "linked_event_ids": linked_event_ids,
             "known_labels": known_labels,
+            "known_presence": known_presence,
             "known_count": len(known_labels),
             "unknown_track_count": int(review.get("unknown_track_count") or 0),
             "peak_people": int(review.get("peak_people") or 0),

@@ -133,6 +133,15 @@ export interface RecordingItem extends UnknownRecord {
   linked_event_ids?: string[];
   known_labels?: string[];
   related_known_labels?: string[];
+  known_presence?: Array<{
+    identity_label?: string;
+    camera?: "A" | "B" | string;
+    first_at_seconds?: number | null;
+    last_at_seconds?: number | null;
+    first_confidence?: number | null;
+    last_confidence?: number | null;
+    samples?: number;
+  }>;
   known_count?: number;
   unknown_track_count?: number;
   peak_people?: number;

@@ -9,6 +9,7 @@ import {
   buildTimelineEvents,
   buildTimelineSegments,
   containingTimelineSegment,
+  focusedPassageEvent,
   mergedCoverageSeconds,
   recordingStartMs,
   resolveTimelineTime,
@@ -120,11 +121,12 @@ function eventPeriodLabel(valueMs: number): string {
 
 function eventPrimaryLabel(event: TimelineEvent): string {
   if (event.knownLabels.length) return event.knownLabels.slice(0, 2).join(", ");
-  const passage = event.passageEvents.find((item) => item.direction);
+  const passage = focusedPassageEvent(event);
   const direction = String(passage?.direction || "").toLowerCase();
-  if (event.unconfirmedPassages > 0 && direction === "entry") return "Possible entry";
-  if (event.unconfirmedPassages > 0 && direction === "exit") return "Possible exit";
-  if (event.unconfirmedPassages > 0) return "Unconfirmed crossing";
+  const confirmed = String(passage?.status || "").toLowerCase() === "confirmed";
+  if (!confirmed && direction === "entry") return "Possible entry";
+  if (!confirmed && direction === "exit") return "Possible exit";
+  if (!confirmed && passage) return "Unconfirmed crossing";
   if (event.entries > 0) return "Entry";
   if (event.exits > 0) return "Exit";
   if (event.peakPeople <= 0) return "Activity";
@@ -132,7 +134,7 @@ function eventPrimaryLabel(event: TimelineEvent): string {
 }
 
 function eventLocationLabel(event: TimelineEvent): string {
-  const passage = event.passageEvents.find((item) => item.direction);
+  const passage = focusedPassageEvent(event);
   const direction = String(passage?.direction || "").toLowerCase();
   if (direction === "entry") return "Outside to inside";
   if (direction === "exit") return "Inside to outside";
@@ -143,10 +145,11 @@ function eventLocationLabel(event: TimelineEvent): string {
 }
 
 function eventSignalLabel(event: TimelineEvent): string | null {
-  const confirmed = event.passageEvents.find((item) => String(item.status || "").toLowerCase() === "confirmed");
+  const confirmed = focusedPassageEvent(event);
   const direction = String(confirmed?.direction || "").toLowerCase();
-  if (direction === "entry") return "Entry";
-  if (direction === "exit") return "Exit";
+  const isConfirmed = String(confirmed?.status || "").toLowerCase() === "confirmed";
+  if (isConfirmed && direction === "entry") return "Entry";
+  if (isConfirmed && direction === "exit") return "Exit";
   if (event.entries && !event.exits) return "Entry";
   if (event.exits && !event.entries) return "Exit";
   if (event.unconfirmedPassages > 0) return "Unconfirmed";
@@ -157,7 +160,8 @@ function eventSignalLabel(event: TimelineEvent): string | null {
 }
 
 function eventUnconfirmedDetail(event: TimelineEvent): string | null {
-  const passage = event.passageEvents.find((item) => String(item.status || "").toLowerCase() !== "confirmed");
+  const passage = focusedPassageEvent(event);
+  if (String(passage?.status || "").toLowerCase() === "confirmed") return null;
   if (!passage) return null;
   const reason = String(passage.reason || "").trim().toLowerCase();
   if (reason.includes("opposite-camera evidence")) return "Missing opposite-camera confirmation";
@@ -466,19 +470,20 @@ export function RecordingsPage({
     setSelectedEventId(event.id);
     const requestId = ++focusRequest.current;
     let targetMs = event.markerMs;
-    try {
-      const eventQuery = event.focusEventId ? `?event_id=${encodeURIComponent(event.focusEventId)}` : "";
-      const focus = await apiGet<RecordingFocus>(
-        `/api/v1/recordings/${encodeURIComponent(event.focusItem.session_id)}/focus${eventQuery}`,
-      );
-      if (focusRequest.current !== requestId) return;
-      const atSeconds = Number(focus.at_seconds);
-      const itemStart = recordingStartMs(event.focusItem);
-      if (itemStart !== null && Number.isFinite(atSeconds)) {
-        targetMs = itemStart + atSeconds * 1000;
+    if (event.focusEventId) {
+      try {
+        const focus = await apiGet<RecordingFocus>(
+          `/api/v1/recordings/${encodeURIComponent(event.focusItem.session_id)}/focus?event_id=${encodeURIComponent(event.focusEventId)}`,
+        );
+        if (focusRequest.current !== requestId) return;
+        const atSeconds = Number(focus.at_seconds);
+        const itemStart = recordingStartMs(event.focusItem);
+        if (itemStart !== null && Number.isFinite(atSeconds)) {
+          targetMs = itemStart + atSeconds * 1000;
+        }
+      } catch {
+        // The metadata marker remains a valid jump target on an older bridge.
       }
-    } catch {
-      // The group start remains a valid jump target on an older bridge.
     }
     if (focusRequest.current !== requestId) return;
     await showAt(targetMs - 1000, "nearest");
