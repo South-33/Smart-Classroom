@@ -322,3 +322,80 @@ def test_remote_bridge_exposes_date_scoped_recording_catalog(tmp_path) -> None:
         if server_thread.ident is not None:
             server.httpd.shutdown()
             server_thread.join(timeout=3.0)
+
+
+def test_remote_control_reports_reconnecting_engine_channel_cleanly(tmp_path, monkeypatch) -> None:
+    def missing_control_socket(*_args, **_kwargs):
+        raise FileNotFoundError("control.sock")
+
+    monkeypatch.setattr(
+        "smartcampus.runtime.remote_server.send_control_request",
+        missing_control_socket,
+    )
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path,
+        room_controller=None,
+    )
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    try:
+        server_thread.start()
+        client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
+        with pytest.raises(RuntimeError, match="Engine control channel is reconnecting"):
+            client.send_control("camera.controls.get", {"slot_id": "A"})
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)
+
+
+def test_remote_manual_room_control_uses_automation_serialization(tmp_path) -> None:
+    class FakeRoomController:
+        def status(self):
+            return {
+                "available": True,
+                "ac": {"power": False, "mode": "cool", "temperature": 23, "fan": "auto"},
+                "lights": {"front": False, "back": False},
+            }
+
+        def control(self, _payload):
+            raise AssertionError("manual control should go through automation")
+
+    class FakeAutomation:
+        def __init__(self) -> None:
+            self.requests = []
+
+        def start(self):
+            pass
+
+        def close(self):
+            pass
+
+        def snapshot(self):
+            return {}
+
+        def control_manual(self, payload):
+            self.requests.append(dict(payload))
+            return {"accepted": True, **payload}
+
+    room = FakeRoomController()
+    server = RemoteServer(
+        host="127.0.0.1",
+        port=0,
+        ipc_dir=tmp_path,
+        room_controller=room,
+    )
+    automation = FakeAutomation()
+    server.room_automation = automation
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    try:
+        server_thread.start()
+        client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
+        result = client.send_room_control({"target": "light", "load": "front", "state": True})
+        assert result["accepted"] is True
+        assert automation.requests == [{"target": "light", "load": "front", "state": True}]
+    finally:
+        if server_thread.ident is not None:
+            server.httpd.shutdown()
+            server_thread.join(timeout=3.0)

@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import cv2
 
-from .ipc_contracts import MAX_CONTROL_MESSAGE_BYTES, ControlRequest
+from .ipc_contracts import MAX_CONTROL_MESSAGE_BYTES, ControlRequest, ControlResponse
 from .attendance import default_attendance_path, read_attendance_events
 from .control_ipc import send_control_request
 from .runtime_metrics import MetricSet, RollingRate
@@ -528,11 +528,21 @@ class RemoteServer:
                     payload = self._read_json()
                     if parsed.path == "/api/v1/control":
                         request = ControlRequest.from_payload(payload)
-                        response = send_control_request(
-                            owner.control_path,
-                            request,
-                            timeout=35.0 if request.action.startswith("identity.") else 8.0,
-                        )
+                        try:
+                            response = send_control_request(
+                                owner.control_path,
+                                request,
+                                timeout=35.0 if request.action.startswith("identity.") else 8.0,
+                            )
+                        except (FileNotFoundError, ConnectionRefusedError) as exc:
+                            # The engine recreates control.sock during restarts. Live
+                            # preview/status can already be healthy while this tiny
+                            # channel is still reconnecting, so return a protocol-level
+                            # transient failure instead of leaking raw errno text.
+                            response = ControlResponse.failure(
+                                request.request_id,
+                                "Engine control channel is reconnecting",
+                            )
                         self._send_json(200, response.payload())
                         return
                     if parsed.path == "/api/v1/room/control":
@@ -542,7 +552,12 @@ class RemoteServer:
                                 {"error": owner.room_error or "room control is not configured"},
                             )
                             return
-                        self._send_json(200, owner.room_controller.control(payload))
+                        result = (
+                            owner.room_automation.control_manual(payload)
+                            if owner.room_automation is not None
+                            else owner.room_controller.control(payload)
+                        )
+                        self._send_json(200, result)
                         return
                     if parsed.path == "/api/v1/room/automation":
                         if owner.room_automation is None:

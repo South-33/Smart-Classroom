@@ -16,7 +16,7 @@ class FakeTuyaClient:
     def ensure_authenticated(self) -> None:
         self.authenticated += 1
 
-    def request(self, method: str, path: str, body: dict | None = None):
+    def request(self, method: str, path: str, body: dict | None = None, **_kwargs):
         self.commands.append((path, body))
         if path.endswith("/ac/status"):
             return dict(self.ac)
@@ -158,3 +158,45 @@ def test_light_status_reads_gateway_without_ac_virtual_state() -> None:
         "lights": {"front": False, "back": True},
     }
     assert not any(path.endswith("/ac/status") for path, _body in client.commands)
+
+
+def test_slow_ac_status_does_not_block_manual_light_control() -> None:
+    import threading
+
+    class SlowAcClient(FakeTuyaClient):
+        def __init__(self) -> None:
+            super().__init__()
+            self.ac_started = threading.Event()
+            self.release_ac = threading.Event()
+
+        def request(self, method: str, path: str, body: dict | None = None, **kwargs):
+            if path.endswith("/ac/status"):
+                self.commands.append((path, body))
+                self.ac_started.set()
+                self.release_ac.wait(timeout=2)
+                return dict(self.ac)
+            return super().request(method, path, body, **kwargs)
+
+    client = SlowAcClient()
+    room = RoomController(client, infrared_id="ir", remote_id="ac", panel_id="panel")
+    status_thread = threading.Thread(target=room.status)
+    status_thread.start()
+    assert client.ac_started.wait(timeout=1)
+
+    light_result: list[dict] = []
+    light_thread = threading.Thread(
+        target=lambda: light_result.append(
+            room.control({"target": "light", "load": "front", "state": True})
+        )
+    )
+    light_thread.start()
+    light_thread.join(timeout=0.3)
+
+    try:
+        assert not light_thread.is_alive()
+        assert light_result[0]["accepted"] is True
+        assert client.relays["switch_1"] is True
+    finally:
+        client.release_ac.set()
+        status_thread.join(timeout=2)
+        light_thread.join(timeout=2)

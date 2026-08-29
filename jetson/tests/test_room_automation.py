@@ -471,3 +471,113 @@ def test_offline_gateway_preserves_saved_lights_and_retries_without_replaying_ac
         {"target": "light", "load": "front", "state": False},
         {"target": "light", "load": "back", "state": False},
     ]
+
+
+def test_editing_enabled_policy_does_not_replay_arrival_action(tmp_path) -> None:
+    (tmp_path / "room-last-state.json").write_text(
+        '{"lights":{"front":true,"back":false}}',
+        encoding="utf-8",
+    )
+    current = {"value": status(live_total=1)}
+    controller = FakeController()
+    room = automation(tmp_path, controller, current, empty_minutes=1, access_mode="open")
+
+    room.tick(now=0)
+    assert controller.actions == restore_actions()
+    controller.actions.clear()
+
+    room.update_policy({"empty_minutes": 5})
+    room.tick(now=1)
+
+    assert controller.actions == []
+    assert room.snapshot()["eligible"] is True
+
+
+def test_manual_light_control_cancels_matching_automation_retry(tmp_path) -> None:
+    (tmp_path / "room-last-state.json").write_text(
+        '{"lights":{"front":true,"back":false}}',
+        encoding="utf-8",
+    )
+    current = {"value": status(live_total=1)}
+    controller = OfflineLightController()
+    room = automation(tmp_path, controller, current, empty_minutes=1, access_mode="open")
+
+    room.tick(now=0)
+    assert room.snapshot()["error"]
+
+    controller.light_online = True
+    controller.actions.clear()
+    result = room.control_manual({"target": "light", "load": "front", "state": False})
+    assert result["accepted"] is True
+    controller.actions.clear()
+
+    room.tick(now=5)
+
+    assert controller.actions == [
+        {"target": "light", "load": "back", "state": False},
+    ]
+
+
+def test_manual_command_is_linearized_after_inflight_automation(tmp_path) -> None:
+    import threading
+
+    class BlockingController(FakeController):
+        def __init__(self) -> None:
+            super().__init__()
+            self.started = threading.Event()
+            self.release = threading.Event()
+
+        def control(self, payload):
+            self.actions.append(payload)
+            if payload.get("target") == "light" and payload.get("state") is True:
+                self.started.set()
+                self.release.wait(timeout=2)
+            return {"accepted": True}
+
+    (tmp_path / "room-last-state.json").write_text(
+        '{"lights":{"front":true,"back":false}}',
+        encoding="utf-8",
+    )
+    current = {"value": status(live_total=1)}
+    controller = BlockingController()
+    room = automation(tmp_path, controller, current, empty_minutes=1, access_mode="open")
+
+    automatic = threading.Thread(target=lambda: room.tick(now=0))
+    automatic.start()
+    assert controller.started.wait(timeout=1)
+
+    manual_done = threading.Event()
+    manual = threading.Thread(
+        target=lambda: (
+            room.control_manual({"target": "light", "load": "front", "state": False}),
+            manual_done.set(),
+        )
+    )
+    manual.start()
+    assert not manual_done.wait(timeout=0.05)
+
+    controller.release.set()
+    automatic.join(timeout=2)
+    manual.join(timeout=2)
+
+    assert manual_done.is_set()
+    assert controller.actions[-1] == {"target": "light", "load": "front", "state": False}
+
+
+def test_editing_policy_after_shutdown_preserves_restore_snapshot(tmp_path) -> None:
+    current = {"value": status()}
+    controller = FakeController()
+    room = automation(tmp_path, controller, current, empty_minutes=0, access_mode="open")
+
+    room.tick(now=0)
+    room.tick(now=3)
+    assert controller.actions == shutdown_actions()
+    saved_before = (tmp_path / "room-last-state.json").read_text(encoding="utf-8")
+    controller.actions.clear()
+
+    room.update_policy({"arrival_action": "nothing"})
+    room.tick(now=4)
+
+    assert controller.actions == []
+    assert (tmp_path / "room-last-state.json").read_text(encoding="utf-8") == saved_before
+    assert room.snapshot()["state"] == "access inactive — room switched off"

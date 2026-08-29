@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sendControl } from "../api";
 import { Switch } from "../components/Controls";
-import { fmt, record, text } from "../lib/data";
+import { fmt, number, record, text } from "../lib/data";
 import type { CameraControl, SmartCampusStatus } from "../types";
 
 type Slot = "A" | "B";
 type ControlGroup = "Exposure" | "Image" | "Lens" | "Other";
 
-function cameraError(error: unknown) {
+function cameraError(error: unknown, live = false) {
   const raw = error instanceof Error ? error.message : String(error);
   const lower = raw.toLowerCase();
+  if (lower.includes("no such file or directory") || lower.includes("control channel is reconnecting")) {
+    return live
+      ? { title: "Settings reconnecting", detail: "Live camera is running. Camera settings are reconnecting automatically.", soft: true }
+      : { title: "Camera settings reconnecting", detail: "The engine control channel is starting. Retrying automatically.", soft: true };
+  }
   if (lower.includes("not found") || lower.includes("404")) {
     return {
       title: "Camera settings unavailable",
@@ -27,7 +32,7 @@ function cameraError(error: unknown) {
 
 function cameraActionError(action: string, error: unknown) {
   const state = cameraError(error);
-  if (state.title === "Camera settings unavailable" || state.title === "Jetson unavailable" || state.title === "Camera settings blocked") {
+  if (state.soft || state.title === "Camera settings unavailable" || state.title === "Jetson unavailable" || state.title === "Camera settings blocked") {
     return state;
   }
   return { title: `${action} failed`, detail: state.detail.replace(/\. Retrying automatically\.$/, ".") };
@@ -64,7 +69,7 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<{ title: string; detail: string } | null>(null);
+  const [loadError, setLoadError] = useState<{ title: string; detail: string; soft?: boolean } | null>(null);
   const [adaptiveOverride, setAdaptiveOverride] = useState<boolean | null>(null);
   const [openGroups, setOpenGroups] = useState<Record<ControlGroup, boolean>>({
     Exposure: true,
@@ -73,6 +78,7 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
     Other: false,
   });
   const adaptiveRequestId = useRef(0);
+  const loadInFlight = useRef(false);
 
   const stream = record(record(status?.streams)[slot]);
   const camera = record(stream.camera);
@@ -81,6 +87,7 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
   const role = text(camera.role, slot === "A" ? "Inside" : "Outside").replace("_cam", "").replaceAll("_", " ");
   const serverAdaptive = Boolean(exposure.adaptive_exposure_enabled);
   const adaptive = adaptiveOverride ?? serverAdaptive;
+  const live = number(processed.current_2s) > 0;
 
   useEffect(() => {
     if (adaptiveOverride != null && serverAdaptive === adaptiveOverride) {
@@ -89,7 +96,9 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
   }, [adaptiveOverride, serverAdaptive]);
 
   async function loadControls() {
-    setLoading(true);
+    if (loadInFlight.current) return;
+    loadInFlight.current = true;
+    if (!controls.length) setLoading(true);
     try {
       const response = await sendControl<{ controls?: CameraControl[] }>("camera.controls.get", { slot_id: slot });
       const next = Array.isArray(response.controls) ? response.controls : [];
@@ -99,8 +108,9 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
       setLoadError(null);
       setMessage(null);
     } catch (error) {
-      setLoadError(cameraError(error));
+      setLoadError(cameraError(error, live));
     } finally {
+      loadInFlight.current = false;
       setLoading(false);
     }
   }
@@ -112,10 +122,10 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
 
   useEffect(() => {
     if (!loadError || !status) return;
-    const timer = window.setInterval(() => void loadControls(), active ? 5000 : 20000);
+    const timer = window.setInterval(() => void loadControls(), active ? (live ? 1500 : 5000) : 20000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, loadError, status]);
+  }, [active, live, loadError, status]);
 
   const dirtyNames = useMemo(() => controls.filter((control) => draft[control.name] !== control.value).map((control) => control.name), [controls, draft]);
   const groups = useMemo(() => {
@@ -188,12 +198,12 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
         <div><strong>{slot} / {role}</strong><span>{fmt(processed.current_2s, 1, " FPS")}</span></div>
         <div className="camera-head-actions">
           <span>Adaptive</span>
-          <Switch checked={adaptive} onChange={(enabled) => void setAdaptive(enabled)} disabled={!status} />
+          <Switch checked={adaptive} onChange={(enabled) => void setAdaptive(enabled)} disabled={!status || Boolean(loadError && !controls.length)} />
         </div>
       </div>
       {message && <div className="camera-message">{message}</div>}
       {loadError && (
-        <div className="camera-error-state" role="alert">
+        <div className={loadError.soft ? "camera-message" : "camera-error-state"} role={loadError.soft ? "status" : "alert"}>
           <strong>{loadError.title}</strong>
           <span>{loadError.detail}</span>
         </div>

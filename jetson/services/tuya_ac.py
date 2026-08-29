@@ -10,8 +10,9 @@ import json
 import os
 from pathlib import Path
 import time
+import threading
 from typing import Any
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
@@ -50,6 +51,7 @@ class TuyaClient:
         self.client_secret = client_secret
         self.access_token = ""
         self.access_token_expires_at = 0.0
+        self._auth_lock = threading.RLock()
 
     def _signature(
         self,
@@ -75,23 +77,39 @@ class TuyaClient:
         body: dict[str, Any] | None = None,
         *,
         use_access_token: bool = True,
+        timeout: float = 10.0,
     ) -> Any:
         if use_access_token:
-            self.ensure_authenticated()
+            self.ensure_authenticated(timeout=timeout)
+        token_before = self.access_token if use_access_token else ""
         try:
-            return self._request_once(method, path, body, use_access_token=use_access_token)
+            return self._request_once(
+                method,
+                path,
+                body,
+                use_access_token=use_access_token,
+                timeout=timeout,
+            )
         except TuyaError as error:
             # Tuya can invalidate a token before its advertised lifetime ends.
             # Refresh once and replay only requests that were rejected for an
-            # authentication-token error. Device commands are desired-state
-            # operations, so this retry is safe and avoids requiring a remote
-            # service restart after token invalidation.
+            # authentication-token error. Normal requests may run concurrently;
+            # the refresh lock prevents a stale request from replacing a token
+            # another request has already refreshed.
             if not use_access_token or "token" not in str(error).casefold():
                 raise
-            self.access_token = ""
-            self.access_token_expires_at = 0.0
-            self.authenticate()
-            return self._request_once(method, path, body, use_access_token=True)
+            with self._auth_lock:
+                if self.access_token == token_before:
+                    self.access_token = ""
+                    self.access_token_expires_at = 0.0
+                    self._authenticate_locked(timeout=timeout)
+            return self._request_once(
+                method,
+                path,
+                body,
+                use_access_token=True,
+                timeout=timeout,
+            )
 
     def _request_once(
         self,
@@ -100,6 +118,7 @@ class TuyaClient:
         body: dict[str, Any] | None = None,
         *,
         use_access_token: bool,
+        timeout: float = 10.0,
     ) -> Any:
         encoded_body = b"" if body is None else json.dumps(body, separators=(",", ":")).encode()
         timestamp = str(int(time.time() * 1000))
@@ -128,11 +147,13 @@ class TuyaClient:
             method=method,
         )
         try:
-            with urlopen(request, timeout=10) as response:
+            with urlopen(request, timeout=timeout) as response:
                 payload = json.load(response)
         except HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace")
             raise TuyaError(f"Tuya HTTP {error.code}: {detail}") from error
+        except (URLError, TimeoutError, OSError) as error:
+            raise TuyaError(f"Tuya request failed: {error}") from error
         if not payload.get("success"):
             raise TuyaError(
                 f"Tuya API error {payload.get('code', 'unknown')}: "
@@ -140,17 +161,28 @@ class TuyaClient:
             )
         return payload.get("result")
 
-    def authenticate(self) -> None:
+    def authenticate(self, *, timeout: float = 10.0) -> None:
+        with self._auth_lock:
+            self._authenticate_locked(timeout=timeout)
+
+    def _authenticate_locked(self, *, timeout: float = 10.0) -> None:
         result = self.request(
-            "GET", "/v1.0/token?grant_type=1", use_access_token=False
+            "GET",
+            "/v1.0/token?grant_type=1",
+            use_access_token=False,
+            timeout=timeout,
         )
         self.access_token = result["access_token"]
         lifetime = max(60, int(result.get("expire_time", 7200)))
         self.access_token_expires_at = time.monotonic() + lifetime - 30
 
-    def ensure_authenticated(self) -> None:
-        if not self.access_token or time.monotonic() >= self.access_token_expires_at:
-            self.authenticate()
+    def ensure_authenticated(self, *, timeout: float = 10.0) -> None:
+        if self.access_token and time.monotonic() < self.access_token_expires_at:
+            return
+        with self._auth_lock:
+            if self.access_token and time.monotonic() < self.access_token_expires_at:
+                return
+            self._authenticate_locked(timeout=timeout)
 
 
 def get_status(client: TuyaClient, infrared_id: str, remote_id: str) -> dict[str, int]:

@@ -26,6 +26,7 @@ except ModuleNotFoundError:  # Direct execution from jetson/services.
 
 
 LOAD_CODES = {"front": "switch_1", "back": "switch_2"}
+TUYA_LIGHT_TIMEOUT_SECONDS = 4.0
 
 
 def relay_code(channel: int) -> str:
@@ -47,7 +48,7 @@ def get_relays(client: TuyaClient, panel_id: str) -> dict[str, bool]:
 
 
 def get_relay_snapshot(client: TuyaClient, panel_id: str) -> tuple[dict[str, bool], bool]:
-    device = client.request("GET", f"/v1.0/devices/{panel_id}")
+    device = client.request("GET", f"/v1.0/devices/{panel_id}", timeout=TUYA_LIGHT_TIMEOUT_SECONDS)
     status = device.get("status") or []
     return {
         item["code"]: bool(item["value"])
@@ -72,6 +73,7 @@ def set_relays(client: TuyaClient, panel_id: str, states: dict[str, bool]) -> No
                 for load, state in states.items()
             ]
         },
+        timeout=TUYA_LIGHT_TIMEOUT_SECONDS,
     )
     if result is True:
         return
@@ -90,6 +92,7 @@ def set_relays(client: TuyaClient, panel_id: str, states: dict[str, bool]) -> No
                     for load, state in states.items()
                 ]
             },
+            timeout=TUYA_LIGHT_TIMEOUT_SECONDS,
         )
     except TuyaError as error:
         if "device is offline" in str(error).casefold():

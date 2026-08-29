@@ -45,7 +45,11 @@ class RoomController:
         self.infrared_id = infrared_id
         self.remote_id = remote_id
         self.panel_id = panel_id
-        self._lock = threading.Lock()
+        # The light gateway and AC IR hub are independent devices. Separate
+        # locks prevent a slow cloud read on one path from blocking control of
+        # the other while still serializing commands to each physical device.
+        self._light_lock = threading.Lock()
+        self._ac_lock = threading.Lock()
 
     @classmethod
     def from_env(cls, env_file: Path = DEFAULT_ENV_FILE) -> "RoomController":
@@ -62,9 +66,11 @@ class RoomController:
         )
 
     def status(self) -> dict[str, Any]:
-        with self._lock:
+        with self._ac_lock:
             self.client.ensure_authenticated()
             ac = get_ac_status(self.client, self.infrared_id, self.remote_id)
+        with self._light_lock:
+            self.client.ensure_authenticated()
             relays, lights_online = get_relay_snapshot(self.client, self.panel_id)
         return {
             "available": True,
@@ -108,10 +114,10 @@ class RoomController:
         # AC and lights are physically independent. Send IR first so a dead or
         # rebooting GW006 can never delay the AC shutdown by a Tuya timeout.
         results: list[dict[str, Any]] = []
-        with self._lock:
-            self.client.ensure_authenticated()
-            if ac_payloads:
+        if ac_payloads:
+            with self._ac_lock:
                 try:
+                    self.client.ensure_authenticated()
                     state = self._ac_state_for_payload(ac_payloads[0])
                     send_ac_state(self.client, self.infrared_id, self.remote_id, state)
                 except Exception as exc:
@@ -123,8 +129,10 @@ class RoomController:
                         {"accepted": True, "target": "ac", "ac": _public_ac_state(state)}
                     )
 
-            if light_states:
+        if light_states:
+            with self._light_lock:
                 try:
+                    self.client.ensure_authenticated()
                     set_relays(self.client, self.panel_id, light_states)
                 except Exception as exc:
                     results.extend(
@@ -151,7 +159,7 @@ class RoomController:
 
     def light_status(self) -> dict[str, Any]:
         """Read only confirmed GW006-backed light state."""
-        with self._lock:
+        with self._light_lock:
             self.client.ensure_authenticated()
             relays, online = get_relay_snapshot(self.client, self.panel_id)
         return {
@@ -169,7 +177,7 @@ class RoomController:
         state = payload.get("state")
         if type(state) is not bool:
             raise ValueError("light state must be a boolean")
-        with self._lock:
+        with self._light_lock:
             self.client.ensure_authenticated()
             set_relay(self.client, self.panel_id, load, state)
         # Tuya's reported relay state trails a successful command by about
@@ -177,7 +185,7 @@ class RoomController:
         return {"accepted": True, "target": "light", "load": load, "state": state}
 
     def _set_ac(self, payload: dict[str, Any]) -> dict[str, Any]:
-        with self._lock:
+        with self._ac_lock:
             self.client.ensure_authenticated()
             state = self._ac_state_for_payload(payload)
             send_ac_state(self.client, self.infrared_id, self.remote_id, state)

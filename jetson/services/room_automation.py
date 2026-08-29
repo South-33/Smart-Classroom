@@ -62,6 +62,10 @@ class RoomAutomation:
         self.session_path = self.config_path.with_name("room-session-state.json")
         self._saved_room_state = self._load_room_state()
         self._lock = threading.Lock()
+        # Policy updates and automatic actions are linearized. This prevents a
+        # command chosen under an old policy from being sent after a user saves
+        # a new policy while the automation thread is mid-tick.
+        self._operation_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="room-automation", daemon=True)
         self._empty_since: float | None = None
@@ -116,35 +120,88 @@ class RoomAutomation:
             }
 
     def update_policy(self, payload: dict[str, Any]) -> dict[str, Any]:
-        with self._lock:
-            current = asdict(self.policy)
-            for name in current:
-                if name in payload:
-                    if name == "arrival_setup" and isinstance(payload[name], dict):
-                        current[name] = {**current[name], **payload[name]}
-                    else:
-                        current[name] = payload[name]
-            policy = _validated_policy(current)
-            preserve_hosted_session = (
-                self._hosted_session_active
-                and self.policy.access_mode == "hosted_guests"
-                and policy.access_mode == "hosted_guests"
-            )
-            self.policy = policy
-            self._baseline_needed = True
-            self._empty_since = None
-            self._empty_action_done = False
-            self._last_eligible = None
-            self._hosted_session_active = preserve_hosted_session
-            self._save_hosted_session_state(preserve_hosted_session)
-            self._state = "starting" if policy.enabled else "disabled"
-            self._last_error = ""
-            self._pending_actions.clear()
-            self._pending_reason = ""
-            self._save_policy(policy)
+        with self._operation_lock:
+            with self._lock:
+                current = asdict(self.policy)
+                for name in current:
+                    if name in payload:
+                        if name == "arrival_setup" and isinstance(payload[name], dict):
+                            current[name] = {**current[name], **payload[name]}
+                        else:
+                            current[name] = payload[name]
+                policy = _validated_policy(current)
+                was_enabled = self.policy.enabled
+                preserve_hosted_session = (
+                    self._hosted_session_active
+                    and self.policy.access_mode == "hosted_guests"
+                    and policy.access_mode == "hosted_guests"
+                )
+                self.policy = policy
+                self._hosted_session_active = preserve_hosted_session
+                self._save_hosted_session_state(preserve_hosted_session)
+                self._pending_actions.clear()
+                self._pending_reason = ""
+                self._last_error = ""
+
+                if not policy.enabled:
+                    self._baseline_needed = True
+                    self._empty_since = None
+                    self._empty_action_done = False
+                    self._last_eligible = None
+                    self._state = "disabled"
+                elif not was_enabled:
+                    # Enabling automation converges once against current room
+                    # occupancy. Ordinary edits while already enabled do not
+                    # replay arrival actions just because the policy was saved.
+                    self._baseline_needed = True
+                    self._empty_since = None
+                    self._empty_action_done = False
+                    self._last_eligible = None
+                    self._state = "starting"
+                else:
+                    # Keep the current occupancy timeline. If a policy edit
+                    # changes who is eligible, the next tick becomes a normal
+                    # transition. Preserve both an already-completed shutdown
+                    # and any startup baseline that has not run yet.
+                    pass
+                self._save_policy(policy)
         return self.snapshot()
 
+    def control_manual(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Run one manual command after any in-flight automatic action.
+
+        This makes manual control the final writer and removes a matching queued
+        retry before automation can run again, so a stale restore/shutdown never
+        fights the operator.
+        """
+        with self._operation_lock:
+            result = self.controller.control(payload)
+            self._forget_pending_manual_target(payload)
+            return result
+
+    def _forget_pending_manual_target(self, payload: dict[str, Any]) -> None:
+        target = str(payload.get("target") or "").strip().lower()
+        load = str(payload.get("load") or "").strip().lower() if target == "light" else ""
+        if target not in {"light", "ac"}:
+            return
+        with self._lock:
+            self._pending_actions = [
+                action
+                for action in self._pending_actions
+                if not (
+                    action.get("target") == target
+                    and (target != "light" or action.get("load") == load)
+                )
+            ]
+            if not self._pending_actions:
+                self._pending_reason = ""
+                self._last_error = ""
+
     def tick(self, *, now: float | None = None) -> None:
+        with self._operation_lock:
+            self._tick_once(now=now)
+
+    def _tick_once(self, *, now: float | None = None) -> None:
         current_time = time.monotonic() if now is None else float(now)
         status = self.status_reader()
         actions: list[dict[str, Any]] = []

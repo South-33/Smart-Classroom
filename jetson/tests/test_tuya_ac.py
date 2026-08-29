@@ -139,3 +139,31 @@ def test_load_env_file_preserves_existing_environment(
 def test_human_names_map_to_documented_ir_codes() -> None:
     assert MODE_CODES == {"cool": 0, "heat": 1, "auto": 2, "fan": 3, "dry": 4}
     assert FAN_CODES == {"auto": 0, "low": 1, "medium": 2, "high": 3}
+
+
+def test_request_uses_custom_timeout_for_auth_and_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = TuyaClient("https://example.invalid", "client", "secret")
+    seen_timeouts: list[float] = []
+
+    class Response(io.BytesIO):
+        def __enter__(self) -> "Response":
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            self.close()
+
+    def fake_urlopen(request: object, timeout: float) -> Response:
+        seen_timeouts.append(timeout)
+        if request.get_header("Access_token") is None:
+            payload = {
+                "success": True,
+                "result": {"access_token": "token", "expire_time": 7200},
+            }
+        else:
+            payload = {"success": True, "result": True}
+        return Response(json.dumps(payload).encode())
+
+    monkeypatch.setattr(tuya_ac, "urlopen", fake_urlopen)
+
+    assert client.request("POST", "/v1.0/devices/panel/commands", {}, timeout=4.0) is True
+    assert seen_timeouts == [4.0, 4.0]

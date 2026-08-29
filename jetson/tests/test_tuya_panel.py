@@ -32,7 +32,7 @@ def test_load_code_rejects_unmapped_load() -> None:
 
 def test_set_relays_requires_tuya_command_confirmation() -> None:
     class Client:
-        def request(self, _method, path, _body=None):
+        def request(self, _method, path, _body=None, **_kwargs):
             if "/iot-03/" in path:
                 return False
             return False
@@ -43,7 +43,7 @@ def test_set_relays_requires_tuya_command_confirmation() -> None:
 
 def test_set_relays_surfaces_offline_gateway() -> None:
     class Client:
-        def request(self, _method, path, _body=None):
+        def request(self, _method, path, _body=None, **_kwargs):
             if "/iot-03/" in path:
                 return False
             raise TuyaError("Tuya API error 2001: device is offline")
@@ -56,7 +56,7 @@ def test_set_relays_falls_back_to_standard_device_command() -> None:
     calls: list[str] = []
 
     class Client:
-        def request(self, _method, path, _body=None):
+        def request(self, _method, path, _body=None, **_kwargs):
             calls.append(path)
             return "/iot-03/" not in path
 
@@ -69,7 +69,7 @@ def test_set_relays_falls_back_to_standard_device_command() -> None:
 
 def test_relay_snapshot_includes_device_online_state() -> None:
     class Client:
-        def request(self, _method, path, _body=None):
+        def request(self, _method, path, _body=None, **_kwargs):
             assert path == "/v1.0/devices/panel"
             return {
                 "online": False,
