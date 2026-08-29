@@ -57,19 +57,19 @@ Current policy:
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
 | Face luma target | `130` |
 | Person luma target | `120` |
-| Empty-room p25 target | `125` |
+| Empty-room p25 target | `105` |
 | Meter interval | `0.2 s` |
 | Subject hold | `2.0 s` |
 | Post-write settle | `1.2 s` |
 | Direction reversal hold | `2.5 s` |
 
-The inside gain response is close to linear with `gain + 63`, so the controller uses an offset of `63` instead of walking gain upward one integer at a time.
+The inside gain response is close to linear with `gain + 63`. Together with shutter time, that gives the controller a simple calibrated exposure model. It predicts the final shutter/gain pair in one control cycle instead of walking there through several damped writes. The 1.2 second settle guard remains because the ELP image itself takes roughly 0.7 to 0.8 seconds to reflect a UVC change.
 
 Brightening order is shutter to the extended bound first, then gain, then the emergency range. Shutter adds photons while gain only amplifies sensor noise, and at the doorway geometry the extended bound costs about 7 px of worst-case lateral smear for a 1.5 m/s walker at 3 m versus about 10 px at the emergency ceiling. Darkening keeps the reverse order (gain down before shutter) so the resting shutter stays short.
 
-The empty-room meter uses p25 because a bright window can make the room average look acceptable while a person in the seating area remains too dark for detection. Once a face or person exists, the controller switches to the subject target and applies the stronger face clipping guard.
+The empty-room meter uses p25 because a bright window can make the room average look acceptable while the usable room is still too dark for detection. Window/background clipping is deliberately ignored on the inside camera. If the room is dark, it brightens even if the windows are fully white. Once a face or person exists, the controller switches to the subject target. Face clipping is still protected because a blown-out face loses recognition detail.
 
-The shutter and gain corrections use damping. A previous full proportional shutter correction created a delayed feedback cycle because the image changed about 0.7 to 0.8 seconds after a command. The 1.2 second settle window and shared damping removed that behavior in the checked live transition.
+The old controller prevented pumping by making many small damped corrections. The current inside path instead makes one calibrated feed-forward correction and then refuses to use stale/pre-settle frames as feedback. This keeps the anti-pumping behavior without the visible chunk-by-chunk ramp.
 
 ### Outside B0497
 

@@ -624,6 +624,114 @@ class AdaptiveExposureController:
             and backlight_value == self.config.firmware_low_light_enabled_backlight_value
         )
 
+    def _feed_forward_dual_control_commands(
+        self,
+        *,
+        measured_luma: float,
+        target_luma: float,
+        subject_clipped: bool,
+        highlight_luma: float | None,
+    ) -> tuple[tuple[tuple[str, int], ...], int] | None:
+        """Predict one shutter/gain pair for a calibrated dual-control camera.
+
+        The ELP inside camera has a delayed visible response to UVC writes. A
+        cautious series of small corrections therefore costs several seconds.
+        Its measured gain response is close to ``gain + offset`` and shutter
+        is linear exposure time, so their product is a useful feed-forward
+        exposure model. We make one prediction, then the normal stale-frame
+        and settle guards ensure feedback only uses frames from that write.
+        """
+        if not self.config.feed_forward_dual_control:
+            return None
+        if (
+            self._shutter_control_name is None
+            or self._shutter_control_name == self.config.control_name
+        ):
+            return None
+
+        response_offset = max(0.0, float(self.config.control_response_offset))
+        if response_offset <= 0.0:
+            return None
+
+        error = target_luma - measured_luma
+        if not subject_clipped and abs(error) <= self.config.deadband_luma:
+            return (), self._exposure
+
+        response_power = max(0.25, min(4.0, self.config.exposure_response_power))
+        ratio = (target_luma / max(8.0, measured_luma)) ** response_power
+        if subject_clipped:
+            highlight_ratio = (
+                1.0
+                if highlight_luma is None
+                else self.config.subject_highlight_target_luma
+                / max(1.0, highlight_luma)
+            )
+            ratio = min(ratio, self.config.clipped_step_ratio, highlight_ratio)
+        ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
+
+        minimum_response = self._min_exposure + response_offset
+        maximum_response = self._max_exposure + response_offset
+        current_signal = self._shutter_exposure * (
+            self._exposure + response_offset
+        )
+        minimum_signal = self._min_shutter_exposure * minimum_response
+        maximum_signal = self._max_shutter_exposure * maximum_response
+        desired_signal = max(
+            minimum_signal,
+            min(maximum_signal, current_signal * ratio),
+        )
+
+        # Prefer real photons to gain until the 15 ms motion-tolerated bound,
+        # then spend gain, and use the 20 ms emergency range only after gain
+        # is exhausted. The same mapping naturally removes gain before
+        # shortening shutter while darkening.
+        extended_min_signal = self._extended_shutter_exposure * minimum_response
+        extended_max_signal = self._extended_shutter_exposure * maximum_response
+        brighten = desired_signal > current_signal
+        if desired_signal <= extended_min_signal:
+            target_gain = self._min_exposure
+            raw_shutter = desired_signal / minimum_response
+            target_shutter = (
+                math.ceil(raw_shutter) if brighten else math.floor(raw_shutter)
+            )
+        elif desired_signal <= extended_max_signal:
+            target_shutter = self._extended_shutter_exposure
+            raw_gain = (desired_signal / target_shutter) - response_offset
+            target_gain = math.ceil(raw_gain) if brighten else math.floor(raw_gain)
+        else:
+            target_gain = self._max_exposure
+            raw_shutter = desired_signal / maximum_response
+            target_shutter = (
+                math.ceil(raw_shutter) if brighten else math.floor(raw_shutter)
+            )
+
+        target_shutter = _clamp_int(
+            target_shutter,
+            self._min_shutter_exposure,
+            self._max_shutter_exposure,
+        )
+        target_gain = _clamp_int(
+            target_gain,
+            self._min_exposure,
+            self._max_exposure,
+        )
+
+        commands: list[tuple[str, int]] = []
+        gain_changed = target_gain != self._exposure
+        shutter_changed = target_shutter != self._shutter_exposure
+        if not gain_changed and not shutter_changed:
+            return (), self._exposure
+
+        # When trading gain for shutter, lower the gain first so the brief
+        # between-write state cannot flash brighter than the requested result.
+        if gain_changed and target_gain < self._exposure:
+            commands.append((self.config.control_name, target_gain))
+        if shutter_changed:
+            commands.append((self._shutter_control_name, target_shutter))
+        if gain_changed and target_gain >= self._exposure:
+            commands.append((self.config.control_name, target_gain))
+        return tuple(commands), target_gain
+
     def _control_commands(
         self,
         requested_exposure: int,
@@ -638,7 +746,8 @@ class AdaptiveExposureController:
         now: float,
     ) -> tuple[tuple[tuple[str, int], ...], int]:
         scene_clip_requires_darken = (
-            source in {"face", "person"}
+            not self.config.ignore_scene_clipping
+            and source in {"face", "person"}
             and self.config.subject_scene_clip_step_ratio < 1.0
             and scene_clipped_fraction >= self.config.subject_scene_clip_soft_limit
         )
@@ -653,6 +762,17 @@ class AdaptiveExposureController:
             and measured_luma < (target_luma - self.config.deadband_luma)
         )
         dual_control = self._shutter_control_name is not None and self.config.control_name != self._shutter_control_name
+
+        if dual_control and not self._firmware_low_light_active:
+            feed_forward = self._feed_forward_dual_control_commands(
+                measured_luma=measured_luma,
+                target_luma=target_luma,
+                subject_clipped=subject_clipped,
+                highlight_luma=highlight_luma,
+            )
+            if feed_forward is not None:
+                return feed_forward
+
         shutter_needs_scale_down = (
             dual_control
             and self._exposure <= self._min_exposure
@@ -891,7 +1011,11 @@ class AdaptiveExposureController:
         if abs(error) <= self.config.deadband_luma and not hard_subject_clip:
             return self._exposure
 
-        if source in {"face", "person"} and error > 0:
+        if (
+            not self.config.ignore_scene_clipping
+            and source in {"face", "person"}
+            and error > 0
+        ):
             hard_limit = self.config.subject_scene_clip_hard_limit
             soft_limit = self.config.subject_scene_clip_soft_limit
             if scene_clipped_fraction >= hard_limit:
@@ -926,7 +1050,12 @@ class AdaptiveExposureController:
                     scene_clipped_fraction * 100.0,
                     soft_limit * 100.0
                 )
-        if clipped_fraction >= self.config.clipped_fraction_limit and (source == "scene" or error <= 0):
+        scene_clip_is_relevant = source != "scene" or not self.config.ignore_scene_clipping
+        if (
+            scene_clip_is_relevant
+            and clipped_fraction >= self.config.clipped_fraction_limit
+            and (source == "scene" or error <= 0)
+        ):
             if error > 0:
                 # Highlight blooms (streetlights through the glass door) clip
                 # while the scene is still underexposed. A brake ratio below
