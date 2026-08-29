@@ -273,8 +273,10 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert not hasattr(config.app, "guest_memory")
     assert not hasattr(config.app, "liveness")
     assert config.engine.pair_rate_fraction == 1.0
-    assert config.engine.inside_detector_reject_luma == 18.0
+    assert config.engine.inside_detector_reject_luma == 20.0
     assert config.engine.inside_detector_resume_luma == 24.0
+    assert config.engine.inside_detector_reject_contrast == 12.0
+    assert config.engine.inside_detector_resume_contrast == 16.0
     assert config.engine.inside_detector_signal_frames == 3
     assert config.recognition.face_path_mode == "pose"
     assert config.recognition.pose_calibration_path is None
@@ -306,6 +308,19 @@ def test_production_config_rejects_inverted_detector_signal_hysteresis(
     path.write_text(json.dumps(payload), encoding="utf-8")
 
     with pytest.raises(ValueError, match="resume_luma"):
+        load_production_config(path)
+
+
+def test_production_config_rejects_inverted_detector_contrast_hysteresis(
+    tmp_path: Path,
+) -> None:
+    payload = _production_payload()
+    payload["engine"]["inside_detector_reject_contrast"] = 20
+    payload["engine"]["inside_detector_resume_contrast"] = 10
+    path = tmp_path / "production.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="resume_contrast"):
         load_production_config(path)
 
 

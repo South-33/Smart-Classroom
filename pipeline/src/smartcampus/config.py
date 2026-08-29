@@ -736,8 +736,10 @@ PRODUCTION_SECTIONS = frozenset(
 class EnginePolicy:
     pair_rate_fraction: float = 1.0
     camera_stale_seconds: float = 0.25
-    inside_detector_reject_luma: float = 18.0
+    inside_detector_reject_luma: float = 20.0
     inside_detector_resume_luma: float = 24.0
+    inside_detector_reject_contrast: float = 12.0
+    inside_detector_resume_contrast: float = 16.0
     inside_detector_signal_frames: int = 3
 
 
@@ -1036,7 +1038,7 @@ def load_production_config(path: str | Path) -> ProductionConfig:
     )
 
     inside_detector_reject_luma = _bounded_float(
-        engine, "inside_detector_reject_luma", 18.0, minimum=0.0, maximum=254.0
+        engine, "inside_detector_reject_luma", 20.0, minimum=0.0, maximum=254.0
     )
     inside_detector_resume_luma = _bounded_float(
         engine, "inside_detector_resume_luma", 24.0, minimum=1.0, maximum=255.0
@@ -1045,6 +1047,17 @@ def load_production_config(path: str | Path) -> ProductionConfig:
         raise ValueError(
             "engine.inside_detector_resume_luma must exceed "
             "inside_detector_reject_luma"
+        )
+    inside_detector_reject_contrast = _bounded_float(
+        engine, "inside_detector_reject_contrast", 12.0, minimum=0.0, maximum=254.0
+    )
+    inside_detector_resume_contrast = _bounded_float(
+        engine, "inside_detector_resume_contrast", 16.0, minimum=1.0, maximum=255.0
+    )
+    if inside_detector_resume_contrast <= inside_detector_reject_contrast:
+        raise ValueError(
+            "engine.inside_detector_resume_contrast must exceed "
+            "inside_detector_reject_contrast"
         )
 
     return ProductionConfig(
@@ -1061,6 +1074,8 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             ),
             inside_detector_reject_luma=inside_detector_reject_luma,
             inside_detector_resume_luma=inside_detector_resume_luma,
+            inside_detector_reject_contrast=inside_detector_reject_contrast,
+            inside_detector_resume_contrast=inside_detector_resume_contrast,
             inside_detector_signal_frames=_bounded_int(
                 engine, "inside_detector_signal_frames", 3, minimum=1, maximum=30
             ),

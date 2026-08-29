@@ -709,6 +709,12 @@ class ProductionEngine:
                     FrameSignalGate(
                         reject_below=self.production_config.engine.inside_detector_reject_luma,
                         resume_above=self.production_config.engine.inside_detector_resume_luma,
+                        reject_contrast_below=(
+                            self.production_config.engine.inside_detector_reject_contrast
+                        ),
+                        resume_contrast_above=(
+                            self.production_config.engine.inside_detector_resume_contrast
+                        ),
                         consecutive_frames=self.production_config.engine.inside_detector_signal_frames,
                     )
                     if str(profile.role).strip().lower() == "inside_cam"

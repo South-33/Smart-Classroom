@@ -3,13 +3,27 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from smartcampus.runtime.frame_signal import FrameSignalGate, sparse_luma_percentile
+from smartcampus.runtime.frame_signal import (
+    FrameSignalGate,
+    sparse_luma_percentile,
+    sparse_luma_signal,
+)
 
 
 def test_sparse_luma_uses_bounded_color_sample() -> None:
     frame = np.full((1080, 1920, 3), (10, 20, 30), dtype=np.uint8)
 
     assert sparse_luma_percentile(frame) == pytest.approx(21.85)
+
+
+def test_sparse_signal_separates_level_from_contrast() -> None:
+    frame = np.full((48, 64, 3), 15, dtype=np.uint8)
+    frame[:, 32:] = 35
+
+    luma, contrast = sparse_luma_signal(frame)
+
+    assert luma == pytest.approx(35.0)
+    assert contrast == pytest.approx(20.0)
 
 
 def test_signal_gate_uses_hysteresis_before_suppressing_or_resuming() -> None:
@@ -30,3 +44,21 @@ def test_signal_gate_does_not_flicker_near_one_threshold() -> None:
     assert not gate.observe(dark)
     assert not gate.observe(middling)
     assert not gate.observe(middling)
+
+
+def test_signal_gate_keeps_dark_but_contrasting_scene_usable() -> None:
+    gate = FrameSignalGate(
+        reject_below=20.0,
+        resume_above=24.0,
+        reject_contrast_below=12.0,
+        resume_contrast_above=16.0,
+        consecutive_frames=2,
+    )
+    black = np.full((48, 64, 3), 15, dtype=np.uint8)
+    dark_scene = black.copy()
+    dark_scene[:, -6:] = 35
+
+    assert gate.observe(black)
+    assert not gate.observe(black)
+    assert not gate.observe(dark_scene)
+    assert gate.observe(dark_scene)

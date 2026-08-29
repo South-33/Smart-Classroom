@@ -211,8 +211,10 @@
   "engine": {
     "pair_rate_fraction": 1.0,
     "camera_stale_seconds": 0.25,
-    "inside_detector_reject_luma": 18,
+    "inside_detector_reject_luma": 20,
     "inside_detector_resume_luma": 24,
+    "inside_detector_reject_contrast": 12,
+    "inside_detector_resume_contrast": 16,
     "inside_detector_signal_frames": 3
   },
   "preview": {
