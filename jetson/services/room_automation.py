@@ -170,14 +170,36 @@ class RoomAutomation:
     def control_manual(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Run one manual command after any in-flight automatic action.
 
-        This makes manual control the final writer and removes a matching queued
-        retry before automation can run again, so a stale restore/shutdown never
-        fights the operator.
+        Manual light commands are also the source of truth for restore state.
+        Tuya readback can lag a successful relay command, so remembering the
+        accepted command directly avoids restoring an older light state later.
         """
         with self._operation_lock:
             result = self.controller.control(payload)
             self._forget_pending_manual_target(payload)
+            self._remember_manual_light(payload, result)
             return result
+
+    def _remember_manual_light(self, payload: dict[str, Any], result: Any) -> None:
+        if not isinstance(result, dict) or result.get("accepted") is not True:
+            return
+        if str(payload.get("target") or "").strip().lower() != "light":
+            return
+        load = str(payload.get("load") or "").strip().lower()
+        state = payload.get("state")
+        if load not in {"front", "back"} or type(state) is not bool:
+            return
+        with self._lock:
+            # Once automation has shut the room down, OFF is automation's state,
+            # not the configuration that should be restored on the next arrival.
+            if not self.policy.enabled or self._empty_action_done:
+                return
+            lights = dict((self._saved_room_state or {}).get("lights") or {})
+            lights[load] = state
+            if set(lights) != {"front", "back"}:
+                return
+            self._saved_room_state = {"lights": lights}
+            self._save_room_state(self._saved_room_state)
 
     def _forget_pending_manual_target(self, payload: dict[str, Any]) -> None:
         target = str(payload.get("target") or "").strip().lower()
@@ -206,7 +228,6 @@ class RoomAutomation:
         status = self.status_reader()
         actions: list[dict[str, Any]] = []
         action_reason = ""
-        capture_lights = False
 
         with self._lock:
             if not self.policy.enabled:
@@ -280,9 +301,6 @@ class RoomAutomation:
                 else:
                     self._state = _inactive_state(observation)
                     if current_time - self._empty_since >= _empty_timeout_seconds(self.policy):
-                        # Capture only confirmed light state. AC is one-way IR, so its
-                        # physical state cannot honestly be part of a restore snapshot.
-                        capture_lights = True
                         actions = _shutdown_actions()
                         action_reason = "shutdown"
                         self._empty_action_done = True
@@ -292,24 +310,22 @@ class RoomAutomation:
                 actions = [dict(action) for action in self._pending_actions]
                 action_reason = self._pending_reason
 
-        if capture_lights:
+        # Seed restore state only when there has never been a remembered light
+        # configuration. Once we have one, accepted light commands keep it
+        # current; do not overwrite it with potentially lagging Tuya readback.
+        if action_reason == "shutdown" and self._saved_room_state is None:
             try:
-                if hasattr(self.controller, "light_status"):
-                    light_state = self.controller.light_status()
-                    captured = _validated_room_state(
-                        {
-                            "lights_online": light_state.get("online"),
-                            "lights": light_state.get("lights"),
-                        }
-                    )
-                else:
-                    captured = _validated_room_state(self.controller.status())
+                light_state = self.controller.light_status()
+                captured = _validated_room_state(
+                    {
+                        "lights_online": light_state.get("online"),
+                        "lights": light_state.get("lights"),
+                    }
+                )
                 with self._lock:
                     self._saved_room_state = captured
                     self._save_room_state(captured)
             except Exception as exc:
-                # Preserve the previous known-good light snapshot. GW006 being
-                # offline must never turn "unknown" into a remembered OFF state.
                 with self._lock:
                     self._last_error = f"Could not remember light setup: {exc}"
 

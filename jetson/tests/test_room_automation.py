@@ -493,6 +493,41 @@ def test_editing_enabled_policy_does_not_replay_arrival_action(tmp_path) -> None
     assert room.snapshot()["eligible"] is True
 
 
+
+
+def test_restore_uses_last_manual_light_state_before_shutdown(tmp_path) -> None:
+    (tmp_path / "room-last-state.json").write_text(
+        '{"lights":{"front":true,"back":false}}',
+        encoding="utf-8",
+    )
+    current = {"value": status(live_total=1)}
+    controller = FakeController()
+    room = automation(tmp_path, controller, current, empty_minutes=0, access_mode="open")
+
+    room.tick(now=0)
+    controller.actions.clear()
+
+    # User turns the front light off while the room is occupied. This accepted
+    # command is the restore source of truth even if Tuya readback still lags.
+    room.control_manual({"target": "light", "load": "front", "state": False})
+    saved = json.loads((tmp_path / "room-last-state.json").read_text(encoding="utf-8"))
+    assert saved["lights"] == {"front": False, "back": False}
+
+    controller.actions.clear()
+    current["value"] = status()
+    room.tick(now=1)
+    room.tick(now=4)
+    assert controller.actions == shutdown_actions()
+
+    controller.actions.clear()
+    current["value"] = status(live_total=1)
+    room.tick(now=5)
+
+    assert controller.actions == [
+        {"target": "light", "load": "front", "state": False},
+        {"target": "light", "load": "back", "state": False},
+    ]
+
 def test_manual_light_control_cancels_matching_automation_retry(tmp_path) -> None:
     (tmp_path / "room-last-state.json").write_text(
         '{"lights":{"front":true,"back":false}}',
