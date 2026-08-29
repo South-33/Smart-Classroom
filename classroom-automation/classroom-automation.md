@@ -52,9 +52,9 @@ signal. Keep IR 5 powered with line of sight to the AC.
 
 The Jetson polls production status every 0.5 seconds. Tuya commands add
 cloud/gateway latency after a trigger; local polling should contribute no more
-than about half a second. A restore or shutdown batches both light data points
-into one panel request and sends one complete AC scene, avoiding serial cloud
-round trips.
+than about half a second. Light changes are batched into one panel request. AC
+and lights are treated as independent paths, and AC commands are sent first so
+an offline GW006 cannot delay an AC shutdown.
 
 The inside state is shared with the LCD. Current `inside_cam` tracks cover a
 missed crossing while visible; the non-shadow passage ledger preserves a
@@ -86,11 +86,12 @@ attached from either endpoint or backfilled later from the exact arrival track.
 
 An empty timeout of `0 min` is quick-test mode and requires three continuous
 seconds without permitted occupancy. Normal minute values use the configured
-time. Before every automatic shutdown, the Jetson captures both light states
-and the complete virtual AC setup. It restores that exact snapshot when the
-selected mode becomes active again. No valid snapshot exists until the first
-successful automatic shutdown. Manual controls always work when cloud devices
-are online; the master switch controls only the saved policy.
+time. Before automatic shutdown, the Jetson captures only the two confirmed
+light states, then switches the lights and AC off. `Restore last lights` restores
+that light snapshot when the selected mode becomes active again. AC is never
+part of restore because IR has no physical readback. To turn the AC on
+automatically on arrival, use `Use fixed setup`, which sends an explicit AC
+configuration. Failed light and AC commands are retried independently.
 
 Policy and restore state are Jetson-local:
 
@@ -114,9 +115,10 @@ POST /v2.0/infrareds/{infrared_id}/air-conditioners/{remote_id}/scenes/command
 ```
 
 Partial manual AC edits are merged with Tuya's virtual state before sending a
-complete scene. Automation already owns a complete captured state and skips
-that read. Light restores use one generic device-command request containing
-both Boolean switch commands.
+complete scene. Automatic AC shutdown does not read that virtual state; it sends
+a direct power-off scene. Fixed arrival presets send a complete AC scene. Light
+restores use one generic device-command request containing both Boolean switch
+commands.
 
 Tuya project requirements: Singapore data center, the Smart Life account linked
 to the project, and IoT Core, Authorization Token Management, Smart Home Basic

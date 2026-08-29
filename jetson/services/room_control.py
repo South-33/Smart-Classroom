@@ -105,27 +105,62 @@ class RoomController:
         if len(ac_payloads) > 1:
             raise ValueError("a room batch may contain only one AC command")
 
+        # AC and lights are physically independent. Send IR first so a dead or
+        # rebooting GW006 can never delay the AC shutdown by a Tuya timeout.
         results: list[dict[str, Any]] = []
         with self._lock:
             self.client.ensure_authenticated()
-            if light_states:
-                set_relays(self.client, self.panel_id, light_states)
-                results.extend(
-                    {
-                        "accepted": True,
-                        "target": "light",
-                        "load": load,
-                        "state": state,
-                    }
-                    for load, state in light_states.items()
-                )
             if ac_payloads:
-                state = self._ac_state_for_payload(ac_payloads[0])
-                send_ac_state(self.client, self.infrared_id, self.remote_id, state)
-                results.append(
-                    {"accepted": True, "target": "ac", "ac": _public_ac_state(state)}
-                )
+                try:
+                    state = self._ac_state_for_payload(ac_payloads[0])
+                    send_ac_state(self.client, self.infrared_id, self.remote_id, state)
+                except Exception as exc:
+                    results.append(
+                        {"accepted": False, "target": "ac", "error": str(exc)}
+                    )
+                else:
+                    results.append(
+                        {"accepted": True, "target": "ac", "ac": _public_ac_state(state)}
+                    )
+
+            if light_states:
+                try:
+                    set_relays(self.client, self.panel_id, light_states)
+                except Exception as exc:
+                    results.extend(
+                        {
+                            "accepted": False,
+                            "target": "light",
+                            "load": load,
+                            "state": state,
+                            "error": str(exc),
+                        }
+                        for load, state in light_states.items()
+                    )
+                else:
+                    results.extend(
+                        {
+                            "accepted": True,
+                            "target": "light",
+                            "load": load,
+                            "state": state,
+                        }
+                        for load, state in light_states.items()
+                    )
         return results
+
+    def light_status(self) -> dict[str, Any]:
+        """Read only confirmed GW006-backed light state."""
+        with self._lock:
+            self.client.ensure_authenticated()
+            relays, online = get_relay_snapshot(self.client, self.panel_id)
+        return {
+            "online": online,
+            "lights": {
+                load: bool(relays.get(code, False))
+                for load, code in LOAD_CODES.items()
+            },
+        }
 
     def _set_light(self, payload: dict[str, Any]) -> dict[str, Any]:
         load = str(payload.get("load") or "").strip().lower()
@@ -150,8 +185,21 @@ class RoomController:
 
     def _ac_state_for_payload(self, payload: dict[str, Any]) -> dict[str, int]:
         complete = {"power", "mode", "temperature", "fan"} <= payload.keys()
+        power_off_only = payload.get("power") is False and not any(
+            name in payload for name in ("mode", "temperature", "fan")
+        )
+        # For shutdown we do not need a stale virtual-state GET. The physical AC
+        # cannot report its current config anyway, and power=off is the only
+        # physical behavior automation relies on.
         state = (
-            {}
+            {
+                "power": 0,
+                "mode": MODE_CODES["cool"],
+                "temp": 23,
+                "wind": FAN_CODES["auto"],
+            }
+            if power_off_only
+            else {}
             if complete
             else get_ac_status(self.client, self.infrared_id, self.remote_id)
         )

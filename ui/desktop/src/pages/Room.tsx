@@ -96,6 +96,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   }, [active, refresh]);
 
   const lights = record(room?.lights);
+  const lightsOnline = room == null ? false : room.lights_online !== false;
 
   useEffect(() => {
     setLightOverrides((current) => {
@@ -124,6 +125,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   const insideTotal = number(inside.total);
   const named = Array.isArray(inside.named) ? inside.named.length : 0;
   const runtimeState = text(automation.state, automationDraft.enabled ? "starting" : "manual");
+  const automationError = text(automation.error);
   const remaining = typeof automation.empty_seconds_remaining === "number" ? automation.empty_seconds_remaining : null;
   const runtimeLine = useMemo(() => {
     if (!automationDraft.enabled) return "Automation off";
@@ -206,14 +208,24 @@ export function RoomPage({ active = true }: { active?: boolean }) {
         <div className="room-runtime-state"><span className={`status-dot ${automationDraft.enabled ? "good" : "idle"}`} /><strong>{runtimeLine}</strong></div>
       </div>
       {error && <div className="inline-error">{error}</div>}
+      {!error && automationError && <div className="inline-error">Automation: {automationError}</div>}
 
       <section className="room-block">
         <div className="compact-section-title">Lights</div>
+        {room && !lightsOnline && (
+          <div className="inline-error">Light gateway offline — front/back lights cannot be controlled from SmartCampus. Check GW006 power, cable, and network. AC control remains available separately.</div>
+        )}
         <div className="light-buttons">
           {(["front", "back"] as const).map((load) => {
             const on = lightOverrides[load] ?? Boolean(lights[load]);
             return (
-              <button key={load} className={`light-button ${on ? "on" : "off"}`} onClick={() => void toggleLight(load, !on)} disabled={!room}>
+              <button
+                key={load}
+                className={`light-button ${on ? "on" : "off"}`}
+                onClick={() => void toggleLight(load, !on)}
+                disabled={!room || !lightsOnline}
+                title={!lightsOnline ? "GW006 light gateway is offline" : undefined}
+              >
                 <span>{load === "front" ? "Front" : "Back"}</span>
                 <strong>{on ? "ON" : "OFF"}</strong>
               </button>
@@ -224,6 +236,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
 
       <section className="room-block">
         <div className="compact-section-title">Air conditioner</div>
+        <div className="room-ac-state-note">One IR command controls both ACs together. The state shown is only the last SmartCampus/Tuya command — the physical ACs do not report their real state back.</div>
         <div className="ac-control-panel" title="IR state is the last reported or accepted command; the air conditioner has no physical feedback channel.">
           <button
             className={`ac-power-button ${acDraft.power ? "on" : ""}`}
@@ -269,14 +282,15 @@ export function RoomPage({ active = true }: { active?: boolean }) {
             <div className="arrival-action-buttons">
               {([
                 ["nothing", "Do nothing"],
-                ["restore", "Restore last setup"],
-                ["preset", "Use this setup"],
+                ["restore", "Restore last lights"],
+                ["preset", "Use fixed setup"],
               ] as const).map(([value, label]) => (
                 <button key={value} className={automationDraft.arrival_action === value ? "selected" : ""} onClick={() => { setAutomationDraft((draft) => ({ ...draft, arrival_action: value })); setAutomationDirty(true); }}>
                   {label}
                 </button>
               ))}
             </div>
+            <div className="automation-rule-note">Restore uses confirmed light state only. AC is one-way IR; use a fixed setup if you want automation to send an AC configuration when someone arrives.</div>
 
             {automationDraft.arrival_action === "preset" && (
               <div className="arrival-preset">
@@ -312,7 +326,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
                 <option value={0}>3 sec test</option>
                 {[1, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
               </select>
-              <span>remember the current setup and switch everything off.</span>
+              <span>remember the current light state, then switch the lights and AC off.</span>
             </div>
           </div>
 

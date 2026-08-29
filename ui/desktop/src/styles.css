@@ -456,6 +456,7 @@ input::placeholder { color: #a1a19b; }
 .light-button strong { font-size: 22px; letter-spacing: -.02em; }
 .ac-control-panel { display: grid; grid-template-columns: 125px 210px minmax(120px,1fr) minmax(120px,1fr) auto; align-items: stretch; gap: 8px; }
 .ac-power-button { border: 0; background: var(--soft); padding: 10px 13px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; cursor: pointer; }
+.room-ac-state-note { color: var(--muted); font-size: 11px; margin: -3px 0 9px; }
 .ac-power-button span { color: var(--muted); font-size: 11px; }
 .ac-power-button strong { margin-top: 5px; font-size: 15px; }
 .ac-power-button.on { background: var(--accent); color: white; }
@@ -471,6 +472,7 @@ input::placeholder { color: #a1a19b; }
 .automation-rule-grid { display: grid; gap: 10px; }
 .automation-rule { padding: 13px 14px; background: var(--soft); }
 .automation-rule-label { display: block; margin-bottom: 9px; color: var(--muted); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .055em; }
+.automation-rule-note { color: var(--muted); font-size: 11px; line-height: 1.4; margin-top: 8px; max-width: 720px; }
 .access-mode-buttons { display: grid; grid-template-columns: repeat(3,1fr); gap: 4px; }
 .access-mode-buttons button, .arrival-action-buttons button { min-height: 38px; border: 1px solid #d9d9d4; background: #fff; color: var(--muted); cursor: pointer; font-size: 11px; }
 .access-mode-buttons button.selected { background: var(--accent); color: white; font-weight: 650; }

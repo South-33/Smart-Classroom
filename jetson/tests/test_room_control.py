@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from jetson.services.room_control import RoomController
+from jetson.services.tuya_ac import TuyaError
 
 
 class FakeTuyaClient:
@@ -123,4 +124,37 @@ def test_room_batch_sends_both_lights_together_and_complete_ac_without_readback(
             ]
         }
     ]
+    assert not any(path.endswith("/ac/status") for path, _body in client.commands)
+
+
+def test_room_batch_keeps_ac_independent_when_light_gateway_fails(monkeypatch) -> None:
+    room, client = controller()
+
+    def offline(*_args, **_kwargs):
+        raise TuyaError("Classroom light gateway is offline")
+
+    monkeypatch.setattr("jetson.services.room_control.set_relays", offline)
+    results = room.control_many(
+        [
+            {"target": "light", "load": "front", "state": False},
+            {"target": "light", "load": "back", "state": False},
+            {"target": "ac", "power": False},
+        ]
+    )
+
+    assert client.ac == {"power": 0, "mode": 0, "temp": 23, "wind": 0}
+    assert not any(path.endswith("/ac/status") for path, _body in client.commands)
+    assert [row["accepted"] for row in results] == [True, False, False]
+    assert results[1]["error"] == "Classroom light gateway is offline"
+
+
+def test_light_status_reads_gateway_without_ac_virtual_state() -> None:
+    room, client = controller()
+
+    snapshot = room.light_status()
+
+    assert snapshot == {
+        "online": True,
+        "lights": {"front": False, "back": True},
+    }
     assert not any(path.endswith("/ac/status") for path, _body in client.commands)

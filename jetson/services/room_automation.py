@@ -13,6 +13,7 @@ from typing import Any, Callable
 ACCESS_MODES = {"open", "recognized_only", "hosted_guests"}
 ARRIVAL_ACTIONS = {"restore", "preset", "nothing"}
 PRESENCE_DEBOUNCE_SECONDS = 3.0
+COMMAND_RETRY_SECONDS = 5.0
 
 
 @dataclass(slots=True)
@@ -72,6 +73,9 @@ class RoomAutomation:
         self._state = "disabled" if not self.policy.enabled else "starting"
         self._last_action = ""
         self._last_error = ""
+        self._pending_actions: list[dict[str, Any]] = []
+        self._pending_reason = ""
+        self._next_retry_at = 0.0
 
     def start(self) -> None:
         if not self._thread.is_alive():
@@ -135,6 +139,8 @@ class RoomAutomation:
             self._save_hosted_session_state(preserve_hosted_session)
             self._state = "starting" if policy.enabled else "disabled"
             self._last_error = ""
+            self._pending_actions.clear()
+            self._pending_reason = ""
             self._save_policy(policy)
         return self.snapshot()
 
@@ -143,16 +149,21 @@ class RoomAutomation:
         status = self.status_reader()
         actions: list[dict[str, Any]] = []
         action_reason = ""
-        capture_before_shutdown = False
+        capture_lights = False
+
         with self._lock:
             if not self.policy.enabled:
                 self._state = "disabled"
+                self._pending_actions.clear()
+                self._pending_reason = ""
                 return
+
             observation = _inside_observation(status)
             if observation is None:
                 self._state = "camera unavailable — automation paused"
                 return
             self._last_observation = observation
+
             previous_hosted_session = self._hosted_session_active
             if not observation.occupied:
                 self._hosted_session_active = False
@@ -168,73 +179,122 @@ class RoomAutomation:
                 if self.policy.access_mode == "recognized_only"
                 else self._hosted_session_active
             )
+
             if self._baseline_needed:
                 self._baseline_needed = False
                 self._last_eligible = eligible
-                if not eligible:
+                if eligible:
+                    # Automation is desired-state based. After a service restart,
+                    # an occupied room should immediately converge to its configured
+                    # arrival behavior instead of waiting for another exit/entry.
+                    actions = _arrival_actions(self.policy, self._saved_room_state)
+                    action_reason = self.policy.arrival_action
+                    self._state = "access active"
+                else:
                     self._empty_since = current_time
                     self._state = _inactive_state(observation)
-                else:
-                    self._state = "access active"
 
             became_eligible = eligible and self._last_eligible is False
             self._last_eligible = eligible
+
             if became_eligible:
-                actions.extend(_arrival_actions(self.policy, self._saved_room_state))
+                self._pending_actions.clear()
+                self._pending_reason = ""
+                actions = _arrival_actions(self.policy, self._saved_room_state)
                 action_reason = self.policy.arrival_action
                 self._empty_action_done = False
+
             if eligible:
                 self._empty_since = None
                 self._empty_action_done = False
                 self._state = "access active"
+                if self._pending_reason == "shutdown":
+                    self._pending_actions.clear()
+                    self._pending_reason = ""
             else:
+                if self._pending_reason in {"restore", "preset"}:
+                    self._pending_actions.clear()
+                    self._pending_reason = ""
                 if self._empty_since is None:
                     self._empty_since = current_time
-                self._state = _inactive_state(observation)
                 assert self._empty_since is not None
-                elapsed = current_time - self._empty_since
-                if (
-                    not self._empty_action_done
-                    and elapsed >= _empty_timeout_seconds(self.policy)
-                ):
-                    actions.extend(_shutdown_actions())
-                    capture_before_shutdown = True
-                    action_reason = "shutdown"
-                    self._empty_action_done = True
+                if self._empty_action_done:
                     self._state = "access inactive — room switched off"
+                else:
+                    self._state = _inactive_state(observation)
+                    if current_time - self._empty_since >= _empty_timeout_seconds(self.policy):
+                        # Capture only confirmed light state. AC is one-way IR, so its
+                        # physical state cannot honestly be part of a restore snapshot.
+                        capture_lights = True
+                        actions = _shutdown_actions()
+                        action_reason = "shutdown"
+                        self._empty_action_done = True
+                        self._state = "access inactive — room switched off"
 
-        if capture_before_shutdown:
+            if not actions and self._pending_actions and current_time >= self._next_retry_at:
+                actions = [dict(action) for action in self._pending_actions]
+                action_reason = self._pending_reason
+
+        if capture_lights:
             try:
-                captured = _validated_room_state(self.controller.status())
+                if hasattr(self.controller, "light_status"):
+                    light_state = self.controller.light_status()
+                    captured = _validated_room_state(
+                        {
+                            "lights_online": light_state.get("online"),
+                            "lights": light_state.get("lights"),
+                        }
+                    )
+                else:
+                    captured = _validated_room_state(self.controller.status())
                 with self._lock:
                     self._saved_room_state = captured
                     self._save_room_state(captured)
-                    actions = _shutdown_actions(captured)
             except Exception as exc:
+                # Preserve the previous known-good light snapshot. GW006 being
+                # offline must never turn "unknown" into a remembered OFF state.
                 with self._lock:
-                    self._last_error = f"Could not remember room setup: {exc}"
-        if actions:
-            try:
-                if hasattr(self.controller, "control_many"):
-                    self.controller.control_many(actions)
+                    self._last_error = f"Could not remember light setup: {exc}"
+
+        if not actions:
+            return
+
+        try:
+            if hasattr(self.controller, "control_many"):
+                results = self.controller.control_many(actions)
+            else:
+                results = []
+                for action in actions:
+                    result = self.controller.control(action)
+                    row = dict(result) if isinstance(result, dict) else {"accepted": True}
+                    row.setdefault("target", action.get("target"))
+                    if action.get("target") == "light":
+                        row.setdefault("load", action.get("load"))
+                    results.append(row)
+            failed, errors = _failed_actions(actions, results)
+            with self._lock:
+                if failed:
+                    self._pending_actions = [dict(action) for action in failed]
+                    self._pending_reason = action_reason
+                    self._next_retry_at = current_time + COMMAND_RETRY_SECONDS
+                    self._last_error = "; ".join(errors)
                 else:
-                    for action in actions:
-                        self.controller.control(action)
-                with self._lock:
+                    self._pending_actions.clear()
+                    self._pending_reason = ""
                     self._last_action = (
-                        "last room setup restored"
+                        "last light setup restored"
                         if action_reason == "restore"
                         else "arrival setup applied"
                         if action_reason == "preset"
                         else "empty-room shutdown applied"
                     )
                     self._last_error = ""
-            except Exception as exc:
-                with self._lock:
-                    self._last_error = str(exc)
-                    self._state = "automation command failed"
-                    if actions and actions[0].get("state") is False:
-                        self._empty_action_done = False
+        except Exception as exc:
+            with self._lock:
+                self._pending_actions = [dict(action) for action in actions]
+                self._pending_reason = action_reason
+                self._next_retry_at = current_time + COMMAND_RETRY_SECONDS
+                self._last_error = str(exc)
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -410,17 +470,9 @@ def _restore_actions(
     if saved_state is None:
         return []
     lights = saved_state["lights"]
-    ac = saved_state["ac"]
     return [
         {"target": "light", "load": "front", "state": lights["front"]},
         {"target": "light", "load": "back", "state": lights["back"]},
-        {
-            "target": "ac",
-            "power": ac["power"],
-            "temperature": ac["temperature"],
-            "mode": ac["mode"],
-            "fan": ac["fan"],
-        },
     ]
 
 
@@ -431,6 +483,8 @@ def _arrival_actions(
     if policy.arrival_action == "nothing":
         return []
     if policy.arrival_action == "restore":
+        # Restore is intentionally lights-only because these relays have real
+        # readback. The Panasonic units are controlled by one-way IR.
         return _restore_actions(saved_state)
     setup = policy.arrival_setup
     return [
@@ -446,49 +500,48 @@ def _arrival_actions(
     ]
 
 
-def _shutdown_actions(
-    room_state: dict[str, Any] | None = None,
-) -> list[dict[str, Any]]:
-    ac_action: dict[str, Any] = {"target": "ac", "power": False}
-    if room_state is not None:
-        ac = room_state["ac"]
-        ac_action.update(
-            {
-                "temperature": ac["temperature"],
-                "mode": ac["mode"],
-                "fan": ac["fan"],
-            }
-        )
+def _shutdown_actions() -> list[dict[str, Any]]:
     return [
         {"target": "light", "load": "front", "state": False},
         {"target": "light", "load": "back", "state": False},
-        ac_action,
+        {"target": "ac", "power": False},
     ]
 
 
+def _failed_actions(
+    actions: list[dict[str, Any]],
+    results: Any,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    rows = results if isinstance(results, list) else []
+    failed: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for action in actions:
+        target = action.get("target")
+        load = action.get("load") if target == "light" else None
+        match = next(
+            (
+                row
+                for row in rows
+                if isinstance(row, dict)
+                and row.get("target") == target
+                and (target != "light" or row.get("load") == load)
+            ),
+            None,
+        )
+        if match is None or match.get("accepted") is not True:
+            failed.append(action)
+            label = f"light {load}" if target == "light" else str(target)
+            detail = str((match or {}).get("error") or "command was not accepted")
+            errors.append(f"{label}: {detail}")
+    return failed, errors
+
+
 def _validated_room_state(payload: dict[str, Any]) -> dict[str, Any]:
+    if payload.get("lights_online") is False:
+        raise ValueError("light gateway is offline")
     lights = payload.get("lights") or {}
-    ac = payload.get("ac") or {}
     front = lights.get("front")
     back = lights.get("back")
-    power = ac.get("power")
-    temperature = ac.get("temperature")
-    mode = str(ac.get("mode") or "")
-    fan = str(ac.get("fan") or "")
-    if type(front) is not bool or type(back) is not bool or type(power) is not bool:
-        raise ValueError("room state contains invalid power values")
-    if type(temperature) is not int or temperature not in range(16, 31):
-        raise ValueError("room state contains an invalid AC temperature")
-    if mode not in {"cool", "heat", "auto", "fan", "dry"}:
-        raise ValueError("room state contains an invalid AC mode")
-    if fan not in {"auto", "low", "medium", "high"}:
-        raise ValueError("room state contains an invalid AC fan setting")
-    return {
-        "lights": {"front": front, "back": back},
-        "ac": {
-            "power": power,
-            "temperature": temperature,
-            "mode": mode,
-            "fan": fan,
-        },
-    }
+    if type(front) is not bool or type(back) is not bool:
+        raise ValueError("room state contains invalid light values")
+    return {"lights": {"front": front, "back": back}}

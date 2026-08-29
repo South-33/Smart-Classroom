@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 from jetson.services.room_automation import RoomAutomation, _validated_policy
 
 
@@ -21,6 +23,10 @@ class FakeController:
                 "fan": "medium",
             },
         }
+
+    def light_status(self):
+        state = self.status()
+        return {"online": True, "lights": dict(state["lights"])}
 
 
 def status(
@@ -73,13 +79,7 @@ def shutdown_actions() -> list[dict]:
     return [
         {"target": "light", "load": "front", "state": False},
         {"target": "light", "load": "back", "state": False},
-        {
-            "target": "ac",
-            "power": False,
-            "temperature": 22,
-            "mode": "cool",
-            "fan": "medium",
-        },
+        {"target": "ac", "power": False},
     ]
 
 
@@ -87,13 +87,6 @@ def restore_actions() -> list[dict]:
     return [
         {"target": "light", "load": "front", "state": True},
         {"target": "light", "load": "back", "state": False},
-        {
-            "target": "ac",
-            "power": True,
-            "temperature": 22,
-            "mode": "cool",
-            "fan": "medium",
-        },
     ]
 
 
@@ -108,6 +101,7 @@ def test_inactive_room_shuts_down_once_after_timeout(tmp_path) -> None:
 
     assert controller.actions == shutdown_actions()
     assert room.snapshot()["has_saved_room_state"] is True
+    assert room.snapshot()["state"] == "access inactive — room switched off"
 
 
 def test_zero_minute_quick_test_requires_three_continuous_seconds(tmp_path) -> None:
@@ -391,3 +385,89 @@ def test_old_arrival_policies_migrate_to_access_modes() -> None:
         == "recognized_only"
     )
     assert _validated_policy({}).arrival_action == "restore"
+
+
+class OfflineLightController(FakeController):
+    def __init__(self) -> None:
+        super().__init__()
+        self.light_online = False
+
+    def light_status(self):
+        return {
+            "online": self.light_online,
+            "lights": {"front": False, "back": False},
+        }
+
+    def control_many(self, payloads):
+        results = []
+        for payload in payloads:
+            self.actions.append(payload)
+            if payload["target"] == "light" and not self.light_online:
+                results.append(
+                    {
+                        "accepted": False,
+                        "target": "light",
+                        "load": payload["load"],
+                        "error": "gateway offline",
+                    }
+                )
+            else:
+                row = {"accepted": True, "target": payload["target"]}
+                if payload["target"] == "light":
+                    row["load"] = payload["load"]
+                results.append(row)
+        return results
+
+
+def test_restore_snapshot_contains_only_confirmed_lights(tmp_path) -> None:
+    current = {"value": status()}
+    controller = FakeController()
+    room = automation(tmp_path, controller, current, empty_minutes=0)
+
+    room.tick(now=0)
+    room.tick(now=3)
+
+    saved = (tmp_path / "room-last-state.json").read_text(encoding="utf-8")
+    assert '"front": true' in saved
+    assert '"back": false' in saved
+    assert '"ac"' not in saved
+
+
+def test_occupied_startup_converges_to_saved_light_restore(tmp_path) -> None:
+    (tmp_path / "room-last-state.json").write_text(
+        '{"lights":{"front":true,"back":false}}',
+        encoding="utf-8",
+    )
+    current = {"value": status(live_total=1)}
+    controller = FakeController()
+    room = automation(tmp_path, controller, current, empty_minutes=1)
+
+    room.tick(now=0)
+
+    assert controller.actions == restore_actions()
+    assert room.snapshot()["last_action"] == "last light setup restored"
+
+
+def test_offline_gateway_preserves_saved_lights_and_retries_without_replaying_ac(tmp_path) -> None:
+    (tmp_path / "room-last-state.json").write_text(
+        '{"lights":{"front":true,"back":false}}',
+        encoding="utf-8",
+    )
+    current = {"value": status()}
+    controller = OfflineLightController()
+    room = automation(tmp_path, controller, current, empty_minutes=0)
+
+    room.tick(now=0)
+    room.tick(now=3)
+    first_actions = list(controller.actions)
+    assert {"target": "ac", "power": False} in first_actions
+    assert json.loads((tmp_path / "room-last-state.json").read_text(encoding="utf-8"))["lights"] == {"front": True, "back": False}
+
+    controller.actions.clear()
+    controller.light_online = True
+    room.tick(now=8)
+
+    assert controller.actions == [
+        {"target": "light", "load": "front", "state": False},
+        {"target": "light", "load": "back", "state": False},
+    ]
