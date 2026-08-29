@@ -727,6 +727,38 @@ def test_recording_labels_use_saved_identity_decision_and_track_id(monkeypatch) 
     assert labels == ["Alice", "Bob ?"]
 
 
+def test_recording_overlays_draw_unknown_track_geometry_without_a_name(monkeypatch) -> None:
+    labels: list[str] = []
+    original = cv2.putText
+
+    def capture_label(image, text, *args, **kwargs):
+        labels.append(str(text))
+        return original(image, text, *args, **kwargs)
+
+    monkeypatch.setattr(cv2, "putText", capture_label)
+    frame = np.zeros((100, 160, 3), dtype=np.uint8)
+    RecordingLibrary._annotate_tracks(
+        frame,
+        [
+            {
+                "track_id": 9,
+                "bbox": [10, 20, 50, 80],
+                "is_known": False,
+                "label": "Unknown-9",
+                "decision_status": "unknown",
+                "pose_keypoints": [[20, 30, 0.9], [30, 40, 0.9]],
+            }
+        ],
+        source_size=(160, 100),
+        show_boxes=True,
+        show_pose=True,
+        show_labels=True,
+    )
+
+    assert np.count_nonzero(frame) > 0
+    assert labels == []
+
+
 def test_event_focus_prefers_passage_arrival_without_decoding_video(tmp_path) -> None:
     session = _make_recording(tmp_path)
     # An intentionally non-video B file is enough here: focus selection reads

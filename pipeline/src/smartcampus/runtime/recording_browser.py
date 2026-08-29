@@ -969,8 +969,6 @@ class RecordingLibrary:
                 and bool(passage_label)
                 and str(passage_identity.get("status") or "").casefold() == "provisional"
             )
-            if not is_known and not is_provisional:
-                continue
 
             is_spoof = str(track.get("pad_status") or "").casefold() == "spoof"
             color = (
@@ -979,6 +977,8 @@ class RecordingLibrary:
                 else (70, 220, 120)
                 if is_known
                 else (0, 255, 255)
+                if is_provisional
+                else (0, 190, 255)
             )
 
             bbox = track.get("bbox")
@@ -1028,7 +1028,12 @@ class RecordingLibrary:
 
             if not show_labels or scaled_bbox is None:
                 continue
-            label = known_label if is_known else f"{passage_label} ?"
+            if is_known:
+                label = known_label
+            elif is_provisional:
+                label = f"{passage_label} ?"
+            else:
+                continue
             x1, y1, _x2, _y2 = scaled_bbox
             font_scale = 0.45
             thickness = 1
