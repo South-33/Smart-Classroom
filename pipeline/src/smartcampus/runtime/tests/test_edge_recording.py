@@ -49,7 +49,23 @@ def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch
     assert recorder.submit(
         _preview("A", 2, 1_000),
         _preview("B", 2, 1_100),
-        tracks={"A": {"matched": True, "tracks": [{"track_id": 7}]}, "B": {}},
+        tracks={
+            "A": {
+                "matched": True,
+                "tracks": [
+                    {
+                        "track_id": 7,
+                        "passage_identity": {
+                            "event_id": "passage-3",
+                            "label": "Alice",
+                            "status": "provisional",
+                            "confidence": 0.91,
+                        },
+                    }
+                ],
+            },
+            "B": {},
+        },
     )
     assert not recorder.submit(_preview("A", 2, 1_000), _preview("B", 2, 1_100))
     assert recorder.submit(_preview("A", 4, 2_000), _preview("B", 4, 2_300))
@@ -65,7 +81,14 @@ def test_recorder_keeps_only_new_pairs_and_writes_manifest(tmp_path, monkeypatch
     assert manifest["review_summary"]["cameras"]["A"]["unique_tracks"] == 1
     samples = (session_dir / "samples.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(samples) == 2
-    assert json.loads(samples[0])["tracks"]["A"]["tracks"][0]["track_id"] == 7
+    saved_track = json.loads(samples[0])["tracks"]["A"]["tracks"][0]
+    assert saved_track["track_id"] == 7
+    assert saved_track["passage_identity"] == {
+        "event_id": "passage-3",
+        "label": "Alice",
+        "status": "provisional",
+        "confidence": 0.91,
+    }
 
 
 def test_review_summary_keeps_first_passage_time_while_identity_updates() -> None:
@@ -95,6 +118,14 @@ def test_review_summary_keeps_first_passage_time_while_identity_updates() -> Non
     assert event["sample_index"] == 0
     assert event["at_seconds"] == pytest.approx(-0.5)
     assert event["identity_label"] == "Alice"
+
+    conflicted = json.loads(json.dumps(resolved))
+    conflicted["passage"]["last_event"]["identity_label"] = None
+    summary.observe(8, conflicted, captured_at_ns=102_000_000_000)
+
+    event = summary.payload()["passage_events"][0]
+    assert event["sample_index"] == 0
+    assert event["identity_label"] is None
 
 
 def test_review_summary_compacts_accepted_known_presence() -> None:

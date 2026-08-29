@@ -704,6 +704,19 @@ def test_recording_labels_use_saved_identity_decision_and_track_id(monkeypatch) 
                 "label": "Unknown-9",
                 "decision_status": "unknown",
             },
+            {
+                "track_id": 11,
+                "bbox": [125, 20, 155, 80],
+                "is_known": False,
+                "label": "Unknown-11",
+                "decision_status": "unknown",
+                "passage_identity": {
+                    "event_id": "passage-3",
+                    "label": "Bob",
+                    "status": "provisional",
+                    "confidence": 0.91,
+                },
+            },
         ],
         source_size=(160, 100),
         show_boxes=True,
@@ -711,7 +724,7 @@ def test_recording_labels_use_saved_identity_decision_and_track_id(monkeypatch) 
         show_labels=True,
     )
 
-    assert labels == ["Alice"]
+    assert labels == ["Alice", "Bob ?"]
 
 
 def test_event_focus_prefers_passage_arrival_without_decoding_video(tmp_path) -> None:

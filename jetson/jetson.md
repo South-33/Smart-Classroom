@@ -124,9 +124,9 @@ The service is deliberately weak compared with inference. It has a 50% CPU quota
 
 Keep `mp4v` unless a new Jetson test proves a cheaper reliable encoder. Two 960x540 event streams have sustained about 15 FPS with zero checked drops while the engine held 30 paired FPS. 1280x720 resize cost several milliseconds per camera. Fragmented MP4 and software H.264 used too much CPU. The current Jetson image does not expose a qualified low-cost hardware H.264 or H.265 encoder.
 
-Do not join recording frames against `status.json`. The recording IPC already carries exact metadata with each frame.
+Do not join recording frames against `status.json`. The recording IPC already carries exact metadata with each frame, including any passage-provisional identity and its event ID. Saved review renders that hypothesis as yellow `Name ?`; accepted face evidence remains the only confirmed identity.
 
-Saved `passage.last_event` may outlive the crossing that created it. Recording review only treats that copy as an entry/exit/unconfirmed passage when the recorder explicitly linked the event ID to the recording group; a later person-only group must not inherit the old passage. Historical Attendance may recover confirmed named doorway crossings from a selected old day by reading recording manifests and passage metadata only. It does not decode video or run person models.
+Saved `passage.last_event` may outlive the crossing that created it. Recording review only treats that copy as an entry/exit/unconfirmed passage when the recorder explicitly linked the event ID to the recording group; a later person-only group must not inherit the old passage. Later exact-track face evidence updates the same passage event, while a conflict clears its provisional name from review and attendance instead of leaving stale identity. Historical Attendance may recover confirmed named doorway crossings from a selected old day by reading recording manifests and passage metadata only. It does not decode video or run person models.
 
 Recorder overrides live in `~/.config/smartcampus/recorder.env`. If `SMARTCAMPUS_RECORDING_ROOT` is unset, the service uses `/mnt/smartcampus-recordings/automatic` when that mount exists and is writable. Otherwise it uses `output/automatic_recordings` on the system disk.
 

@@ -90,6 +90,10 @@ class RecognitionSnapshot:
     pad_device_class: str | None
     pose_keypoints: PoseKeypoints | None
     pose_direction: str | None
+    passage_identity_label: str | None = None
+    passage_identity_status: str | None = None
+    passage_identity_confidence: float | None = None
+    passage_identity_event_id: str | None = None
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -127,6 +131,16 @@ class RecognitionSnapshot:
             "pad_device_class": self.pad_device_class,
             "pose_keypoints": self.pose_keypoints,
             "pose_direction": self.pose_direction,
+            "passage_identity": (
+                None
+                if self.passage_identity_label is None
+                else {
+                    "event_id": self.passage_identity_event_id,
+                    "label": self.passage_identity_label,
+                    "status": self.passage_identity_status,
+                    "confidence": self.passage_identity_confidence,
+                }
+            ),
         }
 
 

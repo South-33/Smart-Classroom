@@ -95,6 +95,45 @@ def test_late_identity_relabels_anonymous_passage_in_place(tmp_path) -> None:
     assert events[0]["identity_label"] == "Alice"
 
 
+def test_conflicting_face_evidence_removes_provisional_named_passage(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    store = AttendanceStore(path, run_id="test-run")
+    now_ms = time.monotonic() * 1000.0
+    source = _evidence(
+        "outside",
+        "approach_handoff",
+        now_ms,
+        track_id=3,
+        label="Alice",
+    )
+    arrival = _evidence("inside", "emerge_handoff", now_ms + 600, track_id=4)
+    named = PassageEvent(
+        event_id="passage-0",
+        direction="entry",
+        status="confirmed",
+        timestamp_ms=now_ms + 600,
+        identity_label="Alice",
+        confidence=0.9,
+        reason="matched timestamped handoff evidence",
+        source=source,
+        arrival=arrival,
+    )
+
+    assert store.record_passage(named)
+    assert store.flush() == 1
+
+    conflicting_arrival = replace(
+        arrival,
+        identity_label="Bob",
+        identity_confident=True,
+    )
+    assert store.record_passage(
+        replace(named, identity_label=None, arrival=conflicting_arrival)
+    )
+    assert store.flush() == 1
+    assert read_attendance_events(path=path)["events"] == []
+
+
 def test_anonymous_passages_never_enter_attendance(tmp_path) -> None:
     path = tmp_path / "attendance.sqlite3"
     store = AttendanceStore(path, run_id="test-run")

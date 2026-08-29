@@ -58,6 +58,59 @@ def test_outside_approach_then_inside_emergence_confirms_entry() -> None:
     assert reconciler.snapshot()["occupancy"]["total"] == 0
 
 
+def test_named_handoff_soft_links_only_the_exact_unidentified_arrival_track() -> None:
+    reconciler = _reconciler(shadow_only=False)
+
+    reconciler.observe(_evidence("outside", "approach_handoff", 1_000, label="John"))
+    reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=42))
+
+    assert reconciler.track_identity_link("A", 42) == {
+        "event_id": "passage-0",
+        "label": "John",
+        "confidence": 0.9,
+        "linked_at_ms": 1600.0,
+        "last_seen_at_ms": 1600.0,
+        "status": "provisional",
+        "observed_label": None,
+        "resolved_at_ms": None,
+    }
+    assert reconciler.track_identity_link("B", 1) is None
+
+
+def test_exact_track_face_evidence_verifies_or_conflicts_with_soft_identity() -> None:
+    verified = _reconciler(shadow_only=True)
+    verified.observe(_evidence("outside", "approach_handoff", 1_000, label="John"))
+    verified.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=42))
+
+    assert verified.resolve_identity("A", 42, "John", timestamp_ms=2_000)
+    assert verified.track_identity_link("A", 42)["status"] == "verified"
+    assert verified.track_identity_link("A", 42)["observed_label"] == "John"
+
+    conflict = _reconciler(shadow_only=True)
+    conflict.observe(_evidence("outside", "approach_handoff", 1_000, label="John"))
+    conflict.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=42))
+
+    assert conflict.resolve_identity("A", 42, "Jane", timestamp_ms=2_000)
+    assert conflict.track_identity_link("A", 42)["status"] == "conflict"
+    assert conflict.track_identity_link("A", 42)["observed_label"] == "Jane"
+    assert conflict.events[0].identity_label is None
+
+
+def test_soft_identity_lives_only_while_its_exact_track_is_active() -> None:
+    reconciler = _reconciler(shadow_only=True)
+    reconciler.observe(_evidence("outside", "approach_handoff", 1_000, label="John"))
+    reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=42))
+
+    reconciler.retain_identity_links({("A", 42)}, timestamp_ms=2_000)
+    assert reconciler.track_identity_link("A", 42) is not None
+
+    reconciler.retain_identity_links(set(), timestamp_ms=3_900)
+    assert reconciler.track_identity_link("A", 42) is not None
+
+    reconciler.retain_identity_links(set(), timestamp_ms=4_100)
+    assert reconciler.track_identity_link("A", 42) is None
+
+
 def test_inside_evidence_can_arrive_before_earlier_timestamped_outside_evidence() -> None:
     reconciler = _reconciler()
 

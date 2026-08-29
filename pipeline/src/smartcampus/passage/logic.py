@@ -16,11 +16,16 @@ MotionState = Literal[
 ]
 PassageDirection = Literal["entry", "exit"]
 PassageStatus = Literal["pending", "confirmed", "expired", "ambiguous"]
+PassageIdentityStatus = Literal["provisional", "verified", "conflict"]
 
 # Bounded passage history. Status shows the last 20 events and identity
 # backfill only needs recent crossings, so an appliance running for weeks must
 # not accumulate every event ever confirmed.
 MAX_EVENT_HISTORY = 500
+# SFSORT keeps a missing track recoverable for roughly 45 camera frames. Keep
+# its passage hypothesis through the same short detector gap, but not beyond a
+# real local-track retirement.
+IDENTITY_LINK_MISSING_TTL_MS = 2_000.0
 
 
 def doorway_position_from_image(
@@ -134,6 +139,36 @@ class PassageEvent:
             "reason": self.reason,
             "source": _evidence_payload(self.source),
             "arrival": None if self.arrival is None else _evidence_payload(self.arrival),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class PassageIdentityLink:
+    """A passage-derived identity hypothesis for one exact camera-local track."""
+
+    event_id: str
+    slot_id: str
+    track_id: int
+    label: str
+    confidence: float
+    linked_at_ms: float
+    last_seen_at_ms: float
+    status: PassageIdentityStatus = "provisional"
+    observed_label: str | None = None
+    resolved_at_ms: float | None = None
+
+    def payload(self) -> dict[str, object]:
+        return {
+            "event_id": self.event_id,
+            "label": self.label,
+            "confidence": round(self.confidence, 4),
+            "linked_at_ms": round(self.linked_at_ms, 3),
+            "last_seen_at_ms": round(self.last_seen_at_ms, 3),
+            "status": self.status,
+            "observed_label": self.observed_label,
+            "resolved_at_ms": (
+                None if self.resolved_at_ms is None else round(self.resolved_at_ms, 3)
+            ),
         }
 
 
@@ -621,6 +656,7 @@ class PassageReconciler:
         self._next_event = itertools.count()
         self._recently_consumed: dict[tuple[str, int], tuple[float, MotionState]] = {}
         self._track_identities: dict[tuple[str, int], tuple[str, float | None]] = {}
+        self._identity_links: dict[tuple[str, int], PassageIdentityLink] = {}
 
     @property
     def events(self) -> tuple[PassageEvent, ...]:
@@ -672,6 +708,7 @@ class PassageReconciler:
         )
         event = self._confirm(matched, source, arrival)
         self._record_event(event)
+        self._link_unidentified_endpoint(event)
         self._recently_consumed[(source.slot_id, source.track_id)] = (
             event.timestamp_ms,
             source.state,
@@ -706,9 +743,14 @@ class PassageReconciler:
         if not normalized:
             return False
         key = (slot_id, track_id)
+        link_changed = self._resolve_identity_link(
+            key,
+            normalized,
+            timestamp_ms=timestamp_ms,
+        )
         existing = self._track_identities.get(key)
         if existing is not None and existing[0] != normalized:
-            return False
+            return link_changed
         remembered = self._remember_track_identity(
             slot_id,
             track_id,
@@ -730,7 +772,27 @@ class PassageReconciler:
         occupancy_changed = False
         if not self.policy.shadow_only:
             occupancy_changed = self.occupancy.resolve_identity(slot_id, track_id, normalized)
-        return remembered or history_changed or occupancy_changed
+        return link_changed or remembered or history_changed or occupancy_changed
+
+    def track_identity_link(self, slot_id: str, track_id: int) -> dict[str, object] | None:
+        """Return the non-authoritative passage identity attached to an active track."""
+        link = self._identity_links.get((slot_id, track_id))
+        return None if link is None else link.payload()
+
+    def retain_identity_links(
+        self,
+        active_tracks: set[tuple[str, int]],
+        *,
+        timestamp_ms: float,
+    ) -> None:
+        """Keep active/recoverable hypotheses and drop retired tracker endpoints."""
+        retained: dict[tuple[str, int], PassageIdentityLink] = {}
+        for key, link in self._identity_links.items():
+            if key in active_tracks:
+                retained[key] = replace(link, last_seen_at_ms=timestamp_ms)
+            elif timestamp_ms - link.last_seen_at_ms <= IDENTITY_LINK_MISSING_TTL_MS:
+                retained[key] = link
+        self._identity_links = retained
 
     def ensure_inside_identity(
         self,
@@ -791,6 +853,47 @@ class PassageReconciler:
             last_seen = max(previous_seen, timestamp_ms)
         self._track_identities[key] = (label, last_seen)
         return changed
+
+    def _link_unidentified_endpoint(self, event: PassageEvent) -> None:
+        if event.status != "confirmed" or event.arrival is None or not event.identity_label:
+            return
+        endpoints = (event.source, event.arrival)
+        unidentified = [endpoint for endpoint in endpoints if _known_label(endpoint) is None]
+        identified = [endpoint for endpoint in endpoints if _known_label(endpoint) is not None]
+        if len(unidentified) != 1 or len(identified) != 1:
+            return
+        endpoint = unidentified[0]
+        key = (endpoint.slot_id, endpoint.track_id)
+        self._identity_links[key] = PassageIdentityLink(
+            event_id=event.event_id,
+            slot_id=endpoint.slot_id,
+            track_id=endpoint.track_id,
+            label=event.identity_label,
+            confidence=event.confidence,
+            linked_at_ms=event.timestamp_ms,
+            last_seen_at_ms=event.timestamp_ms,
+        )
+
+    def _resolve_identity_link(
+        self,
+        key: tuple[str, int],
+        observed_label: str,
+        *,
+        timestamp_ms: float | None,
+    ) -> bool:
+        link = self._identity_links.get(key)
+        if link is None or link.status != "provisional":
+            return False
+        status: PassageIdentityStatus = (
+            "verified" if link.label == observed_label else "conflict"
+        )
+        self._identity_links[key] = replace(
+            link,
+            status=status,
+            observed_label=observed_label,
+            resolved_at_ms=timestamp_ms,
+        )
+        return True
 
     def _enrich_evidence(self, evidence: MotionEvidence) -> MotionEvidence:
         if _known_label(evidence) is not None:

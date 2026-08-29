@@ -39,6 +39,7 @@ class AttendanceStore:
         self._lock = threading.Lock()
         self._io_lock = threading.Lock()
         self._pending: dict[str, dict[str, Any]] = {}
+        self._pending_deletes: set[str] = set()
         self._event_cache: dict[str, dict[str, Any]] = {}
         self._last_presence: dict[str, tuple[str, int, float]] = {}
         self._next_presence = itertools.count()
@@ -100,7 +101,13 @@ class AttendanceStore:
         # An unnamed passage may later gain an accepted identity; the engine
         # then replays that enriched event and it is saved normally.
         if label is None:
-            return False
+            with self._lock:
+                existed = storage_id in self._event_cache or storage_id in self._pending
+                self._event_cache.pop(storage_id, None)
+                self._pending.pop(storage_id, None)
+                if existed:
+                    self._pending_deletes.add(storage_id)
+                return existed
         status = str(event.status)
         confirmed = status == "confirmed"
         kind = (
@@ -142,12 +149,18 @@ class AttendanceStore:
     def flush(self) -> int:
         with self._io_lock:
             with self._lock:
-                if not self._pending:
+                if not self._pending and not self._pending_deletes:
                     return 0
                 records = list(self._pending.values())
+                deletions = list(self._pending_deletes)
                 self._pending.clear()
+                self._pending_deletes.clear()
             try:
                 with self._connect() as database:
+                    database.executemany(
+                        "DELETE FROM attendance_events WHERE event_id = ?",
+                        ((event_id,) for event_id in deletions),
+                    )
                     database.executemany(
                         """
                         INSERT INTO attendance_events (
@@ -177,10 +190,12 @@ class AttendanceStore:
                     database.commit()
             except Exception:
                 with self._lock:
+                    self._pending_deletes.update(deletions)
                     for record in records:
+                        self._pending_deletes.discard(str(record["event_id"]))
                         self._pending[record["event_id"]] = record
                 raise
-            return len(records)
+            return len(records) + len(deletions)
 
     def rename_identity(self, old_label: str, new_label: str) -> int:
         """Move a person's saved timeline when their enrollment label changes."""
@@ -218,6 +233,7 @@ class AttendanceStore:
 
     def _queue_locked(self, payload: dict[str, Any]) -> None:
         event_id = str(payload["event_id"])
+        self._pending_deletes.discard(event_id)
         self._event_cache[event_id] = payload
         self._pending[event_id] = payload
 

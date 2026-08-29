@@ -959,11 +959,27 @@ class RecordingLibrary:
             fallback_label = str(track.get("label") or "").strip()
             known_label = decision_label or (fallback_label if bool(track.get("is_known")) else "")
             is_known = bool(known_label) and (not decision_status or decision_status == "accepted")
-            if not is_known:
+            passage_identity = track.get("passage_identity")
+            passage_identity = (
+                passage_identity if isinstance(passage_identity, Mapping) else {}
+            )
+            passage_label = str(passage_identity.get("label") or "").strip()
+            is_provisional = (
+                not is_known
+                and bool(passage_label)
+                and str(passage_identity.get("status") or "").casefold() == "provisional"
+            )
+            if not is_known and not is_provisional:
                 continue
 
             is_spoof = str(track.get("pad_status") or "").casefold() == "spoof"
-            color = (40, 40, 235) if is_spoof else (70, 220, 120)
+            color = (
+                (40, 40, 235)
+                if is_spoof
+                else (70, 220, 120)
+                if is_known
+                else (0, 255, 255)
+            )
 
             bbox = track.get("bbox")
             scaled_bbox: tuple[int, int, int, int] | None = None
@@ -1012,7 +1028,7 @@ class RecordingLibrary:
 
             if not show_labels or scaled_bbox is None:
                 continue
-            label = known_label
+            label = known_label if is_known else f"{passage_label} ?"
             x1, y1, _x2, _y2 = scaled_bbox
             font_scale = 0.45
             thickness = 1

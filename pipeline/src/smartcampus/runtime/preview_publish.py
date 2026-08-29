@@ -134,13 +134,22 @@ def _preview_color(snapshot: RecognitionSnapshot) -> tuple[int, int, int]:
     """Return BGR preview color, with confirmed presentation attacks dominant."""
     if str(getattr(snapshot, "pad_status", "untested")).casefold() == "spoof":
         return (40, 40, 235)
-    return (70, 220, 120) if snapshot.is_known else (0, 190, 255)
+    if snapshot.is_known:
+        return (70, 220, 120)
+    if str(getattr(snapshot, "passage_identity_status", "")).casefold() == "provisional":
+        return (0, 255, 255)
+    return (0, 190, 255)
 
 
 def _preview_label(snapshot: RecognitionSnapshot) -> str | None:
-    """Return a known identity label; PAD is conveyed by box color only."""
+    """Return confirmed or explicitly marked passage-provisional identity."""
     label = str(snapshot.label or "").strip()
-    return label if snapshot.is_known and label else None
+    if snapshot.is_known and label:
+        return label
+    if str(getattr(snapshot, "passage_identity_status", "")).casefold() != "provisional":
+        return None
+    provisional = str(getattr(snapshot, "passage_identity_label", "") or "").strip()
+    return f"{provisional} ?" if provisional else None
 
 
 def _badge_connector(

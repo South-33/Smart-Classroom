@@ -14,6 +14,7 @@ Outside camera ─┘                                 └> face crop -> MiniFAS 
 
 - Tracks multiple people across two 1080p cameras at about 30 paired frames per second.
 - Uses cross-camera handoff and motion to distinguish a real doorway crossing from someone standing nearby.
+- Carries a named crossing onto the exact opposite-camera track as a yellow `Name ?` hypothesis until face evidence verifies or rejects it.
 - Runs YOLO26n, SFSORT, a known-box YOLO26n-pose grid, MiniFAS PAD, and AdaFace on the Jetson with TensorRT and CUDA.
 - Keeps face recognition off the critical path. AdaFace runs when there is GPU room instead of delaying fresh camera frames.
 - Runs passive presentation-attack detection (PAD) before identity acceptance; confirmed spoof evidence blocks recognition while ambiguous or unavailable PAD evidence fails open.

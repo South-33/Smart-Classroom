@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
 import logging
 import os
@@ -925,6 +925,10 @@ class ProductionEngine:
                 processed.snapshots,
                 strict=True,
             ):
+                snapshots = [
+                    self._attach_passage_identity(packet.slot_id, snapshot)
+                    for snapshot in snapshots
+                ]
                 candidate_count = len(item.candidates)
                 stream = self.streams[packet.slot_id]
                 if candidate_count:
@@ -1323,6 +1327,10 @@ class ProductionEngine:
                         else snapshot.confidence
                     ),
                 )
+        self.passage.retain_identity_links(
+            set(snapshots_by_track),
+            timestamp_ms=timestamp_ms,
+        )
 
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         self.global_metrics.add("passage_ms", elapsed_ms)
@@ -1338,6 +1346,41 @@ class ProductionEngine:
                 ),
             )
         return elapsed_ms
+
+    def _attach_passage_identity(
+        self,
+        slot_id: str,
+        snapshot: RecognitionSnapshot,
+    ) -> RecognitionSnapshot:
+        if self.passage is None:
+            return snapshot
+        link = self.passage.track_identity_link(slot_id, snapshot.track_id)
+        if link is None:
+            return snapshot
+        return replace(
+            snapshot,
+            passage_identity_label=str(link["label"]),
+            passage_identity_status=str(link["status"]),
+            passage_identity_confidence=float(link["confidence"]),
+            passage_identity_event_id=str(link["event_id"]),
+        )
+
+    def _status_track_payload(
+        self,
+        slot_id: str,
+        snapshot: RecognitionSnapshot,
+    ) -> dict[str, Any]:
+        payload = snapshot.payload()
+        link = (
+            None
+            if self.passage is None
+            else self.passage.track_identity_link(slot_id, snapshot.track_id)
+        )
+        if link is not None:
+            # Passage identity is diagnostic evidence only. Keep the normal
+            # recognition label/is_known contract untouched.
+            payload["passage_identity"] = link
+        return payload
 
     def _pairing_ratio(self) -> float:
         return 0.0 if not self.batch_count else self.paired_batch_count / self.batch_count
@@ -1425,7 +1468,10 @@ class ProductionEngine:
                     if hasattr(stream.recognition_face_embedder, "path_metrics_snapshot")
                     else {"mode": "scrfd"}
                 ),
-                "tracks": [snapshot.payload() for snapshot in stream.latest_snapshots],
+                "tracks": [
+                    self._status_track_payload(slot_id, snapshot)
+                    for snapshot in stream.latest_snapshots
+                ],
                 "anti_spoof_auxiliary_detections": list(
                     stream.latest_auxiliary_detections
                 ),
