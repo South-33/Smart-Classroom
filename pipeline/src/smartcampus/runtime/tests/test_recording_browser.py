@@ -142,9 +142,19 @@ def test_recording_year_overview_is_manifest_only_and_merges_day_activity(tmp_pa
     assert day["date"] == "2026-08-25"
     # 05:00-05:02 and 05:01-05:03 overlap into one 3-minute period.
     assert day["coverage_seconds"] == pytest.approx(180.0)
+    assert day["recording_count"] == 2
     assert day["event_count"] == 1
+    assert day["event_counts"] == {
+        "entry": 1,
+        "exit": 0,
+        "unconfirmed": 0,
+        "inside": 0,
+        "outside": 0,
+    }
     assert day["known_recordings"] == 2
     assert day["known_moments"] == 1
+    assert day["known_inside_moments"] == 1
+    assert day["known_outside_moments"] == 0
     assert day["known_people_count"] == 1
     alice = day["people"][0]
     start = datetime.fromisoformat("2026-08-25T05:00:00+00:00").timestamp()
@@ -158,6 +168,8 @@ def test_recording_year_overview_is_manifest_only_and_merges_day_activity(tmp_pa
     assert alice["samples"] == 12
     assert alice["recordings"] == 2
     assert alice["moments"] == 1
+    assert alice["inside_moments"] == 1
+    assert alice["outside_moments"] == 0
 
 
 def test_recording_year_overview_keeps_outside_only_sightings_out_of_inside_attendance(tmp_path) -> None:
@@ -196,6 +208,10 @@ def test_recording_year_overview_keeps_outside_only_sightings_out_of_inside_atte
     assert alice["outside_evidence"] is True
     assert alice["inside_first_seen_at"] is None
     assert alice["outside_first_seen_at"] is not None
+    assert alice["inside_moments"] == 0
+    assert alice["outside_moments"] == 1
+    assert day["known_inside_moments"] == 0
+    assert day["known_outside_moments"] == 1
 
 
 def test_recording_year_overview_rejects_invalid_year(tmp_path) -> None:
@@ -527,6 +543,34 @@ def test_selected_recording_decodes_one_bounded_preview(tmp_path) -> None:
     assert item.at_seconds == pytest.approx(0.75, abs=0.26)
 
 
+def test_recording_review_reopens_decoder_after_one_failed_read(tmp_path) -> None:
+    session = _make_recording(tmp_path)
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        library.frame(session.name, "A", at_seconds=0.75)
+        state = library._captures["A"]
+        capture = state.capture
+
+        class FailedCapture:
+            def set(self, *args):
+                return capture.set(*args)
+
+            def read(self):
+                return False, None
+
+            def release(self):
+                capture.release()
+
+        state.capture = FailedCapture()
+        recovered = library.frame(session.name, "A", at_seconds=0.75)
+    finally:
+        library.close()
+
+    decoded = cv2.imdecode(np.frombuffer(recovered.jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+    assert decoded is not None
+    assert recovered.at_seconds == pytest.approx(0.75, abs=0.26)
+
+
 def test_recording_review_keeps_two_saved_camera_decoders_without_parallel_work(tmp_path) -> None:
     session = _make_recording(tmp_path)
     video_b = session / "camera_b.avi"
@@ -576,8 +620,9 @@ def test_recording_review_reuses_saved_tracks_for_overlays(tmp_path) -> None:
                             "tracks": [
                                 {
                                     "bbox": [16, 12, 48, 36],
-                                    "is_known": False,
-                                    "label": "Unknown-1",
+                                    "is_known": True,
+                                    "decision_label": "Alice",
+                                    "decision_status": "accepted",
                                     "pad_status": "untested",
                                     "pose_keypoints": None,
                                 }
@@ -645,7 +690,7 @@ def test_recording_labels_use_saved_identity_decision_and_track_id(monkeypatch) 
         show_labels=True,
     )
 
-    assert labels == ["Alice", "Unknown #9"]
+    assert labels == ["Alice"]
 
 
 def test_event_focus_prefers_passage_arrival_without_decoding_video(tmp_path) -> None:

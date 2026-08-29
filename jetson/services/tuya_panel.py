@@ -57,7 +57,7 @@ def set_relay(client: TuyaClient, panel_id: str, load: str, state: bool) -> None
 def set_relays(client: TuyaClient, panel_id: str, states: dict[str, bool]) -> None:
     if not states:
         return
-    client.request(
+    result = client.request(
         "POST",
         f"/v1.0/iot-03/devices/{panel_id}/commands",
         {
@@ -67,6 +67,8 @@ def set_relays(client: TuyaClient, panel_id: str, states: dict[str, bool]) -> No
             ]
         },
     )
+    if result is not True:
+        raise TuyaError(f"Tuya did not confirm the relay command: {result!r}")
 
 
 def build_parser() -> argparse.ArgumentParser:

@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiGet } from "../api";
-import { Segmented } from "../components/Controls";
 import { MonthNavigator, formatDayValue, monthValue } from "../components/MonthNavigator";
 import {
   type AttendanceSubject,
   attendancePeriodSummary,
   attendancePresenceEstimate,
-  attendanceVisits,
   deriveAttendanceSubjects,
   eventsForDay,
   localDayKey,
@@ -21,8 +19,6 @@ import type {
   RecordingOverviewPayload,
   SmartCampusStatus,
 } from "../types";
-
-type DetailTab = "visits" | "evidence";
 
 function monthCells(month: string): Array<{ day: string; date: number } | null> {
   const [year, monthNumber] = month.split("-").map(Number);
@@ -46,6 +42,22 @@ function lastSeenLabel(epochSeconds: number): string {
 
 function overviewPerson(day: RecordingOverviewDay, label: string) {
   return (day.people ?? []).find((person) => person.identity_label === label) ?? null;
+}
+
+function compactTime(epochSeconds: number): string {
+  const d = new Date(epochSeconds * 1000);
+  const hour = d.getHours() % 12 || 12;
+  const minute = d.getMinutes();
+  const ampm = d.getHours() >= 12 ? "p" : "a";
+  return minute > 0 ? `${hour}:${String(minute).padStart(2, "0")}${ampm}` : `${hour}${ampm}`;
+}
+
+function compactTimeRange(startSec?: number | null, endSec?: number | null): string {
+  if (!startSec || !endSec) return "";
+  const s = compactTime(startSec);
+  const e = compactTime(endSec);
+  if (s === e) return s;
+  return `${s} - ${e}`;
 }
 
 function trackedTime(seconds: number): string {
@@ -97,7 +109,6 @@ export function AttendancePage({
   const evidencePrefetch = useRef(new Set<string>());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [detailTab, setDetailTab] = useState<DetailTab>("visits");
   const [selectedDay, setSelectedDay] = useState(() => localDayKey(Date.now() / 1000));
   const [selectedMonth, setSelectedMonth] = useState(() => monthValue(localDayKey(Date.now() / 1000)));
   const selectedDayPerson = useRef<string | null>(null);
@@ -255,9 +266,6 @@ export function AttendancePage({
     : [];
   const selectedPresenceEvidence = [...selectedDayEvents, ...selectedHistoricalPresence];
   const selectedTimeline = selected ? timeline({ ...selected, events: selectedDayEvents }) : [];
-  const selectedVisits = selected
-    ? attendanceVisits(selected.events).filter((visit) => localDayKey(visit.start) === selectedDay)
-    : [];
   const daySummary = selected
     ? attendancePeriodSummary(selected.events, (at) => localDayKey(at) === selectedDay)
     : null;
@@ -360,16 +368,12 @@ export function AttendancePage({
             <div className="empty-detail"><h2>Select a person</h2><p>Their current state and timeline will appear here.</p></div>
           ) : (
             <>
-              <header className="person-header attendance-person-header">
-                <h2>{selected.label}</h2>
-              </header>
-
               <section className="attendance-overview" aria-label="Attendance calendar">
                 <div className="attendance-overview-head">
                   <MonthNavigator value={selectedMonth} onChange={changeMonth} ariaLabel="Attendance month" />
                   <div className="attendance-overview-stats">
-                    <span><strong>{monthDays.length}</strong> attendance {monthDays.length === 1 ? "day" : "days"} this month</span>
-                    <span><strong>{yearDays.size}</strong> {overviewYear} {yearDays.size === 1 ? "day" : "days"}</span>
+                    <span><strong>{monthDays.length}</strong> / month</span>
+                    <span><strong>{yearDays.size}</strong> / year</span>
                     <span>Last seen <strong>{selectedLastSeen ? formatDayValue(localDayKey(selectedLastSeen)) : "--"}</strong></span>
                   </div>
                 </div>
@@ -391,10 +395,10 @@ export function AttendancePage({
                         disabled={disabled}
                         className={`${hasPresence ? "has-presence" : ""} ${cell.day === selectedDay ? "selected" : ""}`}
                         onClick={() => changeSelectedDay(cell.day)}
-                        title={hasPresence ? `${formatDayValue(cell.day)}: attendance evidence available` : formatDayValue(cell.day)}
+                        title={hasPresence ? `${formatDayValue(cell.day)}: ${person?.inside_first_seen_at && person?.inside_last_seen_at ? `${clock(person.inside_first_seen_at)} to ${clock(person.inside_last_seen_at)}` : "attendance evidence available"}` : formatDayValue(cell.day)}
                       >
                         <strong>{cell.date}</strong>
-                        <small>{person?.inside_first_seen_at && person?.inside_last_seen_at ? `${clock(person.inside_first_seen_at)} to ${clock(person.inside_last_seen_at)}` : hasPresence ? "Seen inside" : ""}</small>
+                        <small>{person?.inside_first_seen_at && person?.inside_last_seen_at ? compactTimeRange(person.inside_first_seen_at, person.inside_last_seen_at) : hasPresence ? "Seen inside" : ""}</small>
                       </button>
                     );
                   })}
@@ -402,80 +406,51 @@ export function AttendancePage({
                 </div>
               </section>
 
-              <div className="attendance-day-header">
-                <div><span className="eyebrow">Selected day</span><strong>{formatDayValue(selectedDay)}</strong></div>
-                <span className={`attendance-load-state ${dayLoading ? "loading" : "ready"}`}>
-                  <i aria-hidden="true" />
-                  {dayLoading ? "Loading..." : selectedPresenceEvidence.length ? "Attendance found" : "No attendance"}
-                </span>
-              </div>
-
-              <div className={`person-metrics person-metrics-4 ${dayLoading ? "is-loading" : ""}`}>
+              <div className={`person-metrics person-metrics-4 ${dayLoading ? "is-loading" : ""}`} aria-label="Daily attendance metrics">
                 <div><span>First seen</span><strong>{dayLoading ? "..." : presenceEstimate?.firstSeenAt ? clock(presenceEstimate.firstSeenAt) : "--"}</strong><small>First accepted sighting</small></div>
                 <div><span>Last seen</span><strong>{dayLoading ? "..." : presenceEstimate?.lastSeenAt ? clock(presenceEstimate.lastSeenAt) : "--"}</strong><small>Last accepted sighting</small></div>
                 <div><span>At least in room</span><strong>{dayLoading ? "..." : trackedTime(daySummary?.trackedSeconds ?? 0)}</strong><small>{dayLoading ? "Checking crossings" : daySummary?.exactVisits ? "Confirmed entry + exit" : "No matched visit"}</small></div>
                 <div><span>Likely in room</span><strong>{dayLoading ? "..." : likelySeconds > 0 ? `~${trackedTime(likelySeconds)}` : "--"}</strong><small>Camera + crossing estimate</small></div>
               </div>
 
-              <div className="attendance-detail-tabs">
-                <Segmented<DetailTab> value={detailTab} onChange={setDetailTab} options={[
-                  { value: "visits", label: `Visits ${dayLoading ? "..." : selectedVisits.length}` },
-                  { value: "evidence", label: `Evidence ${dayLoading ? "..." : selectedTimeline.length}` },
-                ]} />
-              </div>
-
-              <div className="attendance-detail-body">
-                {dayLoading ? (
-                  <div className="attendance-day-loading" role="status"><i /><strong>Loading {formatDayValue(selectedDay)}</strong><span>Checking saved attendance and recording evidence.</span></div>
-                ) : detailTab === "visits" ? (
-                  selectedVisits.length ? (
-                    <section className="attendance-visits" aria-label={`Visits for ${selectedDay}`}>
-                      {selectedVisits.map((visit, index) => {
-                        const endDetail = visit.endKind === "exited" && visit.end
-                          ? `to ${clock(visit.end)}`
-                          : visit.endKind === "seen_outside" && visit.end
-                            ? `Seen outside ${clock(visit.end)} / exit not observed`
-                            : visit.end
-                              ? `Exit before ${clock(visit.end)} not observed`
-                              : "Exit not observed";
-                        const durationValue = !visit.lowerBound
-                          ? trackedTime(visit.trackedSeconds)
-                          : visit.observationSpanSeconds > 0
-                            ? trackedTime(visit.observationSpanSeconds)
-                            : "--";
-                        const durationDetail = !visit.lowerBound
-                          ? "Confirmed duration"
-                          : visit.observationSpanSeconds > 0
-                            ? "Observation span, not continuous"
-                            : "Duration unknown";
+              <section className="attendance-evidence-card" aria-label={`Evidence for ${formatDayValue(selectedDay)}`}>
+                <div className="attendance-card-head">
+                  <h3>Timeline</h3>
+                  <span>{dayLoading ? "..." : `${selectedTimeline.length} events`}</span>
+                </div>
+                <div className="attendance-detail-body">
+                  {dayLoading ? (
+                    <div className="attendance-day-loading" role="status"><i /><strong>Loading {formatDayValue(selectedDay)}</strong><span>Checking saved attendance and recording evidence.</span></div>
+                  ) : (
+                    <div className="timeline">
+                      {selectedTimeline.map(({ event, title }, index) => {
+                        const isEntry = event.kind === "entered" || event.kind === "seen_inside";
                         return (
-                          <button key={`${visit.start}-${index}`} type="button" onClick={() => onOpenRecording?.(selected.label, visit.start)}>
-                            <span><strong>{clock(visit.start)}</strong><small>{endDetail}</small></span>
-                            <span><strong>{durationValue}</strong><small>{durationDetail}</small></span>
-                          </button>
+                          <div className="timeline-row" key={event.event_id ?? `${event.kind}-${event.occurred_at}-${index}`}>
+                            <time>{clock(event.occurred_at)}</time>
+                            <div className={`timeline-marker ${isEntry ? "is-entry" : "is-exit"}`} />
+                            <div className="timeline-copy">
+                              {number(event.occurred_at) > 0 ? (
+                                <button
+                                  type="button"
+                                  className="timeline-title-link"
+                                  onClick={() => onOpenRecording?.(selected.label, number(event.occurred_at))}
+                                  title="Jump to recording footage"
+                                >
+                                  <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>
+                                </button>
+                              ) : (
+                                <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>
+                              )}
+                            </div>
+                          </div>
                         );
                       })}
-                    </section>
-                  ) : <div className="empty-state attendance-detail-empty-state">No visits on this day.</div>
-                ) : (
-                  <section className="timeline-section attendance-evidence">
-                    <div className="timeline">
-                      {selectedTimeline.map(({ event, title, detail, duration }, index) => (
-                        <div className="timeline-row" key={event.event_id ?? `${event.kind}-${event.occurred_at}-${index}`}>
-                          <time>{clock(event.occurred_at)}</time>
-                          <div className="timeline-marker" />
-                          <div className="timeline-copy">
-                            <strong>{title}</strong>
-                            <p>{detail}{duration ? ` / ${duration}` : ""}</p>
-                            {number(event.occurred_at) > 0 ? <button type="button" onClick={() => onOpenRecording?.(selected.label, number(event.occurred_at))}>Footage</button> : null}
-                          </div>
-                        </div>
-                      ))}
                       {!selectedTimeline.length && <div className="empty-state attendance-detail-empty-state">No evidence on this day.</div>}
                     </div>
-                  </section>
-                )}
-              </div>
+                  )}
+                </div>
+              </section>
             </>
           )}
         </main>

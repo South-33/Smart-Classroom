@@ -76,6 +76,31 @@ class TuyaClient:
         *,
         use_access_token: bool = True,
     ) -> Any:
+        if use_access_token:
+            self.ensure_authenticated()
+        try:
+            return self._request_once(method, path, body, use_access_token=use_access_token)
+        except TuyaError as error:
+            # Tuya can invalidate a token before its advertised lifetime ends.
+            # Refresh once and replay only requests that were rejected for an
+            # authentication-token error. Device commands are desired-state
+            # operations, so this retry is safe and avoids requiring a remote
+            # service restart after token invalidation.
+            if not use_access_token or "token" not in str(error).casefold():
+                raise
+            self.access_token = ""
+            self.access_token_expires_at = 0.0
+            self.authenticate()
+            return self._request_once(method, path, body, use_access_token=True)
+
+    def _request_once(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        *,
+        use_access_token: bool,
+    ) -> Any:
         encoded_body = b"" if body is None else json.dumps(body, separators=(",", ":")).encode()
         timestamp = str(int(time.time() * 1000))
         access_token = self.access_token if use_access_token else ""

@@ -177,12 +177,21 @@ class RecordingLibrary:
                     {
                         "date": day,
                         "intervals": [],
+                        "recording_count": 0,
                         "event_groups": set(),
+                        "entry_event_groups": set(),
+                        "exit_event_groups": set(),
+                        "unconfirmed_event_groups": set(),
+                        "inside_event_groups": set(),
+                        "outside_event_groups": set(),
                         "known_recordings": 0,
                         "known_moment_keys": set(),
+                        "known_inside_moment_keys": set(),
+                        "known_outside_moment_keys": set(),
                         "people": {},
                     },
                 )
+                entry["recording_count"] += 1
                 if started_at is not None and duration > 0:
                     entry["intervals"].append((started_at, started_at + duration))
 
@@ -204,6 +213,45 @@ class RecordingLibrary:
                         role_by_slot[slot] = "inside"
                     elif "outside" in role:
                         role_by_slot[slot] = "outside"
+
+                if retention == "event":
+                    raw_passage = list(review.get("passage_events") or [])
+                    raw_passage.extend(metadata.get("linked_events") or [])
+                    has_crossing = False
+                    for p_ev in raw_passage:
+                        if not isinstance(p_ev, Mapping):
+                            continue
+                        p_dir = str(p_ev.get("direction") or "").casefold()
+                        p_status = str(p_ev.get("status") or "").casefold()
+                        if p_status == "confirmed":
+                            if p_dir == "entry":
+                                entry["entry_event_groups"].add(event_group)
+                                has_crossing = True
+                            elif p_dir == "exit":
+                                entry["exit_event_groups"].add(event_group)
+                                has_crossing = True
+                        elif p_status or p_dir:
+                            entry["unconfirmed_event_groups"].add(event_group)
+                            has_crossing = True
+
+                    rev_cams = review.get("cameras")
+                    rev_cams = rev_cams if isinstance(rev_cams, Mapping) else {}
+                    has_inside = False
+                    has_outside = False
+                    for slot, role in role_by_slot.items():
+                        c_rev = rev_cams.get(slot) if isinstance(rev_cams, Mapping) else {}
+                        tracks = int(c_rev.get("unique_tracks") or 0) if isinstance(c_rev, Mapping) else 0
+                        labels = c_rev.get("known_labels") or [] if isinstance(c_rev, Mapping) else []
+                        if tracks > 0 or labels:
+                            if role == "inside":
+                                has_inside = True
+                            elif role == "outside":
+                                has_outside = True
+                    if not has_crossing:
+                        if has_inside:
+                            entry["inside_event_groups"].add(event_group)
+                        if has_outside:
+                            entry["outside_event_groups"].add(event_group)
 
                 known_labels = {
                     str(label).strip()
@@ -241,6 +289,8 @@ class RecordingLibrary:
                         role = role_by_slot.get(str(raw_presence.get("camera") or "").upper())
                         if role is not None:
                             person[f"{role}_evidence"] = True
+                            person[f"_{role}_moments"].add(moment_key)
+                            entry[f"known_{role}_moment_keys"].add(moment_key)
                             role_first = _optional_number(person.get(f"{role}_first_seen_at"))
                             role_last = _optional_number(person.get(f"{role}_last_seen_at"))
                             person[f"{role}_first_seen_at"] = (
@@ -269,7 +319,10 @@ class RecordingLibrary:
                         if not label or label.casefold().startswith("unknown"):
                             continue
                         known_labels.add(label)
-                        _overview_person(entry, label)[f"{role}_evidence"] = True
+                        person = _overview_person(entry, label)
+                        person[f"{role}_evidence"] = True
+                        person[f"_{role}_moments"].add(moment_key)
+                        entry[f"known_{role}_moment_keys"].add(moment_key)
 
                 # A confirmed named crossing is also direct evidence that the
                 # person participated in room occupancy that day, even when an
@@ -281,7 +334,10 @@ class RecordingLibrary:
                     direction = str(raw_event.get("direction") or "").casefold()
                     status = str(raw_event.get("status") or "").casefold()
                     if label and status == "confirmed" and direction in {"entry", "exit"}:
-                        _overview_person(entry, label)["inside_evidence"] = True
+                        person = _overview_person(entry, label)
+                        person["inside_evidence"] = True
+                        person["_inside_moments"].add(moment_key)
+                        entry["known_inside_moment_keys"].add(moment_key)
 
                 if known_labels or seen_in_presence:
                     entry["known_recordings"] += 1
@@ -314,6 +370,8 @@ class RecordingLibrary:
                     "identity_label": label,
                     **{key: value for key, value in values.items() if not key.startswith("_")},
                     "moments": len(values["_moments"]),
+                    "inside_moments": len(values["_inside_moments"]),
+                    "outside_moments": len(values["_outside_moments"]),
                 }
                 for label, values in sorted(entry["people"].items())
             ]
@@ -321,9 +379,19 @@ class RecordingLibrary:
                 {
                     "date": day,
                     "coverage_seconds": round(_merged_interval_seconds(entry["intervals"]), 3),
+                    "recording_count": int(entry["recording_count"]),
                     "event_count": len(entry["event_groups"]),
+                    "event_counts": {
+                        "entry": len(entry["entry_event_groups"]),
+                        "exit": len(entry["exit_event_groups"]),
+                        "unconfirmed": len(entry["unconfirmed_event_groups"]),
+                        "inside": len(entry["inside_event_groups"]),
+                        "outside": len(entry["outside_event_groups"]),
+                    },
                     "known_recordings": int(entry["known_recordings"]),
                     "known_moments": len(entry["known_moment_keys"]),
+                    "known_inside_moments": len(entry["known_inside_moment_keys"]),
+                    "known_outside_moments": len(entry["known_outside_moment_keys"]),
                     "known_people_count": len(people),
                     "people": people,
                 }
@@ -714,23 +782,18 @@ class RecordingLibrary:
             if frame_count > 0:
                 target_index = min(target_index, frame_count - 1)
 
-            # Normal playback asks for nearby increasing frames. Read forward
-            # instead of issuing a codec seek for every UI tick. Large jumps and
-            # backwards seeks still use CAP_PROP_POS_FRAMES.
-            forward_limit = max(4, int(max(1.0, fps) * 2.0))
-            if target_index < state.next_frame_index or target_index - state.next_frame_index > forward_limit:
-                state.capture.set(cv2.CAP_PROP_POS_FRAMES, float(target_index))
-                state.next_frame_index = target_index
-
-            frame = None
-            while state.next_frame_index <= target_index:
-                ok, decoded = state.capture.read()
-                if not ok or decoded is None:
-                    raise RuntimeError("recording frame could not be decoded")
-                frame = decoded
-                state.next_frame_index += 1
+            frame = self._decode_target(state, target_index)
             if frame is None:
-                raise RuntimeError("recording frame was not available")
+                # OpenCV occasionally leaves a saved-video decoder in a bad
+                # state after a seek or interrupted read. Reopen this one slot
+                # and retry once instead of turning a transient decoder hiccup
+                # into a frozen recording viewer.
+                state = self._open_capture(slot, video_path, key)
+                fps = state.fps
+                frame_count = state.frame_count
+                frame = self._decode_target(state, target_index)
+            if frame is None:
+                raise RuntimeError("recording frame could not be decoded")
 
             height, width = frame.shape[:2]
             if width > MAX_THUMBNAIL_WIDTH:
@@ -896,8 +959,11 @@ class RecordingLibrary:
             fallback_label = str(track.get("label") or "").strip()
             known_label = decision_label or (fallback_label if bool(track.get("is_known")) else "")
             is_known = bool(known_label) and (not decision_status or decision_status == "accepted")
+            if not is_known:
+                continue
+
             is_spoof = str(track.get("pad_status") or "").casefold() == "spoof"
-            color = (40, 40, 235) if is_spoof else ((70, 220, 120) if is_known else (0, 190, 255))
+            color = (40, 40, 235) if is_spoof else (70, 220, 120)
 
             bbox = track.get("bbox")
             scaled_bbox: tuple[int, int, int, int] | None = None
@@ -946,11 +1012,7 @@ class RecordingLibrary:
 
             if not show_labels or scaled_bbox is None:
                 continue
-            if is_known:
-                label = known_label
-            else:
-                track_id = track.get("track_id")
-                label = f"Unknown #{track_id}" if track_id not in (None, "") else "Unknown"
+            label = known_label
             x1, y1, _x2, _y2 = scaled_bbox
             font_scale = 0.45
             thickness = 1
@@ -1160,6 +1222,25 @@ class RecordingLibrary:
             while len(self._focus_cache) > FOCUS_CACHE_SIZE:
                 self._focus_cache.popitem(last=False)
         return result
+
+    @staticmethod
+    def _decode_target(state: _DecoderState, target_index: int) -> Any | None:
+        # Normal playback asks for nearby increasing frames. Read forward
+        # instead of issuing a codec seek for every UI tick. Large jumps and
+        # backwards seeks still use CAP_PROP_POS_FRAMES.
+        forward_limit = max(4, int(max(1.0, state.fps) * 2.0))
+        if target_index < state.next_frame_index or target_index - state.next_frame_index > forward_limit:
+            state.capture.set(cv2.CAP_PROP_POS_FRAMES, float(target_index))
+            state.next_frame_index = target_index
+
+        frame = None
+        while state.next_frame_index <= target_index:
+            ok, decoded = state.capture.read()
+            if not ok or decoded is None:
+                return None
+            frame = decoded
+            state.next_frame_index += 1
+        return frame
 
     def _open_capture(self, slot: str, path: Path, key: tuple[str, str]) -> _DecoderState:
         self._close_capture(slot)
@@ -1537,6 +1618,8 @@ def _overview_person(day: dict[str, Any], label: str) -> dict[str, Any]:
             "samples": 0,
             "recordings": 0,
             "_moments": set(),
+            "_inside_moments": set(),
+            "_outside_moments": set(),
         }
         people[label] = person
     return person

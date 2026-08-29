@@ -55,6 +55,7 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   });
   const [lightOverrides, setLightOverrides] = useState<Partial<Record<"front" | "back", boolean>>>({});
   const lightRequestId = useRef<Record<"front" | "back", number>>({ front: 0, back: 0 });
+  const lightOverrideTimers = useRef<Partial<Record<"front" | "back", number>>>({});
 
   const refresh = useCallback(async () => {
     try {
@@ -102,6 +103,9 @@ export function RoomPage({ active = true }: { active?: boolean }) {
       const next = { ...current };
       for (const load of ["front", "back"] as const) {
         if (next[load] != null && Boolean(lights[load]) === next[load]) {
+          const timer = lightOverrideTimers.current[load];
+          if (timer != null) window.clearTimeout(timer);
+          delete lightOverrideTimers.current[load];
           delete next[load];
           changed = true;
         }
@@ -109,6 +113,12 @@ export function RoomPage({ active = true }: { active?: boolean }) {
       return changed ? next : current;
     });
   }, [lights.front, lights.back]);
+
+  useEffect(() => () => {
+    for (const timer of Object.values(lightOverrideTimers.current)) {
+      if (timer != null) window.clearTimeout(timer);
+    }
+  }, []);
   const automation = record(room?.automation);
   const inside = record(automation.inside);
   const insideTotal = number(inside.total);
@@ -126,12 +136,29 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   async function toggleLight(load: "front" | "back", state: boolean) {
     if (!room) return;
     const requestId = ++lightRequestId.current[load];
+    const oldTimer = lightOverrideTimers.current[load];
+    if (oldTimer != null) window.clearTimeout(oldTimer);
+    delete lightOverrideTimers.current[load];
     setLightOverrides((current) => ({ ...current, [load]: state }));
     try {
       await roomControl({ target: "light", load, state });
       window.setTimeout(() => void refresh(), 3200);
+      lightOverrideTimers.current[load] = window.setTimeout(() => {
+        if (lightRequestId.current[load] !== requestId) return;
+        delete lightOverrideTimers.current[load];
+        setLightOverrides((current) => {
+          if (current[load] !== state) return current;
+          const next = { ...current };
+          delete next[load];
+          return next;
+        });
+        void refresh();
+      }, 5500);
     } catch (reason) {
       if (lightRequestId.current[load] === requestId) {
+        const timer = lightOverrideTimers.current[load];
+        if (timer != null) window.clearTimeout(timer);
+        delete lightOverrideTimers.current[load];
         setLightOverrides((current) => {
           const next = { ...current };
           delete next[load];

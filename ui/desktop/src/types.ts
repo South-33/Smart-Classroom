@@ -70,14 +70,26 @@ export interface RecordingOverviewPerson extends UnknownRecord {
   samples?: number;
   recordings?: number;
   moments?: number;
+  inside_moments?: number;
+  outside_moments?: number;
 }
 
 export interface RecordingOverviewDay extends UnknownRecord {
   date: string;
   coverage_seconds?: number;
+  recording_count?: number;
   event_count?: number;
+  event_counts?: {
+    entry?: number;
+    exit?: number;
+    unconfirmed?: number;
+    inside?: number;
+    outside?: number;
+  };
   known_recordings?: number;
   known_moments?: number;
+  known_inside_moments?: number;
+  known_outside_moments?: number;
   known_people_count?: number;
   people?: RecordingOverviewPerson[];
 }
