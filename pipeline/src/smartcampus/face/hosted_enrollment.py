@@ -20,7 +20,12 @@ import numpy as np
 from ..config import load_config
 from .enrollment_pose_targets import pitch_matches_vertical_target
 from .enrollment_video import enroll_from_frame_files, video_enrollment_result_payload
-from .identity import EnrollmentSample, build_embedding_model_manifest, source_media_manifest_hash_for_samples
+from .identity import (
+    EnrollmentSample,
+    build_embedding_model_manifest,
+    normalize_identity_role,
+    source_media_manifest_hash_for_samples,
+)
 from ..jetson_performance import is_jetson
 from .profile_images import save_profile_image
 
@@ -140,6 +145,17 @@ def _apply_cloud_enabled_to_store(store: Any, label: str, cloud: dict[str, Any])
     if bool(getattr(record, "enabled", True)) == desired:
         return False
     store.set_enabled(label, desired)
+    return True
+
+
+def _apply_cloud_role_to_store(store: Any, label: str, cloud: dict[str, Any]) -> bool:
+    record = next((item for item in store.records if item.label == label), None)
+    if record is None:
+        return False
+    desired = normalize_identity_role(cloud.get("role"))
+    if getattr(record, "role", None) == desired:
+        return False
+    store.set_role(label, desired)
     return True
 
 
@@ -350,6 +366,7 @@ def sync_enrollment_identities(
                         backend,
                     )
                     _apply_cloud_enabled_to_store(store, label, cloud)
+                    _apply_cloud_role_to_store(store, label, cloud)
                 registry_changed = True
                 changed_identities += 1
                 continue
@@ -386,7 +403,9 @@ def sync_enrollment_identities(
                         if store.model_manifest is None:
                             store.model_manifest = dict(cloud["modelManifest"])
                             registry_changed = True
-                    if _apply_cloud_enabled_to_store(store, label, cloud):
+                    metadata_changed = _apply_cloud_enabled_to_store(store, label, cloud)
+                    metadata_changed = _apply_cloud_role_to_store(store, label, cloud) or metadata_changed
+                    if metadata_changed:
                         registry_changed = True
                         changed_identities += 1
                 continue
@@ -396,6 +415,7 @@ def sync_enrollment_identities(
                 if store.model_manifest is None and cloud.get("modelManifest") is not None:
                     store.model_manifest = dict(cloud["modelManifest"])
                 _apply_cloud_enabled_to_store(store, label, cloud)
+                _apply_cloud_role_to_store(store, label, cloud)
             local_keys.update(_embedding_key(embedding) for embedding in missing_embeddings)
             registry_changed = True
             changed_identities += 1
@@ -1489,6 +1509,24 @@ class HostedEnrollmentSync:
             },
         )
         if not self.runtime.set_active_enrollment_enabled(label, bool(enabled), embedding_backend):
+            raise KeyError("Identity not found")
+
+    def set_identity_role(self, embedding_backend: str, label: str, role: str) -> None:
+        if not self.worker_token:
+            raise RuntimeError("Cloud identity role changes require MODEL_WORKER_TOKEN")
+        normalized = normalize_identity_role(role)
+        if normalized is None:
+            raise ValueError("role is required")
+        self.client.mutation(
+            "identitySync:setRoleForWorker",
+            {
+                "embeddingBackend": embedding_backend,
+                "label": label,
+                "role": normalized,
+                "workerToken": self.worker_token,
+            },
+        )
+        if not self.runtime.set_active_enrollment_role(label, normalized, embedding_backend):
             raise KeyError("Identity not found")
 
     def retry_session(self, session_id: str) -> None:

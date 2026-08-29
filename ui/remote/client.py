@@ -115,6 +115,17 @@ class RemoteClient:
             raise RuntimeError(_error_message(response, f"automation update failed ({status})"))
         return response
 
+    def set_door_access(self, payload: dict[str, Any]) -> dict[str, Any]:
+        status, response = self._json_request(
+            "POST",
+            "/api/v1/room/door",
+            payload,
+            timeout=5.0,
+        )
+        if status != 200:
+            raise RuntimeError(_error_message(response, f"door access update failed ({status})"))
+        return response
+
     def service_action(self, action: str) -> dict[str, str]:
         status, payload = self._json_request(
             "POST",

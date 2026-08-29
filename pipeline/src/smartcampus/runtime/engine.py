@@ -1835,6 +1835,25 @@ class ProductionEngine:
             if not found:
                 raise KeyError("Identity not found")
             return {"label": label, "enabled": enabled}
+        if request.action == "identity.set_role":
+            label = str(params.get("label") or "").strip()
+            role = str(params.get("role") or "").strip().lower()
+            if not label:
+                raise ValueError("label is required")
+            if self.enrollment is not None:
+                self.enrollment.set_identity_role(
+                    self.face_embedder.backend_id,
+                    label,
+                    role,
+                )
+                return {"label": label, "role": role}
+            with self._registry_lock:
+                found = self.enrollment_store.set_role(label, role)
+                if found:
+                    self.registry.save(self.registry_path)
+            if not found:
+                raise KeyError("Identity not found")
+            return {"label": label, "role": role}
         if request.action == "enrollment.retry":
             if self.enrollment is None:
                 return {"queued": False, "reason": "Enrollment sync is not configured"}

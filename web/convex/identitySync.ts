@@ -7,6 +7,12 @@ const MAX_EMBEDDING_DIMENSION = 2048;
 const MAX_IDENTITY_LABEL_LENGTH = 128;
 const MAX_IDENTITY_LABELS_PER_OPERATION = 5_000;
 const MAX_EMBEDDING_KEY_LENGTH = 256;
+const identityRole = v.union(
+  v.literal("student"),
+  v.literal("teacher"),
+  v.literal("admin"),
+  v.literal("cleaner"),
+);
 
 function requireWorkerToken(token: string | undefined) {
   const expectedToken = process.env.MODEL_WORKER_TOKEN;
@@ -484,6 +490,34 @@ export const setEnabledForWorker = mutation({
       updatedAt: Date.now(),
     });
     return { changed: true, label, enabled: args.enabled };
+  },
+});
+
+/** Keep door-access classification with the canonical enrolled identity. */
+export const setRoleForWorker = mutation({
+  args: {
+    embeddingBackend: v.string(),
+    label: v.string(),
+    role: identityRole,
+    workerToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
+    const embeddingBackend = args.embeddingBackend.trim();
+    const label = args.label.trim();
+    if (!embeddingBackend || !label) throw new ConvexError("Backend and label are required");
+    const existing = await ctx.db
+      .query("enrollmentIdentities")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", label))
+      .unique();
+    if (!existing) throw new ConvexError(`Identity '${label}' was not found`);
+    if (existing.role === args.role) return { changed: false, label, role: args.role };
+    await ctx.db.patch(existing._id, {
+      role: args.role,
+      revision: existing.revision + 1,
+      updatedAt: Date.now(),
+    });
+    return { changed: true, label, role: args.role };
   },
 });
 

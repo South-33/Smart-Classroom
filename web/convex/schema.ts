@@ -210,6 +210,12 @@ export default defineSchema({
     embeddingBackend: v.string(),
     label: v.string(),
     enabled: v.optional(v.boolean()),
+    role: v.optional(v.union(
+      v.literal("student"),
+      v.literal("teacher"),
+      v.literal("admin"),
+      v.literal("cleaner"),
+    )),
     embeddings: v.array(v.array(v.number())),
     embeddingKeys: v.array(v.string()),
     contentHash: v.string(),

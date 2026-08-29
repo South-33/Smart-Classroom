@@ -695,3 +695,77 @@ def test_identity_enabled_control_updates_cloud_before_local_state() -> None:
         ),
         ("local", ("adaface-test", "alice", False)),
     ]
+
+
+def test_cloud_identity_role_converges_to_local_registry() -> None:
+    backend = "adaface-test"
+    embedding = np.array([1.0, 0.0], dtype=np.float32)
+    store = EnrollmentStore([], embedding_backend=backend)
+    store.add("alice", [embedding], backend)
+    registry = EnrollmentRegistry({backend: store})
+    cloud_identity = {
+        "embeddingBackend": backend,
+        "role": "teacher",
+        **_identity_payload("alice", [embedding]),
+    }
+    saves: list[bool] = []
+
+    class Client:
+        def query(self, path, _args):
+            assert path == "identitySync:snapshotForWorker"
+            return {"identities": [cloud_identity], "deletions": []}
+
+        def mutation(self, path, _args):
+            raise AssertionError(f"unexpected mutation: {path}")
+
+    runtime = SimpleNamespace(
+        enrollment_lock=threading.RLock(),
+        enrollment_registry=registry,
+        _reload_enrollment_registry_if_changed_locked=lambda: False,
+        _save_enrollment_registry_locked=lambda: saves.append(True),
+    )
+
+    changed = hosted.sync_enrollment_identities(Client(), runtime, "token")
+
+    assert changed == 1
+    assert store.identity_states()[0]["role"] == "teacher"
+    assert saves == [True]
+
+
+def test_identity_role_control_updates_cloud_before_local_state() -> None:
+    calls: list[tuple[str, object]] = []
+
+    class Client:
+        def mutation(self, path, args):
+            calls.append(("cloud", (path, args)))
+            return {"changed": True}
+
+    runtime = SimpleNamespace(
+        set_active_enrollment_role=lambda label, role, backend: (
+            calls.append(("local", (backend, label, role))) or True
+        )
+    )
+    sync = HostedEnrollmentSync(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="token",
+    )
+    sync.client = Client()
+
+    sync.set_identity_role("adaface-test", "alice", "teacher")
+
+    assert calls == [
+        (
+            "cloud",
+            (
+                "identitySync:setRoleForWorker",
+                {
+                    "embeddingBackend": "adaface-test",
+                    "label": "alice",
+                    "role": "teacher",
+                    "workerToken": "token",
+                },
+            ),
+        ),
+        ("local", ("adaface-test", "alice", "teacher")),
+    ]

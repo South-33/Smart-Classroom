@@ -106,6 +106,9 @@ export const roomControl = (payload: unknown) =>
 export const setRoomAutomation = (payload: unknown) =>
   apiPost<JsonObject>("/api/v1/room/automation", payload);
 
+export const setDoorAccess = (payload: unknown) =>
+  apiPost<JsonObject>("/api/v1/room/door", payload);
+
 export async function openLcdWindow(): Promise<void> {
   try {
     await invoke("open_lcd_window");

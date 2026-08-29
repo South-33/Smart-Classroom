@@ -28,6 +28,7 @@ from .preview_ipc import PreviewStreamReader, default_ipc_dir, read_status
 
 from jetson.services.room_control import RoomController
 from jetson.services.room_automation import RoomAutomation
+from jetson.services.door_access import DoorAccess, LogicalDoorActuator
 
 
 DEFAULT_PORT = 8765
@@ -210,6 +211,8 @@ class RemoteServer:
         attendance_path: Path | None = None,
         tuya_env_file: Path | None = None,
         room_automation_path: Path | None = None,
+        door_access_path: Path | None = None,
+        door_actuator: Any | None = None,
         room_controller: Any = AUTO_ROOM_CONTROLLER,
         recordings_root: Path | None = None,
     ) -> None:
@@ -247,6 +250,17 @@ class RemoteServer:
                     or Path("~/.config/smartcampus/room-automation.json")
                 ),
             )
+        )
+        self.door_access = DoorAccess(
+            door_actuator if door_actuator is not None else LogicalDoorActuator(),
+            status_reader=lambda: read_status(
+                ipc_dir=self.ipc_dir,
+                max_age_seconds=3.0,
+            ),
+            config_path=(
+                door_access_path
+                or Path("~/.config/smartcampus/door-access.json")
+            ),
         )
         self.previews = RemotePreviewEncoder(
             ipc_dir=self.ipc_dir,
@@ -329,24 +343,31 @@ class RemoteServer:
                     return
                 if parsed.path == "/api/v1/room":
                     if owner.room_controller is None:
-                        self._send_json(
-                            503,
-                            {
+                        room = {
+                            "available": False,
+                            "error": owner.room_error or "room control is not configured",
+                            "ac": {},
+                            "lights": {},
+                            "lights_online": False,
+                        }
+                    else:
+                        try:
+                            room = owner.room_controller.status()
+                        except Exception as exc:
+                            room = {
                                 "available": False,
-                                "error": owner.room_error or "room control is not configured",
-                            },
-                        )
-                        return
-                    try:
-                        room = owner.room_controller.status()
-                        room["automation"] = (
-                            None
-                            if owner.room_automation is None
-                            else owner.room_automation.snapshot()
-                        )
-                        self._send_json(200, room)
-                    except Exception as exc:
-                        self._send_json(502, {"available": False, "error": str(exc)})
+                                "error": str(exc),
+                                "ac": {},
+                                "lights": {},
+                                "lights_online": False,
+                            }
+                    room["automation"] = (
+                        None
+                        if owner.room_automation is None
+                        else owner.room_automation.snapshot()
+                    )
+                    room["door"] = owner.door_access.snapshot()
+                    self._send_json(200, room)
                     return
                 if parsed.path == "/api/v1/attendance":
                     self._send_json(
@@ -565,6 +586,9 @@ class RemoteServer:
                             return
                         self._send_json(200, owner.room_automation.update_policy(payload))
                         return
+                    if parsed.path == "/api/v1/room/door":
+                        self._send_json(200, owner.door_access.update_policy(payload))
+                        return
                     if parsed.path == "/api/v1/service":
                         action = str(payload.get("action") or "").strip().lower()
                         self._send_json(200, _service_action(action))
@@ -577,6 +601,7 @@ class RemoteServer:
 
     def serve_forever(self) -> None:
         self.previews.start()
+        self.door_access.start()
         if self.room_automation is not None:
             self.room_automation.start()
         try:
@@ -585,6 +610,7 @@ class RemoteServer:
             self.httpd.server_close()
             self.previews.close()
             self.recordings.close()
+            self.door_access.close()
             if self.room_automation is not None:
                 self.room_automation.close()
 
@@ -656,6 +682,11 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=Path("~/.config/smartcampus/room-automation.json"),
     )
+    parser.add_argument(
+        "--door-access-path",
+        type=Path,
+        default=Path("~/.config/smartcampus/door-access.json"),
+    )
     return parser.parse_args()
 
 
@@ -672,6 +703,7 @@ def main() -> int:
         attendance_path=args.attendance_path.expanduser(),
         tuya_env_file=args.tuya_env_file.expanduser(),
         room_automation_path=args.room_automation_path.expanduser(),
+        door_access_path=args.door_access_path.expanduser(),
     )
     print(
         f"SmartCampus remote bridge listening on http://{host}:{args.port} "

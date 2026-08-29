@@ -158,6 +158,22 @@ class EdgeRuntimeAdapter:
                     self._save_enrollment_registry_locked()
                 return found
 
+    def set_active_enrollment_role(
+        self,
+        label: str,
+        role: str,
+        embedding_backend: str,
+    ) -> bool:
+        with self.inference_admission_lock:
+            with self.enrollment_lock:
+                found = self.enrollment_registry.get_store(embedding_backend).set_role(
+                    label,
+                    role,
+                )
+                if found:
+                    self._save_enrollment_registry_locked()
+                return found
+
     def clear_active_enrollment(self, embedding_backend: str) -> None:
         with self.inference_admission_lock:
             with self.enrollment_lock:
@@ -276,6 +292,15 @@ class EdgeEnrollmentService:
     ) -> None:
         with self.runtime.inference_admission_lock:
             self.sync.set_identity_enabled(embedding_backend, label, enabled)
+
+    def set_identity_role(
+        self,
+        embedding_backend: str,
+        label: str,
+        role: str,
+    ) -> None:
+        with self.runtime.inference_admission_lock:
+            self.sync.set_identity_role(embedding_backend, label, role)
 
     def retry(self, session_id: str) -> None:
         if not session_id.strip():

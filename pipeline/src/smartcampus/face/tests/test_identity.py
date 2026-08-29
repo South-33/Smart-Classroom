@@ -148,6 +148,32 @@ def test_identity_enabled_state_persists_and_legacy_records_default_enabled(tmp_
     assert legacy.identity_states()[0]["enabled"] is True
 
 
+def test_identity_role_persists_and_reenrollment_preserves_it(tmp_path) -> None:
+    store = EnrollmentStore([], embedding_backend="adaface-test-rgb-v1")
+    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], "adaface-test-rgb-v1")
+    assert store.set_role("alice", "teacher") is True
+    path = tmp_path / "identities.json"
+    store.save(path)
+
+    reloaded = EnrollmentStore.load(path)
+    assert reloaded.identity_states()[0]["role"] == "teacher"
+
+    reloaded.replace_samples(
+        "alice",
+        [EnrollmentSample(embedding=np.array([0.0, 1.0], dtype=np.float32))],
+        "adaface-test-rgb-v1",
+    )
+    assert reloaded.identity_states()[0]["role"] == "teacher"
+
+
+def test_identity_role_rejects_unknown_values() -> None:
+    store = EnrollmentStore([], embedding_backend="adaface-test")
+    store.add("alice", [np.array([1.0], dtype=np.float32)], "adaface-test")
+
+    with pytest.raises(ValueError, match="Identity role"):
+        store.set_role("alice", "guest")
+
+
 def test_reenrollment_preserves_identity_enabled_state() -> None:
     store = EnrollmentStore([], embedding_backend="adaface-test-rgb-v1")
     store.replace_samples(

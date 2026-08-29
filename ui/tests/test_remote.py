@@ -166,12 +166,23 @@ def test_remote_bridge_exposes_room_control_without_sharing_credentials(tmp_path
         port=0,
         ipc_dir=tmp_path,
         room_controller=room,
+        door_access_path=tmp_path / "door-access.json",
     )
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     try:
         server_thread.start()
         client = RemoteClient(f"http://127.0.0.1:{server.httpd.server_port}")
-        assert client.get_room_status()["lights"] == {"front": False, "back": True}
+        room_status = client.get_room_status()
+        assert room_status["lights"] == {"front": False, "back": True}
+        assert room_status["door"]["hardware_configured"] is False
+        door = client.set_door_access(
+            {"enabled": True, "allowed_roles": ["teacher"], "relock_seconds": 60}
+        )
+        assert door["policy"] == {
+            "enabled": True,
+            "allowed_roles": ["teacher"],
+            "relock_seconds": 60,
+        }
         result = client.send_room_control(
             {"target": "light", "load": "front", "state": True}
         )

@@ -18,6 +18,16 @@ from ..utils import json_ready_float_list
 
 EMBEDDING_ENROLLMENT_PIPELINE_VERSION = "enrollment-source-backed-v1"
 EMBEDDING_ALIGNMENT_VERSION = "arcface-112-v1-padding-0"
+IDENTITY_ROLES = frozenset({"student", "teacher", "admin", "cleaner"})
+
+
+def normalize_identity_role(value: object) -> str | None:
+    if value is None or not str(value).strip():
+        return None
+    role = str(value).strip().lower()
+    if role not in IDENTITY_ROLES:
+        raise ValueError(f"Identity role must be one of: {', '.join(sorted(IDENTITY_ROLES))}")
+    return role
 
 
 @lru_cache(maxsize=16)
@@ -126,6 +136,7 @@ class EnrollmentRecord:
     embeddings: list[np.ndarray]
     samples: list[EnrollmentSample] | None = None
     enabled: bool = True
+    role: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,6 +274,7 @@ class EnrollmentStore:
                 embeddings=[np.asarray(embedding, dtype=np.float32) for embedding in item["embeddings"]],
                 samples=_load_samples(item.get("samples")),
                 enabled=bool(item.get("enabled", True)),
+                role=normalize_identity_role(item.get("role")),
             )
             for item in payload.get("identities", [])
         ]
@@ -284,6 +296,7 @@ class EnrollmentStore:
                 embeddings=[np.asarray(embedding, dtype=np.float32) for embedding in item["embeddings"]],
                 samples=_load_samples(item.get("samples")),
                 enabled=bool(item.get("enabled", True)),
+                role=normalize_identity_role(item.get("role")),
             )
             for item in payload.get("identities", [])
         ]
@@ -310,6 +323,7 @@ class EnrollmentStore:
                     {
                         "label": record.label,
                         "enabled": record.enabled,
+                        **({"role": record.role} if record.role else {}),
                         "embeddings": [json_ready_float_list(embedding) for embedding in record.embeddings],
                         **({"samples": [_sample_to_payload(sample) for sample in record.samples]} if record.samples else {}),
                     }
@@ -377,6 +391,7 @@ class EnrollmentStore:
                 embeddings=[np.asarray(sample.embedding, dtype=np.float32) for sample in copied_samples],
                 samples=copied_samples,
                 enabled=True if existing is None else existing.enabled,
+                role=None if existing is None else existing.role,
             )
             index = self._find_index(label)
             if index is None:
@@ -422,6 +437,18 @@ class EnrollmentStore:
             value = bool(enabled)
             if record.enabled != value:
                 record.enabled = value
+                self._mark_changed_locked()
+            return True
+
+    def set_role(self, label: str, role: object) -> bool:
+        """Assign one validated access role; return False only when missing."""
+        with self._lock:
+            record = self._find_record(label)
+            if record is None:
+                return False
+            value = normalize_identity_role(role)
+            if record.role != value:
+                record.role = value
                 self._mark_changed_locked()
             return True
 
@@ -474,6 +501,7 @@ class EnrollmentStore:
                 {
                     "label": record.label,
                     "enabled": record.enabled,
+                    **({"role": record.role} if record.role else {}),
                     "embedding_count": len(record.embeddings),
                 }
                 for record in self.records
@@ -701,6 +729,7 @@ def _copy_record(record: EnrollmentRecord) -> EnrollmentRecord:
         embeddings=[np.array(embedding, dtype=np.float32, copy=True) for embedding in record.embeddings],
         samples=None if record.samples is None else [_copy_sample(sample) for sample in record.samples],
         enabled=record.enabled,
+        role=record.role,
     )
 
 
