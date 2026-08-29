@@ -26,7 +26,8 @@ desktop = [
   "pygrabber>=0.2; platform_system == 'Windows'"
 ]
 test = [
-  "pytest>=8.3"
+  "pytest>=8.3",
+  "pyflakes>=3.4"
 ]
 [tool.setuptools]
 package-dir = {"" = "pipeline/src"}

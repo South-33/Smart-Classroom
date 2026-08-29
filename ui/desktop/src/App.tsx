@@ -236,7 +236,7 @@ export default function App() {
         </header>
         <div className="content-scroll page-stack">
           <div className={`page-pane ${page === "health" ? "active" : ""}`} aria-hidden={page !== "health"}>
-            <HealthPage status={status} statusError={statusError} />
+            <HealthPage status={status} />
           </div>
           {connectionReady && (
             <>

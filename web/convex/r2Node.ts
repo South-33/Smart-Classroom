@@ -95,12 +95,6 @@ export const deleteFrameObjects = internalAction({
   },
 });
 
-type VerificationInput = {
-  objectKey: string;
-  expectedSha256?: string;
-  expectedSizeBytes?: number;
-};
-
 /**
  * Read the object bytes from R2 and verify the immutable enrollment manifest.
  * A HEAD request is not enough here: it cannot detect a stale or incorrect

@@ -116,7 +116,7 @@ def _build_pose_runner(config: AppConfig):
     engine, so the backend choice comes from config instead of being hardcoded.
     """
     if config.model.topdown_pose_backend == "yolo_pose_grid":
-        from smartcampus.person.yolo_pose_grid import GRID_MAX_PEOPLE, YoloPoseGridRunner
+        from smartcampus.person.yolo_pose_grid import YoloPoseGridRunner
 
         return YoloPoseGridRunner(
             preferred_runtime_artifact(

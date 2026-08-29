@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "pnpm run typecheck && vite build",
-    "typecheck": "tsc --noEmit --pretty false -p tsconfig.json && tsc --noEmit --pretty false -p tsconfig.node.json",
+    "typecheck": "tsc --noEmit --pretty false -p tsconfig.json && tsc --noEmit --pretty false -p tsconfig.node.json && tsc --noEmit --pretty false -p convex/tsconfig.json",
     "test": "vitest run",
     "preview": "vite preview",
     "convex:dev": "convex dev",

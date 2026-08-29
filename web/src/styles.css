@@ -42,33 +42,24 @@ button:focus-visible, input:focus-visible {
   gap: 18px;
 }
 
-.station-header, .hero-panel, .active-session, .session-list, .empty-panel {
+.empty-panel {
   border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
   background: rgba(17, 21, 20, .88);
   box-shadow: 0 22px 60px rgba(0, 0, 0, .28);
 }
-.station-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  align-items: center;
-  padding: 18px 20px;
-  border-radius: 18px;
-}
-.station-header p, .eyebrow, .section-head span, .metric span, .coverage span,
-.card-head span, .session-title-row span, .session-card footer, .empty-list {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-.station-header h1, .session-title-row h2, .section-head h2, .empty-panel h1, .empty-panel h2 {
+.empty-panel h1, .empty-panel h2 {
   margin: 3px 0 0;
   font-size: clamp(30px, 4vw, 54px);
   line-height: 1;
   letter-spacing: 0;
+}
+.empty-panel p {
+  max-width: 760px;
+  margin: 9px 0 0;
+  color: rgba(245, 242, 234, .72);
+  line-height: 1.45;
 }
 .setup-error {
   border-color: rgba(255, 119, 95, .42);
@@ -77,163 +68,6 @@ button:focus-visible, input:focus-visible {
   color: #f5f2ea;
   font-family: Consolas, "Segoe UI Mono", monospace;
   word-break: break-word;
-}
-
-.header-actions, .hero-side {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.health-pill, .ghost-button, .refresh-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid rgba(245, 242, 234, .1);
-  border-radius: 999px;
-  color: #e8f6ff;
-  background: rgba(245, 242, 234, .07);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-.health-pill { cursor: default; color: var(--muted); }
-.health-pill span {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #ffd166;
-}
-.health-pill.ready { color: #d9ffe1; }
-.health-pill.ready span { background: var(--green); }
-.health-pill.offline { color: #ffd7cf; }
-.health-pill.offline span { background: var(--red); }
-.hero-panel {
-  display: flex;
-  justify-content: space-between;
-  gap: 18px;
-  align-items: center;
-  padding: 18px;
-  border-radius: 16px;
-}
-.hero-panel strong {
-  display: block;
-  margin-top: 6px;
-  font-family: Consolas, "Segoe UI Mono", monospace;
-  font-size: clamp(20px, 3vw, 34px);
-  word-break: break-word;
-}
-.hero-panel p, .active-session p, .session-card p, .empty-panel p {
-  max-width: 760px;
-  margin: 9px 0 0;
-  color: rgba(245, 242, 234, .72);
-  line-height: 1.45;
-}
-.hero-side {
-  min-width: 230px;
-  padding: 12px;
-  border-radius: 14px;
-  background: rgba(245, 242, 234, .045);
-}
-.hero-side span {
-  width: 100%;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-.hero-side code { color: #f5f2ea; word-break: break-word; }
-.active-session {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 18px;
-  padding: 20px;
-  border-radius: 18px;
-}
-.active-session.processing, .session-card.processing { border-color: rgba(120, 199, 255, .34); }
-.active-session.completed, .session-card.completed, .session-mini.completed { border-color: rgba(100, 242, 140, .34); }
-.active-session.failed, .session-card.failed, .session-mini.failed { border-color: rgba(255, 119, 95, .42); }
-.session-title-row, .section-head, .card-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  align-items: flex-start;
-}
-.session-title-row em, .card-head em {
-  flex: 0 0 auto;
-  padding: 7px 10px;
-  border-radius: 999px;
-  color: #e8f6ff;
-  background: rgba(120, 199, 255, .13);
-  font-style: normal;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-.coverage-row {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 9px;
-  margin-top: 18px;
-}
-.coverage, .metric {
-  display: grid;
-  gap: 5px;
-  min-height: 72px;
-  padding: 12px;
-  border: 1px solid rgba(245, 242, 234, .09);
-  border-radius: 12px;
-  background: rgba(245, 242, 234, .055);
-}
-.coverage strong, .metric strong, .card-head strong {
-  color: #fffaf0;
-  font-size: 22px;
-  line-height: 1;
-}
-.coverage.complete {
-  border-color: rgba(100, 242, 140, .32);
-  background: rgba(100, 242, 140, .12);
-}
-.coverage.pending { grid-column: span 2; }
-.metric-stack, .card-metrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.session-list, .empty-panel {
-  padding: 18px;
-  border-radius: 18px;
-}
-.session-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 12px;
-  margin-top: 14px;
-}
-.session-card {
-  display: grid;
-  gap: 12px;
-  padding: 15px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: rgba(245, 242, 234, .045);
-}
-.session-card footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.empty-list {
-  margin-top: 14px;
-  padding: 18px;
-  border-radius: 14px;
-  background: rgba(245, 242, 234, .055);
 }
 
 .student-shell {
@@ -583,29 +417,6 @@ button:focus-visible, input:focus-visible {
 .student-guidance.idle {
   top: auto;
   bottom: 14px;
-}
-.pose-cue {
-  width: clamp(56px, 16vw, 82px);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--capture-color);
-  border-radius: 999px;
-  color: #050505;
-  background: color-mix(in srgb, var(--capture-color) 88%, white 12%);
-  box-shadow: 0 0 0 6px rgba(0,0,0,.18), 0 0 24px var(--capture-glow);
-  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
-}
-.pose-cue i {
-  display: block;
-  font-size: clamp(34px, 10vw, 56px);
-  font-style: normal;
-  font-weight: 950;
-  line-height: 1;
-}
-.pose-cue.closer i,
-.pose-cue.back i {
-  transform: translateY(-2px);
 }
 .pose-meter {
   width: min(52vw, 220px);
@@ -975,20 +786,6 @@ button:focus-visible, input:focus-visible {
   border-color: rgba(100,242,140,.42);
   background: rgba(100,242,140,.12);
 }
-.guidance-panel {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-.guidance-panel .metric {
-  min-height: 58px;
-  padding: 10px;
-  border-radius: 12px;
-}
-.guidance-panel .metric strong {
-  font-size: 16px;
-  overflow-wrap: anywhere;
-}
 .student-error {
   padding: 13px;
   border: 1px solid rgba(255,119,95,.36);
@@ -1050,17 +847,6 @@ button:focus-visible, input:focus-visible {
 .upload-progress.failed i {
   background: var(--red);
 }
-.session-mini {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 13px;
-  border: 1px solid rgba(120,199,255,.28);
-  border-radius: 14px;
-  color: #e8f6ff;
-  background: rgba(120,199,255,.1);
-}
-.session-mini span { color: rgba(232,246,255,.72); }
 .student-primary {
   min-height: 48px;
   border: 0;

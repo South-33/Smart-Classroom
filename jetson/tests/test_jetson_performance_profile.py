@@ -8,9 +8,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 
 
-try:
-    import fcntl as _fcntl  # noqa: F401
-except ModuleNotFoundError:
+if importlib.util.find_spec("fcntl") is None:
     fcntl_stub = ModuleType("fcntl")
     fcntl_stub.LOCK_EX = 1  # type: ignore[attr-defined]
     fcntl_stub.LOCK_UN = 2  # type: ignore[attr-defined]

@@ -13,7 +13,7 @@ SmartCampus developer entry point for Windows.
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("help", "doctor", "check", "validate", "desktop", "desktop-legacy", "client", "test", "web-build", "clean", "link", "jetson")]
+    [ValidateSet("help", "doctor", "check", "validate", "desktop", "client", "test", "web-build", "clean", "link", "jetson")]
     [string]$Action = "help",
 
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -39,7 +39,6 @@ function Show-Help {
     Write-Host "  .\dev.ps1 validate passage ...    Replay raw video through passage logic"
     Write-Host "  .\dev.ps1 validate inspect ...    Build the synchronized replay viewer"
     Write-Host "  .\dev.ps1 desktop             Launch the Tauri desktop UI"
-    Write-Host "  .\dev.ps1 desktop-legacy      Launch the former PySide6 desktop UI"
     Write-Host "  smartcampus                    Launch the configured Jetson desktop UI globally (after ui/remote/install_command.ps1)"
     Write-Host "  .\dev.ps1 desktop --remote <tailscale-ip-or-name>  Repo-local remote desktop UI"
     Write-Host "  .\dev.ps1 test [pytest args]   Run tests in the repo virtual environment"
@@ -134,7 +133,7 @@ function Invoke-Doctor {
 
 function Remove-DisposableCaches {
     $targets = [System.Collections.Generic.List[string]]::new()
-    foreach ($relative in @(".pytest_cache", "tmp", "web\dist")) {
+    foreach ($relative in @(".pytest_cache", "tmp", "web\dist", "ui\desktop\dist")) {
         $path = Join-Path $repoRoot $relative
         if (Test-Path -LiteralPath $path) { $targets.Add($path) }
     }
@@ -290,6 +289,7 @@ try {
         }
         "test" {
             Require-VenvPython
+            Invoke-NativeChecked $venvPython @("-m", "pyflakes", "pipeline", "jetson", "ui") "Python static checks failed"
             Invoke-NativeChecked $venvPython (@("-m", "pytest") + $ActionArgs) "Tests failed"
         }
         "web-build" {

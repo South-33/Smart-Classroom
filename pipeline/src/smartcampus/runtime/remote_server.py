@@ -534,7 +534,7 @@ class RemoteServer:
                                 request,
                                 timeout=35.0 if request.action.startswith("identity.") else 8.0,
                             )
-                        except (FileNotFoundError, ConnectionRefusedError) as exc:
+                        except (FileNotFoundError, ConnectionRefusedError):
                             # The engine recreates control.sock during restarts. Live
                             # preview/status can already be healthy while this tiny
                             # channel is still reconnecting, so return a protocol-level

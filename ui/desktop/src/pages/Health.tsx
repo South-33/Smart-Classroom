@@ -98,7 +98,7 @@ function Resource({
   );
 }
 
-export function HealthPage({ status, statusError }: { status: SmartCampusStatus | null; statusError: string | null }) {
+export function HealthPage({ status }: { status: SmartCampusStatus | null }) {
   const health = record(status?.health);
   const streams = record(status?.streams);
   const resources = record(status?.host_resources);
@@ -109,7 +109,6 @@ export function HealthPage({ status, statusError }: { status: SmartCampusStatus 
   const enrollment = record(status?.enrollment);
   const pad = record(health.anti_spoof);
 
-  const running = text(status?.state).toLowerCase() === "running";
   const fpsA = streamFps(status, "A");
   const fpsB = streamFps(status, "B");
   const pairFps = fpsA != null && fpsB != null ? Math.min(fpsA, fpsB) : null;

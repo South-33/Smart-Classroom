@@ -136,7 +136,9 @@ fn request_with_auth(
         return Err("desktop API paths must stay under /api/v1/".into());
     }
     let url = format!("{}{}", config.base_url, path);
-    let mut request = client.request(method, url).header("Accept", "application/json");
+    let mut request = client
+        .request(method, url)
+        .header("Accept", "application/json");
     if !config.token.is_empty() {
         request = request.bearer_auth(&config.token);
     }
@@ -202,7 +204,10 @@ async fn api_get(state: State<'_, AppState>, path: String) -> Result<Value, Stri
     if !response.status().is_success() {
         return Err(response_error(response).await);
     }
-    response.json::<Value>().await.map_err(|error| error.to_string())
+    response
+        .json::<Value>()
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -228,7 +233,10 @@ async fn api_post(
     if !response.status().is_success() {
         return Err(response_error(response).await);
     }
-    response.json::<Value>().await.map_err(|error| error.to_string())
+    response
+        .json::<Value>()
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -483,15 +491,19 @@ async fn open_lcd_window(app: tauri::AppHandle) -> Result<(), String> {
         window.set_focus().map_err(|e| e.to_string())?;
         return Ok(());
     }
-    tauri::WebviewWindowBuilder::new(&app, "lcd", tauri::WebviewUrl::App("index.html?window=lcd".into()))
-        .title("SmartCampus LCD Terminal")
-        .inner_size(600.0, 1024.0)
-        .min_inner_size(600.0, 1024.0)
-        .max_inner_size(600.0, 1024.0)
-        .resizable(false)
-        .maximizable(false)
-        .build()
-        .map_err(|e| e.to_string())?;
+    tauri::WebviewWindowBuilder::new(
+        &app,
+        "lcd",
+        tauri::WebviewUrl::App("index.html?window=lcd".into()),
+    )
+    .title("SmartCampus LCD Terminal")
+    .inner_size(600.0, 1024.0)
+    .min_inner_size(600.0, 1024.0)
+    .max_inner_size(600.0, 1024.0)
+    .resizable(false)
+    .maximizable(false)
+    .build()
+    .map_err(|e| e.to_string())?;
     Ok(())
 }
 

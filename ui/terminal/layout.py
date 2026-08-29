@@ -128,8 +128,6 @@ def attendance_canvas(
     cv2.rectangle(canvas, (0, 0), (width - 1, height - 1), (32, 32, 32), border)
     cv2.line(canvas, (0, 0), (width - 1, 0), (80, 80, 80), border + 1)
 
-    passage = (status or {}).get("passage") or {}
-    occupancy = passage.get("occupancy") or {}
     total = inside_count(status)
     anonymous = attendance_signature(status)[2]
     labels = attendance_labels(status)

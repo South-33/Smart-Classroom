@@ -7,16 +7,13 @@ import {
   scaleRangeForPose,
   getPoseTargets,
   loadFaceLandmarker,
-  getFaceTessellation,
   type FaceGuidanceResult,
   type PoseBucket,
   type PoseTarget,
-  type GuidePath,
 } from "./faceGuidance";
 import {
   isEnrollmentTerminal,
   isEnrollmentWaitingForWorker,
-  userFacingEnrollmentError,
   userFacingEnrollmentRejection,
 } from "./enrollment/domain";
 import { requestCameraStream, waitForFirstCameraFrame } from "./enrollment/camera";
@@ -151,11 +148,6 @@ function inferApiBase(): string {
   return "http://127.0.0.1:8000";
 }
 
-function isHostedEnrollmentPage(): boolean {
-  const host = window.location.hostname;
-  return host.endsWith(".vercel.app") || (window.location.protocol === "https:" && host !== "localhost" && host !== "127.0.0.1");
-}
-
 function cleanEnvValue(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.trim().replace(/^['"]|['"]$/g, "").trim();
@@ -190,29 +182,6 @@ type SweepPoseMatch = { bucket: PoseBucket; poseScore: number };
 
 function uploadPoseBucket(bucket: PoseBucket): string {
   return bucket === "up" ? "vertical" : bucket;
-}
-
-function formatBucket(bucket: string): string {
-  if (bucket === "frontal") return "Frontal";
-  if (bucket === "left_34") return "34 Left";
-  if (bucket === "right_34") return "34 Right";
-  if (bucket === "left") return "Left";
-  if (bucket === "right") return "Right";
-  if (bucket === "vertical") return "Up";
-  if (bucket === "down") return "Down";
-  return bucket;
-}
-
-function formatCameraMode(settings: MediaTrackSettings, video: HTMLVideoElement | null): string {
-  const width = Math.round(Number(settings.width || video?.videoWidth || 0));
-  const height = Math.round(Number(settings.height || video?.videoHeight || 0));
-  const fps = Number(settings.frameRate || 0);
-  const resolution = width > 0 && height > 0 ? `${width}x${height}` : "camera";
-  return fps > 0 ? `${resolution} @ ${fps.toFixed(fps % 1 === 0 ? 0 : 1)} fps` : resolution;
-}
-
-function statusLabel(status: string): string {
-  return status.replaceAll("_", " ");
 }
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 30000): Promise<Response> {
@@ -257,10 +226,6 @@ async function promiseWithTimeout<T>(promise: Promise<T>, timeoutMs: number, lab
   } finally {
     if (timeout !== undefined) window.clearTimeout(timeout);
   }
-}
-
-function toSvgPoints(points: Array<{ x: number; y: number }>): string {
-  return points.map((point) => `${(point.x * 100).toFixed(2)},${(point.y * 100).toFixed(2)}`).join(" ");
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -691,7 +656,7 @@ function ConvexStudentCapture({ ux = "standard" }: { ux?: CaptureUx }) {
       createUploadUrls({
         sessionId: session.sessionId,
         sessionToken: session.sessionToken,
-        frames: frames.map((frame, index) => ({
+        frames: frames.map((frame) => ({
           contentType: frame.blob.type || "image/jpeg",
           processingContentType: frame.processingBlob.type || "image/jpeg",
           processingVariant: ENROLLMENT_PROCESSING_VARIANT,
@@ -903,7 +868,6 @@ function StudentCapture({
     void startCamera();
     if (!landmarkerRef.current) void startTrackerModel();
   }
-  const [cameraMode, setCameraMode] = useState<string>("Camera starting");
   const [modelReady, setModelReady] = useState(false);
   const [trackerWarmed, setTrackerWarmed] = useState(false);
   const [capturing, setCapturing] = useState(false);
@@ -1123,7 +1087,6 @@ function StudentCapture({
     setCameraReady(false);
     trackerWarmedRef.current = false;
     setTrackerWarmed(false);
-    setCameraMode("Camera starting");
     try {
       acquiredStream = await requestCameraStream();
       if (requestId !== cameraRequestIdRef.current) {
@@ -1140,8 +1103,6 @@ function StudentCapture({
         acquiredStream.getTracks().forEach((track) => track.stop());
         return;
       }
-      const [videoTrack] = stream.getVideoTracks();
-      setCameraMode(videoTrack ? formatCameraMode(videoTrack.getSettings(), videoRef.current) : "Camera ready");
       setCameraReady(true);
     } catch (exc) {
       if (requestId !== cameraRequestIdRef.current) {
@@ -1151,7 +1112,6 @@ function StudentCapture({
       acquiredStream?.getTracks().forEach((track) => track.stop());
       if (videoRef.current?.srcObject === acquiredStream) videoRef.current.srcObject = null;
       setCameraReady(false);
-      setCameraMode("Camera unavailable");
       setError(exc instanceof Error ? exc.message : "Camera permission failed. Use HTTPS/tunnel on iPhone if LAN HTTP blocks camera.");
     }
   }
@@ -1946,19 +1906,6 @@ function captureGuidanceLabel(
   return { primary: guidance.prompt, secondary: step.title };
 }
 
-function poseVisualCue(guidance: FaceGuidanceResult | null, step: CaptureStep): { symbol: string; tone: string } {
-  if (guidance) {
-    const scaleRange = scaleRangeForPose(guidance.yaw, guidance.pitch);
-    if (guidance.scale > 0 && guidance.scale < scaleRange[0]) return { symbol: "+", tone: "closer" };
-    if (guidance.scale > scaleRange[1]) return { symbol: "-", tone: "back" };
-  }
-  if (guidance && guidance.centerOffset > 0.22) return { symbol: "◎", tone: "center" };
-  if (step.bucket === "left" || step.bucket === "left_34") return { symbol: "←", tone: "turn" };
-  if (step.bucket === "right" || step.bucket === "right_34") return { symbol: "→", tone: "turn" };
-  if (step.bucket === "up") return { symbol: "↑", tone: "turn" };
-  return { symbol: "◎", tone: "center" };
-}
-
 function PoseMeter({ guidance, step }: { guidance: FaceGuidanceResult; step: CaptureStep }) {
   const smoothedPctRef = useRef<number | null>(null);
   const smoothedStepRef = useRef<string | null>(null);
@@ -2143,24 +2090,4 @@ function UploadProgressPanel({
       </div>
     </div>
   );
-}
-
-function SessionMini({ session }: { session: StudentEnrollmentSession }) {
-  const uploadedCount = session.frame_count || session.target_count;
-  const detail =
-    session.status === "uploaded"
-      ? `${uploadedCount}/${session.target_count} frames uploaded · waiting for Jetson`
-      : session.status === "uploading"
-        ? `${uploadedCount}/${session.target_count} frames reserved`
-        : `${session.accepted_count}/${session.target_count} accepted · ${session.saved_embedding_count} saved`;
-  return (
-    <div className={`session-mini ${session.status}`}>
-      <strong>{statusLabel(session.status)}</strong>
-      <span>{detail}</span>
-    </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="metric"><span>{label}</span><strong>{value}</strong></div>;
 }

@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import threading
 import tempfile
+from typing import Any
 import urllib.request
 
 import cv2
