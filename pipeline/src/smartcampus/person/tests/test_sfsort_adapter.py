@@ -172,3 +172,33 @@ def test_sfsort_separate_person_still_starts_a_new_track() -> None:
     ids = {int(row[4]) for row in tracked}
     assert first_id in ids
     assert len(ids) == 2
+
+def test_sfsort_nested_person_candidate_does_not_replace_full_body_track() -> None:
+    tracker = SFSORTTracker(args=_args())
+    started = tracker.update(
+        np.asarray([[593.0, 510.0, 748.0, 996.0, 0.44, 0.0]], dtype=np.float32)
+    )
+    track_id = int(started[0, 4])
+
+    duplicate_frame = np.asarray(
+        [
+            [584.0, 512.0, 750.0, 998.0, 0.344, 0.0],
+            [592.0, 510.0, 723.0, 786.0, 0.502, 0.0],
+        ],
+        dtype=np.float32,
+    )
+    tracked = tracker.update(duplicate_frame)
+    assert tracked.shape == (1, 8)
+    assert int(tracked[0, 4]) == track_id
+
+    low_full_body_high_nested = np.asarray(
+        [
+            [581.0, 512.0, 716.0, 785.0, 0.674, 0.0],
+            [572.0, 516.0, 754.0, 997.0, 0.173, 0.0],
+        ],
+        dtype=np.float32,
+    )
+    recovered = tracker.update(low_full_body_high_nested)
+    assert recovered.shape == (1, 8)
+    assert int(recovered[0, 4]) == track_id
+    assert len(tracker.tracked_stracks) == 1

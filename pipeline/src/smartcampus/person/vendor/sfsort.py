@@ -242,10 +242,24 @@ class SFSORT:
         for box in pending_new_tracks:
             overlaps_active = False
             if next_active_tracks:
+                active_boxes = np.asarray([track.bbox for track in next_active_tracks])
                 iou = 1.0 - self.calculate_cost(
                     next_active_tracks, np.asarray([box]), iou_only=True
                 )[:, 0]
-                overlaps_active = bool(np.any(iou >= 0.50))
+                x1 = np.maximum(active_boxes[:, 0], box[0])
+                y1 = np.maximum(active_boxes[:, 1], box[1])
+                x2 = np.minimum(active_boxes[:, 2], box[2])
+                y2 = np.minimum(active_boxes[:, 3], box[3])
+                intersection = np.maximum(0.0, x2 - x1) * np.maximum(0.0, y2 - y1)
+                active_area = (active_boxes[:, 2] - active_boxes[:, 0]) * (
+                    active_boxes[:, 3] - active_boxes[:, 1]
+                )
+                box_area = (box[2] - box[0]) * (box[3] - box[1])
+                smaller_area = np.minimum(active_area, box_area)
+                containment = intersection / np.maximum(smaller_area, 1e-7)
+                overlaps_active = bool(
+                    np.any(iou >= 0.50) or np.any(containment >= 0.95)
+                )
             if overlaps_active:
                 continue
             track = Track(box, self.frame_no, self.id_counter)
