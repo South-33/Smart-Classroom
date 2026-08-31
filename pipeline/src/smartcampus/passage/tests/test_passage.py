@@ -372,6 +372,57 @@ def test_handoff_transition_detector_uses_stable_zone_endpoints() -> None:
     assert [item.state for item in approach] == ["approach_handoff"]
 
 
+def test_handoff_transition_detector_recovers_from_partial_first_arrival_box() -> None:
+    detector = HandoffTransitionDetector(
+        {
+            "inside": HandoffZone(0.0, 0.45, minimum_box_height=0.50),
+            "outside": HandoffZone(0.60, 1.0, minimum_box_height=0.50),
+        },
+        missing_after_ms=220.0,
+        minimum_observations=3,
+    )
+
+    assert detector.observe(
+        [_track("inside", 4, 1_000, (50, 600, 350, 1_000))],
+        timestamp_ms=1_000,
+    ) == ()
+    assert detector.observe(
+        [_track("inside", 4, 1_066, (50, 400, 350, 1_000))],
+        timestamp_ms=1_066,
+    ) == ()
+    emerged = detector.observe(
+        [_track("inside", 4, 1_132, (50, 350, 350, 1_000))],
+        timestamp_ms=1_132,
+    )
+
+    assert [item.state for item in emerged] == ["emerge_handoff"]
+    assert emerged[0].timestamp_ms == 1_066
+
+
+def test_handoff_transition_detector_rejects_a_late_move_into_the_zone() -> None:
+    detector = HandoffTransitionDetector(
+        {
+            "inside": HandoffZone(0.0, 0.45, minimum_box_height=0.50),
+            "outside": HandoffZone(0.60, 1.0, minimum_box_height=0.50),
+        },
+        missing_after_ms=220.0,
+        minimum_observations=3,
+    )
+
+    assert detector.observe(
+        [_track("inside", 4, 1_000, (500, 350, 800, 1_000))],
+        timestamp_ms=1_000,
+    ) == ()
+    assert detector.observe(
+        [_track("inside", 4, 1_300, (50, 350, 350, 1_000))],
+        timestamp_ms=1_300,
+    ) == ()
+    assert detector.observe(
+        [_track("inside", 4, 1_333, (50, 350, 350, 1_000))],
+        timestamp_ms=1_333,
+    ) == ()
+
+
 def test_handoff_transition_detector_rejects_small_edge_track() -> None:
     detector = HandoffTransitionDetector(
         {

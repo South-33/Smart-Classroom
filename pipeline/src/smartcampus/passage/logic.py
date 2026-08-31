@@ -246,6 +246,7 @@ class _LocalTrack:
     first: TrackObservation
     last: TrackObservation
     observations: int = 1
+    emergence_candidate: TrackObservation | None = None
     emerged: bool = False
 
 
@@ -294,15 +295,26 @@ class HandoffTransitionDetector:
             else:
                 local.last = observation
                 local.observations += 1
+            if not local.emerged:
+                still_starting = (
+                    observation.timestamp_ms - local.first.timestamp_ms
+                    <= self.missing_after_ms
+                )
+                if (
+                    local.emergence_candidate is None
+                    and still_starting
+                    and self.zones[observation.camera_role].contains(observation)
+                ):
+                    local.emergence_candidate = observation
             if (
                 not local.emerged
                 and local.observations >= self.minimum_observations
-                and self.zones[observation.camera_role].contains(local.first)
+                and local.emergence_candidate is not None
             ):
                 local.emerged = True
                 emitted.append(
                     self._evidence(
-                        local.first,
+                        local.emergence_candidate,
                         state="emerge_handoff",
                         observations=local.observations,
                     )
