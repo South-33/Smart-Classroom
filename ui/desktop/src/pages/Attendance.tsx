@@ -459,30 +459,44 @@ export function AttendancePage({
                                 {children.length ? (
                                   <button
                                     type="button"
-                                    className="timeline-branch-toggle"
+                                    className={`timeline-branch-toggle ${expanded ? "active" : ""}`}
                                     aria-expanded={expanded}
                                     aria-label={`${expanded ? "Hide" : "Show"} ${children.length} supporting events`}
                                     onClick={() => setExpandedTimelineMoment(expanded ? null : moment.id)}
                                   >
-                                    {children.length}
-                                    <span aria-hidden="true">›</span>
+                                    <span>+{children.length}</span>
+                                    <svg viewBox="0 0 10 6" width="8" height="5" aria-hidden="true" className="toggle-chevron">
+                                      <path d="M1 1L5 5L9 1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
                                   </button>
                                 ) : null}
                               </div>
                             </div>
                             {expanded ? (
-                              <div className="timeline-branch">
-                                {children.map((child, childIndex) => (
-                                  <button
-                                    type="button"
-                                    className="timeline-branch-row"
-                                    key={child.event_id ?? `${child.kind}-${child.occurred_at}-${childIndex}`}
-                                    onClick={() => onOpenRecording?.(selected.label, number(child.occurred_at))}
-                                  >
-                                    <time>{clock(child.occurred_at)}</time>
-                                    <span>{attendanceTimelineChildTitle(child, moment.events[childIndex])}</span>
-                                  </button>
-                                ))}
+                              <div className="timeline-sub-list">
+                                {children.map((child, childIndex) => {
+                                  const childIsEntry = child.kind === "seen_inside" || child.kind === "entered";
+                                  return (
+                                    <div className="timeline-sub-row" key={child.event_id ?? `${child.kind}-${child.occurred_at}-${childIndex}`}>
+                                      <time>{clock(child.occurred_at)}</time>
+                                      <div className="timeline-sub-marker">
+                                        <span className="timeline-sub-dot" />
+                                      </div>
+                                      <div className="timeline-sub-copy">
+                                        <button
+                                          type="button"
+                                          className="timeline-sub-link"
+                                          onClick={() => onOpenRecording?.(selected.label, number(child.occurred_at))}
+                                          title="Jump to recording footage"
+                                        >
+                                          <strong className={childIsEntry ? "entry-text" : "exit-text"}>
+                                            {attendanceTimelineChildTitle(child, moment.events[childIndex])}
+                                          </strong>
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
                               </div>
                             ) : null}
                           </div>

@@ -307,8 +307,8 @@ export function RoomPage({ active = true }: { active?: boolean }) {
   return (
     <div className="page room-page compact-page">
       <div className="room-runtime-bar">
-        <div><strong>{insideTotal}</strong><span>inside</span></div>
-        <div><strong>{named}</strong><span>recognized</span></div>
+        <div className="room-runtime-stat"><strong>{insideTotal}</strong> <span>inside</span></div>
+        <div className="room-runtime-stat"><strong>{named}</strong> <span>recognized</span></div>
         <div className="room-runtime-state"><span className={`status-dot ${automationDraft.enabled ? "good" : "idle"}`} /><strong>{runtimeLine}</strong></div>
       </div>
       {error && <div className="inline-error">{error}</div>}
@@ -316,174 +316,420 @@ export function RoomPage({ active = true }: { active?: boolean }) {
       {!error && automationError && <div className="inline-error">Automation: {automationError}</div>}
       {!error && doorError && <div className="inline-error">Door: {doorError}</div>}
 
-      <section className="room-block door-block">
-        <div className="automation-head">
-          <div className="compact-section-title">Door</div>
-          <Switch checked={doorDraft.enabled} onChange={(enabled) => { setDoorDraft((value) => ({ ...value, enabled })); markDoorDirty(true); }} disabled={!room || doorWorking} label={doorDraft.enabled ? "On" : "Off"} />
-        </div>
-        <div className={`door-state ${doorUnlocked ? "unlocked" : "locked"}`}>
-          <strong>{doorUnlocked ? "UNLOCKED" : "LOCKED"}</strong>
-          <span>{doorReason}{doorUnlocked && doorReason === "relock countdown" ? ` (${doorRemaining}s)` : ""}</span>
-        </div>
-        {!doorHardwareConfigured && <div className="automation-rule-note">Logical state only. GPIO is not configured yet.</div>}
-        <div className="door-settings">
-          <div className="automation-rule">
-            <span className="automation-rule-label">Allowed from outside</span>
-            <div className="door-role-buttons">
-              {(Object.keys(roleLabels) as IdentityRole[]).map((role) => (
-                <button key={role} disabled={doorWorking} className={doorDraft.allowed_roles.includes(role) ? "selected" : ""} onClick={() => toggleDoorRole(role)}>{roleLabels[role]}</button>
-              ))}
+      <div className="room-grid">
+        {/* Left Column: Environmental Devices */}
+        <div className="room-col">
+          {/* Section: Lights */}
+          <section className="room-card lights-card">
+            <div className="room-card-head">
+              <h3 className="compact-section-title">Lights</h3>
+              <span className={`connection-tag ${lightsOnline ? "online" : "offline"}`}>
+                {lightsOnline ? "Gateway online" : "Gateway offline"}
+              </span>
             </div>
-            <div className="automation-rule-note">Any posed person on the inside unlocks the door. Outside, an allowed recognized person must be clearly in front.</div>
-          </div>
-          <div className="automation-rule door-relock-rule">
-            <label>
-              <span className="automation-rule-label">Relock after presence clears</span>
-              <input type="number" min={1} max={600} value={doorDraft.relock_seconds} disabled={doorWorking} onChange={(event) => { setDoorDraft((value) => ({ ...value, relock_seconds: Number(event.target.value) })); markDoorDirty(true); }} />
-              <span>seconds</span>
-            </label>
-          </div>
-          <div className="automation-save-row">
-            <span>{doorDirty ? "Unsaved changes" : ""}</span>
-            <button className="primary-button" onClick={() => void saveDoor()} disabled={!doorDirty || doorWorking || !room}>{doorWorking ? "Saving..." : "Save door access"}</button>
-          </div>
-        </div>
-      </section>
-
-      <section className="room-block">
-        <div className="compact-section-title">Lights</div>
-        {room && !lightsOnline && (
-          <div className="inline-error">Light gateway offline — front/back lights cannot be controlled from SmartCampus. Check GW006 power, cable, and network. AC control remains available separately.</div>
-        )}
-        <div className="light-buttons">
-          {(["front", "back"] as const).map((load) => {
-            const on = lightOverrides[load] ?? Boolean(lights[load]);
-            return (
-              <button
-                key={load}
-                className={`light-button ${on ? "on" : "off"}`}
-                onClick={() => void toggleLight(load, !on)}
-                disabled={!room || !lightsOnline || Boolean(lightPending[load])}
-                title={!lightsOnline ? "GW006 light gateway is offline" : lightPending[load] ? "Sending light command" : undefined}
-              >
-                <span>{load === "front" ? "Front" : "Back"}</span>
-                <strong>{on ? "ON" : "OFF"}</strong>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="room-block">
-        <div className="compact-section-title">Air conditioner</div>
-        <div className="room-ac-state-note">One IR command controls both ACs together. The state shown is only the last SmartCampus/Tuya command — the physical ACs do not report their real state back.</div>
-        <div className="ac-control-panel" title="IR state is the last reported or accepted command; the air conditioner has no physical feedback channel.">
-          <button
-            className={`ac-power-button ${acDraft.power ? "on" : ""}`}
-            onClick={() => { setAcDraft((value) => ({ ...value, power: !value.power })); markAcDirty(true); }}
-            disabled={!room || acWorking}
-          >
-            <span>Power</span><strong>{acDraft.power ? "ON" : "OFF"}</strong>
-          </button>
-          <div className="ac-temp-control">
-            <button disabled={acWorking} onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.max(16, value.temperature - 1) })); markAcDirty(true); }}>-</button>
-            <strong>{acDraft.temperature} C</strong>
-            <button disabled={acWorking} onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.min(30, value.temperature + 1) })); markAcDirty(true); }}>+</button>
-          </div>
-          <select aria-label="AC mode" disabled={acWorking} value={acDraft.mode} onChange={(event) => { setAcDraft((value) => ({ ...value, mode: event.target.value })); markAcDirty(true); }}>
-            {['cool','dry','fan','auto','heat'].map((mode) => <option key={mode} value={mode}>{mode[0].toUpperCase() + mode.slice(1)}</option>)}
-          </select>
-          <select aria-label="AC fan" disabled={acWorking} value={acDraft.fan} onChange={(event) => { setAcDraft((value) => ({ ...value, fan: event.target.value })); markAcDirty(true); }}>
-            {['auto','low','medium','high'].map((fan) => <option key={fan} value={fan}>{fan[0].toUpperCase() + fan.slice(1)}</option>)}
-          </select>
-          <button className="primary-button" onClick={() => void applyAc()} disabled={!acDirty || acWorking || !room}>{acWorking ? "Applying..." : "Apply"}</button>
-        </div>
-      </section>
-
-      <section className="room-block automation-block">
-        <div className="automation-head">
-          <div className="compact-section-title">Automation</div>
-          <Switch checked={automationDraft.enabled} onChange={(enabled) => { setAutomationDraft((value) => ({ ...value, enabled })); markAutomationDirty(true); }} disabled={!room || automationWorking} label={automationDraft.enabled ? "On" : "Off"} />
-        </div>
-        <div className="automation-rule-grid">
-          <div className="automation-rule">
-            <span className="automation-rule-label">Who activates the room</span>
-            <div className="access-mode-buttons">
-              {accessModes.map((mode) => (
-                <button key={mode.value} disabled={automationWorking} title={mode.hint} className={automationDraft.access_mode === mode.value ? "selected" : ""} onClick={() => { setAutomationDraft((value) => ({ ...value, access_mode: mode.value })); markAutomationDirty(true); }}>
-                  {mode.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="automation-rule">
-            <span className="automation-rule-label">When they arrive</span>
-            <div className="arrival-action-buttons">
-              {([
-                ["nothing", "Do nothing"],
-                ["restore", "Restore last lights"],
-                ["preset", "Use fixed setup"],
-              ] as const).map(([value, label]) => (
-                <button key={value} disabled={automationWorking} className={automationDraft.arrival_action === value ? "selected" : ""} onClick={() => { setAutomationDraft((draft) => ({ ...draft, arrival_action: value })); markAutomationDirty(true); }}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="automation-rule-note">Restore uses confirmed light state only. AC is one-way IR; use a fixed setup if you want automation to send an AC configuration when someone arrives.</div>
-
-            {automationDraft.arrival_action === "preset" && (
-              <div className="arrival-preset">
-                <button disabled={automationWorking} className={`preset-toggle ${automationDraft.arrival_setup.front_light ? "on" : ""}`} onClick={() => { setAutomationDraft((draft) => ({ ...draft, arrival_setup: { ...draft.arrival_setup, front_light: !draft.arrival_setup.front_light } })); markAutomationDirty(true); }}>
-                  <span>Front light</span><strong>{automationDraft.arrival_setup.front_light ? "ON" : "OFF"}</strong>
-                </button>
-                <button disabled={automationWorking} className={`preset-toggle ${automationDraft.arrival_setup.back_light ? "on" : ""}`} onClick={() => { setAutomationDraft((draft) => ({ ...draft, arrival_setup: { ...draft.arrival_setup, back_light: !draft.arrival_setup.back_light } })); markAutomationDirty(true); }}>
-                  <span>Back light</span><strong>{automationDraft.arrival_setup.back_light ? "ON" : "OFF"}</strong>
-                </button>
-                <button disabled={automationWorking} className={`preset-toggle ${automationDraft.arrival_setup.ac_power ? "on" : ""}`} onClick={() => { setAutomationDraft((draft) => ({ ...draft, arrival_setup: { ...draft.arrival_setup, ac_power: !draft.arrival_setup.ac_power } })); markAutomationDirty(true); }}>
-                  <span>AC</span><strong>{automationDraft.arrival_setup.ac_power ? "ON" : "OFF"}</strong>
-                </button>
-                <div className="preset-temperature">
-                  <button disabled={automationWorking} onClick={() => { setAutomationDraft((draft) => ({ ...draft, arrival_setup: { ...draft.arrival_setup, ac_temperature: Math.max(16, draft.arrival_setup.ac_temperature - 1) } })); markAutomationDirty(true); }}>-</button>
-                  <strong>{automationDraft.arrival_setup.ac_temperature} C</strong>
-                  <button disabled={automationWorking} onClick={() => { setAutomationDraft((draft) => ({ ...draft, arrival_setup: { ...draft.arrival_setup, ac_temperature: Math.min(30, draft.arrival_setup.ac_temperature + 1) } })); markAutomationDirty(true); }}>+</button>
-                </div>
-                <select aria-label="Arrival AC mode" disabled={automationWorking} value={automationDraft.arrival_setup.ac_mode} onChange={(event) => { setAutomationDraft((draft) => ({ ...draft, arrival_setup: { ...draft.arrival_setup, ac_mode: event.target.value } })); markAutomationDirty(true); }}>
-                  {['cool','dry','fan','auto','heat'].map((mode) => <option key={mode} value={mode}>{mode[0].toUpperCase() + mode.slice(1)}</option>)}
-                </select>
-                <select aria-label="Arrival AC fan" disabled={automationWorking} value={automationDraft.arrival_setup.ac_fan} onChange={(event) => { setAutomationDraft((draft) => ({ ...draft, arrival_setup: { ...draft.arrival_setup, ac_fan: event.target.value } })); markAutomationDirty(true); }}>
-                  {['auto','low','medium','high'].map((fan) => <option key={fan} value={fan}>{fan[0].toUpperCase() + fan.slice(1)}</option>)}
-                </select>
+            {room && !lightsOnline && (
+              <div className="inline-error">
+                Light gateway offline — front/back lights cannot be controlled. Check GW006 power and network.
               </div>
             )}
-          </div>
-
-          <div className="automation-rule automation-leave-rule">
-            <span className="automation-rule-label">When nobody eligible remains</span>
-            <div className="leave-rule-controls">
-              <label className="leave-rule-control">
-                <span>Lights off after</span>
-                <select disabled={automationWorking} value={automationDraft.empty_minutes} onChange={(event) => { setAutomationDraft((value) => ({ ...value, empty_minutes: Number(event.target.value) })); markAutomationDirty(true); }}>
-                  <option value={0}>3 sec test</option>
-                  {[1, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
-                </select>
-              </label>
-              <label className="leave-rule-control">
-                <span>AC off after</span>
-                <select disabled={automationWorking} value={automationDraft.ac_empty_minutes} onChange={(event) => { setAutomationDraft((value) => ({ ...value, ac_empty_minutes: Number(event.target.value) })); markAutomationDirty(true); }}>
-                  <option value={0}>3 sec test</option>
-                  {[1, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} min</option>)}
-                </select>
-              </label>
+            <div className="lights-grid">
+              {(["front", "back"] as const).map((load) => {
+                const on = lightOverrides[load] ?? Boolean(lights[load]);
+                return (
+                  <button
+                    key={load}
+                    type="button"
+                    className={`light-tile ${on ? "on" : "off"}`}
+                    onClick={() => void toggleLight(load, !on)}
+                    disabled={!room || !lightsOnline || Boolean(lightPending[load])}
+                    title={!lightsOnline ? "GW006 light gateway is offline" : lightPending[load] ? "Sending command..." : undefined}
+                  >
+                    <div className="light-tile-info">
+                      <span className="light-tile-label">{load === "front" ? "Front Light" : "Back Light"}</span>
+                      <strong className="light-tile-state">{on ? "ON" : "OFF"}</strong>
+                    </div>
+                    <span className="light-tile-bulb" />
+                  </button>
+                );
+              })}
             </div>
-          </div>
+          </section>
 
-          <div className="automation-save-row">
-            <span>{automationDirty ? "Unsaved changes" : ""}</span>
-            <button className="primary-button" onClick={() => void saveAutomation()} disabled={!automationDirty || automationWorking || !room}>{automationWorking ? "Saving..." : "Save automation"}</button>
-          </div>
+          {/* Section: Air Conditioner */}
+          <section className="room-card ac-card">
+            <div className="room-card-head">
+              <div className="room-card-title-group">
+                <h3 className="compact-section-title">Air Conditioner</h3>
+                <span className="subtle-badge" title="One IR command controls both ACs together; state reflects the last sent command.">
+                  Dual-unit IR
+                </span>
+              </div>
+              <button
+                type="button"
+                className={`ac-power-toggle ${acDraft.power ? "on" : ""}`}
+                onClick={() => { setAcDraft((value) => ({ ...value, power: !value.power })); markAcDirty(true); }}
+                disabled={!room || acWorking}
+              >
+                <span className="power-indicator-dot" />
+                <span>{acDraft.power ? "POWER ON" : "POWER OFF"}</span>
+              </button>
+            </div>
+
+            <div className="ac-controls-deck">
+              <div className="ac-temp-deck">
+                <span className="card-sub-label">Temperature</span>
+                <div className="ac-stepper">
+                  <button
+                    type="button"
+                    disabled={acWorking}
+                    onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.max(16, value.temperature - 1) })); markAcDirty(true); }}
+                    aria-label="Decrease temperature"
+                  >
+                    −
+                  </button>
+                  <strong className="ac-temp-display">{acDraft.temperature}°C</strong>
+                  <button
+                    type="button"
+                    disabled={acWorking}
+                    onClick={() => { setAcDraft((value) => ({ ...value, temperature: Math.min(30, value.temperature + 1) })); markAcDirty(true); }}
+                    aria-label="Increase temperature"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div className="ac-actions-row">
+                <label className="ac-field">
+                  <span className="card-sub-label">Mode</span>
+                  <select
+                    aria-label="AC mode"
+                    disabled={acWorking}
+                    value={acDraft.mode}
+                    onChange={(event) => { setAcDraft((value) => ({ ...value, mode: event.target.value })); markAcDirty(true); }}
+                  >
+                    {['cool', 'dry', 'fan', 'auto', 'heat'].map((mode) => (
+                      <option key={mode} value={mode}>{mode[0].toUpperCase() + mode.slice(1)}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="ac-field">
+                  <span className="card-sub-label">Fan Speed</span>
+                  <select
+                    aria-label="AC fan"
+                    disabled={acWorking}
+                    value={acDraft.fan}
+                    onChange={(event) => { setAcDraft((value) => ({ ...value, fan: event.target.value })); markAcDirty(true); }}
+                  >
+                    {['auto', 'low', 'medium', 'high'].map((fan) => (
+                      <option key={fan} value={fan}>{fan[0].toUpperCase() + fan.slice(1)}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="ac-apply-col">
+                  {acDirty && <span className="unsaved-hint">Unsaved</span>}
+                  <button
+                    className="primary-button compact-button"
+                    onClick={() => void applyAc()}
+                    disabled={!acDirty || acWorking || !room}
+                  >
+                    {acWorking ? "Applying..." : "Apply AC"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
+
+        {/* Right Column: Automation & Access */}
+        <div className="room-col">
+          <section className="room-card automation-card">
+            <div className="room-card-head">
+              <h3 className="compact-section-title">Room Automation</h3>
+              <Switch
+                checked={automationDraft.enabled}
+                onChange={(enabled) => { setAutomationDraft((value) => ({ ...value, enabled })); markAutomationDirty(true); }}
+                disabled={!room || automationWorking}
+                label={automationDraft.enabled ? "Active" : "Disabled"}
+              />
+            </div>
+
+            <div className="automation-section">
+              <span className="card-sub-label">Who activates the room</span>
+              <div className="segmented-group">
+                {accessModes.map((mode) => (
+                  <button
+                    key={mode.value}
+                    type="button"
+                    disabled={automationWorking}
+                    title={mode.hint}
+                    className={`segmented-pill ${automationDraft.access_mode === mode.value ? "selected" : ""}`}
+                    onClick={() => { setAutomationDraft((value) => ({ ...value, access_mode: mode.value })); markAutomationDirty(true); }}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="automation-section">
+              <span className="card-sub-label">When occupants arrive</span>
+              <div className="segmented-group">
+                {([
+                  ["nothing", "Do nothing"],
+                  ["restore", "Restore lights"],
+                  ["preset", "Fixed preset"],
+                ] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={automationWorking}
+                    className={`segmented-pill ${automationDraft.arrival_action === value ? "selected" : ""}`}
+                    onClick={() => { setAutomationDraft((draft) => ({ ...draft, arrival_action: value })); markAutomationDirty(true); }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {automationDraft.arrival_action === "preset" && (
+                <div className="preset-panel">
+                  <div className="preset-switches-grid">
+                    <button
+                      type="button"
+                      disabled={automationWorking}
+                      className={`preset-chip ${automationDraft.arrival_setup.front_light ? "on" : ""}`}
+                      onClick={() => {
+                        setAutomationDraft((draft) => ({
+                          ...draft,
+                          arrival_setup: { ...draft.arrival_setup, front_light: !draft.arrival_setup.front_light },
+                        }));
+                        markAutomationDirty(true);
+                      }}
+                    >
+                      <span>Front Light</span>
+                      <strong>{automationDraft.arrival_setup.front_light ? "ON" : "OFF"}</strong>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={automationWorking}
+                      className={`preset-chip ${automationDraft.arrival_setup.back_light ? "on" : ""}`}
+                      onClick={() => {
+                        setAutomationDraft((draft) => ({
+                          ...draft,
+                          arrival_setup: { ...draft.arrival_setup, back_light: !draft.arrival_setup.back_light },
+                        }));
+                        markAutomationDirty(true);
+                      }}
+                    >
+                      <span>Back Light</span>
+                      <strong>{automationDraft.arrival_setup.back_light ? "ON" : "OFF"}</strong>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={automationWorking}
+                      className={`preset-chip ${automationDraft.arrival_setup.ac_power ? "on" : ""}`}
+                      onClick={() => {
+                        setAutomationDraft((draft) => ({
+                          ...draft,
+                          arrival_setup: { ...draft.arrival_setup, ac_power: !draft.arrival_setup.ac_power },
+                        }));
+                        markAutomationDirty(true);
+                      }}
+                    >
+                      <span>AC</span>
+                      <strong>{automationDraft.arrival_setup.ac_power ? "ON" : "OFF"}</strong>
+                    </button>
+                  </div>
+
+                  <div className="preset-ac-grid">
+                    <div className="preset-stepper">
+                      <button
+                        type="button"
+                        disabled={automationWorking}
+                        onClick={() => {
+                          setAutomationDraft((draft) => ({
+                            ...draft,
+                            arrival_setup: { ...draft.arrival_setup, ac_temperature: Math.max(16, draft.arrival_setup.ac_temperature - 1) },
+                          }));
+                          markAutomationDirty(true);
+                        }}
+                      >
+                        −
+                      </button>
+                      <strong>{automationDraft.arrival_setup.ac_temperature}°C</strong>
+                      <button
+                        type="button"
+                        disabled={automationWorking}
+                        onClick={() => {
+                          setAutomationDraft((draft) => ({
+                            ...draft,
+                            arrival_setup: { ...draft.arrival_setup, ac_temperature: Math.min(30, draft.arrival_setup.ac_temperature + 1) },
+                          }));
+                          markAutomationDirty(true);
+                        }}
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <select
+                      aria-label="Arrival AC mode"
+                      disabled={automationWorking}
+                      value={automationDraft.arrival_setup.ac_mode}
+                      onChange={(event) => {
+                        setAutomationDraft((draft) => ({
+                          ...draft,
+                          arrival_setup: { ...draft.arrival_setup, ac_mode: event.target.value },
+                        }));
+                        markAutomationDirty(true);
+                      }}
+                    >
+                      {['cool', 'dry', 'fan', 'auto', 'heat'].map((mode) => (
+                        <option key={mode} value={mode}>{mode[0].toUpperCase() + mode.slice(1)}</option>
+                      ))}
+                    </select>
+
+                    <select
+                      aria-label="Arrival AC fan"
+                      disabled={automationWorking}
+                      value={automationDraft.arrival_setup.ac_fan}
+                      onChange={(event) => {
+                        setAutomationDraft((draft) => ({
+                          ...draft,
+                          arrival_setup: { ...draft.arrival_setup, ac_fan: event.target.value },
+                        }));
+                        markAutomationDirty(true);
+                      }}
+                    >
+                      {['auto', 'low', 'medium', 'high'].map((fan) => (
+                        <option key={fan} value={fan}>{fan[0].toUpperCase() + fan.slice(1)}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="automation-section">
+              <div className="vacancy-action-row">
+                <label className="vacancy-field">
+                  <span className="card-sub-label">Lights off after</span>
+                  <select
+                    disabled={automationWorking}
+                    value={automationDraft.empty_minutes}
+                    onChange={(event) => { setAutomationDraft((value) => ({ ...value, empty_minutes: Number(event.target.value) })); markAutomationDirty(true); }}
+                  >
+                    <option value={0}>3 sec test</option>
+                    {[1, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => (
+                      <option key={minutes} value={minutes}>{minutes} min</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="vacancy-field">
+                  <span className="card-sub-label">AC off after</span>
+                  <select
+                    disabled={automationWorking}
+                    value={automationDraft.ac_empty_minutes}
+                    onChange={(event) => { setAutomationDraft((value) => ({ ...value, ac_empty_minutes: Number(event.target.value) })); markAutomationDirty(true); }}
+                  >
+                    <option value={0}>3 sec test</option>
+                    {[1, 5, 10, 15, 20, 30, 45, 60, 90, 120].map((minutes) => (
+                      <option key={minutes} value={minutes}>{minutes} min</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="vacancy-save-field">
+                  <span className="card-sub-label save-spacer">&nbsp;</span>
+                  <button
+                    className="primary-button compact-button vacancy-save-btn"
+                    onClick={() => void saveAutomation()}
+                    disabled={!automationDirty || automationWorking || !room}
+                  >
+                    {automationWorking ? "Saving..." : "Save Automation"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Section: Door & Access */}
+          <section className="room-card door-card">
+            <div className="room-card-head">
+              <div className="room-card-title-group">
+                <h3 className="compact-section-title">Door & Access</h3>
+                {!doorHardwareConfigured && (
+                  <span className="subtle-badge" title="Physical GPIO is not configured yet. Commands operate in logical mode.">
+                    GPIO pending
+                  </span>
+                )}
+              </div>
+              <Switch
+                checked={doorDraft.enabled}
+                onChange={(enabled) => { setDoorDraft((value) => ({ ...value, enabled })); markDoorDirty(true); }}
+                disabled={!room || doorWorking}
+                label={doorDraft.enabled ? "On" : "Off"}
+              />
+            </div>
+
+            <div className={`door-status-banner ${doorUnlocked ? "unlocked" : "locked"}`}>
+              <div className="door-status-main">
+                <span className="door-status-indicator" />
+                <strong>{doorUnlocked ? "UNLOCKED" : "LOCKED"}</strong>
+                <span className="door-status-reason">
+                  {doorReason}{doorUnlocked && doorReason === "relock countdown" ? ` (${doorRemaining}s)` : ""}
+                </span>
+              </div>
+            </div>
+
+            <div className="room-card-section">
+              <span className="card-sub-label">Allowed from outside</span>
+              <div className="door-role-pills">
+                {(Object.keys(roleLabels) as IdentityRole[]).map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    disabled={doorWorking}
+                    className={`door-role-pill ${doorDraft.allowed_roles.includes(role) ? "selected" : ""}`}
+                    onClick={() => toggleDoorRole(role)}
+                  >
+                    {roleLabels[role]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="door-action-row">
+              <div className="door-relock-group">
+                <span className="door-relock-label">Auto-relock delay</span>
+                <div className="number-stepper">
+                  <input
+                    type="number"
+                    min={1}
+                    max={600}
+                    value={doorDraft.relock_seconds}
+                    disabled={doorWorking}
+                    onChange={(event) => { setDoorDraft((value) => ({ ...value, relock_seconds: Number(event.target.value) })); markDoorDirty(true); }}
+                  />
+                  <span className="unit-label">sec</span>
+                </div>
+              </div>
+              <div className="card-action-group">
+                {doorDirty && <span className="unsaved-hint">Unsaved</span>}
+                <button
+                  className="primary-button compact-button"
+                  onClick={() => void saveDoor()}
+                  disabled={!doorDirty || doorWorking || !room}
+                >
+                  {doorWorking ? "Saving..." : "Save Door"}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

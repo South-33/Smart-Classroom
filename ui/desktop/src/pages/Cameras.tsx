@@ -89,6 +89,14 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
   const adaptive = adaptiveOverride ?? serverAdaptive;
   const live = number(processed.current_2s) > 0;
   const statusAvailable = status != null;
+  const liveControlName = text(exposure.adaptive_exposure_control_name).trim();
+  const liveControlValue = typeof exposure.adaptive_exposure_exposure === "number"
+    ? exposure.adaptive_exposure_exposure
+    : null;
+  const liveShutterName = text(exposure.adaptive_exposure_shutter_control_name).trim();
+  const liveShutterValue = typeof exposure.adaptive_exposure_shutter_exposure === "number"
+    ? exposure.adaptive_exposure_shutter_exposure
+    : null;
 
   useEffect(() => {
     if (adaptiveOverride != null && serverAdaptive === adaptiveOverride) {
@@ -137,6 +145,45 @@ function CameraControlPanel({ slot, status, active }: { slot: Slot; status: Smar
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, live, loadError, statusAvailable]);
+
+  useEffect(() => {
+    if (!active || !adaptive || !controls.length) return;
+    const liveValues = new Map<string, unknown>();
+    if (liveControlName && liveControlValue != null) liveValues.set(liveControlName, liveControlValue);
+    if (liveShutterName && liveShutterValue != null) liveValues.set(liveShutterName, liveShutterValue);
+    if (!liveValues.size) return;
+
+    // Status already arrives at 2 Hz, so use the controller's confirmed
+    // values instead of adding camera-control reads to the Jetson. Preserve a
+    // value the operator has edited locally until Apply is pressed.
+    setDraft((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const control of controls) {
+        if (!liveValues.has(control.name)) continue;
+        const value = liveValues.get(control.name);
+        if (current[control.name] === control.value && current[control.name] !== value) {
+          next[control.name] = value;
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+    setControls((current) => {
+      let changed = false;
+      const next = current.map((control) => {
+        if (!liveValues.has(control.name)) return control;
+        const value = liveValues.get(control.name);
+        if (control.value === value) return control;
+        changed = true;
+        return { ...control, value };
+      });
+      return changed ? next : current;
+    });
+    // controls.length is sufficient here. Live status values drive later
+    // refreshes, while keeping the full controls array out avoids a render loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, adaptive, controls.length, liveControlName, liveControlValue, liveShutterName, liveShutterValue]);
 
   const dirtyNames = useMemo(() => controls.filter((control) => draft[control.name] !== control.value).map((control) => control.name), [controls, draft]);
   const groups = useMemo(() => {
