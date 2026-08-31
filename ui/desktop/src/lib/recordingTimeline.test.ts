@@ -5,6 +5,7 @@ import {
   buildKnownTimelineEvents,
   buildTimelineEvents,
   buildTimelineSegments,
+  eventReviewStartMs,
   focusedPassageEvent,
   mergedCoverageSeconds,
   resolveTimelineTime,
@@ -109,6 +110,36 @@ describe("recording timeline", () => {
     expect(events[0].markerMs).toBe(new Date("2026-08-25T08:00:59.500Z").getTime());
   });
 
+  it("ignores copied passage metadata without timing when a later clip has the exact occurrence", () => {
+    const copiedPassage = {
+      event_id: "p1",
+      status: "confirmed",
+      direction: "entry",
+      at_seconds: null,
+    };
+    const events = buildTimelineEvents([
+      recording({
+        session_id: "group-start",
+        started_at: "2026-08-25T08:00:00.000Z",
+        retention_class: "event",
+        event_group_id: "doorway-1",
+        passage_events: [copiedPassage],
+      }),
+      recording({
+        session_id: "crossing-observed",
+        started_at: "2026-08-25T08:05:08.000Z",
+        retention_class: "event",
+        event_group_id: "doorway-1",
+        passage_events: [{ ...copiedPassage, at_seconds: -35.5 }],
+      }),
+    ]);
+
+    expect(events).toHaveLength(1);
+    expect(events[0].focusItem.session_id).toBe("crossing-observed");
+    expect(events[0].focusEventId).toBe("p1");
+    expect(events[0].markerMs).toBe(new Date("2026-08-25T08:04:32.500Z").getTime());
+  });
+
   it("indexes known people from ordinary saved footage without duplicating event groups", () => {
     const known = buildKnownTimelineEvents([
       recording({
@@ -195,5 +226,8 @@ describe("recording timeline", () => {
       durationMs: 10_000,
     }]);
     expect(timelineGapAt(segments, gapTime)?.durationMs).toBe(10_000);
+    expect(eventReviewStartMs(segments, gapTime)).toBe(gapTime);
+    expect(eventReviewStartMs(segments, new Date("2026-08-25T08:00:05.000Z").getTime()))
+      .toBe(new Date("2026-08-25T08:00:04.000Z").getTime());
   });
 });

@@ -164,7 +164,7 @@ export interface RecordingItem extends UnknownRecord {
     arrival_camera?: string | null;
     arrival_role?: string | null;
     sample_index?: number;
-    at_seconds?: number;
+    at_seconds?: number | null;
   }>;
   cameras?: Record<string, {
     name?: string | null;

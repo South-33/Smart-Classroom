@@ -55,6 +55,11 @@ export function focusedPassageEvent(event: TimelineEvent): PassageEvent | undefi
     ?? event.passageEvents[0];
 }
 
+export function eventReviewStartMs(segments: TimelineSegment[], eventMs: number): number {
+  if (timelineGapAt(segments, eventMs)) return eventMs;
+  return Math.max(segments[0]?.startMs ?? eventMs, eventMs - 1000);
+}
+
 export function recordingStartMs(item: RecordingItem): number | null {
   if (!item.started_at) return null;
   const value = new Date(item.started_at).getTime();
@@ -200,8 +205,14 @@ export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[
         const eventId = String(event.event_id || "").trim();
         if (!eventId) continue;
         passageMap.set(eventId, event);
-        const atSeconds = Number(event.at_seconds);
-        if (itemStart !== null && Number.isFinite(atSeconds)) {
+        const rawAtSeconds = event.at_seconds;
+        const atSeconds = Number(rawAtSeconds);
+        if (
+          itemStart !== null
+          && rawAtSeconds !== null
+          && rawAtSeconds !== undefined
+          && Number.isFinite(atSeconds)
+        ) {
           const markerMs = itemStart + atSeconds * 1000;
           const existingMoment = passageMomentMap.get(eventId);
           if (!existingMoment || markerMs < existingMoment.markerMs) {

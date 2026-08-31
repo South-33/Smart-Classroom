@@ -9,6 +9,7 @@ import {
   buildTimelineEvents,
   buildTimelineSegments,
   containingTimelineSegment,
+  eventReviewStartMs,
   focusedPassageEvent,
   mergedCoverageSeconds,
   recordingStartMs,
@@ -238,7 +239,7 @@ export function RecordingsPage({
   const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [viewerError, setViewerError] = useState<string | null>(null);
-  const [gapNotice, setGapNotice] = useState<{ durationMs: number; resumesAtMs: number; reason?: string | null } | null>(null);
+  const [gapNotice, setGapNotice] = useState<{ durationMs: number; availableAtMs: number; reason?: string | null } | null>(null);
 
   const catalogRequest = useRef(0);
   const overviewRequest = useRef(0);
@@ -438,7 +439,7 @@ export function RecordingsPage({
       const previous = [...currentSegments].reverse().find((segment) => segment.endMs <= gap.startMs + 1);
       setGapNotice({
         durationMs: gap.durationMs,
-        resumesAtMs: resolved.timeMs,
+        availableAtMs: resolved.timeMs,
         reason: previous ? recorderPauseReason(previous.item) : null,
       });
     }
@@ -498,7 +499,7 @@ export function RecordingsPage({
       }
     }
     if (focusRequest.current !== requestId) return;
-    await showAt(targetMs - 1000, "nearest");
+    await showAt(eventReviewStartMs(segmentsRef.current, targetMs), "nearest");
   }, [showAt]);
 
   const queueEventJump = useCallback((event: TimelineEvent) => {
@@ -531,13 +532,13 @@ export function RecordingsPage({
     if (eventJumpTimer.current !== null) window.clearTimeout(eventJumpTimer.current);
     eventJumpTimer.current = window.setTimeout(() => {
       eventJumpTimer.current = null;
-      void showAt(Math.max(timelineStartMs, markerMs - 1000), "nearest").finally(() => {
+      void showAt(eventReviewStartMs(segmentsRef.current, markerMs), "nearest").finally(() => {
         if (seekRequest.current !== seekId) return;
         seekingRef.current = false;
         setSeeking(false);
       });
     }, 90);
-  }, [showAt, timelineStartMs]);
+  }, [showAt]);
 
   useEffect(() => {
     setExpandedEventId(null);
@@ -675,7 +676,7 @@ export function RecordingsPage({
         if (missingMs >= 1000) {
           setGapNotice({
             durationMs: missingMs,
-            resumesAtMs: next.segment.startMs,
+            availableAtMs: next.segment.startMs,
             reason: recorderPauseReason(shown.segment.item),
           });
         }
@@ -1084,9 +1085,7 @@ export function RecordingsPage({
                 <details className="recording-review-details">
                   <summary>Details</summary>
                   <dl>
-                    <div><dt>Saved today</dt><dd>{formatSavedDuration(coverageSeconds)}</dd></div>
                     <div><dt>Cameras here</dt><dd>{currentCameras.length ? currentCameras.map((camera) => camera === "A" ? "Inside" : "Outside").join(" + ") : "None"}</dd></div>
-                    <div><dt>Highlights</dt><dd>{events.length}</dd></div>
                     <div><dt>Overlays</dt><dd>{overlayDescription}</dd></div>
                     {selectedEvent?.knownLabels.length ? <div><dt>Recognized</dt><dd>{selectedEvent.knownLabels.join(", ")}</dd></div> : null}
                   </dl>
@@ -1116,8 +1115,8 @@ export function RecordingsPage({
               {viewerError && <div className="recording-viewer-error" role="alert">{viewerError}</div>}
               {gapNotice ? (
                 <div className="recording-gap-notice" role="status">
-                  <strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s not recorded</strong>
-                  <span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Playback continues at {formatClockMinute(gapNotice.resumesAtMs)}.</span>
+                  <strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s missing from saved footage</strong>
+                  <span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Showing available footage at {formatClockMinute(gapNotice.availableAtMs)}.</span>
                 </div>
               ) : null}
 
