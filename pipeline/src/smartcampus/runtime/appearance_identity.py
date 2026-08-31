@@ -272,14 +272,20 @@ class AppearanceIdentityRecovery:
         *,
         timestamp_ms: float,
         blocked_labels: set[str],
-        allow_existing_track: bool = False,
     ) -> AppearanceIdentityLink | None:
         if not self.enabled or track.track_id in self._links:
             return self._links.get(track.track_id)
         first_seen = self._first_seen_ms.get(track.track_id, timestamp_ms)
+        same_track_retired = any(
+            retired.track_id == track.track_id
+            and -NEW_TRACK_RECOVERY_WINDOW_MS
+            <= timestamp_ms - retired.retired_at_ms
+            <= RETIRED_APPEARANCE_TTL_MS
+            for retired in self._retired
+        )
         if (
-            not allow_existing_track
-            and timestamp_ms - first_seen > NEW_TRACK_RECOVERY_WINDOW_MS
+            timestamp_ms - first_seen > NEW_TRACK_RECOVERY_WINDOW_MS
+            and not same_track_retired
         ):
             return None
 

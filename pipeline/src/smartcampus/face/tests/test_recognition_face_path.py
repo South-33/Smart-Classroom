@@ -818,7 +818,9 @@ def test_same_track_stationary_person_can_recover_soft_identity_after_occlusion(
     occluder = replace(
         _track(),
         track_id=8,
-        bbox=(150, 80, 520, 700),
+        # Intersects enough of track 7 to contaminate its body crop without
+        # looking like a duplicate/nested detector box.
+        bbox=(400, 100, 700, 700),
         association_stage="high",
         association_cost=0.03,
         association_margin=0.50,
@@ -839,11 +841,23 @@ def test_same_track_stationary_person_can_recover_soft_identity_after_occlusion(
     assert pipeline.states[7].locked_label is None
     assert pipeline.states[7].association_ambiguous is True
 
+    # Association can become clear while the person is still visually
+    # overlapped. Recovery is intentionally skipped on this contaminated
+    # frame, but that must not consume the same-track recovery opportunity.
+    pipeline.prepare(
+        frame,
+        [clear, occluder],
+        frame_index=4,
+        timestamp_ms=1_600.0,
+        face_attempt_budget=0,
+    )
+    assert pipeline.states[7].association_ambiguous is False
+
     prepared = pipeline.prepare(
         frame,
         [clear],
-        frame_index=4,
-        timestamp_ms=1_600.0,
+        frame_index=5,
+        timestamp_ms=1_800.0,
         face_attempt_budget=0,
     )
     snapshot = pipeline.resolve(prepared, [])[0]

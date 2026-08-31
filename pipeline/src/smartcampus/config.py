@@ -84,7 +84,7 @@ class FaceConfig:
     min_track_face_hits: int = 3
     face_check_interval: int = 3
     locked_face_recheck_interval: int = 180
-    identity_association_min_margin: float = 0.10
+    identity_association_min_margin: float = 0.175
     appearance_soft_recovery_enabled: bool = False
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 

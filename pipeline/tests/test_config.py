@@ -31,7 +31,7 @@ def test_empty_payload_uses_production_defaults() -> None:
     assert config.model.face_det_size == (320, 320)
     assert config.model.face_backend == "adaface"
     assert config.face.face_check_interval == 3
-    assert config.face.identity_association_min_margin == 0.10
+    assert config.face.identity_association_min_margin == 0.175
     assert not hasattr(config, "doorway")
     assert not hasattr(config, "guest_memory")
     assert not hasattr(config, "liveness")

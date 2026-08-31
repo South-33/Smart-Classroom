@@ -591,12 +591,10 @@ class RecognitionPipeline:
         appearance_refresh_tracks: list[PersonTrack] = []
         for track in tracks:
             state = self.states[track.track_id]
-            recovered_from_ambiguity = False
             if track.track_id not in ambiguous_track_ids and state.association_ambiguous:
                 state.association_ambiguous = False
                 state.decision_reason = "Waiting for fresh face evidence after tracker ambiguity"
                 state.last_check_sequence = -1
-                recovered_from_ambiguity = True
             if (
                 state.locked_label is None
                 and track.track_id not in ambiguous_track_ids
@@ -609,7 +607,6 @@ class RecognitionPipeline:
                     blocked_labels={
                         label for label in active_verified_labels if label is not None
                     },
-                    allow_existing_track=recovered_from_ambiguity,
                 )
             elif state.locked_label is not None:
                 # A verified track never needs a soft label. Keep its last

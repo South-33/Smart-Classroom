@@ -146,7 +146,7 @@ def test_soft_link_expires_and_never_becomes_a_hard_identity_inside_recovery() -
     assert recovery.link(8, timestamp_ms=2_700.0) is None
 
 
-def test_existing_track_can_recover_only_when_explicitly_allowed_after_identity_break() -> None:
+def test_explicitly_retired_existing_track_can_retry_recovery_during_retired_ttl() -> None:
     recovery = AppearanceIdentityRecovery(enabled=True)
     frame = _frame(ALICE)
     track = _track(7)
@@ -159,10 +159,13 @@ def test_existing_track_can_recover_only_when_explicitly_allowed_after_identity_
         timestamp_ms=1_500.0,
     )
 
+    # The first post-ambiguity view can still be contaminated by the
+    # occluder. A failed attempt must not consume the only chance to restore
+    # the short-lived provisional identity for this explicitly retired track.
     assert (
         recovery.recover(
             track,
-            frame,
+            _frame(BOB),
             timestamp_ms=1_600.0,
             blocked_labels=set(),
         )
@@ -171,12 +174,28 @@ def test_existing_track_can_recover_only_when_explicitly_allowed_after_identity_
     link = recovery.recover(
         track,
         frame,
-        timestamp_ms=1_600.0,
+        timestamp_ms=1_750.0,
         blocked_labels=set(),
-        allow_existing_track=True,
     )
 
     assert link is not None
     assert link.label == "Alice"
     assert link.source_track_id == 7
+
+
+def test_old_unknown_track_cannot_search_retired_appearance_without_same_track_retirement() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE), timestamp_ms=1_500.0)
+    old_unknown = _track(8)
+    recovery.note_active_tracks({8}, timestamp_ms=0.0)
+
+    assert (
+        recovery.recover(
+            old_unknown,
+            _frame(ALICE),
+            timestamp_ms=1_600.0,
+            blocked_labels=set(),
+        )
+        is None
+    )
 
