@@ -220,7 +220,7 @@ export function RecordingsPage({
   openRequest?: RecordingOpenRequest | null;
 }) {
   const [date, setDate] = useState(localDayValue);
-  const [mode, setMode] = useState<RecordingMode>("all");
+  const [mode, setMode] = useState<RecordingMode>("events");
   const [passageFilter, setPassageFilter] = useState<PassageFilter>("all");
   const [cameraFilter, setCameraFilter] = useState<CameraFilter>("all");
   const [personFilter, setPersonFilter] = useState("known");
@@ -251,6 +251,7 @@ export function RecordingsPage({
   const seekRequest = useRef(0);
   const handledOpenRequest = useRef(0);
   const eventJumpTimer = useRef<number | null>(null);
+  const optionsRef = useRef<HTMLDetailsElement>(null);
   const overlayState = useRef(`${showBoxes}:${showPose}:${showLabels}`);
 
   const recordings = useMemo(
@@ -735,6 +736,7 @@ export function RecordingsPage({
   };
 
   const changeMode = (nextMode: RecordingMode) => {
+    optionsRef.current?.removeAttribute("open");
     setMode(nextMode);
     setSelectedEventId("");
     setPlaying(false);
@@ -824,6 +826,19 @@ export function RecordingsPage({
         ? recorderReason ? `Recording paused: ${recorderReason}` : "Recording paused"
         : null;
   const recorderTone = currentRecorder?.recording ? "live" : currentRecorder?.last_error || currentRecorder?.health_allowed === false ? "warning" : "";
+  const selectedEvent = selectedEventId
+    ? events.find((event) => event.id === selectedEventId) ?? null
+    : null;
+  const reviewTitle = selectedEvent ? eventPrimaryLabel(selectedEvent) : "Saved footage";
+  const reviewContext = selectedEvent
+    ? `${formatClockMinute(selectedEvent.markerMs)} · ${eventLocationLabel(selectedEvent)}`
+    : `${formatDayValue(date)} · ${formatClockPrecise(positionMs || timelineStartMs)}`;
+  const currentCameras = currentSegment
+    ? (["A", "B"] as const).filter((camera) => currentSegment.item.videos?.[camera] !== false)
+    : [];
+  const overlayDescription = [showBoxes ? "boxes" : null, showPose ? "pose" : null, showLabels ? "names" : null]
+    .filter(Boolean)
+    .join(", ") || "off";
 
   return (
     <div className="page recordings-page compact-page">
@@ -834,26 +849,10 @@ export function RecordingsPage({
             value={mode}
             onChange={changeMode}
             options={[
-              { value: "all", label: "All" },
-              { value: "events", label: "Events" },
-              { value: "known", label: "Known" },
+              { value: "events", label: "Highlights" },
+              { value: "known", label: "People" },
             ]}
           />
-          {mode === "events" ? (
-            <div className="recordings-context-filters">
-              <label>
-                <span>Type</span>
-                <select value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)}>
-                  <option value="all">All event types</option>
-                  <option value="entry">Entry</option>
-                  <option value="exit">Exit</option>
-                  <option value="inside">Inside</option>
-                  <option value="outside">Outside</option>
-                  <option value="unconfirmed">Unconfirmed</option>
-                </select>
-              </label>
-            </div>
-          ) : null}
           {mode === "known" ? (
             <div className="recordings-context-filters">
               <label className="recordings-person-filter">
@@ -863,16 +862,43 @@ export function RecordingsPage({
                   {knownPeople.map((name) => <option key={name} value={`label:${name}`}>{name}</option>)}
                 </select>
               </label>
-              <label>
-                <span>Camera</span>
-                <select value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value as CameraFilter)}>
-                  <option value="all">Either camera</option>
-                  <option value="A">Inside</option>
-                  <option value="B">Outside</option>
-                </select>
-              </label>
             </div>
           ) : null}
+          <details className="recordings-options" ref={optionsRef}>
+            <summary>{mode === "all" ? "All footage" : "More options"}</summary>
+            <div className="recordings-options-panel">
+              <div className="recordings-option-section">
+                <strong>View</strong>
+                <button type="button" className={mode === "all" ? "selected" : ""} onClick={() => changeMode("all")}>
+                  All saved footage
+                  <small>Browse every saved interval, including background context.</small>
+                </button>
+              </div>
+              {mode === "events" ? (
+                <label>
+                  <span>Highlight type</span>
+                  <select value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)}>
+                    <option value="all">All highlights</option>
+                    <option value="entry">Entries</option>
+                    <option value="exit">Exits</option>
+                    <option value="inside">Inside activity</option>
+                    <option value="outside">Outside activity</option>
+                    <option value="unconfirmed">Needs review</option>
+                  </select>
+                </label>
+              ) : null}
+              {mode !== "all" ? (
+                <label>
+                  <span>Camera</span>
+                  <select value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value as CameraFilter)}>
+                    <option value="all">Inside and outside</option>
+                    <option value="A">Inside only</option>
+                    <option value="B">Outside only</option>
+                  </select>
+                </label>
+              ) : null}
+            </div>
+          </details>
         </div>
 
         <div className="recordings-summary">
@@ -943,6 +969,14 @@ export function RecordingsPage({
 
       <div className="recordings-workspace">
         <aside className="recordings-browser" aria-label={mode === "all" ? "Saved footage" : mode === "known" ? "Known person moments" : "Recording events"}>
+          <div className="recordings-list-head">
+            <strong>{mode === "all" ? "All footage" : mode === "known" ? "People seen" : "Highlights"}</strong>
+            <span>
+              {mode === "all"
+                ? `${coveragePeriods.length} ${coveragePeriods.length === 1 ? "interval" : "intervals"}`
+                : `${visibleEvents.length} ${visibleEvents.length === 1 ? "result" : "results"}`}
+            </span>
+          </div>
           <div className="recordings-list">
             {catalogLoading ? (
               <div className="recordings-loading" role="status"><i />Loading {date}...</div>
@@ -1042,6 +1076,22 @@ export function RecordingsPage({
         <section className="recording-viewer">
           {segments.length ? (
             <>
+              <div className="recording-review-header">
+                <div className="recording-review-heading" aria-live="polite">
+                  <strong>{reviewTitle}</strong>
+                  <span>{reviewContext}</span>
+                </div>
+                <details className="recording-review-details">
+                  <summary>Details</summary>
+                  <dl>
+                    <div><dt>Saved today</dt><dd>{formatSavedDuration(coverageSeconds)}</dd></div>
+                    <div><dt>Cameras here</dt><dd>{currentCameras.length ? currentCameras.map((camera) => camera === "A" ? "Inside" : "Outside").join(" + ") : "None"}</dd></div>
+                    <div><dt>Highlights</dt><dd>{events.length}</dd></div>
+                    <div><dt>Overlays</dt><dd>{overlayDescription}</dd></div>
+                    {selectedEvent?.knownLabels.length ? <div><dt>Recognized</dt><dd>{selectedEvent.knownLabels.join(", ")}</dd></div> : null}
+                  </dl>
+                </details>
+              </div>
               <div className="recording-synced-views">
                 {(["A", "B"] as const).map((camera) => {
                   const src = camera === "A" ? frameA : frameB;
@@ -1049,6 +1099,7 @@ export function RecordingsPage({
                   return (
                     <div className="recording-camera-view" key={camera}>
                       <div className="recording-frame-wrap">
+                        <span className="recording-camera-label">{camera === "A" ? "Inside" : "Outside"}</span>
                         {src ? (
                           <img src={src} alt={`Camera ${camera} recorded view`} />
                         ) : (

@@ -1521,6 +1521,71 @@ input::placeholder { color: #a1a19b; }
   background-color: var(--white);
 }
 .recordings-context-filters .recordings-person-filter select { width: 148px; }
+.recordings-options { position: relative; flex: 0 0 auto; }
+.recordings-options > summary {
+  height: 30px;
+  min-width: 92px;
+  border: 1px solid var(--rule);
+  background: var(--white);
+  color: #555550;
+  padding: 0 25px 0 10px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+  position: relative;
+}
+.recordings-options > summary::-webkit-details-marker { display: none; }
+.recordings-options > summary::after {
+  content: "⌄";
+  position: absolute;
+  right: 9px;
+  top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.recordings-options[open] > summary { border-color: #9a9a94; color: var(--ink); }
+.recordings-options-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 5px);
+  left: 0;
+  width: 270px;
+  padding: 11px;
+  display: grid;
+  gap: 11px;
+  border: 1px solid var(--rule);
+  background: var(--white);
+  box-shadow: 0 14px 34px rgba(20,20,18,.14);
+}
+.recordings-options-panel label { display: grid; gap: 5px; }
+.recordings-options-panel label > span,
+.recordings-option-section > strong {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.recordings-options-panel select { width: 100%; height: 32px; font-size: 11.5px; background: var(--white); }
+.recordings-option-section { display: grid; gap: 5px; }
+.recordings-option-section button {
+  border: 1px solid var(--rule);
+  background: #f5f5f2;
+  color: var(--ink);
+  padding: 8px 9px;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 680;
+  cursor: pointer;
+}
+.recordings-option-section button:hover,
+.recordings-option-section button.selected { border-color: #9b9b94; background: #ecece7; }
+.recordings-option-section button small { color: var(--muted); font-size: 10.5px; font-weight: 450; line-height: 1.35; }
 .recordings-month-overview { flex: 0 0 auto; min-width: 0; margin: 0 0 10px; }
 .recordings-day-strip { position: relative; min-width: 0; display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 3px; }
 .recordings-day-btn {
@@ -1622,7 +1687,7 @@ input::placeholder { color: #a1a19b; }
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 310px minmax(0, 1fr);
+  grid-template-columns: 330px minmax(0, 1fr);
   align-items: stretch;
   overflow: hidden;
   border-top: 1px solid var(--rule);
@@ -1638,14 +1703,14 @@ input::placeholder { color: #a1a19b; }
   border-right: 1px solid var(--rule);
 }
 .recordings-list-head {
-  min-height: 39px;
-  padding: 7px 12px;
+  min-height: 42px;
+  padding: 8px 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   border-bottom: 1px solid var(--rule);
 }
-.recordings-list-head strong { font-size: 12px; font-weight: 680; }
+.recordings-list-head strong { font-size: 12.5px; font-weight: 700; }
 .recordings-list-head span { color: var(--muted); font-size: 11px; }
 .recordings-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0; }
 .recordings-loading { min-height: 82px; display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--muted); font-size: 11px; }
@@ -1673,10 +1738,10 @@ input::placeholder { color: #a1a19b; }
   border-top: 1px solid rgba(210,210,204,.6);
   background: transparent;
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-columns: 62px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  padding: 7px 12px;
+  padding: 8px 13px;
   text-align: left;
   cursor: pointer;
 }
@@ -1692,7 +1757,7 @@ input::placeholder { color: #a1a19b; }
 }
 .recording-event-branch {
   position: relative;
-  margin: -3px 8px 7px 88px;
+  margin: -3px 8px 7px 78px;
   padding: 2px 0 2px 13px;
   border-left: 1px solid var(--rule);
 }
@@ -1739,7 +1804,7 @@ input::placeholder { color: #a1a19b; }
 .recording-row-time {
   align-self: center;
   color: #343431;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1761,10 +1826,10 @@ input::placeholder { color: #a1a19b; }
 .recording-coverage-live .recording-coverage-main small i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .recording-row-main { min-width: 0; align-self: center; }
 .recording-row-main strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.recording-row-main strong { color: #30302d; font-size: 11.5px; font-weight: 650; }
+.recording-row-main strong { color: #30302d; font-size: 12.5px; font-weight: 680; }
 .recording-row-titleline { min-width: 0; display: flex; align-items: center; gap: 7px; }
 .recording-row-titleline strong { min-width: 0; flex: 0 1 auto; }
-.recording-row-main small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.35; min-width: 0; }
+.recording-row-main small { display: block; margin-top: 3px; color: var(--muted); font-size: 11.5px; line-height: 1.35; min-width: 0; }
 .recording-row-main small > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recording-row-main small.expanded { white-space: normal; }
 .recording-row-main small.expanded > span { white-space: normal; text-overflow: clip; }
@@ -1797,12 +1862,59 @@ input::placeholder { color: #a1a19b; }
   height: 100%;
   position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 6px;
   padding: 8px 14px 9px;
   overflow: hidden;
   background: rgba(255,255,255,.28);
 }
+.recording-review-header {
+  min-width: 0;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid var(--rule);
+  padding: 0 2px 7px;
+}
+.recording-review-heading { min-width: 0; display: grid; gap: 2px; }
+.recording-review-heading strong { color: var(--ink); font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recording-review-heading span { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.recording-review-details { position: relative; flex: 0 0 auto; }
+.recording-review-details > summary {
+  min-width: 66px;
+  height: 28px;
+  border: 1px solid var(--rule);
+  background: var(--white);
+  color: #5f5f59;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+.recording-review-details > summary::-webkit-details-marker { display: none; }
+.recording-review-details > summary:hover { color: var(--ink); border-color: #a0a09a; }
+.recording-review-details dl {
+  position: absolute;
+  z-index: 25;
+  top: calc(100% + 5px);
+  right: 0;
+  width: 250px;
+  margin: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--rule);
+  background: var(--white);
+  box-shadow: 0 12px 30px rgba(20,20,18,.13);
+}
+.recording-review-details dl > div { min-height: 29px; display: grid; grid-template-columns: 86px minmax(0,1fr); align-items: center; gap: 9px; border-top: 1px solid #ecece7; }
+.recording-review-details dl > div:first-child { border-top: 0; }
+.recording-review-details dt { color: var(--muted); font-size: 10.5px; }
+.recording-review-details dd { margin: 0; color: var(--ink); font-size: 11px; text-align: right; overflow-wrap: anywhere; }
 .recording-synced-views {
   position: relative;
   min-height: 0;
@@ -1829,6 +1941,20 @@ input::placeholder { color: #a1a19b; }
   display: grid;
   place-items: center;
   background: #10100f;
+}
+.recording-camera-label {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: 8px;
+  padding: 4px 7px;
+  background: rgba(18,18,16,.72);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  pointer-events: none;
 }
 .recording-frame-wrap img {
   display: block;
