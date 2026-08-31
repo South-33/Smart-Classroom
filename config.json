@@ -131,10 +131,10 @@
           "deadband_luma": 8,
           "update_interval_seconds": 0.2,
           "subject_hold_seconds": 2.0,
-          "filter_speed": 1.0,
+          "filter_speed": 0.8,
           "darken_filter_speed": 1.0,
-          "min_step_ratio": 0.25,
-          "max_step_ratio": 4.0,
+          "min_step_ratio": 0.5,
+          "max_step_ratio": 2.0,
           "multi_subject_quantile": 0.5,
           "person_meter_percentile": 50.0,
           "scene_meter_percentile": 25.0,
@@ -143,7 +143,7 @@
           "ignore_scene_clipping": true,
           "feed_forward_dual_control": true,
           "post_write_settle_seconds": 1.2,
-          "direction_hold_seconds": 2.5,
+          "direction_hold_seconds": 2.0,
           "face_meter_inset_ratio": 0.15
         }
       },

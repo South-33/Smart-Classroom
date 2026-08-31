@@ -38,10 +38,9 @@ The cameras need different metering because they see different scenes.
 
 The inside camera gives priority to the person near the doorway. It meters in this order:
 
-1. a fresh pose-derived face region;
-2. the projected previous face region on the current track;
-3. the upper body;
-4. the darker part of the empty room.
+1. a stable current/projected face box on the current track;
+2. a broad tracked head/upper-body region when no stable face box exists;
+3. the darker part of the empty room.
 
 After a subject disappears, the controller holds the subject setting for 2 seconds. It then returns to empty-room metering.
 
@@ -61,15 +60,15 @@ Current policy:
 | Meter interval | `0.2 s` |
 | Subject hold | `2.0 s` |
 | Post-write settle | `1.2 s` |
-| Direction reversal hold | `2.5 s` |
+| Direction reversal hold | `2.0 s` |
 
-The inside gain response is close to linear with `gain + 63`. Together with shutter time, that gives the controller a simple calibrated exposure model. It predicts the final shutter/gain pair in one control cycle instead of walking there through several damped writes. The 1.2 second settle guard remains because the ELP image itself takes roughly 0.7 to 0.8 seconds to reflect a UVC change.
+The inside gain response is close to linear with `gain + 63`. Together with shutter time, that gives the controller a simple calibrated exposure model. The feed-forward predictor can move both actuators in one cycle, but it is intentionally bounded to a 0.5x..2.0x exposure step and keeps the configured response damping and direction hold. A single uncertain subject sample is not accurate enough to justify an unrestricted jump. The 1.2 second settle guard remains because the ELP image itself takes roughly 0.7 to 0.8 seconds to reflect a UVC change.
 
 Brightening order is shutter to the extended bound first, then gain, then the emergency range. Shutter adds photons while gain only amplifies sensor noise, and at the doorway geometry the extended bound costs about 7 px of worst-case lateral smear for a 1.5 m/s walker at 3 m versus about 10 px at the emergency ceiling. Darkening keeps the reverse order (gain down before shutter) so the resting shutter stays short.
 
-The empty-room meter uses p25 because a bright window can make the room average look acceptable while the usable room is still too dark for detection. Window/background clipping is deliberately ignored on the inside camera. If the room is dark, it brightens even if the windows are fully white. Once a face or person exists, the controller switches to the subject target. Face clipping is still protected because a blown-out face loses recognition detail.
+The empty-room meter uses p25 because a bright window can make the room average look acceptable while the usable room is still too dark for detection. Window/background clipping is deliberately ignored on the inside camera. If the room is dark, it brightens even if the windows are fully white. Once a face or person exists, the controller switches to the subject target. Face clipping is still protected because a blown-out face loses recognition detail, but a few clipped pixels cannot force a darkening correction while the face midtone itself is below target.
 
-The old controller prevented pumping by making many small damped corrections. The current inside path instead makes one calibrated feed-forward correction and then refuses to use stale/pre-settle frames as feedback. This keeps the anti-pumping behavior without the visible chunk-by-chunk ramp.
+The old controller prevented pumping by making many small damped corrections. An Aug 31 live test showed that the first unrestricted feed-forward version could limit-cycle because a confidence-sensitive nose patch changed its brightness meaning between observations and the fast path bypassed reversal damping. The production path now meters a stable face/head region, bounds the feed-forward correction, honors the same damping/reversal policy, and still refuses to use stale/pre-settle frames as feedback.
 
 ### Outside B0497
 
@@ -112,6 +111,7 @@ Thirty FPS cadence and motion-safe exposure are different constraints. A camera 
 - B0497 fresh-frame rate stayed about 29.9 FPS across the checked shutter range, including values far above the production ceiling. Its brightness response flattened at high values, which points to firmware or sensor clamping.
 - Raising capture rate does not shorten a manually selected exposure. It only asks for more frames and adds USB and decode work.
 - Exposure metering samples a sparse region from the original camera frame. It does not resize or copy the whole 1920x1080 image.
+- On Aug 31, a manual gain-0 shutter sweep under the live room lighting was monotonic and repeatable in both directions. The visible pumping was therefore controller feedback/ROI instability rather than random ELP UVC behavior.
 
 These measurements explain the policy. They are not a second copy of the policy itself. `config.json` remains authoritative.
 

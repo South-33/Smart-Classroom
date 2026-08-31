@@ -7,7 +7,6 @@ import numpy as np
 
 from smartcampus.cameras.adaptive_exposure import (
     AdaptiveExposureController,
-    _nose_patch_bbox,
     _weighted_quantile,
 )
 from smartcampus.config import AdaptiveExposureConfig, CameraProfile
@@ -550,6 +549,99 @@ def test_inside_feed_forward_sets_shutter_and_gain_in_one_control_cycle() -> Non
         (0, "gain", 43),
     ]
     assert telemetry["adaptive_exposure_requested_exposure"] == 43
+
+
+def test_inside_feed_forward_honors_response_filter_and_reversal_hold() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=1,
+        target_shutter_exposure=100,
+        extended_shutter_exposure=150,
+        max_shutter_exposure=200,
+        scene_target_luma=120,
+        control_response_offset=63.0,
+        feed_forward_dual_control=True,
+        ignore_scene_clipping=True,
+        filter_speed=0.5,
+        darken_filter_speed=1.0,
+        min_step_ratio=0.5,
+        max_step_ratio=2.0,
+        direction_hold_seconds=2.0,
+        post_write_settle_seconds=0.0,
+    )
+    profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 100}
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+
+    controller.observe(np.full((120, 160, 3), 60, dtype=np.uint8), [], now=1.0)
+    _wait_for_write(writes)
+    first_write_count = len(writes)
+    first_shutter = controller.telemetry()["adaptive_exposure_shutter_exposure"]
+    assert isinstance(first_shutter, int)
+    assert 100 < first_shutter <= 150
+
+    # A single opposite observation inside the direction hold must not send a
+    # visible reverse correction. The next fresh observation can reconsider.
+    controller.observe(np.full((120, 160, 3), 220, dtype=np.uint8), [], now=2.0)
+    time.sleep(0.02)
+    controller.close()
+
+    assert len(writes) == first_write_count
+
+
+def test_dark_face_local_highlights_do_not_force_darker_exposure() -> None:
+    writes: list[tuple[int, str, int]] = []
+    profile = _profile(
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=1,
+        target_shutter_exposure=100,
+        extended_shutter_exposure=150,
+        max_shutter_exposure=200,
+        face_target_luma=130,
+        control_response_offset=63.0,
+        feed_forward_dual_control=True,
+        ignore_scene_clipping=True,
+        filter_speed=1.0,
+        darken_filter_speed=1.0,
+        min_step_ratio=0.5,
+        max_step_ratio=2.0,
+        post_write_settle_seconds=0.0,
+    )
+    profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 60}
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+    frame = np.full((200, 300, 3), 40, dtype=np.uint8)
+    frame[40:100, 110:170] = 65
+    frame[65:75, 135:145] = 255
+    snapshot = SimpleNamespace(
+        bbox=(80, 20, 220, 195),
+        face_bbox=(110, 40, 170, 100),
+        sample_age_frames=0,
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_measured_luma"] < 100
+    assert telemetry["adaptive_exposure_clipped_fraction"] > 0.06
+    shutter_writes = [value for _, name, value in writes if name == "exposure_time_absolute"]
+    assert shutter_writes and shutter_writes[-1] > 60
 
 
 def test_inside_subject_ignores_blown_window_but_face_clipping_still_wins() -> None:
@@ -1556,9 +1648,10 @@ def test_bright_pixels_in_person_box_are_not_treated_as_clipped_face() -> None:
     assert writes == [(0, "exposure_time_absolute", 125)]
 
 
-def test_nose_patch_meters_skin_not_bright_background() -> None:
+def test_stable_face_box_wins_over_pose_nose_sample() -> None:
     frame = np.full((200, 300, 3), 245, dtype=np.uint8)
-    frame[85:115, 135:165] = 60
+    frame[40:100, 110:170] = 70
+    frame[95:105, 145:155] = 10
     snapshot = SimpleNamespace(
         bbox=(80, 25, 200, 195),
         face_bbox=(110, 40, 170, 100),
@@ -1572,7 +1665,7 @@ def test_nose_patch_meters_skin_not_bright_background() -> None:
     controller.close()
 
     assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_measured_luma"] < 80
+    assert 60 < telemetry["adaptive_exposure_measured_luma"] < 100
 
 
 def test_missing_pose_keypoints_falls_back_to_face_box() -> None:
@@ -1590,9 +1683,10 @@ def test_missing_pose_keypoints_falls_back_to_face_box() -> None:
     assert telemetry["adaptive_exposure_measured_luma"] < 120
 
 
-def test_profile_face_nose_patch_uses_shrunken_radius() -> None:
+def test_pose_only_subject_uses_broad_head_fallback() -> None:
     frame = np.full((200, 300, 3), 245, dtype=np.uint8)
-    frame[92:108, 144:156] = 60
+    frame[25:90, 103:177] = 80
+    frame[92:108, 144:156] = 10
     snapshot = SimpleNamespace(
         bbox=(80, 25, 200, 195),
         face_bbox=None,
@@ -1605,11 +1699,11 @@ def test_profile_face_nose_patch_uses_shrunken_radius() -> None:
     _wait_for_write(writes)
     controller.close()
 
-    assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_measured_luma"] < 90
+    assert telemetry["adaptive_exposure_source"] == "person"
+    assert 70 < telemetry["adaptive_exposure_measured_luma"] < 100
 
 
-def test_low_confidence_nose_falls_back_to_face_box() -> None:
+def test_pose_confidence_does_not_override_stable_face_box() -> None:
     frame = np.full((200, 300, 3), 245, dtype=np.uint8)
     frame[45:95, 115:165] = 70
     frame[95:105, 145:155] = 10
@@ -1627,17 +1721,6 @@ def test_low_confidence_nose_falls_back_to_face_box() -> None:
 
     assert telemetry["adaptive_exposure_source"] == "face"
     assert telemetry["adaptive_exposure_measured_luma"] > 50
-
-
-def test_nose_patch_rejects_landmark_outside_person_box() -> None:
-    person = (80, 25, 200, 195)
-    keypoints = (
-        (220.0, 100.0, 0.9),
-        (136.0, 86.0, 0.9),
-        (164.0, 86.0, 0.9),
-    )
-
-    assert _nose_patch_bbox(person, keypoints, width=300, height=200) is None
 
 
 def test_underexposed_scene_with_highlight_bloom_never_inverts_to_darker() -> None:

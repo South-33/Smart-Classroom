@@ -61,69 +61,6 @@ class _MeteringRegion:
     weight_scale: float = 1.0
 
 
-_NOSE_KEYPOINT_MIN_CONFIDENCE = 0.35
-_NOSE_PATCH_MIN_RADIUS_PX = 3
-_NOSE_PATCH_MAX_RADIUS_PX = 24
-_NOSE_PATCH_PROFILE_MAX_RADIUS_PX = 12
-
-
-def _nose_patch_bbox(
-    person: tuple[int, int, int, int],
-    keypoints: Sequence[Sequence[float]],
-    width: int,
-    height: int,
-) -> tuple[int, int, int, int] | None:
-    """Return a square skin patch centred on the pose nose keypoint.
-
-    The face-crop box mixes in hair and background; on a backlit doorway the
-    bright surround biases the reading high. The nose tip stays skin at almost
-    any yaw, so a patch centred there meters the subject itself. With both
-    eyes confidently visible the radius scales with inter-eye distance; a
-    profile view halves it so the sample cannot swing out into background.
-    Returns None when the landmarks are missing, unsure, or drift outside the
-    tracked person box.
-    """
-    if len(keypoints) < 3:
-        return None
-    nose_x, nose_y, nose_confidence = keypoints[0][:3]
-    if nose_confidence < _NOSE_KEYPOINT_MIN_CONFIDENCE:
-        return None
-    left_eye_confidence = keypoints[1][2] if len(keypoints[1]) >= 3 else 0.0
-    right_eye_confidence = keypoints[2][2] if len(keypoints[2]) >= 3 else 0.0
-    frontal = (
-        left_eye_confidence >= _NOSE_KEYPOINT_MIN_CONFIDENCE
-        and right_eye_confidence >= _NOSE_KEYPOINT_MIN_CONFIDENCE
-    )
-    if frontal:
-        eye_distance = math.hypot(
-            float(keypoints[2][0]) - float(keypoints[1][0]),
-            float(keypoints[2][1]) - float(keypoints[1][1]),
-        )
-        radius = round(0.35 * eye_distance)
-        radius = max(_NOSE_PATCH_MIN_RADIUS_PX, min(_NOSE_PATCH_MAX_RADIUS_PX, radius))
-    else:
-        person_height = person[3] - person[1]
-        radius = max(
-            2,
-            min(_NOSE_PATCH_PROFILE_MAX_RADIUS_PX, round(person_height * 0.05)),
-        )
-    centre_x = int(round(float(nose_x)))
-    centre_y = int(round(float(nose_y)))
-    if not (
-        0 <= centre_x < width
-        and 0 <= centre_y < height
-        and person[0] <= centre_x < person[2]
-        and person[1] <= centre_y < person[3]
-    ):
-        return None
-    return (
-        max(0, centre_x - radius),
-        max(0, centre_y - radius),
-        min(width, centre_x + radius + 1),
-        min(height, centre_y + radius + 1),
-    )
-
-
 @dataclass(frozen=True, slots=True)
 class _RegionSample:
     measured_luma: float
@@ -423,9 +360,12 @@ class AdaptiveExposureController:
             raw_measured_luma > target_luma + self.config.deadband_luma
             or (
                 source == "face"
-                and (
-                    clipped_fraction >= self.config.subject_clip_soft_fraction
-                    or highlight_luma >= self.config.subject_highlight_luma_limit
+                and _face_clipping_requires_darken(
+                    raw_measured_luma,
+                    target_luma,
+                    clipped_fraction,
+                    self.config.subject_clip_soft_fraction,
+                    self.config.deadband_luma,
                 )
             )
         )
@@ -479,9 +419,12 @@ class AdaptiveExposureController:
             scene_clipped_fraction=scene_clipped_fraction,
             subject_clipped=(
                 source == "face"
-                and (
-                    clipped_fraction >= self.config.subject_clip_hard_fraction
-                    or highlight_luma >= self.config.subject_highlight_luma_limit
+                and _face_clipping_requires_darken(
+                    measured_luma,
+                    target_luma,
+                    clipped_fraction,
+                    self.config.subject_clip_hard_fraction,
+                    self.config.deadband_luma,
                 )
             ),
             highlight_luma=highlight_luma,
@@ -631,6 +574,7 @@ class AdaptiveExposureController:
         target_luma: float,
         subject_clipped: bool,
         highlight_luma: float | None,
+        now: float,
     ) -> tuple[tuple[tuple[str, int], ...], int] | None:
         """Predict one shutter/gain pair for a calibrated dual-control camera.
 
@@ -668,6 +612,13 @@ class AdaptiveExposureController:
             )
             ratio = min(ratio, self.config.clipped_step_ratio, highlight_ratio)
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
+        if not subject_clipped:
+            response_speed = (
+                self.config.darken_filter_speed
+                if ratio < 1.0
+                else self.config.filter_speed
+            )
+            ratio = 1.0 + response_speed * (ratio - 1.0)
 
         minimum_response = self._min_exposure + response_offset
         maximum_response = self._max_exposure + response_offset
@@ -722,6 +673,18 @@ class AdaptiveExposureController:
         if not gain_changed and not shutter_changed:
             return (), self._exposure
 
+        signal_direction = 1 if desired_signal > current_signal else -1
+        reversing_too_soon = (
+            self._last_shutter_direction not in {0, signal_direction}
+            and now - self._last_shutter_direction_change_at
+            < self.config.direction_hold_seconds
+        )
+        if reversing_too_soon and not (signal_direction < 0 and subject_clipped):
+            return (), self._exposure
+        if signal_direction != self._last_shutter_direction:
+            self._last_shutter_direction = signal_direction
+            self._last_shutter_direction_change_at = now
+
         # When trading gain for shutter, lower the gain first so the brief
         # between-write state cannot flash brighter than the requested result.
         if gain_changed and target_gain < self._exposure:
@@ -769,6 +732,7 @@ class AdaptiveExposureController:
                 target_luma=target_luma,
                 subject_clipped=subject_clipped,
                 highlight_luma=highlight_luma,
+                now=now,
             )
             if feed_forward is not None:
                 return feed_forward
@@ -989,12 +953,12 @@ class AdaptiveExposureController:
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
         hard_subject_clip = False
         if source == "face":
-            hard_subject_clip = (
-                clipped_fraction >= self.config.subject_clip_hard_fraction
-                or (
-                    highlight_luma is not None
-                    and highlight_luma >= self.config.subject_highlight_luma_limit
-                )
+            hard_subject_clip = _face_clipping_requires_darken(
+                measured,
+                target,
+                clipped_fraction,
+                self.config.subject_clip_hard_fraction,
+                self.config.deadband_luma,
             )
             if hard_subject_clip:
                 highlight_ratio = (
@@ -1005,7 +969,13 @@ class AdaptiveExposureController:
                 )
                 ratio = min(ratio, self.config.clipped_step_ratio, highlight_ratio)
                 error = min(error, -self.config.deadband_luma)
-            elif clipped_fraction >= self.config.subject_clip_soft_fraction:
+            elif _face_clipping_requires_darken(
+                measured,
+                target,
+                clipped_fraction,
+                self.config.subject_clip_soft_fraction,
+                self.config.deadband_luma,
+            ):
                 ratio = min(1.0, ratio)
 
         if abs(error) <= self.config.deadband_luma and not hard_subject_clip:
@@ -1255,12 +1225,6 @@ def _metering_regions(
         person = _clip_bbox(snapshot.bbox, width, height)
         if person is None:
             continue
-        keypoints = getattr(snapshot, "pose_keypoints", None)
-        if keypoints:
-            nose_patch = _nose_patch_bbox(person, keypoints, width, height)
-            if nose_patch is not None:
-                faces.append(_MeteringRegion(nose_patch))
-                continue
         face_is_current = getattr(snapshot, "sample_age_frames", None) in {None, 0}
         face_bbox = getattr(snapshot, "metering_face_bbox", None)
         if face_bbox is None and face_is_current:
@@ -1290,6 +1254,28 @@ def _metering_regions(
     if people:
         return "person", people
     return "scene", []
+
+
+def _face_clipping_requires_darken(
+    measured_luma: float,
+    target_luma: float,
+    clipped_fraction: float,
+    clip_threshold: float,
+    deadband_luma: float,
+) -> bool:
+    """Treat clipping as exposure evidence only when the face is not dark.
+
+    A small face/head crop can contain a white window edge, specular highlight,
+    or a few saturated pixels while the actual skin midtone is still far below
+    target. Letting those pixels force a darker exposure creates a feedback
+    inversion: the subject gets darker, the local highlight remains clipped,
+    and the controller pumps. Widespread clipping on an already-bright face is
+    still a valid reason to darken immediately.
+    """
+    return (
+        clipped_fraction >= clip_threshold
+        and measured_luma >= target_luma - deadband_luma
+    )
 
 
 def _region_sample_stats(
