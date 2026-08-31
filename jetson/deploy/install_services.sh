@@ -40,6 +40,8 @@ EOF
 done
 systemctl --user disable --now tracker-miner-fs-3.service >/dev/null 2>&1 || true
 pkill -f '^/usr/bin/gnome-software --gapplication-service$' 2>/dev/null || true
+pkill -x update-notifier 2>/dev/null || true
+pkill -f '^/usr/bin/python3 /usr/bin/update-manager( |$)' 2>/dev/null || true
 pkill -f '^/usr/libexec/evolution-data-server/evolution-alarm-notify$' 2>/dev/null || true
 
 # Updates remain available through apt/SSH, but a kiosk should not place an

@@ -86,6 +86,8 @@ def test_dedicated_terminal_session_avoids_unused_desktop_background_work() -> N
     assert "tracker-miner-fs-3.desktop" in installer
     assert "org.gnome.Evolution-alarm-notify.desktop" in installer
     assert "disable --now tracker-miner-fs-3.service" in installer
+    assert "pkill -x update-notifier" in installer
+    assert "pkill -f '^/usr/bin/python3 /usr/bin/update-manager( |$)'" in installer
     assert "xfce4-panel" not in installer
     assert "xfdesktop" not in installer
     assert "QT_QPA_PLATFORM=xcb" in installer
