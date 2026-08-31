@@ -99,6 +99,11 @@ class RecognitionSnapshot:
     appearance_identity_status: str | None = None
     appearance_identity_confidence: float | None = None
     appearance_identity_source_track_id: int | None = None
+    association_stage: str | None = None
+    association_cost: float | None = None
+    association_margin: float | None = None
+    association_reciprocal: bool | None = None
+    association_ambiguous: bool = False
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -157,6 +162,13 @@ class RecognitionSnapshot:
                     "source_track_id": self.appearance_identity_source_track_id,
                 }
             ),
+            "track_association": {
+                "stage": self.association_stage,
+                "cost": self.association_cost,
+                "margin": self.association_margin,
+                "reciprocal": self.association_reciprocal,
+                "ambiguous": self.association_ambiguous,
+            },
         }
 
 
@@ -254,8 +266,10 @@ def _project_face(
 
 
 MAX_PENDING_FACES_PER_STREAM = 8
-FOREGROUND_CONTINUITY_IOU = 0.45
 DUPLICATE_MIN_AREA_RATIO = 0.55
+# Overlap is only a crop-contamination warning now. It can suppress face/body
+# sampling, but it never decides whether an existing hard identity is safe.
+BODY_CROP_OVERLAP_RATIO = 0.15
 
 
 class RecognitionPipeline:
@@ -304,23 +318,6 @@ class RecognitionPipeline:
         self.states[track.track_id] = state
         return state
 
-    @staticmethod
-    def _iou(
-        first: tuple[int, int, int, int],
-        second: tuple[int, int, int, int],
-    ) -> float:
-        x1 = max(first[0], second[0])
-        y1 = max(first[1], second[1])
-        x2 = min(first[2], second[2])
-        y2 = min(first[3], second[3])
-        intersection = _area((x1, y1, x2, y2))
-        union = _area(first) + _area(second) - intersection
-        return 0.0 if union <= 0 else intersection / union
-
-    @staticmethod
-    def _height(box: tuple[int, int, int, int]) -> int:
-        return max(0, box[3] - box[1])
-
     @classmethod
     def _duplicate_person_boxes(
         cls,
@@ -338,60 +335,42 @@ class RecognitionPipeline:
         # box. Only suppress boxes that are also similar in scale.
         return min(first_area, second_area) / larger >= DUPLICATE_MIN_AREA_RATIO
 
-    def _overlap_identity_sets(
+    def _overlapping_track_ids(
         self,
         tracks: list[PersonTrack],
-    ) -> tuple[set[int], set[int]]:
-        threshold = float(self.config.face.identity_overlap_reset_ratio)
-        if threshold <= 0.0:
-            return set(), set()
-        ambiguous: set[int] = set()
+    ) -> set[int]:
         overlapping: set[int] = set()
-        foreground_ratio = float(
-            self.config.face.identity_overlap_foreground_height_ratio
-        )
         for index, first in enumerate(tracks):
             for second in tracks[index + 1 :]:
-                if _intersection_over_smaller(first.bbox, second.bbox) < threshold:
+                if (
+                    _intersection_over_smaller(first.bbox, second.bbox)
+                    < BODY_CROP_OVERLAP_RATIO
+                ):
                     continue
                 overlapping.add(first.track_id)
                 overlapping.add(second.track_id)
+        return overlapping
 
-                first_height = self._height(first.bbox)
-                second_height = self._height(second.bbox)
-                smaller_height = min(first_height, second_height)
-                if smaller_height > 0 and max(first_height, second_height) / smaller_height >= foreground_ratio:
-                    foreground, background = (
-                        (first, second)
-                        if first_height > second_height
-                        else (second, first)
-                    )
-                    foreground_state = self.states[foreground.track_id]
-                    previous_box = self.last_boxes.get(foreground.track_id)
-                    foreground_is_stable_known = bool(
-                        foreground_state.locked_label is not None
-                        and previous_box is not None
-                        and self._iou(previous_box, foreground.bbox)
-                        >= FOREGROUND_CONTINUITY_IOU
-                        and foreground.bbox[3] >= background.bbox[3]
-                    )
-                    if foreground_is_stable_known:
-                        # In a fixed camera, a much taller stable track is strong
-                        # evidence that it is in front. Keep its already-verified
-                        # identity, but distrust the smaller person hidden behind
-                        # it. Similar-scale overlaps remain symmetric below.
-                        ambiguous.add(background.track_id)
-                        continue
-                ambiguous.add(first.track_id)
-                ambiguous.add(second.track_id)
-        return ambiguous, overlapping
+    def _association_is_ambiguous(self, track: PersonTrack) -> bool:
+        # New tracks have no previous physical identity to carry, and trackers
+        # without this optional SFSORT evidence keep the conservative legacy
+        # behaviour of making no association claim here.
+        if track.association_stage in {None, "new"}:
+            return False
+        if track.association_reciprocal is False:
+            return True
+        margin = track.association_margin
+        return bool(
+            margin is not None
+            and margin <= float(self.config.face.identity_association_min_margin)
+        )
 
     def _withhold_ambiguous_identity(self, track_id: int) -> IdentityEvidence:
         state = self.states[track_id]
         if not state.association_ambiguous:
             state = IdentityEvidence(
                 unknown_label=state.unknown_label,
-                decision_reason="Identity withheld during person overlap",
+                decision_reason="Identity withheld after ambiguous tracker association",
                 association_ambiguous=True,
             )
             self.states[track_id] = state
@@ -581,7 +560,29 @@ class RecognitionPipeline:
         for track in tracks:
             self._state_for(track)
 
-        ambiguous_track_ids, overlapping_track_ids = self._overlap_identity_sets(tracks)
+        overlapping_track_ids = self._overlapping_track_ids(tracks)
+        ambiguous_track_ids = {
+            track.track_id for track in tracks if self._association_is_ambiguous(track)
+        }
+
+        # If SFSORT says the physical association became unsafe, the hard name
+        # on that tracker ID is no longer trustworthy. Preserve only the last
+        # clean face-verified body signature, then remove the hard identity.
+        # A later face can restore hard/green; body appearance can only restore
+        # provisional/orange.
+        for track in tracks:
+            if track.track_id not in ambiguous_track_ids:
+                continue
+            state = self.states[track.track_id]
+            if not state.association_ambiguous and state.locked_label is not None:
+                self.appearance_identity.retire_verified(
+                    track_id=track.track_id,
+                    label=state.locked_label,
+                    bbox=self.last_boxes.get(track.track_id, track.bbox),
+                    timestamp_ms=timestamp_ms,
+                )
+            self._withhold_ambiguous_identity(track.track_id)
+
         active_verified_labels = {
             state.locked_label
             for state in self.states.values()
@@ -590,14 +591,17 @@ class RecognitionPipeline:
         appearance_refresh_tracks: list[PersonTrack] = []
         for track in tracks:
             state = self.states[track.track_id]
-            if track.track_id in ambiguous_track_ids:
-                state = self._withhold_ambiguous_identity(track.track_id)
-                self.appearance_identity.discard_track(track.track_id)
-            elif state.association_ambiguous:
+            recovered_from_ambiguity = False
+            if track.track_id not in ambiguous_track_ids and state.association_ambiguous:
                 state.association_ambiguous = False
-                state.decision_reason = "Waiting for fresh face evidence after overlap"
+                state.decision_reason = "Waiting for fresh face evidence after tracker ambiguity"
                 state.last_check_sequence = -1
-            if state.locked_label is None and track.track_id not in ambiguous_track_ids:
+                recovered_from_ambiguity = True
+            if (
+                state.locked_label is None
+                and track.track_id not in ambiguous_track_ids
+                and track.track_id not in overlapping_track_ids
+            ):
                 self.appearance_identity.recover(
                     track,
                     frame,
@@ -605,6 +609,7 @@ class RecognitionPipeline:
                     blocked_labels={
                         label for label in active_verified_labels if label is not None
                     },
+                    allow_existing_track=recovered_from_ambiguity,
                 )
             elif state.locked_label is not None:
                 # A verified track never needs a soft label. Keep its last
@@ -752,7 +757,7 @@ class RecognitionPipeline:
             if state.association_ambiguous:
                 continue
             if state.locked_label is not None and track.track_id in overlapping_track_ids:
-                # Retain a safe foreground lock, but never run face verification
+                # Keep the already-safe hard lock, but never run face verification
                 # while another person's pixels are inside the body crop.
                 continue
             if (
@@ -1352,6 +1357,11 @@ class RecognitionPipeline:
             appearance_identity_source_track_id=(
                 None if appearance_link is None else appearance_link.source_track_id
             ),
+            association_stage=track.association_stage,
+            association_cost=track.association_cost,
+            association_margin=track.association_margin,
+            association_reciprocal=track.association_reciprocal,
+            association_ambiguous=state.association_ambiguous,
         )
 
     def close(self) -> None:

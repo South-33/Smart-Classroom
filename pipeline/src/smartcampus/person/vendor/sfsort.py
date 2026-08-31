@@ -47,6 +47,12 @@ class Track:
         self.bbox = bbox 
         self.state = TrackState.Active                      
         self.last_frame = frame_id
+        # SmartCampus reads these downstream as identity-safety evidence.  A
+        # new track has no previous physical-track association to judge.
+        self.association_stage = "new"
+        self.association_cost = None
+        self.association_margin = None
+        self.association_reciprocal = None
  
     def update(self, box, frame_id):
         """Updates a matched track"""      
@@ -191,10 +197,19 @@ class SFSORT:
                     mth,
                     self.track_first_margin,
                 )
+                association = self.association_context(cost)
                 # Update/Activate matched tracks
                 for track_idx, detection_idx in matches:
                     box = definite_boxes[detection_idx]
                     track = track_pool[track_idx]                   
+                    self.set_association_evidence(
+                        track,
+                        cost,
+                        association,
+                        int(track_idx),
+                        int(detection_idx),
+                        "high",
+                    )
                     track.update(box, self.frame_no)
                     next_active_tracks.append(track)
                     # Remove re-identified tracks from lost list
@@ -233,10 +248,19 @@ class SFSORT:
                 possible_boxes = boxes[intermediate_score]
                 cost = self.calculate_cost(unmatched_track_pool, possible_boxes, iou_only=True)
                 matches, unmatched_tracks, unmatched_detections = self.linear_assignment(cost, self.match_th_second)
+                association = self.association_context(cost)
                 # Update/Activate matched tracks
                 for track_idx, detection_idx in matches:
                     box = possible_boxes[detection_idx]
                     track = unmatched_track_pool[track_idx]                  
+                    self.set_association_evidence(
+                        track,
+                        cost,
+                        association,
+                        int(track_idx),
+                        int(detection_idx),
+                        "low",
+                    )
                     track.update(box, self.frame_no)
                     next_active_tracks.append(track)
                     # Remove re-identified tracks from lost list 
@@ -361,6 +385,70 @@ class SFSORT:
         cost = (bbsi)/3.0
 
         return 1.0 - cost 
+
+    @staticmethod
+    def association_context(cost_matrix):
+        """Precompute best and second-best costs once for a whole association pass."""
+        row_best = np.min(cost_matrix, axis=1)
+        col_best = np.min(cost_matrix, axis=0)
+        row_second = (
+            np.partition(cost_matrix, 1, axis=1)[:, 1]
+            if cost_matrix.shape[1] > 1
+            else None
+        )
+        col_second = (
+            np.partition(cost_matrix, 1, axis=0)[1, :]
+            if cost_matrix.shape[0] > 1
+            else None
+        )
+        row_best_idx = np.argmin(cost_matrix, axis=1)
+        col_best_idx = np.argmin(cost_matrix, axis=0)
+        return row_best, row_second, row_best_idx, col_best, col_second, col_best_idx
+
+    @staticmethod
+    def set_association_evidence(
+        track,
+        cost_matrix,
+        context,
+        track_idx,
+        detection_idx,
+        stage,
+    ):
+        """Expose how uniquely this detection matched this physical track.
+
+        The margin is the assigned cost's advantage over the best competing
+        detection for this track and the best competing track for this
+        detection.  Negative values mean the LAP assignment used a pair that
+        was not a mutual local favourite.  ``None`` means there was no
+        alternative on either side, so the match was uncontested rather than
+        artificially assigning it an infinite margin.
+        """
+        row_best, row_second, row_best_idx, col_best, col_second, col_best_idx = context
+        assigned = float(cost_matrix[track_idx, detection_idx])
+        alternatives = []
+        if row_second is not None:
+            row_competitor = (
+                row_second[track_idx]
+                if int(row_best_idx[track_idx]) == detection_idx
+                else row_best[track_idx]
+            )
+            alternatives.append(float(row_competitor) - assigned)
+        if col_second is not None:
+            col_competitor = (
+                col_second[detection_idx]
+                if int(col_best_idx[detection_idx]) == track_idx
+                else col_best[detection_idx]
+            )
+            alternatives.append(float(col_competitor) - assigned)
+
+        eps = 1e-12
+        track.association_stage = str(stage)
+        track.association_cost = assigned
+        track.association_margin = min(alternatives) if alternatives else None
+        track.association_reciprocal = bool(
+            assigned <= float(row_best[track_idx]) + eps
+            and assigned <= float(col_best[detection_idx]) + eps
+        )
  
     @staticmethod
     def linear_assignment(cost_matrix, thresh):

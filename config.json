@@ -36,8 +36,7 @@
     "min_track_face_hits": 3,
     "face_check_interval": 3,
     "locked_face_recheck_interval": 180,
-    "identity_overlap_reset_ratio": 0.15,
-    "identity_overlap_foreground_height_ratio": 1.6,
+    "identity_association_min_margin": 0.1,
     "appearance_soft_recovery_enabled": true
   },
   "face_quality": {

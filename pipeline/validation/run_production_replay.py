@@ -2631,6 +2631,11 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                                 "appearance_identity_source_track_id": (
                                     snapshot.appearance_identity_source_track_id
                                 ),
+                                "association_stage": snapshot.association_stage,
+                                "association_cost": snapshot.association_cost,
+                                "association_margin": snapshot.association_margin,
+                                "association_reciprocal": snapshot.association_reciprocal,
+                                "association_ambiguous": snapshot.association_ambiguous,
                                 "face_checks": snapshot.face_checks,
                                 "face_quality_score": snapshot.face_quality_score,
                                 "face_rejection_reason": snapshot.face_rejection_reason,

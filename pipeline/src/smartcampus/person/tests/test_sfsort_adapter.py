@@ -171,6 +171,52 @@ def test_sfsort_reciprocal_first_only_locks_clear_local_pair() -> None:
     assert {tuple(row) for row in too_strict} == {(0, 1), (1, 0)}
 
 
+def test_sfsort_exposes_reciprocal_association_margin() -> None:
+    tracker = SFSORTTracker(args=_args())
+    tracker.update(
+        np.asarray(
+            [
+                [100.0, 100.0, 220.0, 420.0, 0.9, 0.0],
+                [500.0, 100.0, 620.0, 420.0, 0.9, 0.0],
+            ],
+            dtype=np.float32,
+        )
+    )
+
+    tracker.update(
+        np.asarray(
+            [
+                [105.0, 100.0, 225.0, 420.0, 0.9, 0.0],
+                [495.0, 100.0, 615.0, 420.0, 0.9, 0.0],
+            ],
+            dtype=np.float32,
+        )
+    )
+
+    assert len(tracker.tracked_stracks) == 2
+    for state in tracker.tracked_stracks:
+        assert state.association_stage == "high"
+        assert state.association_cost is not None
+        assert state.association_margin is not None
+        assert state.association_margin > 0.0
+        assert state.association_reciprocal is True
+
+
+def test_sfsort_marks_uncontested_match_without_fake_infinite_margin() -> None:
+    tracker = SFSORTTracker(args=_args())
+    tracker.update(
+        np.asarray([[100.0, 100.0, 220.0, 420.0, 0.9, 0.0]], dtype=np.float32)
+    )
+    tracker.update(
+        np.asarray([[104.0, 100.0, 224.0, 420.0, 0.9, 0.0]], dtype=np.float32)
+    )
+
+    state = tracker.tracked_stracks[0]
+    assert state.association_stage == "high"
+    assert state.association_margin is None
+    assert state.association_reciprocal is True
+
+
 def test_sfsort_separate_person_still_starts_a_new_track() -> None:
     tracker = SFSORTTracker(args=_args())
     started = tracker.update(

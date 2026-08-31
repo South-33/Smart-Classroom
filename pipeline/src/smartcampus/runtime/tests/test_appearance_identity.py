@@ -145,3 +145,38 @@ def test_soft_link_expires_and_never_becomes_a_hard_identity_inside_recovery() -
     assert recovery.link(8, timestamp_ms=2_600.0) is not None
     assert recovery.link(8, timestamp_ms=2_700.0) is None
 
+
+def test_existing_track_can_recover_only_when_explicitly_allowed_after_identity_break() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    frame = _frame(ALICE)
+    track = _track(7)
+    recovery.note_active_tracks({7}, timestamp_ms=0.0)
+    recovery.remember_verified(track, frame, timestamp_ms=0.0)
+    recovery.retire_verified(
+        track_id=7,
+        label="Alice",
+        bbox=BOX,
+        timestamp_ms=1_500.0,
+    )
+
+    assert (
+        recovery.recover(
+            track,
+            frame,
+            timestamp_ms=1_600.0,
+            blocked_labels=set(),
+        )
+        is None
+    )
+    link = recovery.recover(
+        track,
+        frame,
+        timestamp_ms=1_600.0,
+        blocked_labels=set(),
+        allow_existing_track=True,
+    )
+
+    assert link is not None
+    assert link.label == "Alice"
+    assert link.source_track_id == 7
+

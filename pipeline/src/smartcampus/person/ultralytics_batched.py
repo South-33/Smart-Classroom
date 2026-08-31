@@ -649,6 +649,11 @@ class UltralyticsBatchedByteTracker:
                 for t in getattr(tracker, "tracked_stracks", [])
                 if getattr(t, "is_activated", True)
             }
+            active_track_state = {
+                int(t.track_id): t
+                for t in getattr(tracker, "tracked_stracks", [])
+                if getattr(t, "is_activated", True)
+            }
             person_tracks: list[PersonTrack] = []
             auxiliary_detections: list[AuxiliaryDetection] = []
             for auxiliary_row in np.asarray(
@@ -700,6 +705,7 @@ class UltralyticsBatchedByteTracker:
                     int(round(y2)),
                 )
                 pose_keypoints = self._pose_for_tracked_row(row, pose_data)
+                tracker_state = active_track_state.get(int(track_id))
                 person_tracks.append(
                     PersonTrack(
                         track_id=int(track_id),
@@ -712,6 +718,29 @@ class UltralyticsBatchedByteTracker:
                             None
                             if pose_keypoints is None
                             else estimate_pose_direction(pose_keypoints, bbox)
+                        ),
+                        association_stage=(
+                            None
+                            if tracker_state is None
+                            else getattr(tracker_state, "association_stage", None)
+                        ),
+                        association_cost=(
+                            None
+                            if tracker_state is None
+                            or getattr(tracker_state, "association_cost", None) is None
+                            else float(tracker_state.association_cost)
+                        ),
+                        association_margin=(
+                            None
+                            if tracker_state is None
+                            or getattr(tracker_state, "association_margin", None) is None
+                            else float(tracker_state.association_margin)
+                        ),
+                        association_reciprocal=(
+                            None
+                            if tracker_state is None
+                            or getattr(tracker_state, "association_reciprocal", None) is None
+                            else bool(tracker_state.association_reciprocal)
                         ),
                     )
                 )

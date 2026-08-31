@@ -84,8 +84,7 @@ class FaceConfig:
     min_track_face_hits: int = 3
     face_check_interval: int = 3
     locked_face_recheck_interval: int = 180
-    identity_overlap_reset_ratio: float = 0.15
-    identity_overlap_foreground_height_ratio: float = 1.60
+    identity_association_min_margin: float = 0.10
     appearance_soft_recovery_enabled: bool = False
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
@@ -416,16 +415,10 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
                 default.locked_face_recheck_interval,
             )
         ),
-        identity_overlap_reset_ratio=float(
+        identity_association_min_margin=float(
             payload.get(
-                "identity_overlap_reset_ratio",
-                default.identity_overlap_reset_ratio,
-            )
-        ),
-        identity_overlap_foreground_height_ratio=float(
-            payload.get(
-                "identity_overlap_foreground_height_ratio",
-                default.identity_overlap_foreground_height_ratio,
+                "identity_association_min_margin",
+                default.identity_association_min_margin,
             )
         ),
         appearance_soft_recovery_enabled=bool(
@@ -654,12 +647,8 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("face.face_check_interval must be >= 1")
     if face.locked_face_recheck_interval < 1:
         raise ValueError("face.locked_face_recheck_interval must be >= 1")
-    if not 0.0 <= face.identity_overlap_reset_ratio <= 1.0:
-        raise ValueError("face.identity_overlap_reset_ratio must be in [0, 1]")
-    if face.identity_overlap_foreground_height_ratio < 1.0:
-        raise ValueError(
-            "face.identity_overlap_foreground_height_ratio must be >= 1"
-        )
+    if not 0.0 <= face.identity_association_min_margin <= 1.0:
+        raise ValueError("face.identity_association_min_margin must be in [0, 1]")
     pose = face.enrollment_pose
     if pose.pose_stability_frames < 1 or min(
         pose.frontal_yaw_max_deg,

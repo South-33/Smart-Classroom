@@ -31,7 +31,7 @@ def test_empty_payload_uses_production_defaults() -> None:
     assert config.model.face_det_size == (320, 320)
     assert config.model.face_backend == "adaface"
     assert config.face.face_check_interval == 3
-    assert config.face.identity_overlap_reset_ratio == 0.15
+    assert config.face.identity_association_min_margin == 0.10
     assert not hasattr(config, "doorway")
     assert not hasattr(config, "guest_memory")
     assert not hasattr(config, "liveness")
@@ -194,7 +194,14 @@ def test_unknown_device_profile_is_rejected() -> None:
             "requires model.yolo_task='detect'",
         ),
         ({"face": {"face_check_interval": 0}}, "face_check_interval"),
-        ({"face": {"identity_overlap_reset_ratio": 1.1}}, "identity_overlap_reset_ratio"),
+        (
+            {"face": {"identity_association_min_margin": -0.01}},
+            "identity_association_min_margin",
+        ),
+        (
+            {"face": {"identity_association_min_margin": 1.01}},
+            "identity_association_min_margin",
+        ),
         (
             {
                 "face": {

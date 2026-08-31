@@ -16,6 +16,10 @@ class PersonTrack:
     class_name: str | None = None
     pose_keypoints: PoseKeypoints | None = None
     pose_direction: str | None = None
+    association_stage: str | None = None
+    association_cost: float | None = None
+    association_margin: float | None = None
+    association_reciprocal: bool | None = None
 
     @property
     def centroid(self) -> tuple[float, float]:

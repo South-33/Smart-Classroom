@@ -1,7 +1,8 @@
 """Cheap, same-camera body appearance cue for provisional identity recovery.
 
 This is intentionally not a person ReID system. It only tries to bridge a
-short tracker-ID break in a fixed camera after a face-verified track vanishes.
+short identity break in a fixed camera after a face-verified track vanishes or
+the tracker reports that its physical association became unsafe.
 Matches are provisional and must never become a hard identity without face
 verification.
 """
@@ -261,12 +262,6 @@ class AppearanceIdentityRecovery:
             )
         )
 
-    def discard_track(self, track_id: int) -> None:
-        self._active_signatures.pop(track_id, None)
-        self._signature_updated_ms.pop(track_id, None)
-        self._links.pop(track_id, None)
-        self._last_attempt_ms.pop(track_id, None)
-
     def clear_link(self, track_id: int) -> None:
         self._links.pop(track_id, None)
 
@@ -277,11 +272,15 @@ class AppearanceIdentityRecovery:
         *,
         timestamp_ms: float,
         blocked_labels: set[str],
+        allow_existing_track: bool = False,
     ) -> AppearanceIdentityLink | None:
         if not self.enabled or track.track_id in self._links:
             return self._links.get(track.track_id)
         first_seen = self._first_seen_ms.get(track.track_id, timestamp_ms)
-        if timestamp_ms - first_seen > NEW_TRACK_RECOVERY_WINDOW_MS:
+        if (
+            not allow_existing_track
+            and timestamp_ms - first_seen > NEW_TRACK_RECOVERY_WINDOW_MS
+        ):
             return None
 
         # Geometry and label availability are essentially free. Do those first
