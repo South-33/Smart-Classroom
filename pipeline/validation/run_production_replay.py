@@ -2619,7 +2619,18 @@ def _run_pipeline(args: argparse.Namespace) -> dict[str, object]:
                                 "decision_label": snapshot.decision_label,
                                 "decision_status": snapshot.decision_status,
                                 "decision_score": snapshot.decision_score,
+                                "decision_reason": snapshot.decision_reason,
                                 "is_known": snapshot.is_known,
+                                "passage_identity_label": snapshot.passage_identity_label,
+                                "passage_identity_status": snapshot.passage_identity_status,
+                                "passage_identity_confidence": snapshot.passage_identity_confidence,
+                                "passage_identity_event_id": snapshot.passage_identity_event_id,
+                                "appearance_identity_label": snapshot.appearance_identity_label,
+                                "appearance_identity_status": snapshot.appearance_identity_status,
+                                "appearance_identity_confidence": snapshot.appearance_identity_confidence,
+                                "appearance_identity_source_track_id": (
+                                    snapshot.appearance_identity_source_track_id
+                                ),
                                 "face_checks": snapshot.face_checks,
                                 "face_quality_score": snapshot.face_quality_score,
                                 "face_rejection_reason": snapshot.face_rejection_reason,
