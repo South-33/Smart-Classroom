@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from smartcampus.person.sfsort_adapter import SFSORTTracker
+from smartcampus.person.vendor.sfsort import SFSORT
 
 
 def _args() -> SimpleNamespace:
@@ -14,6 +15,7 @@ def _args() -> SimpleNamespace:
         track_low_thresh=0.05,
         match_th_first=0.67,
         match_th_second=0.30,
+        track_first_margin=0.005,
         dynamic_tuning=False,
         marginal_timeout=45,
         central_timeout=45,
@@ -149,6 +151,24 @@ def test_sfsort_duplicate_person_candidates_do_not_spawn_or_steal_ids() -> None:
     assert tracked.shape == (1, 8)
     assert int(tracked[0, 4]) == track_id
     assert len(tracker.tracked_stracks) == 1
+
+
+def test_sfsort_reciprocal_first_only_locks_clear_local_pair() -> None:
+    cost = np.asarray(
+        [
+            [0.100, 0.108],
+            [0.106, 0.300],
+        ],
+        dtype=np.float64,
+    )
+
+    normal, _, _ = SFSORT.linear_assignment(cost, 0.67)
+    reciprocal, _, _ = SFSORT.linear_assignment_track_first(cost, 0.67, 0.005)
+    too_strict, _, _ = SFSORT.linear_assignment_track_first(cost, 0.67, 0.007)
+
+    assert {tuple(row) for row in normal} == {(0, 1), (1, 0)}
+    assert {tuple(row) for row in reciprocal} == {(0, 0), (1, 1)}
+    assert {tuple(row) for row in too_strict} == {(0, 1), (1, 0)}
 
 
 def test_sfsort_separate_person_still_starts_a_new_track() -> None:

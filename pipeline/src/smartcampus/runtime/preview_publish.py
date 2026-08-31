@@ -31,6 +31,12 @@ class PreviewItem:
             self.lease.release()
 
 
+@dataclass(slots=True)
+class _PreviewBoxState:
+    bbox: tuple[float, float, float, float]
+    frame_index: int
+
+
 def prepared_detector_content(
     detector_frame: np.ndarray,
     original_shape: tuple[int, ...],
@@ -187,6 +193,7 @@ def annotate_preview(
     show_boxes: bool = True,
     show_pose: bool = True,
     show_labels: bool = True,
+    bbox_overrides: dict[int, tuple[int, int, int, int]] | None = None,
 ) -> np.ndarray:
     items = list(snapshots)
     if not items:
@@ -228,9 +235,13 @@ def annotate_preview(
             for x, y, confidence in scaled_points:
                 if confidence >= 0.35:
                     cv2.circle(rendered, (x, y), 2, (255, 210, 80), -1, cv2.LINE_AA)
+        track_id = getattr(snapshot, "track_id", None)
+        display_bbox = snapshot.bbox
+        if bbox_overrides is not None and track_id is not None:
+            display_bbox = bbox_overrides.get(int(track_id), display_bbox)
         x1, y1, x2, y2 = (
             int(round(value * scale))
-            for value in snapshot.bbox
+            for value in display_bbox
         )
         color = _preview_color(snapshot)
         if show_boxes:
@@ -314,11 +325,16 @@ class PreviewPublisher:
         ipc_dir: Path,
         max_width: int = 640,
         max_height: int = 360,
+        bbox_smoothing_beta: float = 1.0,
         timing_callback: Callable[[float], None] | None = None,
     ) -> None:
         self.slot_ids = slot_ids
         self.max_width = int(max_width)
         self.max_height = int(max_height)
+        self.bbox_smoothing_beta = float(bbox_smoothing_beta)
+        if not 0.0 < self.bbox_smoothing_beta <= 1.0:
+            raise ValueError("bbox_smoothing_beta must be in (0, 1]")
+        self._box_states: dict[tuple[str, int], _PreviewBoxState] = {}
         self.timing_callback = timing_callback
         self._overlay_lock = threading.Lock()
         # Operator preview defaults to identity/track information without the
@@ -369,6 +385,83 @@ class PreviewPublisher:
             self._overlay_options[name] = bool(enabled)
             return dict(self._overlay_options)
 
+    def _presentation_boxes(
+        self,
+        slot_id: str,
+        frame_index: int,
+        snapshots: Iterable[RecognitionSnapshot],
+        *,
+        smooth: bool,
+    ) -> dict[int, tuple[int, int, int, int]]:
+        """Smooth preview rectangles without changing inference geometry."""
+        result: dict[int, tuple[int, int, int, int]] = {}
+        beta = self.bbox_smoothing_beta
+        for snapshot in snapshots:
+            track_id = int(snapshot.track_id)
+            raw = tuple(float(value) for value in snapshot.bbox)
+            key = (slot_id, track_id)
+            previous = self._box_states.get(key)
+            gap = None if previous is None else int(frame_index) - previous.frame_index
+            stable_motion = False
+            if previous is not None:
+                old_width = max(1.0, previous.bbox[2] - previous.bbox[0])
+                old_height = max(1.0, previous.bbox[3] - previous.bbox[1])
+                new_width = max(1.0, raw[2] - raw[0])
+                new_height = max(1.0, raw[3] - raw[1])
+                old_center = (
+                    (previous.bbox[0] + previous.bbox[2]) * 0.5,
+                    (previous.bbox[1] + previous.bbox[3]) * 0.5,
+                )
+                new_center = (
+                    (raw[0] + raw[2]) * 0.5,
+                    (raw[1] + raw[3]) * 0.5,
+                )
+                center_shift = (
+                    (new_center[0] - old_center[0]) ** 2
+                    + (new_center[1] - old_center[1]) ** 2
+                ) ** 0.5
+                old_diagonal = (old_width**2 + old_height**2) ** 0.5
+                scale_change = max(
+                    new_width / old_width,
+                    old_width / new_width,
+                    new_height / old_height,
+                    old_height / new_height,
+                )
+                stable_motion = center_shift <= old_diagonal * 0.35 and scale_change <= 1.6
+            if (
+                smooth
+                and beta < 1.0
+                and previous is not None
+                and gap is not None
+                and 0 < gap <= 15
+                and stable_motion
+            ):
+                # The publisher is latest-only, so it can legitimately skip
+                # source frames. Compound beta across that gap to keep roughly
+                # the same temporal response instead of making a delayed
+                # preview rectangle crawl toward a much newer observation.
+                effective_beta = 1.0 - (1.0 - beta) ** gap
+                current = tuple(
+                    (1.0 - effective_beta) * old + effective_beta * new
+                    for old, new in zip(previous.bbox, raw, strict=True)
+                )
+            else:
+                current = raw
+            self._box_states[key] = _PreviewBoxState(current, int(frame_index))
+            result[track_id] = tuple(int(round(value)) for value in current)
+
+        # A retired ID should not leave presentation state around forever. A
+        # short gap is allowed because the preview itself is latest-only and may
+        # legitimately skip frames under load.
+        stale = [
+            key
+            for key, state in self._box_states.items()
+            if key[0] == slot_id and int(frame_index) - state.frame_index > 15
+        ]
+        for key in stale:
+            self._box_states.pop(key, None)
+        return result
+
     def submit(self, item: PreviewItem) -> None:
         with self._condition:
             if self._stop:
@@ -418,6 +511,7 @@ class PreviewPublisher:
             self._thread.join(timeout=2.0)
         for item in pending:
             item.release()
+        self._box_states.clear()
         for writer in self.writers.values():
             writer.close()
 
@@ -447,6 +541,15 @@ class PreviewPublisher:
                         max_width=self.max_width,
                         max_height=self.max_height,
                     )
+                    presentation_boxes = self._presentation_boxes(
+                        item.slot_id,
+                        item.frame_index,
+                        item.snapshots,
+                        # Pose overlay is a geometry/debug view. Keep its box
+                        # aligned to the exact tracker output instead of hiding
+                        # motion behind presentation smoothing.
+                        smooth=not overlays["pose"],
+                    )
                     preview = annotate_preview(
                         preview,
                         item.snapshots,
@@ -455,6 +558,7 @@ class PreviewPublisher:
                         show_boxes=overlays["boxes"],
                         show_pose=overlays["pose"],
                         show_labels=overlays["labels"],
+                        bbox_overrides=presentation_boxes,
                     )
                     self.writers[item.slot_id].publish(
                         preview,

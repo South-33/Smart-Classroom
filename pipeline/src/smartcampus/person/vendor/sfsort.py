@@ -86,7 +86,12 @@ class SFSORT:
         if args.match_th_second is None:
             self.match_th_second = 0.3
         else:
-            self.match_th_second = self.clamp(args.match_th_second, 0, 1)     
+            self.match_th_second = self.clamp(args.match_th_second, 0, 1)    
+
+        if args.track_first_margin is None:
+            self.track_first_margin = 0.0
+        else:
+            self.track_first_margin = self.clamp(args.track_first_margin, 0, 0.1)
   
         self.dynamic_tuning = False
         if args.dynamic_tuning is not None:
@@ -181,7 +186,11 @@ class SFSORT:
             definite_scores = scores[high_score]  
             if track_pool:           
                 cost = self.calculate_cost(track_pool, definite_boxes) 
-                matches, unmatched_tracks, unmatched_detections = self.linear_assignment(cost, mth) 
+                matches, unmatched_tracks, unmatched_detections = self.linear_assignment_track_first(
+                    cost,
+                    mth,
+                    self.track_first_margin,
+                )
                 # Update/Activate matched tracks
                 for track_idx, detection_idx in matches:
                     box = definite_boxes[detection_idx]
@@ -373,4 +382,70 @@ class SFSORT:
             unmatched_b = np.array([j for j in range(cost_matrix.shape[1]) if j not in matched_cols])  
             
         return matches, unmatched_a, unmatched_b
+
+    @classmethod
+    def linear_assignment_track_first(cls, cost_matrix, thresh, margin):
+        """Lock clear reciprocal nearest pairs before the global assignment.
+
+        SFSORT's geometric cost can produce a globally cheaper cross-assignment
+        when two people are close even though each track and detection has the
+        same clear local favourite. A tiny positive margin enables this
+        conservative tie-break only when the reciprocal pair is separated from
+        both of its alternatives by at least that margin. Larger margins are
+        stricter and naturally fall back to the normal LAP assignment.
+        """
+        if margin <= 0.0 or cost_matrix.size == 0:
+            return cls.linear_assignment(cost_matrix, thresh)
+
+        rows, cols = cost_matrix.shape
+        if rows < 2 or cols < 2:
+            return cls.linear_assignment(cost_matrix, thresh)
+
+        row_best = np.argmin(cost_matrix, axis=1)
+        col_best = np.argmin(cost_matrix, axis=0)
+        row_second = np.partition(cost_matrix, 1, axis=1)[:, 1]
+        col_second = np.partition(cost_matrix, 1, axis=0)[1, :]
+        locked = []
+        locked_rows = set()
+        locked_cols = set()
+        for row, col in enumerate(row_best):
+            col = int(col)
+            if int(col_best[col]) != row or cost_matrix[row, col] > thresh:
+                continue
+            advantage = min(
+                float(row_second[row] - cost_matrix[row, col]),
+                float(col_second[col] - cost_matrix[row, col]),
+            )
+            if advantage < margin:
+                continue
+            locked.append([row, col])
+            locked_rows.add(row)
+            locked_cols.add(col)
+
+        if not locked:
+            return cls.linear_assignment(cost_matrix, thresh)
+
+        remaining_rows = [row for row in range(rows) if row not in locked_rows]
+        remaining_cols = [col for col in range(cols) if col not in locked_cols]
+        if remaining_rows and remaining_cols:
+            sub_cost = cost_matrix[np.ix_(remaining_rows, remaining_cols)]
+            sub_matches, sub_unmatched_rows, sub_unmatched_cols = cls.linear_assignment(
+                sub_cost,
+                thresh,
+            )
+            for row, col in sub_matches:
+                locked.append([remaining_rows[int(row)], remaining_cols[int(col)]])
+            unmatched_a = np.asarray(
+                [remaining_rows[int(row)] for row in sub_unmatched_rows],
+                dtype=int,
+            )
+            unmatched_b = np.asarray(
+                [remaining_cols[int(col)] for col in sub_unmatched_cols],
+                dtype=int,
+            )
+        else:
+            unmatched_a = np.asarray(remaining_rows, dtype=int)
+            unmatched_b = np.asarray(remaining_cols, dtype=int)
+
+        return np.asarray(locked, dtype=int), unmatched_a, unmatched_b
     

@@ -28,6 +28,7 @@ class SFSORTTracker:
             "low_th": float(getattr(args, "track_low_thresh", 0.05)),
             "match_th_first": float(getattr(args, "match_th_first", 0.67)),
             "match_th_second": float(getattr(args, "match_th_second", 0.30)),
+            "track_first_margin": float(getattr(args, "track_first_margin", 0.0)),
             "dynamic_tuning": bool(getattr(args, "dynamic_tuning", False)),
             "marginal_timeout": int(getattr(args, "marginal_timeout", 45)),
             "central_timeout": int(getattr(args, "central_timeout", 45)),

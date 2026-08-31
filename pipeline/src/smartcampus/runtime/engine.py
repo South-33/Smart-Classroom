@@ -727,6 +727,7 @@ class ProductionEngine:
             ipc_dir=self.ipc_dir,
             max_width=self.production_config.preview.max_width,
             max_height=self.production_config.preview.max_height,
+            bbox_smoothing_beta=self.production_config.preview.bbox_smoothing_beta,
             timing_callback=lambda value: self.global_metrics.add("preview_ms", value),
         )
         self.preview.start()

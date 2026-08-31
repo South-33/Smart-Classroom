@@ -132,6 +132,89 @@ def test_preview_publisher_defaults_pose_overlay_off(tmp_path: Path) -> None:
         publisher.close()
 
 
+def test_preview_bbox_smoothing_changes_only_presentation_geometry(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        bbox_smoothing_beta=0.5,
+    )
+    first = SimpleNamespace(track_id=7, bbox=(0, 10, 100, 210))
+    second = SimpleNamespace(track_id=7, bbox=(20, 10, 120, 210))
+    try:
+        first_boxes = publisher._presentation_boxes("A", 1, (first,), smooth=True)
+        second_boxes = publisher._presentation_boxes("A", 2, (second,), smooth=True)
+
+        assert first_boxes[7] == (0, 10, 100, 210)
+        assert second_boxes[7] == (10, 10, 110, 210)
+        assert second.bbox == (20, 10, 120, 210)
+    finally:
+        publisher.close()
+
+
+def test_preview_pose_debug_resets_box_smoothing_to_raw_geometry(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        bbox_smoothing_beta=0.5,
+    )
+    try:
+        publisher._presentation_boxes(
+            "A",
+            1,
+            (SimpleNamespace(track_id=7, bbox=(0, 10, 100, 210)),),
+            smooth=True,
+        )
+        raw_boxes = publisher._presentation_boxes(
+            "A",
+            2,
+            (SimpleNamespace(track_id=7, bbox=(20, 10, 120, 210)),),
+            smooth=False,
+        )
+        resumed = publisher._presentation_boxes(
+            "A",
+            3,
+            (SimpleNamespace(track_id=7, bbox=(24, 10, 124, 210)),),
+            smooth=True,
+        )
+
+        assert raw_boxes[7] == (20, 10, 120, 210)
+        assert resumed[7] == (22, 10, 122, 210)
+    finally:
+        publisher.close()
+
+
+def test_preview_smoothing_compounds_skipped_frames_and_rejects_large_jumps(tmp_path: Path) -> None:
+    publisher = PreviewPublisher(
+        ("A",),
+        ipc_dir=tmp_path,
+        bbox_smoothing_beta=0.5,
+    )
+    try:
+        publisher._presentation_boxes(
+            "A",
+            1,
+            (SimpleNamespace(track_id=7, bbox=(0, 10, 100, 210)),),
+            smooth=True,
+        )
+        skipped = publisher._presentation_boxes(
+            "A",
+            3,
+            (SimpleNamespace(track_id=7, bbox=(20, 10, 120, 210)),),
+            smooth=True,
+        )
+        jumped = publisher._presentation_boxes(
+            "A",
+            4,
+            (SimpleNamespace(track_id=7, bbox=(500, 10, 600, 210)),),
+            smooth=True,
+        )
+
+        assert skipped[7] == (15, 10, 115, 210)
+        assert jumped[7] == (500, 10, 600, 210)
+    finally:
+        publisher.close()
+
+
 def test_control_request_rejects_unknown_action() -> None:
     with pytest.raises(ValueError, match="Unsupported control action"):
         ControlRequest.create("engine.erase_everything")
@@ -278,6 +361,8 @@ def test_production_config_projection_excludes_experiment_sections(tmp_path: Pat
     assert config.engine.inside_detector_reject_contrast == 12.0
     assert config.engine.inside_detector_resume_contrast == 16.0
     assert config.engine.inside_detector_signal_frames == 3
+    assert config.preview.bbox_smoothing_beta == 0.45
+    assert not hasattr(config.app.model, "track_bbox_smoothing_beta")
     assert config.recognition.face_path_mode == "pose"
     assert config.recognition.pose_calibration_path is None
     assert config.recognition.pose_max_nose_offset_ratio == 0.58

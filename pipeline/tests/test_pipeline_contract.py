@@ -102,6 +102,7 @@ def test_sfsort_production_settings_are_locked() -> None:
         "new_track_thresh": 0.30,
         "match_th_first": 0.67,
         "match_th_second": 0.30,
+        "track_first_margin": 0.005,
         "dynamic_tuning": False,
         "marginal_timeout": 45,
         "central_timeout": 45,

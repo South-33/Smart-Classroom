@@ -8,6 +8,10 @@ track_low_thresh: 0.05
 new_track_thresh: 0.30
 match_th_first: 0.67
 match_th_second: 0.30
+# Lock only reciprocal track/detection pairs that beat both alternatives by
+# this much before LAP. MOT20-01 selected 0.005; 0.01/0.02 helped less and
+# 0.04+ collapsed back to the baseline assignment.
+track_first_margin: 0.005
 dynamic_tuning: false
 marginal_timeout: 45
 central_timeout: 45

@@ -8,7 +8,6 @@
     "person_confidence": 0.18,
     "detector_iou": 0.78,
     "detector_max_side": 640,
-    "track_bbox_smoothing_beta": 0.45,
     "topdown_pose_backend": "yolo_pose_grid",
     "topdown_pose_model": "pipeline/src/smartcampus/person/models/yolo26n-pose.pt",
     "topdown_pose_engine_path": "yolo26n-pose.engine",
@@ -212,7 +211,8 @@
   },
   "preview": {
     "max_width": 640,
-    "max_height": 360
+    "max_height": 360,
+    "bbox_smoothing_beta": 0.45
   },
   "enrollment": {
     "retry_seconds": 2.0,

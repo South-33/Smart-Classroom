@@ -43,7 +43,6 @@ class ModelConfig:
     person_confidence: float = 0.18
     detector_iou: float = 0.78
     detector_max_side: int = CANONICAL_DETECTOR_MAX_SIDE
-    track_bbox_smoothing_beta: float = 0.45
     topdown_pose_backend: str = CANONICAL_TOPDOWN_POSE_BACKEND
     topdown_pose_model: str | None = CANONICAL_TOPDOWN_POSE_MODEL_SOURCE
     topdown_pose_engine_path: str | None = CANONICAL_TOPDOWN_POSE_ENGINE
@@ -349,9 +348,6 @@ def _parse_model(payload: Mapping[str, Any]) -> ModelConfig:
         person_confidence=float(payload.get("person_confidence", default.person_confidence)),
         detector_iou=float(payload.get("detector_iou", default.detector_iou)),
         detector_max_side=int(payload.get("detector_max_side", default.detector_max_side)),
-        track_bbox_smoothing_beta=float(
-            payload.get("track_bbox_smoothing_beta", default.track_bbox_smoothing_beta)
-        ),
         topdown_pose_backend=str(
             payload.get("topdown_pose_backend", default.topdown_pose_backend)
         ).strip().lower(),
@@ -618,8 +614,6 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("model.detector_iou must be in (0, 1]")
     if model.detector_max_side < 32:
         raise ValueError("model.detector_max_side must be >= 32")
-    if not 0.0 < model.track_bbox_smoothing_beta <= 1.0:
-        raise ValueError("model.track_bbox_smoothing_beta must be in (0, 1]")
     if model.topdown_pose_backend not in {"rtmpose", "yolo_pose_grid"}:
         raise ValueError("model.topdown_pose_backend must be 'rtmpose' or 'yolo_pose_grid'")
     if len(model.topdown_pose_input) != 2 or min(model.topdown_pose_input) < 32:
@@ -840,6 +834,7 @@ class AntiSpoofPolicy:
 class PreviewPolicy:
     max_width: int = 640
     max_height: int = 360
+    bbox_smoothing_beta: float = 0.45
 
 
 @dataclass(frozen=True, slots=True)
@@ -1107,6 +1102,9 @@ def load_production_config(path: str | Path) -> ProductionConfig:
             ),
             max_height=_bounded_int(
                 preview, "max_height", 360, minimum=180, maximum=1080
+            ),
+            bbox_smoothing_beta=_bounded_float(
+                preview, "bbox_smoothing_beta", 0.45, minimum=0.05, maximum=1.0
             ),
         ),
         enrollment=EnrollmentPolicy(

@@ -115,7 +115,7 @@ def _tracker_metadata_direct(path: Path, tracker_type: str, cfg: object) -> dict
         "min_track_len", "reset_velocity_offset_occ", "reset_pos_offset_occ", "enlarge_bbox_occ",
         "dampen_motion_occ", "active_occ_to_lost_thresh", "occ_cover_thresh", "occ_reappear_window",
         "init_iou_suppress", "gmc_method", "with_reid", "model",
-        "match_th_first", "match_th_second", "dynamic_tuning",
+        "match_th_first", "match_th_second", "track_first_margin", "dynamic_tuning",
         "marginal_timeout", "central_timeout",
     )
     return {
