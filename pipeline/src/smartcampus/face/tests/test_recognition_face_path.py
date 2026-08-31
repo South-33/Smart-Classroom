@@ -628,6 +628,175 @@ def test_person_overlap_withholds_locked_identity_until_fresh_evidence() -> None
     assert recovered.decision_reason == "Waiting for fresh face evidence after overlap"
 
 
+def test_nested_background_person_does_not_clear_stable_foreground_identity() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.identity_overlap_foreground_height_ratio = 1.6
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    foreground = replace(_track(), track_id=21, bbox=(300, 80, 1050, 1060))
+    background = replace(_track(), track_id=22, bbox=(610, 430, 790, 820))
+
+    pipeline.prepare(
+        frame,
+        [foreground],
+        frame_index=1,
+        timestamp_ms=33.0,
+        face_attempt_budget=0,
+    )
+    state = pipeline.states[21]
+    state.locked_label = "Known"
+    state.locked_score = 0.9
+    state.decision_status = "accepted"
+    state.decision_label = "Known"
+    state.scores_by_label["Known"] = [0.88, 0.9, 0.92]
+
+    prepared = pipeline.prepare(
+        frame,
+        [foreground, background],
+        frame_index=2,
+        timestamp_ms=66.0,
+        face_attempt_budget=0,
+    )
+
+    assert {track.track_id for track in prepared.tracks} == {21, 22}
+    assert prepared.labels[21] == "Known"
+    assert pipeline.states[21].locked_label == "Known"
+    assert pipeline.states[21].association_ambiguous is False
+    assert prepared.labels[22].startswith("Unknown-")
+    assert pipeline.states[22].association_ambiguous is True
+
+
+def test_large_unknown_overlap_still_clears_smaller_locked_identity() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    known = replace(_track(), track_id=31, bbox=(780, 640, 1060, 1070))
+    giant_unknown = replace(_track(), track_id=32, bbox=(100, 30, 1200, 1075))
+
+    pipeline.prepare(
+        frame,
+        [known],
+        frame_index=1,
+        timestamp_ms=33.0,
+        face_attempt_budget=0,
+    )
+    pipeline.states[31].locked_label = "Known"
+    pipeline.states[31].locked_score = 0.9
+    pipeline.states[31].scores_by_label["Known"] = [0.9, 0.91, 0.92]
+
+    prepared = pipeline.prepare(
+        frame,
+        [known, giant_unknown],
+        frame_index=2,
+        timestamp_ms=66.0,
+        face_attempt_budget=0,
+    )
+
+    assert {track.track_id for track in prepared.tracks} == {31, 32}
+    assert pipeline.states[31].locked_label is None
+    assert pipeline.states[31].association_ambiguous is True
+    assert pipeline.states[32].association_ambiguous is True
+
+
+def test_locked_identity_is_rechecked_at_low_rate_and_can_be_revoked() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.locked_face_recheck_interval = 3
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    pipeline.prepare(
+        frame,
+        [_track()],
+        frame_index=1,
+        timestamp_ms=33.0,
+        face_attempt_budget=0,
+    )
+    state = pipeline.states[7]
+    state.locked_label = "Known"
+    state.locked_score = 0.9
+    state.decision_status = "accepted"
+    state.decision_label = "Known"
+    state.scores_by_label["Known"] = [0.88, 0.9, 0.92]
+    state.last_check_sequence = pipeline._sequence
+
+    for frame_index in (2, 3):
+        prepared = pipeline.prepare(
+            frame,
+            [_track()],
+            frame_index=frame_index,
+            timestamp_ms=frame_index * 33.0,
+        )
+        assert prepared.candidates == []
+
+    due = pipeline.prepare(
+        frame,
+        [_track()],
+        frame_index=4,
+        timestamp_ms=132.0,
+    )
+    assert len(due.candidates) == 1
+
+    pipeline._matcher = SimpleNamespace(
+        match=lambda *_args: MatchResult(
+            best_label="Other",
+            best_score=0.85,
+            second_label="Known",
+            second_score=0.1,
+            score_margin=0.75,
+            accepted_label="Other",
+            is_known=True,
+            status="accepted",
+        )
+    )
+    pipeline.resolve(due, [_observation()])
+
+    state = pipeline.states[7]
+    assert state.locked_label is None
+    assert state.last_check_sequence == -1
+    assert state.decision_status == "unknown"
+    assert "contradicted by Other" in state.decision_reason
+
+
+def test_pose_mode_harvests_locked_identity_when_recheck_is_due() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    embedder = PoseKeypointFaceEmbedder(source, mode="pose")
+    config = default_app_config()
+    config.face.locked_face_recheck_interval = 2
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), embedder)
+    pipeline.quality_gate = SimpleNamespace(
+        evaluate=lambda **_kwargs: FaceQualityResult(True, True, 0.9, [])
+    )
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+
+    pipeline.prepare(frame, [_track()], frame_index=1, timestamp_ms=33.0)
+    pipeline._pending_faces.clear()
+    state = pipeline.states[7]
+    state.locked_label = "Known"
+    state.locked_score = 0.9
+    state.decision_status = "accepted"
+    state.decision_label = "Known"
+    state.scores_by_label["Known"] = [0.88, 0.9, 0.92]
+    state.last_check_sequence = pipeline._sequence
+
+    pipeline.prepare(frame, [_track()], frame_index=2, timestamp_ms=66.0)
+    assert pipeline.pending_face_count() == 0
+
+    pipeline.prepare(frame, [_track()], frame_index=3, timestamp_ms=99.0)
+    assert pipeline.pending_face_count() == 1
+    candidate = pipeline.pop_pending_candidate()
+    assert candidate is not None
+    assert candidate.track.track_id == 7
+
+
 def test_new_tracker_id_does_not_inherit_retired_identity_by_position() -> None:
     source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
     config = default_app_config()
@@ -656,6 +825,52 @@ def test_new_tracker_id_does_not_inherit_retired_identity_by_position() -> None:
 
     assert pipeline.states[8].locked_label is None
     assert prepared.labels[8].startswith("Unknown-")
+
+
+def test_new_tracker_id_can_show_soft_appearance_identity_without_hard_lock() -> None:
+    source = _SourceEmbedder(_detection(bbox=(20, 20, 120, 120)))
+    config = default_app_config()
+    config.model.yolo_task = "detect"
+    config.face.appearance_soft_recovery_enabled = True
+    pipeline = RecognitionPipeline(config, EnrollmentStore(), source)
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    frame[150:650, 190:450] = (20, 160, 220)
+    for y in range(160, 640, 24):
+        frame[y : y + 5, 190:450] = (45, 185, 245)
+
+    pipeline.prepare(
+        frame,
+        [_track()],
+        frame_index=1,
+        timestamp_ms=33.0,
+        face_attempt_budget=0,
+    )
+    pipeline.states[7].locked_label = "Known"
+    pipeline.states[7].locked_score = 0.9
+    pipeline.prepare(
+        frame,
+        [_track()],
+        frame_index=2,
+        timestamp_ms=66.0,
+        face_attempt_budget=0,
+    )
+    pipeline.prepare(frame, [], frame_index=3, timestamp_ms=99.0, face_attempt_budget=0)
+
+    replacement = replace(_track(), track_id=8)
+    prepared = pipeline.prepare(
+        frame,
+        [replacement],
+        frame_index=4,
+        timestamp_ms=132.0,
+        face_attempt_budget=0,
+    )
+    snapshot = pipeline.resolve(prepared, [])[0]
+
+    assert pipeline.states[8].locked_label is None
+    assert snapshot.is_known is False
+    assert snapshot.label.startswith("Unknown-")
+    assert snapshot.appearance_identity_label == "Known"
+    assert snapshot.appearance_identity_status == "provisional"
 
 
 def test_face_attempt_budget_rotates_fairly_across_unlocked_tracks() -> None:

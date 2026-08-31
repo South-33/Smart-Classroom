@@ -36,9 +36,9 @@ The cameras need different metering because they see different scenes.
 
 ### Inside ELP
 
-The inside camera gives priority to the person near the doorway. Ordinary brightness always comes from a broad tracked head/upper-body region. A fresh face crop is sampled separately only to catch true face clipping. When no person is present, the controller meters the darker part of the room.
+The inside camera uses a simple four-level meter on the current frame: face first, then pose-qualified people, then all people, then the room when nobody is present. Pose uses the same broad head/upper-body crop as person metering. Face uses only a face crop observed on that frame, not a projected or cached face. There is no tracker owner, tier hold, or subject hold in the inside controller.
 
-After a subject disappears, the controller holds the subject setting for 2 seconds. It then returns to empty-room metering.
+When several people exist at the active level, their luma values are combined with `multi_subject_quantile = 0.35`, which biases exposure toward the darker useful subject without making one tracker ID own global exposure.
 
 Current policy:
 
@@ -54,17 +54,17 @@ Current policy:
 | Person luma target | `120` |
 | Empty-room p25 target | `105` |
 | Meter interval | `0.2 s` |
-| Subject hold | `2.0 s` |
-| Post-write settle | `1.2 s` |
-| Direction reversal hold | `2.0 s` |
+| Multi-subject quantile | `0.35` |
+| Post-write settle | `0.45 s` |
+| Maximum actuator step | `12%` per decision |
 
-The inside gain response is close to linear with `gain + 63`. That calibration is still used when shutter reaches its preferred bound and gain has to move. The ELP image itself takes roughly 0.7 to 0.8 seconds to reflect a UVC change, so the controller keeps the 1.2 second settle guard and never treats pre-write frames as feedback.
+The inside gain response is close to linear with `gain + 63`. That calibration is used when shutter reaches its preferred bound and gain has to move. An Aug 31 manual `15 -> 60` shutter step measured through the running SmartCampus preview became visible after about `0.23 s`, so the controller uses a `0.45 s` post-write settle guard. Pre-write frames are also rejected by capture timestamp.
 
 Brightening order is shutter to the extended bound first, then gain, then the emergency range. Shutter adds photons while gain only amplifies sensor noise, and at the doorway geometry the extended bound costs about 7 px of worst-case lateral smear for a 1.5 m/s walker at 3 m versus about 10 px at the emergency ceiling. Darkening keeps the reverse order (gain down before shutter) so the resting shutter stays short.
 
-The empty-room meter uses p25 because a bright window can make the room average look acceptable while the usable room is still too dark for detection. Window/background clipping is deliberately ignored on the inside camera. If the room is dark, it brightens even if the windows are fully white. Once a face or person exists, the controller switches to the subject target. Face clipping is still protected because a blown-out face loses recognition detail, but a few clipped pixels cannot force a darkening correction while the face midtone itself is below target.
+The empty-room meter uses p25 because a bright window can make the room average look acceptable while the usable room is still too dark for detection. The inside controller does not use scene clipping as a control signal, so a white window cannot make it darken the room. If the face crop itself is too bright, the normal face measurement drives exposure darker.
 
-An Aug 31 live test showed that the one-shot feed-forward design could limit-cycle because its input changed meaning as face regions appeared and disappeared. That path is removed. The production inside controller now has one bounded proportional path: at most 25% brighter or 20% darker per write, then it waits for the physical camera response. Face/person availability shares one smoothed subject signal, and only a genuinely bright/clipped fresh face can bypass that smoothing to darken immediately.
+An Aug 31 fixed-exposure probe showed that the physical camera and individual ROIs were stable while the old controller still pumped. A later 100-second trace showed that tracker/tier ownership logic could change the meaning of the measurement and produce repeated opposite corrections. The inside path therefore does not keep exposure ownership state. Each settled control cycle picks the best evidence available on that frame, compares it directly with that level's target, makes at most one bounded actuator move, waits for the new exposure to become visible, then measures again. Once the measurement is inside the deadband, it stops writing controls.
 
 ### Outside B0497
 

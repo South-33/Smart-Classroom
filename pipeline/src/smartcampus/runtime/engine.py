@@ -1317,6 +1317,7 @@ class ProductionEngine:
         started = time.perf_counter()
         observations: list[TrackObservation] = []
         snapshots_by_track: dict[tuple[str, int], RecognitionSnapshot] = {}
+        observed_slots = {packet.slot_id for packet, _item in prepared}
         for packet, _item in prepared:
             stream = self.streams[packet.slot_id]
             camera_role = _passage_camera_role(stream.device.role)
@@ -1359,12 +1360,15 @@ class ProductionEngine:
         )
         emitted = list(self.passage.advance(timestamp_ms))
         evidences = (
-            self.transition_detector.observe(observations, timestamp_ms=timestamp_ms)
+            self.transition_detector.observe(
+                observations,
+                timestamp_ms=timestamp_ms,
+                observed_slots=observed_slots,
+            )
             if self.transition_detector is not None
             else ()
         )
-        for evidence in evidences:
-            emitted.extend(self.passage.observe(evidence))
+        emitted.extend(self.passage.observe_many(evidences))
 
         if self.attendance is not None:
             for event in emitted:
@@ -1394,6 +1398,7 @@ class ProductionEngine:
         self.passage.retain_identity_links(
             set(snapshots_by_track),
             timestamp_ms=timestamp_ms,
+            observed_slots=observed_slots,
         )
 
         elapsed_ms = (time.perf_counter() - started) * 1000.0

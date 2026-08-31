@@ -111,6 +111,26 @@ def test_soft_identity_lives_only_while_its_exact_track_is_active() -> None:
     assert reconciler.track_identity_link("A", 42) is None
 
 
+def test_soft_identity_does_not_age_while_its_camera_is_unobserved() -> None:
+    reconciler = _reconciler(shadow_only=True)
+    reconciler.observe(_evidence("outside", "approach_handoff", 1_000, label="John"))
+    reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=42))
+
+    reconciler.retain_identity_links(
+        set(),
+        timestamp_ms=20_000,
+        observed_slots={"B"},
+    )
+    assert reconciler.track_identity_link("A", 42) is not None
+
+    reconciler.retain_identity_links(
+        set(),
+        timestamp_ms=20_001,
+        observed_slots={"A", "B"},
+    )
+    assert reconciler.track_identity_link("A", 42) is None
+
+
 def test_inside_evidence_can_arrive_before_earlier_timestamped_outside_evidence() -> None:
     reconciler = _reconciler()
 
@@ -128,6 +148,82 @@ def test_repeated_emergence_does_not_duplicate_a_confirmed_event() -> None:
     reconciler.observe(_evidence("inside", "emerge_handoff", 1_600, track_id=42))
     assert reconciler.observe(_evidence("inside", "emerge_handoff", 1_700, track_id=42)) == ()
     assert len([event for event in reconciler.events if event.status == "confirmed"]) == 1
+
+
+def test_crowded_passage_batch_uses_global_pairing_instead_of_greedy_order() -> None:
+    reconciler = _reconciler(shadow_only=True)
+
+    # Two people approach the inside handoff edge. The first outside arrival
+    # is geometrically compatible with both, but slightly prefers source 2.
+    # The second arrival can only match source 2. A greedy first-arrival match
+    # would therefore strand one real exit.
+    assert reconciler.observe(
+        _evidence(
+            "inside",
+            "approach_handoff",
+            1_000,
+            track_id=1,
+            position=0.10,
+        )
+    ) == ()
+    assert reconciler.observe(
+        _evidence(
+            "inside",
+            "approach_handoff",
+            1_000,
+            track_id=2,
+            position=0.50,
+        )
+    ) == ()
+
+    events = reconciler.observe_many(
+        (
+            _evidence(
+                "outside",
+                "emerge_handoff",
+                1_500,
+                track_id=11,
+                position=0.35,
+            ),
+            _evidence(
+                "outside",
+                "emerge_handoff",
+                1_600,
+                track_id=12,
+                position=0.55,
+            ),
+        )
+    )
+
+    confirmed = [event for event in events if event.status == "confirmed"]
+    assert len(confirmed) == 2
+    assert {
+        (event.source.track_id, event.arrival.track_id)
+        for event in confirmed
+        if event.arrival is not None
+    } == {(1, 11), (2, 12)}
+    assert reconciler.snapshot()["pending"] == 0
+
+
+def test_crowded_passage_batch_can_pair_two_fresh_crossings_together() -> None:
+    reconciler = _reconciler(shadow_only=True)
+
+    events = reconciler.observe_many(
+        (
+            _evidence("inside", "approach_handoff", 1_000, track_id=1, position=0.10),
+            _evidence("inside", "approach_handoff", 1_020, track_id=2, position=0.50),
+            _evidence("outside", "emerge_handoff", 1_500, track_id=11, position=0.12),
+            _evidence("outside", "emerge_handoff", 1_540, track_id=12, position=0.52),
+        )
+    )
+
+    confirmed = [event for event in events if event.status == "confirmed"]
+    assert len(confirmed) == 2
+    assert {
+        (event.source.track_id, event.arrival.track_id)
+        for event in confirmed
+        if event.arrival is not None
+    } == {(1, 11), (2, 12)}
 
 
 def test_consumed_track_can_reverse_direction_and_cross_again() -> None:
@@ -370,6 +466,44 @@ def test_handoff_transition_detector_uses_stable_zone_endpoints() -> None:
     assert detector.observe([], timestamp_ms=1_200) == ()
     approach = detector.observe([], timestamp_ms=1_300)
     assert [item.state for item in approach] == ["approach_handoff"]
+
+
+def test_handoff_transition_detector_does_not_retire_unobserved_camera_tracks() -> None:
+    detector = HandoffTransitionDetector(
+        {
+            "inside": HandoffZone(0.0, 0.45, minimum_box_height=0.50),
+            "outside": HandoffZone(0.60, 1.0, minimum_box_height=0.50),
+        },
+        missing_after_ms=200.0,
+        minimum_observations=3,
+    )
+    inside = _track("inside", 4, 1_000, (50, 350, 350, 1_000))
+
+    for timestamp_ms in (1_000, 1_033, 1_066):
+        observation = _track("inside", 4, timestamp_ms, inside.bbox)
+        detector.observe(
+            [observation],
+            timestamp_ms=timestamp_ms,
+            observed_slots={"A", "B"},
+        )
+
+    # Camera A is signal-gated here. Even a long wall-clock gap must not be
+    # interpreted as the person leaving through the handoff zone.
+    assert detector.observe(
+        [],
+        timestamp_ms=2_000,
+        observed_slots={"B"},
+    ) == ()
+
+    # Once A is genuinely processed again and the track is absent, the saved
+    # endpoint can become approach evidence using its original capture time.
+    approach = detector.observe(
+        [],
+        timestamp_ms=2_001,
+        observed_slots={"A", "B"},
+    )
+    assert [item.state for item in approach] == ["approach_handoff"]
+    assert approach[0].timestamp_ms == 1_066
 
 
 def test_handoff_transition_detector_recovers_from_partial_first_arrival_box() -> None:

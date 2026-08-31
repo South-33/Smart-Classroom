@@ -717,6 +717,19 @@ def test_recording_labels_use_saved_identity_decision_and_track_id(monkeypatch) 
                     "confidence": 0.91,
                 },
             },
+            {
+                "track_id": 12,
+                "bbox": [55, 20, 75, 80],
+                "is_known": False,
+                "label": "Unknown-12",
+                "decision_status": "unknown",
+                "appearance_identity": {
+                    "label": "Carol",
+                    "status": "provisional",
+                    "confidence": 0.93,
+                    "source_track_id": 4,
+                },
+            },
         ],
         source_size=(160, 100),
         show_boxes=True,
@@ -724,7 +737,7 @@ def test_recording_labels_use_saved_identity_decision_and_track_id(monkeypatch) 
         show_labels=True,
     )
 
-    assert labels == ["Alice", "Bob ?"]
+    assert labels == ["Alice", "Bob ?", "Carol ?"]
 
 
 def test_recording_overlays_draw_unknown_track_geometry_without_a_name(monkeypatch) -> None:

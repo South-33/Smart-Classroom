@@ -84,7 +84,10 @@ class FaceConfig:
     match_margin: float = 0.08
     min_track_face_hits: int = 3
     face_check_interval: int = 3
+    locked_face_recheck_interval: int = 180
     identity_overlap_reset_ratio: float = 0.15
+    identity_overlap_foreground_height_ratio: float = 1.60
+    appearance_soft_recovery_enabled: bool = False
     enrollment_pose: EnrollmentPoseConfig = field(default_factory=EnrollmentPoseConfig)
 
 
@@ -138,13 +141,10 @@ class AdaptiveExposureConfig:
     min_change_ratio: float = 0.04
     clipped_fraction_limit: float = 0.12
     clipped_step_ratio: float = 0.82
-    subject_clip_soft_fraction: float = 0.015
     subject_clip_hard_fraction: float = 0.06
-    subject_highlight_luma_limit: float = 244.0
     subject_highlight_target_luma: float = 232.0
     darken_filter_speed: float = 0.80
     direction_hold_seconds: float = 0.45
-    head_fallback_weight: float = 0.45
     subject_scene_clip_soft_limit: float = 0.12
     subject_scene_clip_hard_limit: float = 0.28
     subject_scene_clip_step_ratio: float = 1.05
@@ -414,10 +414,28 @@ def _parse_face(payload: Mapping[str, Any]) -> FaceConfig:
         face_check_interval=int(
             payload.get("face_check_interval", default.face_check_interval)
         ),
+        locked_face_recheck_interval=int(
+            payload.get(
+                "locked_face_recheck_interval",
+                default.locked_face_recheck_interval,
+            )
+        ),
         identity_overlap_reset_ratio=float(
             payload.get(
                 "identity_overlap_reset_ratio",
                 default.identity_overlap_reset_ratio,
+            )
+        ),
+        identity_overlap_foreground_height_ratio=float(
+            payload.get(
+                "identity_overlap_foreground_height_ratio",
+                default.identity_overlap_foreground_height_ratio,
+            )
+        ),
+        appearance_soft_recovery_enabled=bool(
+            payload.get(
+                "appearance_soft_recovery_enabled",
+                default.appearance_soft_recovery_enabled,
             )
         ),
         enrollment_pose=pose,
@@ -640,8 +658,14 @@ def _validate(config: AppConfig) -> None:
         raise ValueError("face match policy is invalid")
     if face.face_check_interval < 1:
         raise ValueError("face.face_check_interval must be >= 1")
+    if face.locked_face_recheck_interval < 1:
+        raise ValueError("face.locked_face_recheck_interval must be >= 1")
     if not 0.0 <= face.identity_overlap_reset_ratio <= 1.0:
         raise ValueError("face.identity_overlap_reset_ratio must be in [0, 1]")
+    if face.identity_overlap_foreground_height_ratio < 1.0:
+        raise ValueError(
+            "face.identity_overlap_foreground_height_ratio must be >= 1"
+        )
     pose = face.enrollment_pose
     if pose.pose_stability_frames < 1 or min(
         pose.frontal_yaw_max_deg,
@@ -697,8 +721,8 @@ def _validate_exposure(config: AdaptiveExposureConfig) -> None:
         raise ValueError("adaptive filter speeds are invalid")
     if not 0 < config.min_step_ratio <= 1 <= config.max_step_ratio:
         raise ValueError("adaptive step ratios must straddle 1")
-    if not 0 <= config.subject_clip_soft_fraction < config.subject_clip_hard_fraction <= 1:
-        raise ValueError("adaptive subject clip limits are invalid")
+    if not 0 <= config.subject_clip_hard_fraction <= 1:
+        raise ValueError("adaptive subject clip limit is invalid")
     if not 0 <= config.subject_scene_clip_soft_limit < config.subject_scene_clip_hard_limit <= 1:
         raise ValueError("adaptive scene clip limits are invalid")
     if not config.min_step_ratio <= config.subject_scene_clip_step_ratio <= config.max_step_ratio:

@@ -13,6 +13,7 @@ from ..face.identity import EnrollmentStore
 from ..person.body_pose import PoseKeypoints
 from ..types import FaceObservation, PersonTrack
 from ..utils import clamp_box
+from .appearance_identity import AppearanceIdentityRecovery
 
 
 @dataclass(slots=True)
@@ -89,10 +90,15 @@ class RecognitionSnapshot:
     pad_device_class: str | None
     pose_keypoints: PoseKeypoints | None
     pose_direction: str | None
+    face_age_frames: int | None = None
     passage_identity_label: str | None = None
     passage_identity_status: str | None = None
     passage_identity_confidence: float | None = None
     passage_identity_event_id: str | None = None
+    appearance_identity_label: str | None = None
+    appearance_identity_status: str | None = None
+    appearance_identity_confidence: float | None = None
+    appearance_identity_source_track_id: int | None = None
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -130,6 +136,7 @@ class RecognitionSnapshot:
             "pad_device_class": self.pad_device_class,
             "pose_keypoints": self.pose_keypoints,
             "pose_direction": self.pose_direction,
+            "face_age_frames": self.face_age_frames,
             "passage_identity": (
                 None
                 if self.passage_identity_label is None
@@ -138,6 +145,16 @@ class RecognitionSnapshot:
                     "label": self.passage_identity_label,
                     "status": self.passage_identity_status,
                     "confidence": self.passage_identity_confidence,
+                }
+            ),
+            "appearance_identity": (
+                None
+                if self.appearance_identity_label is None
+                else {
+                    "label": self.appearance_identity_label,
+                    "status": self.appearance_identity_status,
+                    "confidence": self.appearance_identity_confidence,
+                    "source_track_id": self.appearance_identity_source_track_id,
                 }
             ),
         }
@@ -237,6 +254,8 @@ def _project_face(
 
 
 MAX_PENDING_FACES_PER_STREAM = 8
+FOREGROUND_CONTINUITY_IOU = 0.45
+DUPLICATE_MIN_AREA_RATIO = 0.55
 
 
 class RecognitionPipeline:
@@ -265,6 +284,9 @@ class RecognitionPipeline:
         self._last_pad_track_id: int | None = None
         self._pending_faces: dict[int, PendingFace] = {}
         self._approved_faces: dict[int, PendingFace] = {}
+        self.appearance_identity = AppearanceIdentityRecovery(
+            enabled=config.face.appearance_soft_recovery_enabled
+        )
 
     def _new_state(self) -> IdentityEvidence:
         state = IdentityEvidence(unknown_label=f"Unknown-{self._next_unknown}")
@@ -282,18 +304,87 @@ class RecognitionPipeline:
         self.states[track.track_id] = state
         return state
 
-    def _ambiguous_track_ids(self, tracks: list[PersonTrack]) -> set[int]:
+    @staticmethod
+    def _iou(
+        first: tuple[int, int, int, int],
+        second: tuple[int, int, int, int],
+    ) -> float:
+        x1 = max(first[0], second[0])
+        y1 = max(first[1], second[1])
+        x2 = min(first[2], second[2])
+        y2 = min(first[3], second[3])
+        intersection = _area((x1, y1, x2, y2))
+        union = _area(first) + _area(second) - intersection
+        return 0.0 if union <= 0 else intersection / union
+
+    @staticmethod
+    def _height(box: tuple[int, int, int, int]) -> int:
+        return max(0, box[3] - box[1])
+
+    @classmethod
+    def _duplicate_person_boxes(
+        cls,
+        first: tuple[int, int, int, int],
+        second: tuple[int, int, int, int],
+    ) -> bool:
+        if _intersection_over_smaller(first, second) < 0.78:
+            return False
+        first_area = _area(first)
+        second_area = _area(second)
+        larger = max(first_area, second_area)
+        if larger <= 0:
+            return False
+        # A distant person can sit almost entirely inside a foreground person's
+        # box. Only suppress boxes that are also similar in scale.
+        return min(first_area, second_area) / larger >= DUPLICATE_MIN_AREA_RATIO
+
+    def _overlap_identity_sets(
+        self,
+        tracks: list[PersonTrack],
+    ) -> tuple[set[int], set[int]]:
         threshold = float(self.config.face.identity_overlap_reset_ratio)
         if threshold <= 0.0:
-            return set()
+            return set(), set()
         ambiguous: set[int] = set()
+        overlapping: set[int] = set()
+        foreground_ratio = float(
+            self.config.face.identity_overlap_foreground_height_ratio
+        )
         for index, first in enumerate(tracks):
             for second in tracks[index + 1 :]:
                 if _intersection_over_smaller(first.bbox, second.bbox) < threshold:
                     continue
+                overlapping.add(first.track_id)
+                overlapping.add(second.track_id)
+
+                first_height = self._height(first.bbox)
+                second_height = self._height(second.bbox)
+                smaller_height = min(first_height, second_height)
+                if smaller_height > 0 and max(first_height, second_height) / smaller_height >= foreground_ratio:
+                    foreground, background = (
+                        (first, second)
+                        if first_height > second_height
+                        else (second, first)
+                    )
+                    foreground_state = self.states[foreground.track_id]
+                    previous_box = self.last_boxes.get(foreground.track_id)
+                    foreground_is_stable_known = bool(
+                        foreground_state.locked_label is not None
+                        and previous_box is not None
+                        and self._iou(previous_box, foreground.bbox)
+                        >= FOREGROUND_CONTINUITY_IOU
+                        and foreground.bbox[3] >= background.bbox[3]
+                    )
+                    if foreground_is_stable_known:
+                        # In a fixed camera, a much taller stable track is strong
+                        # evidence that it is in front. Keep its already-verified
+                        # identity, but distrust the smaller person hidden behind
+                        # it. Similar-scale overlaps remain symmetric below.
+                        ambiguous.add(background.track_id)
+                        continue
                 ambiguous.add(first.track_id)
                 ambiguous.add(second.track_id)
-        return ambiguous
+        return ambiguous, overlapping
 
     def _withhold_ambiguous_identity(self, track_id: int) -> IdentityEvidence:
         state = self.states[track_id]
@@ -318,14 +409,26 @@ class RecognitionPipeline:
         self._retired.clear()
         self._pending_faces.clear()
         self._approved_faces.clear()
+        self.appearance_identity.clear()
         self._matcher = self.enrollment_store.snapshot()
         self._store_revision = self._matcher.revision
 
-    def _retire_missing_tracks(self, tracks: list[PersonTrack]) -> None:
+    def _retire_missing_tracks(
+        self,
+        tracks: list[PersonTrack],
+        *,
+        timestamp_ms: float,
+    ) -> None:
         active_ids = {track.track_id for track in tracks}
         for track_id in set(self.states) - active_ids:
             state = self.states.pop(track_id)
             old_box = self.last_boxes.pop(track_id, None)
+            self.appearance_identity.retire_verified(
+                track_id=track_id,
+                label=state.locked_label,
+                bbox=old_box,
+                timestamp_ms=timestamp_ms,
+            )
             if old_box is not None:
                 self._retired.append((self._sequence, old_box, state))
         self._retired = [
@@ -348,16 +451,24 @@ class RecognitionPipeline:
             reverse=True,
         )
         for track in ranked:
-            if any(_intersection_over_smaller(track.bbox, other.bbox) >= 0.78 for other in kept):
+            if any(
+                self._duplicate_person_boxes(track.bbox, other.bbox)
+                for other in kept
+            ):
                 continue
             kept.append(track)
         kept_ids = {track.track_id for track in kept}
         return [track for track in tracks if track.track_id in kept_ids]
 
     def _should_check(self, state: IdentityEvidence) -> bool:
-        if state.locked_label is not None:
-            return False
-        interval = max(1, int(self.config.face.face_check_interval))
+        interval = max(
+            1,
+            int(
+                self.config.face.locked_face_recheck_interval
+                if state.locked_label is not None
+                else self.config.face.face_check_interval
+            ),
+        )
         return (
             state.last_check_sequence < 0
             or self._sequence - state.last_check_sequence >= interval
@@ -401,7 +512,11 @@ class RecognitionPipeline:
         self._sequence += 1
         self._sync_store_revision()
         tracks = self._suppress_duplicates(tracks)
-        self._retire_missing_tracks(tracks)
+        self._retire_missing_tracks(tracks, timestamp_ms=timestamp_ms)
+        self.appearance_identity.note_active_tracks(
+            {track.track_id for track in tracks},
+            timestamp_ms=timestamp_ms,
+        )
         labels: dict[int, str] = {}
         candidates: list[FaceCandidate] = []
         scrfd_ms = 0.0
@@ -466,17 +581,62 @@ class RecognitionPipeline:
         for track in tracks:
             self._state_for(track)
 
-        ambiguous_track_ids = self._ambiguous_track_ids(tracks)
+        ambiguous_track_ids, overlapping_track_ids = self._overlap_identity_sets(tracks)
+        active_verified_labels = {
+            state.locked_label
+            for state in self.states.values()
+            if state.locked_label is not None
+        }
+        appearance_refresh_tracks: list[PersonTrack] = []
         for track in tracks:
             state = self.states[track.track_id]
             if track.track_id in ambiguous_track_ids:
                 state = self._withhold_ambiguous_identity(track.track_id)
+                self.appearance_identity.discard_track(track.track_id)
             elif state.association_ambiguous:
                 state.association_ambiguous = False
                 state.decision_reason = "Waiting for fresh face evidence after overlap"
                 state.last_check_sequence = -1
+            if state.locked_label is None and track.track_id not in ambiguous_track_ids:
+                self.appearance_identity.recover(
+                    track,
+                    frame,
+                    timestamp_ms=timestamp_ms,
+                    blocked_labels={
+                        label for label in active_verified_labels if label is not None
+                    },
+                )
+            elif state.locked_label is not None:
+                # A verified track never needs a soft label. Keep its last
+                # clean appearance signature, though, when it is currently
+                # overlapping another person so an occlusion-induced tracker
+                # break can still use the pre-overlap pixels as the source.
+                self.appearance_identity.clear_link(track.track_id)
+            if (
+                state.locked_label is not None
+                and track.track_id not in overlapping_track_ids
+                and track.track_id not in ambiguous_track_ids
+            ):
+                appearance_refresh_tracks.append(track)
             self.last_boxes[track.track_id] = track.bbox
             labels[track.track_id] = state.locked_label or state.unknown_label
+
+        # Cap body-signature work to two verified tracks per camera frame. The
+        # start index rotates, so 30 people are refreshed in 15 frames instead
+        # of adding 30 image operations to every frame. Each track also has a
+        # short time throttle inside AppearanceIdentityRecovery.
+        if appearance_refresh_tracks:
+            refresh_count = min(2, len(appearance_refresh_tracks))
+            start_index = (self._sequence * refresh_count) % len(appearance_refresh_tracks)
+            for offset in range(refresh_count):
+                track = appearance_refresh_tracks[
+                    (start_index + offset) % len(appearance_refresh_tracks)
+                ]
+                self.appearance_identity.remember_verified(
+                    track,
+                    frame,
+                    timestamp_ms=timestamp_ms,
+                )
 
         harvest_for_track = getattr(self.face_embedder, "harvest_for_track", None)
         if getattr(self.face_embedder, "mode", None) == "pose" and harvest_for_track is not None:
@@ -489,7 +649,16 @@ class RecognitionPipeline:
                 )
                 if (
                     state.association_ambiguous
-                    or (state.locked_label is not None and not shadow_pad_needs_sample)
+                    or (
+                        state.locked_label is not None
+                        and track.track_id in overlapping_track_ids
+                        and not shadow_pad_needs_sample
+                    )
+                    or (
+                        state.locked_label is not None
+                        and not self._should_check(state)
+                        and not shadow_pad_needs_sample
+                    )
                     or track.pose_keypoints is None
                 ):
                     continue
@@ -581,6 +750,10 @@ class RecognitionPipeline:
         for track in ordered_tracks:
             state = self.states[track.track_id]
             if state.association_ambiguous:
+                continue
+            if state.locked_label is not None and track.track_id in overlapping_track_ids:
+                # Retain a safe foreground lock, but never run face verification
+                # while another person's pixels are inside the body crop.
                 continue
             if (
                 getattr(self.face_embedder, "mode", None) == "pose"
@@ -960,6 +1133,7 @@ class RecognitionPipeline:
         state.last_second_label = match.second_label
         state.last_second_score = match.second_score
         state.last_match_margin = match.score_margin
+        locked_before = state.locked_label
         strong_identity_match = bool(
             match.best_label is not None
             and match.best_score is not None
@@ -974,7 +1148,13 @@ class RecognitionPipeline:
             candidate.selected_path == "pose"
             and bool(getattr(self.face_embedder, "allows_scrfd_fallback", False))
             and match.best_label is not None
-            and not strong_identity_match
+            and (
+                not strong_identity_match
+                or (
+                    locked_before is not None
+                    and match.best_label != locked_before
+                )
+            )
         ):
             state.force_scrfd_next_check = True
         elif candidate.selected_path == "pose" and strong_identity_match:
@@ -1001,6 +1181,8 @@ class RecognitionPipeline:
         ]
 
     def _apply_match(self, state: IdentityEvidence, match: Any) -> bool:
+        if state.locked_label is not None:
+            return self._apply_locked_match(state, match)
         if match.best_label is None or match.best_score is None:
             state.decision_status = "unknown"
             state.decision_label = None
@@ -1045,12 +1227,75 @@ class RecognitionPipeline:
         state.decision_reason = "Accepted after repeated strong face matches"
         return True
 
+    def _apply_locked_match(self, state: IdentityEvidence, match: Any) -> bool:
+        """Verify an existing lock without letting one sample relabel a track."""
+        locked_label = state.locked_label
+        if locked_label is None:
+            raise RuntimeError("locked identity verification requires a lock")
+
+        strong_match = bool(
+            match.best_label is not None
+            and match.best_score is not None
+            and match.best_score >= self.config.face.match_threshold
+            and (
+                match.second_label is None
+                or match.score_margin is None
+                or match.score_margin >= self.config.face.match_margin
+            )
+        )
+        if strong_match and match.best_label == locked_label:
+            scores = state.scores_by_label.setdefault(locked_label, [])
+            scores.append(float(match.best_score))
+            if len(scores) > 8:
+                del scores[:-8]
+            state.locked_score = sum(scores) / len(scores)
+            state.decision_status = "accepted"
+            state.decision_label = locked_label
+            state.decision_score = state.locked_score
+            state.decision_reason = "Locked identity reverified"
+            return True
+
+        if strong_match and match.best_label != locked_label:
+            contradicted_by = str(match.best_label)
+            state.locked_label = None
+            state.locked_score = None
+            state.scores_by_label.clear()
+            state.decision_status = "unknown"
+            state.decision_label = None
+            state.decision_score = None
+            state.decision_reason = (
+                f"Locked identity contradicted by {contradicted_by}; waiting for re-verification"
+            )
+            state.last_check_sequence = -1
+            return False
+
+        # No face, weak score, or a close runner-up is not evidence that the
+        # tracker changed bodies. Keep the lock and try again at the normal
+        # low-rate verification cadence.
+        if state.force_scrfd_next_check:
+            # A weak pose recheck earns one immediate SCRFD confirmation rather
+            # than waiting the full locked-identity interval again.
+            state.last_check_sequence = -1
+        state.decision_status = "accepted"
+        state.decision_label = locked_label
+        state.decision_score = state.locked_score
+        state.decision_reason = "Locked identity retained; periodic face recheck inconclusive"
+        return True
+
     def _snapshot(
         self,
         prepared: PreparedRecognition,
         track: PersonTrack,
     ) -> RecognitionSnapshot:
         state = self._state_for(track)
+        appearance_link = (
+            None
+            if state.locked_label is not None or state.association_ambiguous
+            else self.appearance_identity.link(
+                track.track_id,
+                timestamp_ms=prepared.timestamp_ms,
+            )
+        )
         face_age = prepared.frame_index - state.last_face_frame_index
         metering_face = (
             state.last_face_bbox
@@ -1094,10 +1339,24 @@ class RecognitionPipeline:
             pad_device_class=state.pad_device_class,
             pose_keypoints=track.pose_keypoints,
             pose_direction=track.pose_direction,
+            face_age_frames=(None if state.last_face_frame_index < 0 else max(0, face_age)),
+            appearance_identity_label=(
+                None if appearance_link is None else appearance_link.label
+            ),
+            appearance_identity_status=(
+                None if appearance_link is None else "provisional"
+            ),
+            appearance_identity_confidence=(
+                None if appearance_link is None else appearance_link.confidence
+            ),
+            appearance_identity_source_track_id=(
+                None if appearance_link is None else appearance_link.source_track_id
+            ),
         )
 
     def close(self) -> None:
         self.states.clear()
         self._retired.clear()
+        self.appearance_identity.clear()
         self._pending_faces.clear()
         self._approved_faces.clear()

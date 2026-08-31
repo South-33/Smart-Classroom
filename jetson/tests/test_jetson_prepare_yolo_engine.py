@@ -51,7 +51,8 @@ def test_tracked_config_owns_the_live_jetson_camera_policy() -> None:
     assert inside["uvc_controls"]["gain"] == 0
     assert inside["adaptive_exposure"]["target_shutter_exposure"] == 100
     assert inside["adaptive_exposure"]["max_shutter_exposure"] == 200
-    assert inside["adaptive_exposure"]["post_write_settle_seconds"] == 1.2
+    assert inside["adaptive_exposure"]["deadband_luma"] == 8
+    assert inside["adaptive_exposure"]["post_write_settle_seconds"] == 0.45
 
     outside = camera["profiles"]["outside"]
     assert outside["preferred_backend_order"] == ["V4L2", "DEFAULT"]

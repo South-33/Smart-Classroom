@@ -850,6 +850,34 @@ def test_preview_marks_passage_identity_as_yellow_and_uncertain() -> None:
     assert _preview_label(provisional) == "Alice ?"
 
 
+def test_preview_marks_appearance_identity_as_yellow_and_uncertain() -> None:
+    provisional = SimpleNamespace(
+        is_known=False,
+        label="Unknown-97",
+        appearance_identity_label="Alice",
+        appearance_identity_status="provisional",
+        pad_status="live",
+    )
+
+    assert _preview_color(provisional) == (0, 255, 255)
+    assert _preview_label(provisional) == "Alice ?"
+
+
+def test_preview_hides_conflicting_soft_identity_labels() -> None:
+    conflicting = SimpleNamespace(
+        is_known=False,
+        label="Unknown-97",
+        passage_identity_label="Alice",
+        passage_identity_status="provisional",
+        appearance_identity_label="Bob",
+        appearance_identity_status="provisional",
+        pad_status="live",
+    )
+
+    assert _preview_color(conflicting) == (0, 190, 255)
+    assert _preview_label(conflicting) is None
+
+
 def test_preview_marks_confirmed_spoof_as_red_fake() -> None:
     spoof = SimpleNamespace(
         is_known=True,

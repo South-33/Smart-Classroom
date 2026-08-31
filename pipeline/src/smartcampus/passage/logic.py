@@ -282,10 +282,16 @@ class HandoffTransitionDetector:
         observations: Iterable[TrackObservation],
         *,
         timestamp_ms: float,
+        observed_slots: Iterable[str] | None = None,
     ) -> tuple[MotionEvidence, ...]:
         prepared = list(observations)
         active = {(item.slot_id, item.track_id) for item in prepared}
-        emitted = self._finish_missing(active, timestamp_ms)
+        observed = None if observed_slots is None else set(observed_slots)
+        emitted = self._finish_missing(
+            active,
+            timestamp_ms,
+            observed_slots=observed,
+        )
         for observation in prepared:
             key = (observation.slot_id, observation.track_id)
             local = self._tracks.get(key)
@@ -331,10 +337,18 @@ class HandoffTransitionDetector:
         timestamp_ms: float,
         *,
         force: bool = False,
+        observed_slots: set[str] | None = None,
     ) -> list[MotionEvidence]:
         emitted: list[MotionEvidence] = []
         for key, local in list(self._tracks.items()):
             if key in active:
+                continue
+            # A skipped/unusable camera is not evidence that all of its local
+            # tracks disappeared. Only retire tracks for slots that actually
+            # produced a model observation in this service cycle. ``None``
+            # preserves the historical all-slots-observed behavior for direct
+            # callers and tests that do not need camera-availability semantics.
+            if not force and observed_slots is not None and key[0] not in observed_slots:
                 continue
             if not force and timestamp_ms - local.last.timestamp_ms < self.missing_after_ms:
                 continue
@@ -683,55 +697,145 @@ class PassageReconciler:
 
     def observe(self, evidence: MotionEvidence) -> tuple[PassageEvent, ...]:
         """Ingest evidence and return events emitted by this observation."""
-        emitted = list(self.advance(evidence.timestamp_ms))
-        if not self.policy.enabled or evidence.confidence < self.policy.minimum_confidence:
-            return tuple(emitted)
-        known_label = _known_label(evidence)
-        if known_label is not None:
-            self._remember_track_identity(
-                evidence.slot_id,
-                evidence.track_id,
-                known_label,
-                evidence.timestamp_ms,
-            )
-        else:
-            evidence = self._enrich_evidence(evidence)
-        direction = _direction_for(evidence)
-        if direction is None:
-            return tuple(emitted)
-        key = (evidence.slot_id, evidence.track_id)
-        consumed = self._recently_consumed.get(key)
-        if (
-            consumed is not None
-            and evidence.state == consumed[1]
-            and evidence.timestamp_ms - consumed[0] < 2_000.0
-        ):
+        return self.observe_many((evidence,))
+
+    def observe_many(
+        self,
+        evidences: Iterable[MotionEvidence],
+    ) -> tuple[PassageEvent, ...]:
+        """Ingest one service-cycle of handoff evidence with global pairing.
+
+        Doorway crowds can produce two or more endpoints in the same model
+        cycle. Matching those one at a time is order-dependent: the first
+        arrival can consume a source that is the only valid match for the next
+        person. This method maximizes the number of valid one-to-one pairs and
+        then minimizes the existing timing/lateral/identity cost across that
+        set. The graph is tiny and model-free, so this stays far below tracker
+        or detector cost even in a crowded doorway.
+        """
+        batch = sorted(evidences, key=lambda item: item.timestamp_ms)
+        if not batch:
+            return ()
+        emitted = list(self.advance(max(item.timestamp_ms for item in batch)))
+        if not self.policy.enabled:
             return tuple(emitted)
 
-        matched = self._best_pending(direction, evidence)
-        if matched is None:
-            self._upsert_pending(direction, evidence)
-            return tuple(emitted)
-        self._pending.remove(matched)
-        source, arrival = (
-            (evidence, matched.source)
-            if evidence.state == "approach_handoff"
-            else (matched.source, evidence)
-        )
-        event = self._confirm(matched, source, arrival)
-        self._record_event(event)
-        self._link_unidentified_endpoint(event)
-        self._recently_consumed[(source.slot_id, source.track_id)] = (
-            event.timestamp_ms,
-            source.state,
-        )
-        self._recently_consumed[(arrival.slot_id, arrival.track_id)] = (
-            event.timestamp_ms,
-            arrival.state,
-        )
-        if not self.policy.shadow_only:
-            self.occupancy.apply(event)
-        emitted.append(event)
+        fresh: list[tuple[PassageDirection, MotionEvidence, int]] = []
+        for batch_index, evidence in enumerate(batch):
+            if evidence.confidence < self.policy.minimum_confidence:
+                continue
+            known_label = _known_label(evidence)
+            if known_label is not None:
+                self._remember_track_identity(
+                    evidence.slot_id,
+                    evidence.track_id,
+                    known_label,
+                    evidence.timestamp_ms,
+                )
+            else:
+                evidence = self._enrich_evidence(evidence)
+            direction = _direction_for(evidence)
+            if direction is None:
+                continue
+            key = (evidence.slot_id, evidence.track_id)
+            consumed = self._recently_consumed.get(key)
+            if (
+                consumed is not None
+                and evidence.state == consumed[1]
+                and evidence.timestamp_ms - consumed[0] < 2_000.0
+            ):
+                continue
+
+            # Repeated evidence for an endpoint already waiting in the pending
+            # set refreshes that endpoint instead of creating a second graph
+            # node for the same camera-local track.
+            existing = next(
+                (
+                    pending
+                    for pending in self._pending
+                    if (
+                        pending.direction == direction
+                        and pending.source.slot_id == evidence.slot_id
+                        and pending.source.track_id == evidence.track_id
+                    )
+                ),
+                None,
+            )
+            if existing is not None:
+                self._upsert_pending(direction, evidence)
+                continue
+            fresh.append((direction, evidence, batch_index))
+
+        matched_fresh: set[int] = set()
+        for direction in ("entry", "exit"):
+            pending = [event for event in self._pending if event.direction == direction]
+            new_items = [item for item in fresh if item[0] == direction]
+            if not pending and not new_items:
+                continue
+
+            # Each node is (evidence, existing pending event, fresh batch index).
+            approaches: list[tuple[MotionEvidence, PassageEvent | None, int | None]] = []
+            emerges: list[tuple[MotionEvidence, PassageEvent | None, int | None]] = []
+            for event in pending:
+                target = approaches if event.source.state == "approach_handoff" else emerges
+                target.append((event.source, event, None))
+            for _item_direction, evidence, batch_index in new_items:
+                target = approaches if evidence.state == "approach_handoff" else emerges
+                target.append((evidence, None, batch_index))
+
+            costs: list[list[float | None]] = []
+            for approach, approach_pending, _approach_index in approaches:
+                row: list[float | None] = []
+                for emerge, emerge_pending, _emerge_index in emerges:
+                    # Two old pending endpoints would already have had a chance
+                    # to meet when the later one arrived. Do not retroactively
+                    # rewrite history without any fresh evidence in this cycle.
+                    if approach_pending is not None and emerge_pending is not None:
+                        row.append(None)
+                        continue
+                    row.append(self._pair_cost(direction, approach, emerge))
+                costs.append(row)
+
+            for approach_index, emerge_index in _minimum_cost_maximum_matching(costs):
+                approach, approach_pending, approach_fresh_index = approaches[approach_index]
+                emerge, emerge_pending, emerge_fresh_index = emerges[emerge_index]
+                holder = approach_pending or emerge_pending
+                if holder is None:
+                    holder = PassageEvent(
+                        event_id=f"passage-{next(self._next_event)}",
+                        direction=direction,
+                        status="pending",
+                        timestamp_ms=approach.timestamp_ms,
+                        identity_label=_known_label(approach),
+                        confidence=approach.confidence,
+                        reason="awaiting compatible opposite-camera evidence",
+                        source=approach,
+                    )
+                else:
+                    self._pending.remove(holder)
+
+                event = self._confirm(holder, approach, emerge)
+                self._record_event(event)
+                self._link_unidentified_endpoint(event)
+                self._recently_consumed[(approach.slot_id, approach.track_id)] = (
+                    event.timestamp_ms,
+                    approach.state,
+                )
+                self._recently_consumed[(emerge.slot_id, emerge.track_id)] = (
+                    event.timestamp_ms,
+                    emerge.state,
+                )
+                if not self.policy.shadow_only:
+                    self.occupancy.apply(event)
+                if approach_fresh_index is not None:
+                    matched_fresh.add(approach_fresh_index)
+                if emerge_fresh_index is not None:
+                    matched_fresh.add(emerge_fresh_index)
+                emitted.append(event)
+
+        for direction, evidence, batch_index in fresh:
+            if batch_index not in matched_fresh:
+                self._upsert_pending(direction, evidence)
         return tuple(emitted)
 
     def resolve_identity(
@@ -796,12 +900,18 @@ class PassageReconciler:
         active_tracks: set[tuple[str, int]],
         *,
         timestamp_ms: float,
+        observed_slots: set[str] | None = None,
     ) -> None:
         """Keep active/recoverable hypotheses and drop retired tracker endpoints."""
         retained: dict[tuple[str, int], PassageIdentityLink] = {}
         for key, link in self._identity_links.items():
             if key in active_tracks:
                 retained[key] = replace(link, last_seen_at_ms=timestamp_ms)
+            elif observed_slots is not None and key[0] not in observed_slots:
+                # Do not age an exact-track link while its camera was skipped.
+                # The next real observation decides whether that track is still
+                # active or has actually disappeared.
+                retained[key] = link
             elif timestamp_ms - link.last_seen_at_ms <= IDENTITY_LINK_MISSING_TTL_MS:
                 retained[key] = link
         self._identity_links = retained
@@ -994,33 +1104,43 @@ class PassageReconciler:
     ) -> PassageEvent | None:
         candidates: list[tuple[float, PassageEvent]] = []
         for pending in self._pending:
-            if pending.direction != direction:
-                continue
-            if pending.source.camera_role == arrival.camera_role:
-                continue
-            if pending.source.state == arrival.state:
-                continue
-            earlier, later = (
-                (arrival, pending.source)
-                if arrival.state == "approach_handoff"
-                else (pending.source, arrival)
-            )
-            delta_ms = later.timestamp_ms - earlier.timestamp_ms
-            if not self.policy.minimum_transition_ms <= delta_ms <= self.policy.maximum_transition_ms:
-                continue
-            identity_cost = _identity_cost(pending.source, arrival)
-            if identity_cost is None:
-                continue
-            lateral_cost = _lateral_cost(
-                pending.source.doorway_position,
-                arrival.doorway_position,
-                self.policy.maximum_lateral_delta,
-            )
-            if lateral_cost is None:
-                continue
-            time_cost = delta_ms / self.policy.maximum_transition_ms
-            candidates.append((time_cost + lateral_cost + identity_cost, pending))
+            cost = self._pair_cost(direction, pending.source, arrival)
+            if cost is not None:
+                candidates.append((cost, pending))
         return None if not candidates else min(candidates, key=lambda item: item[0])[1]
+
+    def _pair_cost(
+        self,
+        direction: PassageDirection,
+        first: MotionEvidence,
+        second: MotionEvidence,
+    ) -> float | None:
+        if _direction_for(first) != direction or _direction_for(second) != direction:
+            return None
+        if first.camera_role == second.camera_role or first.state == second.state:
+            return None
+        approach, emerge = (
+            (first, second)
+            if first.state == "approach_handoff"
+            else (second, first)
+        )
+        if approach.state != "approach_handoff" or emerge.state != "emerge_handoff":
+            return None
+        delta_ms = emerge.timestamp_ms - approach.timestamp_ms
+        if not self.policy.minimum_transition_ms <= delta_ms <= self.policy.maximum_transition_ms:
+            return None
+        identity_cost = _identity_cost(approach, emerge)
+        if identity_cost is None:
+            return None
+        lateral_cost = _lateral_cost(
+            approach.doorway_position,
+            emerge.doorway_position,
+            self.policy.maximum_lateral_delta,
+        )
+        if lateral_cost is None:
+            return None
+        time_cost = delta_ms / self.policy.maximum_transition_ms
+        return time_cost + lateral_cost + identity_cost
 
     def _record_event(self, event: PassageEvent) -> None:
         """Append one finished event and keep the history bounded."""
@@ -1041,7 +1161,7 @@ class PassageReconciler:
             status="confirmed",
             timestamp_ms=arrival.timestamp_ms,
             identity_label=label,
-            confidence=min(pending.confidence, arrival.confidence),
+            confidence=min(source.confidence, arrival.confidence),
             reason="matched timestamped handoff evidence",
             source=source,
             arrival=arrival,
@@ -1114,6 +1234,97 @@ def _lateral_cost(
     if delta > maximum_delta:
         return None
     return delta / max(0.001, maximum_delta)
+
+
+def _minimum_cost_maximum_matching(
+    costs: Sequence[Sequence[float | None]],
+) -> list[tuple[int, int]]:
+    """Return maximum-cardinality, minimum-cost pairs for a tiny bipartite graph.
+
+    This is a unit-capacity min-cost-flow solver using Bellman-Ford augmenting
+    paths. Passage batches are normally only a few endpoints, so keeping this
+    dependency-free is both simpler and cheaper than pulling a numerical
+    assignment package into the passage layer.
+    """
+    left_count = len(costs)
+    right_count = max((len(row) for row in costs), default=0)
+    if left_count == 0 or right_count == 0:
+        return []
+
+    @dataclass(slots=True)
+    class Edge:
+        to: int
+        reverse: int
+        capacity: int
+        cost: float
+
+    source = 0
+    left_start = 1
+    right_start = left_start + left_count
+    sink = right_start + right_count
+    graph: list[list[Edge]] = [[] for _ in range(sink + 1)]
+
+    def add_edge(start: int, end: int, capacity: int, cost: float) -> int:
+        forward_index = len(graph[start])
+        reverse_index = len(graph[end])
+        graph[start].append(Edge(end, reverse_index, capacity, cost))
+        graph[end].append(Edge(start, forward_index, 0, -cost))
+        return forward_index
+
+    for left_index in range(left_count):
+        add_edge(source, left_start + left_index, 1, 0.0)
+    for right_index in range(right_count):
+        add_edge(right_start + right_index, sink, 1, 0.0)
+
+    pair_edges: dict[tuple[int, int], tuple[int, int]] = {}
+    for left_index, row in enumerate(costs):
+        for right_index, cost in enumerate(row):
+            if cost is None:
+                continue
+            node = left_start + left_index
+            edge_index = add_edge(node, right_start + right_index, 1, float(cost))
+            pair_edges[(left_index, right_index)] = (node, edge_index)
+
+    node_count = sink + 1
+    while True:
+        distance = [float("inf")] * node_count
+        previous_node = [-1] * node_count
+        previous_edge = [-1] * node_count
+        distance[source] = 0.0
+        for _ in range(node_count - 1):
+            changed = False
+            for node, edges in enumerate(graph):
+                if distance[node] == float("inf"):
+                    continue
+                for edge_index, edge in enumerate(edges):
+                    if edge.capacity <= 0:
+                        continue
+                    candidate = distance[node] + edge.cost
+                    if candidate + 1e-12 >= distance[edge.to]:
+                        continue
+                    distance[edge.to] = candidate
+                    previous_node[edge.to] = node
+                    previous_edge[edge.to] = edge_index
+                    changed = True
+            if not changed:
+                break
+        if previous_node[sink] < 0:
+            break
+
+        node = sink
+        while node != source:
+            start = previous_node[node]
+            edge_index = previous_edge[node]
+            edge = graph[start][edge_index]
+            edge.capacity -= 1
+            graph[node][edge.reverse].capacity += 1
+            node = start
+
+    return [
+        pair
+        for pair, (node, edge_index) in pair_edges.items()
+        if graph[node][edge_index].capacity == 0
+    ]
 
 
 def _evidence_payload(evidence: MotionEvidence) -> dict[str, object]:

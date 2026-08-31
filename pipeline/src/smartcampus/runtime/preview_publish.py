@@ -136,19 +136,31 @@ def _preview_color(snapshot: RecognitionSnapshot) -> tuple[int, int, int]:
         return (40, 40, 235)
     if snapshot.is_known:
         return (70, 220, 120)
-    if str(getattr(snapshot, "passage_identity_status", "")).casefold() == "provisional":
+    if _provisional_identity_label(snapshot) is not None:
         return (0, 255, 255)
     return (0, 190, 255)
 
 
+def _provisional_identity_label(snapshot: RecognitionSnapshot) -> str | None:
+    """Return one non-conflicting soft identity from passage/appearance cues."""
+    labels: set[str] = set()
+    if str(getattr(snapshot, "passage_identity_status", "")).casefold() == "provisional":
+        label = str(getattr(snapshot, "passage_identity_label", "") or "").strip()
+        if label:
+            labels.add(label)
+    if str(getattr(snapshot, "appearance_identity_status", "")).casefold() == "provisional":
+        label = str(getattr(snapshot, "appearance_identity_label", "") or "").strip()
+        if label:
+            labels.add(label)
+    return next(iter(labels)) if len(labels) == 1 else None
+
+
 def _preview_label(snapshot: RecognitionSnapshot) -> str | None:
-    """Return confirmed or explicitly marked passage-provisional identity."""
+    """Return confirmed identity or one explicitly marked provisional identity."""
     label = str(snapshot.label or "").strip()
     if snapshot.is_known and label:
         return label
-    if str(getattr(snapshot, "passage_identity_status", "")).casefold() != "provisional":
-        return None
-    provisional = str(getattr(snapshot, "passage_identity_label", "") or "").strip()
+    provisional = _provisional_identity_label(snapshot)
     return f"{provisional} ?" if provisional else None
 
 

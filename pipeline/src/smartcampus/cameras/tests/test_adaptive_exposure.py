@@ -7,7 +7,8 @@ import numpy as np
 
 from smartcampus.cameras.adaptive_exposure import (
     AdaptiveExposureController,
-    _weighted_quantile,
+    _linear_quantile,
+    _metering_regions,
 )
 from smartcampus.config import AdaptiveExposureConfig, CameraProfile
 
@@ -22,6 +23,37 @@ def _profile(**overrides: object) -> CameraProfile:
     config = AdaptiveExposureConfig(**values)
     return CameraProfile(
         uvc_controls={"exposure_time_absolute": 150},
+        adaptive_exposure=config,
+    )
+
+
+def _inside_profile(**overrides: object) -> CameraProfile:
+    config = AdaptiveExposureConfig(
+        enabled=True,
+        control_name="gain",
+        initial_exposure=0,
+        min_exposure=0,
+        max_exposure=100,
+        shutter_control_name="exposure_time_absolute",
+        min_shutter_exposure=1,
+        target_shutter_exposure=100,
+        extended_shutter_exposure=150,
+        max_shutter_exposure=200,
+        person_target_luma=120,
+        face_target_luma=120,
+        scene_target_luma=105,
+        deadband_luma=8,
+        update_interval_seconds=0.0,
+        multi_subject_quantile=0.35,
+        person_meter_percentile=55.0,
+        scene_meter_percentile=25.0,
+        control_response_offset=63.0,
+        post_write_settle_seconds=0.0,
+        **overrides,
+    )
+    return CameraProfile(
+        role="inside_cam",
+        uvc_controls={"gain": 0, "exposure_time_absolute": 100},
         adaptive_exposure=config,
     )
 
@@ -183,7 +215,7 @@ def test_stale_face_box_falls_back_to_current_person_head() -> None:
     snapshot = SimpleNamespace(
         bbox=(90, 20, 210, 195),
         face_bbox=(10, 10, 40, 40),
-        sample_age_frames=3,
+        face_age_frames=3,
     )
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(0, _profile(), setter=lambda *args: writes.append(args))
@@ -247,6 +279,7 @@ def test_subject_hold_mode_keeps_last_subject_setting_when_scene_empties() -> No
         _profile(
             metering_mode="subject_hold",
             face_target_luma=100,
+            person_target_luma=100,
             filter_speed=1.0,
             min_step_ratio=0.05,
             max_step_ratio=20.0,
@@ -258,7 +291,7 @@ def test_subject_hold_mode_keeps_last_subject_setting_when_scene_empties() -> No
     snapshot = SimpleNamespace(
         bbox=(100, 20, 220, 175),
         face_bbox=(130, 30, 190, 95),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(face, [snapshot], now=1.0)
@@ -277,7 +310,7 @@ def test_scene_metering_excludes_tracked_person_pixels() -> None:
     snapshot = SimpleNamespace(
         bbox=(70, 20, 230, 190),
         face_bbox=(120, 30, 180, 90),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
@@ -313,7 +346,7 @@ def test_subject_evidence_preempts_recent_scene_metering() -> None:
     snapshot = SimpleNamespace(
         bbox=(100, 40, 220, 230),
         face_bbox=(130, 50, 190, 120),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(bright_scene, [], now=1.0)
@@ -328,9 +361,9 @@ def test_subject_evidence_preempts_recent_scene_metering() -> None:
     assert subject_telemetry["adaptive_exposure_measured_luma"] == 35.0
 
 
-def test_weighted_subject_quantile_favors_darker_useful_subject() -> None:
-    assert _weighted_quantile([50.0, 140.0, 180.0], [10.0, 10.0, 10.0], 0.35) == 140.0
-    assert _weighted_quantile([50.0, 180.0], [30.0, 10.0], 0.35) == 50.0
+def test_subject_quantile_interpolates_instead_of_switching_winners() -> None:
+    assert _linear_quantile([50.0, 180.0], 0.5) == 115.0
+    assert _linear_quantile([50.0, 140.0, 180.0], 0.35) == 113.0
 
 
 def test_fast_profile_corrects_underexposure_in_one_command() -> None:
@@ -339,6 +372,7 @@ def test_fast_profile_corrects_underexposure_in_one_command() -> None:
         0,
         _profile(
             face_target_luma=140,
+            person_target_luma=140,
             filter_speed=1.0,
             min_step_ratio=0.05,
             max_step_ratio=20.0,
@@ -349,7 +383,7 @@ def test_fast_profile_corrects_underexposure_in_one_command() -> None:
     snapshot = SimpleNamespace(
         bbox=(80, 25, 200, 195),
         face_bbox=(110, 40, 170, 100),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(frame, [snapshot], now=1.0)
@@ -363,6 +397,7 @@ def test_calibrated_response_power_corrects_gamma_encoded_luma_in_one_command() 
     writes: list[tuple[int, str, int]] = []
     profile = _profile(
         face_target_luma=100,
+        person_target_luma=100,
         filter_speed=1.0,
         min_step_ratio=0.05,
         max_step_ratio=20.0,
@@ -374,7 +409,7 @@ def test_calibrated_response_power_corrects_gamma_encoded_luma_in_one_command() 
     snapshot = SimpleNamespace(
         bbox=(80, 25, 200, 195),
         face_bbox=(110, 40, 170, 100),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(frame, [snapshot], now=1.0)
@@ -396,6 +431,7 @@ def test_calibrated_zero_based_gain_offset_reaches_target_in_one_command() -> No
         target_shutter_exposure=80,
         max_shutter_exposure=80,
         face_target_luma=105,
+        person_target_luma=105,
         filter_speed=1.0,
         min_step_ratio=0.05,
         max_step_ratio=20.0,
@@ -407,7 +443,7 @@ def test_calibrated_zero_based_gain_offset_reaches_target_in_one_command() -> No
     snapshot = SimpleNamespace(
         bbox=(80, 25, 200, 195),
         face_bbox=(110, 40, 170, 100),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(frame, [snapshot], now=1.0)
@@ -625,7 +661,7 @@ def test_dark_face_local_highlights_do_not_force_darker_exposure() -> None:
     snapshot = SimpleNamespace(
         bbox=(80, 20, 220, 195),
         face_bbox=(110, 40, 170, 100),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     telemetry = controller.observe(frame, [snapshot], now=1.0)
@@ -668,7 +704,7 @@ def test_inside_subject_ignores_blown_window_but_face_clipping_still_wins() -> N
     snapshot = SimpleNamespace(
         bbox=(80, 20, 220, 195),
         face_bbox=(110, 40, 170, 100),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     dark_face = np.full((200, 300, 3), 255, dtype=np.uint8)
@@ -811,7 +847,7 @@ def test_firmware_low_light_does_not_enter_for_dark_face_in_bright_scene() -> No
     snapshot = SimpleNamespace(
         bbox=(80, 25, 200, 195),
         face_bbox=(110, 40, 170, 100),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     telemetry = controller.observe(frame, [snapshot], now=1.0)
@@ -1028,7 +1064,7 @@ def test_backlit_face_cannot_white_out_already_clipped_scene() -> None:
     snapshot = SimpleNamespace(
         bbox=(80, 25, 200, 195),
         face_bbox=(110, 40, 170, 110),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     telemetry = controller.observe(frame, [snapshot], now=1.0)
@@ -1067,7 +1103,7 @@ def test_indoor_clip_policy_shortens_shutter_even_when_face_roi_is_dark() -> Non
     snapshot = SimpleNamespace(
         bbox=(80, 25, 200, 195),
         face_bbox=(110, 40, 170, 100),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(frame, [snapshot], now=1.0)
@@ -1078,7 +1114,7 @@ def test_indoor_clip_policy_shortens_shutter_even_when_face_roi_is_dark() -> Non
     assert writes[0][2] < 150
 
 
-def test_face_presence_keeps_broad_subject_meter_separate_from_face_safety_crop() -> None:
+def test_face_crop_is_highest_priority_meter() -> None:
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
         0,
@@ -1094,15 +1130,16 @@ def test_face_presence_keeps_broad_subject_meter_separate_from_face_safety_crop(
     snapshot = SimpleNamespace(
         bbox=(80, 20, 220, 195),
         face_bbox=(130, 45, 170, 90),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     telemetry = controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
     controller.close()
 
     assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_measured_luma"] == 120.0
-    assert writes == []
+    assert telemetry["adaptive_exposure_measured_luma"] == 5.0
+    assert writes[0][2] > 150
 
 
 def test_moderately_dark_face_still_gets_bounded_correction() -> None:
@@ -1111,6 +1148,7 @@ def test_moderately_dark_face_still_gets_bounded_correction() -> None:
         0,
         _profile(
             face_target_luma=115,
+            person_target_luma=115,
             face_meter_percentile=45.0,
             filter_speed=1.0,
             max_step_ratio=2.0,
@@ -1122,7 +1160,7 @@ def test_moderately_dark_face_still_gets_bounded_correction() -> None:
     snapshot = SimpleNamespace(
         bbox=(80, 20, 220, 195),
         face_bbox=(100, 40, 200, 120),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(frame, [snapshot], now=1.0)
@@ -1178,6 +1216,7 @@ def test_fast_profile_uses_darkest_valid_subject() -> None:
         0,
         _profile(
             face_target_luma=140,
+            person_target_luma=140,
             filter_speed=1.0,
             min_step_ratio=0.05,
             max_step_ratio=20.0,
@@ -1192,12 +1231,12 @@ def test_fast_profile_uses_darkest_valid_subject() -> None:
         SimpleNamespace(
             bbox=(20, 20, 120, 195),
             face_bbox=(40, 40, 100, 100),
-            sample_age_frames=0,
+            face_age_frames=0,
         ),
         SimpleNamespace(
             bbox=(180, 20, 280, 195),
             face_bbox=(200, 40, 260, 100),
-            sample_age_frames=0,
+            face_age_frames=0,
         ),
     ]
 
@@ -1224,6 +1263,7 @@ def test_new_dark_face_bypasses_brighten_smoothing() -> None:
         0,
         _profile(
             face_target_luma=100,
+            person_target_luma=100,
             scene_target_luma=100,
             filter_speed=0.1,
             min_step_ratio=0.05,
@@ -1237,7 +1277,7 @@ def test_new_dark_face_bypasses_brighten_smoothing() -> None:
     snapshot = SimpleNamespace(
         bbox=(80, 20, 220, 175),
         face_bbox=(110, 35, 190, 115),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(neutral, [], now=1.0)
@@ -1270,7 +1310,7 @@ def test_sub_hardware_step_correction_holds_instead_of_pumping() -> None:
     assert writes == []
 
 
-def test_face_highlight_clipping_overrides_dark_midtone() -> None:
+def test_small_face_highlight_does_not_override_dark_face_midtone() -> None:
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
         0,
@@ -1283,11 +1323,11 @@ def test_face_highlight_clipping_overrides_dark_midtone() -> None:
         setter=lambda *args: writes.append(args),
     )
     frame = np.full((200, 300, 3), 45, dtype=np.uint8)
-    frame[60:100, 130:170] = 255
+    frame[75:85, 145:155] = 255
     snapshot = SimpleNamespace(
         bbox=(80, 20, 220, 195),
         face_bbox=(100, 40, 200, 120),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     telemetry = controller.observe(frame, [snapshot], now=1.0)
@@ -1295,23 +1335,25 @@ def test_face_highlight_clipping_overrides_dark_midtone() -> None:
     controller.close()
 
     assert telemetry["adaptive_exposure_highlight_luma"] == 255.0
-    assert telemetry["adaptive_exposure_clipped_fraction"] >= 0.06
-    assert writes[0][2] < 150
+    assert telemetry["adaptive_exposure_clipped_fraction"] < 0.20
+    assert telemetry["adaptive_exposure_measured_luma"] < 80.0
+    assert writes[0][2] > 150
 
 
-def test_mixed_people_keep_head_fallback_when_another_face_is_current() -> None:
+def test_face_tier_outranks_pose_and_generic_people() -> None:
     controller = AdaptiveExposureController(0, _profile(), setter=lambda *_args: None)
     frame = np.full((200, 320, 3), 100, dtype=np.uint8)
     snapshots = [
         SimpleNamespace(
             bbox=(20, 20, 130, 195),
             face_bbox=(45, 35, 105, 100),
-            sample_age_frames=0,
+            face_age_frames=0,
         ),
         SimpleNamespace(
             bbox=(180, 20, 300, 195),
             face_bbox=None,
-            sample_age_frames=0,
+            pose_keypoints=((240.0, 60.0, 0.9),),
+            face_age_frames=0,
         ),
     ]
 
@@ -1319,23 +1361,91 @@ def test_mixed_people_keep_head_fallback_when_another_face_is_current() -> None:
     controller.close()
 
     assert telemetry["adaptive_exposure_source"] == "face"
+    assert telemetry["adaptive_exposure_roi_count"] == 1
+
+
+def test_pose_tier_outranks_generic_person() -> None:
+    profile = _profile(
+        face_target_luma=120,
+        person_target_luma=120,
+        multi_subject_quantile=0.35,
+        post_write_settle_seconds=0.0,
+    )
+    frame = np.full((220, 420, 3), 100, dtype=np.uint8)
+    frame[20:90, 40:120] = 60
+    frame[20:90, 235:365] = 180
+    snapshots = [
+        SimpleNamespace(
+            bbox=(20, 20, 140, 210),
+            face_bbox=None,
+            pose_keypoints=None,
+            face_age_frames=0,
+        ),
+        SimpleNamespace(
+            bbox=(190, 20, 410, 210),
+            face_bbox=None,
+            pose_keypoints=((300.0, 70.0, 0.9),),
+            face_age_frames=0,
+        ),
+    ]
+
+    controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)
+    telemetry = controller.observe(frame, snapshots, now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "pose"
+    assert telemetry["adaptive_exposure_roi_count"] == 1
+    assert float(telemetry["adaptive_exposure_measured_luma"]) > 150.0
+
+
+def test_generic_person_tier_biases_toward_darker_subject() -> None:
+    profile = _profile(
+        person_target_luma=120,
+        multi_subject_quantile=0.35,
+        post_write_settle_seconds=0.0,
+    )
+    frame = np.full((220, 420, 3), 100, dtype=np.uint8)
+    frame[20:90, 40:120] = 60
+    frame[20:90, 235:365] = 180
+    snapshots = [
+        SimpleNamespace(
+            bbox=(20, 20, 140, 210),
+            face_bbox=None,
+            pose_keypoints=None,
+            face_age_frames=0,
+        ),
+        SimpleNamespace(
+            bbox=(190, 20, 410, 210),
+            face_bbox=None,
+            pose_keypoints=None,
+            face_age_frames=0,
+        ),
+    ]
+
+    controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)
+    telemetry = controller.observe(frame, snapshots, now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "person"
     assert telemetry["adaptive_exposure_roi_count"] == 2
+    measured = float(telemetry["adaptive_exposure_measured_luma"])
+    assert 85.0 < measured < 120.0
 
 
-def test_projected_face_prior_remains_face_priority_after_identity_sample_stales() -> None:
+def test_cached_face_does_not_outrank_current_person_meter() -> None:
     controller = AdaptiveExposureController(0, _profile(), setter=lambda *_args: None)
     frame = np.full((220, 340, 3), 80, dtype=np.uint8)
     snapshot = SimpleNamespace(
         bbox=(150, 20, 310, 210),
-        face_bbox=(45, 35, 105, 100),
-        metering_face_bbox=(180, 35, 260, 105),
-        sample_age_frames=20,
+        face_bbox=(180, 35, 260, 105),
+        face_age_frames=20,
+        pose_direction="FRONT",
     )
 
     telemetry = controller.observe(frame, [snapshot], now=1.0)
     controller.close()
 
-    assert telemetry["adaptive_exposure_source"] == "face"
+    assert telemetry["adaptive_exposure_source"] == "person"
     assert telemetry["adaptive_exposure_roi_count"] == 1
 
 
@@ -1423,7 +1533,7 @@ def test_shutter_reversal_waits_for_sustained_evidence_after_clip_darken() -> No
     snapshot = SimpleNamespace(
         bbox=(20, 10, 140, 115),
         face_bbox=(50, 20, 110, 80),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(np.full((120, 160, 3), 40, dtype=np.uint8), [snapshot], now=1.0)
@@ -1522,7 +1632,7 @@ def test_dark_face_restores_cadence_safe_shutter_in_one_write() -> None:
     snapshot = SimpleNamespace(
         bbox=(30, 10, 130, 115),
         face_bbox=(50, 20, 110, 80),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(np.full((120, 160, 3), 25, dtype=np.uint8), [snapshot], now=1.0)
@@ -1554,7 +1664,7 @@ def test_dark_face_can_restore_shutter_gradually_without_brightness_flash() -> N
     snapshot = SimpleNamespace(
         bbox=(30, 10, 130, 115),
         face_bbox=(50, 20, 110, 80),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(np.full((120, 160, 3), 25, dtype=np.uint8), [snapshot], now=1.0)
@@ -1564,7 +1674,7 @@ def test_dark_face_can_restore_shutter_gradually_without_brightness_flash() -> N
     assert writes == [(0, "exposure_time_absolute", 7)]
 
 
-def test_clipped_face_shortens_shutter_at_minimum_gain() -> None:
+def test_genuinely_bright_clipped_face_shortens_shutter_at_minimum_gain() -> None:
     writes: list[tuple[int, str, int]] = []
     profile = _profile(
         control_name="gain",
@@ -1582,19 +1692,21 @@ def test_clipped_face_shortens_shutter_at_minimum_gain() -> None:
     )
     profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 150}
     controller = AdaptiveExposureController(0, profile, setter=lambda *args: writes.append(args))
-    frame = np.full((120, 160, 3), 45, dtype=np.uint8)
+    frame = np.full((120, 160, 3), 180, dtype=np.uint8)
     frame[35:65, 70:100] = 255
     snapshot = SimpleNamespace(
         bbox=(30, 10, 130, 115),
         face_bbox=(50, 20, 110, 80),
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     controller.observe(frame, [snapshot], now=1.0)
     _wait_for_write(writes)
     controller.close()
 
-    assert writes == [(0, "exposure_time_absolute", 122)]
+    assert writes
+    assert writes[0][1] == "exposure_time_absolute"
+    assert writes[0][2] < 150
 
 
 def test_bright_pixels_in_person_box_are_not_treated_as_clipped_face() -> None:
@@ -1621,7 +1733,7 @@ def test_bright_pixels_in_person_box_are_not_treated_as_clipped_face() -> None:
     snapshot = SimpleNamespace(
         bbox=(30, 10, 130, 115),
         face_bbox=None,
-        sample_age_frames=0,
+        face_age_frames=0,
     )
 
     telemetry = controller.observe(frame, [snapshot], now=1.0)
@@ -1668,7 +1780,81 @@ def test_missing_pose_keypoints_falls_back_to_face_box() -> None:
     assert telemetry["adaptive_exposure_measured_luma"] < 120
 
 
-def test_pose_only_subject_uses_broad_head_fallback() -> None:
+def test_pose_priority_reflects_current_frame_only() -> None:
+    frame = np.full((200, 300, 3), 120, dtype=np.uint8)
+    controller = AdaptiveExposureController(
+        0,
+        _profile(subject_hold_seconds=2.0, post_write_settle_seconds=0.0),
+        setter=lambda *_args: None,
+    )
+    with_pose = SimpleNamespace(
+        track_id=7,
+        bbox=(80, 25, 200, 195),
+        face_bbox=None,
+        pose_keypoints=((150.0, 100.0, 0.9),),
+    )
+    without_pose = SimpleNamespace(
+        track_id=7,
+        bbox=(80, 25, 200, 195),
+        face_bbox=None,
+        pose_keypoints=None,
+    )
+
+    first = controller.observe(frame, [with_pose], now=1.0)
+    dropout = controller.observe(frame, [without_pose], now=2.5)
+    controller.close()
+
+    assert first["adaptive_exposure_source"] == "pose"
+    assert dropout["adaptive_exposure_source"] == "person"
+
+
+def test_pose_priority_drops_immediately_when_track_disappears() -> None:
+    frame = np.full((200, 300, 3), 120, dtype=np.uint8)
+    controller = AdaptiveExposureController(
+        0,
+        _profile(subject_hold_seconds=2.0, post_write_settle_seconds=0.0),
+        setter=lambda *_args: None,
+    )
+    posed = SimpleNamespace(
+        track_id=7,
+        bbox=(80, 25, 200, 195),
+        face_bbox=None,
+        pose_keypoints=((150.0, 100.0, 0.9),),
+    )
+    replacement = SimpleNamespace(
+        track_id=8,
+        bbox=(80, 25, 200, 195),
+        face_bbox=None,
+        pose_keypoints=None,
+    )
+
+    controller.observe(frame, [posed], now=1.0)
+    telemetry = controller.observe(frame, [replacement], now=1.2)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "person"
+
+
+def test_shutter_only_move_reports_actual_control_direction() -> None:
+    frame = np.full((200, 300, 3), 50, dtype=np.uint8)
+    snapshot = SimpleNamespace(bbox=(80, 25, 200, 195), face_bbox=None)
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _profile(post_write_settle_seconds=0.0),
+        setter=lambda *args: writes.append(args),
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert writes[0][1] == "exposure_time_absolute"
+    assert writes[0][2] > 150
+    assert telemetry["adaptive_exposure_control_direction"] == "brighter"
+
+
+def test_pose_only_subject_uses_broad_head_pose_tier() -> None:
     frame = np.full((200, 300, 3), 245, dtype=np.uint8)
     frame[25:90, 103:177] = 80
     frame[92:108, 144:156] = 10
@@ -1684,7 +1870,7 @@ def test_pose_only_subject_uses_broad_head_fallback() -> None:
     _wait_for_write(writes)
     controller.close()
 
-    assert telemetry["adaptive_exposure_source"] == "person"
+    assert telemetry["adaptive_exposure_source"] == "pose"
     assert 70 < telemetry["adaptive_exposure_measured_luma"] < 100
 
 
@@ -1720,3 +1906,111 @@ def test_underexposed_scene_with_highlight_bloom_never_inverts_to_darker() -> No
     assert telemetry["adaptive_exposure_source"] == "scene"
     assert telemetry["adaptive_exposure_measured_luma"] < 105.0
     assert telemetry["adaptive_exposure_control_direction"] != "darker"
+
+
+def test_inside_controller_corrects_each_fresh_frame_directly() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _inside_profile(),
+        setter=lambda *args: writes.append(args),
+    )
+    dark = np.full((120, 160, 3), 50, dtype=np.uint8)
+
+    first = controller.observe(dark, [], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert first["adaptive_exposure_decision"] == "brighten_shutter"
+    assert first["adaptive_exposure_measurement_samples"] == 1
+    assert writes == [(0, "exposure_time_absolute", 112)]
+
+
+def test_inside_controller_uses_only_the_new_postwrite_frame() -> None:
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        _inside_profile(),
+        setter=lambda *args: writes.append(args),
+    )
+    dark = np.full((120, 160, 3), 50, dtype=np.uint8)
+    bright = np.full((120, 160, 3), 220, dtype=np.uint8)
+
+    controller.observe(dark, [], now=1.0)
+    _wait_for_write(writes)
+
+    # Once the write is settled, the next frame is the whole feedback signal.
+    telemetry = controller.observe(bright, [], now=2.0)
+    _wait_for_write(writes, count=2)
+    controller.close()
+
+    assert len(writes) == 2
+    assert telemetry["adaptive_exposure_measurement_samples"] == 1
+    assert telemetry["adaptive_exposure_decision"] == "darken_shutter"
+
+
+def test_inside_controller_bounds_each_shutter_step_to_twelve_percent() -> None:
+    controller = AdaptiveExposureController(0, _inside_profile(), setter=lambda *_args: None)
+
+    brighter, _, _ = controller._inside_control_commands(40.0, 120.0, 1)
+    darker, _, _ = controller._inside_control_commands(240.0, 120.0, -1)
+    controller.close()
+
+    assert brighter == (("exposure_time_absolute", 112),)
+    assert darker == (("exposure_time_absolute", 88),)
+
+
+def test_inside_controller_uses_gain_only_after_normal_shutter_range() -> None:
+    profile = _inside_profile()
+    profile.uvc_controls["exposure_time_absolute"] = 150
+    controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)
+
+    commands, requested, decision = controller._inside_control_commands(60.0, 120.0, 1)
+    controller.close()
+
+    assert commands == (("gain", 8),)
+    assert requested == 8
+    assert decision == "brighten_gain"
+
+
+def test_inside_stale_projected_face_does_not_own_metering_tier() -> None:
+    controller = AdaptiveExposureController(0, _inside_profile(), setter=lambda *_args: None)
+    frame = np.full((200, 300, 3), 120, dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        track_id=7,
+        bbox=(80, 25, 200, 195),
+        face_bbox=(110, 40, 170, 100),
+        face_age_frames=31,
+        pose_keypoints=None,
+        pose_direction="FRONT",
+    )
+
+    source, _regions = _metering_regions(
+        frame.shape,
+        [snapshot],
+        controller.config,
+    )
+    controller.close()
+
+    assert source == "person"
+
+
+def test_inside_priority_is_face_then_pose_then_person_then_scene() -> None:
+    config = _inside_profile().adaptive_exposure
+    shape = (200, 300, 3)
+    person = SimpleNamespace(bbox=(80, 25, 200, 195), face_bbox=None, pose_keypoints=None)
+    posed = SimpleNamespace(
+        bbox=(80, 25, 200, 195),
+        face_bbox=None,
+        pose_keypoints=((150.0, 100.0, 0.9),),
+    )
+    faced = SimpleNamespace(
+        bbox=(80, 25, 200, 195),
+        face_bbox=(110, 40, 170, 100),
+        pose_keypoints=((150.0, 100.0, 0.9),),
+    )
+
+    assert _metering_regions(shape, [], config)[0] == "scene"
+    assert _metering_regions(shape, [person], config)[0] == "person"
+    assert _metering_regions(shape, [posed], config)[0] == "pose"
+    assert _metering_regions(shape, [faced], config)[0] == "face"

@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+import numpy as np
+
+from smartcampus.runtime.appearance_identity import AppearanceIdentityRecovery
+from smartcampus.types import PersonTrack
+
+
+BOX = (100, 50, 220, 350)
+
+
+def _track(track_id: int, bbox: tuple[int, int, int, int] = BOX) -> PersonTrack:
+    return PersonTrack(
+        track_id=track_id,
+        bbox=bbox,
+        confidence=0.95,
+        class_id=0,
+        class_name="person",
+    )
+
+
+def _frame(
+    colors: tuple[tuple[int, int, int], ...],
+    bbox: tuple[int, int, int, int] = BOX,
+) -> np.ndarray:
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    x1, y1, x2, y2 = bbox
+    height = y2 - y1
+    for index, color in enumerate(colors):
+        band_top = y1 + index * height // len(colors)
+        band_bottom = y1 + (index + 1) * height // len(colors)
+        frame[band_top:band_bottom, x1:x2] = color
+    # A small stable texture makes the pixel cue useful as well as the color cue.
+    for y in range(y1, y2, 16):
+        stripe = frame[y : y + 3, x1:x2].astype(np.int16) + 25
+        frame[y : y + 3, x1:x2] = np.clip(stripe, 0, 255).astype(np.uint8)
+    return frame
+
+
+ALICE = ((20, 30, 220), (30, 180, 30), (180, 40, 40))
+BOB = ((180, 180, 20), (180, 20, 180), (20, 180, 180))
+
+
+def _retire(
+    recovery: AppearanceIdentityRecovery,
+    *,
+    track_id: int,
+    label: str,
+    frame: np.ndarray,
+    bbox: tuple[int, int, int, int] = BOX,
+    timestamp_ms: float = 100.0,
+) -> None:
+    track = _track(track_id, bbox)
+    recovery.note_active_tracks({track_id}, timestamp_ms=0.0)
+    recovery.remember_verified(track, frame, timestamp_ms=0.0)
+    recovery.retire_verified(
+        track_id=track_id,
+        label=label,
+        bbox=bbox,
+        timestamp_ms=timestamp_ms,
+    )
+
+
+def test_recovers_same_fixed_camera_appearance_as_provisional_link() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE))
+
+    replacement_box = (104, 52, 224, 352)
+    replacement = _track(8, replacement_box)
+    recovery.note_active_tracks({8}, timestamp_ms=180.0)
+    link = recovery.recover(
+        replacement,
+        _frame(ALICE, replacement_box),
+        timestamp_ms=180.0,
+        blocked_labels=set(),
+    )
+
+    assert link is not None
+    assert link.label == "Alice"
+    assert link.source_track_id == 7
+    assert link.confidence >= 0.86
+
+
+def test_rejects_different_body_appearance() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE))
+
+    recovery.note_active_tracks({8}, timestamp_ms=180.0)
+    assert (
+        recovery.recover(
+            _track(8),
+            _frame(BOB),
+            timestamp_ms=180.0,
+            blocked_labels=set(),
+        )
+        is None
+    )
+
+
+def test_does_not_reuse_label_that_is_still_verified_on_an_active_track() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE))
+
+    recovery.note_active_tracks({8}, timestamp_ms=180.0)
+    assert (
+        recovery.recover(
+            _track(8),
+            _frame(ALICE),
+            timestamp_ms=180.0,
+            blocked_labels={"Alice"},
+        )
+        is None
+    )
+
+
+def test_rejects_appearance_match_when_two_labels_are_equally_plausible() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    appearance = _frame(ALICE)
+    _retire(recovery, track_id=7, label="Alice", frame=appearance)
+    _retire(recovery, track_id=9, label="Carol", frame=appearance, timestamp_ms=110.0)
+
+    recovery.note_active_tracks({8}, timestamp_ms=180.0)
+    assert (
+        recovery.recover(
+            _track(8),
+            appearance,
+            timestamp_ms=180.0,
+            blocked_labels=set(),
+        )
+        is None
+    )
+
+
+def test_soft_link_expires_and_never_becomes_a_hard_identity_inside_recovery() -> None:
+    recovery = AppearanceIdentityRecovery(enabled=True)
+    _retire(recovery, track_id=7, label="Alice", frame=_frame(ALICE))
+    recovery.note_active_tracks({8}, timestamp_ms=180.0)
+    link = recovery.recover(
+        _track(8),
+        _frame(ALICE),
+        timestamp_ms=180.0,
+        blocked_labels=set(),
+    )
+    assert link is not None
+    assert recovery.link(8, timestamp_ms=2_600.0) is not None
+    assert recovery.link(8, timestamp_ms=2_700.0) is None
+

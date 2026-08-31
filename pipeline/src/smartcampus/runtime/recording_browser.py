@@ -964,11 +964,25 @@ class RecordingLibrary:
                 passage_identity if isinstance(passage_identity, Mapping) else {}
             )
             passage_label = str(passage_identity.get("label") or "").strip()
-            is_provisional = (
-                not is_known
-                and bool(passage_label)
-                and str(passage_identity.get("status") or "").casefold() == "provisional"
+            appearance_identity = track.get("appearance_identity")
+            appearance_identity = (
+                appearance_identity if isinstance(appearance_identity, Mapping) else {}
             )
+            appearance_label = str(appearance_identity.get("label") or "").strip()
+            provisional_labels = {
+                label
+                for label, status in (
+                    (passage_label, passage_identity.get("status")),
+                    (appearance_label, appearance_identity.get("status")),
+                )
+                if label and str(status or "").casefold() == "provisional"
+            }
+            provisional_label = (
+                next(iter(provisional_labels))
+                if not is_known and len(provisional_labels) == 1
+                else ""
+            )
+            is_provisional = bool(provisional_label)
 
             is_spoof = str(track.get("pad_status") or "").casefold() == "spoof"
             color = (
@@ -1031,7 +1045,7 @@ class RecordingLibrary:
             if is_known:
                 label = known_label
             elif is_provisional:
-                label = f"{passage_label} ?"
+                label = f"{provisional_label} ?"
             else:
                 continue
             x1, y1, _x2, _y2 = scaled_bbox

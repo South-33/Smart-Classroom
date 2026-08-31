@@ -17,10 +17,10 @@ from ..config import AdaptiveExposureConfig, CameraProfile
 class ExposureTrack(Protocol):
     bbox: tuple[int, int, int, int]
     face_bbox: tuple[int, int, int, int] | None
+    pose_keypoints: Sequence[Sequence[float]] | None
+    face_age_frames: int | None
 
 logger = logging.getLogger(__name__)
-
-
 
 @dataclass(slots=True)
 class ExposureTelemetry:
@@ -29,8 +29,11 @@ class ExposureTelemetry:
     control_name: str | None = None
     shutter_control_name: str | None = None
     source: str = "idle"
+    raw_measured_luma: float | None = None
     measured_luma: float | None = None
     target_luma: float | None = None
+    measurement_samples: int = 0
+    decision: str = "hold"
     exposure: int | None = None
     requested_exposure: int | None = None
     shutter_exposure: int | None = None
@@ -58,13 +61,11 @@ class ExposureTelemetry:
 @dataclass(frozen=True, slots=True)
 class _MeteringRegion:
     bbox: tuple[int, int, int, int]
-    weight_scale: float = 1.0
 
 
 @dataclass(frozen=True, slots=True)
 class _RegionSample:
     measured_luma: float
-    area_weight: float
     clipped_fraction: float
     highlight_luma: float
 
@@ -84,6 +85,7 @@ class AdaptiveExposureController:
     ) -> None:
         self.camera_index = int(camera_index)
         self.config = profile.adaptive_exposure
+        self._inside_policy = str(profile.role).strip().lower() == "inside_cam"
         self._enabled = bool(self.config.enabled)
         self._clock = clock
         self._setter = setter or _set_uvc_control
@@ -257,8 +259,18 @@ class AdaptiveExposureController:
         previous_source = self._last_source
         if self.config.metering_mode == "scene":
             source, regions = "scene", []
+        elif self._inside_policy:
+            source, regions = _metering_regions(
+                frame.shape,
+                snapshots,
+                self.config,
+            )
         else:
-            source, regions = _metering_regions(frame.shape, snapshots, self.config)
+            source, regions = _metering_regions(
+                frame.shape,
+                snapshots,
+                self.config,
+            )
         if regions:
             # Refresh subject presence on every AI observation even when the
             # slower UVC metering cadence suppresses this particular update.
@@ -285,34 +297,40 @@ class AdaptiveExposureController:
         self._last_metered_at = current_time
 
         if not regions:
-            hold_subject = (
-                self.config.metering_mode == "subject_hold"
-                and self._has_subject_metering
-            )
-            if hold_subject or (
-                current_time - self._last_subject_at < self.config.subject_hold_seconds
-            ):
-                self._last_source = "subject_hold"
-                self._prev_luma_source = "subject_hold"
-                with self._lock:
-                    self._telemetry.source = "subject_hold"
-                return
-            source = "scene"
+            if self._inside_policy:
+                source = "scene"
+            else:
+                hold_subject = (
+                    self.config.metering_mode == "subject_hold"
+                    and self._has_subject_metering
+                )
+                if hold_subject or (
+                    current_time - self._last_subject_at < self.config.subject_hold_seconds
+                ):
+                    self._last_source = "subject_hold"
+                    self._prev_luma_source = "subject_hold"
+                    with self._lock:
+                        self._telemetry.source = "subject_hold"
+                    return
+                source = "scene"
 
         subject_transition = (
-            source in {"face", "person"}
+            source in {"face", "pose", "person"}
             and previous_source in {"scene", "idle", "subject_hold"}
         )
         self._last_source = source
 
-        # Face presence changes the safety information, not the ordinary
-        # brightness statistic. Both face/person states meter the same broad
-        # tracked subject region with the same percentile.
+        # The indoor ladder changes where we meter as evidence improves, but
+        # pose/face/person all share one normal subject target so source
+        # promotion does not also change the requested brightness.
         meter_percentile = (
             self.config.scene_meter_percentile
             if source == "scene"
+            else self.config.face_meter_percentile
+            if source == "face"
             else self.config.person_meter_percentile
         )
+        region_samples: list[tuple[_MeteringRegion, _RegionSample]] = []
         if source == "scene":
             scene_sample = _scene_sample_stats(
                 frame,
@@ -321,55 +339,56 @@ class AdaptiveExposureController:
             )
             samples = [] if scene_sample is None else [scene_sample]
         else:
-            samples = [
-                _region_sample_stats(
+            for region in regions:
+                sample = _region_sample_stats(
                     frame,
                     region.bbox,
                     meter_percentile,
                     gaussian_weighted=True,
                     gaussian_sigma=0.45,
-                    weight_scale=region.weight_scale,
                 )
-                for region in regions
-            ]
-        samples = [sample for sample in samples if sample is not None]
+                if sample is not None:
+                    region_samples.append((region, sample))
+            samples = [sample for _region, sample in region_samples]
         if not samples:
             return
-        if source in {"face", "person"}:
+        if source in {"face", "pose", "person"}:
             self._has_subject_metering = True
 
         lumas = [sample.measured_luma for sample in samples]
-        weights = [sample.area_weight for sample in samples]
-        raw_measured_luma = _weighted_quantile(
-            lumas,
-            weights,
-            self.config.multi_subject_quantile,
-        )
-        clipped_fraction = sum(
-            sample.clipped_fraction * sample.area_weight for sample in samples
-        ) / max(1.0, sum(weights))
-        highlight_luma = _weighted_quantile(
+        # Indoors we care about the darker useful subject when several people
+        # are visible. A fixed quantile over all ROIs is stable across tracker
+        # IDs because no individual track owns the exposure loop.
+        raw_measured_luma = _linear_quantile(lumas, self.config.multi_subject_quantile)
+        clipped_fraction = float(np.mean([sample.clipped_fraction for sample in samples]))
+        highlight_luma = _linear_quantile(
             [sample.highlight_luma for sample in samples],
-            weights,
             0.75,
         )
+        if self._inside_policy:
+            self._update_inside_control(
+                frame=frame,
+                source=source,
+                samples=samples,
+                raw_measured_luma=raw_measured_luma,
+                clipped_fraction=clipped_fraction,
+                highlight_luma=highlight_luma,
+            )
+            return
+
         face_safety_luma: float | None = None
-        if source in {"face", "person"}:
+        if source in {"face", "pose", "person"}:
             face_samples = _face_safety_samples(frame, snapshots, self.config)
             if face_samples:
-                face_weights = [sample.area_weight for sample in face_samples]
-                face_safety_luma = _weighted_quantile(
+                face_safety_luma = _linear_quantile(
                     [sample.measured_luma for sample in face_samples],
-                    face_weights,
                     self.config.multi_subject_quantile,
                 )
-                clipped_fraction = sum(
-                    sample.clipped_fraction * sample.area_weight
-                    for sample in face_samples
-                ) / max(1.0, sum(face_weights))
-                highlight_luma = _weighted_quantile(
+                clipped_fraction = float(
+                    np.mean([sample.clipped_fraction for sample in face_samples])
+                )
+                highlight_luma = _linear_quantile(
                     [sample.highlight_luma for sample in face_samples],
-                    face_weights,
                     0.75,
                 )
             else:
@@ -378,13 +397,16 @@ class AdaptiveExposureController:
                 clipped_fraction = 0.0
         target_luma = {
             "face": self.config.face_target_luma,
+            "pose": self.config.person_target_luma,
             "person": self.config.person_target_luma,
             "scene": self.config.scene_target_luma,
         }[source]
 
-        urgent_darken = (
-            source == "face"
+        subject_clipped = (
+            source in {"face", "pose", "person"}
             and face_safety_luma is not None
+            and raw_measured_luma
+            >= target_luma - self.config.deadband_luma
             and _face_clipping_requires_darken(
                 face_safety_luma,
                 self.config.face_target_luma,
@@ -393,18 +415,18 @@ class AdaptiveExposureController:
                 self.config.deadband_luma,
             )
         )
+        urgent_darken = subject_clipped
         measured_luma = raw_measured_luma
-        # Face availability changes much faster than room lighting. Treat
-        # face/person as one subject signal so a transient face detection does
-        # not reset the exposure filter. Only a truly clipped face bypasses it.
-        smoothing_source = "subject" if source in {"face", "person"} else source
+        # Person/pose/face are one continuous subject signal. Promotion changes
+        # the ROI quality, not the temporal filter identity.
+        smoothing_source = "subject" if source in {"face", "pose", "person"} else source
         if (
             not subject_transition
             and not urgent_darken
             and self._prev_luma_source == smoothing_source
             and self._prev_measured_luma is not None
         ):
-            current_weight = 0.45 if source in {"face", "person"} else 0.65
+            current_weight = 0.45 if source in {"face", "pose", "person"} else 0.65
             measured_luma = (
                 current_weight * raw_measured_luma
                 + (1.0 - current_weight) * self._prev_measured_luma
@@ -433,7 +455,7 @@ class AdaptiveExposureController:
             source,
             subject_transition=subject_transition,
             highlight_luma=highlight_luma,
-            clip_measured_luma=face_safety_luma,
+            subject_clipped=subject_clipped,
             now=current_time,
         )
         commands, requested = self._control_commands(
@@ -443,17 +465,7 @@ class AdaptiveExposureController:
             target_luma=target_luma,
             scene_luma=scene_luma,
             scene_clipped_fraction=scene_clipped_fraction,
-            subject_clipped=(
-                source == "face"
-                and face_safety_luma is not None
-                and _face_clipping_requires_darken(
-                    face_safety_luma,
-                    self.config.face_target_luma,
-                    clipped_fraction,
-                    self.config.subject_clip_hard_fraction,
-                    self.config.deadband_luma,
-                )
-            ),
+            subject_clipped=subject_clipped,
             highlight_luma=highlight_luma,
             now=current_time,
         )
@@ -469,16 +481,207 @@ class AdaptiveExposureController:
             self._telemetry.scene_clipped_fraction = round(scene_clipped_fraction, 4)
             self._telemetry.requested_exposure = requested
             self._telemetry.shutter_exposure = self._shutter_exposure
-            self._telemetry.control_direction = (
-                "brighter"
-                if requested > self._exposure
-                else "darker"
-                if requested < self._exposure
-                else "hold"
-            )
+            self._telemetry.control_direction = self._command_direction(commands, requested)
             self._telemetry.stale_frames = self._stale_frames
         if commands:
             self._queue_latest(commands)
+
+    def _inside_measurement(
+        self,
+        raw_luma: float,
+        target_luma: float,
+    ) -> tuple[float, int, str]:
+        """Compare the newest settled frame directly with the active target."""
+        measured = float(raw_luma)
+        error = target_luma - measured
+        if error > self.config.deadband_luma:
+            return measured, 1, "underexposed"
+        if error < -self.config.deadband_luma:
+            return measured, -1, "overexposed"
+        return measured, 0, "deadband"
+
+    def _inside_control_commands(
+        self,
+        measured_luma: float,
+        target_luma: float,
+        direction: int,
+    ) -> tuple[tuple[tuple[str, int], ...], int, str]:
+        """One bounded indoor shutter/gain controller.
+
+        The ELP response is monotonic and fast. The difficult part is noisy
+        evidence selection, so this controller deliberately does not predict a
+        final answer in one jump. It makes one bounded actuator move, clears
+        old measurements, then waits for fresh post-write evidence.
+        """
+        if direction == 0 or self._shutter_control_name is None:
+            return (), self._exposure, "hold"
+
+        raw_ratio = target_luma / max(8.0, measured_luma)
+        # Half of the proportional error is enough to converge quickly while
+        # preventing a single correction from visibly jumping the image.
+        ratio = 1.0 + 0.5 * (raw_ratio - 1.0)
+        ratio = max(0.88, min(1.12, ratio))
+        if direction > 0:
+            ratio = max(1.0, ratio)
+        else:
+            ratio = min(1.0, ratio)
+
+        shutter = self._shutter_exposure
+        gain = self._exposure
+        offset = max(0.0, float(self.config.control_response_offset))
+
+        def shutter_target(upper: int | None = None) -> int:
+            scaled = shutter * ratio
+            # Keep exact ratio caps exact despite binary float noise. Without
+            # the tiny tolerance, 100 * 1.12 can become 112.00000000000001
+            # and ceil to 113.
+            quantized = (
+                math.ceil(scaled - 1e-9)
+                if direction > 0
+                else math.floor(scaled + 1e-9)
+            )
+            minimum_change = max(2, round(max(1, shutter) * self.config.min_change_ratio))
+            if abs(quantized - shutter) < minimum_change:
+                quantized = shutter + (minimum_change if direction > 0 else -minimum_change)
+            return _clamp_int(
+                quantized,
+                self._min_shutter_exposure,
+                self._max_shutter_exposure if upper is None else upper,
+            )
+
+        def gain_target() -> int:
+            effective = max(1.0, gain + offset)
+            scaled = (effective * ratio) - offset
+            quantized = math.ceil(scaled) if direction > 0 else math.floor(scaled)
+            minimum_change = max(1, round(max(1.0, effective) * self.config.min_change_ratio))
+            if abs(quantized - gain) < minimum_change:
+                quantized = gain + (minimum_change if direction > 0 else -minimum_change)
+            return _clamp_int(quantized, self._min_exposure, self._max_exposure)
+
+        if direction > 0:
+            if shutter < self._extended_shutter_exposure:
+                target = shutter_target(self._extended_shutter_exposure)
+                if target != shutter:
+                    return ((self._shutter_control_name, target),), gain, "brighten_shutter"
+            if gain < self._max_exposure:
+                target = gain_target()
+                if target != gain:
+                    return ((self.config.control_name, target),), target, "brighten_gain"
+            if shutter < self._max_shutter_exposure:
+                target = shutter_target()
+                if target != shutter:
+                    return ((self._shutter_control_name, target),), gain, "brighten_emergency_shutter"
+        else:
+            # Reverse the brightening ladder so emergency shutter is removed
+            # first, then gain, then normal shutter.
+            if shutter > self._extended_shutter_exposure:
+                target = shutter_target()
+                target = max(self._extended_shutter_exposure, target)
+                if target != shutter:
+                    return ((self._shutter_control_name, target),), gain, "darken_emergency_shutter"
+            if gain > self._min_exposure:
+                target = gain_target()
+                if target != gain:
+                    return ((self.config.control_name, target),), target, "darken_gain"
+            if shutter > self._min_shutter_exposure:
+                target = shutter_target()
+                if target != shutter:
+                    return ((self._shutter_control_name, target),), gain, "darken_shutter"
+        return (), gain, "endpoint"
+
+    def _update_inside_control(
+        self,
+        *,
+        frame: np.ndarray,
+        source: str,
+        samples: Sequence[_RegionSample],
+        raw_measured_luma: float,
+        clipped_fraction: float,
+        highlight_luma: float,
+    ) -> None:
+        target_luma = (
+            self.config.scene_target_luma
+            if source == "scene"
+            else self.config.face_target_luma
+            if source == "face"
+            else self.config.person_target_luma
+        )
+        measured_luma, direction, decision = self._inside_measurement(
+            raw_measured_luma,
+            target_luma,
+        )
+        commands, requested, actuator_decision = self._inside_control_commands(
+            measured_luma,
+            target_luma,
+            direction,
+        )
+        if direction == 0:
+            actuator_decision = decision
+
+        scene_sample = _region_sample_stats(
+            frame,
+            _scene_region(frame.shape),
+            self.config.scene_meter_percentile,
+        )
+        scene_luma = measured_luma if scene_sample is None else scene_sample.measured_luma
+        scene_clipped_fraction = 0.0 if scene_sample is None else scene_sample.clipped_fraction
+
+        with self._lock:
+            self._telemetry.source = source
+            self._telemetry.raw_measured_luma = round(raw_measured_luma, 2)
+            self._telemetry.measured_luma = round(measured_luma, 2)
+            self._telemetry.target_luma = target_luma
+            self._telemetry.measurement_samples = 1
+            self._telemetry.decision = actuator_decision
+            self._telemetry.roi_count = len(samples)
+            self._telemetry.clipped_fraction = round(
+                clipped_fraction if source == "face" else 0.0,
+                4,
+            )
+            self._telemetry.highlight_luma = round(highlight_luma, 2)
+            self._telemetry.scene_luma = round(scene_luma, 2)
+            self._telemetry.scene_clipped_fraction = round(scene_clipped_fraction, 4)
+            self._telemetry.requested_exposure = requested
+            self._telemetry.shutter_exposure = self._shutter_exposure
+            self._telemetry.control_direction = self._command_direction(commands, requested)
+            self._telemetry.stale_frames = self._stale_frames
+
+        if commands:
+            logger.info(
+                "Inside AE %s source=%s measured=%.1f target=%.1f shutter=%d gain=%d command=%s",
+                actuator_decision,
+                source,
+                measured_luma,
+                target_luma,
+                self._shutter_exposure,
+                self._exposure,
+                commands,
+            )
+            self._queue_latest(commands)
+
+
+    def _command_direction(
+        self,
+        commands: tuple[tuple[str, int], ...],
+        requested_exposure: int,
+    ) -> str:
+        """Describe the real actuator move, including shutter-only changes."""
+        for name, value in commands:
+            if name == self._shutter_control_name:
+                if value > self._shutter_exposure:
+                    return "brighter"
+                if value < self._shutter_exposure:
+                    return "darker"
+            elif name == self.config.control_name:
+                if value > self._exposure:
+                    return "brighter"
+                if value < self._exposure:
+                    return "darker"
+        if requested_exposure > self._exposure:
+            return "brighter"
+        if requested_exposure < self._exposure:
+            return "darker"
+        return "hold"
 
     def telemetry(self) -> dict[str, bool | float | int | str | None]:
         with self._lock:
@@ -833,40 +1036,23 @@ class AdaptiveExposureController:
         *,
         subject_transition: bool = False,
         highlight_luma: float | None = None,
-        clip_measured_luma: float | None = None,
+        subject_clipped: bool = False,
         now: float | None = None,
     ) -> int:
         error = target - measured
         response_power = max(0.25, min(4.0, self.config.exposure_response_power))
         ratio = (target / max(8.0, measured)) ** response_power
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
-        hard_subject_clip = False
-        if source == "face":
-            clip_luma = measured if clip_measured_luma is None else clip_measured_luma
-            hard_subject_clip = _face_clipping_requires_darken(
-                clip_luma,
-                target,
-                clipped_fraction,
-                self.config.subject_clip_hard_fraction,
-                self.config.deadband_luma,
+        hard_subject_clip = bool(subject_clipped)
+        if hard_subject_clip:
+            highlight_ratio = (
+                1.0
+                if highlight_luma is None
+                else self.config.subject_highlight_target_luma
+                / max(1.0, highlight_luma)
             )
-            if hard_subject_clip:
-                highlight_ratio = (
-                    1.0
-                    if highlight_luma is None
-                    else self.config.subject_highlight_target_luma
-                    / max(1.0, highlight_luma)
-                )
-                ratio = min(ratio, self.config.clipped_step_ratio, highlight_ratio)
-                error = min(error, -self.config.deadband_luma)
-            elif _face_clipping_requires_darken(
-                clip_luma,
-                target,
-                clipped_fraction,
-                self.config.subject_clip_soft_fraction,
-                self.config.deadband_luma,
-            ):
-                ratio = min(1.0, ratio)
+            ratio = min(ratio, self.config.clipped_step_ratio, highlight_ratio)
+            error = min(error, -self.config.deadband_luma)
 
         if abs(error) <= self.config.deadband_luma and not hard_subject_clip:
             return self._exposure
@@ -920,7 +1106,7 @@ class AdaptiveExposureController:
                 # Highlight blooms (streetlights through the glass door) clip
                 # while the scene is still underexposed. A brake ratio below
                 # 1.0 here would invert brightening into darkening and pump
-                # against the bloom threshold forever; hold instead — the
+                # against the bloom threshold forever; hold instead because the
                 # lights clip regardless of exposure, so darkening only
                 # starves the subject.
                 ratio = min(ratio, 1.0)
@@ -1108,9 +1294,22 @@ def _metering_regions(
     snapshots: Sequence[ExposureTrack],
     config: AdaptiveExposureConfig,
 ) -> tuple[str, list[_MeteringRegion]]:
+    candidates = _metering_candidates(frame_shape, snapshots, config)
+    for tier in ("face", "pose", "person"):
+        if candidates[tier]:
+            return tier, candidates[tier]
+    return "scene", []
+
+
+def _metering_candidates(
+    frame_shape: tuple[int, ...],
+    snapshots: Sequence[ExposureTrack],
+    config: AdaptiveExposureConfig,
+) -> dict[str, list[_MeteringRegion]]:
     height, width = frame_shape[:2]
-    face_heads: list[_MeteringRegion] = []
     people: list[_MeteringRegion] = []
+    posed_people: list[_MeteringRegion] = []
+    faces: list[_MeteringRegion] = []
     for snapshot in snapshots:
         person = _clip_bbox(snapshot.bbox, width, height)
         if person is None:
@@ -1119,32 +1318,36 @@ def _metering_regions(
         person_width = x2 - x1
         head_x_margin = round(person_width * (1.0 - config.head_width_ratio) / 2.0)
         head_y2 = y1 + max(1, round((y2 - y1) * config.head_height_ratio))
-        head = _MeteringRegion(
-            (x1 + head_x_margin, y1, x2 - head_x_margin, head_y2)
-        )
-        face_is_current = getattr(snapshot, "sample_age_frames", None) in {None, 0}
-        face_bbox = getattr(snapshot, "metering_face_bbox", None)
-        if face_bbox is None and face_is_current:
-            face_bbox = snapshot.face_bbox
-        if face_bbox is not None:
+        head = _MeteringRegion((x1 + head_x_margin, y1, x2 - head_x_margin, head_y2))
+        people.append(head)
+        if getattr(snapshot, "pose_keypoints", None):
+            posed_people.append(head)
+
+        # Face priority means a face actually observed on this frame. Cached or
+        # projected face boxes would make the feedback signal depend on old
+        # recognition state instead of the image being controlled now.
+        face_bbox = snapshot.face_bbox
+        face_age = _face_age_frames(snapshot)
+        if (
+            face_bbox is not None
+            and face_age in {None, 0}
+            and str(getattr(snapshot, "pose_direction", "")).upper() != "AWAY"
+        ):
             face = _clip_bbox(face_bbox, width, height)
             if face is not None and _intersection_ratio(face, person) >= 0.65:
-                # Keep ordinary exposure on the same tracked head geometry
-                # whether face detection is present or not. The actual face
-                # crop is sampled separately only for clipping safety.
-                face_heads.append(head)
-                continue
-        people.append(head)
-    if face_heads:
-        # Exposure is global. Prefer people with a current face, but meter the
-        # same head geometry for every subject so ROI shape cannot jump.
-        return "face", [*face_heads, *[
-            _MeteringRegion(region.bbox, config.head_fallback_weight)
-            for region in people
-        ]]
-    if people:
-        return "person", people
-    return "scene", []
+                faces.append(_MeteringRegion(_inset_bbox(face, config.face_meter_inset_ratio)))
+
+    return {"person": people, "pose": posed_people, "face": faces}
+
+
+def _face_age_frames(snapshot: ExposureTrack) -> int | None:
+    age = getattr(snapshot, "face_age_frames", None)
+    if age is None:
+        return None
+    try:
+        return max(0, int(age))
+    except (TypeError, ValueError):
+        return None
 
 
 def _face_safety_samples(
@@ -1156,7 +1359,7 @@ def _face_safety_samples(
     height, width = frame.shape[:2]
     samples: list[_RegionSample] = []
     for snapshot in snapshots:
-        if getattr(snapshot, "sample_age_frames", None) not in {None, 0}:
+        if _face_age_frames(snapshot) not in {None, 0}:
             continue
         person = _clip_bbox(snapshot.bbox, width, height)
         face_bbox = getattr(snapshot, "face_bbox", None)
@@ -1195,7 +1398,7 @@ def _face_clipping_requires_darken(
     """
     return (
         clipped_fraction >= clip_threshold
-        and measured_luma >= target_luma - deadband_luma
+        and measured_luma >= target_luma + deadband_luma
     )
 
 
@@ -1206,7 +1409,6 @@ def _region_sample_stats(
     *,
     gaussian_weighted: bool = False,
     gaussian_sigma: float = 0.45,
-    weight_scale: float = 1.0,
 ) -> _RegionSample | None:
     """Sample robust midtone, highlight, and clipping luma from one ROI.
 
@@ -1251,9 +1453,7 @@ def _region_sample_stats(
         measured, highlight = float(quantiles[0]), float(quantiles[1])
         clipped = float(np.mean(luma_flat >= 250.0))
 
-    area_weight = max(1.0, float(np.sqrt((x2 - x1) * (y2 - y1))))
-    area_weight *= max(0.0, float(weight_scale))
-    return _RegionSample(measured, area_weight, clipped, highlight)
+    return _RegionSample(measured, clipped, highlight)
 
 
 def _scene_sample_stats(
@@ -1312,7 +1512,7 @@ def _scene_sample_stats(
     )
     measured, highlight = float(quantiles[0]), float(quantiles[1])
     clipped = float(np.mean(values >= 250.0))
-    return _RegionSample(measured, max(1.0, float(np.sqrt(values.size))), clipped, highlight)
+    return _RegionSample(measured, clipped, highlight)
 
 
 def _weighted_array_quantiles(
@@ -1344,15 +1544,18 @@ def _gaussian_sample_weights(height: int, width: int, sigma: float) -> np.ndarra
     return weights
 
 
-def _weighted_quantile(values: Sequence[float], weights: Sequence[float], quantile: float) -> float:
-    ordered = sorted(zip(values, weights), key=lambda item: item[0])
-    threshold = max(0.0, min(1.0, quantile)) * sum(weight for _, weight in ordered)
-    cumulative = 0.0
-    for value, weight in ordered:
-        cumulative += weight
-        if cumulative >= threshold:
-            return float(value)
-    return float(ordered[-1][0])
+def _linear_quantile(values: Sequence[float], quantile: float) -> float:
+    """Return an equal-subject quantile without winner switching.
+
+    Exposure is global, so a two-person scene must not abruptly switch which
+    person owns the brightness target because one bbox became a few pixels
+    larger. Linear interpolation keeps the subject signal continuous while a
+    quantile below 0.5 can still bias toward the darker person when desired.
+    """
+    if not values:
+        raise ValueError("values must not be empty")
+    q = max(0.0, min(1.0, float(quantile)))
+    return float(np.quantile(np.asarray(values, dtype=np.float32), q))
 
 
 def _scene_region(frame_shape: tuple[int, ...]) -> tuple[int, int, int, int]:
