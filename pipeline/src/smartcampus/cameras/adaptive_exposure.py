@@ -305,11 +305,14 @@ class AdaptiveExposureController:
         )
         self._last_source = source
 
-        meter_percentile = {
-            "face": self.config.face_meter_percentile,
-            "person": self.config.person_meter_percentile,
-            "scene": self.config.scene_meter_percentile,
-        }[source]
+        # Face presence changes the safety information, not the ordinary
+        # brightness statistic. Both face/person states meter the same broad
+        # tracked subject region with the same percentile.
+        meter_percentile = (
+            self.config.scene_meter_percentile
+            if source == "scene"
+            else self.config.person_meter_percentile
+        )
         if source == "scene":
             scene_sample = _scene_sample_stats(
                 frame,
@@ -350,6 +353,29 @@ class AdaptiveExposureController:
             weights,
             0.75,
         )
+        face_safety_luma: float | None = None
+        if source in {"face", "person"}:
+            face_samples = _face_safety_samples(frame, snapshots, self.config)
+            if face_samples:
+                face_weights = [sample.area_weight for sample in face_samples]
+                face_safety_luma = _weighted_quantile(
+                    [sample.measured_luma for sample in face_samples],
+                    face_weights,
+                    self.config.multi_subject_quantile,
+                )
+                clipped_fraction = sum(
+                    sample.clipped_fraction * sample.area_weight
+                    for sample in face_samples
+                ) / max(1.0, sum(face_weights))
+                highlight_luma = _weighted_quantile(
+                    [sample.highlight_luma for sample in face_samples],
+                    face_weights,
+                    0.75,
+                )
+            else:
+                # Bright windows, shirts, and lights inside the broader
+                # subject ROI are not face-overexposure evidence.
+                clipped_fraction = 0.0
         target_luma = {
             "face": self.config.face_target_luma,
             "person": self.config.person_target_luma,
@@ -357,35 +383,34 @@ class AdaptiveExposureController:
         }[source]
 
         urgent_darken = (
-            raw_measured_luma > target_luma + self.config.deadband_luma
-            or (
-                source == "face"
-                and _face_clipping_requires_darken(
-                    raw_measured_luma,
-                    target_luma,
-                    clipped_fraction,
-                    self.config.subject_clip_soft_fraction,
-                    self.config.deadband_luma,
-                )
+            source == "face"
+            and face_safety_luma is not None
+            and _face_clipping_requires_darken(
+                face_safety_luma,
+                self.config.face_target_luma,
+                clipped_fraction,
+                self.config.subject_clip_hard_fraction,
+                self.config.deadband_luma,
             )
         )
         measured_luma = raw_measured_luma
-        # EMA smoothing across consecutive observations of the same source type.
-        # Reset when the source type changes (e.g. face -> scene) to avoid stale
-        # readings from a different region biasing the next estimate.
+        # Face availability changes much faster than room lighting. Treat
+        # face/person as one subject signal so a transient face detection does
+        # not reset the exposure filter. Only a truly clipped face bypasses it.
+        smoothing_source = "subject" if source in {"face", "person"} else source
         if (
             not subject_transition
             and not urgent_darken
-            and self._prev_luma_source == source
+            and self._prev_luma_source == smoothing_source
             and self._prev_measured_luma is not None
         ):
-            current_weight = 0.82 if source in {"face", "person"} else 0.65
+            current_weight = 0.45 if source in {"face", "person"} else 0.65
             measured_luma = (
                 current_weight * raw_measured_luma
                 + (1.0 - current_weight) * self._prev_measured_luma
             )
-        self._prev_measured_luma = raw_measured_luma
-        self._prev_luma_source = source
+        self._prev_measured_luma = measured_luma
+        self._prev_luma_source = smoothing_source
         if source == "scene":
             # Firmware low-light thresholds use the current ambient frame;
             # smoothing remains limited to ordinary gain correction.
@@ -408,6 +433,7 @@ class AdaptiveExposureController:
             source,
             subject_transition=subject_transition,
             highlight_luma=highlight_luma,
+            clip_measured_luma=face_safety_luma,
             now=current_time,
         )
         commands, requested = self._control_commands(
@@ -419,9 +445,10 @@ class AdaptiveExposureController:
             scene_clipped_fraction=scene_clipped_fraction,
             subject_clipped=(
                 source == "face"
+                and face_safety_luma is not None
                 and _face_clipping_requires_darken(
-                    measured_luma,
-                    target_luma,
+                    face_safety_luma,
+                    self.config.face_target_luma,
                     clipped_fraction,
                     self.config.subject_clip_hard_fraction,
                     self.config.deadband_luma,
@@ -567,134 +594,6 @@ class AdaptiveExposureController:
             and backlight_value == self.config.firmware_low_light_enabled_backlight_value
         )
 
-    def _feed_forward_dual_control_commands(
-        self,
-        *,
-        measured_luma: float,
-        target_luma: float,
-        subject_clipped: bool,
-        highlight_luma: float | None,
-        now: float,
-    ) -> tuple[tuple[tuple[str, int], ...], int] | None:
-        """Predict one shutter/gain pair for a calibrated dual-control camera.
-
-        The ELP inside camera has a delayed visible response to UVC writes. A
-        cautious series of small corrections therefore costs several seconds.
-        Its measured gain response is close to ``gain + offset`` and shutter
-        is linear exposure time, so their product is a useful feed-forward
-        exposure model. We make one prediction, then the normal stale-frame
-        and settle guards ensure feedback only uses frames from that write.
-        """
-        if not self.config.feed_forward_dual_control:
-            return None
-        if (
-            self._shutter_control_name is None
-            or self._shutter_control_name == self.config.control_name
-        ):
-            return None
-
-        response_offset = max(0.0, float(self.config.control_response_offset))
-        if response_offset <= 0.0:
-            return None
-
-        error = target_luma - measured_luma
-        if not subject_clipped and abs(error) <= self.config.deadband_luma:
-            return (), self._exposure
-
-        response_power = max(0.25, min(4.0, self.config.exposure_response_power))
-        ratio = (target_luma / max(8.0, measured_luma)) ** response_power
-        if subject_clipped:
-            highlight_ratio = (
-                1.0
-                if highlight_luma is None
-                else self.config.subject_highlight_target_luma
-                / max(1.0, highlight_luma)
-            )
-            ratio = min(ratio, self.config.clipped_step_ratio, highlight_ratio)
-        ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
-        if not subject_clipped:
-            response_speed = (
-                self.config.darken_filter_speed
-                if ratio < 1.0
-                else self.config.filter_speed
-            )
-            ratio = 1.0 + response_speed * (ratio - 1.0)
-
-        minimum_response = self._min_exposure + response_offset
-        maximum_response = self._max_exposure + response_offset
-        current_signal = self._shutter_exposure * (
-            self._exposure + response_offset
-        )
-        minimum_signal = self._min_shutter_exposure * minimum_response
-        maximum_signal = self._max_shutter_exposure * maximum_response
-        desired_signal = max(
-            minimum_signal,
-            min(maximum_signal, current_signal * ratio),
-        )
-
-        # Prefer real photons to gain until the 15 ms motion-tolerated bound,
-        # then spend gain, and use the 20 ms emergency range only after gain
-        # is exhausted. The same mapping naturally removes gain before
-        # shortening shutter while darkening.
-        extended_min_signal = self._extended_shutter_exposure * minimum_response
-        extended_max_signal = self._extended_shutter_exposure * maximum_response
-        brighten = desired_signal > current_signal
-        if desired_signal <= extended_min_signal:
-            target_gain = self._min_exposure
-            raw_shutter = desired_signal / minimum_response
-            target_shutter = (
-                math.ceil(raw_shutter) if brighten else math.floor(raw_shutter)
-            )
-        elif desired_signal <= extended_max_signal:
-            target_shutter = self._extended_shutter_exposure
-            raw_gain = (desired_signal / target_shutter) - response_offset
-            target_gain = math.ceil(raw_gain) if brighten else math.floor(raw_gain)
-        else:
-            target_gain = self._max_exposure
-            raw_shutter = desired_signal / maximum_response
-            target_shutter = (
-                math.ceil(raw_shutter) if brighten else math.floor(raw_shutter)
-            )
-
-        target_shutter = _clamp_int(
-            target_shutter,
-            self._min_shutter_exposure,
-            self._max_shutter_exposure,
-        )
-        target_gain = _clamp_int(
-            target_gain,
-            self._min_exposure,
-            self._max_exposure,
-        )
-
-        commands: list[tuple[str, int]] = []
-        gain_changed = target_gain != self._exposure
-        shutter_changed = target_shutter != self._shutter_exposure
-        if not gain_changed and not shutter_changed:
-            return (), self._exposure
-
-        signal_direction = 1 if desired_signal > current_signal else -1
-        reversing_too_soon = (
-            self._last_shutter_direction not in {0, signal_direction}
-            and now - self._last_shutter_direction_change_at
-            < self.config.direction_hold_seconds
-        )
-        if reversing_too_soon and not (signal_direction < 0 and subject_clipped):
-            return (), self._exposure
-        if signal_direction != self._last_shutter_direction:
-            self._last_shutter_direction = signal_direction
-            self._last_shutter_direction_change_at = now
-
-        # When trading gain for shutter, lower the gain first so the brief
-        # between-write state cannot flash brighter than the requested result.
-        if gain_changed and target_gain < self._exposure:
-            commands.append((self.config.control_name, target_gain))
-        if shutter_changed:
-            commands.append((self._shutter_control_name, target_shutter))
-        if gain_changed and target_gain >= self._exposure:
-            commands.append((self.config.control_name, target_gain))
-        return tuple(commands), target_gain
-
     def _control_commands(
         self,
         requested_exposure: int,
@@ -725,17 +624,6 @@ class AdaptiveExposureController:
             and measured_luma < (target_luma - self.config.deadband_luma)
         )
         dual_control = self._shutter_control_name is not None and self.config.control_name != self._shutter_control_name
-
-        if dual_control and not self._firmware_low_light_active:
-            feed_forward = self._feed_forward_dual_control_commands(
-                measured_luma=measured_luma,
-                target_luma=target_luma,
-                subject_clipped=subject_clipped,
-                highlight_luma=highlight_luma,
-                now=now,
-            )
-            if feed_forward is not None:
-                return feed_forward
 
         shutter_needs_scale_down = (
             dual_control
@@ -945,6 +833,7 @@ class AdaptiveExposureController:
         *,
         subject_transition: bool = False,
         highlight_luma: float | None = None,
+        clip_measured_luma: float | None = None,
         now: float | None = None,
     ) -> int:
         error = target - measured
@@ -953,8 +842,9 @@ class AdaptiveExposureController:
         ratio = min(self.config.max_step_ratio, max(self.config.min_step_ratio, ratio))
         hard_subject_clip = False
         if source == "face":
+            clip_luma = measured if clip_measured_luma is None else clip_measured_luma
             hard_subject_clip = _face_clipping_requires_darken(
-                measured,
+                clip_luma,
                 target,
                 clipped_fraction,
                 self.config.subject_clip_hard_fraction,
@@ -970,7 +860,7 @@ class AdaptiveExposureController:
                 ratio = min(ratio, self.config.clipped_step_ratio, highlight_ratio)
                 error = min(error, -self.config.deadband_luma)
             elif _face_clipping_requires_darken(
-                measured,
+                clip_luma,
                 target,
                 clipped_fraction,
                 self.config.subject_clip_soft_fraction,
@@ -1219,12 +1109,19 @@ def _metering_regions(
     config: AdaptiveExposureConfig,
 ) -> tuple[str, list[_MeteringRegion]]:
     height, width = frame_shape[:2]
-    faces: list[_MeteringRegion] = []
+    face_heads: list[_MeteringRegion] = []
     people: list[_MeteringRegion] = []
     for snapshot in snapshots:
         person = _clip_bbox(snapshot.bbox, width, height)
         if person is None:
             continue
+        x1, y1, x2, y2 = person
+        person_width = x2 - x1
+        head_x_margin = round(person_width * (1.0 - config.head_width_ratio) / 2.0)
+        head_y2 = y1 + max(1, round((y2 - y1) * config.head_height_ratio))
+        head = _MeteringRegion(
+            (x1 + head_x_margin, y1, x2 - head_x_margin, head_y2)
+        )
         face_is_current = getattr(snapshot, "sample_age_frames", None) in {None, 0}
         face_bbox = getattr(snapshot, "metering_face_bbox", None)
         if face_bbox is None and face_is_current:
@@ -1232,28 +1129,52 @@ def _metering_regions(
         if face_bbox is not None:
             face = _clip_bbox(face_bbox, width, height)
             if face is not None and _intersection_ratio(face, person) >= 0.65:
-                faces.append(_MeteringRegion(_inset_bbox(face, config.face_meter_inset_ratio)))
+                # Keep ordinary exposure on the same tracked head geometry
+                # whether face detection is present or not. The actual face
+                # crop is sampled separately only for clipping safety.
+                face_heads.append(head)
                 continue
-        x1, y1, x2, y2 = person
-        person_width = x2 - x1
-        head_x_margin = round(person_width * (1.0 - config.head_width_ratio) / 2.0)
-        head_y2 = y1 + max(1, round((y2 - y1) * config.head_height_ratio))
-        people.append(
-            _MeteringRegion(
-                (x1 + head_x_margin, y1, x2 - head_x_margin, head_y2),
-                config.head_fallback_weight if faces else 1.0,
-            )
-        )
-    if faces:
-        # Exposure is global: include head fallbacks for people whose face was
-        # missed this frame, but give current face detections priority.
-        return "face", [*faces, *[
+        people.append(head)
+    if face_heads:
+        # Exposure is global. Prefer people with a current face, but meter the
+        # same head geometry for every subject so ROI shape cannot jump.
+        return "face", [*face_heads, *[
             _MeteringRegion(region.bbox, config.head_fallback_weight)
             for region in people
         ]]
     if people:
         return "person", people
     return "scene", []
+
+
+def _face_safety_samples(
+    frame: np.ndarray,
+    snapshots: Sequence[ExposureTrack],
+    config: AdaptiveExposureConfig,
+) -> list[_RegionSample]:
+    """Sample fresh face crops only for overexposure protection."""
+    height, width = frame.shape[:2]
+    samples: list[_RegionSample] = []
+    for snapshot in snapshots:
+        if getattr(snapshot, "sample_age_frames", None) not in {None, 0}:
+            continue
+        person = _clip_bbox(snapshot.bbox, width, height)
+        face_bbox = getattr(snapshot, "face_bbox", None)
+        if person is None or face_bbox is None:
+            continue
+        face = _clip_bbox(face_bbox, width, height)
+        if face is None or _intersection_ratio(face, person) < 0.65:
+            continue
+        sample = _region_sample_stats(
+            frame,
+            _inset_bbox(face, config.face_meter_inset_ratio),
+            config.face_meter_percentile,
+            gaussian_weighted=True,
+            gaussian_sigma=0.45,
+        )
+        if sample is not None:
+            samples.append(sample)
+    return samples
 
 
 def _face_clipping_requires_darken(

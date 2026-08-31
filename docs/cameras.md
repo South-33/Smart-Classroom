@@ -36,11 +36,7 @@ The cameras need different metering because they see different scenes.
 
 ### Inside ELP
 
-The inside camera gives priority to the person near the doorway. It meters in this order:
-
-1. a stable current/projected face box on the current track;
-2. a broad tracked head/upper-body region when no stable face box exists;
-3. the darker part of the empty room.
+The inside camera gives priority to the person near the doorway. Ordinary brightness always comes from a broad tracked head/upper-body region. A fresh face crop is sampled separately only to catch true face clipping. When no person is present, the controller meters the darker part of the room.
 
 After a subject disappears, the controller holds the subject setting for 2 seconds. It then returns to empty-room metering.
 
@@ -54,7 +50,7 @@ Current policy:
 | Normal shutter target | `100` or 10 ms |
 | Extended shutter bound | `150` or 15 ms, spent before gain |
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
-| Face luma target | `130` |
+| Face-present subject luma target | `120` |
 | Person luma target | `120` |
 | Empty-room p25 target | `105` |
 | Meter interval | `0.2 s` |
@@ -62,13 +58,13 @@ Current policy:
 | Post-write settle | `1.2 s` |
 | Direction reversal hold | `2.0 s` |
 
-The inside gain response is close to linear with `gain + 63`. Together with shutter time, that gives the controller a simple calibrated exposure model. The feed-forward predictor can move both actuators in one cycle, but it is intentionally bounded to a 0.5x..2.0x exposure step and keeps the configured response damping and direction hold. A single uncertain subject sample is not accurate enough to justify an unrestricted jump. The 1.2 second settle guard remains because the ELP image itself takes roughly 0.7 to 0.8 seconds to reflect a UVC change.
+The inside gain response is close to linear with `gain + 63`. That calibration is still used when shutter reaches its preferred bound and gain has to move. The ELP image itself takes roughly 0.7 to 0.8 seconds to reflect a UVC change, so the controller keeps the 1.2 second settle guard and never treats pre-write frames as feedback.
 
 Brightening order is shutter to the extended bound first, then gain, then the emergency range. Shutter adds photons while gain only amplifies sensor noise, and at the doorway geometry the extended bound costs about 7 px of worst-case lateral smear for a 1.5 m/s walker at 3 m versus about 10 px at the emergency ceiling. Darkening keeps the reverse order (gain down before shutter) so the resting shutter stays short.
 
 The empty-room meter uses p25 because a bright window can make the room average look acceptable while the usable room is still too dark for detection. Window/background clipping is deliberately ignored on the inside camera. If the room is dark, it brightens even if the windows are fully white. Once a face or person exists, the controller switches to the subject target. Face clipping is still protected because a blown-out face loses recognition detail, but a few clipped pixels cannot force a darkening correction while the face midtone itself is below target.
 
-The old controller prevented pumping by making many small damped corrections. An Aug 31 live test showed that the first unrestricted feed-forward version could limit-cycle because a confidence-sensitive nose patch changed its brightness meaning between observations and the fast path bypassed reversal damping. The production path now meters a stable face/head region, bounds the feed-forward correction, honors the same damping/reversal policy, and still refuses to use stale/pre-settle frames as feedback.
+An Aug 31 live test showed that the one-shot feed-forward design could limit-cycle because its input changed meaning as face regions appeared and disappeared. That path is removed. The production inside controller now has one bounded proportional path: at most 25% brighter or 20% darker per write, then it waits for the physical camera response. Face/person availability shares one smoothed subject signal, and only a genuinely bright/clipped fresh face can bypass that smoothing to darken immediately.
 
 ### Outside B0497
 

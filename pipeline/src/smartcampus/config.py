@@ -170,9 +170,6 @@ class AdaptiveExposureConfig:
     # Fixed indoor cameras can care about useful room/subject detail while
     # allowing windows and other background highlights to clip completely.
     ignore_scene_clipping: bool = False
-    # For a calibrated dual-control camera, predict the final shutter/gain
-    # pair from the measured luma instead of walking there over many writes.
-    feed_forward_dual_control: bool = False
     post_write_settle_seconds: float = 0.35
     face_meter_inset_ratio: float = 0.20
     head_width_ratio: float = 0.62

@@ -505,7 +505,7 @@ def test_inside_camera_spends_extended_shutter_before_gain() -> None:
     assert 150 < writes[2][2] <= 200
 
 
-def test_inside_feed_forward_sets_shutter_and_gain_in_one_control_cycle() -> None:
+def test_inside_bounded_controller_moves_shutter_without_one_shot_gain_jump() -> None:
     writes: list[tuple[int, str, int]] = []
     profile = _profile(
         control_name="gain",
@@ -519,12 +519,11 @@ def test_inside_feed_forward_sets_shutter_and_gain_in_one_control_cycle() -> Non
         max_shutter_exposure=200,
         scene_target_luma=126,
         control_response_offset=63.0,
-        feed_forward_dual_control=True,
         ignore_scene_clipping=True,
         filter_speed=1.0,
         darken_filter_speed=1.0,
-        min_step_ratio=0.25,
-        max_step_ratio=4.0,
+        min_step_ratio=0.8,
+        max_step_ratio=1.25,
         post_write_settle_seconds=0.0,
     )
     profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 100}
@@ -539,19 +538,16 @@ def test_inside_feed_forward_sets_shutter_and_gain_in_one_control_cycle() -> Non
         [],
         now=1.0,
     )
-    _wait_for_write(writes, count=2)
+    _wait_for_write(writes)
     controller.close()
 
-    # 100 * (0 + 63) * (126 / 50) ~= 15876 effective exposure.
-    # The deterministic allocation spends shutter to 150, then gain to 43.
-    assert writes == [
-        (0, "exposure_time_absolute", 150),
-        (0, "gain", 43),
-    ]
-    assert telemetry["adaptive_exposure_requested_exposure"] == 43
+    # A severe dark reading can move only one bounded shutter step. It must
+    # not turn one noisy observation into a simultaneous shutter+gain jump.
+    assert writes == [(0, "exposure_time_absolute", 125)]
+    assert telemetry["adaptive_exposure_requested_exposure"] == 0
 
 
-def test_inside_feed_forward_honors_response_filter_and_reversal_hold() -> None:
+def test_inside_bounded_controller_honors_reversal_hold() -> None:
     writes: list[tuple[int, str, int]] = []
     profile = _profile(
         control_name="gain",
@@ -565,12 +561,11 @@ def test_inside_feed_forward_honors_response_filter_and_reversal_hold() -> None:
         max_shutter_exposure=200,
         scene_target_luma=120,
         control_response_offset=63.0,
-        feed_forward_dual_control=True,
         ignore_scene_clipping=True,
-        filter_speed=0.5,
+        filter_speed=1.0,
         darken_filter_speed=1.0,
-        min_step_ratio=0.5,
-        max_step_ratio=2.0,
+        min_step_ratio=0.8,
+        max_step_ratio=1.25,
         direction_hold_seconds=2.0,
         post_write_settle_seconds=0.0,
     )
@@ -586,7 +581,7 @@ def test_inside_feed_forward_honors_response_filter_and_reversal_hold() -> None:
     first_write_count = len(writes)
     first_shutter = controller.telemetry()["adaptive_exposure_shutter_exposure"]
     assert isinstance(first_shutter, int)
-    assert 100 < first_shutter <= 150
+    assert first_shutter == 125
 
     # A single opposite observation inside the direction hold must not send a
     # visible reverse correction. The next fresh observation can reconsider.
@@ -611,12 +606,11 @@ def test_dark_face_local_highlights_do_not_force_darker_exposure() -> None:
         max_shutter_exposure=200,
         face_target_luma=130,
         control_response_offset=63.0,
-        feed_forward_dual_control=True,
         ignore_scene_clipping=True,
         filter_speed=1.0,
         darken_filter_speed=1.0,
-        min_step_ratio=0.5,
-        max_step_ratio=2.0,
+        min_step_ratio=0.8,
+        max_step_ratio=1.25,
         post_write_settle_seconds=0.0,
     )
     profile.uvc_controls = {"gain": 0, "exposure_time_absolute": 60}
@@ -658,12 +652,11 @@ def test_inside_subject_ignores_blown_window_but_face_clipping_still_wins() -> N
         max_shutter_exposure=200,
         face_target_luma=130,
         control_response_offset=63.0,
-        feed_forward_dual_control=True,
         ignore_scene_clipping=True,
         filter_speed=1.0,
         darken_filter_speed=1.0,
-        min_step_ratio=0.25,
-        max_step_ratio=4.0,
+        min_step_ratio=0.8,
+        max_step_ratio=1.25,
         post_write_settle_seconds=0.0,
     )
     profile.uvc_controls = {"gain": 40, "exposure_time_absolute": 150}
@@ -683,24 +676,15 @@ def test_inside_subject_ignores_blown_window_but_face_clipping_still_wins() -> N
     telemetry = controller.observe(dark_face, [snapshot], now=1.0)
     _wait_for_write(writes)
 
-    old_signal = 150 * (40 + 63)
     new_gain = telemetry["adaptive_exposure_requested_exposure"]
-    new_shutter = telemetry["adaptive_exposure_shutter_exposure"]
     assert telemetry["adaptive_exposure_scene_clipped_fraction"] > 0.55
     assert isinstance(new_gain, int)
-    # Telemetry reports the confirmed shutter until the writer finishes, so
-    # inspect the queued writes to recover the predicted pair.
-    predicted_gain = next((value for _, name, value in writes if name == "gain"), 40)
-    predicted_shutter = next(
-        (value for _, name, value in writes if name == "exposure_time_absolute"),
-        int(new_shutter),
-    )
-    assert predicted_shutter * (predicted_gain + 63) > old_signal
+    assert writes == [(0, "gain", new_gain)]
+    assert new_gain > 40
 
-    # After adopting the first predicted state, a blown face must still cause
-    # a real darkening correction even though scene clipping is ignored.
-    controller.set_current_control("gain", predicted_gain)
-    controller.set_current_control("exposure_time_absolute", predicted_shutter)
+    # After adopting the brighter gain, a genuinely blown current face must
+    # still force a real darkening correction.
+    controller.set_current_control("gain", new_gain)
     writes.clear()
     blown_face = np.full((200, 300, 3), 255, dtype=np.uint8)
     controller.observe(blown_face, [snapshot], now=2.0)
@@ -708,12 +692,8 @@ def test_inside_subject_ignores_blown_window_but_face_clipping_still_wins() -> N
     controller.close()
 
     assert writes
-    final_gain = next((value for _, name, value in writes if name == "gain"), predicted_gain)
-    final_shutter = next(
-        (value for _, name, value in writes if name == "exposure_time_absolute"),
-        predicted_shutter,
-    )
-    assert final_shutter * (final_gain + 63) < predicted_shutter * (predicted_gain + 63)
+    assert writes[0][1] == "gain"
+    assert writes[0][2] < new_gain
 
 def test_post_write_settle_window_ignores_stale_frame() -> None:
     clock = [1.0]
@@ -1098,24 +1078,29 @@ def test_indoor_clip_policy_shortens_shutter_even_when_face_roi_is_dark() -> Non
     assert writes[0][2] < 150
 
 
-def test_face_meter_ignores_dark_hair_band() -> None:
+def test_face_presence_keeps_broad_subject_meter_separate_from_face_safety_crop() -> None:
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
         0,
-        _profile(face_target_luma=115, face_meter_percentile=45.0),
+        _profile(
+            face_target_luma=115,
+            person_meter_percentile=60.0,
+            face_meter_percentile=45.0,
+        ),
         setter=lambda *args: writes.append(args),
     )
     frame = np.full((200, 300, 3), 120, dtype=np.uint8)
-    frame[40:65, 100:200] = 5
+    frame[50:80, 135:165] = 5
     snapshot = SimpleNamespace(
         bbox=(80, 20, 220, 195),
-        face_bbox=(100, 40, 200, 120),
+        face_bbox=(130, 45, 170, 90),
         sample_age_frames=0,
     )
 
     telemetry = controller.observe(frame, [snapshot], now=1.0)
     controller.close()
 
+    assert telemetry["adaptive_exposure_source"] == "face"
     assert telemetry["adaptive_exposure_measured_luma"] == 120.0
     assert writes == []
 
