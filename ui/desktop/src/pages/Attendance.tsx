@@ -21,44 +21,36 @@ import type {
   SmartCampusStatus,
 } from "../types";
 
-function monthCells(month: string): Array<{ day: string; date: number } | null> {
+type AttendanceFilter = "all" | "inside" | "seen" | "not-seen" | "review";
+
+interface AttendanceRosterRow {
+  subject: AttendanceSubject;
+  events: AttendanceEvent[];
+  timelineEvents: AttendanceEvent[];
+  seen: boolean;
+  review: boolean;
+  insideNow: boolean;
+  firstSeenAt: number;
+  lastSeenAt: number;
+  likelySeconds: number;
+  entries: number;
+  exits: number;
+  status: "inside" | "seen" | "not-seen" | "review";
+  statusLabel: string;
+}
+
+function monthCells(month: string): Array<{ day: string; date: number }> {
   const [year, monthNumber] = month.split("-").map(Number);
   if (!year || !monthNumber) return [];
-  const first = new Date(year, monthNumber - 1, 1);
-  const offset = (first.getDay() + 6) % 7;
   const count = new Date(year, monthNumber, 0).getDate();
-  const cells: Array<{ day: string; date: number } | null> = Array.from({ length: offset }, () => null);
-  for (let date = 1; date <= count; date += 1) {
-    cells.push({ day: `${month}-${String(date).padStart(2, "0")}`, date });
-  }
-  return cells;
+  return Array.from({ length: count }, (_, index) => ({
+    day: `${month}-${String(index + 1).padStart(2, "0")}`,
+    date: index + 1,
+  }));
 }
 
-function lastSeenLabel(epochSeconds: number): string {
-  if (!epochSeconds) return "No attendance yet";
-  const day = localDayKey(epochSeconds);
-  const today = localDayKey(Date.now() / 1000);
-  return day === today ? `Seen today ${clock(epochSeconds)}` : `Last seen ${formatDayValue(day)}`;
-}
-
-function overviewPerson(day: RecordingOverviewDay, label: string) {
-  return (day.people ?? []).find((person) => person.identity_label === label) ?? null;
-}
-
-function compactTime(epochSeconds: number): string {
-  const d = new Date(epochSeconds * 1000);
-  const hour = d.getHours() % 12 || 12;
-  const minute = d.getMinutes();
-  const ampm = d.getHours() >= 12 ? "p" : "a";
-  return minute > 0 ? `${hour}:${String(minute).padStart(2, "0")}${ampm}` : `${hour}${ampm}`;
-}
-
-function compactTimeRange(startSec?: number | null, endSec?: number | null): string {
-  if (!startSec || !endSec) return "";
-  const s = compactTime(startSec);
-  const e = compactTime(endSec);
-  if (s === e) return s;
-  return `${s} - ${e}`;
+function overviewPerson(day: RecordingOverviewDay | undefined, label: string) {
+  return (day?.people ?? []).find((person) => person.identity_label === label) ?? null;
 }
 
 function trackedTime(seconds: number): string {
@@ -110,10 +102,10 @@ export function AttendancePage({
   const evidencePrefetch = useRef(new Set<string>());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<AttendanceFilter>("all");
   const [selectedDay, setSelectedDay] = useState(() => localDayKey(Date.now() / 1000));
   const [selectedMonth, setSelectedMonth] = useState(() => monthValue(localDayKey(Date.now() / 1000)));
   const [expandedTimelineMoment, setExpandedTimelineMoment] = useState<string | null>(null);
-  const selectedDayPerson = useRef<string | null>(null);
   const overviewYear = selectedMonth.slice(0, 4);
   const overviewDays = useMemo(
     () => overview?.year === overviewYear ? overview.days ?? [] : [],
@@ -238,51 +230,76 @@ export function AttendancePage({
       return a.label.localeCompare(b.label);
     });
   }, [events, overviewDays, status]);
+
   useEffect(() => {
     if (selectedId && subjects.some((subject) => subject.id === selectedId)) return;
     setSelectedId(subjects[0]?.id ?? null);
   }, [selectedId, subjects]);
 
-  const passage = record(status?.passage);
-
-  const visible = subjects.filter((subject) => {
-    if (search && !subject.label.toLowerCase().includes(search.toLowerCase())) return false;
-    return true;
-  });
-  const selected = subjects.find((subject) => subject.id === selectedId) ?? null;
-
-  useEffect(() => {
-    if (!selected || selectedDayPerson.current === selected.id) return;
-    selectedDayPerson.current = selected.id;
-    const nextDay = selected.latestAt ? localDayKey(selected.latestAt) : localDayKey(Date.now() / 1000);
-    setSelectedDay(nextDay);
-    setSelectedMonth(monthValue(nextDay));
-  }, [selected]);
-
   useEffect(() => {
     setExpandedTimelineMoment(null);
   }, [selectedDay, selectedId]);
 
-  const selectedDayEvents = selected ? eventsForDay(selected.events, selectedDay) : [];
-  const selectedHistoricalPresence = selected
-    ? historicalPresence.filter((event) => (
-        event.subject_id === selected.id
-        && localDayKey(number(event.occurred_at)) === selectedDay
-      ))
-    : [];
-  const selectedPresenceEvidence = [...selectedDayEvents, ...selectedHistoricalPresence];
+  const passage = record(status?.passage);
+  const today = localDayKey(Date.now() / 1000);
+  const dayLoading = evidenceLoading || evidenceLoadedDay !== selectedDay;
+  const calendarLoading = overviewLoading || overview?.year !== overviewYear;
+  const selectedOverviewDay = overviewDays.find((day) => day.date === selectedDay);
+
+  const rosterRows = useMemo<AttendanceRosterRow[]>(() => subjects.map((subject) => {
+    const dayEvents = eventsForDay(subject.events, selectedDay);
+    const presence = historicalPresence.filter((event) => (
+      event.subject_id === subject.id
+      && localDayKey(number(event.occurred_at)) === selectedDay
+    ));
+    const timelineEvents = [...dayEvents, ...presence];
+    const estimate = attendancePresenceEstimate(timelineEvents, () => true);
+    const summary = attendancePeriodSummary(dayEvents, () => true);
+    const person = overviewPerson(selectedOverviewDay, subject.label);
+    const insideEvidence = Boolean(person?.inside_evidence)
+      || dayEvents.some((event) => event.kind === "entered" || event.kind === "seen_inside");
+    const review = dayEvents.some((event) => event.kind === "entry_unconfirmed" || event.kind === "exit_unconfirmed")
+      || (selectedDay === today && subject.review);
+    const insideNow = selectedDay === today && subject.active && !subject.review;
+    const seen = insideEvidence || estimate.evidencePoints > 0;
+    const firstSeenAt = Math.max(0, number(person?.inside_first_seen_at || person?.first_seen_at || estimate.firstSeenAt));
+    const lastSeenAt = Math.max(0, number(person?.inside_last_seen_at || person?.last_seen_at || estimate.lastSeenAt));
+    const likelySeconds = Math.max(summary.trackedSeconds, estimate.likelySeconds);
+    const entries = dayEvents.filter((event) => event.kind === "entered").length;
+    const exits = dayEvents.filter((event) => event.kind === "exited").length;
+    const statusKey = insideNow ? "inside" : review ? "review" : seen ? "seen" : "not-seen";
+    return {
+      subject,
+      events: dayEvents,
+      timelineEvents,
+      seen,
+      review,
+      insideNow,
+      firstSeenAt,
+      lastSeenAt,
+      likelySeconds,
+      entries,
+      exits,
+      status: statusKey,
+      statusLabel: insideNow ? "Inside now" : review ? "Needs review" : seen ? "Seen" : "Not seen",
+    };
+  }), [historicalPresence, selectedDay, selectedOverviewDay, subjects, today]);
+
+  const visibleRows = rosterRows.filter((row) => {
+    if (search && !row.subject.label.toLowerCase().includes(search.toLowerCase())) return false;
+    if (filter === "inside") return row.insideNow;
+    if (filter === "seen") return row.seen;
+    if (filter === "not-seen") return !row.seen;
+    if (filter === "review") return row.review;
+    return true;
+  });
+
+  const selected = subjects.find((subject) => subject.id === selectedId) ?? null;
+  const selectedRow = rosterRows.find((row) => row.subject.id === selectedId) ?? null;
   const selectedTimeline = useMemo(
-    () => attendanceTimelineMoments(selectedDayEvents),
-    [selectedDayEvents],
+    () => attendanceTimelineMoments(selectedRow?.events ?? []),
+    [selectedRow?.events],
   );
-  const daySummary = selected
-    ? attendancePeriodSummary(selected.events, (at) => localDayKey(at) === selectedDay)
-    : null;
-  const presenceEstimate = selected
-    ? attendancePresenceEstimate(selectedPresenceEvidence, () => true)
-    : null;
-  const minimumSeconds = presenceEstimate?.minimumSeconds ?? 0;
-  const likelySeconds = Math.max(daySummary?.trackedSeconds ?? 0, presenceEstimate?.likelySeconds ?? 0);
   const selectedOverviewDays = selected
     ? overviewDays.filter((day) => overviewPerson(day, selected.label))
     : [];
@@ -294,32 +311,34 @@ export function AttendancePage({
     : new Set<string>();
   const yearDays = new Set(
     selectedOverviewDays
-      .filter((day) => Boolean(overviewPerson(day, selected!.label)?.inside_evidence))
+      .filter((day) => Boolean(selected && overviewPerson(day, selected.label)?.inside_evidence))
       .map((day) => day.date),
   );
   journalDays.forEach((day) => yearDays.add(day));
   const monthDays = [...yearDays].filter((day) => day.startsWith(selectedMonth));
-  const overviewLastSeen = selectedOverviewDays.reduce((latest, day) => {
-    const person = selected ? overviewPerson(day, selected.label) : null;
-    return Math.max(latest, number(person?.last_seen_at));
-  }, 0);
-  const selectedLastSeen = Math.max(selected?.latestAt ?? 0, overviewLastSeen);
-  const dayLoading = evidenceLoading || evidenceLoadedDay !== selectedDay;
-  const calendarLoading = overviewLoading || overview?.year !== overviewYear;
-  const today = localDayKey(Date.now() / 1000);
+
+  const inRoomNow = subjects.filter((subject) => subject.active && !subject.review).length;
+  const seenCount = rosterRows.filter((row) => row.seen).length;
+  const reviewCount = rosterRows.filter((row) => row.review).length;
+  const entries = rosterRows.reduce((sum, row) => sum + row.entries, 0);
+  const exits = rosterRows.reduce((sum, row) => sum + row.exits, 0);
+  const maxMonthCount = Math.max(1, ...overviewDays
+    .filter((day) => day.date.startsWith(selectedMonth))
+    .map((day) => Number(day.known_people_count ?? day.people?.filter((person) => person.inside_evidence).length ?? 0)));
 
   useEffect(() => {
-    if (!active || !selectedLastSeen) return;
-    const day = localDayKey(selectedLastSeen);
+    if (!active || !selected?.latestAt) return;
+    const day = localDayKey(selected.latestAt);
     if (!day || day === today || evidenceCache.current.has(day) || evidencePrefetch.current.has(day)) return;
     evidencePrefetch.current.add(day);
     void apiGet<AttendancePayload>(`/api/v1/attendance/evidence?date=${encodeURIComponent(day)}`)
       .then((payload) => evidenceCache.current.set(day, payload))
       .catch(() => undefined)
       .finally(() => evidencePrefetch.current.delete(day));
-  }, [active, selectedLastSeen, today]);
+  }, [active, selected?.latestAt, today]);
 
   const changeSelectedDay = (nextDay: string) => {
+    if (!nextDay || nextDay > today) return;
     const cached = evidenceCache.current.get(nextDay);
     if (cached) {
       setHistoricalEvents(Array.isArray(cached.events) ? cached.events : []);
@@ -339,6 +358,14 @@ export function AttendancePage({
 
   const changeMonth = (nextMonth: string) => {
     setSelectedMonth(nextMonth);
+    if (selectedDay.startsWith(nextMonth)) return;
+    const candidates = overviewDays
+      .filter((day) => day.date.startsWith(nextMonth) && day.date <= today)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const target = nextMonth === monthValue(today)
+      ? today
+      : candidates[0]?.date ?? `${nextMonth}-01`;
+    changeSelectedDay(target);
   };
 
   const quality = !status
@@ -350,87 +377,133 @@ export function AttendancePage({
         : null;
 
   return (
-    <div className="page attendance-page compact-page">
-      {error && <div className="inline-error" role="alert">{error} Retrying automatically.</div>}
-      {quality && <div className="inline-warning">{quality}</div>}
-
-      <div className="attendance-workspace">
-        <div className="attendance-sidebar">
-          <aside className="attendance-browser">
-          <div className="attendance-tools">
-            <input type="search" placeholder="Find a person" value={search} onChange={(event) => setSearch(event.target.value)} />
-          </div>
-          <div className="attendance-list">
-            {visible.length > 0 && <div className="list-section-label">Enrolled people</div>}
-            {visible.map((subject) => (
-              <button key={subject.id} className={`person-row ${selectedId === subject.id ? "selected" : ""}`} onClick={() => setSelectedId(subject.id)}>
-                <span className="person-main"><strong>{subject.label}</strong><small>{lastSeenLabel(subject.latestAt)}</small></span>
-                {subject.active ? <span className={`person-state state-${subject.state}`}>{subject.stateLabel}</span> : null}
-              </button>
-            ))}
-            {!visible.length && <div className="empty-state">No visits match this view.</div>}
-          </div>
-          </aside>
+    <div className="page attendance-page attendance-dashboard">
+      <header className="attendance-dashboard-head">
+        <div>
+          <span className="workspace-kicker">Room attendance</span>
+          <h1>{formatDayValue(selectedDay)}</h1>
         </div>
+        <div className="attendance-date-control">
+          <input
+            type="date"
+            max={today}
+            value={selectedDay}
+            aria-label="Attendance date"
+            onChange={(event) => changeSelectedDay(event.target.value)}
+          />
+        </div>
+      </header>
 
-        <main className="attendance-detail">
-          {!selected ? (
-            <div className="empty-detail"><h2>Select a person</h2><p>Their current state and timeline will appear here.</p></div>
+      {error && <div className="inline-error attendance-banner" role="alert">{error} Retrying automatically.</div>}
+      {quality && <div className="inline-warning attendance-banner">{quality}</div>}
+
+      <section className="attendance-summary-strip" aria-label="Room attendance summary">
+        <div><span>Inside now</span><strong>{inRoomNow}</strong><small>Trusted open presence</small></div>
+        <div><span>Seen this day</span><strong>{dayLoading ? "…" : seenCount}<em> / {subjects.length}</em></strong><small>Accepted room evidence</small></div>
+        <div><span>Door crossings</span><strong>{dayLoading ? "…" : entries}<em> in</em> · {dayLoading ? "…" : exits}<em> out</em></strong><small>Confirmed movements</small></div>
+        <div className={reviewCount ? "needs-review" : ""}><span>Needs review</span><strong>{dayLoading ? "…" : reviewCount}</strong><small>Uncertain room state or crossing</small></div>
+      </section>
+
+      <section className="attendance-month-strip" aria-label="Attendance by day">
+        <div className="attendance-month-head">
+          <MonthNavigator value={selectedMonth} onChange={changeMonth} ariaLabel="Attendance month" />
+          <span>{calendarLoading ? "Loading month…" : "People seen in this room"}</span>
+        </div>
+        <div className="attendance-month-days">
+          {monthCells(selectedMonth).map((cell) => {
+            const day = overviewDays.find((item) => item.date === cell.day);
+            const count = Number(day?.known_people_count ?? day?.people?.filter((person) => person.inside_evidence).length ?? 0);
+            const level = count > 0 ? Math.max(1, Math.min(4, Math.ceil((count / maxMonthCount) * 4))) : 0;
+            return (
+              <button
+                key={cell.day}
+                type="button"
+                disabled={cell.day > today}
+                className={`attendance-month-day level-${level} ${selectedDay === cell.day ? "selected" : ""}`}
+                onClick={() => changeSelectedDay(cell.day)}
+                title={`${formatDayValue(cell.day)} · ${count} ${count === 1 ? "person" : "people"} seen`}
+              >
+                <span>{cell.date}</span><i />
+              </button>
+            );
+          })}
+          {calendarLoading ? <div className="attendance-calendar-loading">Loading…</div> : null}
+        </div>
+      </section>
+
+      <div className="attendance-dashboard-grid">
+        <main className="attendance-roster-panel">
+          <div className="attendance-roster-toolbar">
+            <div>
+              <strong>People</strong>
+              <span>{visibleRows.length === subjects.length ? `${subjects.length} enrolled` : `${visibleRows.length} of ${subjects.length}`}</span>
+            </div>
+            <div className="attendance-roster-actions">
+              <input type="search" placeholder="Search people" value={search} onChange={(event) => setSearch(event.target.value)} />
+              <select value={filter} onChange={(event) => setFilter(event.target.value as AttendanceFilter)} aria-label="Attendance filter">
+                <option value="all">All people</option>
+                <option value="inside">Inside now</option>
+                <option value="seen">Seen this day</option>
+                <option value="not-seen">Not seen</option>
+                <option value="review">Needs review</option>
+              </select>
+            </div>
+          </div>
+
+          <div className={`attendance-roster-table ${dayLoading ? "loading" : ""}`}>
+            <div className="attendance-roster-table-head">
+              <span>Person</span><span>Status</span><span>First</span><span>Last</span><span>Time</span><span>In / out</span>
+            </div>
+            <div className="attendance-roster-rows">
+              {visibleRows.map((row) => (
+                <button
+                  type="button"
+                  key={row.subject.id}
+                  className={`attendance-roster-row ${row.subject.id === selectedId ? "selected" : ""}`}
+                  onClick={() => setSelectedId(row.subject.id)}
+                >
+                  <span className="attendance-roster-name"><i>{row.subject.label.slice(0, 1).toUpperCase()}</i><strong>{row.subject.label}</strong></span>
+                  <span><em className={`attendance-status status-${row.status}`}>{row.statusLabel}</em></span>
+                  <span>{row.firstSeenAt ? clock(row.firstSeenAt) : "—"}</span>
+                  <span>{row.lastSeenAt ? clock(row.lastSeenAt) : "—"}</span>
+                  <span>{trackedTime(row.likelySeconds)}</span>
+                  <span>{row.entries} / {row.exits}</span>
+                </button>
+              ))}
+              {!visibleRows.length ? <div className="attendance-roster-empty">No people match this view.</div> : null}
+            </div>
+            {dayLoading ? <div className="attendance-roster-loading">Checking saved evidence…</div> : null}
+          </div>
+        </main>
+
+        <aside className="attendance-person-panel">
+          {!selected || !selectedRow ? (
+            <div className="attendance-person-empty"><strong>Select a person</strong><span>Daily evidence will appear here.</span></div>
           ) : (
             <>
-              <section className="attendance-overview" aria-label="Attendance calendar">
-                <div className="attendance-overview-head">
-                  <MonthNavigator value={selectedMonth} onChange={changeMonth} ariaLabel="Attendance month" />
-                  <div className="attendance-overview-stats">
-                    <span><strong>{monthDays.length}</strong> / month</span>
-                    <span><strong>{yearDays.size}</strong> / year</span>
-                    <span>Last seen <strong>{selectedLastSeen ? formatDayValue(localDayKey(selectedLastSeen)) : "--"}</strong></span>
-                  </div>
+              <div className="attendance-person-head">
+                <div className="attendance-person-identity">
+                  <span className="attendance-person-avatar">{selected.label.slice(0, 1).toUpperCase()}</span>
+                  <div><strong>{selected.label}</strong><span>{selectedRow.statusLabel}</span></div>
                 </div>
-                <div className="attendance-calendar-weekdays" aria-hidden="true">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <span key={day}>{day}</span>)}
-                </div>
-                <div className={`attendance-calendar ${calendarLoading ? "loading" : ""}`}>
-                  {monthCells(selectedMonth).map((cell, index) => {
-                    if (!cell) return <span className="attendance-calendar-blank" key={`blank-${index}`} />;
-                    const overviewDay = overviewDays.find((day) => day.date === cell.day);
-                    const person = overviewDay && selected ? overviewPerson(overviewDay, selected.label) : null;
-                    const journalSeen = journalDays.has(cell.day);
-                    const hasPresence = Boolean(person?.inside_evidence || journalSeen);
-                    const disabled = cell.day > today;
-                    return (
-                      <button
-                        key={cell.day}
-                        type="button"
-                        disabled={disabled}
-                        className={`${hasPresence ? "has-presence" : ""} ${cell.day === selectedDay ? "selected" : ""}`}
-                        onClick={() => changeSelectedDay(cell.day)}
-                        title={hasPresence ? `${formatDayValue(cell.day)}: ${person?.inside_first_seen_at && person?.inside_last_seen_at ? `${clock(person.inside_first_seen_at)} to ${clock(person.inside_last_seen_at)}` : "attendance evidence available"}` : formatDayValue(cell.day)}
-                      >
-                        <strong>{cell.date}</strong>
-                        <small>{person?.inside_first_seen_at && person?.inside_last_seen_at ? compactTimeRange(person.inside_first_seen_at, person.inside_last_seen_at) : hasPresence ? "Seen inside" : ""}</small>
-                      </button>
-                    );
-                  })}
-                  {calendarLoading ? <div className="attendance-calendar-loading">Loading year overview...</div> : null}
-                </div>
-              </section>
-
-              <div className={`person-metrics person-metrics-4 ${dayLoading ? "is-loading" : ""}`} aria-label="Daily attendance metrics">
-                <div><span>First seen</span><strong>{dayLoading ? "..." : presenceEstimate?.firstSeenAt ? clock(presenceEstimate.firstSeenAt) : "--"}</strong><small>First accepted sighting</small></div>
-                <div><span>Last seen</span><strong>{dayLoading ? "..." : presenceEstimate?.lastSeenAt ? clock(presenceEstimate.lastSeenAt) : "--"}</strong><small>Last accepted sighting</small></div>
-                <div><span>At least in room</span><strong>{dayLoading ? "..." : trackedTime(minimumSeconds)}</strong><small>{dayLoading ? "Checking evidence" : minimumSeconds > 0 ? "Conservative inside continuity" : "No supported interval"}</small></div>
-                <div><span>Likely in room</span><strong>{dayLoading ? "..." : likelySeconds > 0 ? `~${trackedTime(likelySeconds)}` : "--"}</strong><small>Camera + crossing estimate</small></div>
+                <div className="attendance-person-history"><span><strong>{monthDays.length}</strong> this month</span><span><strong>{yearDays.size}</strong> this year</span></div>
               </div>
 
-              <section className="attendance-evidence-card" aria-label={`Evidence for ${formatDayValue(selectedDay)}`}>
+              <div className="attendance-person-metrics">
+                <div><span>First seen</span><strong>{selectedRow.firstSeenAt ? clock(selectedRow.firstSeenAt) : "—"}</strong></div>
+                <div><span>Last seen</span><strong>{selectedRow.lastSeenAt ? clock(selectedRow.lastSeenAt) : "—"}</strong></div>
+                <div><span>Likely in room</span><strong>{trackedTime(selectedRow.likelySeconds)}</strong></div>
+                <div><span>Crossings</span><strong>{selectedRow.entries} in · {selectedRow.exits} out</strong></div>
+              </div>
+
+              <section className="attendance-person-timeline" aria-label={`Timeline for ${selected.label}`}>
                 <div className="attendance-card-head">
                   <h3>Timeline</h3>
-                  <span>{dayLoading ? "..." : `${selectedTimeline.length} events`}</span>
+                  <span>{dayLoading ? "…" : `${selectedTimeline.length} moments`}</span>
                 </div>
                 <div className="attendance-detail-body">
                   {dayLoading ? (
-                    <div className="attendance-day-loading" role="status"><i /><strong>Loading {formatDayValue(selectedDay)}</strong><span>Checking saved attendance and recording evidence.</span></div>
+                    <div className="attendance-day-loading" role="status"><i /><strong>Loading {formatDayValue(selectedDay)}</strong><span>Checking attendance and recording evidence.</span></div>
                   ) : (
                     <div className="timeline">
                       {selectedTimeline.map((moment, index) => {
@@ -445,29 +518,14 @@ export function AttendancePage({
                               <div className={`timeline-marker ${isEntry ? "is-entry" : "is-exit"}`} />
                               <div className="timeline-copy">
                                 {number(event.occurred_at) > 0 ? (
-                                  <button
-                                    type="button"
-                                    className="timeline-title-link"
-                                    onClick={() => onOpenRecording?.(selected.label, number(event.occurred_at))}
-                                    title="Jump to recording footage"
-                                  >
+                                  <button type="button" className="timeline-title-link" onClick={() => onOpenRecording?.(selected.label, number(event.occurred_at))} title="Open recording">
                                     <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>
                                   </button>
-                                ) : (
-                                  <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>
-                                )}
+                                ) : <strong className={isEntry ? "entry-text" : "exit-text"}>{title}</strong>}
                                 {children.length ? (
-                                  <button
-                                    type="button"
-                                    className={`timeline-branch-toggle ${expanded ? "active" : ""}`}
-                                    aria-expanded={expanded}
-                                    aria-label={`${expanded ? "Hide" : "Show"} ${children.length} supporting events`}
-                                    onClick={() => setExpandedTimelineMoment(expanded ? null : moment.id)}
-                                  >
+                                  <button type="button" className={`timeline-branch-toggle ${expanded ? "active" : ""}`} aria-expanded={expanded} onClick={() => setExpandedTimelineMoment(expanded ? null : moment.id)}>
                                     <span>+{children.length}</span>
-                                    <svg viewBox="0 0 10 6" width="8" height="5" aria-hidden="true" className="toggle-chevron">
-                                      <path d="M1 1L5 5L9 1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                                    </svg>
+                                    <svg viewBox="0 0 10 6" width="8" height="5" aria-hidden="true" className="toggle-chevron"><path d="M1 1L5 5L9 1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                                   </button>
                                 ) : null}
                               </div>
@@ -478,22 +536,8 @@ export function AttendancePage({
                                   const childIsEntry = child.kind === "seen_inside" || child.kind === "entered";
                                   return (
                                     <div className="timeline-sub-row" key={child.event_id ?? `${child.kind}-${child.occurred_at}-${childIndex}`}>
-                                      <time>{clock(child.occurred_at)}</time>
-                                      <div className="timeline-sub-marker">
-                                        <span className="timeline-sub-dot" />
-                                      </div>
-                                      <div className="timeline-sub-copy">
-                                        <button
-                                          type="button"
-                                          className="timeline-sub-link"
-                                          onClick={() => onOpenRecording?.(selected.label, number(child.occurred_at))}
-                                          title="Jump to recording footage"
-                                        >
-                                          <strong className={childIsEntry ? "entry-text" : "exit-text"}>
-                                            {attendanceTimelineChildTitle(child, moment.events[childIndex])}
-                                          </strong>
-                                        </button>
-                                      </div>
+                                      <time>{clock(child.occurred_at)}</time><div className="timeline-sub-marker"><span className="timeline-sub-dot" /></div>
+                                      <div className="timeline-sub-copy"><button type="button" className="timeline-sub-link" onClick={() => onOpenRecording?.(selected.label, number(child.occurred_at))} title="Open recording"><strong className={childIsEntry ? "entry-text" : "exit-text"}>{attendanceTimelineChildTitle(child, moment.events[childIndex])}</strong></button></div>
                                     </div>
                                   );
                                 })}
@@ -502,14 +546,14 @@ export function AttendancePage({
                           </div>
                         );
                       })}
-                      {!selectedTimeline.length && <div className="empty-state attendance-detail-empty-state">No evidence on this day.</div>}
+                      {!selectedTimeline.length ? <div className="empty-state attendance-detail-empty-state">No accepted room evidence on this day.</div> : null}
                     </div>
                   )}
                 </div>
               </section>
             </>
           )}
-        </main>
+        </aside>
       </div>
     </div>
   );

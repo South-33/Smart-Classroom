@@ -125,7 +125,7 @@ export default function App() {
     A: text(record(record(streams.A).camera).role, "Inside").replace("_cam", "").replaceAll("_", " "),
     B: text(record(record(streams.B).camera).role, "Outside").replace("_cam", "").replaceAll("_", " "),
   }), [streams]);
-  const livePreviewActive = connectionReady && page !== "recordings";
+  const livePreviewActive = connectionReady && page !== "recordings" && page !== "attendance";
 
   async function saveConnection(event: React.FormEvent) {
     event.preventDefault();
@@ -190,26 +190,29 @@ export default function App() {
   const activeOverlayChecked = (name: OverlayName): boolean => (
     page === "recordings" ? recordingOverlays[name] : overlayChecked(name)
   );
+  const workspacePage = page === "recordings" || page === "attendance";
 
   return (
-    <div className="app-shell">
-      <aside className="camera-rail">
-        <div className="camera-stack">
-          <CameraPreview slot="A" active={livePreviewActive} role={cameraRoles.A} className="rail-camera" />
-          <CameraPreview slot="B" active={livePreviewActive} role={cameraRoles.B} className="rail-camera" />
-        </div>
-        <div className="rail-overlays" aria-label={page === "recordings" ? "Saved footage overlays" : "Preview overlays"}>
-          <Switch checked={activeOverlayChecked("boxes")} onChange={(value) => setActiveOverlay("boxes", value)} label="Boxes" disabled={page !== "recordings" && !running} />
-          <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={page !== "recordings" && !running} />
-          <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={page !== "recordings" && !running} />
-        </div>
-        <div className="rail-foot">
-          <button className="connection-button" onClick={() => setConnectionOpen(true)}>
-            <span className={`status-dot ${status ? "good" : statusError ? "bad" : "idle"}`} />
-            <span><strong>{status ? "Jetson connected" : "Connection"}</strong><small>{connection.remoteUrl.replace(/^https?:\/\//, "") || "Not configured"}</small></span>
-          </button>
-        </div>
-      </aside>
+    <div className={`app-shell ${workspacePage ? "workspace-shell" : ""}`}>
+      {!workspacePage ? (
+        <aside className="camera-rail">
+          <div className="camera-stack">
+            <CameraPreview slot="A" active={livePreviewActive} role={cameraRoles.A} className="rail-camera" />
+            <CameraPreview slot="B" active={livePreviewActive} role={cameraRoles.B} className="rail-camera" />
+          </div>
+          <div className="rail-overlays" aria-label="Preview overlays">
+            <Switch checked={activeOverlayChecked("boxes")} onChange={(value) => setActiveOverlay("boxes", value)} label="Boxes" disabled={!running} />
+            <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={!running} />
+            <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={!running} />
+          </div>
+          <div className="rail-foot">
+            <button className="connection-button" onClick={() => setConnectionOpen(true)}>
+              <span className={`status-dot ${status ? "good" : statusError ? "bad" : "idle"}`} />
+              <span><strong>{status ? "Jetson connected" : "Connection"}</strong><small>{connection.remoteUrl.replace(/^https?:\/\//, "") || "Not configured"}</small></span>
+            </button>
+          </div>
+        </aside>
+      ) : null}
 
       <div className="app-main">
         <header className="topbar">
@@ -255,6 +258,7 @@ export default function App() {
                   showBoxes={recordingOverlays.boxes}
                   showPose={recordingOverlays.pose}
                   showLabels={recordingOverlays.labels}
+                  onOverlayChange={(name, enabled) => setRecordingOverlays((current) => ({ ...current, [name]: enabled }))}
                   openRequest={recordingOpenRequest}
                 />
               </div>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiGet, recordingFramePair } from "../api";
 import { Segmented } from "../components/Controls";
-import { MonthNavigator, formatDayValue, localDayValue, monthValue } from "../components/MonthNavigator";
+import { formatDayValue, localDayValue, monthValue } from "../components/MonthNavigator";
 import {
   allKnownLabels,
   buildCoveragePeriods,
@@ -23,7 +23,6 @@ import type {
   RecordingFocus,
   RecordingItem,
   RecordingOpenRequest,
-  RecordingOverviewDay,
   RecordingOverviewPayload,
   RecordingsPayload,
 } from "../types";
@@ -68,27 +67,6 @@ function formatSavedDuration(value?: number): string {
   return `${minutes}m`;
 }
 
-function monthDayValues(month: string): string[] {
-  const [year, monthNumber] = month.split("-").map(Number);
-  if (!year || !monthNumber) return [];
-  const count = new Date(year, monthNumber, 0).getDate();
-  return Array.from({ length: count }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`);
-}
-
-function overviewKnownMoments(day: RecordingOverviewDay, personFilter: string, cameraFilter: CameraFilter): number {
-  if (!personFilter.startsWith("label:")) {
-    if (cameraFilter === "A") return Math.max(0, Number(day.known_inside_moments ?? day.known_moments ?? day.known_recordings ?? 0));
-    if (cameraFilter === "B") return Math.max(0, Number(day.known_outside_moments ?? day.known_moments ?? day.known_recordings ?? 0));
-    return Math.max(0, Number(day.known_moments ?? day.known_recordings ?? 0));
-  }
-  const label = personFilter.slice(6);
-  const person = day.people?.find((item) => item.identity_label === label);
-  const allMoments = Math.max(0, Number(person?.moments ?? person?.recordings ?? 0));
-  if (cameraFilter === "A") return Math.max(0, Number(person?.inside_moments ?? (person?.inside_evidence ? allMoments : 0)));
-  if (cameraFilter === "B") return Math.max(0, Number(person?.outside_moments ?? (person?.outside_evidence ? allMoments : 0)));
-  return allMoments;
-}
-
 function recordingError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   const lower = raw.toLowerCase();
@@ -115,10 +93,7 @@ function isSupersededRecordingRequest(error: unknown): boolean {
 }
 
 function eventPeriodLabel(valueMs: number): string {
-  const hour = new Date(valueMs).getHours();
-  if (hour < 12) return "Morning";
-  if (hour < 17) return "Afternoon";
-  return "Evening";
+  return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(new Date(valueMs));
 }
 
 function eventPrimaryLabel(event: TimelineEvent): string {
@@ -220,12 +195,14 @@ export function RecordingsPage({
   showBoxes,
   showPose,
   showLabels,
+  onOverlayChange,
   openRequest,
 }: {
   active: boolean;
   showBoxes: boolean;
   showPose: boolean;
   showLabels: boolean;
+  onOverlayChange?: (name: "boxes" | "pose" | "labels", enabled: boolean) => void;
   openRequest?: RecordingOpenRequest | null;
 }) {
   const [date, setDate] = useState(localDayValue);
@@ -235,7 +212,7 @@ export function RecordingsPage({
   const [personFilter, setPersonFilter] = useState("known");
   const [payload, setPayload] = useState<RecordingsPayload | null>(() => globalCatalogCache.get(localDayValue()) ?? null);
   const [overview, setOverview] = useState<RecordingOverviewPayload | null>(() => globalOverviewCache.get(localDayValue().slice(0, 4)) ?? null);
-  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [, setOverviewLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState("");
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
@@ -337,40 +314,12 @@ export function RecordingsPage({
     [positionMs, segments],
   );
   const coverageSeconds = useMemo(() => mergedCoverageSeconds(segments), [segments]);
-  const monthOverviewDays = useMemo(
-    () => overviewDays.filter((day) => day.date.startsWith(selectedMonth)),
-    [overviewDays, selectedMonth],
-  );
-  const overviewByDay = useMemo(
-    () => new Map(monthOverviewDays.map((day) => [day.date, day])),
-    [monthOverviewDays],
-  );
-  const overviewMetric = useCallback((day: RecordingOverviewDay): number => {
-    if (mode === "all") {
-      return Math.max(0, Number(day.recording_count ?? day.event_count ?? 0));
-    }
-    if (mode === "events") {
-      const count = passageFilter === "crossings"
-        ? Number(day.event_counts?.entry ?? 0) + Number(day.event_counts?.exit ?? 0)
-        : passageFilter === "activity"
-          ? Number(day.event_counts?.inside ?? 0) + Number(day.event_counts?.outside ?? 0)
-          : day.event_counts?.[passageFilter];
-      return Math.max(0, Number(count ?? 0));
-    }
-    return overviewKnownMoments(day, personFilter, cameraFilter);
-  }, [cameraFilter, mode, passageFilter, personFilter]);
-
   const doorStats = useMemo(() => passageEvents.reduce((totals, event) => {
     totals.entries += event.entries;
     totals.exits += event.exits;
     totals.needsReview += event.unconfirmedPassages;
     return totals;
   }, { entries: 0, exits: 0, needsReview: 0 }), [passageEvents]);
-
-  const monthMaxOverviewMetric = useMemo(
-    () => Math.max(0, ...monthOverviewDays.map(overviewMetric)),
-    [monthOverviewDays, overviewMetric],
-  );
 
   const loadCatalog = useCallback(async (force = false, silent = false) => {
     const today = localDayValue();
@@ -609,7 +558,7 @@ export function RecordingsPage({
   useEffect(() => {
     if (!active || !openRequest || handledOpenRequest.current === openRequest.id) return;
     const requestDate = localDayValue(new Date(openRequest.atMs));
-    setMode("known");
+    setMode("events");
     setPersonFilter(openRequest.person ? `label:${openRequest.person}` : "known");
     setPassageFilter("crossings");
     setCameraFilter("all");
@@ -631,17 +580,25 @@ export function RecordingsPage({
     if (payload?.date !== requestDate || !segments.length) return;
 
     handledOpenRequest.current = openRequest.id;
-    const matchingEvents = openRequest.person
+    const matchingPassages = openRequest.person
+      ? passageEvents.filter((event) => passageIdentityLabel(focusedPassageEvent(event)) === openRequest.person)
+      : passageEvents;
+    const nearestPassage = matchingPassages.length
+      ? [...matchingPassages].sort((a, b) => Math.abs(a.markerMs - openRequest.atMs) - Math.abs(b.markerMs - openRequest.atMs))[0]
+      : null;
+    const matchingKnown = openRequest.person
       ? knownMoments.filter((event) => event.knownLabels.includes(openRequest.person as string))
       : knownMoments;
-    const nearest = matchingEvents.length
-      ? [...matchingEvents].sort((a, b) => Math.abs(a.markerMs - openRequest.atMs) - Math.abs(b.markerMs - openRequest.atMs))[0]
+    const nearestKnown = matchingKnown.length
+      ? [...matchingKnown].sort((a, b) => Math.abs(a.markerMs - openRequest.atMs) - Math.abs(b.markerMs - openRequest.atMs))[0]
       : null;
+    const nearest = nearestPassage ?? nearestKnown;
+    if (!nearestPassage && nearestKnown) setMode("known");
     setSelectedEventId(nearest?.id ?? "");
     positionRef.current = openRequest.atMs;
     setPositionMs(openRequest.atMs);
     void showAt(openRequest.atMs, "nearest");
-  }, [active, date, knownMoments, openRequest, payload?.date, segments, showAt]);
+  }, [active, date, knownMoments, openRequest, passageEvents, payload?.date, segments, showAt]);
 
   useEffect(() => {
     if (!selectedEventId) return;
@@ -748,21 +705,6 @@ export function RecordingsPage({
       setCatalogLoading(true);
     }
     setDate(nextDate);
-  };
-
-  const changeRecordingMonth = (nextMonth: string) => {
-    if (nextMonth === selectedMonth) return;
-    const candidates = overviewDays
-      .filter((day) => day.date.startsWith(nextMonth) && overviewMetric(day) > 0)
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const anyRecorded = overviewDays
-      .filter((day) => day.date.startsWith(nextMonth))
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const today = localDayValue();
-    const target = candidates[0]?.date
-      ?? anyRecorded[0]?.date
-      ?? (nextMonth === monthValue(today) ? today : `${nextMonth}-01`);
-    changeDate(target);
   };
 
   const changeMode = (nextMode: RecordingMode) => {
@@ -876,175 +818,85 @@ export function RecordingsPage({
   const overlayDescription = [showBoxes ? "boxes" : null, showPose ? "pose" : null, showLabels ? "names" : null]
     .filter(Boolean)
     .join(", ") || "off";
+  const selectedSignal = selectedEvent ? eventSignalLabel(selectedEvent) : null;
+  const selectedPassageIndex = selectedEvent
+    ? passageEvents.findIndex((event) => event.id === selectedEvent.id)
+    : -1;
+  const previousCrossing = selectedPassageIndex >= 0 ? passageEvents[selectedPassageIndex + 1] ?? null : null;
+  const nextCrossing = selectedPassageIndex > 0 ? passageEvents[selectedPassageIndex - 1] ?? null : null;
+  const relatedPassages = selectedPassageIdentity
+    ? passageEvents
+        .filter((event) => event.id !== selectedEvent?.id && passageIdentityLabel(focusedPassageEvent(event)) === selectedPassageIdentity)
+        .slice(0, 4)
+    : [];
 
   return (
-    <div className="page recordings-page compact-page">
-      <div className="recordings-toolbar">
-        <div className="recordings-toolbar-main">
-          <MonthNavigator value={selectedMonth} onChange={changeRecordingMonth} ariaLabel="Recording month" />
+    <div className="page recordings-page recordings-dashboard">
+      <header className="recordings-dashboard-head">
+        <div className="recordings-title-block">
+          <span className="workspace-kicker">Room recordings</span>
+          <div className="recordings-date-row">
+            <input type="date" max={localDayValue()} value={date} aria-label="Recording date" onChange={(event) => changeDate(event.target.value)} />
+            {recorderStatus ? <span className={`recordings-recorder-state ${recorderTone}`} title={currentRecorder?.last_error ?? undefined}><i aria-hidden="true" />{recorderStatus}</span> : null}
+          </div>
+        </div>
+
+        <div className="recordings-primary-controls">
           <Segmented<RecordingMode>
             value={mode}
             onChange={changeMode}
             options={[
-              { value: "events", label: "Entry / exit" },
+              { value: "events", label: "Door events" },
               { value: "known", label: "People" },
+              { value: "all", label: "All footage" },
             ]}
           />
+          {mode === "events" ? (
+            <select className="recordings-inline-select" value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)} aria-label="Door event type">
+              <option value="crossings">Entries + exits</option>
+              <option value="entry">Entries</option>
+              <option value="exit">Exits</option>
+              <option value="unconfirmed">Needs review</option>
+              <option value="activity">Other activity</option>
+            </select>
+          ) : null}
           {mode === "known" ? (
-            <div className="recordings-context-filters">
-              <label className="recordings-person-filter">
-                <span>Person</span>
-                <select value={personFilter} onChange={(event) => setPersonFilter(event.target.value)}>
-                  <option value="known">All known people</option>
-                  {knownPeople.map((name) => <option key={name} value={`label:${name}`}>{name}</option>)}
-                </select>
-              </label>
-            </div>
+            <select className="recordings-inline-select recordings-person-filter" value={personFilter} onChange={(event) => setPersonFilter(event.target.value)} aria-label="Person">
+              <option value="known">All known people</option>
+              {knownPeople.map((name) => <option key={name} value={`label:${name}`}>{name}</option>)}
+            </select>
           ) : null}
           <details className="recordings-options" ref={optionsRef}>
-            <summary>{mode === "all" ? "All footage" : "More options"}</summary>
+            <summary>View</summary>
             <div className="recordings-options-panel">
-              <div className="recordings-option-section">
-                <strong>View</strong>
-                <button type="button" className={mode === "all" ? "selected" : ""} onClick={() => changeMode("all")}>
-                  All saved footage
-                  <small>Browse every saved interval, including background context.</small>
-                </button>
-              </div>
-              {mode === "events" ? (
-                <label>
-                  <span>Show</span>
-                  <select value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)}>
-                    <option value="crossings">Entries and exits</option>
-                    <option value="entry">Entries</option>
-                    <option value="exit">Exits</option>
-                    <option value="unconfirmed">Needs review</option>
-                    <option value="activity">Other activity</option>
-                  </select>
-                </label>
-              ) : null}
               {mode !== "all" ? (
-                <label>
-                  <span>Camera</span>
-                  <select value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value as CameraFilter)}>
-                    <option value="all">Inside and outside</option>
-                    <option value="A">Inside only</option>
-                    <option value="B">Outside only</option>
-                  </select>
-                </label>
+                <label><span>Camera</span><select value={cameraFilter} onChange={(event) => setCameraFilter(event.target.value as CameraFilter)}><option value="all">Inside + outside</option><option value="A">Inside only</option><option value="B">Outside only</option></select></label>
               ) : null}
+              <div className="recordings-overlay-options">
+                <strong>Saved footage overlays</strong>
+                <label><input type="checkbox" checked={showBoxes} onChange={(event) => onOverlayChange?.("boxes", event.target.checked)} />Boxes</label>
+                <label><input type="checkbox" checked={showPose} onChange={(event) => onOverlayChange?.("pose", event.target.checked)} />Pose</label>
+                <label><input type="checkbox" checked={showLabels} onChange={(event) => onOverlayChange?.("labels", event.target.checked)} />Names</label>
+              </div>
             </div>
           </details>
         </div>
 
-        <div className="recordings-summary">
-          {recorderStatus ? (
-            <span className={`recordings-recorder-state ${recorderTone}`} title={currentRecorder?.last_error ?? undefined}>
-              <i aria-hidden="true" />{recorderStatus}
-            </span>
-          ) : null}
-          {mode === "all" ? (
-            <>
-              <strong>{formatSavedDuration(coverageSeconds)}</strong><span>saved</span>
-              <span>{confirmedMovementEvents.length} {confirmedMovementEvents.length === 1 ? "movement" : "movements"}</span>
-            </>
-          ) : mode === "events" ? (
-            <>
-              <span><strong>{doorStats.entries}</strong> in</span>
-              <span><strong>{doorStats.exits}</strong> out</span>
-            </>
-          ) : (
-            <>
-              <strong>{visibleEvents.length}</strong><span>{visibleEvents.length === 1 ? "moment" : "moments"}</span>
-              <span>{selectedKnownLabel}</span>
-            </>
-          )}
+        <div className="recordings-day-summary" aria-label="Recording day summary">
+          <span><strong>{doorStats.entries}</strong> entries</span><span><strong>{doorStats.exits}</strong> exits</span><span className={doorStats.needsReview ? "needs-review" : ""}><strong>{doorStats.needsReview}</strong> review</span><span><strong>{formatSavedDuration(coverageSeconds)}</strong> saved</span>
         </div>
-      </div>
-
-      <div className="recordings-month-overview" aria-label="Recording activity by day">
-        <div className={`recordings-day-strip ${overviewLoading || overview?.year !== overviewYear ? "loading" : ""}`}>
-          {monthDayValues(selectedMonth).map((dayValue) => {
-            const day = overviewByDay.get(dayValue);
-            const metric = day ? overviewMetric(day) : 0;
-            const level = monthMaxOverviewMetric > 0 && metric > 0
-              ? Math.max(1, Math.min(4, Math.ceil((metric / monthMaxOverviewMetric) * 4)))
-              : 0;
-            const dayNumber = Number(dayValue.slice(-2));
-            const filterLabel = mode === "events"
-              ? passageFilter === "crossings"
-                ? "entries and exits"
-                : passageFilter === "activity"
-                  ? "other activity"
-                  : passageFilter
-              : mode === "known" && personFilter.startsWith("label:")
-                ? personFilter.slice(6)
-                : mode === "all"
-                  ? "saved footage"
-                  : "events";
-            const summary = metric === 0
-              ? `No ${filterLabel}`
-              : mode === "all"
-                ? `${metric} saved segment${metric === 1 ? "" : "s"}`
-                : `${Math.round(metric)} ${filterLabel}`;
-            return (
-              <button
-                key={dayValue}
-                type="button"
-                className={`recordings-day-btn heat-${level} ${dayValue === date ? "selected" : ""}`}
-                disabled={dayValue > localDayValue()}
-                onClick={() => changeDate(dayValue)}
-                title={`${formatDayValue(dayValue)}: ${summary}`}
-                aria-label={`${formatDayValue(dayValue)}, ${summary}`}
-              >
-                <span className="recordings-day-num">{dayNumber}</span>
-              </button>
-            );
-          })}
-          {overviewLoading || overview?.year !== overviewYear ? <span className="recordings-heatmap-loading">Loading activity...</span> : null}
-        </div>
-      </div>
+      </header>
 
       {catalogError && <div className="recordings-error" role="alert">{catalogError}</div>}
 
-      <div className="recordings-workspace">
-        <aside className="recordings-browser" aria-label={mode === "all" ? "Saved footage" : mode === "known" ? "Known person moments" : "Entry and exit events"}>
-          <div className="recordings-list-head">
-            <strong>{mode === "all" ? "All footage" : mode === "known" ? "People seen" : "Door activity"}</strong>
-            <div className="recordings-list-head-meta">
-              <span>
-                {mode === "all"
-                  ? `${coveragePeriods.length} ${coveragePeriods.length === 1 ? "interval" : "intervals"}`
-                  : `${visibleEvents.length} ${visibleEvents.length === 1 ? "result" : "results"}`}
-              </span>
-              {mode === "events" && passageFilter !== "unconfirmed" && doorStats.needsReview > 0 ? (
-                <button type="button" className="recordings-review-link" onClick={() => setPassageFilter("unconfirmed")}>
-                  {doorStats.needsReview} need review
-                </button>
-              ) : null}
-            </div>
-          </div>
+      <div className="recordings-workspace recordings-workspace-3col">
+        <aside className="recordings-browser" aria-label={mode === "all" ? "Saved footage" : mode === "known" ? "Known person moments" : "Door events"}>
+          <div className="recordings-list-head"><div><strong>{mode === "all" ? "Saved footage" : mode === "known" ? "People seen" : "Door events"}</strong><span>{formatDayValue(date)}</span></div><span>{mode === "all" ? coveragePeriods.length : visibleEvents.length}</span></div>
           <div className="recordings-list">
-            {catalogLoading ? (
-              <div className="recordings-loading" role="status"><i />Loading {date}...</div>
-            ) : mode === "all" ? (
-              coveragePeriods.length ? (
-                <>
-                  {coveragePeriods.map((period) => (
-                    <button
-                      key={`${period.startMs}-${period.endMs}`}
-                      type="button"
-                      className={`recording-coverage-row ${positionMs >= period.startMs && positionMs <= period.endMs ? "selected" : ""}`}
-                      onClick={() => jumpToCoverage(period.startMs)}
-                    >
-                      <span className="recording-coverage-main">
-                        <strong>{formatClockMinute(period.startMs)} to {formatClockMinute(period.endMs)}</strong>
-                        <small>{formatSavedDuration(period.durationMs / 1000)} saved</small>
-                      </span>
-                    </button>
-                  ))}
-                </>
-              ) : <div className="recordings-empty">{currentRecorder?.recording ? "Current segment is saving now. Footage will appear once saved." : "No saved footage on this day."}</div>
+            {catalogLoading ? <div className="recordings-loading" role="status"><i />Loading footage…</div> : mode === "all" ? (
+              coveragePeriods.length ? coveragePeriods.map((period) => (
+                <button key={`${period.startMs}-${period.endMs}`} type="button" className={`recording-coverage-row ${positionMs >= period.startMs && positionMs <= period.endMs ? "selected" : ""}`} onClick={() => jumpToCoverage(period.startMs)}><span className="recording-coverage-main"><strong>{formatClockMinute(period.startMs)} – {formatClockMinute(period.endMs)}</strong><small>{formatSavedDuration(period.durationMs / 1000)} saved</small></span></button>
+              )) : <div className="recordings-empty">{currentRecorder?.recording ? "The current segment is still being saved." : "No saved footage on this day."}</div>
             ) : (
               <>
                 {groupedVisibleEvents.map((group) => (
@@ -1053,64 +905,25 @@ export function RecordingsPage({
                     {group.events.map((event) => {
                       const primary = eventPrimaryLabel(event);
                       const signal = eventSignalLabel(event);
+                      const passage = focusedPassageEvent(event);
+                      const confidence = passageConfidenceLabel(passage);
                       const passageChildren = event.passageMoments.length > 1 ? event.passageMoments : [];
                       const expanded = expandedEventId === event.id;
                       return (
                         <div className={`recording-event-node ${expanded ? "expanded" : ""}`} key={event.id}>
-                          <button
-                            className={`recording-row ${selectedEventId === event.id ? "selected" : ""} ${signal ? "has-signal" : ""} ${passageChildren.length ? "has-branch" : ""}`}
-                            onClick={() => queueEventJump(event)}
-                          >
-                            <span className="recording-row-time">{formatClockMinute(event.markerMs)}</span>
-                            <span className="recording-row-main">
-                              <span className="recording-row-titleline">
-                                <strong>{primary}</strong>
-                                {signal && signal !== primary ? <span className={`recording-signal signal-${signal.toLowerCase()}`}>{signal}</span> : null}
-                              </span>
-                              <small><span>{eventLocationLabel(event)}</span></small>
-                            </span>
+                          <button type="button" className={`recording-row ${selectedEventId === event.id ? "selected" : ""} ${signal ? `signal-${signal.toLowerCase()}` : ""}`} onClick={() => queueEventJump(event)}>
+                            <span className="recording-row-time">{formatClockPrecise(event.markerMs)}</span>
+                            <span className="recording-row-main"><strong>{primary}</strong><small>{eventLocationLabel(event)}{confidence ? ` · ${confidence}` : ""}</small></span>
+                            {signal ? <span className={`recording-signal signal-${signal.toLowerCase()}`}>{signal}</span> : null}
                           </button>
-                          {passageChildren.length ? (
-                            <button
-                              type="button"
-                              className="recording-branch-toggle"
-                              aria-expanded={expanded}
-                              aria-label={`${expanded ? "Hide" : "Show"} ${passageChildren.length} passage events`}
-                              onClick={() => setExpandedEventId(expanded ? null : event.id)}
-                            >
-                              {passageChildren.length}
-                              <span aria-hidden="true">›</span>
-                            </button>
-                          ) : null}
-                          {expanded ? (
-                            <div className="recording-event-branch">
-                              {passageChildren.map((moment) => (
-                                <button
-                                  type="button"
-                                  className="recording-event-branch-row"
-                                  key={`${event.id}:${String(moment.event.event_id || moment.markerMs)}`}
-                                  onClick={() => queuePassageMomentJump(event, moment.markerMs)}
-                                >
-                                  <time>{formatClockMinute(moment.markerMs)}</time>
-                                  <span>{passageMomentLabel(moment.event)}</span>
-                                </button>
-                              ))}
-                            </div>
-                          ) : null}
+                          {passageChildren.length ? <button type="button" className="recording-branch-toggle" aria-expanded={expanded} onClick={() => setExpandedEventId(expanded ? null : event.id)}>+{passageChildren.length}</button> : null}
+                          {expanded ? <div className="recording-event-branch">{passageChildren.map((moment) => <button type="button" className="recording-event-branch-row" key={`${event.id}:${String(moment.event.event_id || moment.markerMs)}`} onClick={() => queuePassageMomentJump(event, moment.markerMs)}><time>{formatClockPrecise(moment.markerMs)}</time><span>{passageMomentLabel(moment.event)}</span></button>)}</div> : null}
                         </div>
                       );
                     })}
                   </div>
                 ))}
-                {!visibleEvents.length && !catalogError ? (
-                  <div className="recordings-empty">
-                    {mode === "known"
-                      ? "No recognized people match this view."
-                      : passageFilter === "crossings"
-                        ? "No confirmed entries or exits on this day. Other saved footage is still available in All footage."
-                        : "No activity matches this view."}
-                  </div>
-                ) : null}
+                {!visibleEvents.length && !catalogError ? <div className="recordings-empty">{mode === "known" ? `No saved moments for ${selectedKnownLabel.toLowerCase() === "all known people" ? "known people" : selectedKnownLabel} on this day.` : passageFilter === "crossings" ? "No confirmed entries or exits on this day." : "No activity matches this view."}</div> : null}
               </>
             )}
           </div>
@@ -1119,177 +932,45 @@ export function RecordingsPage({
         <section className="recording-viewer">
           {segments.length ? (
             <>
-              <div className="recording-review-header">
-                <div className="recording-review-heading" aria-live="polite">
-                  <strong>{reviewTitle}</strong>
-                  <span>{reviewContext}</span>
-                </div>
-                <details className="recording-review-details">
-                  <summary>Details</summary>
-                  <dl>
-                    {selectedPassage && selectedEvent ? <div><dt>Movement</dt><dd>{eventLocationLabel(selectedEvent)}</dd></div> : null}
-                    {selectedPassage ? <div><dt>Person</dt><dd>{selectedPassageIdentity ?? "Unknown"}</dd></div> : null}
-                    {selectedPassage ? <div><dt>Status</dt><dd>{selectedPassageConfirmed ? "Confirmed" : "Needs review"}</dd></div> : null}
-                    {selectedPassageConfidence ? <div><dt>Passage confidence</dt><dd>{selectedPassageConfidence}</dd></div> : null}
-                    {!selectedPassageConfirmed && selectedPassageReason ? <div><dt>Why</dt><dd>{selectedPassageReason}</dd></div> : null}
-                    <div><dt>Cameras here</dt><dd>{currentCameras.length ? currentCameras.map((camera) => camera === "A" ? "Inside" : "Outside").join(" + ") : "None"}</dd></div>
-                    {selectedEvent?.knownLabels.length ? <div><dt>People seen</dt><dd>{selectedEvent.knownLabels.join(", ")}</dd></div> : null}
-                    <div><dt>Overlays</dt><dd>{overlayDescription}</dd></div>
-                  </dl>
-                </details>
-              </div>
+              <div className="recording-review-header"><div className="recording-review-heading" aria-live="polite"><strong>{reviewTitle}</strong><span>{reviewContext}</span></div>{selectedEvent ? <button type="button" className="recording-recenter" onClick={() => queueEventJump(selectedEvent)}>500 ms before</button> : null}</div>
               <div className="recording-synced-views">
                 {(["A", "B"] as const).map((camera) => {
                   const src = camera === "A" ? frameA : frameB;
                   const available = currentSegment?.item.videos?.[camera] !== false;
-                  return (
-                    <div className="recording-camera-view" key={camera}>
-                      <div className="recording-frame-wrap">
-                        <span className="recording-camera-label">{camera === "A" ? "Inside" : "Outside"}</span>
-                        {src ? (
-                          <img src={src} alt={`Camera ${camera} recorded view`} />
-                        ) : (
-                          <div className="recording-frame-empty">
-                            {!available ? "Camera footage is unavailable here." : "Loading recording..."}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
+                  return <div className="recording-camera-view" key={camera}><div className="recording-camera-head"><span className={`status-dot ${available ? "good" : "idle"}`} /><strong>{camera === "A" ? "Inside" : "Outside"}</strong></div><div className="recording-frame-wrap">{src ? <img src={src} alt={`${camera === "A" ? "Inside" : "Outside"} recorded view`} /> : <div className="recording-frame-empty">{!available ? "No footage from this camera here." : "Loading recording…"}</div>}</div></div>;
                 })}
               </div>
-
               {viewerError && <div className="recording-viewer-error" role="alert">{viewerError}</div>}
-              {gapNotice ? (
-                <div className="recording-gap-notice" role="status">
-                  <strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s missing from saved footage</strong>
-                  <span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Showing available footage at {formatClockMinute(gapNotice.availableAtMs)}.</span>
+              {gapNotice ? <div className="recording-gap-notice" role="status"><strong>{(gapNotice.durationMs / 1000).toFixed(gapNotice.durationMs < 10_000 ? 1 : 0)}s recording gap</strong><span>{gapNotice.reason ? `${gapNotice.reason}. ` : ""}Showing the next available frame.</span></div> : null}
+              <div className="recording-playback-panel">
+                <div className="recording-playback-bar">
+                  <div className="recording-transport" aria-label="Playback controls"><button type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds">-10</button><button className="recording-play-button" type="button" aria-label={playing ? "Pause" : "Play"} onClick={() => { if (positionRef.current >= timelineEndMs - 1) { positionRef.current = timelineStartMs; setPositionMs(timelineStartMs); } setPlaying((value) => !value); }}>{playing ? "?" : "?"}</button><button type="button" onClick={() => void jumpBy(10)} aria-label="Forward 10 seconds">+10</button></div>
+                  <span className="recording-current-time">{formatClockPrecise(positionMs || timelineStartMs)}</span><button type="button" className="recording-speed-toggle" onClick={cyclePlaybackSpeed}>{playbackSpeed}×</button>
                 </div>
-              ) : null}
-
-              <div className="recording-controls recording-day-controls">
-                <div className="recording-transport" aria-label="Playback controls">
-                  <button
-                    className="recording-play-button"
-                    type="button"
-                    title={playing ? "Pause" : "Play"}
-                    aria-label={playing ? "Pause" : "Play"}
-                    onClick={() => {
-                      if (positionRef.current >= timelineEndMs - 1) {
-                        positionRef.current = timelineStartMs;
-                        setPositionMs(timelineStartMs);
-                      }
-                      setPlaying((value) => !value);
-                    }}
-                  >
-                    {playing ? (
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <rect x="5" y="4" width="4" height="16" />
-                        <rect x="15" y="4" width="4" height="16" />
-                      </svg>
-                    ) : (
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <polygon points="6,4 20,12 6,20" />
-                      </svg>
-                    )}
-                  </button>
-                  <button type="button" onClick={() => void jumpBy(-10)} aria-label="Back 10 seconds" title="Back 10 seconds">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <polygon points="11,18 2,12 11,6" />
-                      <polygon points="21,18 12,12 21,6" />
-                    </svg>
-                  </button>
-                  <button type="button" onClick={() => void jumpBy(10)} aria-label="Forward 10 seconds" title="Forward 10 seconds">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <polygon points="3,6 12,12 3,18" />
-                      <polygon points="13,6 22,12 13,18" />
-                    </svg>
-                  </button>
-                </div>
-                <span className="recording-current-time">{formatClockPrecise(positionMs || timelineStartMs)}</span>
-                <div className="recording-timeline-stack">
-                  <div className="recording-marker-rail" aria-label={mode === "known" ? "Known person markers" : mode === "events" ? "Entry and exit markers" : "Recording timeline"}>
-                    {markerEvents.map((event) => {
-                      const left = timelineDurationSeconds > 0
-                        ? ((event.markerMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100
-                        : 0;
-                      const signal = eventSignalLabel(event) ?? "Seen";
-                      return (
-                        <button
-                          key={`marker-${event.id}`}
-                          type="button"
-                          className={`recording-timeline-marker signal-${signal.toLowerCase()} ${selectedEventId === event.id ? "selected" : ""}`}
-                          style={{ left: `${Math.max(0, Math.min(100, left))}%` }}
-                          title={`${eventPrimaryLabel(event)} / ${signal} / ${formatClockMinute(event.markerMs)}`}
-                          aria-label={`${eventPrimaryLabel(event)}, ${signal}, ${formatClockMinute(event.markerMs)}`}
-                          onClick={() => queueEventJump(event)}
-                        />
-                      );
-                    })}
+                <div className="recording-timeline-panel">
+                  <div className="recording-timeline-bounds" aria-hidden="true"><span>{formatClockMinute(timelineStartMs)}</span><span>{formatClockMinute(timelineEndMs)}</span></div>
+                  <div className="recording-timeline-stack">
+                    <div className="recording-marker-rail" aria-label="Recording event markers">{markerEvents.map((event) => { const left = timelineDurationSeconds > 0 ? ((event.markerMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100 : 0; const signal = eventSignalLabel(event) ?? "Seen"; return <button key={`marker-${event.id}`} type="button" className={`recording-timeline-marker signal-${signal.toLowerCase()} ${selectedEventId === event.id ? "selected" : ""}`} style={{ left: `${Math.max(0, Math.min(100, left))}%` }} title={`${eventPrimaryLabel(event)} · ${formatClockPrecise(event.markerMs)}`} aria-label={`${eventPrimaryLabel(event)}, ${formatClockPrecise(event.markerMs)}`} onClick={() => queueEventJump(event)} />; })}</div>
+                    <div className="recording-day-timeline"><div className="recording-day-coverage" aria-hidden="true">{coveragePeriods.map((period) => { const left = timelineDurationSeconds > 0 ? ((period.startMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100 : 0; const width = timelineDurationSeconds > 0 ? ((period.endMs - period.startMs) / 1000 / timelineDurationSeconds) * 100 : 0; return <span key={`${period.startMs}-${period.endMs}`} style={{ left: `${left}%`, width: `${Math.max(width, 0.08)}%` }} />; })}</div><input aria-label="Recording time" type="range" min={0} max={Math.max(0.01, timelineDurationSeconds)} step={0.1} value={sliderValue} onChange={(event) => { const nextMs = timelineStartMs + Number(event.target.value) * 1000; positionRef.current = nextMs; setPositionMs(nextMs); }} onPointerDown={beginSeek} onPointerUp={() => void commitSeek()} onPointerCancel={() => void commitSeek()} onKeyDown={beginSeek} onKeyUp={() => void commitSeek()} onBlur={() => void commitSeek()} /></div>
                   </div>
-                  <div className="recording-day-timeline">
-                    <div className="recording-day-coverage" aria-hidden="true">
-                      {coveragePeriods.map((period) => {
-                        const left = timelineDurationSeconds > 0
-                          ? ((period.startMs - timelineStartMs) / 1000 / timelineDurationSeconds) * 100
-                          : 0;
-                        const width = timelineDurationSeconds > 0
-                          ? ((period.endMs - period.startMs) / 1000 / timelineDurationSeconds) * 100
-                          : 0;
-                        return <span key={`${period.startMs}-${period.endMs}`} style={{ left: `${left}%`, width: `${Math.max(width, 0.08)}%` }} />;
-                      })}
-                    </div>
-                    <input
-                      aria-label="Recording time"
-                      type="range"
-                      min={0}
-                      max={Math.max(0.01, timelineDurationSeconds)}
-                      step={0.1}
-                      value={sliderValue}
-                      onChange={(event) => {
-                        const nextMs = timelineStartMs + Number(event.target.value) * 1000;
-                        positionRef.current = nextMs;
-                        setPositionMs(nextMs);
-                      }}
-                      onPointerDown={beginSeek}
-                      onPointerUp={() => void commitSeek()}
-                      onPointerCancel={() => void commitSeek()}
-                      onKeyDown={beginSeek}
-                      onKeyUp={() => void commitSeek()}
-                      onBlur={() => void commitSeek()}
-                    />
-                  </div>
-                  <div className="recording-timeline-bounds" aria-hidden="true">
-                    <span>{formatClockMinute(timelineStartMs)}</span>
-                    <span>{formatClockMinute(timelineEndMs)}</span>
-                  </div>
-                </div>
-                <div className="recording-speed-controls" aria-label="Playback speed">
-                  <button
-                    type="button"
-                    className="recording-speed-toggle"
-                    onClick={cyclePlaybackSpeed}
-                    title={`Speed: ${playbackSpeed}x (click to change)`}
-                    aria-label={`Playback speed ${playbackSpeed}x`}
-                  >
-                    {playbackSpeed}x
-                  </button>
+                  <div className="recording-timeline-legend" aria-hidden="true"><span className="entry">Entry</span><span className="exit">Exit</span><span className="review">Needs review</span><span className="coverage">Saved footage</span></div>
                 </div>
               </div>
             </>
-          ) : (
-            <div className="recording-detail-empty">
-              <strong>{catalogLoading ? "Loading recordings" : currentRecorder?.recording ? "Recording now" : "No recorded footage"}</strong>
-              <span>
-                {catalogLoading
-                  ? `Checking saved footage for ${date}.`
-                  : currentRecorder?.recording
-                  ? "The current segment will be available for review after it closes."
-                  : "Choose another day to review saved footage."}
-              </span>
-            </div>
-          )}
+          ) : <div className="recording-detail-empty"><strong>{catalogLoading ? "Loading recordings" : currentRecorder?.recording ? "Recording now" : "No recorded footage"}</strong><span>{catalogLoading ? `Checking ${formatDayValue(date)}.` : currentRecorder?.recording ? "The current segment will appear after it closes." : "Choose another date to review saved footage."}</span></div>}
         </section>
+
+        <aside className="recording-event-details">
+          <div className="recording-event-details-head"><strong>Event details</strong>{selectedSignal ? <span className={`recording-signal signal-${selectedSignal.toLowerCase()}`}>{selectedSignal}</span> : null}</div>
+          {selectedEvent ? (
+            <>
+              <div className="recording-event-summary"><time>{formatClockPrecise(selectedEvent.markerMs)}</time><strong>{reviewTitle}</strong><span>{formatDayValue(date)}</span></div>
+              <dl className="recording-event-data"><div><dt>Movement</dt><dd>{eventLocationLabel(selectedEvent)}</dd></div>{selectedPassage ? <div><dt>Person</dt><dd>{selectedPassageIdentity ?? "Unknown"}</dd></div> : null}{selectedPassage ? <div><dt>Status</dt><dd>{selectedPassageConfirmed ? "Confirmed" : "Needs review"}</dd></div> : null}{selectedPassageConfidence ? <div><dt>Confidence</dt><dd>{selectedPassageConfidence}</dd></div> : null}{!selectedPassageConfirmed && selectedPassageReason ? <div><dt>Why</dt><dd>{selectedPassageReason}</dd></div> : null}<div><dt>Cameras</dt><dd>{currentCameras.length ? currentCameras.map((camera) => camera === "A" ? "Inside" : "Outside").join(" + ") : "None"}</dd></div>{selectedEvent.knownLabels.length ? <div><dt>People seen</dt><dd>{selectedEvent.knownLabels.join(", ")}</dd></div> : null}<div><dt>Overlays</dt><dd>{overlayDescription}</dd></div></dl>
+              {relatedPassages.length ? <section className="recording-related-moments"><div className="recording-detail-section-head"><strong>Related moments</strong><span>{selectedPassageIdentity}</span></div>{relatedPassages.map((event) => <button type="button" key={event.id} onClick={() => queueEventJump(event)}><span className={`recording-related-dot signal-${(eventSignalLabel(event) ?? "seen").toLowerCase()}`} /><span><strong>{eventPrimaryLabel(event)}</strong><small>{formatClockPrecise(event.markerMs)}</small></span></button>)}</section> : null}
+              <section className="recording-quick-actions"><strong>Quick actions</strong><button type="button" onClick={() => queueEventJump(selectedEvent)}>Show 500 ms before</button><div><button type="button" disabled={!previousCrossing} onClick={() => previousCrossing && queueEventJump(previousCrossing)}>Previous crossing</button><button type="button" disabled={!nextCrossing} onClick={() => nextCrossing && queueEventJump(nextCrossing)}>Next crossing</button></div></section>
+            </>
+          ) : <div className="recording-event-details-empty"><strong>{mode === "all" ? "Browsing saved footage" : "Select an event"}</strong><span>{mode === "all" ? `${formatSavedDuration(coverageSeconds)} of footage is available on this day.` : "Movement, identity confidence and related moments will appear here."}</span></div>}
+        </aside>
       </div>
     </div>
   );
