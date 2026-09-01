@@ -3,6 +3,7 @@ import type { RecordingItem } from "../types";
 import {
   buildCoveragePeriods,
   buildKnownTimelineEvents,
+  buildPassageTimelineEvents,
   buildTimelineEvents,
   buildTimelineSegments,
   eventReviewStartMs,
@@ -211,6 +212,25 @@ describe("recording timeline", () => {
     expect(focusedPassageEvent(event)?.status).toBe("confirmed");
   });
 
+  it("turns passage facts into individual movement moments", () => {
+    const movements = buildPassageTimelineEvents([recording({
+      session_id: "two-movements",
+      retention_class: "event",
+      event_group_id: "doorway-3",
+      passage_events: [
+        { event_id: "in", status: "confirmed", direction: "entry", at_seconds: 2 },
+        { event_id: "out", status: "confirmed", direction: "exit", at_seconds: 8 },
+      ],
+    })]);
+
+    expect(movements).toHaveLength(2);
+    expect(movements.map((event) => event.focusEventId)).toEqual(["out", "in"]);
+    expect(movements[0].entries).toBe(0);
+    expect(movements[0].exits).toBe(1);
+    expect(movements[1].entries).toBe(1);
+    expect(movements[1].exits).toBe(0);
+  });
+
   it("snaps review across gaps without inventing footage", () => {
     const segments = buildTimelineSegments([
       recording({ session_id: "a", duration_seconds: 10 }),
@@ -228,6 +248,6 @@ describe("recording timeline", () => {
     expect(timelineGapAt(segments, gapTime)?.durationMs).toBe(10_000);
     expect(eventReviewStartMs(segments, gapTime)).toBe(gapTime);
     expect(eventReviewStartMs(segments, new Date("2026-08-25T08:00:05.000Z").getTime()))
-      .toBe(new Date("2026-08-25T08:00:04.000Z").getTime());
+      .toBe(new Date("2026-08-25T08:00:04.500Z").getTime());
   });
 });

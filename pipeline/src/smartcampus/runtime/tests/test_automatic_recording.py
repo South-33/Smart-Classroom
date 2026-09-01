@@ -136,6 +136,12 @@ def test_activity_promotes_doorway_people_pending_and_new_passage_events():
     assert reasons == ("passage_pending",)
     assert event_ids == ()
 
+    confirmed = {"event_id": "passage-6", "status": "confirmed", "identity_label": None}
+    active, reasons, event_ids = activity_from_status(_status(event=confirmed), seen_event_ids=set())
+    assert active
+    assert reasons == ("passage_confirmed",)
+    assert event_ids == ("passage-6",)
+
     event = {"event_id": "passage-7", "status": "expired"}
     active, reasons, event_ids = activity_from_status(_status(event=event), seen_event_ids=set())
     assert active

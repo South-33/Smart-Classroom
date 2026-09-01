@@ -4,6 +4,7 @@ export type PassageEvent = NonNullable<RecordingItem["passage_events"]>[number];
 
 interface TimelinePassageMoment {
   event: PassageEvent;
+  item: RecordingItem;
   markerMs: number;
 }
 
@@ -57,7 +58,7 @@ export function focusedPassageEvent(event: TimelineEvent): PassageEvent | undefi
 
 export function eventReviewStartMs(segments: TimelineSegment[], eventMs: number): number {
   if (timelineGapAt(segments, eventMs)) return eventMs;
-  return Math.max(segments[0]?.startMs ?? eventMs, eventMs - 1000);
+  return Math.max(segments[0]?.startMs ?? eventMs, eventMs - 500);
 }
 
 export function recordingStartMs(item: RecordingItem): number | null {
@@ -216,7 +217,7 @@ export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[
           const markerMs = itemStart + atSeconds * 1000;
           const existingMoment = passageMomentMap.get(eventId);
           if (!existingMoment || markerMs < existingMoment.markerMs) {
-            passageMomentMap.set(eventId, { event, markerMs });
+            passageMomentMap.set(eventId, { event, item, markerMs });
           }
           passageFocusCandidates.push({
             item,
@@ -264,6 +265,35 @@ export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[
     });
   }
   return events.sort((a, b) => b.startMs - a.startMs);
+}
+
+export function buildPassageTimelineEvents(recordings: RecordingItem[]): TimelineEvent[] {
+  const results: TimelineEvent[] = [];
+  for (const group of buildTimelineEvents(recordings)) {
+    const momentsById = new Map(
+      group.passageMoments.map((moment) => [String(moment.event.event_id || ""), moment]),
+    );
+    for (const passage of group.passageEvents) {
+      const eventId = String(passage.event_id || "").trim();
+      if (!eventId) continue;
+      const moment = momentsById.get(eventId);
+      const confirmed = String(passage.status || "").toLowerCase() === "confirmed";
+      const direction = String(passage.direction || "").toLowerCase();
+      results.push({
+        ...group,
+        id: `${group.id}:passage:${eventId}`,
+        focusItem: moment?.item ?? group.focusItem,
+        focusEventId: eventId,
+        markerMs: moment?.markerMs ?? group.markerMs,
+        entries: confirmed && direction === "entry" ? 1 : 0,
+        exits: confirmed && direction === "exit" ? 1 : 0,
+        unconfirmedPassages: confirmed ? 0 : 1,
+        passageEvents: [passage],
+        passageMoments: moment ? [moment] : [],
+      });
+    }
+  }
+  return results.sort((a, b) => b.markerMs - a.markerMs);
 }
 
 export function buildKnownTimelineEvents(recordings: RecordingItem[]): TimelineEvent[] {

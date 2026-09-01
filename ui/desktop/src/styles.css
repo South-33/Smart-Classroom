@@ -1712,6 +1712,18 @@ input::placeholder { color: #a1a19b; }
 }
 .recordings-list-head strong { font-size: 12.5px; font-weight: 700; }
 .recordings-list-head span { color: var(--muted); font-size: 11px; }
+.recordings-list-head-meta { min-width: 0; display: flex; align-items: center; gap: 7px; }
+.recordings-review-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--warning);
+  font-size: 10.5px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.recordings-review-link:hover { text-decoration: underline; }
 .recordings-list { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0; }
 .recordings-loading { min-height: 82px; display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--muted); font-size: 11px; }
 .recordings-loading i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: attendance-pulse 900ms ease-in-out infinite alternate; }
@@ -1831,9 +1843,6 @@ input::placeholder { color: #a1a19b; }
 .recording-row-titleline strong { min-width: 0; flex: 0 1 auto; }
 .recording-row-main small { display: block; margin-top: 3px; color: var(--muted); font-size: 11.5px; line-height: 1.35; min-width: 0; }
 .recording-row-main small > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.recording-row-main small.expanded { white-space: normal; }
-.recording-row-main small.expanded > span { white-space: normal; text-overflow: clip; }
-.recording-row-detail { margin-top: 3px; color: #6f6f68; }
 .recording-signal {
   display: inline-flex;
   align-items: center;
@@ -2032,6 +2041,7 @@ input::placeholder { color: #a1a19b; }
 }
 .recording-timeline-marker:hover,
 .recording-timeline-marker.selected { background: var(--accent); }
+.recording-timeline-marker.signal-unconfirmed { background: var(--warning); }
 .recording-timeline-marker.selected { width: 7px; transform: translateX(-3.5px); }
 .recording-timeline-bounds {
   min-width: 0;
