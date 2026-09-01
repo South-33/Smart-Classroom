@@ -622,10 +622,9 @@ class AdaptiveExposureController:
             target_luma,
         )
         if source == "face" and self._inside_face_is_close(frame.shape, regions):
-            # Close faces are protection-only. Drive the p90 face highlight
-            # toward its ceiling instead of trying to force a skin-tone median.
-            # This preserves the room exposure and only pulls shutter down when
-            # doorway light is visibly washing out the face.
+            # A close face owns the upper exposure bound. The room may still
+            # request less light, but it may not brighten the camera while the
+            # face is close enough for doorway light to wash it out.
             face_highlight_target = float(self.config.close_face_highlight_target_luma)
             if highlight_luma > face_highlight_target:
                 control_source = "face"
@@ -633,6 +632,12 @@ class AdaptiveExposureController:
                 target_luma = face_highlight_target
                 direction = -1
                 decision = "close_face_highlight"
+            elif direction > 0:
+                control_source = "face"
+                measured_luma = float(highlight_luma)
+                target_luma = face_highlight_target
+                direction = 0
+                decision = "close_face_hold"
 
         commands, requested, actuator_decision = self._inside_control_commands(
             measured_luma,

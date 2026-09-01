@@ -127,7 +127,7 @@
           "max_shutter_exposure": 200,
           "face_target_luma": 105,
           "close_face_target_luma": 90,
-          "close_face_highlight_target_luma": 200,
+          "close_face_highlight_target_luma": 190,
           "close_face_height_ratio": 0.10,
           "person_target_luma": 125,
           "scene_target_luma": 115,

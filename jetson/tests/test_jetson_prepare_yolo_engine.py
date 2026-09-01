@@ -57,7 +57,7 @@ def test_tracked_config_owns_the_live_jetson_camera_policy() -> None:
     assert inside_ae["person_target_luma"] == 125
     assert inside_ae["face_target_luma"] == 105
     assert inside_ae["close_face_target_luma"] == 90
-    assert inside_ae["close_face_highlight_target_luma"] == 200
+    assert inside_ae["close_face_highlight_target_luma"] == 190
     assert inside_ae["close_face_height_ratio"] == 0.10
     assert inside_ae["deadband_luma"] == 10
     assert inside_ae["room_meter_region"] == [0.05, 0.55, 0.90, 0.95]

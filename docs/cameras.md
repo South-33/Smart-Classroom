@@ -52,7 +52,7 @@ Current policy:
 | Startup shutter reference | `70` or 7 ms |
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
 | Close-face threshold | face height at least `10%` of frame |
-| Close-face p90 highlight brake | `200` |
+| Close-face p90 highlight brake | `190` |
 | Useful-room p40 target | `115` after saturated-sample rejection |
 | Meter interval | `0.2 s` |
 | Deadband | `10` luma |
@@ -63,9 +63,9 @@ The inside gain response is close to linear with `gain + 63`. That calibration i
 
 The resting reference is around `70 / 0`. If the useful room is genuinely dark, brightening may still use shutter up to `150` before gain, then the `200` emergency shutter range. This keeps gain at zero whenever shutter alone can expose the room cleanly. Darkening removes emergency shutter first, then gain, then normal shutter.
 
-A close face can only push exposure darker. Its p90 highlight is compared directly with `200`, and shutter is reduced proportionally until that highlight is back near the ceiling. The face median is not an exposure target. This catches doorway-light hotspots without trying to force skin toward one universal brightness. A dark face cannot request more exposure. Dark clothing, a black laptop, or pose/body brightness therefore cannot make the whole room wash out.
+A close face owns the upper exposure bound. Its p90 highlight is compared directly with `190`: above that, shutter is reduced proportionally; at or below that, room-driven brightening is held until the close face leaves. The face median is not an exposure target. This catches doorway-light hotspots without trying to force skin toward one universal brightness. A dark face cannot request more exposure. Dark clothing, a black laptop, or pose/body brightness therefore cannot make the whole room wash out.
 
-On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face reference at `50 / 0` was visibly more usable than the adaptive `106 / 0` frame. In that live case, face p90 samples reached roughly `209..255`, so Camera A now uses the `200` p90 highlight ceiling directly instead of a face-median target.
+On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face reference at `50 / 0` was visibly more usable than the adaptive `106 / 0` frame. In that live case, face p90 samples reached roughly `209..255`, so Camera A now uses the `190` p90 highlight ceiling directly instead of a face-median target.
 
 The Sep 1 failure after a runtime restart was not a camera-firmware change: with the same code and scene, the old person meter swung roughly `95..185` luma while gain bounced roughly `53..75` and the overall frame stayed about 80% clipped. Small YOLO-box movement was moving the old head proxy across the subject, black laptop, and bright background. The current meter removes that unstable geometry instead of adding more control state.
 
