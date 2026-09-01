@@ -2146,8 +2146,8 @@ def test_inside_pose_never_owns_room_exposure() -> None:
 def test_inside_close_face_uses_lower_target() -> None:
     profile = _inside_profile()
     profile.uvc_controls["exposure_time_absolute"] = 150
-    profile.adaptive_exposure.face_target_luma = 112
-    profile.adaptive_exposure.close_face_target_luma = 100
+    profile.adaptive_exposure.face_target_luma = 105
+    profile.adaptive_exposure.close_face_target_luma = 90
     profile.adaptive_exposure.close_face_height_ratio = 0.10
     profile.adaptive_exposure.face_meter_percentile = 50.0
     profile.adaptive_exposure.deadband_luma = 10
@@ -2158,7 +2158,7 @@ def test_inside_close_face_uses_lower_target() -> None:
         setter=lambda *args: writes.append(args),
     )
     frame = np.full((200, 300, 3), 165, dtype=np.uint8)
-    frame[20:100, 100:200] = 115
+    frame[20:100, 100:200] = 105
     snapshot = SimpleNamespace(
         bbox=(50, 10, 250, 195),
         face_bbox=(100, 20, 200, 100),
@@ -2172,7 +2172,7 @@ def test_inside_close_face_uses_lower_target() -> None:
     controller.close()
 
     assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_target_luma"] == 100.0
+    assert telemetry["adaptive_exposure_target_luma"] == 90.0
     assert writes and writes[0][1] == "exposure_time_absolute"
     assert writes[0][2] < 150
 
@@ -2207,5 +2207,83 @@ def test_inside_dark_face_cannot_brighten_a_good_room() -> None:
 
     assert telemetry["adaptive_exposure_source"] == "scene"
     assert telemetry["adaptive_exposure_target_luma"] == 150.0
+    assert telemetry["adaptive_exposure_decision"] == "deadband"
+    assert writes == []
+
+
+def test_inside_close_face_highlight_darkens_even_when_face_median_is_ok() -> None:
+    profile = _inside_profile()
+    profile.uvc_controls["exposure_time_absolute"] = 70
+    profile.adaptive_exposure.scene_target_luma = 115
+    profile.adaptive_exposure.face_target_luma = 105
+    profile.adaptive_exposure.close_face_target_luma = 90
+    profile.adaptive_exposure.close_face_highlight_target_luma = 200
+    profile.adaptive_exposure.close_face_height_ratio = 0.10
+    profile.adaptive_exposure.face_meter_percentile = 50.0
+    profile.adaptive_exposure.deadband_luma = 10
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+    frame = np.full((200, 300, 3), 115, dtype=np.uint8)
+    # Most of the close face is already around the desired level, but a
+    # doorway-lit patch is visibly hot. The p90 highlight brake should make a
+    # small darkening move without requiring literal clipping.
+    frame[20:100, 100:200] = 95
+    frame[35:60, 115:145] = 230
+    snapshot = SimpleNamespace(
+        bbox=(50, 10, 250, 195),
+        face_bbox=(100, 20, 200, 100),
+        face_age_frames=0,
+        pose_keypoints=None,
+        pose_direction="FRONT",
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    _wait_for_write(writes)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "face"
+    assert telemetry["adaptive_exposure_target_luma"] == 90.0
+    assert float(telemetry["adaptive_exposure_highlight_luma"]) > 200
+    assert telemetry["adaptive_exposure_decision"] == "darken_shutter"
+    assert writes and writes[0][1] == "exposure_time_absolute"
+    assert 60 < writes[0][2] < 70
+
+
+def test_inside_normal_distance_face_highlight_does_not_override_room() -> None:
+    profile = _inside_profile()
+    profile.uvc_controls["exposure_time_absolute"] = 70
+    profile.adaptive_exposure.scene_target_luma = 115
+    profile.adaptive_exposure.face_target_luma = 105
+    profile.adaptive_exposure.close_face_target_luma = 90
+    profile.adaptive_exposure.close_face_highlight_target_luma = 200
+    profile.adaptive_exposure.close_face_height_ratio = 0.10
+    profile.adaptive_exposure.face_meter_percentile = 50.0
+    profile.adaptive_exposure.deadband_luma = 10
+    writes: list[tuple[int, str, int]] = []
+    controller = AdaptiveExposureController(
+        0,
+        profile,
+        setter=lambda *args: writes.append(args),
+    )
+    frame = np.full((200, 300, 3), 115, dtype=np.uint8)
+    frame[40:55, 130:170] = 105
+    frame[40:44, 130:170] = 230
+    snapshot = SimpleNamespace(
+        bbox=(80, 20, 220, 190),
+        face_bbox=(130, 40, 170, 55),
+        face_age_frames=0,
+        pose_keypoints=None,
+        pose_direction="FRONT",
+    )
+
+    telemetry = controller.observe(frame, [snapshot], now=1.0)
+    controller.close()
+
+    assert telemetry["adaptive_exposure_source"] == "scene"
+    assert telemetry["adaptive_exposure_target_luma"] == 115.0
     assert telemetry["adaptive_exposure_decision"] == "deadband"
     assert writes == []

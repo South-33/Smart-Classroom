@@ -46,14 +46,15 @@ Current policy:
 
 | Setting | Value |
 | --- | ---: |
-| Startup shutter / gain | `110 / 0` from `config.json` controls |
+| Startup shutter / gain | `70 / 0` from `config.json` controls |
 | Gain range | `0..100` |
 | Saturation | `128`, the control's maximum, kept pinned |
-| Normal shutter target | `110` or 11 ms |
+| Startup shutter reference | `70` or 7 ms |
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
-| Normal face median target | `112` |
-| Close-face median target | `100` when face height is at least `10%` of frame |
-| Useful-room p40 target | `150` after saturated-sample rejection |
+| Normal face median target | `105` |
+| Close-face median target | `90` when face height is at least `10%` of frame |
+| Close-face p90 highlight brake | `200` |
+| Useful-room p40 target | `115` after saturated-sample rejection |
 | Meter interval | `0.2 s` |
 | Deadband | `10` luma |
 | Post-write settle | `0.45 s` |
@@ -61,11 +62,11 @@ Current policy:
 
 The inside gain response is close to linear with `gain + 63`. That calibration is used when shutter reaches its preferred bound and gain has to move. An Aug 31 manual `15 -> 60` shutter step measured through the running SmartCampus preview became visible after about `0.23 s`, so the controller uses a `0.45 s` post-write settle guard. Pre-write frames are also rejected by capture timestamp.
 
-The resting reference is `110 / 0`. If the useful room is genuinely dark, brightening may still use shutter up to `150` before gain, then the `200` emergency shutter range. This keeps gain at zero whenever shutter alone can expose the room cleanly. Darkening removes emergency shutter first, then gain, then normal shutter.
+The resting reference is around `70 / 0`. If the useful room is genuinely dark, brightening may still use shutter up to `150` before gain, then the `200` emergency shutter range. This keeps gain at zero whenever shutter alone can expose the room cleanly. Darkening removes emergency shutter first, then gain, then normal shutter.
 
-A fresh face can only push exposure darker when it exceeds its face target. It cannot request more exposure. Dark clothing, a black laptop, a dim pose crop, or a shadowed face therefore cannot make the whole room wash out.
+A fresh face can only push exposure darker. A close face also watches its p90 highlight and darkens when that highlight exceeds `200`, even if the face median itself is still acceptable. This catches doorway-light hotspots before they need to become literal clipped pixels. A dark face cannot request more exposure. Dark clothing, a black laptop, or pose therefore cannot make the whole room wash out.
 
-On Sep 1, the live camera at about `120 / 0` measured the useful-room p40 around `154` and was already visually bright enough; `110 / 0` was also accepted as a good target. The room target is therefore `150` with a `10`-luma deadband instead of trying to lift the image toward the earlier brighter `150 / 0` reference.
+On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face check showed that direct doorway light can create an objectionable bright patch even at low shutter, so close faces use the lower `90` median target plus the `200` p90 highlight brake.
 
 The Sep 1 failure after a runtime restart was not a camera-firmware change: with the same code and scene, the old person meter swung roughly `95..185` luma while gain bounced roughly `53..75` and the overall frame stayed about 80% clipped. Small YOLO-box movement was moving the old head proxy across the subject, black laptop, and bright background. The current meter removes that unstable geometry instead of adding more control state.
 

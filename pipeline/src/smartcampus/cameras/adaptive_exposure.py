@@ -621,17 +621,26 @@ class AdaptiveExposureController:
             target_luma,
         )
         if source == "face":
+            close_face = self._inside_face_is_close(frame.shape, regions)
             face_target = self._inside_face_target(frame.shape, regions)
             face_measured, face_direction, _ = self._inside_measurement(
                 float(raw_measured_luma),
                 face_target,
             )
-            if face_direction < 0:
+            highlight_overexposed = (
+                close_face
+                and highlight_luma > self.config.close_face_highlight_target_luma
+            )
+            if face_direction < 0 or highlight_overexposed:
                 control_source = "face"
                 measured_luma = face_measured
                 target_luma = face_target
                 direction = -1
-                decision = "face_overexposed"
+                decision = (
+                    "close_face_highlight"
+                    if highlight_overexposed and face_direction >= 0
+                    else "face_overexposed"
+                )
 
         commands, requested, actuator_decision = self._inside_control_commands(
             measured_luma,
@@ -687,18 +696,25 @@ class AdaptiveExposureController:
         frame_shape: tuple[int, ...],
         regions: Sequence[_MeteringRegion],
     ) -> float:
+        if self._inside_face_is_close(frame_shape, regions):
+            return float(self.config.close_face_target_luma)
+        return float(self.config.face_target_luma)
+
+    def _inside_face_is_close(
+        self,
+        frame_shape: tuple[int, ...],
+        regions: Sequence[_MeteringRegion],
+    ) -> bool:
         # The current face regions are already inset by face_meter_inset_ratio.
         # Convert the configured original-face threshold to the equivalent
         # inset height so the threshold remains intuitive in config.
         frame_height = max(1, int(frame_shape[0]))
         inset_scale = max(0.30, 1.0 - (2.0 * self.config.face_meter_inset_ratio))
         close_threshold = self.config.close_face_height_ratio * inset_scale
-        if any(
+        return any(
             (region.bbox[3] - region.bbox[1]) / frame_height >= close_threshold
             for region in regions
-        ):
-            return float(self.config.close_face_target_luma)
-        return float(self.config.face_target_luma)
+        )
 
 
     def _command_direction(

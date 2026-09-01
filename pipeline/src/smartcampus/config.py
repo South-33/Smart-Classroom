@@ -129,6 +129,7 @@ class AdaptiveExposureConfig:
     metering_mode: str = "subject_priority"
     face_target_luma: float = 115.0
     close_face_target_luma: float = 100.0
+    close_face_highlight_target_luma: float = 200.0
     close_face_height_ratio: float = 0.10
     person_target_luma: float = 110.0
     scene_target_luma: float = 105.0
@@ -722,6 +723,8 @@ def _validate_exposure(config: AdaptiveExposureConfig) -> None:
         raise ValueError("adaptive close face height ratio must be in (0, 1)")
     if not 0 <= config.close_face_target_luma <= 255:
         raise ValueError("adaptive close face target must be in [0, 255]")
+    if not 0 <= config.close_face_highlight_target_luma <= 255:
+        raise ValueError("adaptive close face highlight target must be in [0, 255]")
     if len(config.room_meter_region) != 4:
         raise ValueError("adaptive room meter region must contain four normalized values")
     rx1, ry1, rx2, ry2 = (float(value) for value in config.room_meter_region)
