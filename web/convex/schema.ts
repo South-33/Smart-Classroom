@@ -216,6 +216,12 @@ export default defineSchema({
       v.literal("admin"),
       v.literal("cleaner"),
     )),
+    roles: v.optional(v.array(v.union(
+      v.literal("student"),
+      v.literal("teacher"),
+      v.literal("admin"),
+      v.literal("cleaner"),
+    ))),
     embeddings: v.array(v.array(v.number())),
     embeddingKeys: v.array(v.string()),
     contentHash: v.string(),

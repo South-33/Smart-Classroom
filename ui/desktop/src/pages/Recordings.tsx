@@ -710,16 +710,6 @@ export function RecordingsPage({
   const changeMode = (nextMode: RecordingMode) => {
     optionsRef.current?.removeAttribute("open");
     setMode(nextMode);
-    setSelectedEventId("");
-    setPlaying(false);
-    seekingRef.current = false;
-    setSeeking(false);
-    seekRequest.current += 1;
-    if (eventJumpTimer.current !== null) {
-      window.clearTimeout(eventJumpTimer.current);
-      eventJumpTimer.current = null;
-    }
-    setCameraFilter("all");
     if (nextMode === "known" && personFilter === "") setPersonFilter("known");
   };
 
@@ -851,21 +841,24 @@ export function RecordingsPage({
               { value: "all", label: "All footage" },
             ]}
           />
-          {mode === "events" ? (
-            <select className="recordings-inline-select" value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)} aria-label="Door event type">
-              <option value="crossings">Entries + exits</option>
-              <option value="entry">Entries</option>
-              <option value="exit">Exits</option>
-              <option value="unconfirmed">Needs review</option>
-              <option value="activity">Other activity</option>
-            </select>
-          ) : null}
-          {mode === "known" ? (
-            <select className="recordings-inline-select recordings-person-filter" value={personFilter} onChange={(event) => setPersonFilter(event.target.value)} aria-label="Person">
-              <option value="known">All known people</option>
-              {knownPeople.map((name) => <option key={name} value={`label:${name}`}>{name}</option>)}
-            </select>
-          ) : null}
+          <div className="recordings-mode-filter">
+            {mode === "events" ? (
+              <select className="recordings-inline-select" value={passageFilter} onChange={(event) => setPassageFilter(event.target.value as PassageFilter)} aria-label="Door event type">
+                <option value="crossings">Entries + exits</option>
+                <option value="entry">Entries</option>
+                <option value="exit">Exits</option>
+                <option value="unconfirmed">Needs review</option>
+                <option value="activity">Other activity</option>
+              </select>
+            ) : mode === "known" ? (
+              <select className="recordings-inline-select recordings-person-filter" value={personFilter} onChange={(event) => setPersonFilter(event.target.value)} aria-label="Person">
+                <option value="known">All known people</option>
+                {knownPeople.map((name) => <option key={name} value={`label:${name}`}>{name}</option>)}
+              </select>
+            ) : (
+              <span className="recordings-filter-placeholder">Entire saved day</span>
+            )}
+          </div>
           <details className="recordings-options" ref={optionsRef}>
             <summary>View</summary>
             <div className="recordings-options-panel">
@@ -932,12 +925,12 @@ export function RecordingsPage({
         <section className="recording-viewer">
           {segments.length ? (
             <>
-              <div className="recording-review-header"><div className="recording-review-heading" aria-live="polite"><strong>{reviewTitle}</strong><span>{reviewContext}</span></div>{selectedEvent ? <button type="button" className="recording-recenter" onClick={() => queueEventJump(selectedEvent)}>500 ms before</button> : null}</div>
+              <div className="recording-review-header"><div className="recording-review-heading" aria-live="polite"><strong>{reviewTitle}</strong><span>{reviewContext}</span></div><button type="button" className="recording-recenter" disabled={!selectedEvent} onClick={() => selectedEvent && queueEventJump(selectedEvent)}>500 ms before</button></div>
               <div className="recording-synced-views">
                 {(["A", "B"] as const).map((camera) => {
                   const src = camera === "A" ? frameA : frameB;
                   const available = currentSegment?.item.videos?.[camera] !== false;
-                  return <div className="recording-camera-view" key={camera}><div className="recording-camera-head"><span className={`status-dot ${available ? "good" : "idle"}`} /><strong>{camera === "A" ? "Inside" : "Outside"}</strong></div><div className="recording-frame-wrap">{src ? <img src={src} alt={`${camera === "A" ? "Inside" : "Outside"} recorded view`} /> : <div className="recording-frame-empty">{!available ? "No footage from this camera here." : "Loading recording…"}</div>}</div></div>;
+                  return <div className="recording-camera-view" key={camera}><div className="recording-frame-wrap"><div className="recording-camera-label"><span className={`status-dot ${available ? "good" : "idle"}`} /><strong>{camera === "A" ? "Inside" : "Outside"}</strong></div>{src ? <img src={src} alt={`${camera === "A" ? "Inside" : "Outside"} recorded view`} /> : <div className="recording-frame-empty">{!available ? "No footage from this camera here." : "Loading recording…"}</div>}</div></div>;
                 })}
               </div>
               {viewerError && <div className="recording-viewer-error" role="alert">{viewerError}</div>}

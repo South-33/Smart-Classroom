@@ -511,13 +511,51 @@ export const setRoleForWorker = mutation({
       .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", label))
       .unique();
     if (!existing) throw new ConvexError(`Identity '${label}' was not found`);
-    if (existing.role === args.role) return { changed: false, label, role: args.role };
+    if (existing.role === args.role && existing.roles?.length === 1 && existing.roles[0] === args.role) {
+      return { changed: false, label, role: args.role };
+    }
     await ctx.db.patch(existing._id, {
       role: args.role,
+      roles: [args.role],
       revision: existing.revision + 1,
       updatedAt: Date.now(),
     });
     return { changed: true, label, role: args.role };
+  },
+});
+
+/** One identity can belong to attendance and access groups at the same time. */
+export const setRolesForWorker = mutation({
+  args: {
+    embeddingBackend: v.string(),
+    label: v.string(),
+    roles: v.array(identityRole),
+    workerToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requireWorkerToken(args.workerToken);
+    const embeddingBackend = args.embeddingBackend.trim();
+    const label = args.label.trim();
+    if (!embeddingBackend || !label) throw new ConvexError("Backend and label are required");
+    const roleOrder = ["student", "teacher", "admin", "cleaner"] as const;
+    const requested = new Set(args.roles);
+    const roles = roleOrder.filter((role) => requested.has(role));
+    const existing = await ctx.db
+      .query("enrollmentIdentities")
+      .withIndex("by_backend_label", (q) => q.eq("embeddingBackend", embeddingBackend).eq("label", label))
+      .unique();
+    if (!existing) throw new ConvexError(`Identity '${label}' was not found`);
+    const currentRoles = existing.roles ?? (existing.role ? [existing.role] : []);
+    if (JSON.stringify(currentRoles) === JSON.stringify(roles)) {
+      return { changed: false, label, roles };
+    }
+    await ctx.db.patch(existing._id, {
+      roles,
+      role: roles[0],
+      revision: existing.revision + 1,
+      updatedAt: Date.now(),
+    });
+    return { changed: true, label, roles };
   },
 });
 

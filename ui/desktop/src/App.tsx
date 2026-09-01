@@ -125,7 +125,7 @@ export default function App() {
     A: text(record(record(streams.A).camera).role, "Inside").replace("_cam", "").replaceAll("_", " "),
     B: text(record(record(streams.B).camera).role, "Outside").replace("_cam", "").replaceAll("_", " "),
   }), [streams]);
-  const livePreviewActive = connectionReady && page !== "recordings" && page !== "attendance";
+  const livePreviewActive = connectionReady && page !== "recordings";
 
   async function saveConnection(event: React.FormEvent) {
     event.preventDefault();
@@ -190,7 +190,7 @@ export default function App() {
   const activeOverlayChecked = (name: OverlayName): boolean => (
     page === "recordings" ? recordingOverlays[name] : overlayChecked(name)
   );
-  const workspacePage = page === "recordings" || page === "attendance";
+  const workspacePage = page === "recordings";
 
   return (
     <div className={`app-shell ${workspacePage ? "workspace-shell" : ""}`}>

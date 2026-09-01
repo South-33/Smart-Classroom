@@ -301,6 +301,30 @@ def test_identity_role_control_persists_with_enrollment(tmp_path: Path) -> None:
     assert persisted.identity_states()[0]["role"] == "teacher"
 
 
+def test_identity_roles_control_persists_multiple_memberships(tmp_path: Path) -> None:
+    backend = "adaface-test"
+    store = EnrollmentStore([], embedding_backend=backend)
+    store.add("alice", [np.array([1.0, 0.0], dtype=np.float32)], backend)
+    registry = EnrollmentRegistry({backend: store})
+    engine = ProductionEngine(
+        config_path=tmp_path / "config.json",
+        registry_path=tmp_path / "registry.json",
+        ipc_dir=tmp_path / "ipc",
+    )
+    engine.face_embedder = SimpleNamespace(backend_id=backend)
+    engine.registry = registry
+    engine.enrollment_store = store
+    engine.enrollment = None
+
+    result = engine._dispatch_control(
+        ControlRequest.create("identity.set_roles", {"label": "alice", "roles": ["admin", "student"]})
+    )
+
+    assert result == {"label": "alice", "roles": ["admin", "student"]}
+    persisted = EnrollmentRegistry.load(tmp_path / "registry.json").get_store(backend)
+    assert persisted.identity_states()[0]["roles"] == ["student", "admin"]
+
+
 def test_soak_monitor_reads_user_unit_logs_from_the_system_journal(monkeypatch) -> None:
     captured: list[str] = []
 

@@ -7,7 +7,7 @@ import type { SmartCampusStatus, UnknownRecord } from "../types";
 interface IdentityRow {
   label: string;
   enabled: boolean;
-  role: IdentityRole | null;
+  roles: IdentityRole[];
 }
 
 type IdentityRole = "student" | "teacher" | "admin" | "cleaner";
@@ -19,8 +19,13 @@ const roleLabels: Record<IdentityRole, string> = {
   cleaner: "Cleaner",
 };
 
-function identityRole(value: unknown): IdentityRole | null {
-  return typeof value === "string" && value in roleLabels ? value as IdentityRole : null;
+function identityRoles(value: unknown, legacyRole?: unknown): IdentityRole[] {
+  const raw = Array.isArray(value) ? value : legacyRole ? [legacyRole] : [];
+  return (Object.keys(roleLabels) as IdentityRole[]).filter((role) => raw.includes(role));
+}
+
+function sameRoles(a: IdentityRole[], b: IdentityRole[]): boolean {
+  return a.length === b.length && a.every((role, index) => role === b[index]);
 }
 
 function identitiesFrom(status: SmartCampusStatus | null): IdentityRow[] {
@@ -28,11 +33,11 @@ function identitiesFrom(status: SmartCampusStatus | null): IdentityRow[] {
   if (Array.isArray(enrollment.identity_states)) {
     return enrollment.identity_states
       .map((item) => record(item))
-      .map((item) => ({ label: text(item.label).trim(), enabled: item.enabled !== false, role: identityRole(item.role) }))
+      .map((item) => ({ label: text(item.label).trim(), enabled: item.enabled !== false, roles: identityRoles(item.roles, item.role) }))
       .filter((item) => item.label);
   }
   return (Array.isArray(enrollment.identities) ? enrollment.identities : [])
-    .map((item) => ({ label: text(item).trim(), enabled: true, role: null }))
+    .map((item) => ({ label: text(item).trim(), enabled: true, roles: [] }))
     .filter((item) => item.label);
 }
 
@@ -47,21 +52,21 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
   const [message, setMessage] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const pendingIdentityState = useRef(new Map<string, boolean>());
-  const pendingIdentityRole = useRef(new Map<string, IdentityRole>());
+  const pendingIdentityRoles = useRef(new Map<string, IdentityRole[]>());
 
   useEffect(() => {
     setRows((current) => serverRows.map((serverRow) => {
       const expected = pendingIdentityState.current.get(serverRow.label);
-      const expectedRole = pendingIdentityRole.current.get(serverRow.label);
+      const expectedRoles = pendingIdentityRoles.current.get(serverRow.label);
       if (expected != null && serverRow.enabled === expected) {
         pendingIdentityState.current.delete(serverRow.label);
       }
-      if (expectedRole != null && serverRow.role === expectedRole) pendingIdentityRole.current.delete(serverRow.label);
+      if (expectedRoles != null && sameRoles(serverRow.roles, expectedRoles)) pendingIdentityRoles.current.delete(serverRow.label);
       const local = current.find((row) => row.label === serverRow.label);
       return {
         ...serverRow,
         enabled: expected == null || serverRow.enabled === expected ? serverRow.enabled : local?.enabled ?? expected,
-        role: expectedRole == null || serverRow.role === expectedRole ? serverRow.role : local?.role ?? expectedRole,
+        roles: expectedRoles == null || sameRoles(serverRow.roles, expectedRoles) ? serverRow.roles : local?.roles ?? expectedRoles,
       };
     }));
     if (selected && !serverRows.some((row) => row.label === selected)) setSelected(null);
@@ -101,20 +106,28 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
     }
   }
 
-  async function setRole(label: string, role: IdentityRole) {
-    const previous = rows.find((row) => row.label === label)?.role ?? null;
-    pendingIdentityRole.current.set(label, role);
-    setRows((current) => current.map((row) => row.label === label ? { ...row, role } : row));
+  async function setRoles(label: string, roles: IdentityRole[]) {
+    const previous = rows.find((row) => row.label === label)?.roles ?? [];
+    pendingIdentityRoles.current.set(label, roles);
+    setRows((current) => current.map((row) => row.label === label ? { ...row, roles } : row));
     setWorking(true);
     try {
-      await sendControl("identity.set_role", { label, role });
+      await sendControl("identity.set_roles", { label, roles });
     } catch (reason) {
-      pendingIdentityRole.current.delete(label);
-      setRows((current) => current.map((row) => row.label === label ? { ...row, role: previous } : row));
+      pendingIdentityRoles.current.delete(label);
+      setRows((current) => current.map((row) => row.label === label ? { ...row, roles: previous } : row));
       setMessage(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setWorking(false);
     }
+  }
+
+  function toggleRole(label: string, role: IdentityRole) {
+    const current = rows.find((row) => row.label === label)?.roles ?? [];
+    const next = current.includes(role)
+      ? current.filter((value) => value !== role)
+      : (Object.keys(roleLabels) as IdentityRole[]).filter((value) => value === role || current.includes(value));
+    void setRoles(label, next);
   }
 
   async function rename() {
@@ -198,7 +211,7 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
                 tabIndex={0}
                 onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelected(row.label); }}
               >
-                <span className="identity-name">{row.label}<small>{row.role ? roleLabels[row.role] : "Unassigned"}</small></span>
+                <span className="identity-name">{row.label}<small>{row.roles.length ? row.roles.map((role) => roleLabels[role]).join(" · ") : "Unassigned"}</small></span>
                 <div className="identity-switch-wrap" onClick={(event) => event.stopPropagation()}>
                   <Switch
                     checked={row.enabled}
@@ -227,16 +240,21 @@ export function EnrollmentPage({ status }: { status: SmartCampusStatus | null })
               </div>
 
               <div className="identity-setting-row">
-                <div><strong>Role</strong><small>Used by door access rules</small></div>
-                <select
-                  aria-label="Identity role"
-                  value={selectedRow.role ?? ""}
-                  disabled={working}
-                  onChange={(event) => void setRole(selectedRow.label, event.target.value as IdentityRole)}
-                >
-                  <option value="" disabled>Choose role</option>
-                  {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
+                <div><strong>Roles</strong><small>Student counts in attendance. Access roles can be combined.</small></div>
+                <div className="identity-role-pills" aria-label="Identity roles">
+                  {(Object.keys(roleLabels) as IdentityRole[]).map((role) => (
+                    <button
+                      type="button"
+                      key={role}
+                      disabled={working}
+                      className={selectedRow.roles.includes(role) ? "selected" : ""}
+                      aria-pressed={selectedRow.roles.includes(role)}
+                      onClick={() => toggleRole(selectedRow.label, role)}
+                    >
+                      {roleLabels[role]}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="compact-section-title">Rename</div>

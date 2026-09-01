@@ -24,6 +24,7 @@ from .identity import (
     EnrollmentSample,
     build_embedding_model_manifest,
     normalize_identity_role,
+    normalize_identity_roles,
     source_media_manifest_hash_for_samples,
 )
 from ..jetson_performance import is_jetson
@@ -152,10 +153,10 @@ def _apply_cloud_role_to_store(store: Any, label: str, cloud: dict[str, Any]) ->
     record = next((item for item in store.records if item.label == label), None)
     if record is None:
         return False
-    desired = normalize_identity_role(cloud.get("role"))
-    if getattr(record, "role", None) == desired:
+    desired = normalize_identity_roles(cloud.get("roles", cloud.get("role")))
+    if tuple(getattr(record, "roles", ())) == desired:
         return False
-    store.set_role(label, desired)
+    store.set_roles(label, desired)
     return True
 
 
@@ -1527,6 +1528,22 @@ class HostedEnrollmentSync:
             },
         )
         if not self.runtime.set_active_enrollment_role(label, normalized, embedding_backend):
+            raise KeyError("Identity not found")
+
+    def set_identity_roles(self, embedding_backend: str, label: str, roles: list[str]) -> None:
+        if not self.worker_token:
+            raise RuntimeError("Cloud identity role changes require MODEL_WORKER_TOKEN")
+        normalized = list(normalize_identity_roles(roles))
+        self.client.mutation(
+            "identitySync:setRolesForWorker",
+            {
+                "embeddingBackend": embedding_backend,
+                "label": label,
+                "roles": normalized,
+                "workerToken": self.worker_token,
+            },
+        )
+        if not self.runtime.set_active_enrollment_roles(label, normalized, embedding_backend):
             raise KeyError("Identity not found")
 
     def retry_session(self, session_id: str) -> None:

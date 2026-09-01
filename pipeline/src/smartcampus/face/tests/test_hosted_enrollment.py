@@ -769,3 +769,42 @@ def test_identity_role_control_updates_cloud_before_local_state() -> None:
         ),
         ("local", ("adaface-test", "alice", "teacher")),
     ]
+
+
+def test_identity_roles_control_keeps_student_and_admin_membership() -> None:
+    calls: list[tuple[str, object]] = []
+
+    class Client:
+        def mutation(self, path, args):
+            calls.append(("cloud", (path, args)))
+            return {"changed": True}
+
+    runtime = SimpleNamespace(
+        set_active_enrollment_roles=lambda label, roles, backend: (
+            calls.append(("local", (backend, label, roles))) or True
+        )
+    )
+    sync = HostedEnrollmentSync(
+        runtime=runtime,
+        convex_url="https://example.convex.cloud",
+        worker_token="token",
+    )
+    sync.client = Client()
+
+    sync.set_identity_roles("adaface-test", "alice", ["admin", "student"])
+
+    assert calls == [
+        (
+            "cloud",
+            (
+                "identitySync:setRolesForWorker",
+                {
+                    "embeddingBackend": "adaface-test",
+                    "label": "alice",
+                    "roles": ["student", "admin"],
+                    "workerToken": "token",
+                },
+            ),
+        ),
+        ("local", ("adaface-test", "alice", ["student", "admin"])),
+    ]

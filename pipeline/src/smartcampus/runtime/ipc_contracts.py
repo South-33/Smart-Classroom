@@ -21,6 +21,7 @@ CONTROL_ACTIONS = frozenset(
         "identity.delete",
         "identity.set_enabled",
         "identity.set_role",
+        "identity.set_roles",
     }
 )
 

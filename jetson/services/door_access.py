@@ -232,21 +232,30 @@ def _qualification_reason(
     return f"authorized {nearest_allowed['role']} outside"
 
 
-def _identity_metadata(status: dict[str, Any]) -> tuple[dict[str, str], dict[str, bool]]:
+def _identity_metadata(status: dict[str, Any]) -> tuple[dict[str, tuple[str, ...]], dict[str, bool]]:
     enrollment = status.get("enrollment")
     states = enrollment.get("identity_states", []) if isinstance(enrollment, dict) else []
-    role_by_label: dict[str, str] = {}
+    roles_by_label: dict[str, tuple[str, ...]] = {}
     enabled_by_label: dict[str, bool] = {}
     for item in states if isinstance(states, list) else []:
         if not isinstance(item, dict):
             continue
         label = str(item.get("label") or "").strip()
-        role = str(item.get("role") or "").strip().lower()
+        raw_roles = item.get("roles")
+        if isinstance(raw_roles, list):
+            roles = tuple(dict.fromkeys(
+                str(role).strip().lower()
+                for role in raw_roles
+                if str(role).strip().lower() in IDENTITY_ROLES
+            ))
+        else:
+            role = str(item.get("role") or "").strip().lower()
+            roles = (role,) if role in IDENTITY_ROLES else ()
         if label:
             enabled_by_label[label] = item.get("enabled") is not False
-            if role in IDENTITY_ROLES:
-                role_by_label[label] = role
-    return role_by_label, enabled_by_label
+            if roles:
+                roles_by_label[label] = roles
+    return roles_by_label, enabled_by_label
 
 
 def _has_pose(track: object) -> bool:
@@ -255,7 +264,7 @@ def _has_pose(track: object) -> bool:
 
 def _outside_candidate(
     track: dict[str, Any],
-    role_by_label: dict[str, str],
+    role_by_label: dict[str, tuple[str, ...]],
     enabled_by_label: dict[str, bool],
     allowed_roles: tuple[str, ...],
 ) -> dict[str, Any] | None:
@@ -267,11 +276,12 @@ def _outside_candidate(
         return None
     accepted = track.get("is_known") is True and track.get("decision_status") == "accepted"
     label = str(track.get("decision_label") or "").strip() if accepted else ""
-    role = role_by_label.get(label)
-    allowed = bool(label and enabled_by_label.get(label, False) and role in allowed_roles)
+    roles = role_by_label.get(label, ())
+    matched_role = next((role for role in roles if role in allowed_roles), None)
+    allowed = bool(label and enabled_by_label.get(label, False) and matched_role is not None)
     return {
         "allowed": allowed,
-        "role": role,
+        "role": matched_role or (roles[0] if roles else None),
         "box_height": box_height,
         "eye_distance": _eye_distance(track["pose_keypoints"]),
     }

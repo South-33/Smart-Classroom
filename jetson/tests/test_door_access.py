@@ -49,6 +49,10 @@ def identity(label: str, role: str, *, enabled: bool = True):
     return {"label": label, "role": role, "enabled": enabled}
 
 
+def identity_roles(label: str, roles: list[str], *, enabled: bool = True):
+    return {"label": label, "roles": roles, "enabled": enabled}
+
+
 def controller(tmp_path, current, **policy):
     actuator = LogicalDoorActuator()
     door = DoorAccess(
@@ -127,6 +131,21 @@ def test_disabled_or_disallowed_identity_cannot_unlock(tmp_path) -> None:
     )
     door.tick(now=1)
     assert actuator.unlocked is False
+
+
+def test_multi_role_identity_matches_any_allowed_role(tmp_path) -> None:
+    current = {
+        "value": status(
+            outside=[track(label="Alice")],
+            identities=[identity_roles("Alice", ["student", "admin"])],
+        )
+    }
+    door, actuator = controller(tmp_path, current, allowed_roles=["admin"])
+
+    door.tick(now=0)
+
+    assert actuator.unlocked is True
+    assert door.snapshot(now=0)["reason"] == "authorized admin outside"
 
 
 def test_relock_timer_refreshes_and_expires(tmp_path) -> None:
