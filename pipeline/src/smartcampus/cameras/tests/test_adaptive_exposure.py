@@ -7,8 +7,8 @@ import numpy as np
 
 from smartcampus.cameras.adaptive_exposure import (
     AdaptiveExposureController,
+    _inside_metering_regions,
     _linear_quantile,
-    _metering_regions,
 )
 from smartcampus.config import AdaptiveExposureConfig, CameraProfile
 
@@ -2014,17 +2014,17 @@ def test_inside_stale_projected_face_does_not_own_metering_tier() -> None:
         pose_direction="FRONT",
     )
 
-    source, _regions = _metering_regions(
+    source, _regions = _inside_metering_regions(
         frame.shape,
         [snapshot],
         controller.config,
     )
     controller.close()
 
-    assert source == "person"
+    assert source == "scene"
 
 
-def test_inside_priority_is_face_then_pose_then_person_then_scene() -> None:
+def test_inside_uses_room_unless_a_fresh_face_exists() -> None:
     config = _inside_profile().adaptive_exposure
     shape = (200, 300, 3)
     person = SimpleNamespace(bbox=(80, 25, 200, 195), face_bbox=None, pose_keypoints=None)
@@ -2049,10 +2049,10 @@ def test_inside_priority_is_face_then_pose_then_person_then_scene() -> None:
         ),
     )
 
-    assert _metering_regions(shape, [], config)[0] == "scene"
-    assert _metering_regions(shape, [person], config)[0] == "person"
-    assert _metering_regions(shape, [posed], config)[0] == "pose"
-    assert _metering_regions(shape, [faced], config)[0] == "face"
+    assert _inside_metering_regions(shape, [], config)[0] == "scene"
+    assert _inside_metering_regions(shape, [person], config)[0] == "scene"
+    assert _inside_metering_regions(shape, [posed], config)[0] == "scene"
+    assert _inside_metering_regions(shape, [faced], config)[0] == "face"
 
 
 def test_inside_room_meter_ignores_saturated_window_and_holds_good_room() -> None:
@@ -2079,11 +2079,11 @@ def test_inside_room_meter_ignores_saturated_window_and_holds_good_room() -> Non
     assert writes == []
 
 
-def test_inside_person_fallback_ignores_dark_lower_object() -> None:
+def test_inside_dark_person_never_owns_room_exposure() -> None:
     profile = _inside_profile()
-    profile.uvc_controls["exposure_time_absolute"] = 150
-    profile.adaptive_exposure.person_target_luma = 125
-    profile.adaptive_exposure.person_meter_percentile = 50.0
+    profile.uvc_controls["exposure_time_absolute"] = 110
+    profile.adaptive_exposure.scene_target_luma = 150
+    profile.adaptive_exposure.scene_meter_percentile = 40.0
     profile.adaptive_exposure.deadband_luma = 10
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
@@ -2091,11 +2091,9 @@ def test_inside_person_fallback_ignores_dark_lower_object() -> None:
         profile,
         setter=lambda *args: writes.append(args),
     )
-    frame = np.full((200, 300, 3), 230, dtype=np.uint8)
-    # Stable upper-body meter is 125. A black laptop/bag occupies the lower
-    # half of the YOLO box and must not make global exposure brighten.
-    frame[34:119, 105:195] = 125
-    frame[120:190, 80:220] = 0
+    frame = np.full((200, 300, 3), 150, dtype=np.uint8)
+    # A very dark person is not evidence that the whole room needs more light.
+    frame[30:190, 100:150] = 20
     snapshot = SimpleNamespace(
         bbox=(80, 20, 220, 190),
         face_bbox=None,
@@ -2105,17 +2103,17 @@ def test_inside_person_fallback_ignores_dark_lower_object() -> None:
     telemetry = controller.observe(frame, [snapshot], now=1.0)
     controller.close()
 
-    assert telemetry["adaptive_exposure_source"] == "person"
-    assert 120 <= float(telemetry["adaptive_exposure_measured_luma"]) <= 130
+    assert telemetry["adaptive_exposure_source"] == "scene"
+    assert 145 <= float(telemetry["adaptive_exposure_measured_luma"]) <= 155
     assert telemetry["adaptive_exposure_decision"] == "deadband"
     assert writes == []
 
 
-def test_inside_pose_meter_uses_torso_keypoints() -> None:
+def test_inside_pose_never_owns_room_exposure() -> None:
     profile = _inside_profile()
-    profile.uvc_controls["exposure_time_absolute"] = 150
-    profile.adaptive_exposure.person_target_luma = 125
-    profile.adaptive_exposure.person_meter_percentile = 50.0
+    profile.uvc_controls["exposure_time_absolute"] = 110
+    profile.adaptive_exposure.scene_target_luma = 150
+    profile.adaptive_exposure.scene_meter_percentile = 40.0
     profile.adaptive_exposure.deadband_luma = 10
     writes: list[tuple[int, str, int]] = []
     controller = AdaptiveExposureController(
@@ -2123,9 +2121,8 @@ def test_inside_pose_meter_uses_torso_keypoints() -> None:
         profile,
         setter=lambda *args: writes.append(args),
     )
-    frame = np.full((200, 300, 3), 230, dtype=np.uint8)
-    frame[55:126, 109:192] = 125
-    frame[130:190, 80:220] = 0
+    frame = np.full((200, 300, 3), 150, dtype=np.uint8)
+    frame[55:126, 109:192] = 20
     keypoints = [(0.0, 0.0, 0.0)] * 17
     keypoints[5] = (120.0, 60.0, 0.9)
     keypoints[6] = (180.0, 60.0, 0.9)
@@ -2140,8 +2137,8 @@ def test_inside_pose_meter_uses_torso_keypoints() -> None:
     telemetry = controller.observe(frame, [snapshot], now=1.0)
     controller.close()
 
-    assert telemetry["adaptive_exposure_source"] == "pose"
-    assert 120 <= float(telemetry["adaptive_exposure_measured_luma"]) <= 130
+    assert telemetry["adaptive_exposure_source"] == "scene"
+    assert 145 <= float(telemetry["adaptive_exposure_measured_luma"]) <= 155
     assert telemetry["adaptive_exposure_decision"] == "deadband"
     assert writes == []
 
@@ -2180,9 +2177,10 @@ def test_inside_close_face_uses_lower_target() -> None:
     assert writes[0][2] < 150
 
 
-def test_inside_normal_face_keeps_normal_target() -> None:
+def test_inside_dark_face_cannot_brighten_a_good_room() -> None:
     profile = _inside_profile()
-    profile.uvc_controls["exposure_time_absolute"] = 150
+    profile.uvc_controls["exposure_time_absolute"] = 110
+    profile.adaptive_exposure.scene_target_luma = 150
     profile.adaptive_exposure.face_target_luma = 112
     profile.adaptive_exposure.close_face_target_luma = 100
     profile.adaptive_exposure.close_face_height_ratio = 0.10
@@ -2194,8 +2192,8 @@ def test_inside_normal_face_keeps_normal_target() -> None:
         profile,
         setter=lambda *args: writes.append(args),
     )
-    frame = np.full((200, 300, 3), 165, dtype=np.uint8)
-    frame[40:55, 130:170] = 112
+    frame = np.full((200, 300, 3), 150, dtype=np.uint8)
+    frame[40:55, 130:170] = 70
     snapshot = SimpleNamespace(
         bbox=(80, 20, 220, 190),
         face_bbox=(130, 40, 170, 55),
@@ -2207,7 +2205,7 @@ def test_inside_normal_face_keeps_normal_target() -> None:
     telemetry = controller.observe(frame, [snapshot], now=1.0)
     controller.close()
 
-    assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_target_luma"] == 112.0
+    assert telemetry["adaptive_exposure_source"] == "scene"
+    assert telemetry["adaptive_exposure_target_luma"] == 150.0
     assert telemetry["adaptive_exposure_decision"] == "deadband"
     assert writes == []

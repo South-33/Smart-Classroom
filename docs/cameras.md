@@ -17,7 +17,7 @@ Both cameras report `exposure_time_absolute` in 100 us units. One count is 0.1 m
 
 | Camera | Driver shutter range | Production target | Production ceiling |
 | --- | ---: | ---: | ---: |
-| ELP | `1..5000` | `100` or 10 ms | `200` or 20 ms |
+| ELP | `1..5000` | `110` or 11 ms | `200` or 20 ms |
 | B0497 | `5..10000` | `80` or 8 ms | `180` or 18 ms |
 
 The driver maxima are not useful production targets. Longer exposures keep the stream bright but smear a moving face.
@@ -36,9 +36,9 @@ The cameras need different metering because they see different scenes.
 
 ### Inside ELP
 
-The inside camera uses one simple current-frame feedback loop. It meters the best evidence available in this order: fresh face, reliable pose torso, stable upper-body person crop, then a fixed useful-room region. There is no tracker owner, tier hold, subject hold, laptop detector, or window classifier.
+The inside camera uses one simple current-frame feedback loop. The fixed useful-room region owns normal exposure. A fresh face is only an overexposure safety brake: if the face is too bright it may darken the camera, but a dark face never brightens an already-good room. Person boxes and pose are not exposure inputs.
 
-The generic person fallback uses the central upper half of the YOLO box, not the old small head proxy, so a desk, bag, or laptop near the bottom of the box cannot dominate global exposure. Pose metering requires confident left/right shoulders and hips and meters the torso they define. Face metering uses only a fresh current face crop; the exposure code does not care which upstream face-crop path produced it. Person and pose measurements get one 50/50 previous-sample smoothing step to reject bbox jitter. Face and room changes stay immediate.
+Face metering uses only a fresh current face crop; the exposure code does not care which upstream face-crop path produced it. The room and face brake both use the current settled frame directly. There is no subject weighting, person target, pose target, or tracker-owned exposure state.
 
 The camera is fixed, so empty-room metering deliberately uses normalized region `[0.05, 0.55, 0.90, 0.95]`, which covers the useful lower room instead of the bright upper windows/doorway. Saturated samples are omitted from this room histogram while at least 20% real midtone samples remain. If nearly the whole useful-room region is saturated, all samples are used again so genuine whole-room overexposure can still recover.
 
@@ -46,26 +46,26 @@ Current policy:
 
 | Setting | Value |
 | --- | ---: |
-| Startup shutter / gain | `150 / 0` from `config.json` controls |
+| Startup shutter / gain | `110 / 0` from `config.json` controls |
 | Gain range | `0..100` |
 | Saturation | `128`, the control's maximum, kept pinned |
-| Normal shutter target | `150` or 15 ms |
+| Normal shutter target | `110` or 11 ms |
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
 | Normal face median target | `112` |
 | Close-face median target | `100` when face height is at least `10%` of frame |
-| Person / pose median target | `125` |
-| Useful-room p40 target | `165` after saturated-sample rejection |
+| Useful-room p40 target | `150` after saturated-sample rejection |
 | Meter interval | `0.2 s` |
-| Multi-subject quantile | `0.50` |
 | Deadband | `10` luma |
 | Post-write settle | `0.45 s` |
 | Maximum actuator step | `12%` per decision |
 
 The inside gain response is close to linear with `gain + 63`. That calibration is used when shutter reaches its preferred bound and gain has to move. An Aug 31 manual `15 -> 60` shutter step measured through the running SmartCampus preview became visible after about `0.23 s`, so the controller uses a `0.45 s` post-write settle guard. Pre-write frames are also rejected by capture timestamp.
 
-Brightening uses shutter to `150` first, then gain, then the `200` emergency shutter range. This keeps gain at zero whenever the tested motion-safe shutter can expose the useful scene cleanly. Darkening reverses that order: emergency shutter down, gain down, then normal shutter down.
+The resting reference is `110 / 0`. If the useful room is genuinely dark, brightening may still use shutter up to `150` before gain, then the `200` emergency shutter range. This keeps gain at zero whenever shutter alone can expose the room cleanly. Darkening removes emergency shutter first, then gain, then normal shutter.
 
-On Sep 1, the manually selected `shutter 150 / gain 0` image was the accepted visual reference. On that live frame, the new useful-room region measured about `165` at p40 after saturated samples were removed, while the stable upper-body person median was about `127`. The production targets are calibrated around that real frame rather than around the old head-proxy readings.
+A fresh face can only push exposure darker when it exceeds its face target. It cannot request more exposure. Dark clothing, a black laptop, a dim pose crop, or a shadowed face therefore cannot make the whole room wash out.
+
+On Sep 1, the live camera at about `120 / 0` measured the useful-room p40 around `154` and was already visually bright enough; `110 / 0` was also accepted as a good target. The room target is therefore `150` with a `10`-luma deadband instead of trying to lift the image toward the earlier brighter `150 / 0` reference.
 
 The Sep 1 failure after a runtime restart was not a camera-firmware change: with the same code and scene, the old person meter swung roughly `95..185` luma while gain bounced roughly `53..75` and the overall frame stayed about 80% clipped. Small YOLO-box movement was moving the old head proxy across the subject, black laptop, and bright background. The current meter removes that unstable geometry instead of adding more control state.
 

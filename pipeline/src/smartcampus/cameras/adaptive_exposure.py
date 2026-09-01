@@ -260,7 +260,7 @@ class AdaptiveExposureController:
         if self.config.metering_mode == "scene":
             source, regions = "scene", []
         elif self._inside_policy:
-            source, regions = _metering_regions(
+            source, regions = _inside_metering_regions(
                 frame.shape,
                 snapshots,
                 self.config,
@@ -605,26 +605,34 @@ class AdaptiveExposureController:
         clipped_fraction: float,
         highlight_luma: float,
     ) -> None:
-        target_luma = (
-            self.config.scene_target_luma
-            if source == "scene"
-            else self._inside_face_target(frame.shape, regions)
-            if source == "face"
-            else self.config.person_target_luma
-        )
-        smoothing_source = "subject" if source in {"person", "pose"} else source
-        measured_input = float(raw_measured_luma)
-        if (
-            self._prev_luma_source == smoothing_source
-            and self._prev_measured_luma is not None
-        ):
-            measured_input = (0.5 * measured_input) + (0.5 * self._prev_measured_luma)
-        self._prev_measured_luma = measured_input
-        self._prev_luma_source = smoothing_source
+        scene_sample = _inside_room_sample_stats(frame, self.config)
+        scene_luma = float(raw_measured_luma) if scene_sample is None else scene_sample.measured_luma
+        scene_clipped_fraction = 0.0 if scene_sample is None else scene_sample.clipped_fraction
+
+        # Camera A is room-driven. A fresh face is only an overexposure brake:
+        # it may darken the camera when the face is too bright, but a dark face
+        # never brightens an otherwise good room. This keeps dark clothing,
+        # laptops, and pose geometry completely out of global exposure control.
+        control_source = "scene"
+        measured_luma = scene_luma
+        target_luma = float(self.config.scene_target_luma)
         measured_luma, direction, decision = self._inside_measurement(
-            measured_input,
+            measured_luma,
             target_luma,
         )
+        if source == "face":
+            face_target = self._inside_face_target(frame.shape, regions)
+            face_measured, face_direction, _ = self._inside_measurement(
+                float(raw_measured_luma),
+                face_target,
+            )
+            if face_direction < 0:
+                control_source = "face"
+                measured_luma = face_measured
+                target_luma = face_target
+                direction = -1
+                decision = "face_overexposed"
+
         commands, requested, actuator_decision = self._inside_control_commands(
             measured_luma,
             target_luma,
@@ -633,23 +641,27 @@ class AdaptiveExposureController:
         if direction == 0:
             actuator_decision = decision
 
-        scene_sample = _inside_room_sample_stats(frame, self.config)
-        scene_luma = measured_luma if scene_sample is None else scene_sample.measured_luma
-        scene_clipped_fraction = 0.0 if scene_sample is None else scene_sample.clipped_fraction
-
         with self._lock:
-            self._telemetry.source = source
-            self._telemetry.raw_measured_luma = round(raw_measured_luma, 2)
+            self._telemetry.source = control_source
+            self._telemetry.raw_measured_luma = round(
+                raw_measured_luma if control_source == "face" else scene_luma,
+                2,
+            )
             self._telemetry.measured_luma = round(measured_luma, 2)
             self._telemetry.target_luma = target_luma
             self._telemetry.measurement_samples = 1
             self._telemetry.decision = actuator_decision
             self._telemetry.roi_count = len(samples)
             self._telemetry.clipped_fraction = round(
-                clipped_fraction if source == "face" else 0.0,
+                clipped_fraction if control_source == "face" else 0.0,
                 4,
             )
-            self._telemetry.highlight_luma = round(highlight_luma, 2)
+            self._telemetry.highlight_luma = round(
+                highlight_luma
+                if control_source == "face"
+                else (scene_sample.highlight_luma if scene_sample is not None else highlight_luma),
+                2,
+            )
             self._telemetry.scene_luma = round(scene_luma, 2)
             self._telemetry.scene_clipped_fraction = round(scene_clipped_fraction, 4)
             self._telemetry.requested_exposure = requested
@@ -661,7 +673,7 @@ class AdaptiveExposureController:
             logger.info(
                 "Inside AE %s source=%s measured=%.1f target=%.1f shutter=%d gain=%d command=%s",
                 actuator_decision,
-                source,
+                control_source,
                 measured_luma,
                 target_luma,
                 self._shutter_exposure,
@@ -1328,6 +1340,16 @@ def _metering_regions(
         if candidates[tier]:
             return tier, candidates[tier]
     return "scene", []
+
+
+def _inside_metering_regions(
+    frame_shape: tuple[int, ...],
+    snapshots: Sequence[ExposureTrack],
+    config: AdaptiveExposureConfig,
+) -> tuple[str, list[_MeteringRegion]]:
+    """Camera A uses the room by default and only inspects a fresh face."""
+    faces = _metering_candidates(frame_shape, snapshots, config)["face"]
+    return ("face", faces) if faces else ("scene", [])
 
 
 def _metering_candidates(

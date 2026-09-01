@@ -48,12 +48,12 @@ def test_tracked_config_owns_the_live_jetson_camera_policy() -> None:
     assert inside["preferred_backend_order"] == ["V4L2", "DEFAULT"]
     assert inside["forced_fps"] == 30
     assert inside["gstreamer_mjpeg_decode"] is True
-    assert inside["uvc_controls"]["exposure_time_absolute"] == 150
+    assert inside["uvc_controls"]["exposure_time_absolute"] == 110
     assert inside["uvc_controls"]["gain"] == 0
     inside_ae = inside["adaptive_exposure"]
-    assert inside_ae["target_shutter_exposure"] == 150
+    assert inside_ae["target_shutter_exposure"] == 110
     assert inside_ae["max_shutter_exposure"] == 200
-    assert inside_ae["scene_target_luma"] == 165
+    assert inside_ae["scene_target_luma"] == 150
     assert inside_ae["person_target_luma"] == 125
     assert inside_ae["face_target_luma"] == 112
     assert inside_ae["close_face_target_luma"] == 100
