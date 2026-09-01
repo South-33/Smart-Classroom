@@ -44,7 +44,7 @@ const roleLabels: Record<IdentityRole, string> = {
 
 const accessModes: Array<{ value: AutomationDraft["access_mode"]; label: string; hint: string }> = [
   { value: "open", label: "Anyone", hint: "Any occupied room keeps power active." },
-  { value: "recognized_only", label: "Recognized", hint: "A recognized occupant is required." },
+  { value: "recognized_only", label: "Recognized", hint: "A recognized occupant activates the room; current presence can bridge a temporary ID loss." },
   { value: "hosted_guests", label: "Host + guests", hint: "A recognized host permits the occupied session." },
 ];
 

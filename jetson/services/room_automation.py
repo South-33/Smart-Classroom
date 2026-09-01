@@ -556,7 +556,11 @@ def _inside_observation(
         if str(label).strip()
     }
 
-    named = tuple(sorted(ledger_named | live_named))
+    # The inside camera owns the physical empty/non-empty decision. A durable
+    # passage name may explain a currently visible anonymous person after a
+    # tracker/identity loss, but it must never manufacture a person when the
+    # camera currently sees nobody.
+    named = tuple(sorted(live_named))
     live_anonymous = sum(
         1
         for track in tracks
@@ -565,10 +569,10 @@ def _inside_observation(
             and str(track.get("label") or "").strip() in live_named
         )
     )
-    total = len(named) + live_anonymous
+    total = len(tracks)
     return InsideObservation(
         occupied=total > 0,
-        known_inside=bool(named),
+        known_inside=total > 0 and bool(live_named | ledger_named),
         total=total,
         named=named,
         anonymous=live_anonymous,

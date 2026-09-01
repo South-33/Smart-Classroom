@@ -277,7 +277,7 @@ def test_arrival_can_apply_a_fixed_setup(tmp_path) -> None:
     assert room.snapshot()["last_action"] == "arrival setup applied"
 
 
-def test_known_passage_roster_keeps_room_active_after_tracks_go_offscreen(tmp_path) -> None:
+def test_stale_known_roster_cannot_keep_a_physically_empty_room_active(tmp_path) -> None:
     current = {
         "value": status(
             live_total=1,
@@ -297,11 +297,13 @@ def test_known_passage_roster_keeps_room_active_after_tracks_go_offscreen(tmp_pa
     room.tick(now=0)
 
     current["value"] = status(ledger_total=1, ledger_named=("Alice",))
-    room.tick(now=100)
+    room.tick(now=1)
+    room.tick(now=4)
 
-    assert controller.actions == []
-    assert room.snapshot()["state"] == "access active"
-    assert room.snapshot()["inside"] == {"total": 1, "named": ["Alice"], "anonymous": 0}
+    assert controller.actions == shutdown_actions()
+    assert room.snapshot()["state"] == "access inactive — room switched off"
+    assert room.snapshot()["eligible"] is False
+    assert room.snapshot()["inside"] == {"total": 0, "named": [], "anonymous": 0}
 
 
 def test_stale_anonymous_ledger_does_not_keep_room_active(tmp_path) -> None:
@@ -322,7 +324,7 @@ def test_stale_anonymous_ledger_does_not_keep_room_active(tmp_path) -> None:
     assert room.snapshot()["inside"] == {"total": 0, "named": [], "anonymous": 0}
 
 
-def test_recognized_only_ignores_unknowns_and_survives_known_track_loss(tmp_path) -> None:
+def test_recognized_only_uses_current_presence_to_bridge_known_track_loss(tmp_path) -> None:
     current = {"value": status(live_total=1)}
     controller = FakeController()
     room = automation(
@@ -347,18 +349,28 @@ def test_recognized_only_ignores_unknowns_and_survives_known_track_loss(tmp_path
     assert controller.actions == restore_actions()
     controller.actions.clear()
 
-    # Alice is no longer a current camera label, but her durable ledger entry
-    # keeps strict recognized access active until exit/outside evidence clears it.
+    # Alice is no longer a current camera label, but one person is still
+    # physically visible. Her durable roster entry can conservatively explain
+    # that unknown track, so temporary identity loss does not shut the room down.
     current["value"] = status(live_total=1, ledger_total=2, ledger_named=("Alice",))
     room.tick(now=100)
     assert controller.actions == []
     assert room.snapshot()["eligible"] is True
+    assert room.snapshot()["inside"] == {"total": 1, "named": [], "anonymous": 1}
 
-    # Once Alice is cleared, an unknown person alone does not keep power active.
-    current["value"] = status(live_total=1, ledger_total=1)
+    # If the camera sees nobody, stale durable identity cannot keep the room on.
+    current["value"] = status(ledger_total=2, ledger_named=("Alice",))
     room.tick(now=101)
     room.tick(now=104)
     assert controller.actions == shutdown_actions()
+
+    # Once Alice is cleared, an unknown person alone cannot reactivate strict
+    # recognized access either.
+    controller.actions.clear()
+    current["value"] = status(live_total=1, ledger_total=1)
+    room.tick(now=105)
+    assert controller.actions == []
+    assert room.snapshot()["eligible"] is False
 
 
 def test_hosted_guests_remain_allowed_until_the_occupied_session_ends(tmp_path) -> None:
