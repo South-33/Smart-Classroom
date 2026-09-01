@@ -178,7 +178,7 @@
           "metering_mode": "scene",
           "face_target_luma": 70,
           "person_target_luma": 70,
-          "scene_target_luma": 235,
+          "scene_target_luma": 245,
           "deadband_luma": 8,
           "update_interval_seconds": 0.2,
           "min_step_ratio": 0.75,
