@@ -36,35 +36,38 @@ The cameras need different metering because they see different scenes.
 
 ### Inside ELP
 
-The inside camera uses a simple four-level meter on the current frame: face first, then pose-qualified people, then all people, then the room when nobody is present. Pose uses the same broad head/upper-body crop as person metering. Face uses only a face crop observed on that frame, not a projected or cached face. There is no tracker owner, tier hold, or subject hold in the inside controller.
+The inside camera uses one simple current-frame feedback loop. It meters the best evidence available in this order: fresh face, reliable pose torso, stable upper-body person crop, then a fixed useful-room region. There is no tracker owner, tier hold, subject hold, laptop detector, or window classifier.
 
-When several people exist at the active level, their luma values are combined with `multi_subject_quantile = 0.35`, which biases exposure toward the darker useful subject without making one tracker ID own global exposure.
+The generic person fallback uses the central upper half of the YOLO box, not the old small head proxy, so a desk, bag, or laptop near the bottom of the box cannot dominate global exposure. Pose metering requires confident left/right shoulders and hips and meters the torso they define. Face metering uses only a fresh current face crop; the exposure code does not care which upstream face-crop path produced it. Person and pose measurements get one 50/50 previous-sample smoothing step to reject bbox jitter. Face and room changes stay immediate.
+
+The camera is fixed, so empty-room metering deliberately uses normalized region `[0.05, 0.55, 0.90, 0.95]`, which covers the useful lower room instead of the bright upper windows/doorway. Saturated samples are omitted from this room histogram while at least 20% real midtone samples remain. If nearly the whole useful-room region is saturated, all samples are used again so genuine whole-room overexposure can still recover.
 
 Current policy:
 
 | Setting | Value |
 | --- | ---: |
-| Startup shutter / gain | `100 / 0` from `config.json` controls |
+| Startup shutter / gain | `150 / 0` from `config.json` controls |
 | Gain range | `0..100` |
 | Saturation | `128`, the control's maximum, kept pinned |
-| Normal shutter target | `100` or 10 ms |
-| Extended shutter bound | `150` or 15 ms, spent before gain |
+| Normal shutter target | `150` or 15 ms |
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
-| Face-present subject luma target | `120` |
-| Person luma target | `120` |
-| Empty-room p25 target | `105` |
+| Normal face median target | `112` |
+| Close-face median target | `100` when face height is at least `10%` of frame |
+| Person / pose median target | `125` |
+| Useful-room p40 target | `165` after saturated-sample rejection |
 | Meter interval | `0.2 s` |
-| Multi-subject quantile | `0.35` |
+| Multi-subject quantile | `0.50` |
+| Deadband | `10` luma |
 | Post-write settle | `0.45 s` |
 | Maximum actuator step | `12%` per decision |
 
 The inside gain response is close to linear with `gain + 63`. That calibration is used when shutter reaches its preferred bound and gain has to move. An Aug 31 manual `15 -> 60` shutter step measured through the running SmartCampus preview became visible after about `0.23 s`, so the controller uses a `0.45 s` post-write settle guard. Pre-write frames are also rejected by capture timestamp.
 
-Brightening order is shutter to the extended bound first, then gain, then the emergency range. Shutter adds photons while gain only amplifies sensor noise, and at the doorway geometry the extended bound costs about 7 px of worst-case lateral smear for a 1.5 m/s walker at 3 m versus about 10 px at the emergency ceiling. Darkening keeps the reverse order (gain down before shutter) so the resting shutter stays short.
+Brightening uses shutter to `150` first, then gain, then the `200` emergency shutter range. This keeps gain at zero whenever the tested motion-safe shutter can expose the useful scene cleanly. Darkening reverses that order: emergency shutter down, gain down, then normal shutter down.
 
-The empty-room meter uses p25 because a bright window can make the room average look acceptable while the usable room is still too dark for detection. The inside controller does not use scene clipping as a control signal, so a white window cannot make it darken the room. If the face crop itself is too bright, the normal face measurement drives exposure darker.
+On Sep 1, the manually selected `shutter 150 / gain 0` image was the accepted visual reference. On that live frame, the new useful-room region measured about `165` at p40 after saturated samples were removed, while the stable upper-body person median was about `127`. The production targets are calibrated around that real frame rather than around the old head-proxy readings.
 
-An Aug 31 fixed-exposure probe showed that the physical camera and individual ROIs were stable while the old controller still pumped. A later 100-second trace showed that tracker/tier ownership logic could change the meaning of the measurement and produce repeated opposite corrections. The inside path therefore does not keep exposure ownership state. Each settled control cycle picks the best evidence available on that frame, compares it directly with that level's target, makes at most one bounded actuator move, waits for the new exposure to become visible, then measures again. Once the measurement is inside the deadband, it stops writing controls.
+The Sep 1 failure after a runtime restart was not a camera-firmware change: with the same code and scene, the old person meter swung roughly `95..185` luma while gain bounced roughly `53..75` and the overall frame stayed about 80% clipped. Small YOLO-box movement was moving the old head proxy across the subject, black laptop, and bright background. The current meter removes that unstable geometry instead of adding more control state.
 
 ### Outside B0497
 

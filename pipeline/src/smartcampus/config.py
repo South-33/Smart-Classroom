@@ -128,6 +128,8 @@ class AdaptiveExposureConfig:
     immediate_subject_shutter_restore: bool = True
     metering_mode: str = "subject_priority"
     face_target_luma: float = 115.0
+    close_face_target_luma: float = 100.0
+    close_face_height_ratio: float = 0.10
     person_target_luma: float = 110.0
     scene_target_luma: float = 105.0
     deadband_luma: float = 10.0
@@ -170,6 +172,10 @@ class AdaptiveExposureConfig:
     ignore_scene_clipping: bool = False
     post_write_settle_seconds: float = 0.35
     face_meter_inset_ratio: float = 0.20
+    # Normalized [x1, y1, x2, y2] region used by the fixed inside camera.
+    # It intentionally covers the useful lower room rather than the bright
+    # windows/doorway in the upper background.
+    room_meter_region: tuple[float, float, float, float] = (0.05, 0.55, 0.90, 0.95)
     head_width_ratio: float = 0.62
     head_height_ratio: float = 0.38
 
@@ -712,6 +718,15 @@ def _validate_exposure(config: AdaptiveExposureConfig) -> None:
         raise ValueError("adaptive scene clip step is outside step bounds")
     if not 0 <= config.face_meter_inset_ratio <= 0.35:
         raise ValueError("adaptive face meter inset must be in [0, 0.35]")
+    if not 0 < config.close_face_height_ratio < 1:
+        raise ValueError("adaptive close face height ratio must be in (0, 1)")
+    if not 0 <= config.close_face_target_luma <= 255:
+        raise ValueError("adaptive close face target must be in [0, 255]")
+    if len(config.room_meter_region) != 4:
+        raise ValueError("adaptive room meter region must contain four normalized values")
+    rx1, ry1, rx2, ry2 = (float(value) for value in config.room_meter_region)
+    if not (0 <= rx1 < rx2 <= 1 and 0 <= ry1 < ry2 <= 1):
+        raise ValueError("adaptive room meter region must be ordered within [0, 1]")
 
 
 # Production policy lives here with the shared camera/model schema so there is

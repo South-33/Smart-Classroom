@@ -48,11 +48,19 @@ def test_tracked_config_owns_the_live_jetson_camera_policy() -> None:
     assert inside["preferred_backend_order"] == ["V4L2", "DEFAULT"]
     assert inside["forced_fps"] == 30
     assert inside["gstreamer_mjpeg_decode"] is True
+    assert inside["uvc_controls"]["exposure_time_absolute"] == 150
     assert inside["uvc_controls"]["gain"] == 0
-    assert inside["adaptive_exposure"]["target_shutter_exposure"] == 100
-    assert inside["adaptive_exposure"]["max_shutter_exposure"] == 200
-    assert inside["adaptive_exposure"]["deadband_luma"] == 8
-    assert inside["adaptive_exposure"]["post_write_settle_seconds"] == 0.45
+    inside_ae = inside["adaptive_exposure"]
+    assert inside_ae["target_shutter_exposure"] == 150
+    assert inside_ae["max_shutter_exposure"] == 200
+    assert inside_ae["scene_target_luma"] == 165
+    assert inside_ae["person_target_luma"] == 125
+    assert inside_ae["face_target_luma"] == 112
+    assert inside_ae["close_face_target_luma"] == 100
+    assert inside_ae["close_face_height_ratio"] == 0.10
+    assert inside_ae["deadband_luma"] == 10
+    assert inside_ae["room_meter_region"] == [0.05, 0.55, 0.90, 0.95]
+    assert inside_ae["post_write_settle_seconds"] == 0.45
 
     outside = camera["profiles"]["outside"]
     assert outside["preferred_backend_order"] == ["V4L2", "DEFAULT"]

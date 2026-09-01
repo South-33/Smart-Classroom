@@ -332,10 +332,14 @@ class AdaptiveExposureController:
         )
         region_samples: list[tuple[_MeteringRegion, _RegionSample]] = []
         if source == "scene":
-            scene_sample = _scene_sample_stats(
-                frame,
-                meter_percentile,
-                snapshots=snapshots if self.config.metering_mode == "scene" else (),
+            scene_sample = (
+                _inside_room_sample_stats(frame, self.config)
+                if self._inside_policy
+                else _scene_sample_stats(
+                    frame,
+                    meter_percentile,
+                    snapshots=snapshots if self.config.metering_mode == "scene" else (),
+                )
             )
             samples = [] if scene_sample is None else [scene_sample]
         else:
@@ -344,7 +348,7 @@ class AdaptiveExposureController:
                     frame,
                     region.bbox,
                     meter_percentile,
-                    gaussian_weighted=True,
+                    gaussian_weighted=source == "face",
                     gaussian_sigma=0.45,
                 )
                 if sample is not None:
@@ -369,6 +373,7 @@ class AdaptiveExposureController:
             self._update_inside_control(
                 frame=frame,
                 source=source,
+                regions=regions,
                 samples=samples,
                 raw_measured_luma=raw_measured_luma,
                 clipped_fraction=clipped_fraction,
@@ -594,6 +599,7 @@ class AdaptiveExposureController:
         *,
         frame: np.ndarray,
         source: str,
+        regions: Sequence[_MeteringRegion],
         samples: Sequence[_RegionSample],
         raw_measured_luma: float,
         clipped_fraction: float,
@@ -602,12 +608,21 @@ class AdaptiveExposureController:
         target_luma = (
             self.config.scene_target_luma
             if source == "scene"
-            else self.config.face_target_luma
+            else self._inside_face_target(frame.shape, regions)
             if source == "face"
             else self.config.person_target_luma
         )
+        smoothing_source = "subject" if source in {"person", "pose"} else source
+        measured_input = float(raw_measured_luma)
+        if (
+            self._prev_luma_source == smoothing_source
+            and self._prev_measured_luma is not None
+        ):
+            measured_input = (0.5 * measured_input) + (0.5 * self._prev_measured_luma)
+        self._prev_measured_luma = measured_input
+        self._prev_luma_source = smoothing_source
         measured_luma, direction, decision = self._inside_measurement(
-            raw_measured_luma,
+            measured_input,
             target_luma,
         )
         commands, requested, actuator_decision = self._inside_control_commands(
@@ -618,11 +633,7 @@ class AdaptiveExposureController:
         if direction == 0:
             actuator_decision = decision
 
-        scene_sample = _region_sample_stats(
-            frame,
-            _scene_region(frame.shape),
-            self.config.scene_meter_percentile,
-        )
+        scene_sample = _inside_room_sample_stats(frame, self.config)
         scene_luma = measured_luma if scene_sample is None else scene_sample.measured_luma
         scene_clipped_fraction = 0.0 if scene_sample is None else scene_sample.clipped_fraction
 
@@ -658,6 +669,24 @@ class AdaptiveExposureController:
                 commands,
             )
             self._queue_latest(commands)
+
+    def _inside_face_target(
+        self,
+        frame_shape: tuple[int, ...],
+        regions: Sequence[_MeteringRegion],
+    ) -> float:
+        # The current face regions are already inset by face_meter_inset_ratio.
+        # Convert the configured original-face threshold to the equivalent
+        # inset height so the threshold remains intuitive in config.
+        frame_height = max(1, int(frame_shape[0]))
+        inset_scale = max(0.30, 1.0 - (2.0 * self.config.face_meter_inset_ratio))
+        close_threshold = self.config.close_face_height_ratio * inset_scale
+        if any(
+            (region.bbox[3] - region.bbox[1]) / frame_height >= close_threshold
+            for region in regions
+        ):
+            return float(self.config.close_face_target_luma)
+        return float(self.config.face_target_luma)
 
 
     def _command_direction(
@@ -1314,14 +1343,15 @@ def _metering_candidates(
         person = _clip_bbox(snapshot.bbox, width, height)
         if person is None:
             continue
-        x1, y1, x2, y2 = person
-        person_width = x2 - x1
-        head_x_margin = round(person_width * (1.0 - config.head_width_ratio) / 2.0)
-        head_y2 = y1 + max(1, round((y2 - y1) * config.head_height_ratio))
-        head = _MeteringRegion((x1 + head_x_margin, y1, x2 - head_x_margin, head_y2))
-        people.append(head)
-        if getattr(snapshot, "pose_keypoints", None):
-            posed_people.append(head)
+        people.append(_MeteringRegion(_person_meter_bbox(person)))
+        pose_bbox = _pose_torso_bbox(
+            person,
+            getattr(snapshot, "pose_keypoints", None),
+            width,
+            height,
+        )
+        if pose_bbox is not None:
+            posed_people.append(_MeteringRegion(pose_bbox))
 
         # Face priority means a face actually observed on this frame. Cached or
         # projected face boxes would make the feedback signal depend on old
@@ -1338,6 +1368,65 @@ def _metering_candidates(
                 faces.append(_MeteringRegion(_inset_bbox(face, config.face_meter_inset_ratio)))
 
     return {"person": people, "pose": posed_people, "face": faces}
+
+
+def _person_meter_bbox(
+    person: tuple[int, int, int, int],
+) -> tuple[int, int, int, int]:
+    """Stable upper-body fallback that avoids desks, bags, and lower clutter."""
+    x1, y1, x2, y2 = person
+    width = x2 - x1
+    height = y2 - y1
+    return (
+        x1 + round(width * 0.18),
+        y1 + round(height * 0.08),
+        x2 - round(width * 0.18),
+        y1 + max(1, round(height * 0.58)),
+    )
+
+
+def _pose_torso_bbox(
+    person: tuple[int, int, int, int],
+    keypoints: Sequence[Sequence[float]] | None,
+    frame_width: int,
+    frame_height: int,
+) -> tuple[int, int, int, int] | None:
+    """Return a torso meter from reliable COCO shoulders and hips."""
+    if keypoints is None or len(keypoints) <= 12:
+        return None
+    indices = (5, 6, 11, 12)
+    points: list[tuple[float, float]] = []
+    for index in indices:
+        point = keypoints[index]
+        if len(point) < 3 or float(point[2]) < 0.35:
+            return None
+        points.append((float(point[0]), float(point[1])))
+
+    xs = [point[0] for point in points]
+    ys = [point[1] for point in points]
+    person_width = person[2] - person[0]
+    person_height = person[3] - person[1]
+    pad_x = max(2, round(person_width * 0.08))
+    pad_y = max(2, round(person_height * 0.03))
+    torso = _clip_bbox(
+        (
+            round(min(xs)) - pad_x,
+            round(min(ys)) - pad_y,
+            round(max(xs)) + pad_x,
+            round(max(ys)) + pad_y,
+        ),
+        frame_width,
+        frame_height,
+    )
+    if torso is None:
+        return None
+    if _intersection_ratio(torso, person) < 0.85:
+        return None
+    if (torso[2] - torso[0]) < max(4, round(person_width * 0.20)):
+        return None
+    if (torso[3] - torso[1]) < max(4, round(person_height * 0.18)):
+        return None
+    return torso
 
 
 def _face_age_frames(snapshot: ExposureTrack) -> int | None:
@@ -1456,6 +1545,49 @@ def _region_sample_stats(
     return _RegionSample(measured, clipped, highlight)
 
 
+def _inside_room_sample_stats(
+    frame: np.ndarray,
+    config: AdaptiveExposureConfig,
+) -> _RegionSample | None:
+    """Meter the fixed useful-room region while ignoring isolated white glare."""
+    x1, y1, x2, y2 = _normalized_region(frame.shape, config.room_meter_region)
+    crop = frame[y1:y2, x1:x2]
+    if crop.size == 0:
+        return None
+    stride_y = max(1, crop.shape[0] // 48)
+    stride_x = max(1, crop.shape[1] // 48)
+    sampled = crop[::stride_y, ::stride_x]
+    if sampled.ndim == 2:
+        luma = sampled.astype(np.float32)
+    else:
+        pixels = sampled.astype(np.float32)
+        luma = (
+            (pixels[..., 0] * 0.114)
+            + (pixels[..., 1] * 0.587)
+            + (pixels[..., 2] * 0.299)
+        )
+    all_values = luma.ravel()
+    if all_values.size < 16:
+        return None
+
+    # A fixed bright window or doorway should not tell the indoor camera that
+    # the room is bright. Ignore saturated samples when enough real room
+    # midtones remain. If almost the whole useful-room region is saturated,
+    # fall back to all samples so true whole-room overexposure still darkens.
+    non_saturated = all_values[all_values < 250.0]
+    minimum_useful = max(16, round(all_values.size * 0.20))
+    values = non_saturated if non_saturated.size >= minimum_useful else all_values
+    measured, highlight = np.percentile(
+        values,
+        (
+            max(0.0, min(100.0, config.scene_meter_percentile)),
+            90.0,
+        ),
+    )
+    clipped = float(np.mean(all_values >= 250.0))
+    return _RegionSample(float(measured), clipped, float(highlight))
+
+
 def _scene_sample_stats(
     frame: np.ndarray,
     percentile: float,
@@ -1561,6 +1693,20 @@ def _linear_quantile(values: Sequence[float], quantile: float) -> float:
 def _scene_region(frame_shape: tuple[int, ...]) -> tuple[int, int, int, int]:
     height, width = frame_shape[:2]
     return (round(width * 0.1), round(height * 0.1), round(width * 0.9), round(height * 0.9))
+
+
+def _normalized_region(
+    frame_shape: tuple[int, ...],
+    region: Sequence[float],
+) -> tuple[int, int, int, int]:
+    height, width = frame_shape[:2]
+    x1, y1, x2, y2 = (float(value) for value in region)
+    return (
+        round(width * x1),
+        round(height * y1),
+        round(width * x2),
+        round(height * y2),
+    )
 
 
 def _clip_bbox(
