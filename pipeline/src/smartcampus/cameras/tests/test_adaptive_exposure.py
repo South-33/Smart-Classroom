@@ -1989,6 +1989,25 @@ def test_inside_controller_bounds_each_shutter_step_to_twelve_percent() -> None:
     assert darker == (("exposure_time_absolute", 88),)
 
 
+def test_inside_face_safety_drops_gain_and_shutter_together() -> None:
+    profile = _inside_profile()
+    profile.uvc_controls["gain"] = 20
+    profile.uvc_controls["exposure_time_absolute"] = 150
+    controller = AdaptiveExposureController(0, profile, setter=lambda *_args: None)
+
+    commands, requested, decision = controller._inside_control_commands(
+        240.0,
+        190.0,
+        -1,
+        face_safety=True,
+    )
+    controller.close()
+
+    assert commands == (("gain", 0), ("exposure_time_absolute", 118))
+    assert requested == 0
+    assert decision == "darken_face"
+
+
 def test_inside_controller_uses_gain_only_after_normal_shutter_range() -> None:
     profile = _inside_profile()
     profile.uvc_controls["exposure_time_absolute"] = 150
@@ -2267,9 +2286,9 @@ def test_inside_close_face_highlight_darkens_even_when_face_median_is_ok() -> No
     assert telemetry["adaptive_exposure_target_luma"] == 200.0
     assert float(telemetry["adaptive_exposure_measured_luma"]) > 200
     assert float(telemetry["adaptive_exposure_highlight_luma"]) > 200
-    assert telemetry["adaptive_exposure_decision"] == "darken_shutter"
+    assert telemetry["adaptive_exposure_decision"] == "darken_face"
     assert writes and writes[0][1] == "exposure_time_absolute"
-    assert 60 < writes[0][2] < 70
+    assert 55 <= writes[0][2] < 70
 
 
 def test_inside_normal_distance_face_highlight_does_not_override_room() -> None:

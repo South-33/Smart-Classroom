@@ -511,6 +511,8 @@ class AdaptiveExposureController:
         measured_luma: float,
         target_luma: float,
         direction: int,
+        *,
+        face_safety: bool = False,
     ) -> tuple[tuple[tuple[str, int], ...], int, str]:
         """One bounded indoor shutter/gain controller.
 
@@ -523,10 +525,16 @@ class AdaptiveExposureController:
             return (), self._exposure, "hold"
 
         raw_ratio = target_luma / max(8.0, measured_luma)
-        # Half of the proportional error is enough to converge quickly while
-        # preventing a single correction from visibly jumping the image.
-        ratio = 1.0 + 0.5 * (raw_ratio - 1.0)
-        ratio = max(0.88, min(1.12, ratio))
+        if face_safety and direction < 0:
+            # A close-face brake is allowed to react faster than room control.
+            # Use the full proportional correction, still capped to a 35%
+            # shutter move so one noisy pose frame cannot black out the image.
+            ratio = max(0.65, min(1.0, raw_ratio))
+        else:
+            # Normal room control deliberately moves only half the error and
+            # remains capped at 12% per decision.
+            ratio = 1.0 + 0.5 * (raw_ratio - 1.0)
+            ratio = max(0.88, min(1.12, ratio))
         if direction > 0:
             ratio = max(1.0, ratio)
         else:
@@ -578,8 +586,18 @@ class AdaptiveExposureController:
                 if target != shutter:
                     return ((self._shutter_control_name, target),), gain, "brighten_emergency_shutter"
         else:
-            # Reverse the brightening ladder so emergency shutter is removed
-            # first, then gain, then normal shutter.
+            if face_safety:
+                commands: list[tuple[str, int]] = []
+                if gain > self._min_exposure:
+                    commands.append((self.config.control_name, self._min_exposure))
+                if shutter > self._min_shutter_exposure:
+                    target = shutter_target()
+                    if target != shutter:
+                        commands.append((self._shutter_control_name, target))
+                if commands:
+                    return tuple(commands), self._min_exposure, "darken_face"
+            # Reverse the normal brightening ladder so emergency shutter is
+            # removed first, then gain, then normal shutter.
             if shutter > self._extended_shutter_exposure:
                 target = shutter_target()
                 target = max(self._extended_shutter_exposure, target)
@@ -643,6 +661,7 @@ class AdaptiveExposureController:
             measured_luma,
             target_luma,
             direction,
+            face_safety=(control_source == "face" and direction < 0),
         )
         if direction == 0:
             actuator_decision = decision

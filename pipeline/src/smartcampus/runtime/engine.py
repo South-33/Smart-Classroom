@@ -48,6 +48,7 @@ from ..cameras.adaptive_exposure import AdaptiveExposureController
 from ..cameras.camera_reader_process import CameraReaderProcess
 from ..config import AppConfig
 from ..face.identity import EnrollmentRegistry
+from ..face.pose_face_crop import pose_face_geometry
 from ..jetson_performance import JetsonPerformanceLease
 from ..pipeline_contract import (
     CANONICAL_FACE_PATH_MODE,
@@ -112,6 +113,49 @@ class StreamRuntime:
             )
         )
     )
+
+
+def _refresh_pose_metering_faces(
+    stream: StreamRuntime,
+    frame: Any,
+    snapshots: list[RecognitionSnapshot],
+) -> list[RecognitionSnapshot]:
+    """Give Camera A a current pose-derived face ROI for exposure only."""
+    if str(getattr(stream.profile, "role", "")).strip().lower() != "inside_cam":
+        return snapshots
+    embedder = stream.recognition_face_embedder
+    calibration = getattr(embedder, "calibration", None)
+    face_config = getattr(embedder, "face_config", None)
+    if calibration is None or face_config is None:
+        return snapshots
+    for_stream = getattr(calibration, "for_stream", None)
+    if callable(for_stream):
+        calibration = for_stream(getattr(embedder, "stream_index", None))
+
+    refreshed: list[RecognitionSnapshot] = []
+    for snapshot in snapshots:
+        if (
+            snapshot.pose_keypoints is None
+            or str(snapshot.pose_direction or "").upper() == "AWAY"
+        ):
+            refreshed.append(snapshot)
+            continue
+        geometry, _rejection = pose_face_geometry(
+            snapshot,
+            frame.shape,
+            face_config,
+            calibration,
+        )
+        if geometry is None:
+            refreshed.append(snapshot)
+            continue
+        refreshed.append(
+            replace(
+                snapshot,
+                metering_face_bbox=tuple(int(value) for value in geometry.bbox),
+            )
+        )
+    return refreshed
 
 
 def _sync_exposure_if_capture_changed(stream: StreamRuntime) -> bool:
@@ -997,6 +1041,11 @@ class ProductionEngine:
                     )
                 if item.match_ms > 0.0:
                     stream.stage_metrics.add("matching_ms", item.match_ms)
+                snapshots = _refresh_pose_metering_faces(
+                    stream,
+                    packet.frame,
+                    snapshots,
+                )
                 _sync_exposure_if_capture_changed(stream)
                 exposure_started = time.perf_counter()
                 stream.exposure.update(

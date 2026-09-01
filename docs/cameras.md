@@ -38,7 +38,7 @@ The cameras need different metering because they see different scenes.
 
 The inside camera uses one simple current-frame feedback loop. The fixed useful-room region owns normal exposure. A tracked close face is only an overexposure safety brake: if its highlights are too bright it may darken the camera, but it can never brighten an already-good room. Person brightness and pose/body brightness are not exposure targets.
 
-For a recognized person, normal face re-checks become sparse after identity locks. Exposure therefore uses the runtime's `metering_face_bbox`, which projects the last accepted face geometry onto the current person track. That geometry carries no identity authority; it is only a current ROI for the darkening-only highlight brake. If no projected metering box exists, only a same-frame raw face box is accepted.
+Recognition face re-checks stay sparse after identity locks, but exposure no longer waits for them. On Camera A, current pose eyes+nose refresh the metering face geometry immediately before exposure runs. The runtime-projected `metering_face_bbox` remains the fallback between usable pose faces. Neither geometry carries identity authority; both are only ROIs for the darkening-only highlight brake.
 
 The camera is fixed, so empty-room metering deliberately uses normalized region `[0.05, 0.55, 0.90, 0.95]`, which covers the useful lower room instead of the bright upper windows/doorway. Saturated samples are omitted from this room histogram while at least 20% real midtone samples remain. If nearly the whole useful-room region is saturated, all samples are used again so genuine whole-room overexposure can still recover.
 
@@ -63,7 +63,7 @@ The inside gain response is close to linear with `gain + 63`. That calibration i
 
 The resting reference is around `70 / 0`. If the useful room is genuinely dark, brightening may still use shutter up to `150` before gain, then the `200` emergency shutter range. This keeps gain at zero whenever shutter alone can expose the room cleanly. Darkening removes emergency shutter first, then gain, then normal shutter.
 
-A close face owns the upper exposure bound. Its p90 highlight is compared directly with `190`: above that, shutter is reduced proportionally; at or below that, room-driven brightening is held until the close face leaves. The face median is not an exposure target. This catches doorway-light hotspots without trying to force skin toward one universal brightness. A dark face cannot request more exposure. Dark clothing, a black laptop, or pose/body brightness therefore cannot make the whole room wash out.
+A close face owns the upper exposure bound. Its p90 highlight is compared directly with `190`: above that, the safety path can drop gain straight to zero and reduce shutter in the same write using full proportional error with a 35% per-write cap; at or below that, room-driven brightening is held until the close face leaves. Normal room control keeps the conservative 12% step. The face median is not an exposure target. A dark face cannot request more exposure.
 
 On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face reference at `50 / 0` was visibly more usable than the adaptive `106 / 0` frame. In that live case, face p90 samples reached roughly `209..255`, so Camera A now uses the `190` p90 highlight ceiling directly instead of a face-median target.
 

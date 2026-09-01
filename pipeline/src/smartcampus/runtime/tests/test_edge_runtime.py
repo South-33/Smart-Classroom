@@ -19,6 +19,7 @@ from smartcampus.runtime.engine import (
     CaptureWorker,
     ProductionEngine,
     _passage_camera_role,
+    _refresh_pose_metering_faces,
     _sync_exposure_if_capture_changed,
 )
 from smartcampus.runtime.runtime_metrics import RollingMetric
@@ -44,6 +45,36 @@ from jetson.services import soak as soak_jetson_stack
 def _production_payload() -> dict:
     path = Path(__file__).resolve().parents[5] / "config.json"
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_inside_exposure_refreshes_metering_face_from_current_pose(monkeypatch) -> None:
+    frame = np.zeros((200, 300, 3), dtype=np.uint8)
+    snapshot = SimpleNamespace(
+        bbox=(40, 20, 180, 190),
+        pose_keypoints=((80.0, 60.0, 0.9),),
+        pose_direction="FRONT",
+        metering_face_bbox=(20, 20, 40, 40),
+    )
+    stream = SimpleNamespace(
+        profile=SimpleNamespace(role="inside_cam"),
+        recognition_face_embedder=SimpleNamespace(
+            calibration=SimpleNamespace(for_stream=lambda _index: object()),
+            face_config=object(),
+            stream_index=0,
+        ),
+    )
+    monkeypatch.setattr(
+        "smartcampus.runtime.engine.pose_face_geometry",
+        lambda *_args, **_kwargs: (SimpleNamespace(bbox=(70, 35, 130, 105)), None),
+    )
+    monkeypatch.setattr(
+        "smartcampus.runtime.engine.replace",
+        lambda item, **changes: SimpleNamespace(**(vars(item) | changes)),
+    )
+
+    refreshed = _refresh_pose_metering_faces(stream, frame, [snapshot])
+
+    assert refreshed[0].metering_face_bbox == (70, 35, 130, 105)
 
 
 def test_exposure_resyncs_once_per_capture_state() -> None:
