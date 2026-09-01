@@ -2024,6 +2024,25 @@ def test_inside_stale_projected_face_does_not_own_metering_tier() -> None:
     assert source == "scene"
 
 
+def test_inside_projected_metering_face_survives_identity_recheck_gap() -> None:
+    config = _inside_profile().adaptive_exposure
+    shape = (200, 300, 3)
+    snapshot = SimpleNamespace(
+        bbox=(50, 10, 250, 195),
+        face_bbox=(20, 20, 60, 60),
+        metering_face_bbox=(100, 20, 200, 100),
+        face_age_frames=240,
+        pose_keypoints=None,
+        pose_direction="FRONT",
+    )
+
+    source, regions = _inside_metering_regions(shape, [snapshot], config)
+
+    assert source == "face"
+    assert len(regions) == 1
+    assert regions[0].bbox[0] > 100
+
+
 def test_inside_uses_room_unless_a_fresh_face_exists() -> None:
     config = _inside_profile().adaptive_exposure
     shape = (200, 300, 3)
@@ -2143,11 +2162,11 @@ def test_inside_pose_never_owns_room_exposure() -> None:
     assert writes == []
 
 
-def test_inside_close_face_uses_lower_target() -> None:
+def test_inside_close_face_median_does_not_override_good_room() -> None:
     profile = _inside_profile()
-    profile.uvc_controls["exposure_time_absolute"] = 150
-    profile.adaptive_exposure.face_target_luma = 105
-    profile.adaptive_exposure.close_face_target_luma = 90
+    profile.uvc_controls["exposure_time_absolute"] = 70
+    profile.adaptive_exposure.scene_target_luma = 115
+    profile.adaptive_exposure.close_face_highlight_target_luma = 200
     profile.adaptive_exposure.close_face_height_ratio = 0.10
     profile.adaptive_exposure.face_meter_percentile = 50.0
     profile.adaptive_exposure.deadband_luma = 10
@@ -2157,7 +2176,7 @@ def test_inside_close_face_uses_lower_target() -> None:
         profile,
         setter=lambda *args: writes.append(args),
     )
-    frame = np.full((200, 300, 3), 165, dtype=np.uint8)
+    frame = np.full((200, 300, 3), 115, dtype=np.uint8)
     frame[20:100, 100:200] = 105
     snapshot = SimpleNamespace(
         bbox=(50, 10, 250, 195),
@@ -2168,13 +2187,12 @@ def test_inside_close_face_uses_lower_target() -> None:
     )
 
     telemetry = controller.observe(frame, [snapshot], now=1.0)
-    _wait_for_write(writes)
     controller.close()
 
-    assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_target_luma"] == 90.0
-    assert writes and writes[0][1] == "exposure_time_absolute"
-    assert writes[0][2] < 150
+    assert telemetry["adaptive_exposure_source"] == "scene"
+    assert telemetry["adaptive_exposure_target_luma"] == 115.0
+    assert telemetry["adaptive_exposure_decision"] == "deadband"
+    assert writes == []
 
 
 def test_inside_dark_face_cannot_brighten_a_good_room() -> None:
@@ -2246,7 +2264,8 @@ def test_inside_close_face_highlight_darkens_even_when_face_median_is_ok() -> No
     controller.close()
 
     assert telemetry["adaptive_exposure_source"] == "face"
-    assert telemetry["adaptive_exposure_target_luma"] == 90.0
+    assert telemetry["adaptive_exposure_target_luma"] == 200.0
+    assert float(telemetry["adaptive_exposure_measured_luma"]) > 200
     assert float(telemetry["adaptive_exposure_highlight_luma"]) > 200
     assert telemetry["adaptive_exposure_decision"] == "darken_shutter"
     assert writes and writes[0][1] == "exposure_time_absolute"

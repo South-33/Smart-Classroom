@@ -36,9 +36,9 @@ The cameras need different metering because they see different scenes.
 
 ### Inside ELP
 
-The inside camera uses one simple current-frame feedback loop. The fixed useful-room region owns normal exposure. A fresh face is only an overexposure safety brake: if the face is too bright it may darken the camera, but a dark face never brightens an already-good room. Person boxes and pose are not exposure inputs.
+The inside camera uses one simple current-frame feedback loop. The fixed useful-room region owns normal exposure. A tracked close face is only an overexposure safety brake: if its highlights are too bright it may darken the camera, but it can never brighten an already-good room. Person brightness and pose/body brightness are not exposure targets.
 
-Face metering uses only a fresh current face crop; the exposure code does not care which upstream face-crop path produced it. The room and face brake both use the current settled frame directly. There is no subject weighting, person target, pose target, or tracker-owned exposure state.
+For a recognized person, normal face re-checks become sparse after identity locks. Exposure therefore uses the runtime's `metering_face_bbox`, which projects the last accepted face geometry onto the current person track. That geometry carries no identity authority; it is only a current ROI for the darkening-only highlight brake. If no projected metering box exists, only a same-frame raw face box is accepted.
 
 The camera is fixed, so empty-room metering deliberately uses normalized region `[0.05, 0.55, 0.90, 0.95]`, which covers the useful lower room instead of the bright upper windows/doorway. Saturated samples are omitted from this room histogram while at least 20% real midtone samples remain. If nearly the whole useful-room region is saturated, all samples are used again so genuine whole-room overexposure can still recover.
 
@@ -51,8 +51,7 @@ Current policy:
 | Saturation | `128`, the control's maximum, kept pinned |
 | Startup shutter reference | `70` or 7 ms |
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
-| Normal face median target | `105` |
-| Close-face median target | `90` when face height is at least `10%` of frame |
+| Close-face threshold | face height at least `10%` of frame |
 | Close-face p90 highlight brake | `200` |
 | Useful-room p40 target | `115` after saturated-sample rejection |
 | Meter interval | `0.2 s` |
@@ -64,9 +63,9 @@ The inside gain response is close to linear with `gain + 63`. That calibration i
 
 The resting reference is around `70 / 0`. If the useful room is genuinely dark, brightening may still use shutter up to `150` before gain, then the `200` emergency shutter range. This keeps gain at zero whenever shutter alone can expose the room cleanly. Darkening removes emergency shutter first, then gain, then normal shutter.
 
-A fresh face can only push exposure darker. A close face also watches its p90 highlight and darkens when that highlight exceeds `200`, even if the face median itself is still acceptable. This catches doorway-light hotspots before they need to become literal clipped pixels. A dark face cannot request more exposure. Dark clothing, a black laptop, or pose therefore cannot make the whole room wash out.
+A close face can only push exposure darker. Its p90 highlight is compared directly with `200`, and shutter is reduced proportionally until that highlight is back near the ceiling. The face median is not an exposure target. This catches doorway-light hotspots without trying to force skin toward one universal brightness. A dark face cannot request more exposure. Dark clothing, a black laptop, or pose/body brightness therefore cannot make the whole room wash out.
 
-On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face check showed that direct doorway light can create an objectionable bright patch even at low shutter, so close faces use the lower `90` median target plus the `200` p90 highlight brake.
+On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face reference at `50 / 0` was visibly more usable than the adaptive `106 / 0` frame. In that live case, face p90 samples reached roughly `209..255`, so Camera A now uses the `200` p90 highlight ceiling directly instead of a face-median target.
 
 The Sep 1 failure after a runtime restart was not a camera-firmware change: with the same code and scene, the old person meter swung roughly `95..185` luma while gain bounced roughly `53..75` and the overall frame stayed about 80% clipped. Small YOLO-box movement was moving the old head proxy across the subject, black laptop, and bright background. The current meter removes that unstable geometry instead of adding more control state.
 
@@ -82,7 +81,7 @@ Current policy:
 | Gain range | `100..16000` |
 | Normal shutter target | `80` or 8 ms |
 | Manual shutter ceiling | `180` or 18 ms |
-| Background p25 target | `245` |
+| Background p25 target | `233` |
 | Post-write settle | `0.2 s` |
 | Background clipping brake | starts at `68%` |
 

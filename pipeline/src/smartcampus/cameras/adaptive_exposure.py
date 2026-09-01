@@ -17,6 +17,7 @@ from ..config import AdaptiveExposureConfig, CameraProfile
 class ExposureTrack(Protocol):
     bbox: tuple[int, int, int, int]
     face_bbox: tuple[int, int, int, int] | None
+    metering_face_bbox: tuple[int, int, int, int] | None
     pose_keypoints: Sequence[Sequence[float]] | None
     face_age_frames: int | None
 
@@ -609,10 +610,10 @@ class AdaptiveExposureController:
         scene_luma = float(raw_measured_luma) if scene_sample is None else scene_sample.measured_luma
         scene_clipped_fraction = 0.0 if scene_sample is None else scene_sample.clipped_fraction
 
-        # Camera A is room-driven. A fresh face is only an overexposure brake:
-        # it may darken the camera when the face is too bright, but a dark face
-        # never brightens an otherwise good room. This keeps dark clothing,
-        # laptops, and pose geometry completely out of global exposure control.
+        # Camera A is room-driven. A tracked close face is only an overexposure
+        # brake: it may darken the camera when its highlights are too bright,
+        # but it never brightens an otherwise good room. Dark clothing, laptops,
+        # and pose/body brightness stay out of global exposure control.
         control_source = "scene"
         measured_luma = scene_luma
         target_luma = float(self.config.scene_target_luma)
@@ -620,27 +621,18 @@ class AdaptiveExposureController:
             measured_luma,
             target_luma,
         )
-        if source == "face":
-            close_face = self._inside_face_is_close(frame.shape, regions)
-            face_target = self._inside_face_target(frame.shape, regions)
-            face_measured, face_direction, _ = self._inside_measurement(
-                float(raw_measured_luma),
-                face_target,
-            )
-            highlight_overexposed = (
-                close_face
-                and highlight_luma > self.config.close_face_highlight_target_luma
-            )
-            if face_direction < 0 or highlight_overexposed:
+        if source == "face" and self._inside_face_is_close(frame.shape, regions):
+            # Close faces are protection-only. Drive the p90 face highlight
+            # toward its ceiling instead of trying to force a skin-tone median.
+            # This preserves the room exposure and only pulls shutter down when
+            # doorway light is visibly washing out the face.
+            face_highlight_target = float(self.config.close_face_highlight_target_luma)
+            if highlight_luma > face_highlight_target:
                 control_source = "face"
-                measured_luma = face_measured
-                target_luma = face_target
+                measured_luma = float(highlight_luma)
+                target_luma = face_highlight_target
                 direction = -1
-                decision = (
-                    "close_face_highlight"
-                    if highlight_overexposed and face_direction >= 0
-                    else "face_overexposed"
-                )
+                decision = "close_face_highlight"
 
         commands, requested, actuator_decision = self._inside_control_commands(
             measured_luma,
@@ -690,15 +682,6 @@ class AdaptiveExposureController:
                 commands,
             )
             self._queue_latest(commands)
-
-    def _inside_face_target(
-        self,
-        frame_shape: tuple[int, ...],
-        regions: Sequence[_MeteringRegion],
-    ) -> float:
-        if self._inside_face_is_close(frame_shape, regions):
-            return float(self.config.close_face_target_luma)
-        return float(self.config.face_target_luma)
 
     def _inside_face_is_close(
         self,
@@ -1363,8 +1346,30 @@ def _inside_metering_regions(
     snapshots: Sequence[ExposureTrack],
     config: AdaptiveExposureConfig,
 ) -> tuple[str, list[_MeteringRegion]]:
-    """Camera A uses the room by default and only inspects a fresh face."""
-    faces = _metering_candidates(frame_shape, snapshots, config)["face"]
+    """Camera A uses the room unless a tracked close face needs protection."""
+    height, width = frame_shape[:2]
+    faces: list[_MeteringRegion] = []
+    for snapshot in snapshots:
+        if str(getattr(snapshot, "pose_direction", "")).upper() == "AWAY":
+            continue
+        person = _clip_bbox(snapshot.bbox, width, height)
+        metering_face_bbox = getattr(snapshot, "metering_face_bbox", None)
+        if metering_face_bbox is not None:
+            # Recognition projects this box onto the current person track even
+            # after a known identity stops frequent face re-checks. It is the
+            # right geometry for exposure metering and does not imply identity.
+            face_bbox = metering_face_bbox
+        else:
+            # Raw recognition boxes are safe only on the frame they were seen.
+            if _face_age_frames(snapshot) not in {None, 0}:
+                continue
+            face_bbox = getattr(snapshot, "face_bbox", None)
+        if person is None or face_bbox is None:
+            continue
+        face = _clip_bbox(face_bbox, width, height)
+        if face is None or _intersection_ratio(face, person) < 0.65:
+            continue
+        faces.append(_MeteringRegion(_inset_bbox(face, config.face_meter_inset_ratio)))
     return ("face", faces) if faces else ("scene", [])
 
 
