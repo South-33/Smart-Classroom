@@ -103,6 +103,31 @@ function attendanceError(error: unknown): { hidden: boolean; message: string } {
   return { hidden: false, message: `Attendance history could not be loaded: ${raw}` };
 }
 
+const globalAttendanceOverviewCache = new Map<string, RecordingOverviewPayload>();
+const EVIDENCE_CACHE_SIZE = 14;
+const ATTENDANCE_UPDATE_OVERLAP_SECONDS = 120;
+
+function mergeJournalUpdates(
+  current: AttendanceEvent[],
+  updates: AttendanceEvent[],
+): AttendanceEvent[] {
+  if (!updates.length) return current;
+  const byId = new Map<string, AttendanceEvent>();
+  const withoutId: AttendanceEvent[] = [];
+  for (const event of current) {
+    const id = String(event.event_id || "").trim();
+    if (id) byId.set(id, event);
+    else withoutId.push(event);
+  }
+  for (const event of updates) {
+    const id = String(event.event_id || "").trim();
+    if (id) byId.set(id, event);
+    else withoutId.push(event);
+  }
+  return [...byId.values(), ...withoutId]
+    .sort((a, b) => number(a.occurred_at) - number(b.occurred_at));
+}
+
 export function AttendancePage({
   status,
   active = true,
@@ -115,13 +140,17 @@ export function AttendancePage({
   const [journalEvents, setJournalEvents] = useState<AttendanceEvent[]>([]);
   const [historicalEvents, setHistoricalEvents] = useState<AttendanceEvent[]>([]);
   const [historicalPresence, setHistoricalPresence] = useState<AttendanceEvent[]>([]);
-  const [overview, setOverview] = useState<RecordingOverviewPayload | null>(null);
+  const initialMonth = monthValue(localDayKey(Date.now() / 1000));
+  const [overview, setOverview] = useState<RecordingOverviewPayload | null>(() => (
+    globalAttendanceOverviewCache.get(initialMonth) ?? null
+  ));
   const [error, setError] = useState<string | null>(null);
   const [historySupported, setHistorySupported] = useState<boolean | null>(null);
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceLoadedDay, setEvidenceLoadedDay] = useState("");
   const [overviewLoading, setOverviewLoading] = useState(false);
   const loadingRef = useRef(false);
+  const journalLatestAt = useRef(0);
   const evidenceRequest = useRef(0);
   const overviewRequest = useRef(0);
   const evidenceCache = useRef(new Map<string, AttendancePayload>());
@@ -130,21 +159,45 @@ export function AttendancePage({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<AttendanceFilter>("all");
   const [selectedDay, setSelectedDay] = useState(() => localDayKey(Date.now() / 1000));
-  const [selectedMonth, setSelectedMonth] = useState(() => monthValue(localDayKey(Date.now() / 1000)));
+  const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [expandedTimelineMoment, setExpandedTimelineMoment] = useState<string | null>(null);
   const overviewYear = selectedMonth.slice(0, 4);
+  const overviewMatchesMonth = overview?.month
+    ? overview.month === selectedMonth
+    : overview?.year === overviewYear;
   const overviewDays = useMemo(
-    () => overview?.year === overviewYear ? overview.days ?? [] : [],
-    [overview, overviewYear],
+    () => overviewMatchesMonth
+      ? (overview?.days ?? []).filter((day) => day.date.startsWith(selectedMonth))
+      : [],
+    [overview?.days, overviewMatchesMonth, selectedMonth],
   );
 
-  async function refresh() {
+  async function refresh(full = false) {
     if (loadingRef.current) return;
     loadingRef.current = true;
     try {
-      const payload = await apiGet<AttendancePayload>("/api/v1/attendance");
+      const incremental = !full && journalLatestAt.current > 0;
+      const since = incremental
+        ? Math.max(0, journalLatestAt.current - ATTENDANCE_UPDATE_OVERLAP_SECONDS)
+        : 0;
+      const path = incremental
+        ? `/api/v1/attendance?since=${encodeURIComponent(String(since))}`
+        : "/api/v1/attendance";
+      const payload = await apiGet<AttendancePayload>(path);
       if (payload.available === false) throw new Error(payload.error || "Attendance history is unavailable");
-      setJournalEvents(Array.isArray(payload.events) ? payload.events : []);
+      const nextEvents = Array.isArray(payload.events) ? payload.events : [];
+      if (incremental) {
+        setJournalEvents((current) => mergeJournalUpdates(current, nextEvents));
+      } else {
+        setJournalEvents(nextEvents);
+      }
+      const latestAt = nextEvents.reduce(
+        (latest, event) => Math.max(latest, number(event.occurred_at)),
+        0,
+      );
+      journalLatestAt.current = incremental
+        ? Math.max(journalLatestAt.current, latestAt)
+        : latestAt;
       setHistorySupported(true);
       setError(null);
     } catch (reason) {
@@ -162,7 +215,9 @@ export function AttendancePage({
 
   useEffect(() => {
     if (!active) return;
-    void refresh();
+    // A full refresh on page entry catches rare edits such as identity renames.
+    // The five-second loop then asks only for a short overlap of recent rows.
+    void refresh(true);
     const cadence = historySupported === false ? 30000 : 5000;
     const timer = window.setInterval(() => void refresh(), cadence);
     return () => window.clearInterval(timer);
@@ -186,6 +241,11 @@ export function AttendancePage({
       .then((payload) => {
         if (evidenceRequest.current !== requestId) return;
         evidenceCache.current.set(selectedDay, payload);
+        while (evidenceCache.current.size > EVIDENCE_CACHE_SIZE) {
+          const oldest = evidenceCache.current.keys().next().value as string | undefined;
+          if (!oldest) break;
+          evidenceCache.current.delete(oldest);
+        }
         setHistoricalEvents(Array.isArray(payload.events) ? payload.events : []);
         setHistoricalPresence(Array.isArray(payload.presence_events) ? payload.presence_events : []);
         setEvidenceLoadedDay(selectedDay);
@@ -203,21 +263,29 @@ export function AttendancePage({
 
   useEffect(() => {
     if (!active) return;
+    const cached = globalAttendanceOverviewCache.get(selectedMonth);
+    if (cached) {
+      setOverview(cached);
+      setOverviewLoading(false);
+    }
     const requestId = ++overviewRequest.current;
-    setOverviewLoading(true);
-    void apiGet<RecordingOverviewPayload>(`/api/v1/recordings/overview?year=${encodeURIComponent(overviewYear)}`)
+    if (!cached) setOverviewLoading(true);
+    void apiGet<RecordingOverviewPayload>(
+      `/api/v1/recordings/overview?year=${encodeURIComponent(overviewYear)}&month=${encodeURIComponent(selectedMonth)}`,
+    )
       .then((payload) => {
         if (overviewRequest.current !== requestId) return;
+        globalAttendanceOverviewCache.set(selectedMonth, payload);
         setOverview(payload);
         setOverviewLoading(false);
       })
       .catch(() => {
         if (overviewRequest.current === requestId) {
-          setOverview(null);
+          if (!cached) setOverview(null);
           setOverviewLoading(false);
         }
       });
-  }, [active, overviewYear]);
+  }, [active, overviewYear, selectedMonth]);
 
   const events = useMemo(
     () => mergeAttendanceEvents(journalEvents, historicalEvents),
@@ -270,7 +338,7 @@ export function AttendancePage({
   const passage = record(status?.passage);
   const today = localDayKey(Date.now() / 1000);
   const dayLoading = evidenceLoading || evidenceLoadedDay !== selectedDay;
-  const calendarLoading = overviewLoading || overview?.year !== overviewYear;
+  const calendarLoading = overviewLoading || !overviewMatchesMonth;
   const selectedOverviewDay = overviewDays.find((day) => day.date === selectedDay);
 
   const rosterRows = useMemo<AttendanceRosterRow[]>(() => subjects.map((subject) => {
@@ -366,7 +434,14 @@ export function AttendancePage({
     if (!day || day === today || evidenceCache.current.has(day) || evidencePrefetch.current.has(day)) return;
     evidencePrefetch.current.add(day);
     void apiGet<AttendancePayload>(`/api/v1/attendance/evidence?date=${encodeURIComponent(day)}`)
-      .then((payload) => evidenceCache.current.set(day, payload))
+      .then((payload) => {
+        evidenceCache.current.set(day, payload);
+        while (evidenceCache.current.size > EVIDENCE_CACHE_SIZE) {
+          const oldest = evidenceCache.current.keys().next().value as string | undefined;
+          if (!oldest) break;
+          evidenceCache.current.delete(oldest);
+        }
+      })
       .catch(() => undefined)
       .finally(() => evidencePrefetch.current.delete(day));
   }, [active, selected?.latestAt, today]);
@@ -412,32 +487,13 @@ export function AttendancePage({
 
   return (
     <div className="page attendance-page attendance-dashboard">
-      <header className="attendance-dashboard-head">
-        <div>
-          <span className="workspace-kicker">Room attendance</span>
-          <h1>Attendance</h1>
-        </div>
-        <div className="attendance-date-control">
-          <input
-            type="date"
-            max={today}
-            value={selectedDay}
-            aria-label="Attendance date"
-            onChange={(event) => changeSelectedDay(event.target.value)}
-          />
-        </div>
-      </header>
-
       {error && <div className="inline-error attendance-banner" role="alert">{error} Retrying automatically.</div>}
       {quality && <div className="inline-warning attendance-banner">{quality}</div>}
 
       <section className="attendance-calendar-card" aria-label="Student attendance calendar">
         <div className="attendance-calendar-head">
-          <div>
-            <strong>Attendance calendar</strong>
-            <span>{subjects.length ? `${subjects.length} active students` : "No students assigned"}</span>
-          </div>
           <MonthNavigator value={selectedMonth} onChange={changeMonth} ariaLabel="Attendance month" />
+          <span className="attendance-calendar-meta">{subjects.length ? `${subjects.length} students` : "No students assigned"}</span>
         </div>
         <div className="attendance-calendar-weekdays" aria-hidden="true">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <span key={day}>{day}</span>)}

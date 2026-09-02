@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -19,6 +20,7 @@ from .recording_sessions import load_manifest
 
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 YEAR_RE = re.compile(r"^\d{4}$")
 SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 MAX_THUMBNAIL_WIDTH = 640
@@ -26,6 +28,9 @@ JPEG_QUALITY = 70
 MAX_FOCUS_SAMPLES = 1_200
 FOCUS_CACHE_SIZE = 64
 MAX_SAMPLE_OFFSETS = 20_000
+CATALOG_CACHE_SIZE = 4
+OVERVIEW_CACHE_SIZE = 24
+ATTENDANCE_CACHE_SIZE = 14
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,8 +78,10 @@ class RecordingLibrary:
         self._sample_key: tuple[str, int, int] | None = None
         self._sample_offsets: list[int] = []
         self._overview_lock = threading.Lock()
-        self._overview_cache: dict[str, tuple[float, dict[str, Any]]] = {}
-        self._attendance_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._overview_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
+        self._attendance_cache: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
+        self._catalog_lock = threading.Lock()
+        self._catalog_cache: OrderedDict[str, tuple[str, dict[str, Any]]] = OrderedDict()
 
     def close(self) -> None:
         with self._decoder_lock:
@@ -85,6 +92,8 @@ class RecordingLibrary:
         with self._overview_lock:
             self._overview_cache.clear()
             self._attendance_cache.clear()
+        with self._catalog_lock:
+            self._catalog_cache.clear()
 
     def root(self) -> Path:
         if self._explicit_root is not None:
@@ -119,44 +128,69 @@ class RecordingLibrary:
         normalized_day = self._validate_day(day)
         root = self.root()
         prefix = normalized_day.replace("-", "")
+        manifest_paths = list(root.glob(f"{prefix}_*/manifest.json")) if root.is_dir() else []
+        revision = self._manifest_revision(manifest_paths)
+        with self._catalog_lock:
+            cached = self._catalog_cache.get(normalized_day)
+            if cached is not None and cached[0] == revision:
+                self._catalog_cache.move_to_end(normalized_day)
+                payload = dict(cached[1])
+                payload["recorder"] = self._recorder_snapshot()
+                return payload
+
         recordings: list[dict[str, Any]] = []
-        if root.is_dir():
-            for manifest_path in root.glob(f"{prefix}_*/manifest.json"):
-                try:
-                    manifest = load_manifest(manifest_path.parent)
-                    recordings.append(self._catalog_item(manifest_path.parent, manifest))
-                except (OSError, ValueError, TypeError):
-                    continue
+        for manifest_path in manifest_paths:
+            try:
+                manifest = load_manifest(manifest_path.parent)
+                recordings.append(self._catalog_item(manifest_path.parent, manifest))
+            except (OSError, ValueError, TypeError):
+                continue
         self._enrich_event_groups(recordings)
         recordings.sort(key=lambda item: str(item.get("started_at") or ""), reverse=True)
-        return {
+        payload = {
             "available": True,
             "date": normalized_day,
+            "revision": revision,
             "days": self.list_days(),
             "recordings": recordings,
             "recorder": self._recorder_snapshot(),
         }
+        with self._catalog_lock:
+            self._catalog_cache[normalized_day] = (revision, payload)
+            self._catalog_cache.move_to_end(normalized_day)
+            while len(self._catalog_cache) > CATALOG_CACHE_SIZE:
+                self._catalog_cache.popitem(last=False)
+        return payload
 
-    def recording_year_overview(self, year: str) -> dict[str, Any]:
+    def recording_year_overview(self, year: str, *, month: str | None = None) -> dict[str, Any]:
         """Return a cheap manifest-only index for calendar/heatmap browsing.
 
         The overview deliberately does not open video or ``samples.jsonl``.
         Review summary v3 already carries the small amount of identity timing
-        needed here. A short cache keeps month/year browsing inexpensive while
-        still allowing the current day's finalized chunks to appear quickly.
+        needed here. Desktop attendance normally asks for one month so opening
+        that tab does not scan a whole year of manifests. The year-only form is
+        retained for compatibility and diagnostics.
         """
 
         normalized_year = self._validate_year(year)
-        now = time.monotonic()
+        normalized_month = self._validate_month(month) if month is not None else None
+        if normalized_month is not None and not normalized_month.startswith(f"{normalized_year}-"):
+            raise ValueError("recording month must belong to requested year")
+        cache_key = normalized_month or normalized_year
+        root = self.root()
+        glob_prefix = normalized_month.replace("-", "") if normalized_month is not None else normalized_year
+        glob_suffix = "??_*/manifest.json" if normalized_month is not None else "????_*/manifest.json"
+        manifest_paths = list(root.glob(f"{glob_prefix}{glob_suffix}")) if root.is_dir() else []
+        revision = self._manifest_revision(manifest_paths)
         with self._overview_lock:
-            cached = self._overview_cache.get(normalized_year)
-            if cached is not None and now - cached[0] < 15.0:
+            cached = self._overview_cache.get(cache_key)
+            if cached is not None and cached[0] == revision:
+                self._overview_cache.move_to_end(cache_key)
                 return cached[1]
 
-        root = self.root()
         days: dict[str, dict[str, Any]] = {}
         if root.is_dir():
-            for manifest_path in root.glob(f"{normalized_year}????_*/manifest.json"):
+            for manifest_path in manifest_paths:
                 session_dir = manifest_path.parent
                 stamp = session_dir.name[:8]
                 if len(stamp) != 8 or not stamp.isdigit():
@@ -396,10 +430,38 @@ class RecordingLibrary:
                     "people": people,
                 }
             )
-        payload = {"available": True, "year": normalized_year, "days": overview_days}
+        payload = {"available": True, "year": normalized_year, "revision": revision, "days": overview_days}
+        if normalized_month is not None:
+            payload["month"] = normalized_month
         with self._overview_lock:
-            self._overview_cache[normalized_year] = (time.monotonic(), payload)
+            self._overview_cache[cache_key] = (revision, payload)
+            self._overview_cache.move_to_end(cache_key)
+            while len(self._overview_cache) > OVERVIEW_CACHE_SIZE:
+                self._overview_cache.popitem(last=False)
         return payload
+
+    @staticmethod
+    def _manifest_revision(manifest_paths: list[Path]) -> str:
+        """Cheaply fingerprint finalized manifest metadata without parsing it.
+
+        Day/year browsing calls this often. Stat calls are far cheaper than
+        reopening and decoding hundreds of JSON manifests, and any finalized
+        manifest rewrite changes the revision so the semantic cache remains
+        correct after review-summary backfills.
+        """
+
+        digest = hashlib.blake2b(digest_size=8)
+        count = 0
+        for path in sorted(manifest_paths, key=lambda item: item.parent.name):
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            count += 1
+            digest.update(path.parent.name.encode("utf-8", errors="replace"))
+            digest.update(int(stat.st_mtime_ns).to_bytes(8, "little", signed=False))
+            digest.update(int(stat.st_size).to_bytes(8, "little", signed=False))
+        return f"{count:x}-{digest.hexdigest()}"
 
     def _recorder_snapshot(self) -> dict[str, Any] | None:
         status = read_recorder_status(
@@ -442,6 +504,7 @@ class RecordingLibrary:
         with self._overview_lock:
             cached = self._attendance_cache.get(normalized_day)
             if cached is not None and now - cached[0] < cache_ttl:
+                self._attendance_cache.move_to_end(normalized_day)
                 return cached[1]
         root = self.root()
         prefix = normalized_day.replace("-", "")
@@ -548,6 +611,9 @@ class RecordingLibrary:
         }
         with self._overview_lock:
             self._attendance_cache[normalized_day] = (time.monotonic(), payload)
+            self._attendance_cache.move_to_end(normalized_day)
+            while len(self._attendance_cache) > ATTENDANCE_CACHE_SIZE:
+                self._attendance_cache.popitem(last=False)
         return payload
 
     @staticmethod
@@ -1339,6 +1405,17 @@ class RecordingLibrary:
         value = str(year).strip()
         if not YEAR_RE.fullmatch(value):
             raise ValueError("recording year must use YYYY")
+        return value
+
+    @staticmethod
+    def _validate_month(month: str) -> str:
+        value = str(month).strip()
+        if not MONTH_RE.fullmatch(value):
+            raise ValueError("recording month must use YYYY-MM")
+        try:
+            datetime.strptime(value, "%Y-%m")
+        except ValueError as exc:
+            raise ValueError("recording month must use YYYY-MM") from exc
         return value
 
     @staticmethod

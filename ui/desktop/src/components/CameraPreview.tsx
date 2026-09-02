@@ -7,18 +7,30 @@ export function CameraPreview({
   role,
   showCaption = true,
   className = "",
+  src: suppliedSrc,
+  statusLabel,
+  emptyLabel,
 }: {
   slot: "A" | "B";
   active: boolean;
   role?: string;
   showCaption?: boolean;
   className?: string;
+  src?: string | null;
+  statusLabel?: string;
+  emptyLabel?: string;
 }) {
   const [src, setSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sequence = useRef<number | undefined>(undefined);
+  const supplied = suppliedSrc !== undefined;
 
   useEffect(() => {
+    if (supplied) {
+      sequence.current = undefined;
+      setError(null);
+      return;
+    }
     if (!active) {
       sequence.current = undefined;
       setError(null);
@@ -46,20 +58,24 @@ export function CameraPreview({
     return () => {
       cancelled = true;
     };
-  }, [active, slot]);
+  }, [active, slot, supplied]);
+
+  const displaySrc = supplied ? suppliedSrc : src;
+  const displayStatus = statusLabel ?? (active ? (role || (slot === "A" ? "Inside" : "Outside")) : "Paused");
+  const displayEmpty = emptyLabel ?? (active ? "Waiting for frame..." : "Preview paused");
 
   return (
     <figure className={`camera-preview ${className}`.trim()}>
       <div className="camera-image-wrap">
-        {src ? <img src={src} alt={`Camera ${slot} preview`} /> : <div className="camera-empty">{active ? "Waiting for frame..." : "Preview paused"}</div>}
+        {displaySrc ? <img src={displaySrc} alt={`Camera ${slot} preview`} /> : <div className="camera-empty">{displayEmpty}</div>}
       </div>
       {showCaption && (
         <figcaption>
           <span>Camera {slot}</span>
-          <span>{active ? (role || (slot === "A" ? "Inside" : "Outside")) : "Paused"}</span>
+          <span>{displayStatus}</span>
         </figcaption>
       )}
-      {error && <div className="camera-error">{error}</div>}
+      {!supplied && error && <div className="camera-error">{error}</div>}
     </figure>
   );
 }

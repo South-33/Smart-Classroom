@@ -59,9 +59,9 @@ export function MonthNavigator({
   };
   return (
     <div className="month-navigator" aria-label={ariaLabel}>
-      <button type="button" onClick={() => move(-1)} aria-label="Previous month">&lt;</button>
+      <button type="button" onClick={() => move(-1)} aria-label="Previous month">‹</button>
       <strong>{formatMonthValue(value)}</strong>
-      <button type="button" onClick={() => move(1)} aria-label="Next month" disabled={nextDisabled}>&gt;</button>
+      <button type="button" onClick={() => move(1)} aria-label="Next month" disabled={nextDisabled}>›</button>
     </div>
   );
 }

@@ -370,9 +370,19 @@ class RemoteServer:
                     self._send_json(200, room)
                     return
                 if parsed.path == "/api/v1/attendance":
+                    query = parse_qs(parsed.query)
+                    raw_since = str(query.get("since", [""])[0]).strip()
+                    try:
+                        since_epoch = float(raw_since) if raw_since else None
+                    except ValueError:
+                        self._send_json(400, {"error": "attendance since must be epoch seconds"})
+                        return
                     self._send_json(
                         200,
-                        read_attendance_events(path=owner.attendance_path),
+                        read_attendance_events(
+                            path=owner.attendance_path,
+                            since_epoch=since_epoch,
+                        ),
                     )
                     return
                 if parsed.path == "/api/v1/attendance/evidence":
@@ -386,16 +396,27 @@ class RemoteServer:
                 if parsed.path == "/api/v1/recordings/overview":
                     query = parse_qs(parsed.query)
                     year = str(query.get("year", [time.strftime("%Y")])[0])
+                    month = str(query.get("month", [""])[0]).strip() or None
                     try:
-                        self._send_json(200, owner.recordings.recording_year_overview(year))
+                        self._send_json(200, owner.recordings.recording_year_overview(year, month=month))
                     except ValueError as exc:
                         self._send_json(400, {"error": str(exc)})
                     return
                 if parsed.path == "/api/v1/recordings":
                     query = parse_qs(parsed.query)
                     day = str(query.get("date", [time.strftime("%Y-%m-%d")])[0])
+                    requested_revision = str(query.get("revision", [""])[0]).strip()
                     try:
-                        self._send_json(200, owner.recordings.list_day(day))
+                        payload = owner.recordings.list_day(day)
+                        if requested_revision and requested_revision == str(payload.get("revision") or ""):
+                            payload = {
+                                "available": True,
+                                "date": payload.get("date"),
+                                "revision": payload.get("revision"),
+                                "unchanged": True,
+                                "recorder": payload.get("recorder"),
+                            }
+                        self._send_json(200, payload)
                     except ValueError as exc:
                         self._send_json(400, {"error": str(exc)})
                     return

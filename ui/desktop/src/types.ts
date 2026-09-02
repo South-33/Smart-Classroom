@@ -98,6 +98,8 @@ export interface RecordingOverviewDay extends UnknownRecord {
 export interface RecordingOverviewPayload extends UnknownRecord {
   available?: boolean;
   year?: string;
+  month?: string;
+  revision?: string;
   days?: RecordingOverviewDay[];
   error?: string;
 }
@@ -183,6 +185,8 @@ export interface RecordingItem extends UnknownRecord {
 export interface RecordingsPayload extends UnknownRecord {
   available?: boolean;
   date?: string;
+  revision?: string;
+  unchanged?: boolean;
   days?: string[];
   recordings?: RecordingItem[];
   recorder?: RecordingRecorderState | null;

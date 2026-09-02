@@ -123,6 +123,33 @@ def test_catalog_is_date_scoped_and_metadata_only(tmp_path) -> None:
     assert item["cameras"]["A"]["unique_tracks"] == 1
 
 
+def test_catalog_revision_reuses_parsed_day_until_manifest_changes(tmp_path, monkeypatch) -> None:
+    session = _make_recording(tmp_path)
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        first = library.list_day("2026-08-25")
+        assert first["revision"]
+
+        monkeypatch.setattr(
+            "smartcampus.runtime.recording_browser.load_manifest",
+            lambda _path: (_ for _ in ()).throw(AssertionError("cached day should not reparse manifests")),
+        )
+        second = library.list_day("2026-08-25")
+        assert second["revision"] == first["revision"]
+        assert second["recordings"] == first["recordings"]
+
+        monkeypatch.undo()
+        manifest_path = session / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["review_summary"]["known_labels"] = ["Alice", "Bob"]
+        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        third = library.list_day("2026-08-25")
+        assert third["revision"] != first["revision"]
+        assert third["recordings"][0]["known_labels"] == ["Alice", "Bob"]
+    finally:
+        library.close()
+
+
 def test_recording_year_overview_is_manifest_only_and_merges_day_activity(tmp_path) -> None:
     first = _make_recording(tmp_path, "20260825_050000_first")
     second = _make_recording(tmp_path, "20260825_050100_second")
@@ -191,6 +218,37 @@ def test_recording_year_overview_is_manifest_only_and_merges_day_activity(tmp_pa
     assert alice["moments"] == 1
     assert alice["inside_moments"] == 1
     assert alice["outside_moments"] == 0
+
+
+def test_recording_overview_can_scope_to_one_month(tmp_path) -> None:
+    _make_recording(tmp_path, "20260825_050000_august")
+    september = _make_recording(tmp_path, "20260902_050000_september")
+    manifest_path = september / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["started_at"] = "2026-09-02T05:00:00+00:00"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        payload = library.recording_year_overview("2026", month="2026-09")
+    finally:
+        library.close()
+
+    assert payload["year"] == "2026"
+    assert payload["month"] == "2026-09"
+    assert payload["revision"]
+    assert [day["date"] for day in payload["days"]] == ["2026-09-02"]
+
+
+def test_recording_overview_rejects_month_outside_requested_year(tmp_path) -> None:
+    library = RecordingLibrary(root=tmp_path)
+    try:
+        with pytest.raises(ValueError, match="belong"):
+            library.recording_year_overview("2026", month="2025-12")
+        with pytest.raises(ValueError, match="YYYY-MM"):
+            library.recording_year_overview("2026", month="2026-13")
+    finally:
+        library.close()
 
 
 def test_recording_year_overview_keeps_outside_only_sightings_out_of_inside_attendance(tmp_path) -> None:

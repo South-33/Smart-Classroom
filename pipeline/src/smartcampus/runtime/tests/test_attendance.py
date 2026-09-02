@@ -264,3 +264,32 @@ def test_identity_rename_moves_saved_attendance_timeline(tmp_path) -> None:
     assert len(events) == 1
     assert events[0]["subject_id"] == "known:Alicia"
     assert events[0]["identity_label"] == "Alicia"
+
+
+def test_attendance_reader_can_return_only_recent_updates(tmp_path) -> None:
+    path = tmp_path / "attendance.sqlite3"
+    store = AttendanceStore(path, run_id="test-run")
+    start_ms = time.monotonic() * 1000.0
+    assert store.record_presence(
+        label="Alice",
+        camera_role="inside",
+        track_id=7,
+        timestamp_ms=start_ms,
+        confidence=0.94,
+    )
+    assert store.record_presence(
+        label="Alice",
+        camera_role="inside",
+        track_id=7,
+        timestamp_ms=start_ms + 61_000.0,
+        confidence=0.95,
+    )
+    store.flush()
+
+    full = read_attendance_events(path=path)["events"]
+    assert len(full) == 2
+    cutoff = (float(full[0]["occurred_at"]) + float(full[1]["occurred_at"])) / 2.0
+
+    recent = read_attendance_events(path=path, since_epoch=cutoff)["events"]
+    assert len(recent) == 1
+    assert recent[0]["event_id"] == full[1]["event_id"]

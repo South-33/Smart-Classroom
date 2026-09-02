@@ -48,6 +48,7 @@ export default function App() {
   const overlayRequestId = useRef<Record<OverlayName, number>>({ boxes: 0, pose: 0, labels: 0 });
   const recordingRequestId = useRef(0);
   const [recordingOpenRequest, setRecordingOpenRequest] = useState<RecordingOpenRequest | null>(null);
+  const [recordingPreviewHost, setRecordingPreviewHost] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -190,29 +191,29 @@ export default function App() {
   const activeOverlayChecked = (name: OverlayName): boolean => (
     page === "recordings" ? recordingOverlays[name] : overlayChecked(name)
   );
-  const workspacePage = page === "recordings";
-
   return (
-    <div className={`app-shell ${workspacePage ? "workspace-shell" : ""}`}>
-      {!workspacePage ? (
-        <aside className="camera-rail">
+    <div className="app-shell">
+      <aside className={`camera-rail ${page === "recordings" ? "recording-rail" : ""}`}>
+        {page === "recordings" ? (
+          <div className="recording-rail-host" ref={setRecordingPreviewHost} />
+        ) : (
           <div className="camera-stack">
             <CameraPreview slot="A" active={livePreviewActive} role={cameraRoles.A} className="rail-camera" />
             <CameraPreview slot="B" active={livePreviewActive} role={cameraRoles.B} className="rail-camera" />
           </div>
-          <div className="rail-overlays" aria-label="Preview overlays">
-            <Switch checked={activeOverlayChecked("boxes")} onChange={(value) => setActiveOverlay("boxes", value)} label="Boxes" disabled={!running} />
-            <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={!running} />
-            <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={!running} />
-          </div>
-          <div className="rail-foot">
-            <button className="connection-button" onClick={() => setConnectionOpen(true)}>
-              <span className={`status-dot ${status ? "good" : statusError ? "bad" : "idle"}`} />
-              <span><strong>{status ? "Jetson connected" : "Connection"}</strong><small>{connection.remoteUrl.replace(/^https?:\/\//, "") || "Not configured"}</small></span>
-            </button>
-          </div>
-        </aside>
-      ) : null}
+        )}
+        <div className="rail-overlays" aria-label={page === "recordings" ? "Recording overlays" : "Preview overlays"}>
+          <Switch checked={activeOverlayChecked("boxes")} onChange={(value) => setActiveOverlay("boxes", value)} label="Boxes" disabled={page !== "recordings" && !running} />
+          <Switch checked={activeOverlayChecked("pose")} onChange={(value) => setActiveOverlay("pose", value)} label="Pose" disabled={page !== "recordings" && !running} />
+          <Switch checked={activeOverlayChecked("labels")} onChange={(value) => setActiveOverlay("labels", value)} label="Names" disabled={page !== "recordings" && !running} />
+        </div>
+        <div className="rail-foot">
+          <button className="connection-button" onClick={() => setConnectionOpen(true)}>
+            <span className={`status-dot ${status ? "good" : statusError ? "bad" : "idle"}`} />
+            <span><strong>{status ? "Jetson connected" : "Connection"}</strong><small>{connection.remoteUrl.replace(/^https?:\/\//, "") || "Not configured"}</small></span>
+          </button>
+        </div>
+      </aside>
 
       <div className="app-main">
         <header className="topbar">
@@ -260,6 +261,7 @@ export default function App() {
                   showLabels={recordingOverlays.labels}
                   onOverlayChange={(name, enabled) => setRecordingOverlays((current) => ({ ...current, [name]: enabled }))}
                   openRequest={recordingOpenRequest}
+                  previewHost={recordingPreviewHost}
                 />
               </div>
               <div className={`page-pane ${page === "enrollment" ? "active" : ""}`} aria-hidden={page !== "enrollment"}>

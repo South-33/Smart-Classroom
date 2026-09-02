@@ -388,11 +388,12 @@ async fn recording_frame_pair(
     }
     let config = connection(&state)?;
     let generation = state.recording_generation.fetch_add(1, Ordering::AcqRel) + 1;
-    // Intentionally serial. Two saved-video decoders may stay open, but the
-    // low-priority remote service never performs parallel decode bursts that
-    // could compete with the live engine.
-    let camera_a = if include_a {
-        Some(
+    // Start both HTTP requests together so their Tailscale/network latency can
+    // overlap. The Jetson RecordingLibrary still owns a single decoder lock,
+    // so this does not turn review into a parallel CPU burst or compete with
+    // the live inference pipeline.
+    let fetch_a = async {
+        if include_a {
             fetch_recording_frame(
                 &state,
                 &config,
@@ -403,16 +404,14 @@ async fn recording_frame_pair(
                 show_pose,
                 show_labels,
             )
-            .await?,
-        )
-    } else {
-        None
+            .await
+            .map(Some)
+        } else {
+            Ok(None)
+        }
     };
-    if state.recording_generation.load(Ordering::Acquire) != generation {
-        return Err("recording request superseded".into());
-    }
-    let camera_b = if include_b {
-        Some(
+    let fetch_b = async {
+        if include_b {
             fetch_recording_frame(
                 &state,
                 &config,
@@ -423,11 +422,15 @@ async fn recording_frame_pair(
                 show_pose,
                 show_labels,
             )
-            .await?,
-        )
-    } else {
-        None
+            .await
+            .map(Some)
+        } else {
+            Ok(None)
+        }
     };
+    let (camera_a, camera_b) = futures_util::future::join(fetch_a, fetch_b).await;
+    let camera_a = camera_a?;
+    let camera_b = camera_b?;
     if state.recording_generation.load(Ordering::Acquire) != generation {
         return Err("recording request superseded".into());
     }
