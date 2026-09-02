@@ -156,6 +156,10 @@ class AdaptiveExposureController:
         self._last_direction_change_at = float("-inf")
         self._last_shutter_direction = 0
         self._last_shutter_direction_change_at = float("-inf")
+        # Indoor settle bypass is only allowed to reverse a completed brighten
+        # when a newly available close face shows that the brighter setting is
+        # unsafe. Darkening writes still get the full settle window.
+        self._last_inside_command_direction = 0
         self._prev_measured_luma: float | None = None
         self._prev_luma_source: str = "idle"
         self._telemetry = ExposureTelemetry(
@@ -277,11 +281,18 @@ class AdaptiveExposureController:
             # slower UVC metering cadence suppresses this particular update.
             self._last_subject_at = current_time
         settle_time = capture_time if captured_at is not None else current_time
-        if (
+        settling = (
             self.config.post_write_settle_seconds > 0.0
             and settle_time - last_write_completed_at
             < self.config.post_write_settle_seconds
-        ):
+        )
+        urgent_close_face_reversal = (
+            self._inside_policy
+            and self._last_inside_command_direction > 0
+            and source == "face"
+            and self._inside_face_is_close(frame.shape, regions)
+        )
+        if settling and not urgent_close_face_reversal:
             with self._lock:
                 self._telemetry.source = "settling"
             return
@@ -334,7 +345,7 @@ class AdaptiveExposureController:
         region_samples: list[tuple[_MeteringRegion, _RegionSample]] = []
         if source == "scene":
             scene_sample = (
-                _inside_room_sample_stats(frame, self.config)
+                _inside_room_sample_stats(frame, self.config, snapshots)
                 if self._inside_policy
                 else _scene_sample_stats(
                     frame,
@@ -356,6 +367,17 @@ class AdaptiveExposureController:
                     region_samples.append((region, sample))
             samples = [sample for _region, sample in region_samples]
         if not samples:
+            if self._inside_policy and source == "scene":
+                with self._lock:
+                    self._telemetry.source = "scene"
+                    self._telemetry.raw_measured_luma = None
+                    self._telemetry.measured_luma = None
+                    self._telemetry.target_luma = float(self.config.scene_target_luma)
+                    self._telemetry.measurement_samples = 0
+                    self._telemetry.decision = "room_occluded_hold"
+                    self._telemetry.roi_count = 0
+                    self._telemetry.scene_luma = None
+                    self._telemetry.control_direction = "hold"
             return
         if source in {"face", "pose", "person"}:
             self._has_subject_metering = True
@@ -373,6 +395,8 @@ class AdaptiveExposureController:
         if self._inside_policy:
             self._update_inside_control(
                 frame=frame,
+                snapshots=snapshots,
+                close_face_reversal_only=(settling and urgent_close_face_reversal),
                 source=source,
                 regions=regions,
                 samples=samples,
@@ -617,6 +641,8 @@ class AdaptiveExposureController:
         self,
         *,
         frame: np.ndarray,
+        snapshots: Sequence[ExposureTrack],
+        close_face_reversal_only: bool,
         source: str,
         regions: Sequence[_MeteringRegion],
         samples: Sequence[_RegionSample],
@@ -624,38 +650,86 @@ class AdaptiveExposureController:
         clipped_fraction: float,
         highlight_luma: float,
     ) -> None:
-        scene_sample = _inside_room_sample_stats(frame, self.config)
-        scene_luma = float(raw_measured_luma) if scene_sample is None else scene_sample.measured_luma
-        scene_clipped_fraction = 0.0 if scene_sample is None else scene_sample.clipped_fraction
+        room_sample = _inside_room_sample_stats(frame, self.config, snapshots)
+        room_luma = None if room_sample is None else float(room_sample.measured_luma)
+        scene_clipped_fraction = 0.0 if room_sample is None else room_sample.clipped_fraction
 
-        # Camera A is room-driven. A tracked close face is only an overexposure
-        # brake: it may darken the camera when its highlights are too bright,
-        # but it never brightens an otherwise good room. Dark clothing, laptops,
-        # and pose/body brightness stay out of global exposure control.
+        # Camera A has one baseline objective: keep the useful room at its
+        # calibrated brightness. Tracked people are masked out of that room
+        # sample, so clothing or a close body can never make the room appear
+        # darker. If too little real room remains, hold instead of guessing.
         control_source = "scene"
-        measured_luma = scene_luma
         target_luma = float(self.config.scene_target_luma)
-        measured_luma, direction, decision = self._inside_measurement(
-            measured_luma,
-            target_luma,
-        )
-        if source == "face" and self._inside_face_is_close(frame.shape, regions):
-            # A close face owns the upper exposure bound. The room may still
-            # request less light, but it may not brighten the camera while the
-            # face is close enough for doorway light to wash it out.
+        if room_luma is None:
+            measured_luma = target_luma
+            direction = 0
+            decision = "room_occluded_hold"
+        else:
+            measured_luma, direction, decision = self._inside_measurement(
+                room_luma,
+                target_luma,
+            )
+
+        close_face = source == "face" and self._inside_face_is_close(frame.shape, regions)
+        if close_face:
+            # A close front-facing face is not a second brightness mode. It is
+            # an upper exposure bound for recognition. Pose-derived geometry is
+            # allowed to provide this ROI before a recognition face is found.
+            # The face may force less light, but it may never request more than
+            # the room baseline.
+            face_target = float(self.config.close_face_target_luma)
             face_highlight_target = float(self.config.close_face_highlight_target_luma)
-            if highlight_luma > face_highlight_target:
+            face_midtone = float(raw_measured_luma)
+            face_highlight = float(highlight_luma)
+
+            darken_candidates: list[tuple[float, str, float, float]] = []
+            if face_midtone > face_target + self.config.deadband_luma:
+                darken_candidates.append((
+                    face_target / max(8.0, face_midtone),
+                    "close_face_midtone",
+                    face_midtone,
+                    face_target,
+                ))
+            if face_highlight > face_highlight_target:
+                darken_candidates.append((
+                    face_highlight_target / max(8.0, face_highlight),
+                    "close_face_highlight",
+                    face_highlight,
+                    face_highlight_target,
+                ))
+
+            if darken_candidates:
+                # Use whichever face constraint needs the larger reduction.
+                _ratio, decision, measured_luma, target_luma = min(
+                    darken_candidates,
+                    key=lambda candidate: candidate[0],
+                )
                 control_source = "face"
-                measured_luma = float(highlight_luma)
-                target_luma = face_highlight_target
                 direction = -1
-                decision = "close_face_highlight"
-            elif direction > 0:
+            else:
+                # Room brightening is allowed only while the close face is
+                # clearly below both limits. Near either limit, hold and wait
+                # for the next fresh frame rather than stepping into clipping.
+                face_has_headroom = (
+                    face_midtone < face_target - self.config.deadband_luma
+                    and face_highlight
+                    < face_highlight_target - self.config.deadband_luma
+                )
+                if room_luma is None or (direction > 0 and not face_has_headroom):
+                    control_source = "face"
+                    measured_luma = face_midtone
+                    target_luma = face_target
+                    direction = 0
+                    decision = "close_face_hold"
+
+            if close_face_reversal_only and not (control_source == "face" and direction < 0):
+                # We bypassed settle only to undo an unsafe brighten. Do not
+                # stack another room correction on top of an unsettled frame.
                 control_source = "face"
-                measured_luma = float(highlight_luma)
-                target_luma = face_highlight_target
+                measured_luma = face_midtone
+                target_luma = face_target
                 direction = 0
-                decision = "close_face_hold"
+                decision = "close_face_settling_hold"
 
         commands, requested, actuator_decision = self._inside_control_commands(
             measured_luma,
@@ -666,15 +740,21 @@ class AdaptiveExposureController:
         if direction == 0:
             actuator_decision = decision
 
+        telemetry_raw_luma = (
+            float(raw_measured_luma)
+            if control_source == "face"
+            else room_luma
+        )
         with self._lock:
             self._telemetry.source = control_source
-            self._telemetry.raw_measured_luma = round(
-                raw_measured_luma if control_source == "face" else scene_luma,
-                2,
+            self._telemetry.raw_measured_luma = (
+                None if telemetry_raw_luma is None else round(telemetry_raw_luma, 2)
             )
             self._telemetry.measured_luma = round(measured_luma, 2)
             self._telemetry.target_luma = target_luma
-            self._telemetry.measurement_samples = 1
+            self._telemetry.measurement_samples = (
+                1 if control_source == "face" or room_sample is not None else 0
+            )
             self._telemetry.decision = actuator_decision
             self._telemetry.roi_count = len(samples)
             self._telemetry.clipped_fraction = round(
@@ -684,10 +764,10 @@ class AdaptiveExposureController:
             self._telemetry.highlight_luma = round(
                 highlight_luma
                 if control_source == "face"
-                else (scene_sample.highlight_luma if scene_sample is not None else highlight_luma),
+                else (room_sample.highlight_luma if room_sample is not None else highlight_luma),
                 2,
             )
-            self._telemetry.scene_luma = round(scene_luma, 2)
+            self._telemetry.scene_luma = None if room_luma is None else round(room_luma, 2)
             self._telemetry.scene_clipped_fraction = round(scene_clipped_fraction, 4)
             self._telemetry.requested_exposure = requested
             self._telemetry.shutter_exposure = self._shutter_exposure
@@ -695,6 +775,10 @@ class AdaptiveExposureController:
             self._telemetry.stale_frames = self._stale_frames
 
         if commands:
+            command_direction = self._command_direction(commands, requested)
+            self._last_inside_command_direction = (
+                1 if command_direction == "brighter" else -1 if command_direction == "darker" else 0
+            )
             logger.info(
                 "Inside AE %s source=%s measured=%.1f target=%.1f shutter=%d gain=%d command=%s",
                 actuator_decision,
@@ -1615,8 +1699,9 @@ def _region_sample_stats(
 def _inside_room_sample_stats(
     frame: np.ndarray,
     config: AdaptiveExposureConfig,
+    snapshots: Sequence[ExposureTrack] = (),
 ) -> _RegionSample | None:
-    """Meter the fixed useful-room region while ignoring isolated white glare."""
+    """Meter stable room pixels, excluding tracked people and isolated glare."""
     x1, y1, x2, y2 = _normalized_region(frame.shape, config.room_meter_region)
     crop = frame[y1:y2, x1:x2]
     if crop.size == 0:
@@ -1633,17 +1718,37 @@ def _inside_room_sample_stats(
             + (pixels[..., 1] * 0.587)
             + (pixels[..., 2] * 0.299)
         )
-    all_values = luma.ravel()
-    if all_values.size < 16:
+
+    # A person walking close to Camera A can cover most of the fixed lower-room
+    # ROI. That must not turn dark clothing into a false "dark room" signal.
+    # Mask current tracked bodies before building the room histogram.
+    keep = np.ones(luma.shape, dtype=bool)
+    if snapshots:
+        height, width = frame.shape[:2]
+        sample_x = np.arange(x1, x2, stride_x)[: luma.shape[1]]
+        sample_y = np.arange(y1, y2, stride_y)[: luma.shape[0]]
+        for snapshot in snapshots:
+            person = _clip_bbox(snapshot.bbox, width, height)
+            if person is None:
+                continue
+            bx1, by1, bx2, by2 = person
+            pad_x = round((bx2 - bx1) * 0.03)
+            pad_y = round((by2 - by1) * 0.03)
+            inside_x = (sample_x >= bx1 - pad_x) & (sample_x < bx2 + pad_x)
+            inside_y = (sample_y >= by1 - pad_y) & (sample_y < by2 + pad_y)
+            keep &= ~(inside_y[:, None] & inside_x[None, :])
+
+    all_values = luma[keep]
+    minimum_room = max(16, round(luma.size * 0.20))
+    if all_values.size < minimum_room:
         return None
 
     # A fixed bright window or doorway should not tell the indoor camera that
     # the room is bright. Ignore saturated samples when enough real room
-    # midtones remain. If almost the whole useful-room region is saturated,
-    # fall back to all samples so true whole-room overexposure still darkens.
+    # midtones remain. If the remaining room is itself mostly saturated, fall
+    # back to all unmasked samples so genuine room overexposure can recover.
     non_saturated = all_values[all_values < 250.0]
-    minimum_useful = max(16, round(all_values.size * 0.20))
-    values = non_saturated if non_saturated.size >= minimum_useful else all_values
+    values = non_saturated if non_saturated.size >= minimum_room else all_values
     measured, highlight = np.percentile(
         values,
         (

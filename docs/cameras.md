@@ -36,11 +36,11 @@ The cameras need different metering because they see different scenes.
 
 ### Inside ELP
 
-The inside camera uses one simple current-frame feedback loop. The fixed useful-room region owns normal exposure. A tracked close face is only an overexposure safety brake: if its highlights are too bright it may darken the camera, but it can never brighten an already-good room. Person brightness and pose/body brightness are not exposure targets.
+The inside camera uses one simple current-frame feedback loop. The fixed useful-room region owns normal exposure. Current tracked person boxes are removed from that room histogram, so a close body or dark clothing cannot make the controller think the room itself became dark. A tracked close face is only an upper exposure bound for recognition: it may darken the camera, but it can never request more light than the room baseline. Person brightness and pose/body brightness are not exposure targets.
 
-Recognition face re-checks stay sparse after identity locks, but exposure no longer waits for them. On Camera A, current pose eyes+nose refresh the metering face geometry immediately before exposure runs. The runtime-projected `metering_face_bbox` remains the fallback between usable pose faces. Neither geometry carries identity authority; both are only ROIs for the darkening-only highlight brake.
+Recognition face re-checks stay sparse after identity locks, but exposure no longer waits for them. On Camera A, current pose eyes+nose refresh the metering face geometry immediately before exposure runs. The runtime-projected `metering_face_bbox` remains the fallback between usable pose faces. Neither geometry carries identity authority; both are only ROIs for the close-face exposure ceiling.
 
-The camera is fixed, so empty-room metering deliberately uses normalized region `[0.05, 0.55, 0.90, 0.95]`, which covers the useful lower room instead of the bright upper windows/doorway. Saturated samples are omitted from this room histogram while at least 20% real midtone samples remain. If nearly the whole useful-room region is saturated, all samples are used again so genuine whole-room overexposure can still recover.
+The camera is fixed, so empty-room metering deliberately uses normalized region `[0.05, 0.55, 0.90, 0.95]`, which covers the useful lower room instead of the bright upper windows/doorway. Current tracked bodies plus a small box margin are masked before the histogram is built. If fewer than 20% of the original room samples remain, the controller holds its current exposure instead of estimating from a tiny background sliver. Saturated samples are then omitted while at least 20% of the original room samples remain as real midtones; otherwise the unmasked samples are used so genuine whole-room overexposure can still recover.
 
 Current policy:
 
@@ -52,22 +52,23 @@ Current policy:
 | Startup shutter reference | `70` or 7 ms |
 | Emergency shutter ceiling | `200` or 20 ms, only after gain is exhausted |
 | Close-face threshold | face height at least `10%` of frame |
-| Close-face p90 highlight brake | `190` |
-| Useful-room p40 target | `115` after saturated-sample rejection |
+| Close-face p50 upper target | `90` |
+| Close-face p90 highlight ceiling | `190` |
+| Useful-room p40 target | `115` after person masking and saturated-sample rejection |
 | Meter interval | `0.2 s` |
 | Deadband | `10` luma |
 | Post-write settle | `0.45 s` |
 | Maximum actuator step | `12%` per decision |
 
-The inside gain response is close to linear with `gain + 63`. That calibration is used when shutter reaches its preferred bound and gain has to move. An Aug 31 manual `15 -> 60` shutter step measured through the running SmartCampus preview became visible after about `0.23 s`, so the controller uses a `0.45 s` post-write settle guard. Pre-write frames are also rejected by capture timestamp.
+The inside gain response is close to linear with `gain + 63`. That calibration is used when shutter reaches its preferred bound and gain has to move. An Aug 31 manual `15 -> 60` shutter step measured through the running SmartCampus preview became visible after about `0.23 s`, so normal room corrections use a `0.45 s` post-write settle guard. Pre-write frames are also rejected by capture timestamp. The one exception is a newly available close face after a completed brighten: it may reverse that brighten immediately if the face is already above its midtone or highlight ceiling. An unsettled face frame may not stack another brighten.
 
 The resting reference is around `70 / 0`. If the useful room is genuinely dark, brightening may still use shutter up to `150` before gain, then the `200` emergency shutter range. This keeps gain at zero whenever shutter alone can expose the room cleanly. Darkening removes emergency shutter first, then gain, then normal shutter.
 
-A close face owns the upper exposure bound. Its p90 highlight is compared directly with `190`: above that, the safety path can drop gain straight to zero and reduce shutter in the same write using full proportional error with a 35% per-write cap; at or below that, room-driven brightening is held until the close face leaves. Normal room control keeps the conservative 12% step. The face median is not an exposure target. A dark face cannot request more exposure.
+A close face owns the upper exposure bound. The face p50 is capped around `90` with the normal `10`-luma deadband, while p90 remains a separate `190` highlight ceiling. If either limit is exceeded, the stricter proportional reduction wins; the safety path may drop gain straight to zero and reduce shutter in the same write with a 35% per-write cap. If the face is clearly below both limits, ordinary room brightening may continue toward the room target. Near either face limit, room brightening holds. A face never asks for more exposure on its own.
 
-On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face reference at `50 / 0` was visibly more usable than the adaptive `106 / 0` frame. In that live case, face p90 samples reached roughly `209..255`, so Camera A now uses the `190` p90 highlight ceiling directly instead of a face-median target.
+On Sep 1, a manually accepted normal/far classroom frame at `70 / 0` measured useful-room p40 across eight live samples at roughly `108..121`, averaging `114`. The room target is therefore `115` with a `10`-luma deadband. A separate close-face reference at `50 / 0` was visibly more usable than the adaptive `106 / 0` frame, while face p90 samples reached roughly `209..255`. Camera A therefore keeps the conservative close-face p50 target at `90` and the independent p90 ceiling at `190`; the room remains the only source of positive exposure requests.
 
-The Sep 1 failure after a runtime restart was not a camera-firmware change: with the same code and scene, the old person meter swung roughly `95..185` luma while gain bounced roughly `53..75` and the overall frame stayed about 80% clipped. Small YOLO-box movement was moving the old head proxy across the subject, black laptop, and bright background. The current meter removes that unstable geometry instead of adding more control state.
+The Sep 1 failure after a runtime restart was not a camera-firmware change: with the same code and scene, the old person meter swung roughly `95..185` luma while gain bounced roughly `53..75` and the overall frame stayed about 80% clipped. A second failure mode came from the fixed room p40 itself: once a close dark body occupied more than roughly 40% of that ROI, the percentile could jump from the real room value to clothing and falsely command a brighten. Current person masking removes both subject brightness and this foreground contamination from the room baseline.
 
 ### Outside B0497
 
