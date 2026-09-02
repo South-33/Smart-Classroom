@@ -610,6 +610,38 @@ class RemoteServer:
                     if parsed.path == "/api/v1/room/door":
                         self._send_json(200, owner.door_access.update_policy(payload))
                         return
+                    if parsed.path == "/api/v1/recordings/identity":
+                        session_id = str(payload.get("session_id") or "").strip()
+                        event_id = str(payload.get("event_id") or "").strip()
+                        raw_label = payload.get("identity_label")
+                        identity_label = None if raw_label is None else str(raw_label).strip()
+                        if not session_id:
+                            raise ValueError("session_id is required")
+                        if not event_id:
+                            raise ValueError("event_id is required")
+                        status = read_status(ipc_dir=owner.ipc_dir, max_age_seconds=5.0)
+                        enrollment = status.get("enrollment") if isinstance(status, dict) else None
+                        enrollment = enrollment if isinstance(enrollment, dict) else {}
+                        states = enrollment.get("identity_states")
+                        enrolled_labels = {
+                            str(item.get("label") or "").strip()
+                            for item in states
+                            if isinstance(item, dict) and str(item.get("label") or "").strip()
+                        } if isinstance(states, list) else {
+                            str(value).strip()
+                            for value in (enrollment.get("identities") or [])
+                            if str(value).strip()
+                        }
+                        self._send_json(
+                            200,
+                            owner.recordings.set_manual_passage_identity(
+                                session_id,
+                                event_id,
+                                identity_label,
+                                allowed_labels=enrolled_labels,
+                            ),
+                        )
+                        return
                     if parsed.path == "/api/v1/service":
                         action = str(payload.get("action") or "").strip().lower()
                         self._send_json(200, _service_action(action))

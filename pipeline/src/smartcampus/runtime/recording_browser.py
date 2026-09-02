@@ -16,7 +16,7 @@ import cv2
 from ..person.body_pose import COCO_SKELETON
 from .automatic_recording import default_automatic_recordings_dir
 from .recorder_status import read_recorder_status
-from .recording_sessions import load_manifest
+from .recording_sessions import load_manifest, update_recording_metadata
 
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -162,6 +162,127 @@ class RecordingLibrary:
                 self._catalog_cache.popitem(last=False)
         return payload
 
+    def set_manual_passage_identity(
+        self,
+        session_id: str,
+        event_id: str,
+        identity_label: str | None,
+        *,
+        allowed_labels: set[str] | None = None,
+    ) -> dict[str, Any]:
+        """Persist an operator identity correction for one saved passage.
+
+        Raw recognition and passage metadata remain untouched. The correction
+        lives beside them in manifest metadata so review can always distinguish
+        human labeling from automatic identity evidence.
+        """
+
+        normalized_event_id = str(event_id or "").strip()
+        if not normalized_event_id:
+            raise ValueError("passage event id is required")
+        normalized_label = None if identity_label is None else str(identity_label).strip()
+        if normalized_label == "":
+            normalized_label = None
+        if normalized_label is not None and allowed_labels is not None and normalized_label not in allowed_labels:
+            raise ValueError("identity is not enrolled")
+
+        requested_session_dir, requested_manifest = self._session(session_id)
+        requested_metadata = requested_manifest.get("metadata")
+        requested_metadata = requested_metadata if isinstance(requested_metadata, Mapping) else {}
+        group_id = str(requested_metadata.get("event_group_id") or "").strip()
+
+        # One logical doorway event may span multiple event/context recordings.
+        # Resolve the passage from the whole group and mirror the operator
+        # override to every manifest in that group so later catalog/attendance
+        # reconstruction cannot resurrect a conflicting automatic copy.
+        manifests: list[tuple[Path, dict[str, Any]]] = [
+            (requested_session_dir, requested_manifest),
+        ]
+        if group_id:
+            prefix = requested_session_dir.name[:8]
+            for manifest_path in self.root().glob(f"{prefix}_*/manifest.json"):
+                if manifest_path.parent == requested_session_dir:
+                    continue
+                try:
+                    candidate_manifest = load_manifest(manifest_path.parent)
+                except (OSError, ValueError, TypeError):
+                    continue
+                candidate_metadata = candidate_manifest.get("metadata")
+                candidate_metadata = candidate_metadata if isinstance(candidate_metadata, Mapping) else {}
+                if str(candidate_metadata.get("event_group_id") or "").strip() != group_id:
+                    continue
+                manifests.append((manifest_path.parent, candidate_manifest))
+
+        passage: dict[str, Any] | None = None
+        passage_session_dir = requested_session_dir
+        for candidate_session_dir, candidate_manifest in manifests:
+            candidate_item = self._catalog_item(candidate_session_dir, candidate_manifest)
+            candidate_passage = next(
+                (
+                    event
+                    for event in candidate_item.get("passage_events") or []
+                    if str(event.get("event_id") or "").strip() == normalized_event_id
+                ),
+                None,
+            )
+            if candidate_passage is None:
+                continue
+            passage = candidate_passage
+            passage_session_dir = candidate_session_dir
+            break
+        if passage is None:
+            raise ValueError("passage event was not found in this recording")
+
+        labeled_at = datetime.now().astimezone().isoformat(timespec="seconds")
+        updated_sessions: list[str] = []
+        for candidate_session_dir, candidate_manifest in manifests:
+            metadata = candidate_manifest.get("metadata")
+            metadata = metadata if isinstance(metadata, Mapping) else {}
+            raw_overrides = metadata.get("manual_identity_labels")
+            overrides = dict(raw_overrides) if isinstance(raw_overrides, Mapping) else {}
+            if normalized_label is None:
+                if normalized_event_id not in overrides:
+                    continue
+                overrides.pop(normalized_event_id, None)
+            else:
+                overrides[normalized_event_id] = {
+                    "identity_label": normalized_label,
+                    "labeled_at": labeled_at,
+                    "source": "operator",
+                }
+            update_recording_metadata(
+                candidate_session_dir,
+                {"manual_identity_labels": overrides},
+            )
+            updated_sessions.append(candidate_session_dir.name)
+
+        with self._catalog_lock:
+            self._catalog_cache.clear()
+        with self._overview_lock:
+            self._overview_cache.clear()
+            self._attendance_cache.clear()
+
+        refreshed = self._catalog_item(
+            passage_session_dir,
+            load_manifest(passage_session_dir),
+        )
+        updated = next(
+            (
+                event
+                for event in refreshed.get("passage_events") or []
+                if str(event.get("event_id") or "").strip() == normalized_event_id
+            ),
+            None,
+        )
+        return {
+            "session_id": passage_session_dir.name,
+            "event_id": normalized_event_id,
+            "identity_label": None if updated is None else updated.get("identity_label"),
+            "identity_source": None if updated is None else updated.get("identity_source"),
+            "identity_labeled_at": None if updated is None else updated.get("identity_labeled_at"),
+            "updated_sessions": updated_sessions,
+        }
+
     def recording_year_overview(self, year: str, *, month: str | None = None) -> dict[str, Any]:
         """Return a cheap manifest-only index for calendar/heatmap browsing.
 
@@ -292,10 +413,53 @@ class RecordingLibrary:
                     for label in (review.get("known_labels") or [])
                     if str(label).strip() and not str(label).casefold().startswith("unknown")
                 }
-                for raw_event in metadata.get("linked_events") or []:
-                    if not isinstance(raw_event, Mapping):
+                linked_event_ids = {
+                    str(value).strip()
+                    for value in (metadata.get("linked_event_ids") or [])
+                    if str(value).strip()
+                }
+                passage_triggered = "passage_confirmed" in {
+                    str(reason) for reason in (metadata.get("trigger_reasons") or [])
+                }
+                overview_passages: dict[str, dict[str, Any]] = {}
+                raw_overview_passages = list(review.get("passage_events") or [])
+                raw_overview_passages.extend(metadata.get("linked_events") or [])
+                for raw_event in raw_overview_passages:
+                    normalized_event = self._normalize_passage_event(raw_event)
+                    if normalized_event is None:
                         continue
-                    label = str(raw_event.get("identity_label") or "").strip()
+                    event_id = str(normalized_event.get("event_id") or "").strip()
+                    overview_passages[event_id] = self._merge_passage_event(
+                        overview_passages.get(event_id),
+                        normalized_event,
+                    )
+                overview_passages = {
+                    event_id: self._apply_manual_identity_override(event, metadata)
+                    for event_id, event in overview_passages.items()
+                }
+                for event_id, event in overview_passages.items():
+                    if linked_event_ids:
+                        if event_id not in linked_event_ids:
+                            continue
+                    elif not passage_triggered:
+                        continue
+                    label = str(event.get("identity_label") or "").strip()
+                    direction = str(event.get("direction") or "").casefold()
+                    status = str(event.get("status") or "").casefold()
+                    if not label or status != "confirmed" or direction not in {"entry", "exit"}:
+                        continue
+                    known_labels.add(label)
+                    person = _overview_person(entry, label)
+                    person["inside_evidence"] = True
+                    person["_inside_moments"].add(moment_key)
+                    entry["known_inside_moment_keys"].add(moment_key)
+                for event_id, event in overview_passages.items():
+                    if linked_event_ids:
+                        if event_id not in linked_event_ids:
+                            continue
+                    elif not passage_triggered:
+                        continue
+                    label = str(event.get("identity_label") or "").strip()
                     if label and not label.casefold().startswith("unknown"):
                         known_labels.add(label)
                 compact_presence = review.get("known_presence")
@@ -357,21 +521,6 @@ class RecordingLibrary:
                         person[f"{role}_evidence"] = True
                         person[f"_{role}_moments"].add(moment_key)
                         entry[f"known_{role}_moment_keys"].add(moment_key)
-
-                # A confirmed named crossing is also direct evidence that the
-                # person participated in room occupancy that day, even when an
-                # older summary lacks per-camera identity endpoints.
-                for raw_event in metadata.get("linked_events") or []:
-                    if not isinstance(raw_event, Mapping):
-                        continue
-                    label = str(raw_event.get("identity_label") or "").strip()
-                    direction = str(raw_event.get("direction") or "").casefold()
-                    status = str(raw_event.get("status") or "").casefold()
-                    if label and status == "confirmed" and direction in {"entry", "exit"}:
-                        person = _overview_person(entry, label)
-                        person["inside_evidence"] = True
-                        person["_inside_moments"].add(moment_key)
-                        entry["known_inside_moment_keys"].add(moment_key)
 
                 if known_labels or seen_in_presence:
                     entry["known_recordings"] += 1
@@ -552,6 +701,10 @@ class RecordingLibrary:
                             events_by_id.get(event_id),
                             event,
                         )
+                events_by_id = {
+                    event_id: self._apply_manual_identity_override(event, metadata)
+                    for event_id, event in events_by_id.items()
+                }
                 for event in events_by_id.values():
                     label = str(event.get("identity_label") or "").strip()
                     direction = str(event.get("direction") or "").casefold()
@@ -595,10 +748,20 @@ class RecordingLibrary:
                     "identity_label": label,
                     "camera_role": event.get("arrival_role") or event.get("source_role"),
                     "confidence": event.get("confidence"),
-                    "certainty": "confirmed",
+                    "certainty": (
+                        "manual" if event.get("identity_source") == "manual" else "confirmed"
+                    ),
                     "passage_event_id": event_id,
-                    "detail": "Confirmed passage recovered from saved recording metadata",
-                    "historical_source": "recording",
+                    "detail": (
+                        "Operator-labeled confirmed passage recovered from saved recording metadata"
+                        if event.get("identity_source") == "manual"
+                        else "Confirmed passage recovered from saved recording metadata"
+                    ),
+                    "historical_source": (
+                        "recording_manual"
+                        if event.get("identity_source") == "manual"
+                        else "recording"
+                    ),
                 }
             )
         events.sort(key=lambda item: float(item["occurred_at"]))
@@ -1549,6 +1712,10 @@ class RecordingLibrary:
                 passage_by_id.get(event_id),
                 normalized,
             )
+        passage_by_id = {
+            event_id: RecordingLibrary._apply_manual_identity_override(event, metadata)
+            for event_id, event in passage_by_id.items()
+        }
         passage_events = list(passage_by_id.values())
         confirmed = [event for event in passage_events if str(event.get("status") or "").casefold() == "confirmed"]
         entries = sum(1 for event in confirmed if str(event.get("direction") or "").casefold() == "entry")
@@ -1639,6 +1806,14 @@ class RecordingLibrary:
             "identity_label": (
                 None if event.get("identity_label") in (None, "") else str(event.get("identity_label"))
             ),
+            "identity_source": (
+                None if event.get("identity_source") in (None, "") else str(event.get("identity_source"))
+            ),
+            "identity_labeled_at": (
+                None
+                if event.get("identity_labeled_at") in (None, "")
+                else str(event.get("identity_labeled_at"))
+            ),
             "confidence": (
                 None if event.get("confidence") in (None, "") else _number(event.get("confidence"), 0.0)
             ),
@@ -1654,6 +1829,25 @@ class RecordingLibrary:
             "sample_index": event.get("sample_index"),
             "at_seconds": event.get("at_seconds"),
         }
+
+    @staticmethod
+    def _apply_manual_identity_override(
+        event: Mapping[str, Any],
+        metadata: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        merged = dict(event)
+        event_id = str(merged.get("event_id") or "").strip()
+        raw_overrides = metadata.get("manual_identity_labels")
+        overrides = raw_overrides if isinstance(raw_overrides, Mapping) else {}
+        raw_override = overrides.get(event_id)
+        override = raw_override if isinstance(raw_override, Mapping) else {}
+        label = str(override.get("identity_label") or "").strip()
+        if not label:
+            return merged
+        merged["identity_label"] = label
+        merged["identity_source"] = "manual"
+        merged["identity_labeled_at"] = str(override.get("labeled_at") or "") or None
+        return merged
 
     @staticmethod
     def _merge_passage_event(
@@ -1691,8 +1885,26 @@ class RecordingLibrary:
                 if not isinstance(event, Mapping):
                     continue
                 event_id = str(event.get("event_id") or "").strip()
-                if event_id:
-                    group["passage_events"][event_id] = dict(event)
+                if not event_id:
+                    continue
+                existing = group["passage_events"].get(event_id)
+                incoming_manual = str(event.get("identity_source") or "").casefold() == "manual"
+                existing_manual = (
+                    isinstance(existing, Mapping)
+                    and str(existing.get("identity_source") or "").casefold() == "manual"
+                )
+                if existing is None or incoming_manual or not existing_manual:
+                    group["passage_events"][event_id] = RecordingLibrary._merge_passage_event(
+                        existing if isinstance(existing, Mapping) else None,
+                        event,
+                    )
+                elif existing_manual:
+                    # Keep the human correction but fill any timing fields that
+                    # only exist on another copy of the same passage event.
+                    group["passage_events"][event_id] = RecordingLibrary._merge_passage_event(
+                        event,
+                        existing,
+                    )
 
         for group in groups.values():
             events = list(group["passage_events"].values())

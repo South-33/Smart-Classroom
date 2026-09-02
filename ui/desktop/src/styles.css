@@ -2881,8 +2881,20 @@ input::placeholder { color: #a1a19b; }
 .recording-event-data > div:last-child { border-bottom: 0; }
 .recording-event-data dt { color: #85857f; font-size: 9px; }
 .recording-event-data dd { margin: 0; color: #343431; font-size: 9.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.recording-person-value { display: flex; align-items: center; gap: 6px; }
+.recording-person-value small {
+  padding: 2px 4px;
+  border: 1px solid #d7d7d1;
+  color: #6f6f69;
+  background: #f7f7f4;
+  font-size: 7.5px;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
 .recording-related-moments,
-.recording-quick-actions { padding: 11px 12px; border-bottom: 1px solid #e7e7e3; }
+.recording-quick-actions,
+.recording-identity-editor { padding: 11px 12px; border-bottom: 1px solid #e7e7e3; }
 .recording-detail-section-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .recording-detail-section-head strong,
 .recording-quick-actions > strong { color: #40403c; font-size: 9px; font-weight: 680; }
@@ -2897,6 +2909,38 @@ input::placeholder { color: #a1a19b; }
 .recording-related-dot.signal-entry { background: #3b8a68; }
 .recording-related-dot.signal-exit { background: #577e8e; }
 .recording-related-dot.signal-unconfirmed { background: #b37824; }
+.recording-identity-editor { display: grid; gap: 7px; }
+.recording-identity-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+.recording-identity-controls select,
+.recording-identity-controls button,
+.recording-identity-reset {
+  min-height: 29px;
+  border: 1px solid #dcdcd7;
+  background: #fff;
+  color: #343431;
+  font: inherit;
+  font-size: 9px;
+}
+.recording-identity-controls select { min-width: 0; padding: 0 7px; }
+.recording-identity-controls button { min-width: 48px; padding: 0 9px; cursor: pointer; }
+.recording-identity-controls button:hover:not(:disabled),
+.recording-identity-reset:hover:not(:disabled) { background: #f4f4f1; border-color: #c9c9c3; }
+.recording-identity-controls button:disabled,
+.recording-identity-controls select:disabled,
+.recording-identity-reset:disabled { opacity: .45; cursor: default; }
+.recording-identity-editor > small { color: #85857f; font-size: 8px; line-height: 1.35; }
+.recording-identity-editor > .recording-identity-error { color: #9c493c; }
+.recording-identity-reset {
+  justify-self: start;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #72726c;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
 .recording-quick-actions { display: grid; gap: 6px; }
 .recording-quick-actions > strong { margin-bottom: 2px; }
 .recording-quick-actions > button,

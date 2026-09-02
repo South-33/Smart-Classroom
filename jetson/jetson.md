@@ -130,6 +130,8 @@ Do not join recording frames against `status.json`. The recording IPC already ca
 
 Saved `passage.last_event` may outlive the crossing that created it. Recording review only treats that copy as an entry/exit/unconfirmed passage when the recorder explicitly linked the event ID to the recording group; a later person-only group must not inherit the old passage. Later exact-track face evidence updates the same passage event, while a conflict clears its provisional name from review and attendance instead of leaving stale identity. Historical Attendance may recover confirmed named doorway crossings from a selected old day by reading recording manifests and passage metadata only. It does not decode video or run person models.
 
+An operator may manually identify a saved passage when automatic identity was unavailable or wrong, for example when a mask hid the face. This is an explicit review correction, not recognition evidence: `manual_identity_labels` is stored beside the original recording metadata, mirrored across every saved segment in the same event group, and shown as `Manual` in desktop review. The raw face/tracking metadata is never rewritten. Historical Attendance may use the corrected confirmed crossing, but a manual recording label must never mutate or recreate live room occupancy. Removing the manual label restores the original automatic/unknown passage identity.
+
 Recorder overrides live in `~/.config/smartcampus/recorder.env`. If `SMARTCAMPUS_RECORDING_ROOT` is unset, the service uses `/mnt/smartcampus-recordings/automatic` when that mount exists and is writable. Otherwise it uses `output/automatic_recordings` on the system disk.
 
 Inspect it directly with:

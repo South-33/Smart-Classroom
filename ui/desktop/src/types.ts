@@ -159,6 +159,8 @@ export interface RecordingItem extends UnknownRecord {
     direction?: string;
     status?: string;
     identity_label?: string | null;
+    identity_source?: string | null;
+    identity_labeled_at?: string | null;
     confidence?: number | null;
     reason?: string;
     source_camera?: string | null;

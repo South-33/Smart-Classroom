@@ -54,6 +54,14 @@ export interface AttendancePresenceEstimate {
 const MINIMUM_MAX_SUPPORTED_GAP_SECONDS = 10 * 60;
 const ESTIMATE_MAX_UNSUPPORTED_GAP_SECONDS = 30 * 60;
 
+function recordingEvidenceSource(event: AttendanceEvent): string {
+  return text(event.historical_source).trim().toLowerCase();
+}
+
+function isRecordingEvidence(event: AttendanceEvent): boolean {
+  return recordingEvidenceSource(event).startsWith("recording");
+}
+
 function mergedIntervalSeconds(intervals: Array<[number, number]>): number {
   const sorted = intervals
     .filter(([start, end]) => end > start)
@@ -287,7 +295,7 @@ function attendanceGroups(events: AttendanceEvent[], status: SmartCampusStatus |
 
 export function attendanceRecordOpen(events: AttendanceEvent[]): boolean {
   for (let index = events.length - 1; index >= 0; index -= 1) {
-    if (text(events[index].historical_source) === "recording") continue;
+    if (isRecordingEvidence(events[index])) continue;
     const kind = text(events[index].kind);
     if (kind === "entered" || kind === "seen_inside") return true;
     if (kind === "exited" || kind === "seen_outside") return false;
@@ -586,9 +594,14 @@ export function timeline(subject: AttendanceSubject): TimelineEvent[] {
   return [...subject.events].reverse().map((event) => {
     const kind = text(event.kind);
     const confidence = typeof event.confidence === "number" ? ` / ${(event.confidence * 100).toFixed(0)}% match` : "";
+    const evidenceSource = recordingEvidenceSource(event);
     const detail =
       kind === "entered" || kind === "exited"
-        ? `${text(event.historical_source) === "recording" ? "Confirmed doorway crossing from saved recording" : "Confirmed doorway crossing"}${confidence}`
+        ? `${evidenceSource === "recording_manual"
+          ? "Manually identified doorway crossing from saved recording"
+          : evidenceSource === "recording"
+            ? "Confirmed doorway crossing from saved recording"
+            : "Confirmed doorway crossing"}${confidence}`
         : kind === "seen_inside"
           ? `Accepted face recognition${confidence}`
           : kind === "seen_outside"

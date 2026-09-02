@@ -32,6 +32,15 @@ describe("attendance state", () => {
     expect(currentVisit(subjects[0]).value).toBe("Open record");
   });
 
+  it("does not use a manual historical recording label as live occupancy", () => {
+    const manuallyRecovered = {
+      ...event("entered", 100),
+      historical_source: "recording_manual",
+      certainty: "manual",
+    };
+    expect(attendanceRecordOpen([manuallyRecovered])).toBe(false);
+  });
+
   it("marks ambiguous named occupancy for review instead of choosing who left", () => {
     const status = { enrollment: { identities: ["Alice"] }, passage: { occupancy: { named: [], uncertain: ["Alice"] } } } as SmartCampusStatus;
     const subject = deriveAttendanceSubjects([], status)[0];

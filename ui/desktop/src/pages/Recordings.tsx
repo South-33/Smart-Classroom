@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { apiGet, recordingFramePair, type RecordingFramePairPacket } from "../api";
+import {
+  apiGet,
+  recordingFramePair,
+  setRecordingPassageIdentity,
+  type RecordingFramePairPacket,
+} from "../api";
 import { CameraPreview } from "../components/CameraPreview";
 import { Segmented } from "../components/Controls";
 import { formatDayValue, localDayValue } from "../components/MonthNavigator";
@@ -21,11 +26,13 @@ import {
   type TimelineEvent,
   type TimelineSegment,
 } from "../lib/recordingTimeline";
+import { record, text } from "../lib/data";
 import type {
   RecordingFocus,
   RecordingItem,
   RecordingOpenRequest,
   RecordingsPayload,
+  SmartCampusStatus,
 } from "../types";
 
 type PassageFilter = "crossings" | "entry" | "exit" | "unconfirmed" | "activity";
@@ -251,6 +258,7 @@ function rememberFrame(
 
 export function RecordingsPage({
   active,
+  status,
   showBoxes,
   showPose,
   showLabels,
@@ -259,6 +267,7 @@ export function RecordingsPage({
   previewHost,
 }: {
   active: boolean;
+  status: SmartCampusStatus | null;
   showBoxes: boolean;
   showPose: boolean;
   showLabels: boolean;
@@ -284,6 +293,9 @@ export function RecordingsPage({
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [viewerError, setViewerError] = useState<string | null>(null);
   const [gapNotice, setGapNotice] = useState<{ durationMs: number; availableAtMs: number; reason?: string | null } | null>(null);
+  const [identityDraft, setIdentityDraft] = useState("");
+  const [identitySaving, setIdentitySaving] = useState(false);
+  const [identityError, setIdentityError] = useState<string | null>(null);
 
   const catalogRequest = useRef(0);
   const frameRequest = useRef(0);
@@ -318,6 +330,14 @@ export function RecordingsPage({
     () => Array.from(new Set(recordings.flatMap(allKnownLabels).filter(Boolean))).sort(),
     [recordings],
   );
+  const enrolledPeople = useMemo(() => {
+    const enrollment = record(status?.enrollment);
+    const states = Array.isArray(enrollment.identity_states) ? enrollment.identity_states : [];
+    const labels = states.length
+      ? states.map((item) => text(record(item).label).trim())
+      : (Array.isArray(enrollment.identities) ? enrollment.identities.map((item) => text(item).trim()) : []);
+    return Array.from(new Set(labels.filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  }, [status]);
 
   const eventResults = useMemo(() => {
     const source = passageFilter === "activity"
@@ -866,6 +886,7 @@ export function RecordingsPage({
     : null;
   const selectedPassage = selectedEvent ? focusedPassageEvent(selectedEvent) : undefined;
   const selectedPassageIdentity = passageIdentityLabel(selectedPassage);
+  const selectedPassageManual = String(selectedPassage?.identity_source || "").toLowerCase() === "manual";
   const selectedPassageConfidence = passageConfidenceLabel(selectedPassage);
   const selectedPassageConfirmed = String(selectedPassage?.status || "").toLowerCase() === "confirmed";
   const selectedPassageReason = String(selectedPassage?.reason || "").trim();
@@ -890,6 +911,31 @@ export function RecordingsPage({
         .filter((event) => event.id !== selectedEvent?.id && passageIdentityLabel(focusedPassageEvent(event)) === selectedPassageIdentity)
         .slice(0, 4)
     : [];
+
+  useEffect(() => {
+    setIdentityDraft(selectedPassageIdentity ?? "");
+    setIdentityError(null);
+  }, [selectedEventId, selectedPassageIdentity]);
+
+  const saveSelectedIdentity = async (identityLabel: string | null) => {
+    if (!selectedEvent || !selectedPassage) return;
+    const eventId = String(selectedPassage.event_id || "").trim();
+    if (!eventId) return;
+    setIdentitySaving(true);
+    setIdentityError(null);
+    try {
+      await setRecordingPassageIdentity(
+        selectedEvent.focusItem.session_id,
+        eventId,
+        identityLabel,
+      );
+      await loadCatalog(true, true);
+    } catch (error) {
+      setIdentityError(recordingError(error));
+    } finally {
+      setIdentitySaving(false);
+    }
+  };
 
   const recordingRailPreview = (
     <div className="recording-rail-preview">
@@ -1058,7 +1104,62 @@ export function RecordingsPage({
           {selectedEvent ? (
             <>
               <div className="recording-event-summary"><time>{formatClockPrecise(selectedEvent.markerMs)}</time><strong>{reviewTitle}</strong><span>{formatDayValue(date)}</span></div>
-              <dl className="recording-event-data"><div><dt>Movement</dt><dd>{eventLocationLabel(selectedEvent)}</dd></div>{selectedPassage ? <div><dt>Person</dt><dd>{selectedPassageIdentity ?? "Unknown"}</dd></div> : null}{selectedPassage ? <div><dt>Status</dt><dd>{selectedPassageConfirmed ? "Confirmed" : "Needs review"}</dd></div> : null}{selectedPassageConfidence ? <div><dt>Confidence</dt><dd>{selectedPassageConfidence}</dd></div> : null}{!selectedPassageConfirmed && selectedPassageReason ? <div><dt>Why</dt><dd>{selectedPassageReason}</dd></div> : null}<div><dt>Cameras</dt><dd>{currentCameras.length ? currentCameras.map((camera) => camera === "A" ? "Inside" : "Outside").join(" + ") : "None"}</dd></div>{selectedEvent.knownLabels.length ? <div><dt>People seen</dt><dd>{selectedEvent.knownLabels.join(", ")}</dd></div> : null}<div><dt>Overlays</dt><dd>{overlayDescription}</dd></div></dl>
+              <dl className="recording-event-data">
+                <div><dt>Movement</dt><dd>{eventLocationLabel(selectedEvent)}</dd></div>
+                {selectedPassage ? (
+                  <div>
+                    <dt>Person</dt>
+                    <dd className="recording-person-value">
+                      <span>{selectedPassageIdentity ?? "Unknown"}</span>
+                      {selectedPassageManual ? <small>Manual</small> : null}
+                    </dd>
+                  </div>
+                ) : null}
+                {selectedPassage ? <div><dt>Status</dt><dd>{selectedPassageConfirmed ? "Confirmed" : "Needs review"}</dd></div> : null}
+                {selectedPassageConfidence ? <div><dt>Confidence</dt><dd>{selectedPassageConfidence}</dd></div> : null}
+                {!selectedPassageConfirmed && selectedPassageReason ? <div><dt>Why</dt><dd>{selectedPassageReason}</dd></div> : null}
+                <div><dt>Cameras</dt><dd>{currentCameras.length ? currentCameras.map((camera) => camera === "A" ? "Inside" : "Outside").join(" + ") : "None"}</dd></div>
+                {selectedEvent.knownLabels.length ? <div><dt>People seen</dt><dd>{selectedEvent.knownLabels.join(", ")}</dd></div> : null}
+                <div><dt>Overlays</dt><dd>{overlayDescription}</dd></div>
+              </dl>
+              {selectedPassage ? (
+                <section className="recording-identity-editor">
+                  <div className="recording-detail-section-head">
+                    <strong>{selectedPassageIdentity ? "Correct identity" : "Identify person"}</strong>
+                    <span>{selectedPassageManual ? "Manually labeled" : "Enrolled people"}</span>
+                  </div>
+                  <div className="recording-identity-controls">
+                    <select
+                      value={identityDraft}
+                      onChange={(event) => setIdentityDraft(event.target.value)}
+                      disabled={identitySaving || !enrolledPeople.length}
+                      aria-label="Identify this passage"
+                    >
+                      <option value="">Choose a person</option>
+                      {enrolledPeople.map((label) => <option value={label} key={label}>{label}</option>)}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={identitySaving || !identityDraft || identityDraft === selectedPassageIdentity}
+                      onClick={() => void saveSelectedIdentity(identityDraft)}
+                    >
+                      {identitySaving ? "Saving..." : "Save"}
+                    </button>
+                  </div>
+                  {!enrolledPeople.length ? <small>No enrolled identities are available.</small> : null}
+                  {identityError ? <small className="recording-identity-error">{identityError}</small> : null}
+                  {selectedPassageManual ? (
+                    <button
+                      type="button"
+                      className="recording-identity-reset"
+                      disabled={identitySaving}
+                      onClick={() => void saveSelectedIdentity(null)}
+                    >
+                      Remove manual label
+                    </button>
+                  ) : null}
+                </section>
+              ) : null}
               {relatedPassages.length ? <section className="recording-related-moments"><div className="recording-detail-section-head"><strong>Related moments</strong><span>{selectedPassageIdentity}</span></div>{relatedPassages.map((event) => <button type="button" key={event.id} onClick={() => queueEventJump(event)}><span className={`recording-related-dot signal-${(eventSignalLabel(event) ?? "seen").toLowerCase()}`} /><span><strong>{eventPrimaryLabel(event)}</strong><small>{formatClockPrecise(event.markerMs)}</small></span></button>)}</section> : null}
               <section className="recording-quick-actions"><strong>Quick actions</strong><button type="button" onClick={() => queueEventJump(selectedEvent)}>Show 500 ms before</button><div><button type="button" disabled={!previousCrossing} onClick={() => previousCrossing && queueEventJump(previousCrossing)}>Previous crossing</button><button type="button" disabled={!nextCrossing} onClick={() => nextCrossing && queueEventJump(nextCrossing)}>Next crossing</button></div></section>
             </>

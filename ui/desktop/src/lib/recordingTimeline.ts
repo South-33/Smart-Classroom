@@ -205,7 +205,10 @@ export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[
       for (const event of item.passage_events ?? []) {
         const eventId = String(event.event_id || "").trim();
         if (!eventId) continue;
-        passageMap.set(eventId, event);
+        const existingPassage = passageMap.get(eventId);
+        const existingManual = String(existingPassage?.identity_source || "").toLowerCase() === "manual";
+        const incomingManual = String(event.identity_source || "").toLowerCase() === "manual";
+        if (!existingPassage || incomingManual || !existingManual) passageMap.set(eventId, event);
         const rawAtSeconds = event.at_seconds;
         const atSeconds = Number(rawAtSeconds);
         if (
@@ -241,6 +244,12 @@ export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[
       ?? focusStart + (Number.isFinite(firstPerson) && firstPerson > 0 ? firstPerson * 1000 : 0);
 
     const passageEvents = [...passageMap.values()];
+    const passageMoments = [...passageMomentMap.values()]
+      .map((moment) => ({
+        ...moment,
+        event: passageMap.get(String(moment.event.event_id || "")) ?? moment.event,
+      }))
+      .sort((a, b) => a.markerMs - b.markerMs);
     const confirmed = passageEvents.filter((event) => String(event.status || "").toLowerCase() === "confirmed");
     const knownLabels = Array.from(new Set(items.flatMap(allKnownLabels))).sort();
 
@@ -259,7 +268,7 @@ export function buildTimelineEvents(recordings: RecordingItem[]): TimelineEvent[
       exits: confirmed.filter((event) => String(event.direction || "").toLowerCase() === "exit").length,
       unconfirmedPassages: passageEvents.filter((event) => String(event.status || "").toLowerCase() !== "confirmed").length,
       passageEvents,
-      passageMoments: [...passageMomentMap.values()].sort((a, b) => a.markerMs - b.markerMs),
+      passageMoments,
       cameraA: items.some((item) => cameraHasActivity(item, "A")),
       cameraB: items.some((item) => cameraHasActivity(item, "B")),
     });

@@ -109,6 +109,22 @@ export const setRoomAutomation = (payload: unknown) =>
 export const setDoorAccess = (payload: unknown) =>
   apiPost<JsonObject>("/api/v1/room/door", payload);
 
+export const setRecordingPassageIdentity = (
+  sessionId: string,
+  eventId: string,
+  identityLabel: string | null,
+) => apiPost<{
+  session_id: string;
+  event_id: string;
+  identity_label?: string | null;
+  identity_source?: string | null;
+  identity_labeled_at?: string | null;
+}>("/api/v1/recordings/identity", {
+  session_id: sessionId,
+  event_id: eventId,
+  identity_label: identityLabel,
+});
+
 export async function openLcdWindow(): Promise<void> {
   try {
     await invoke("open_lcd_window");

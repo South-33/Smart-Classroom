@@ -111,6 +111,40 @@ describe("recording timeline", () => {
     expect(events[0].markerMs).toBe(new Date("2026-08-25T08:00:59.500Z").getTime());
   });
 
+  it("keeps a manual identity correction when duplicate automatic passage copies exist", () => {
+    const event = buildTimelineEvents([
+      recording({
+        session_id: "manual-copy",
+        retention_class: "event",
+        event_group_id: "doorway-manual",
+        passage_events: [{
+          event_id: "p1",
+          status: "confirmed",
+          direction: "entry",
+          identity_label: "Bob",
+          identity_source: "manual",
+          at_seconds: 1,
+        }],
+      }),
+      recording({
+        session_id: "automatic-copy",
+        started_at: "2026-08-25T08:00:02.000Z",
+        retention_class: "event",
+        event_group_id: "doorway-manual",
+        passage_events: [{
+          event_id: "p1",
+          status: "confirmed",
+          direction: "entry",
+          identity_label: null,
+          at_seconds: 0,
+        }],
+      }),
+    ])[0];
+
+    expect(focusedPassageEvent(event)?.identity_label).toBe("Bob");
+    expect(focusedPassageEvent(event)?.identity_source).toBe("manual");
+  });
+
   it("ignores copied passage metadata without timing when a later clip has the exact occurrence", () => {
     const copiedPassage = {
       event_id: "p1",

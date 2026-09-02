@@ -256,6 +256,7 @@ export default function App() {
               <div className={`page-pane ${page === "recordings" ? "active" : ""}`} aria-hidden={page !== "recordings"}>
                 <RecordingsPage
                   active={page === "recordings"}
+                  status={status}
                   showBoxes={recordingOverlays.boxes}
                   showPose={recordingOverlays.pose}
                   showLabels={recordingOverlays.labels}
