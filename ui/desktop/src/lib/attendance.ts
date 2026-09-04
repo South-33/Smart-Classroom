@@ -352,22 +352,26 @@ export function deriveAttendanceSubjects(events: AttendanceEvent[], status: Smar
     let active = false;
     let review = false;
 
-    if (uncertain.has(label)) {
-      state = "review";
-      stateLabel = "Presence uncertain";
-      active = true;
-      review = true;
-    } else if (named.has(label) && roles.inside.has(label)) {
+    // An accepted live camera identity is the strongest current-side fact.
+    // The occupancy ledger can briefly lag behind it after an ambiguous
+    // crossing, so do not let a stale `uncertain` bit make Attendance disagree
+    // with the live inside/outside view.
+    if (roles.inside.has(label)) {
       state = "inside";
       stateLabel = "Inside now";
-      active = true;
-    } else if (named.has(label)) {
-      state = "inside-hidden";
-      stateLabel = "Inside - not visible";
       active = true;
     } else if (roles.outside.has(label)) {
       state = "outside";
       stateLabel = "Seen outside";
+    } else if (uncertain.has(label)) {
+      state = "review";
+      stateLabel = "Presence uncertain";
+      active = true;
+      review = true;
+    } else if (named.has(label)) {
+      state = "inside-hidden";
+      stateLabel = "Inside - not visible";
+      active = true;
     } else if (attendanceRecordOpen(group)) {
       state = "stale-open";
       stateLabel = "Exit not observed";

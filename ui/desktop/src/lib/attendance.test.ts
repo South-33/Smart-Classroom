@@ -48,6 +48,52 @@ describe("attendance state", () => {
     expect(subject.active).toBe(true);
   });
 
+  it("lets an accepted live inside identity override stale occupancy uncertainty", () => {
+    const status = {
+      enrollment: { identities: ["Alice"] },
+      passage: { occupancy: { named: [], uncertain: ["Alice"] } },
+      streams: {
+        A: {
+          camera: { role: "inside_cam" },
+          tracks: [{
+            is_known: true,
+            decision_status: "accepted",
+            decision_label: "Alice",
+          }],
+        },
+      },
+    } as SmartCampusStatus;
+
+    const subject = deriveAttendanceSubjects([], status)[0];
+    expect(subject.state).toBe("inside");
+    expect(subject.stateLabel).toBe("Inside now");
+    expect(subject.active).toBe(true);
+    expect(subject.review).toBe(false);
+  });
+
+  it("lets an accepted live outside identity override stale occupancy state", () => {
+    const status = {
+      enrollment: { identities: ["Alice"] },
+      passage: { occupancy: { named: ["Alice"], uncertain: ["Alice"] } },
+      streams: {
+        B: {
+          camera: { role: "outside_cam" },
+          tracks: [{
+            is_known: true,
+            decision_status: "accepted",
+            decision_label: "Alice",
+          }],
+        },
+      },
+    } as SmartCampusStatus;
+
+    const subject = deriveAttendanceSubjects([], status)[0];
+    expect(subject.state).toBe("outside");
+    expect(subject.stateLabel).toBe("Seen outside");
+    expect(subject.active).toBe(false);
+    expect(subject.review).toBe(false);
+  });
+
   it("ignores anonymous events completely", () => {
     expect(deriveAttendanceSubjects([event("entered", 100, "unknown:1"), event("exited", 120, "unknown:1")], null)).toEqual([]);
   });

@@ -319,12 +319,15 @@ export function AttendancePage({
     const estimate = attendancePresenceEstimate(dayEvents, () => true);
     const summary = attendancePeriodSummary(dayEvents, () => true);
     const insideEvents = dayEvents.filter((event) => event.kind === "entered" || event.kind === "seen_inside");
-    const seen = insideEvents.length > 0;
+    const insideNow = selectedDay === today && subject.active && !subject.review;
+    // Current trusted occupancy is also attendance evidence for today. This
+    // keeps the Present filter, summary count and row status aligned while the
+    // persisted presence journal catches up.
+    const seen = insideEvents.length > 0 || insideNow;
     const review = !seen && (
       dayEvents.some((event) => event.kind === "entry_unconfirmed" || event.kind === "exit_unconfirmed")
       || (selectedDay === today && subject.review)
     );
-    const insideNow = selectedDay === today && subject.active && !subject.review;
     const firstSeenAt = insideEvents.length ? number(insideEvents[0].occurred_at) : 0;
     const lastSeenAt = insideEvents.length ? number(insideEvents[insideEvents.length - 1].occurred_at) : 0;
     const likelySeconds = Math.max(summary.trackedSeconds, estimate.likelySeconds);
